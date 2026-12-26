@@ -19,6 +19,11 @@ One directory per package:
 | `blazor/` | `@ex-grid/blazor` (private) | Blazor's ExGrid in the browser: the bridge between `ExGrid.Components.ExGrid` in .NET and the core, bundled into the `ex-grid-core.min.js` the ExGrid NuGet package ships as ExGrid builds, beside the Shared Script (`ex-grid-script.min.js`, from `src/shared.ts`), which holds the core and the data for every product's Blazor module (ADR-0411); never published to npm (ADR-0350 section 7). Its value text is held to the C# half by the shared cases of `tests/cases/blazor/` |
 | `mcp/` | `@ex-grid/mcp` | The documentation for a coding agent: a Model Context Protocol server, a program and not a library, that answers from the text of its version, `docs.json`, which the Docs tool writes beside it before it is packed. It bundles the official SDK and declares no dependency, is held to `ExGrid.Mcp` by the shared cases of `tests/cases/mcp/`, and is packed and compared with it by `tools/mcp-package/check.mjs` (ADR-0540) |
 
+`shared/` beside them is no package: it holds the sources more than one package bundles into itself, which each takes by
+its relative path (`../../shared/src/…`) and none exports ([ADR-0370](../docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md),
+section 9): .NET's custom number format and text comparison, the checks of `must.ts`, and the definitions of the Chart
+Spec that the AI tools of ExBoard and ExChart both say. It is held by the tests of the packages that take it.
+
 The design-system Wrappers, `@ex-grid/mantine` first and `@ex-grid/mui`, each with a `sheet-`, `pivot-` and
 `chart-` counterpart, join it as they are built (ADR-0350 section 11, ADR-0390).
 

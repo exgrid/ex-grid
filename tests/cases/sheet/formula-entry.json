@@ -1,5 +1,5 @@
 {
-  "about": "The engine's answers for formula entry (ExSheet tickets 10 and 11; ADR-0051): completion, the hint, the Point predicate, the pointed Reference and the Reference text. Transcribed from ExSheet.Engine.Tests' FormulaEntryTests.",
+  "about": "The engine's answers for formula entry (ExSheet tickets 10 and 11; ADR-0051): completion, the hint, the Point predicate and the Reference text. Transcribed from ExSheet.Engine.Tests' FormulaEntryTests.",
   "kind": "sheetCalls",
   "cases": [
     {
@@ -384,60 +384,6 @@
       "name": "ADR-0051/0012: anywhere else the arrows keep their meaning: '|='",
       "call": "FormulaEntry.pointAt",
       "args": ["=", 0],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=A3|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A3", 3],
-      "is": {"start": 1, "length": 2}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=SUM(A1:B2|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM(A1:B2", 10],
-      "is": {"start": 5, "length": 5}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=A1+$B$2|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1+$B$2", 8],
-      "is": {"start": 4, "length": 4}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=SUM(A1:B2|)'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM(A1:B2)", 10],
-      "is": {"start": 5, "length": 5}
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=SUM|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM", 4],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=A1+|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1+", 4],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=5%|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=5%", 3],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=Sheet2!A1|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=Sheet2!A1", 10],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=A1|B'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1B", 3],
       "is": null
     },
     {

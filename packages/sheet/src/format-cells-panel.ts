@@ -1,5 +1,5 @@
-// Format Cells under the built-in Chrome (ADR-0071), the counterpart of C#'s FormatCellsPanel: the contents ExSheet
-// shows in the grid's popover frame (ADR-0050 item 16). The frame is the grid's — where it stands, its bound,
+// Format Cells under the built-in Chrome (ADR-0071): the contents ExSheet shows in the grid's popover frame
+// (ADR-0050 item 16). The frame is the grid's — where it stands, its bound,
 // Escape, a press elsewhere and the box shrinking — and these contents draw what ExSheet offers (formatCellsOffer),
 // set what the user chooses through the draft, and call back on OK and Cancel. Nothing here decides what a choice
 // means: that is FormatCellsDraft's, under every Chrome.
@@ -8,7 +8,7 @@
 // the one they reach. Each list of choices is a group of native radio buttons, so the arrow keys move inside it as
 // the browser moves them. A choice never redraws the control it was made in: every control is built once for the
 // tab shown, and after each choice its state is set from the draft, a field the user is typing in excepted, whose
-// text outranks the draft's (ADR-0240 section 1). It wears the C# panel's classes, so one stylesheet lays out both.
+// text outranks the draft's (ADR-0240 section 1).
 
 import { maxIndent, type BorderLine, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 import { paintOf } from './cell-colour';

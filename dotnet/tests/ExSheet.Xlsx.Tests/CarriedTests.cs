@@ -43,7 +43,7 @@ public class CarriedTests
         var file = await WriteAsync(new Page("Sheet1", [Formula("A1", "DESK.TWICE(21)", "42"), Formula("A2", "DESK.OTHER(DESK.TWICE(1))", "0")]));
 
         var read = await ReadAsync(file);
-        var named = await XlsxWorkbookReader.ReadAsync(new MemoryStream(file), EnUs, ["Desk.Twice"], null, CancellationToken.None);
+        var named = await ReadAsync(file, options: new XlsxOpenOptions { CustomFunctions = ["Desk.Twice"] });
 
         Assert.Equal(["DESK.TWICE", "DESK.OTHER,DESK.TWICE"], read.Report.UnsupportedFunctions.Select(u => string.Join(",", u.Functions)));
         Assert.Equal(["DESK.OTHER"], named.Report.UnsupportedFunctions.Select(u => string.Join(",", u.Functions)));

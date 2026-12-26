@@ -1102,11 +1102,6 @@ export class Sheet {
         return cell;
     }
 
-    /** Sets or clears one cell's Entry, and recalculates. @internal */
-    setEntry(address: CellAddress, entry: Entry | undefined): SheetChange {
-        return this.setEntries([[address, entry]]);
-    }
-
     /** Sets or clears several cells' Entries as one change, with one recalculation. A later pair for the same cell wins. @internal */
     setEntries(entries: Iterable<EntryOfCell>): SheetChange {
         const changed = new Set<number>();

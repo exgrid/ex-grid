@@ -9,7 +9,7 @@ import { decimalLimit, maxDecimalScale } from '../decimal';
 import { elementAt, int64Max, int64Min } from '../must';
 import { SnapshotError, grouped } from '../snapshot-error';
 import type { SnapshotKind } from '../snapshot';
-import { foldCase } from '../text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 import { dayFirst, listSeparatorOf, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
 import { nonFinite, normalizeDouble, parseNumber, plainNumber, type NumberReading } from './number-text';

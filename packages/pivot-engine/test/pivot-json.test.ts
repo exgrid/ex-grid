@@ -5,8 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { datePartField, PivotJson, pivotDetailsQuery, pivotField, pivotQuery, type PivotField, type PivotFieldType } from '../src/index';
 import { jsonDouble } from '../src/json/json-text';
-import { doubleRaw } from '../src/text/invariant';
+import { invariantNumbers } from '../src/text/invariant';
+import { formatDouble } from '../src/text/number-text';
 import { caseFiles, must, refusalOf, text, type Json } from './cases';
+
+/** A double's text as C#'s `ToString("R", CultureInfo.InvariantCulture)` writes it. */
+const roundTrip = (value: number): string => formatDouble(value, 'R', invariantNumbers);
 
 function written(document: string, json: string): string {
     switch (document) {
@@ -91,7 +95,7 @@ it('ADR-0066: a double the writer spells by JavaScript\'s text is spelt as .NET\
     for (let i = 0; i < 20_000; i++) {
         const value = (next() < 0.5 ? -1 : 1) * 10 ** (next() * 40 - 20) * (next() < 0.1 ? 1 : next());
         const spelt = next() < 0.2 ? Math.round(value) : value;
-        expect(jsonDouble(spelt)).toBe(doubleRaw(spelt));
+        expect(jsonDouble(spelt)).toBe(roundTrip(spelt));
     }
-    for (const edge of [1e-4, 9.999999999999999e-5, 1e15, 999_999_999_999_999.9, -0, 0, 0.30000000000000004]) expect(jsonDouble(edge)).toBe(doubleRaw(edge));
+    for (const edge of [1e-4, 9.999999999999999e-5, 1e15, 999_999_999_999_999.9, -0, 0, 0.30000000000000004]) expect(jsonDouble(edge)).toBe(roundTrip(edge));
 });

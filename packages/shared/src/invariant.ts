@@ -1,9 +1,7 @@
-import { foldCase } from './text-casing';
-
-// Numbers read and written as ExGrid.Data.Xlsx reads and writes them with the invariant culture, so a file,
-// a refusal and a written part read alike in both packages (ADR-0370, section 2). Each function names the
-// .NET parse or format it stands for: JavaScript's own `Number()` and `String(n)` take other text and
-// write other text.
+// Numbers read and written as ExGrid.Data.Xlsx and ExSheet.Xlsx read and write them with the invariant culture, so
+// a file, a refusal and a written part read alike in C# and in TypeScript (ADR-0370, section 2). Each function names
+// the .NET parse or format it stands for: JavaScript's own `Number()` and `String(n)` take other text and write
+// other text.
 
 /** C#'s `int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture)`: ASCII digits after an
  * optional sign, no space, within a 32-bit integer; `undefined` otherwise. */
@@ -82,9 +80,4 @@ export function roundTrip(value: number): string {
     if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`;
     if (point >= digits.length) return sign + digits + '0'.repeat(point - digits.length);
     return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
-}
-
-/** C#'s `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)`. */
-export function equalsIgnoreCase(a: string, b: string): boolean {
-    return a.length === b.length && foldCase(a) === foldCase(b);
 }

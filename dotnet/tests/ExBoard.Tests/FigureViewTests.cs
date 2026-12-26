@@ -49,9 +49,6 @@ public sealed partial class FigureViewTests
 
     private static BoundFigureView Figure(BoundBoard board) => Assert.IsType<BoundFigureView>(board["total"]);
 
-    private static GridSelection Rows(params int[] rows) => rows.Aggregate(GridSelection.Empty, (selection, row) =>
-        selection.ToggleRange(new CellPosition(row, 0), new GridExtent(100, 2)));
-
     [Fact] // ADR-0760: money is summed exactly, and a range keeps the whole of its last day
     public void ADR0760_a_figure_is_exact_and_a_range_keeps_the_whole_of_its_last_day()
     {
@@ -70,11 +67,11 @@ public sealed partial class FigureViewTests
         var view = Figure(bound);
         var before = view.Shown!;
 
-        bound.Select("blotter", Rows(0));
+        bound.Select("blotter", SelectedCells.Rows(0));
         Assert.Equal(("300.1", CellTone.Positive), (view.Shown!.Text, view.Shown.Tone));
         Assert.Equal(new FigureCompared("Budget", "200.0", 2, "+100.1 (+50.1%)", CellTone.Positive), Assert.Single(view.Shown.Compared));
         Assert.Contains("- total: 300.1, over 2 rows; Budget 200.0, over 2 rows, difference +100.1 (+50.1%).", BoardSpec.SayFigures(bound), StringComparison.Ordinal);
-        bound.Select("blotter", Rows(3));
+        bound.Select("blotter", SelectedCells.Rows(3));
         Assert.Equal(("-400.0", CellTone.Negative), (view.Shown.Text, view.Shown.Tone));
         Assert.Equal(("-500.0 (-500.0%)", CellTone.Negative), (view.Shown.Compared[0].Difference, view.Shown.Compared[0].Tone));
         bound.Select("blotter", GridSelection.Empty);
@@ -101,7 +98,7 @@ public sealed partial class FigureViewTests
 
         Assert.Equal([("2026-09", "0.1"), ("2026-10", "0.2"), ("2026-12", "300.0"), ("2027-01", "-400.0")], view.Shown!.Trend!.Points.Select(p => (p.At, p.Text)));
         Assert.Equal("2026-09 to 2027-01, least -400.0, greatest 300.0", view.Shown.Trend.Scale);
-        bound.Select("blotter", Rows(0));
+        bound.Select("blotter", SelectedCells.Rows(0));
         Assert.Equal(["2026-09", "2026-12"], view.Shown.Trend.Points.Select(p => p.At));
     }
 
@@ -376,7 +373,7 @@ public sealed partial class FigureViewTests
         var call = $$"""{"board": {"version": 1, {{Inputs}}, "views": [{{Total()}}], "layout": [{"views": ["total"]}]}, "data": {"trades": "h-1"} }""";
         var trades = Trades();
         var told = BoardSpec.Answer(call, _ => trades);
-        var without = BoardSpec.Answer(call, _ => trades, null, null, null, figures: false);
+        var without = BoardSpec.Answer(call, _ => trades, new BoardAnswerOptions { Figures = false });
 
         Assert.Equal($"{without.Text}\n{BoardSpec.SayFigures(told.Bound!)}", told.Text);
         Assert.DoesNotContain("-99.7", without.Text, StringComparison.Ordinal);

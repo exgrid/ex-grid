@@ -475,9 +475,9 @@
         <p>
             <strong>The chart computes nothing itself.</strong> <code>Distribution.Of(groups)</code> from <code>ExChart.Engine</code>
             (<code>distributionOf</code> in TypeScript) takes the values at each position and says what it did: the quartiles are Excel's
-            <code>QUARTILE.INC</code>, and the whiskers reach the last value within one and a half times the box, <code>WhiskerRule.Extremes</code> the
-            lowest and the highest, or two percentiles, as 5 and 95 in the second chart below. None of the values past them is dropped, and missing
-            ones are counted. Boxes a database computed are handed in as they are, with your own words for how: the third chart's come from
+            <code>QUARTILE.INC</code>, and the whiskers reach the last value within one and a half times the box. A <code>DistributionRule</code> has them
+            reach the lowest and the highest value (<code>Whiskers = WhiskerRule.Extremes</code>), or two percentiles (<code>Percentiles = (5, 95)</code>),
+            as in the second chart below. None of the values past them is dropped, and missing ones are counted. Boxes a database computed are handed in as they are, with your own words for how: the third chart's come from
             a query with <code>PERCENTILE_CONT</code>. A box whose figures disagree, such as a median outside its quartiles, is refused and named.
         </p>
         <p>

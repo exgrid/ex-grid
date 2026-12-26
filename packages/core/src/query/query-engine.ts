@@ -6,7 +6,7 @@ import { filterOperatorsFor, searchWords, type FilterClause, type FilterCombinat
 import { textFor } from '../cells/display-text';
 import { compareNumbers, numberIdentity, numberKey, numberRefusal, type NumberKey } from './numbers';
 import type { SortDirection, SortSpec } from './sort';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 
 // The reference implementation of a Query's semantics (ADR-0001, ADR-0023): what GridSource.from does
 // with a Filter and a Sort, and what a server-side Source is held to. The whole Query is checked before any

@@ -38,6 +38,11 @@
     </ItemGroup>
   </Target>
 
+  <!-- The forms General chooses between, which ExSheet.Engine's is written with too (ADR-0047, ADR-0060). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Numbers\*.cs" LinkBase="Numbers" />
+  </ItemGroup>
+
   <!-- What the family reads a double and a date text as, held where a newer .NET reads them otherwise
        (ADR-0560): compiled into each package that reads one. -->
   <ItemGroup>

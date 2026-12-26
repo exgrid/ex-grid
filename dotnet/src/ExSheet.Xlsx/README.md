@@ -17,8 +17,8 @@ is read and written by `ExGrid.Data.Xlsx`.
   defined name that is not carried, to another workbook or to an Excel Table that is not carried, an array formula
   (Ctrl+Shift+Enter) that a spilling Formula would not fill the same cells as, a What-If data table. The cell keeps its
   Formula, shows the Value the file saved, and is marked (`Sheet.UnreadMark`), as is every cell computed from it. A
-  Number Format the engine does not read is kept, its number shown in General. `XlsxUnreadCells.Refuse` refuses the
-  whole file by name instead.
+  Number Format the engine does not read is kept, its number shown in General. `XlsxOpenOptions.UnreadCells` set to
+  `XlsxUnreadCells.Refuse` refuses the whole file by name instead.
 - **What no mark can carry is refused by name**, and nothing opens: a constant that is no Value a cell holds, and every
   file the file layer refuses.
 - **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365

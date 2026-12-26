@@ -15,7 +15,7 @@ writes to make an error go away, so the workspace refuses it by tool rather than
 
 | Do not | Do instead |
 |---|---|
-| `list[i] ?? 0`, `map.get(k) \|\| ''`, `x ?? []` **(lint)** | Decide whether the value can be absent. If it cannot, read it with `elementAt` or `defined` (`core/src/must.ts`), which throw. If it can, the absence is part of the contract: a parameter or property default where the signature shows it, or `undefined` returned and documented |
+| `list[i] ?? 0`, `map.get(k) \|\| ''`, `x ?? []` **(lint)** | Decide whether the value can be absent. If it cannot, read it with `elementAt` or `defined` (`must.ts`, from `shared/src/must.ts`), which throw. If it can, the absence is part of the contract: a parameter or property default where the signature shows it, or `undefined` returned and documented |
 | `list[i]!`, `value!` **(lint)** | `elementAt(list, i)`, `defined(value, 'what it is')`. A `!` reads on with `undefined` where C# would have thrown |
 | `catch { … }` or `catch (e) { return fallback }`, on any path **(lint)** | Let the error propagate. A catch that adds context ends in `throw` (`throw new Error('…', { cause })`), returns nothing on the way, and passes |
 | `promise.catch(() => x)`, `promise.then(f, () => x)` **(lint)** | Let the rejection propagate to whoever awaits it |

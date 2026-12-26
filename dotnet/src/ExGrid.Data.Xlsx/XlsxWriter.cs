@@ -38,6 +38,44 @@ public sealed class XlsxWriteOptions
     public long MaxUncompressedBytes { get; init; } = XlsxReadOptions.DefaultMaxUncompressedBytes;
 }
 
+/// <summary>What a worksheet begins with, beside its name (<see cref="XlsxWriter.AddSheet(string, XlsxSheetOptions)"/>).</summary>
+public sealed class XlsxSheetOptions
+{
+    /// <summary>The column widths, or null: ranges that do not overlap, each naming a cell format the styles hold.</summary>
+    public IReadOnlyList<XlsxColumn>? Columns { get; init; }
+
+    /// <summary>Whether the sheet is shown.</summary>
+    public XlsxSheetVisibility Visibility { get; init; }
+
+    /// <summary>The rows and columns the sheet's view freezes, or null for none.</summary>
+    public XlsxFrozenPanes? Frozen { get; init; }
+
+    /// <summary>
+    /// The rows the sheet hides, as runs in order that do not overlap, or null for none. A hidden row is written whether or
+    /// not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default (<c>zeroHeight</c>) and
+    /// lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
+    /// </summary>
+    public IReadOnlyList<XlsxRowRun>? HiddenRows { get; init; }
+
+    /// <summary>
+    /// The rows whose height is set by hand, as runs in order that do not overlap, each with its height in points, more than
+    /// 0 and at most 409.5, or null for none. Each of them is written whether or not it holds a cell; where they are more than
+    /// the rest, the height most of them have is written as every row's (<c>sheetFormatPr</c>'s <c>customHeight</c>), as Excel
+    /// writes a sheet whose rows are all given one, and a row given none is listed at 15 points without <c>customHeight</c>, one
+    /// Excel fits to its text again.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun>? RowHeights { get; init; }
+
+    /// <summary>The colour of the sheet's tab (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>), or null for none.</summary>
+    public XlsxColor? TabColor { get; init; }
+
+    /// <summary>
+    /// The groups of the sheet's rows, and on which side of a group its summary stands, or null for none; the columns' groups
+    /// are <see cref="Columns"/>'s. A grouped row is written whether or not it holds a cell.
+    /// </summary>
+    public XlsxOutline? Outline { get; init; }
+}
+
 /// <summary>
 /// Writes an <c>.xlsx</c> workbook as a stream (ADR-0330 §1): each worksheet's cells go into the package as they are
 /// written, row by row, and the parts that need every sheet — the shared strings, the styles, the workbook part, the
@@ -115,7 +153,7 @@ public sealed class XlsxWriter : IAsyncDisposable
     /// hold.</param>
     /// <param name="visibility">Whether the sheet is shown.</param>
     public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
-        AddSheet(name, columns, visibility, null);
+        AddSheet(name, columns, visibility, null, [], [], null, null);
 
     /// <summary>
     /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/> does, its
@@ -129,89 +167,23 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(frozen);
-        return AddSheet(name, columns, visibility, frozen, [], [], null);
+        return AddSheet(name, columns, visibility, frozen, [], [], null, null);
     }
 
     /// <summary>
     /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/> does,
-    /// hiding rows. A hidden row is written whether or not it holds a cell; where more rows are hidden than shown, the
-    /// sheet hides its rows by default (<c>zeroHeight</c>) and lists those shown instead, as Excel writes a sheet whose
-    /// unused rows are hidden.
+    /// with everything else a sheet can begin with: the rows it hides, groups and gives a height, and its tab's colour.
     /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxRowRun> hiddenRows, XlsxFrozenPanes? frozen = null,
-        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
+    /// <param name="name">The sheet's name, as the other overloads take it.</param>
+    /// <param name="options">What the sheet begins with.</param>
+    public XlsxSheetWriter AddSheet(string name, XlsxSheetOptions options)
     {
-        ArgumentNullException.ThrowIfNull(hiddenRows);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows, [], null);
+        ArgumentNullException.ThrowIfNull(options);
+        return AddSheet(name, options.Columns, options.Visibility, options.Frozen, options.HiddenRows ?? [], options.RowHeights ?? [], options.TabColor, options.Outline);
     }
-
-    /// <summary>
-    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
-    /// does, its tab wearing a colour (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>).
-    /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="tabColor">The colour of the sheet's tab.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, XlsxColor tabColor, IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null,
-        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
-        AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], [], tabColor);
-
-    /// <summary>
-    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
-    /// does, some of its rows of a height set by hand. Each of them is written whether or not it holds a cell; where they
-    /// are more than the rest, the height most of them have is written as every row's (<c>sheetFormatPr</c>'s
-    /// <c>customHeight</c>), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15
-    /// points without <c>customHeight</c>, one Excel fits to its text again.
-    /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="rowHeights">The rows whose height is set by hand, as runs in order that do not overlap, each with its
-    /// height in points, more than 0 and at most 409.5.</param>
-    /// <param name="tabColor">The colour of the sheet's tab, or null for none.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    /// <param name="outline">The groups of the sheet's rows, as the overload that takes them alone does, or null for none.</param>
-    public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor = null,
-        IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null,
-        XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible, XlsxOutline? outline = null)
-    {
-        ArgumentNullException.ThrowIfNull(rowHeights);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], rowHeights, tabColor, outline);
-    }
-
-    /// <summary>
-    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
-    /// does, its rows in the groups of an outline. A grouped row is written whether or not it holds a cell.
-    /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="outline">The groups of the sheet's rows, and on which side of a group its summary stands; the columns' groups are
-    /// <paramref name="columns"/>'s.</param>
-    /// <param name="tabColor">The colour of the sheet's tab, or null for none.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, XlsxOutline outline, XlsxColor? tabColor = null, IReadOnlyList<XlsxRowRun>? hiddenRows = null,
-        XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
-    {
-        ArgumentNullException.ThrowIfNull(outline);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], [], tabColor, outline);
-    }
-
-    private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
-        => AddSheet(name, columns, visibility, frozen, [], [], null);
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
-        IReadOnlyList<XlsxRowRun> hiddenRows, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor, XlsxOutline? outline = null)
+        IReadOnlyList<XlsxRowRun> hiddenRows, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor, XlsxOutline? outline)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
@@ -1182,7 +1154,7 @@ public sealed class XlsxSheetWriter
     /// <summary>
     /// Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an <c>autoFilter</c> element
     /// after the cells, and the hidden <c>_xlnm._FilterDatabase</c> Excel names its range by. The rows it filters out are the
-    /// caller's to write hidden (<see cref="XlsxWriter.AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>),
+    /// caller's to write hidden (<see cref="XlsxSheetOptions.HiddenRows"/>),
     /// as Excel writes them.
     /// </summary>
     /// <param name="filter">The AutoFilter.</param>

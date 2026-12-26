@@ -3,11 +3,11 @@
 
 import { parseCell } from './cell-reference';
 import { standInAuthor, type XlsxComment, type XlsxCommentsRead, type XlsxCommentThread, type XlsxNote, type XlsxPerson } from './comments';
-import { parseInt32 } from './invariant';
+import { parseInt32 } from '../../shared/src/invariant';
 import { commentsType, personType, threadedCommentType, vmlDrawingType } from './names';
 import type { Package } from './package';
 import { relationships, type Relationship } from './relationships';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 import { bool } from './values';
 import { readWhole, type WholeElement } from './whole-element';
 import { decodeXString } from './x-string';

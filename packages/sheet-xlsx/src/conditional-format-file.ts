@@ -11,7 +11,7 @@ import {
     BorderLine, CellColour, CellFill, ConditionalFormat, ConditionalLook, DataBar, IconSet, NumberFormat,
     type CellAddress, type CellRange, type ColourScalePoint, type ConditionTextOperator, type Culture, type DataBarEnd, type Entry, type FormatCondition, type IconStep, type ScalePlace,
 } from '@ex-grid/sheet-engine';
-import { parseDouble, roundTrip } from './invariant';
+import { parseDouble, roundTrip } from '../../shared/src/invariant';
 import { defined, unreachable } from './must';
 import { differentialCode } from './number-formats';
 import { formulaEntry, rangeOf, ruleFormula, type StoredRuleFormula } from './rule-parts';

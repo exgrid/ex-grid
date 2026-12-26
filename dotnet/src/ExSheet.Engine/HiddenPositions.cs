@@ -8,9 +8,8 @@ public readonly record struct HiddenRun(int First, int Last);
 /// <summary>
 /// The rows, or the columns, a Sheet hides (<c>CONTEXT.md</c>, Hidden Rows and Columns; ADR-0731): runs of
 /// 0-based positions, in order, none touching another, so a Sheet that hides every row below its data holds two
-/// numbers, not a million. Immutable: hiding or showing makes another. ExSheet shows the grid the positions this
-/// does not hold, so it also turns a position into its index among the shown ones and back. The Script Core's
-/// <c>HiddenPositions</c> (<c>packages/sheet-engine/src/hidden-positions.ts</c>) is its twin.
+/// numbers, not a million. Immutable: hiding or showing makes another. The Script Core's <c>HiddenPositions</c>
+/// (<c>packages/sheet-engine/src/hidden-positions.ts</c>) is its twin, and draws the grid without them.
 /// </summary>
 public sealed class HiddenPositions : IEquatable<HiddenPositions>
 {
@@ -51,9 +50,6 @@ public sealed class HiddenPositions : IEquatable<HiddenPositions>
 
     /// <summary>Whether every position from <paramref name="first"/> to <paramref name="last"/> is hidden.</summary>
     public bool HasAll(int first, int last) => RunAtOrBefore(first) is { } run && last <= run.Last;
-
-    /// <summary>Whether any position from <paramref name="first"/> to <paramref name="last"/> is hidden.</summary>
-    public bool HasAny(int first, int last) => _runs.Any(run => run.First <= last && run.Last >= first);
 
     /// <summary>These with the positions <paramref name="first"/> to <paramref name="last"/> hidden too.</summary>
     internal HiddenPositions Hide(int first, int last)
@@ -116,36 +112,6 @@ public sealed class HiddenPositions : IEquatable<HiddenPositions>
 
     /// <summary>These with nothing past <paramref name="last"/> (a Sheet Size's edge).</summary>
     internal HiddenPositions Within(int last) => last < 0 ? None : last == int.MaxValue ? this : Show(last + 1, int.MaxValue);
-
-    /// <summary>How many positions before <paramref name="position"/> are hidden.</summary>
-    public int HiddenBefore(int position)
-    {
-        var hidden = 0;
-        foreach (var run in _runs)
-        {
-            if (run.First >= position) break;
-            hidden += Math.Min(run.Last, position - 1) - run.First + 1;
-        }
-        return hidden;
-    }
-
-    /// <summary>
-    /// The index among the shown positions of <paramref name="position"/>, the first shown at or after it when
-    /// it is hidden: what the grid calls it, as ExSheet shows the grid the positions not hidden (ADR-0731 section 3).
-    /// </summary>
-    public int ShownIndexOf(int position) => position - HiddenBefore(position);
-
-    /// <summary>The position shown at <paramref name="index"/> among the shown positions: <see cref="ShownIndexOf"/>'s inverse over shown positions.</summary>
-    public int PositionOfShown(int index)
-    {
-        var position = index;
-        foreach (var run in _runs)
-        {
-            if (run.First > position) break;
-            position += run.Last - run.First + 1;
-        }
-        return position;
-    }
 
     /// <summary>Whether these hide what <paramref name="other"/> hides.</summary>
     public bool Equals(HiddenPositions? other) => other is not null && _runs.AsSpan().SequenceEqual(other._runs);

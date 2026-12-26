@@ -52,9 +52,6 @@ internal sealed class Slicer
         };
     }
 
-    /// <summary>Whether the slice was found spent, so that the next piece of work yields first.</summary>
-    public bool IsSpent => _spent;
-
     /// <summary>
     /// The pass over stored rows [0, <paramref name="count"/>), in steps of
     /// <see cref="PivotSlicing.RecordsPerCheck"/> rows, the clock read after each, a slice ended once

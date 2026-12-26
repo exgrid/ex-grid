@@ -1,6 +1,5 @@
-// The words ExSheet shows, by id (ADR-0370, section 10): its English, transcribed from the C# package's
-// SheetWords, SheetCommandIds and FormatCellsOffer, and its Japanese. A word with {0} (and {1}, {2}) is a
-// template, its arguments put in by SheetWords.
+// The words ExSheet shows, by id (ADR-0370, section 10): its English and its Japanese. A word with {0} (and {1},
+// {2}) is a template, its arguments put in by SheetWords.
 //
 // The Japanese is Excel's Japanese edition's where Excel shows the same thing — Format Cells' tabs, categories,
 // alignments, font styles, presets and standard colours (セルの書式設定, 表示形式, ユーザー定義, 外枠, 濃い赤),
@@ -13,7 +12,7 @@ import type { SheetWordId } from './sheet-words';
 const editOpenThenTryAgain = 'Press Enter to commit the edit or Escape to cancel it, then try again.';
 const japaneseEditOpenThenTryAgain = 'Enter キーで編集を確定するか Esc キーで取り消してから、もう一度実行してください。';
 
-/** ExSheet's English, for every id: the C# package's words, character for character. */
+/** ExSheet's English, for every id. The C# package says the few a .NET Consumer asks for by id the same (`SheetCommandIds.EnglishFor`). */
 export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Object.freeze({
     'formulaUnreadable': "This Formula cannot be read at character {0}: {1}",
     'addressUnreadable':

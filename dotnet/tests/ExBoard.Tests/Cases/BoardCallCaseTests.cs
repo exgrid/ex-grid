@@ -35,9 +35,9 @@ public class BoardCallCaseTests
         // A case with `drawn` and `diff` answers a Board sent again over one the user changed (ADR-0722).
         // One with `asks` is of a host that has an AI for AI Columns (ADR-0893).
         var asks = (bool?)entry["asks"] ?? false;
-        var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null, null, null, null, true, null, asks).Board : null;
+        var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null, new BoardAnswerOptions { Asks = asks }).Board : null;
         var diff = entry["diff"] is { } changed ? BoardDiff.Read((string)changed!) : null;
-        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn, figures: true, (double?)entry["width"], asks);
+        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, new BoardAnswerOptions { Diff = diff, Drawn = drawn, Width = (double?)entry["width"], Asks = asks });
         Assert.Equal((string)entry["text"]!, answer.Text);
         Assert.Equal((bool)entry["accepted"]!, answer.Accepted);
         // What the host is told of the cells the call changes (ADR-0890).

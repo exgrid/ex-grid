@@ -8,9 +8,6 @@ import type { Evaluator } from '../evaluator';
 import type { FunctionCall } from '../function-definition';
 import { Operand } from '../operand';
 
-/** A function of the declared set, as a declaration names it. */
-export type FunctionBody = (call: FunctionCall) => Operand;
-
 /**
  * Whether an argument where one Value is wanted holds several: a range of several cells, a Linked Table's
  * column of several, an array, or a 3D Reference that reached a function reading it across its span
@@ -181,9 +178,4 @@ export function arrayOrValue(operand: Operand): Operand {
 /** The numbers sorted ascending, as C#'s `List<double>.Sort` sorts finite doubles. */
 export function sortNumbers(numbers: number[]): void {
     numbers.sort((a, b) => a - b);
-}
-
-/** The Value of an Error Value. */
-export function errorResult(error: ErrorValue): Operand {
-    return Operand.ofError(error);
 }

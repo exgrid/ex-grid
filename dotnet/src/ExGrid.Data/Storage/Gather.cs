@@ -165,8 +165,6 @@ internal sealed class KeyIndexer
 
     public KeyIndex Index { get; }
 
-    public int Rows => next;
-
     /// <summary>
     /// Indexes rows until they are all indexed or the clock passes <paramref name="deadline"/>, a
     /// chunk at a time, each chunk within one segment: its keys as they lie in the segment's array, up

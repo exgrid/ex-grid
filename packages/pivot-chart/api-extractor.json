@@ -1,7 +1,7 @@
 // The public surface of @ex-grid/pivot-chart (ADR-0370, section 5; ADR-0201). scripts/build.mjs runs it.
 {
   "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
-  "mainEntryPointFilePath": "<projectFolder>/temp/types/index.d.ts",
+  "mainEntryPointFilePath": "<projectFolder>/temp/types/pivot-chart/src/index.d.ts",
   // The build's settings, which read the engines as they are published; tsconfig.json reads its sources.
   "compiler": { "tsconfigFilePath": "<projectFolder>/tsconfig.build.json" },
   // The engines' declarations stay imports of their own, as its JavaScript does.

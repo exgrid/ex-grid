@@ -80,6 +80,16 @@ public class ChartSpecToolTests
         Assert.Equal("draw_chart", ChartSpec.Tool.Name);
         Assert.Contains("Data Handle", ChartSpec.Tool.Description);
     }
+
+    [Fact] // ADR-0723: the schema is put together from two files, and holds every definition it refers to and no other
+    public void The_schema_holds_every_definition_it_refers_to_and_no_other()
+    {
+        var referred = System.Text.RegularExpressions.Regex.Matches(ChartSpec.Tool.InputSchema, """
+            "\$ref":"#/\$defs/(\w+)"
+            """).Select(match => match.Groups[1].Value).Distinct();
+        using var schema = System.Text.Json.JsonDocument.Parse(ChartSpec.Tool.InputSchema);
+        Assert.Equal(schema.RootElement.GetProperty("$defs").EnumerateObject().Select(d => d.Name).Order(StringComparer.Ordinal), referred.Order(StringComparer.Ordinal));
+    }
 }
 
 // The tree of ADR-0321, its nodes and edges, is read by the shared cases of tests/cases/chart/spec-edges.json, and what its

@@ -5,9 +5,6 @@
 
 import { instantOf, plainDateOf, plainDateTimeOf, type RowKey } from '@ex-grid/core';
 
-/** A value as .NET writes it: a JSON value, or one of the tagged values JSON cannot carry. */
-export type WireValue = null | string | number | boolean | WireTagged;
-
 /**
  * A value JSON cannot carry, tagged by `$`: `i` a whole number past what a double holds exactly, as its decimal
  * text, read as a `bigint` (C#'s long); `f` a double that is not finite (`NaN`, `Infinity`, `-Infinity`); `d` a

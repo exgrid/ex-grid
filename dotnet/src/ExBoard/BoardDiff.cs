@@ -48,21 +48,12 @@ public sealed class BoardDiff
     {
     }
 
-    /// <summary>A Diff of these parts, sheets' among them (ADR-0800), each keyed by its view's id; a view has one part at
-    /// most.</summary>
-    /// <exception cref="ArgumentException">A view has more than one part.</exception>
-    public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
-        IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets)
-        : this(grids, pivots, charts, sheets, null)
-    {
-    }
-
-    /// <summary>A Diff of these parts, each keyed by its view's id, a view having one part at most, and of what the user filled
-    /// in of each input (ADR-0806), by the input's name.</summary>
+    /// <summary>A Diff of these parts, sheets' among them (ADR-0800), each keyed by its view's id, a view having one part at
+    /// most, and of what the user filled in of each input (ADR-0806), by the input's name.</summary>
     /// <exception cref="ArgumentException">A view has more than one part.</exception>
     public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
         IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets,
-        IReadOnlyDictionary<string, BoardEnteredChange>? inputs)
+        IReadOnlyDictionary<string, BoardEnteredChange>? inputs = null)
     {
         Inputs = (inputs ?? new Dictionary<string, BoardEnteredChange>()).Where(input => input.Value.Rows.Count > 0 || input.Value.Answered.Count > 0).ToDictionary(StringComparer.Ordinal).AsReadOnly();
         Grids = Copy(grids);
@@ -1345,25 +1336,14 @@ public sealed class BoardEnteredChange
 {
     /// <summary>An input's part.</summary>
     /// <param name="key">The columns of the key, as the input declared them then.</param>
-    /// <param name="kinds">The kinds of the key's columns and of those filled in, as the input declared them then.</param>
-    /// <param name="rows">The rows filled in.</param>
-    /// <exception cref="ArgumentException">The key names no column, a row's key holds another number of values, two rows have one
-    /// key, or a column's kind is not given.</exception>
-    public BoardEnteredChange(IReadOnlyList<string> key, IReadOnlyDictionary<string, SnapshotKind> kinds, IEnumerable<BoardEnteredRow> rows)
-        : this(key, kinds, rows, null)
-    {
-    }
-
-    /// <summary>An input's part, with what an AI answered (ADR-0893).</summary>
-    /// <param name="key">The columns of the key, as the input declared them then.</param>
     /// <param name="kinds">The kinds of the key's columns, of those filled in and of those an AI answered, as the input declared them
     /// then.</param>
     /// <param name="rows">The rows filled in.</param>
-    /// <param name="answered">What an AI answered, by its AI Column; null for nothing.</param>
+    /// <param name="answered">What an AI answered (ADR-0893), by its AI Column; null for nothing.</param>
     /// <exception cref="ArgumentException">The key names no column, a row's key holds another number of values, two rows or two answers of
     /// a column have one key, or a column's kind is not given.</exception>
     public BoardEnteredChange(IReadOnlyList<string> key, IReadOnlyDictionary<string, SnapshotKind> kinds, IEnumerable<BoardEnteredRow> rows,
-        IReadOnlyDictionary<string, IReadOnlyList<BoardAnswer>>? answered)
+        IReadOnlyDictionary<string, IReadOnlyList<BoardAnswer>>? answered = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -1418,16 +1398,8 @@ public sealed class BoardSheetChange
     /// <summary>A sheet's part.</summary>
     /// <param name="written">The Workbook Document the Board wrote.</param>
     /// <param name="workbook">The Workbook Document as the user left it.</param>
-    public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook)
-        : this(written, workbook, false)
-    {
-    }
-
-    /// <summary>A sheet's part, whose cells the user may have moved.</summary>
-    /// <param name="written">The Workbook Document the Board wrote.</param>
-    /// <param name="workbook">The Workbook Document as the user left it.</param>
     /// <param name="moved">Whether the user moved cells of it.</param>
-    public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook, bool moved)
+    public BoardSheetChange(WorkbookDocument written, WorkbookDocument workbook, bool moved = false)
     {
         ArgumentNullException.ThrowIfNull(written);
         ArgumentNullException.ThrowIfNull(workbook);

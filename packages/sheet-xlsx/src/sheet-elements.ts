@@ -1,8 +1,8 @@
 import { automaticColor, indexedColor, rgbColor, themeColor, type XlsxColor, type XlsxElement } from '@ex-grid/data-xlsx';
 import { CellAddress, columnCount, rowCount } from '@ex-grid/sheet-engine';
-import { parseDouble } from './invariant';
+import { parseDouble } from '../../shared/src/invariant';
 import type { NotCarriedKind } from './open-report';
-import { trimWhiteSpace } from './text-casing';
+import { trimWhiteSpace } from '../../shared/src/text-casing';
 
 // What a worksheet's element the file layer does not read holds that the Open Report says (ADR-0330 §4), as ExSheet.Xlsx's
 // SheetElements says it: what changes how the Sheet looks or prints, or what else it held. Every file Excel writes carries

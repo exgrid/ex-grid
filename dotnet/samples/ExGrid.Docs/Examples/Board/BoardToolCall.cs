@@ -41,5 +41,5 @@ public static class BoardToolCall
     /// <summary>What the tool answers a call that sends the Board again: <paramref name="diff"/>, what the user changed on
     /// <paramref name="drawn"/>, is kept where the call sets nothing anew, and the answer says what was kept and dropped.</summary>
     public static BoardSpecAnswer Answer(string call, BoardDiff? diff, BoardReading? drawn)
-        => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null, null, diff, drawn);
+        => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null, new BoardAnswerOptions { Diff = diff, Drawn = drawn });
 }

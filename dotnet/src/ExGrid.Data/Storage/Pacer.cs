@@ -33,8 +33,6 @@ internal sealed class Pacer
     /// <summary>Whether the current slice has spent its budget.</summary>
     public bool Due => Stopwatch.GetTimestamp() >= Deadline;
 
-    public CancellationToken CancellationToken => cancellationToken;
-
     /// <summary>Ends the slice: reports <paramref name="state"/>, yields, and starts the next slice,
     /// unless the load was cancelled meanwhile.</summary>
     public async ValueTask EndSliceAsync(SnapshotProgress state)

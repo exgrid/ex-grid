@@ -2,7 +2,7 @@
 // reads it. The part is small and is read whole.
 
 import { differentialFormatsOf, type DifferentialFormatRead } from './conditional-format-read';
-import { parseHex32 } from './invariant';
+import { parseHex32 } from '../../shared/src/invariant';
 import { Package } from './package';
 import {
     borderStyleNames, defaultStyles, firstCustomNumberFormat, horizontalNames, noBorderEdge, noFill, verticalNames,

@@ -184,16 +184,6 @@ public sealed class DataValidation : IEquatable<DataValidation>, IRangedRule<Dat
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Ranges[0], Ranges.Count, Rule, ErrorAlert);
 
-    /// <summary>
-    /// Whether <paramref name="other"/> allows and says of its cells what this one does of its own, each relative Reference
-    /// read from its own cell: what Excel's "all other cells with the same settings" asks.
-    /// </summary>
-    public bool SaysAs(DataValidation other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        return Rule.GetType() == other.Rule.GetType() && Over(other.Ranges).IsSameAs(other);
-    }
-
     private bool IsSameAs(DataValidation other) =>
         Rule == other.Rule && IgnoreBlank == other.IgnoreBlank && DropDown == other.DropDown && InputMessage == other.InputMessage
         && ShowsInputMessage == other.ShowsInputMessage && ErrorAlert == other.ErrorAlert && RaisesErrorAlert == other.RaisesErrorAlert;
@@ -241,4 +231,7 @@ public sealed class DataValidation : IEquatable<DataValidation>, IRangedRule<Dat
     DataValidation IRangedRule<DataValidation>.WithRanges(IReadOnlyList<CellRange> ranges) => new(ranges, Rule, this);
 
     DataValidation IRangedRule<DataValidation>.Rewritten(Func<Reference, Reference?> map, Func<string, string?>? requalify) => Rewritten(map, requalify);
+
+    // What Excel's "all other cells with the same settings" asks.
+    bool IRangedRule<DataValidation>.SaysAs(DataValidation other) => Rule.GetType() == other.Rule.GetType() && Over(other.Ranges).IsSameAs(other);
 }

@@ -21,6 +21,8 @@
     <!-- The shared Board cases (ADR-0370 section 3): written once as data, run here against ExBoard and by
          Vitest against @ex-grid/board. tests/cases/README.md says what a file holds. -->
     <None Include="..\..\..\tests\cases\board\**\*.json" Link="cases\board\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The files that write the tools both packages hand out (ADR-0723). -->
+    <None Include="..\..\..\packages\board\src\tools\*.json;..\..\..\packages\shared\src\chart-spec-definitions.json" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

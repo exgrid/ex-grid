@@ -152,16 +152,16 @@ public class SheetXlsxCaseTests
             : await FileOf(Must(step, "open").AsObject());
         var given = step["options"]?.AsObject() ?? [];
         Known(given, "maxUncompressedBytes", "maxCells", "unreadCells");
-        var options = new XlsxReadOptions
+        var options = new XlsxOpenOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            UnreadCells = given["unreadCells"] is { } unread ? Enum.Parse<XlsxUnreadCells>((string)unread!, ignoreCase: true) : XlsxUnreadCells.Mark,
         };
         var opening = step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture;
         try
         {
-            var (document, report) = await XlsxWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), opening,
-                [], given["unreadCells"] is { } unread ? Enum.Parse<XlsxUnreadCells>((string)unread!, ignoreCase: true) : XlsxUnreadCells.Mark, options, Token);
+            var (document, report) = await XlsxWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), opening, options, Token);
             run.Workbook = Workbook.Open(document);
             var answer = new JsonObject();
             if ((bool?)step["document"] ?? true)

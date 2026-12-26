@@ -9,11 +9,11 @@ import {
 } from '@ex-grid/sheet-engine';
 import { carries } from './carried-text';
 import { days1904 } from './date-formats';
-import { parseDouble, roundTrip } from './invariant';
+import { parseDouble, roundTrip } from '../../shared/src/invariant';
 import { unreachable } from './must';
 import { rangeOf, ruleFormula, type StoredRuleFormula } from './rule-parts';
 import { XlsxSaveError } from './save-error';
-import { trimWhiteSpace } from './text-casing';
+import { trimWhiteSpace } from '../../shared/src/text-casing';
 
 /**
  * What of a worksheet's data validation ExSheet does not carry (`NotCarried.detail`): a rule whose Formula ExSheet cannot read

@@ -2,7 +2,7 @@ import {
     CellAddress, CellRange, SheetAutoFilter, whyNotASheetTableName, whyNotATable, type Entry, type SheetDocumentCell, type SheetTable,
 } from '@ex-grid/sheet-engine';
 import type { XlsxAutoFilterRead, XlsxDefinedName, XlsxReader, XlsxTableRead } from '@ex-grid/data-xlsx';
-import { equalsIgnoreCase, foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { elementAt } from './must';
 
 // A workbook's Excel Tables (ADR-0330 §4, ADR-0833), as ExSheet.Xlsx's ExcelTables reads them: each carried as a Sheet Table, or

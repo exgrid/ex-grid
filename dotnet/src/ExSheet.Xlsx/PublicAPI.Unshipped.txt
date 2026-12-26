@@ -1,6 +1,11 @@
 #nullable enable
 ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind
-static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, System.Collections.Generic.IReadOnlyCollection<string!>! customFunctions, ExGrid.Data.Xlsx.XlsxReadOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.XlsxOpenResult!>
+ExSheet.Xlsx.XlsxOpenOptions
+ExSheet.Xlsx.XlsxOpenOptions.CustomFunctions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+ExSheet.Xlsx.XlsxOpenOptions.CustomFunctions.init -> void
+ExSheet.Xlsx.XlsxOpenOptions.UnreadCells.get -> ExSheet.Xlsx.XlsxUnreadCells
+ExSheet.Xlsx.XlsxOpenOptions.UnreadCells.init -> void
+ExSheet.Xlsx.XlsxOpenOptions.XlsxOpenOptions() -> void
 ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.get -> System.Func<string!, string!, ExSheet.Engine.NumberFormat?>?
 ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.init -> void
 ExSheet.Xlsx.NotCarriedKind.TableStyles = 36 -> ExSheet.Xlsx.NotCarriedKind
@@ -36,4 +41,3 @@ override ExSheet.Xlsx.UnreadCellRead.ToString() -> string!
 static ExSheet.Xlsx.UnreadCellRead.operator !=(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
 static ExSheet.Xlsx.UnreadCellRead.operator ==(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
 ExSheet.Xlsx.XlsxSaveRefusal.UnreadFormula = 7 -> ExSheet.Xlsx.XlsxSaveRefusal
-static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, System.Collections.Generic.IReadOnlyCollection<string!>! customFunctions, ExSheet.Xlsx.XlsxUnreadCells unreadCells, ExGrid.Data.Xlsx.XlsxReadOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.XlsxOpenResult!>

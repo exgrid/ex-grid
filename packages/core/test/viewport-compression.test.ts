@@ -1,6 +1,5 @@
 // The properties of the compressed mapping over many offsets (ADR-0053), which single cases cannot
-// state. dotnet/tests/ExGrid.Tests/ViewportCompressionTests.cs holds the C# core to the same ones; the single
-// answers are shared cases (tests/cases/viewport/compression.json).
+// state. The single answers are shared cases (tests/cases/viewport/compression.json).
 import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import { ViewportGeometry } from '../src/viewport/viewport-geometry';

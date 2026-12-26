@@ -34,7 +34,7 @@ user had changed, so the AI described a Board the user was not looking at.*
   `Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.` Neither sentence is
   written when the user changed nothing, so a first drawing's answer is as before.
 - **The host hands the answer the Diff it holds and the Board it drew** (`answerBoardSpec(json, tables, { diff,
-  drawn })`, C#'s `BoardSpec.Answer(json, tables, culture, diff, drawn)`), and draws the Board bound, its Diff with it.
+  drawn })`, C#'s `BoardAnswerOptions.Diff` and `Drawn`), and draws the Board bound, its Diff with it.
   A Board component handed a new Board with no new Diff does the same against the Board it shows, so a host that hands
   only the new Board draws what the answer said.
 - **Both sides alike**, held by the shared `boardCall` cases, which gain `drawn` (the call drawn before) and `diff`.

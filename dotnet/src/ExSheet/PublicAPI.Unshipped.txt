@@ -1,4 +1,137 @@
 #nullable enable
+*REMOVED*ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.Bottom = 2 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.InsideHorizontal = 1 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.InsideVertical = 4 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.Left = 3 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.Right = 5 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderEdge.Top = 0 -> ExSheet.BorderEdge
+*REMOVED*ExSheet.BorderPreset
+*REMOVED*ExSheet.BorderPreset.Inside = 2 -> ExSheet.BorderPreset
+*REMOVED*ExSheet.BorderPreset.None = 0 -> ExSheet.BorderPreset
+*REMOVED*ExSheet.BorderPreset.Outline = 1 -> ExSheet.BorderPreset
+*REMOVED*ExSheet.ColourTarget
+*REMOVED*ExSheet.ColourTarget.Border = 2 -> ExSheet.ColourTarget
+*REMOVED*ExSheet.ColourTarget.Fill = 1 -> ExSheet.ColourTarget
+*REMOVED*ExSheet.ColourTarget.Font = 0 -> ExSheet.ColourTarget
+*REMOVED*ExSheet.FontStyle
+*REMOVED*ExSheet.FontStyle.Bold = 2 -> ExSheet.FontStyle
+*REMOVED*ExSheet.FontStyle.BoldItalic = 3 -> ExSheet.FontStyle
+*REMOVED*ExSheet.FontStyle.Italic = 1 -> ExSheet.FontStyle
+*REMOVED*ExSheet.FontStyle.Regular = 0 -> ExSheet.FontStyle
+*REMOVED*ExSheet.FormatCellsDraft
+*REMOVED*ExSheet.FormatCellsDraft.Alignment.get -> ExSheet.Engine.HorizontalAlignment
+*REMOVED*ExSheet.FormatCellsDraft.ApplyPreset(ExSheet.BorderPreset preset) -> void
+*REMOVED*ExSheet.FormatCellsDraft.CanApply(ExSheet.BorderPreset preset) -> bool
+*REMOVED*ExSheet.FormatCellsDraft.CanSet(ExSheet.BorderEdge edge) -> bool
+*REMOVED*ExSheet.FormatCellsDraft.Category.get -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.FormatCellsDraft.Change.get -> ExSheet.Engine.CellFormatChange!
+*REMOVED*ExSheet.FormatCellsDraft.ColourText(ExSheet.ColourTarget target) -> string!
+*REMOVED*ExSheet.FormatCellsDraft.CurrencySymbol.get -> string!
+*REMOVED*ExSheet.FormatCellsDraft.DecimalPlaces.get -> int
+*REMOVED*ExSheet.FormatCellsDraft.EdgeLine(ExSheet.BorderEdge edge) -> ExSheet.Engine.BorderLine?
+*REMOVED*ExSheet.FormatCellsDraft.Fill.get -> ExSheet.Engine.CellFill
+*REMOVED*ExSheet.FormatCellsDraft.FontColour.get -> ExSheet.Engine.CellColour
+*REMOVED*ExSheet.FormatCellsDraft.FontStyle.get -> ExSheet.FontStyle?
+*REMOVED*ExSheet.FormatCellsDraft.HasInsideHorizontal.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.HasInsideVertical.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.IsNormalFont.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.IsTouched.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.LineColour.get -> ExSheet.Engine.CellColour
+*REMOVED*ExSheet.FormatCellsDraft.LineStyle.get -> ExSheet.Engine.BorderLineStyle
+*REMOVED*ExSheet.FormatCellsDraft.NegativeNumber.get -> int
+*REMOVED*ExSheet.FormatCellsDraft.NegativeNumbers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*ExSheet.FormatCellsDraft.NumberFormatCode.get -> string!
+*REMOVED*ExSheet.FormatCellsDraft.NumberFormatRefusal.get -> string?
+*REMOVED*ExSheet.FormatCellsDraft.Opening.get -> ExSheet.Engine.CellFormat!
+*REMOVED*ExSheet.FormatCellsDraft.Refusal.get -> string?
+*REMOVED*ExSheet.FormatCellsDraft.SelectCategory(ExSheet.NumberFormatCategory category) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetAlignment(ExSheet.Engine.HorizontalAlignment alignment) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetColourText(ExSheet.ColourTarget target, string! text) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetDecimalPlaces(int places) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetFill(ExSheet.Engine.CellFill fill) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetFontColour(ExSheet.Engine.CellColour colour) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetFontStyle(ExSheet.FontStyle style) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetLineColour(ExSheet.Engine.CellColour colour) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetLineStyle(ExSheet.Engine.BorderLineStyle style) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetNegativeNumber(int index) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetNormalFont() -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetStrikethrough(bool strikethrough) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetThousandsSeparator(bool separator) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetType(string! code) -> void
+*REMOVED*ExSheet.FormatCellsDraft.SetUnderline(bool underline) -> void
+*REMOVED*ExSheet.FormatCellsDraft.Strikethrough.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.TakesDecimalPlaces.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.ThousandsSeparator.get -> bool
+*REMOVED*ExSheet.FormatCellsDraft.ToggleEdge(ExSheet.BorderEdge edge) -> void
+*REMOVED*ExSheet.FormatCellsDraft.TypeCode.get -> string!
+*REMOVED*ExSheet.FormatCellsDraft.Types.get -> System.Collections.Generic.IReadOnlyList<string!>!
+*REMOVED*ExSheet.FormatCellsDraft.Underline.get -> bool
+*REMOVED*ExSheet.FormatCellsOffer
+*REMOVED*ExSheet.FormatCellsTab
+*REMOVED*ExSheet.FormatCellsTab.Alignment = 1 -> ExSheet.FormatCellsTab
+*REMOVED*ExSheet.FormatCellsTab.Border = 3 -> ExSheet.FormatCellsTab
+*REMOVED*ExSheet.FormatCellsTab.Fill = 4 -> ExSheet.FormatCellsTab
+*REMOVED*ExSheet.FormatCellsTab.Font = 2 -> ExSheet.FormatCellsTab
+*REMOVED*ExSheet.FormatCellsTab.Number = 0 -> ExSheet.FormatCellsTab
+*REMOVED*ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Accounting = 3 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Currency = 2 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Custom = 11 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Date = 4 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Fraction = 7 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.General = 0 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Number = 1 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Percentage = 6 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Scientific = 8 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Special = 10 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Text = 9 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategory.Time = 5 -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategoryOffer
+*REMOVED*ExSheet.NumberFormatCategoryOffer.<Clone>$() -> ExSheet.NumberFormatCategoryOffer!
+*REMOVED*ExSheet.NumberFormatCategoryOffer.Category.get -> ExSheet.NumberFormatCategory
+*REMOVED*ExSheet.NumberFormatCategoryOffer.Category.init -> void
+*REMOVED*ExSheet.NumberFormatCategoryOffer.Deconstruct(out ExSheet.NumberFormatCategory Category, out string? DisabledReason) -> void
+*REMOVED*ExSheet.NumberFormatCategoryOffer.DisabledReason.get -> string?
+*REMOVED*ExSheet.NumberFormatCategoryOffer.DisabledReason.init -> void
+*REMOVED*ExSheet.NumberFormatCategoryOffer.Enabled.get -> bool
+*REMOVED*ExSheet.NumberFormatCategoryOffer.Equals(ExSheet.NumberFormatCategoryOffer? other) -> bool
+*REMOVED*ExSheet.NumberFormatCategoryOffer.NumberFormatCategoryOffer(ExSheet.NumberFormatCategory Category, string? DisabledReason) -> void
+*REMOVED*ExSheet.PaletteSwatch
+*REMOVED*ExSheet.PaletteSwatch.<Clone>$() -> ExSheet.PaletteSwatch!
+*REMOVED*ExSheet.PaletteSwatch.Colour.get -> ExSheet.Engine.CellColour
+*REMOVED*ExSheet.PaletteSwatch.Colour.init -> void
+*REMOVED*ExSheet.PaletteSwatch.Deconstruct(out string! Name, out ExSheet.Engine.CellColour Colour) -> void
+*REMOVED*ExSheet.PaletteSwatch.Equals(ExSheet.PaletteSwatch? other) -> bool
+*REMOVED*ExSheet.PaletteSwatch.Name.get -> string!
+*REMOVED*ExSheet.PaletteSwatch.Name.init -> void
+*REMOVED*ExSheet.PaletteSwatch.PaletteSwatch(string! Name, ExSheet.Engine.CellColour Colour) -> void
+*REMOVED*override ExSheet.NumberFormatCategoryOffer.Equals(object? obj) -> bool
+*REMOVED*override ExSheet.NumberFormatCategoryOffer.GetHashCode() -> int
+*REMOVED*override ExSheet.NumberFormatCategoryOffer.ToString() -> string!
+*REMOVED*override ExSheet.PaletteSwatch.Equals(object? obj) -> bool
+*REMOVED*override ExSheet.PaletteSwatch.GetHashCode() -> int
+*REMOVED*override ExSheet.PaletteSwatch.ToString() -> string!
+*REMOVED*static ExSheet.FormatCellsDraft.TryReadHex(string! text, out ExSheet.Engine.CellColour colour) -> bool
+*REMOVED*static ExSheet.FormatCellsOffer.Alignments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.HorizontalAlignment>!
+*REMOVED*static ExSheet.FormatCellsOffer.Categories.get -> System.Collections.Generic.IReadOnlyList<ExSheet.NumberFormatCategoryOffer!>!
+*REMOVED*static ExSheet.FormatCellsOffer.Edges.get -> System.Collections.Generic.IReadOnlyList<ExSheet.BorderEdge>!
+*REMOVED*static ExSheet.FormatCellsOffer.FontStyles.get -> System.Collections.Generic.IReadOnlyList<ExSheet.FontStyle>!
+*REMOVED*static ExSheet.FormatCellsOffer.LineStyleColumns.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.BorderLineStyle>!>!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.BorderEdge edge) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.Engine.BorderLineStyle style) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.Engine.HorizontalAlignment alignment) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.FontStyle style) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.FormatCellsTab tab) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.NameOf(ExSheet.NumberFormatCategory category) -> string!
+*REMOVED*static ExSheet.FormatCellsOffer.Presets.get -> System.Collections.Generic.IReadOnlyList<ExSheet.BorderPreset>!
+*REMOVED*static ExSheet.FormatCellsOffer.StandardColours.get -> System.Collections.Generic.IReadOnlyList<ExSheet.PaletteSwatch!>!
+*REMOVED*static ExSheet.FormatCellsOffer.Tabs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.FormatCellsTab>!
+*REMOVED*static ExSheet.FormatCellsOffer.ThemeColours.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.PaletteSwatch!>!>!
+*REMOVED*static ExSheet.NumberFormatCategoryOffer.operator !=(ExSheet.NumberFormatCategoryOffer? left, ExSheet.NumberFormatCategoryOffer? right) -> bool
+*REMOVED*static ExSheet.NumberFormatCategoryOffer.operator ==(ExSheet.NumberFormatCategoryOffer? left, ExSheet.NumberFormatCategoryOffer? right) -> bool
+*REMOVED*static ExSheet.PaletteSwatch.operator !=(ExSheet.PaletteSwatch? left, ExSheet.PaletteSwatch? right) -> bool
+*REMOVED*static ExSheet.PaletteSwatch.operator ==(ExSheet.PaletteSwatch? left, ExSheet.PaletteSwatch? right) -> bool
 const ExSheet.SheetCommandIds.CustomSort = "exsheet.custom-sort" -> string!
 const ExSheet.SheetCommandIds.DeleteComment = "exsheet.delete-comment" -> string!
 const ExSheet.SheetCommandIds.DeleteNote = "exsheet.delete-note" -> string!

@@ -1797,12 +1797,9 @@ public sealed class BoundSheetView : BoundView
         name => SheetViewWorkbook.TableRowsOf(_inputs[name], _snapshots[name], _conditions.Count == 0 ? null : Narrowing.Positions(_snapshots[name], _conditions)),
         StringComparer.Ordinal);
 
-    /// <summary>The user changed the Workbook: what it now is.</summary>
-    public void Edit(WorkbookDocument document) => Edit(document, false);
-
     /// <summary>The user changed the Workbook: what it now is, and whether any of its cells were moved
     /// (<see cref="BoardSheetChange.Moved"/>).</summary>
-    public void Edit(WorkbookDocument document, bool moved)
+    public void Edit(WorkbookDocument document, bool moved = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         _moved = moved;

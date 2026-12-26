@@ -79,8 +79,10 @@ internal static class PivotSourceCases
                 ? offers.AsArray().Select(a => PivotCases.Member<PivotAggregation>((string)a!)).ToArray()
                 : inner.Features.Aggregations;
             var counts = fetch["counts"];
-            var features = new PivotSourceFeatures(offered, inner.Features.CanRefresh, countsItems: counts is not null, answersLevels: fetch["levels"] is not null,
-                excludesPaths: false, groupsFields: fetch["groups"] is not null);
+            var features = new PivotSourceFeatures(offered, inner.Features.CanRefresh)
+            {
+                CountsItems = counts is not null, AnswersLevels = fetch["levels"] is not null, GroupsFields = fetch["groups"] is not null,
+            };
             var instead = fetch["answers"] is { } other ? Query(other.AsObject()) : null;
             // "replies": the answer document the server sends, whatever it is asked.
             var replies = fetch["replies"]?.ToJsonString();

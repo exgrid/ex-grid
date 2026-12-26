@@ -178,6 +178,23 @@ internals, as it ruled out handing ExPivot the Selection's.
   rejects for a package; and each edit made public with its own writer, which puts the subclasses on the
   surface for one adapter's sake.
 
+### Overloads that each add one parameter *(2026-12-25, in the refactoring before 0.7.0)*
+
+An optional parameter put on a published C# member breaks every assembly compiled against it, so a member that has to take
+more gets an overload. The threads that built 0.7.0 side by side each did that to the same members, and the version would have
+published what they left: `BoardSpec.Answer` in five forms, called as `(call, tables, null, null, null, true, 940, true)`;
+`XlsxWriter.AddSheet` in six, told apart by the type of their second argument; a fifth constructor of
+`PivotSourceFeatures`, one `bool` longer than the fourth.
+
+- **What no version has published is one member.** It takes what is new as optional parameters, or, where what is asked can go
+  on growing, as a class of options whose next option is a property (`BoardAnswerOptions`, `XlsxSheetOptions`,
+  `XlsxOpenOptions`, `DistributionRule`), or as properties of what is constructed (`PivotSourceFeatures`). Where TypeScript has
+  such options already, C#'s are the same ones.
+- **A published member stays as it is**, and `PublicAPI.Shipped.txt` with it. Where a `null` would fit it and the new one alike,
+  it is still the published one's (`OverloadResolutionPriority`).
+- **`PublicAPI.Unshipped.txt` is read for such chains before a cut moves it** into `Shipped`: from then on every link of a chain
+  stays until a version breaks it.
+
 ## Considered options
 
 - **Review every type and member, and reshape the poor ones, before `0.1.0`.** The strongest reading, but

@@ -41,36 +41,31 @@ public sealed class BoardInput
     {
     }
 
-    /// <summary>An input named <paramref name="name"/> declaring <paramref name="columns"/>, in order, and
-    /// computing <paramref name="computed"/> from them (ADR-0802), each a name and a formula beginning with
-    /// <c>=</c>, which reads the columns and those before it. A formula that cannot be read is refused as a
+    /// <summary>An input named <paramref name="name"/> declaring <paramref name="columns"/>, in order, with columns beside
+    /// them that its source does not hold: some computed, and some the user fills in. A formula that cannot be read, a key
+    /// that names no row, choices of a column that is no text and a start from a column of another kind are refused as a
     /// declaration of columns that cannot be is.</summary>
-    public BoardInput(string name, IEnumerable<DataShapeColumn> columns, IEnumerable<(string Name, string Formula)> computed)
-        : this(name, columns, computed, [], [])
-    {
-    }
-
-    /// <summary>An input named <paramref name="name"/> declaring <paramref name="columns"/>, in order, with
-    /// <paramref name="entered"/> the user fills in beside them, kept under the <paramref name="key"/> whose values together
-    /// name one row (ADR-0806), and computing <paramref name="computed"/> from them all (ADR-0802). A key that names no row,
-    /// choices of a column that is no text and a start from a column of another kind are refused as a declaration of columns
-    /// that cannot be is.</summary>
+    /// <param name="name">The input's name.</param>
+    /// <param name="columns">The columns its source holds.</param>
+    /// <param name="computed">The columns computed from the others (ADR-0802), each a name and a formula beginning with
+    /// <c>=</c>, which reads the columns, those the user fills in and those before it.</param>
+    /// <param name="key">The columns whose values together name one row, under which what the user fills in is kept
+    /// (ADR-0806); null where nobody fills any in.</param>
+    /// <param name="entered">The columns the user fills in; null for none.</param>
     public BoardInput(string name, IEnumerable<DataShapeColumn> columns, IEnumerable<(string Name, string Formula)> computed,
-        IEnumerable<string> key, IEnumerable<EnteredColumn> entered)
+        IEnumerable<string>? key = null, IEnumerable<EnteredColumn>? entered = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(computed);
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(entered);
         Name = name;
         // What a source holds is computed by nothing and filled in by nobody, whatever shape the columns were taken from.
         var declared = new DataShape(columns.Select(column => column with { Computed = null, Entered = null }));
         Columns = declared.Columns;
         if (Columns.Count == 0)
             throw new ArgumentException($"Input '{name}' declares no column.", nameof(columns));
-        Key = key.ToArray().AsReadOnly();
-        Entered = entered.ToArray().AsReadOnly();
+        Key = (key ?? []).ToArray().AsReadOnly();
+        Entered = (entered ?? []).ToArray().AsReadOnly();
         EnteredColumn.Check(name, Columns, Key, Entered, (_, message) => new ArgumentException(message, nameof(entered)));
         DataShapeColumn[] read = [.. Columns, .. Entered.Select(column => new DataShapeColumn(column.Name, column.Kind) { Entered = column })];
         this.computed = ComputedColumn.Read(name, read, [.. computed], (_, _, message) => new ArgumentException(message, nameof(computed)));

@@ -46,9 +46,6 @@ public sealed partial class ComputedColumnTests
 
     private static BoundBoard Bind(BoardReading board, Snapshot data) => BoundBoard.Bind(board, new Dictionary<string, Snapshot> { ["trades"] = data });
 
-    private static GridSelection Selected(params int[] rows) => rows.Aggregate(GridSelection.Empty, (selection, row) =>
-        selection.ToggleRange(new CellPosition(row, 0), new GridExtent(100, 3)));
-
     private static string[] Names(Snapshot snapshot) => [.. snapshot.Columns.Select(c => c.Name)];
 
     private static object?[] Shown(BoundBoard board, string id, string column) =>
@@ -91,7 +88,7 @@ public sealed partial class ComputedColumnTests
         var reading = Board([Blotter], """, "outputs": {"picked": {"from": "blotter", "on": ["desk", "pnl"], "confirm": "Use"}}""");
         var data = Rows(reading);
         var bound = Bind(reading, data);
-        bound.Select("blotter", Selected(1, 3));
+        bound.Select("blotter", SelectedCells.Rows(1, 3));
 
         var taken = bound.Confirm("picked")!.Take(data);
 
@@ -114,11 +111,11 @@ public sealed partial class ComputedColumnTests
         Assertion([20m, -20m, null, -20m], 4, [20m, -20m, -20m], "-20.00", "-20");
 
         // FX's variance is Credit's too.
-        board.Select("blotter", Selected(1));
+        board.Select("blotter", SelectedCells.Rows(1));
         Assertion([-20m, -20m], 2, [-20m, -20m], "-40.00", "-40");
 
         // A Blank is a value a link compares, as any column's is.
-        board.Select("blotter", Selected(2));
+        board.Select("blotter", SelectedCells.Rows(2));
         Assertion([null], 1, [], "No value", "0");
 
         board.Select("blotter", GridSelection.Empty);

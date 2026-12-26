@@ -38,12 +38,6 @@ export function decimalOf(value: number | bigint): ExactDecimal | undefined {
     return Object.freeze({ mantissa: parts.negative ? -magnitude : magnitude, scale: digits === 0 ? 0 : Math.max(power, 0) });
 }
 
-/** A whole count as a decimal. */
-export function decimalOfCount(count: number): ExactDecimal {
-    if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`A count is a whole number from 0, not ${count}.`);
-    return canonical(BigInt(count), 0);
-}
-
 /** `value` rounded to `places` decimal places, half to even, as C#'s `Math.Round(decimal, places)`, or away
  * from zero, as a .NET format string rounds one. A value already within `places` is returned as it is. */
 export function decimalRound(value: ExactDecimal, places: number, midpoint: Midpoint = 'toEven'): ExactDecimal {

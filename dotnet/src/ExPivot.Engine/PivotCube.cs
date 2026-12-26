@@ -436,13 +436,6 @@ internal sealed class AxisNode
         }
         return child!;
     }
-
-    /// <summary>This node and every ancestor, root last.</summary>
-    public IEnumerable<AxisNode> SelfAndAncestors()
-    {
-        for (var node = this; node is not null; node = node.Parent)
-            yield return node;
-    }
 }
 
 /// <summary>One Item of one field: its key, and the value that labels it — a text Item's first
@@ -454,12 +447,7 @@ internal sealed class ItemRef
         Key = key;
         FirstValue = firstValue;
         PublicKey = publicKey ?? key.ToPublic();
-        KeyHash = PublicKey.GetHashCode();
     }
-
-    /// <summary>The hash of <see cref="PublicKey"/>, computed once per Item: every node under the
-    /// Item combines it into its <see cref="AxisNode.PathHash"/>.</summary>
-    public int KeyHash { get; }
 
     public ItemKey Key { get; }
 

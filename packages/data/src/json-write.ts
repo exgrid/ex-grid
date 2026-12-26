@@ -1,6 +1,6 @@
 // JSON written as System.Text.Json writes it under its default encoder, so that a document both platforms write is
-// one text, byte for byte: a Board Diff (ADR-0340, Q7) is written in C# and in TypeScript alike, its parts read back
-// and written again. The core's View State writer holds its own copy of the string and the double rules.
+// one text, byte for byte: a Board Diff (ADR-0340, Q7), its parts read back and written again, the core's View State
+// and the pivot engine's documents.
 
 import { isJsonArray, jsonMember, jsonMemberNames, JsonNumber, type JsonValue } from './json';
 
@@ -39,10 +39,14 @@ function isLow(code: number): boolean {
  * refused. */
 export function jsonDoubleText(value: number): string {
     if (!Number.isFinite(value)) throw new RangeError(`${value} is no number JSON writes.`);
+    // Between 10^-4 and 10^15 both platforms write the shortest digits without an exponent, so JavaScript's own text is
+    // .NET's; outside it, and for -0, .NET's spelling is made by hand.
+    const magnitude = Math.abs(value);
+    if (magnitude >= 1e-4 && magnitude < 1e15) return String(value);
     const negative = value < 0 || Object.is(value, -0);
     if (value === 0) return negative ? '-0' : '0';
     // JavaScript's toExponential() with no argument writes the shortest digits that read back as the double.
-    const [mantissa = '', exponent = ''] = Math.abs(value).toExponential().split('e');
+    const [mantissa = '', exponent = ''] = magnitude.toExponential().split('e');
     const digits = mantissa.replace('.', '').replace(/0+$/u, '');
     const scale = Number(exponent) + 1;
     // .NET's FormatGeneral under the round-trip format: an exponent where the scale lies past 17 digits (or the

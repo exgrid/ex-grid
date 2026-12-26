@@ -455,6 +455,22 @@ ExGrid.Data.Xlsx.XlsxRowRun.First.init -> void
 ExGrid.Data.Xlsx.XlsxRowRun.Last.get -> int
 ExGrid.Data.Xlsx.XlsxRowRun.Last.init -> void
 ExGrid.Data.Xlsx.XlsxRowRun.XlsxRowRun(int First, int Last) -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions
+ExGrid.Data.Xlsx.XlsxSheetOptions.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>?
+ExGrid.Data.Xlsx.XlsxSheetOptions.Columns.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.Frozen.get -> ExGrid.Data.Xlsx.XlsxFrozenPanes?
+ExGrid.Data.Xlsx.XlsxSheetOptions.Frozen.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.HiddenRows.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>?
+ExGrid.Data.Xlsx.XlsxSheetOptions.HiddenRows.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.Outline.get -> ExGrid.Data.Xlsx.XlsxOutline?
+ExGrid.Data.Xlsx.XlsxSheetOptions.Outline.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.RowHeights.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowHeightRun!>?
+ExGrid.Data.Xlsx.XlsxSheetOptions.RowHeights.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.TabColor.get -> ExGrid.Data.Xlsx.XlsxColor?
+ExGrid.Data.Xlsx.XlsxSheetOptions.TabColor.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.Visibility.get -> ExGrid.Data.Xlsx.XlsxSheetVisibility
+ExGrid.Data.Xlsx.XlsxSheetOptions.Visibility.init -> void
+ExGrid.Data.Xlsx.XlsxSheetOptions.XlsxSheetOptions() -> void
 ExGrid.Data.Xlsx.XlsxSheetReader.AutoFilter.get -> ExGrid.Data.Xlsx.XlsxAutoFilterRead?
 ExGrid.Data.Xlsx.XlsxSheetReader.ConditionalFormats.get -> ExGrid.Data.Xlsx.XlsxConditionalFormatsRead!
 ExGrid.Data.Xlsx.XlsxSheetReader.DataValidations.get -> ExGrid.Data.Xlsx.XlsxDataValidationsRead!
@@ -492,9 +508,7 @@ ExGrid.Data.Xlsx.XlsxWorksheet.HiddenRowRuns.get -> System.Collections.Generic.I
 ExGrid.Data.Xlsx.XlsxWorksheet.HiddenRowRuns.init -> void
 ExGrid.Data.Xlsx.XlsxWorksheet.RowHeights.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowHeightRun!>!
 ExGrid.Data.Xlsx.XlsxWorksheet.RowHeights.init -> void
-ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxColor tabColor, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>? hiddenRows = null, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
-ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowHeightRun!>! rowHeights, ExGrid.Data.Xlsx.XlsxColor? tabColor = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>? hiddenRows = null, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible, ExGrid.Data.Xlsx.XlsxOutline? outline = null) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
-ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>! hiddenRows, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
+ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxSheetOptions! options) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
 override ExGrid.Data.Xlsx.XlsxAutoFilter.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxAutoFilter.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxAutoFilter.ToString() -> string!
@@ -661,7 +675,6 @@ ExGrid.Data.Xlsx.XlsxOutlineRun.XlsxOutlineRun(int First, int Last, int Level, b
 ExGrid.Data.Xlsx.XlsxSheetReader.RowOutlineRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>!
 ExGrid.Data.Xlsx.XlsxWorksheet.RowOutlineRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxOutlineRun!>!
 ExGrid.Data.Xlsx.XlsxWorksheet.RowOutlineRuns.init -> void
-ExGrid.Data.Xlsx.XlsxWriter.AddSheet(string! name, ExGrid.Data.Xlsx.XlsxOutline! outline, ExGrid.Data.Xlsx.XlsxColor? tabColor = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>? hiddenRows = null, ExGrid.Data.Xlsx.XlsxFrozenPanes? frozen = null, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColumn!>? columns = null, ExGrid.Data.Xlsx.XlsxSheetVisibility visibility = ExGrid.Data.Xlsx.XlsxSheetVisibility.Visible) -> ExGrid.Data.Xlsx.XlsxSheetWriter!
 override ExGrid.Data.Xlsx.XlsxOutline.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxOutline.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxOutline.ToString() -> string!

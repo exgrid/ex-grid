@@ -1,5 +1,5 @@
 {
-  "about": "The width declaration a column carries, with its bounds (ADR-0016). From dotnet/tests/ExGrid.Tests/ColumnWidthTests.cs; printing is C#'s and stays there.",
+  "about": "The width declaration a column carries, with its bounds (ADR-0016). From dotnet/tests/ExGrid.Tests/ColumnWidthTests.cs; printing is C#'s and stays there, and what a column stands at under one is in column-width-computed.json.",
   "kind": "calls",
   "subject": "ColumnWidthSpec",
   "cases": [
@@ -31,16 +31,6 @@
       ]
     },
     {
-      "name": "ADR-0016 / FN-12: MaxWidth bounds what the grid computes, not what the user asked for",
-      "create": {"width": {"new": "ColumnWidth", "via": "fixed", "with": {"px": 500}}, "minWidthPx": 40, "maxWidthPx": 400},
-      "expect": [
-        {"get": "width", "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 500}]},
-        {"call": "resolveWidthPx", "args": [{"new": "AutoWidth", "with": {"spec": {"new": "ColumnWidthSpec", "with": {"width": {"new": "ColumnWidth", "via": "fixed", "with": {"px": 500}}, "minWidthPx": 40, "maxWidthPx": 400}}}, "after": [{"call": "observe", "args": [900]}]}], "is": 500},
-        {"get": "maxWidthPx", "is": 400},
-        {"call": "sizeToFit", "args": [900], "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 400}]}
-      ]
-    },
-    {
       "name": "ADR-0016: the default bounds are forty and four hundred, and MaxWidth exists for #### to be possible",
       "create": {"width": {"new": "ColumnWidth", "via": "auto"}},
       "expect": [
@@ -51,27 +41,11 @@
       ]
     },
     {
-      "name": "ADR-0016: Size to fit fixes the width at the content of that moment, clamped, and always Fixed",
-      "create": {"width": {"new": "ColumnWidth", "via": "auto"}, "minWidthPx": 40, "maxWidthPx": 400},
+      "name": "ADR-0016 / FN-12: a Fixed width above the MaxWidth is kept, because MaxWidth bounds what the grid computes and not what the user asked for",
+      "create": {"width": {"new": "ColumnWidth", "via": "fixed", "with": {"px": 500}}, "minWidthPx": 40, "maxWidthPx": 400},
       "expect": [
-        {"call": "sizeToFit", "args": [10], "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 40}]},
-        {"call": "sizeToFit", "args": [900], "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 400}]},
-        {"call": "sizeToFit", "args": [150], "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 150}]},
-        {"call": "sizeToFit", "args": ["NaN"], "throws": "outOfRange"}
-      ]
-    },
-    {
-      "name": "ADR-0016: the Auto-or-Fixed branch lives in one place: an Auto spec reads the tracker",
-      "create": {"width": {"new": "ColumnWidth", "via": "auto"}},
-      "expect": [
-        {"call": "resolveWidthPx", "args": [{"new": "AutoWidth", "with": {"spec": {"new": "ColumnWidthSpec", "with": {"width": {"new": "ColumnWidth", "via": "auto"}}}}, "after": [{"call": "observe", "args": [180]}]}], "is": 180}
-      ]
-    },
-    {
-      "name": "ADR-0016: the Auto-or-Fixed branch lives in one place: a Fixed spec ignores the tracker",
-      "create": {"width": {"new": "ColumnWidth", "via": "fixed", "with": {"px": 100}}},
-      "expect": [
-        {"call": "resolveWidthPx", "args": [{"new": "AutoWidth", "with": {"spec": {"new": "ColumnWidthSpec", "with": {"width": {"new": "ColumnWidth", "via": "auto"}}}}, "after": [{"call": "observe", "args": [180]}]}], "is": 100}
+        {"get": "width", "then": [{"get": "isAuto", "is": false}, {"get": "fixedPx", "is": 500}]},
+        {"get": "maxWidthPx", "is": 400}
       ]
     }
   ]

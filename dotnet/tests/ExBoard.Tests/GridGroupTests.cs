@@ -67,15 +67,6 @@ public sealed class GridGroupTests
     private static string[] Screen(BoundGridView view) =>
         [.. view.Source.Window.Select(row => $"{row.Kind}: {string.Join(" | ", view.Columns.Select(column => Shows(column, row)))}")];
 
-    private static GridSelection Rows(params int[] rows)
-    {
-        var extent = new GridExtent(100, 3);
-        var selection = GridSelection.Empty.Click(new CellPosition(rows[0], 0), extent);
-        foreach (var row in rows.Skip(1))
-            selection = selection.ToggleRange(new CellPosition(row, 0), extent);
-        return selection;
-    }
-
     [Fact] // ADR-0801: every group is closed at first, each shows its path and its figures, and the total is the last row
     public void Groups_are_closed_at_first_and_the_total_is_last()
     {
@@ -121,7 +112,7 @@ public sealed class GridGroupTests
         var none = Bind(By("Zed"), more: Linked);
         Assert.Equal(["Total: Total |  |  |  | "], Screen(Blotter(none)));
         // The total of no row selects nothing.
-        Assert.False(none.Select("blotter", Rows(0)));
+        Assert.False(none.Select("blotter", SelectedCells.Rows(0)));
         Assert.Null(Blotter(none).Withheld);
         Assert.Null(none.Confirm("approved"));
     }
@@ -213,15 +204,15 @@ public sealed class GridGroupTests
     public void A_selected_group_narrows_by_its_rows()
     {
         var board = Bind(TwoLevels, more: Linked);
-        board.Select("blotter", Rows(1));
+        board.Select("blotter", SelectedCells.Rows(1));
         Assert.Equal(["Group: 2 | Rates | 107", "Total: 2 | Total | 107"], Screen(Detail(board)));
-        board.Select("blotter", Rows(0, 2));
+        board.Select("blotter", SelectedCells.Rows(0, 2));
         Assert.Equal(["Group: 1 | FX | -40", "Group: 1 | (Blank) | ", "Total: 2 | Total | -40"], Screen(Detail(board)));
-        board.Select("blotter", Rows(3));
+        board.Select("blotter", SelectedCells.Rows(3));
         Assert.Equal(4, Screen(Detail(board)).Length);
         board.Select("blotter", GridSelection.Empty);
         Assert.Equal(4, Screen(Detail(board)).Length);
-        Assert.Equal([["Rates", "Ann"], ["Rates", "Bob"]], board.ConditionOf(board.Board.Links[0], Rows(1))!.Values);
+        Assert.Equal([["Rates", "Ann"], ["Rates", "Bob"]], board.ConditionOf(board.Board.Links[0], SelectedCells.Rows(1))!.Values);
     }
 
     [Fact] // ADR-0801: a group is handed on only when every row of it is selected, and the reason is said
@@ -232,21 +223,21 @@ public sealed class GridGroupTests
         string? Handed() => board.Confirm("approved")?.ToJson();
         Assert.Equal(9, view.Source.Window.Count);
 
-        board.Select("blotter", Rows(1, 3));
+        board.Select("blotter", SelectedCells.Rows(1, 3));
         Assert.Null(view.Withheld);
         Assert.Contains("""values":[["t2"],["t1"]]""", Handed(), StringComparison.Ordinal);
         // The group and two of its three rows: nothing is handed on, and it narrows all the same by every row under it.
-        board.Select("blotter", Rows(1, 2, 3, 4));
+        board.Select("blotter", SelectedCells.Rows(1, 2, 3, 4));
         Assert.Equal(Withheld, view.Withheld);
         Assert.False(board.CanConfirm("approved"));
         Assert.Null(Handed());
         Assert.Equal("Total: 3 | Total | 67", Screen(Detail(board))[^1]);
-        board.Select("blotter", Rows(2, 3, 4, 5));
+        board.Select("blotter", SelectedCells.Rows(2, 3, 4, 5));
         Assert.Null(view.Withheld);
         Assert.Contains("""values":[["t1"],["t3"],[null]]""", Handed(), StringComparison.Ordinal);
-        board.Select("blotter", Rows(0, 1, 2, 3, 4, 5, 6, 7, 8));
+        board.Select("blotter", SelectedCells.Rows(0, 1, 2, 3, 4, 5, 6, 7, 8));
         Assert.Contains("""values":[["t2"],["t1"],["t3"],[null],["t5"]]""", Handed(), StringComparison.Ordinal);
-        board.Select("blotter", Rows(1, 8));
+        board.Select("blotter", SelectedCells.Rows(1, 8));
         Assert.Equal("The selection holds the total, and not every row it counts. Select the rows to hand on.", view.Withheld);
         Assert.Null(Handed());
         board.Select("blotter", GridSelection.Empty);

@@ -52,7 +52,7 @@ so that the AI does not take silence for nothing. A Figure View there is told, s
 
 ### 4. A host can leave the figures out
 
-`answerBoardSpec(…, { figures: false })` and `BoardSpec.Answer(…, figures: false)` answer as before. The figures of a Board go to
+`answerBoardSpec(…, { figures: false })` and `BoardSpec.Answer(…, new BoardAnswerOptions { Figures = false })` answer as before. The figures of a Board go to
 whoever runs the model, and a host may have promised that no figure of its data does. They are told unless it says so: an
 AI that cannot say what it drew is what the user asked to have fixed, and a host that hands out `describe_data` already
 tells each column's extremes.

@@ -241,11 +241,6 @@ export class FormulaBar {
         return !this.#view.readOnly;
     }
 
-    /** Whether the Name Box holds text the user typed and has not entered. */
-    get nameBoxTyped(): boolean {
-        return this.#typed !== undefined;
-    }
-
     /**
      * Draws each field by the slot `slots` names, where another mount function than the one it stands by is named: the
      * field is made again in its place, its contents taken away, unless `keeps` says the field is in use, which holds

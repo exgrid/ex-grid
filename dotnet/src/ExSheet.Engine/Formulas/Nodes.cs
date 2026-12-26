@@ -400,8 +400,7 @@ internal sealed class BinaryNode(string op, Node left, Node right) : Node
 
     /// <summary>
     /// This operator and those down its left operands, innermost (the first applied) first: the
-    /// chain <c>1+2-3</c> is the <c>+</c>, then the <c>-</c>. The innermost's left operand is
-    /// <see cref="Leftmost"/>.
+    /// chain <c>1+2-3</c> is the <c>+</c>, then the <c>-</c>. The innermost's left operand is no operator.
     /// </summary>
     public IReadOnlyList<BinaryNode> Spine
     {
@@ -414,18 +413,7 @@ internal sealed class BinaryNode(string op, Node left, Node right) : Node
         }
     }
 
-    /// <summary>The first operand of the chain: the left operand of its innermost operator, which is no operator.</summary>
-    public Node Leftmost
-    {
-        get
-        {
-            Node node = this;
-            while (node is BinaryNode binary) node = binary.Left;
-            return node;
-        }
-    }
-
-    /// <summary>The chain's operands in the text's order: <see cref="Leftmost"/>, then each operator's right operand.</summary>
+    /// <summary>The chain's operands in the text's order: the innermost operator's left operand, then each operator's right one.</summary>
     public IEnumerable<Node> Operands
     {
         get

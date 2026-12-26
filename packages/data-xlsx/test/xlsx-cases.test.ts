@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
     XlsxError, XlsxTheme, applyTint, createXlsxWriter, formatCell, parseCell,
-    type XlsxColumnInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxReadOptions, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxWriter, type XlsxSheetWriter,
+    type XlsxColumnInput, type XlsxFrozenPanes, type XlsxReadOptions, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetOptions, type XlsxSheetVisibility, type XlsxWriter, type XlsxSheetWriter,
 } from '../src/index';
 import { decodeXString } from '../src/x-string';
 import { type Json, type JsonObject, flag, hex, isObject, key, known, list, number, object, optional, orNull, parseHex, string, text } from './case-json';
@@ -100,12 +100,14 @@ async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObj
     };
     switch (verb) {
         case 'addSheet':
-            sheets.push(writer.addSheet(text(argument), optional<readonly XlsxColumnInput[] | undefined>(step, 'columns', value => list(value).map(columnInput), undefined),
-                optional<XlsxSheetVisibility>(step, 'visibility', value => string(value) as XlsxSheetVisibility, 'visible'),
-                optional<XlsxFrozenPanes | undefined>(step, 'frozen', frozenInput, undefined),
-                optional<readonly XlsxRowRun[]>(step, 'hiddenRows', value => list(value).map(runInput), []),
-                undefined, optional<XlsxOutline | undefined>(step, 'outline', outlineInput, undefined),
-                optional<readonly XlsxRowHeightRun[]>(step, 'rowHeights', value => list(value).map(heightInput), [])));
+            sheets.push(writer.addSheet(text(argument), {
+                columns: optional<readonly XlsxColumnInput[]>(step, 'columns', value => list(value).map(columnInput), []),
+                visibility: optional<XlsxSheetVisibility>(step, 'visibility', value => string(value) as XlsxSheetVisibility, 'visible'),
+                ...optional<XlsxSheetOptions>(step, 'frozen', value => ({ frozen: frozenInput(value) }), {}),
+                hiddenRows: optional<readonly XlsxRowRun[]>(step, 'hiddenRows', value => list(value).map(runInput), []),
+                ...optional<XlsxSheetOptions>(step, 'outline', value => ({ outline: outlineInput(value) }), {}),
+                rowHeights: optional<readonly XlsxRowHeightRun[]>(step, 'rowHeights', value => list(value).map(heightInput), []),
+            }));
             if (optional(step, 'protected', flag, false)) last().protect();
             return undefined;
         case 'write':

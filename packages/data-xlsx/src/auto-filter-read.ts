@@ -3,7 +3,7 @@
 // to say. Nothing here judges which rows a filter keeps.
 
 import { maxColumns, maxRows, parseCell } from './cell-reference';
-import { parseDigits } from './invariant';
+import { parseDigits } from '../../shared/src/invariant';
 import type { XlsxAutoFilter, XlsxAutoFilterRead, XlsxCustomFilter, XlsxFilterColumn, XlsxFilterOperator } from './model';
 import { bool } from './values';
 import type { WholeElement } from './whole-element';

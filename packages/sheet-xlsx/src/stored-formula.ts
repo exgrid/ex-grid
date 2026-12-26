@@ -1,4 +1,4 @@
-import { startsWithIgnoreCase, trimWhiteSpace } from './text-casing';
+import { startsWithIgnoreCase, trimWhiteSpace } from '../../shared/src/text-casing';
 
 // A Formula's text as an .xlsx stores it, read into the text ExSheet's engine reads (ADR-0330 §4), as ExSheet.Xlsx's
 // StoredFormula reads it: Excel's stored prefixes taken off — `_xlfn.` before a function newer than Excel 2007, `_xlws.`

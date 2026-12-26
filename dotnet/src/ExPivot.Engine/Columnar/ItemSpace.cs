@@ -8,7 +8,7 @@ namespace ExPivot.Engine;
 /// <item>Text is told apart ignoring case. The column's dictionary is folded, not its rows: every
 /// code of one Item maps to that Item's index, and the Item is labelled by the first spelling to
 /// arrive among the records still present — the lowest code of the Item that some held row
-/// carries. The codes are counted per held row (<see cref="Presence"/>), so that a Change Batch can
+/// carries. The codes are counted per held row, so that a Change Batch can
 /// take a spelling away.</item>
 /// <item>A number is its value: an Integer 1, a Decimal 1.0 and a Double 1 are one Item, keyed by
 /// the <c>double</c> as the first engine keyed it. A non-finite Double is <c>#NUM!</c>.</item>
@@ -93,9 +93,6 @@ internal sealed class ItemSpace
     /// <summary>Per Item, whether it is hidden; longer than <see cref="Count"/>.</summary>
     public bool[] Hidden => _hidden;
 
-    /// <summary>Whether the field reads a Text column, whose codes are counted.</summary>
-    public bool HasText => _textOrdinal >= 0;
-
     /// <summary>Whether every number of the rows held is whole, for a field in ranges: <c>0-9</c> and not <c>0-10</c>
     /// (ADR-0783).</summary>
     public bool WholeNumbers => _binding.Grouping is { IsRange: true } && _fractions == 0;
@@ -104,13 +101,8 @@ internal sealed class ItemSpace
     /// of, or null (ADR-0783).</summary>
     public int? Ungroupable { get; private set; }
 
-    /// <summary>Per code of the Text column, how many held rows carry it.</summary>
-    public int[] Presence => _presence;
-
     /// <summary>The Item's key: its kind and value — for a text Item, its lowest code's text.</summary>
     public ItemKey KeyOf(int item) => _keys[item];
-
-    public bool IsHidden(int item) => _hidden[item];
 
     /// <summary>Folds the codes the Text column's dictionary gained since: a Change Batch may bring
     /// new text, which joins an Item ignoring case or starts one.</summary>

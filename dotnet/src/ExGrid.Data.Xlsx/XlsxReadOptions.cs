@@ -6,7 +6,7 @@ namespace ExGrid.Data.Xlsx;
 /// time, yields between them so that a browser keeps painting, and reports its progress after each, as
 /// ExGrid.Data's loads do.
 /// </summary>
-public sealed class XlsxReadOptions
+public class XlsxReadOptions
 {
     /// <summary>
     /// The default for <see cref="MaxUncompressedBytes"/>: 1 GiB. Measured, a worksheet of <see cref="DefaultMaxCells"/> cells

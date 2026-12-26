@@ -110,7 +110,7 @@ public sealed class BoardSourceTests : BunitContext
         BoundBoard.BindAsync(board, NoData, new Dictionary<string, BoardSource> { ["trades"] = server.Source(reports, thins, under) }, diff: diff, cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
     private static GridSelection Rows(int top, int bottom) =>
-        GridSelection.Empty.Place(new SelectionRange(top, 0, bottom - top + 1, 1), new CellPosition(top, 0), new GridExtent(1_000_000, 2));
+        GridSelection.Reported([new SelectionRange(top, 0, bottom - top + 1, 1)], new(top, 0), 0);
 
     [Fact] // ADR-0343 with ADR-0341: the source's shape is asked and checked before any row is fetched
     public async Task A_source_of_another_shape_is_refused_before_any_row_is_fetched()

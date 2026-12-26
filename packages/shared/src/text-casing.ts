@@ -1,5 +1,4 @@
-// Text compares as .NET's OrdinalIgnoreCase does (ADR-0023), as the Script Core's query/text-casing.ts says it;
-// the packages share no code, so each carries its own: character by character, each upper-cased by
+// Text compares as .NET's OrdinalIgnoreCase does (ADR-0023): character by character, each upper-cased by
 // the invariant simple mapping, never by the reader's culture, so the machine a Consumer runs on cannot
 // reorder a result. JavaScript's toUpperCase applies the full mapping instead, and .NET keeps two rules it
 // does not: a character whose full upper case is several characters takes its simple mapping, which is

@@ -58,7 +58,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.ts;$(ScriptCoreWorkspace)packages/board-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/dotnet-pivot-source.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/razor-pivot-slots.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/for-board.ts;$(ScriptCoreWorkspace)packages/chart-blazor/src/razor-slots.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.json;$(ScriptCoreWorkspace)packages/board-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/dotnet-pivot-source.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/razor-pivot-slots.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/for-board.ts;$(ScriptCoreWorkspace)packages/chart-blazor/src/razor-slots.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)package-lock.json" />
     <!-- The Shared Script it imports, whose stamp it carries: built from more of blazor/src than this module reads, so a
          change there that reaches the Shared Script alone builds this module again. -->
@@ -102,5 +102,14 @@
   <ItemGroup>
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
+  </ItemGroup>
+
+  <!-- What a host hands its model of each tool: the JSON files @ex-grid/board bundles, and with them the definitions of the
+       Chart Spec, which ExChart.Engine's draw_chart says too (ADR-0723). -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(ScriptCoreWorkspace)packages/board/src/tools/*.json" LogicalName="%(Filename)%(Extension)" Link="Tools\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ScriptCoreWorkspace)packages/shared/src/chart-spec-definitions.json" LogicalName="chart-spec-definitions.json" Link="Tools\chart-spec-definitions.json" />
+    <Compile Include="..\Shared\Tools\*.cs" LinkBase="Tools" />
+    <Using Include="ExGrid.Tools" />
   </ItemGroup>
 </Project>

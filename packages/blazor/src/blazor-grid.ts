@@ -782,7 +782,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             intent.answersCancel();
             return asking(intent.signal, async answer => {
                 const answered = await write('paste', {
-                    answer, targets: intent.plan.targets, source: intent.plan.source, collapsesSelection: intent.plan.collapsesSelection, values: intent.values,
+                    answer, targets: intent.plan.targets, source: intent.plan.source, values: intent.values,
                     origins: intent.origins, rowSequenceVersion: intent.rowSequenceVersion, enteredAt: intent.enteredAt, fillSource: intent.fillSource,
                 });
                 if (answered instanceof LostCall) {

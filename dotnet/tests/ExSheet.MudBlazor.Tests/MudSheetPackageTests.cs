@@ -77,7 +77,7 @@ public class MudSheetPackageTests : BunitContext
         Assert.DoesNotContain(References("ExGrid.MudBlazor", "ProjectReference"), p => p.StartsWith("ExSheet", StringComparison.Ordinal));
         Assert.DoesNotContain(typeof(MudGridChrome).Assembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("ExSheet", StringComparison.Ordinal));
 
-        foreach (var (project, assembly) in new[] { ("ExSheet", typeof(FormatCellsDraft).Assembly), ("ExGrid", typeof(IGridChrome).Assembly) })
+        foreach (var (project, assembly) in new[] { ("ExSheet", typeof(ISheetChrome).Assembly), ("ExGrid", typeof(IGridChrome).Assembly) })
         {
             Assert.DoesNotContain(References(project, "PackageReference"), p => p.Contains("MudBlazor", StringComparison.Ordinal));
             Assert.DoesNotContain(References(project, "ProjectReference"), p => p.Contains("MudBlazor", StringComparison.Ordinal));

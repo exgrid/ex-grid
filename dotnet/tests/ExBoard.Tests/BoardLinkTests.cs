@@ -49,17 +49,6 @@ public sealed class BoardLinkTests : BunitContext
         ["quotes"] = Declared(board, "quotes").FromJson("""[{"desk": 1}]"""),
     };
 
-    // A selection of whole rows, as a click on each row's first cell and a Ctrl+click on the next
-    // make it, in the order the grid shows its rows.
-    private static GridSelection Rows(params int[] rows)
-    {
-        var extent = new GridExtent(100, 3);
-        var selection = GridSelection.Empty.Click(new CellPosition(rows[0], 0), extent);
-        foreach (var row in rows.Skip(1))
-            selection = selection.ToggleRange(new CellPosition(row, 0), extent);
-        return selection;
-    }
-
     private static IEnumerable<string> Desks(BoundGridView grid) =>
         grid.Grid!.Source.Window.Select(r => (string)grid.Grid!.Snapshot.ValueAt(r.At, grid.Grid!.Snapshot["desk"])!);
 
@@ -85,7 +74,7 @@ public sealed class BoardLinkTests : BunitContext
         var board = BoundBoard.Bind(reading, Data(reading));
         var link = reading.Links[0];
 
-        var condition = board.ConditionOf(link, Rows(0, 2));
+        var condition = board.ConditionOf(link, SelectedCells.Rows(0, 2));
         Assert.Equal([["Rates"]], condition!.Values);
         board.Narrow(link, condition);
 
@@ -111,7 +100,7 @@ public sealed class BoardLinkTests : BunitContext
         var board = BoundBoard.Bind(reading, Data(reading));
         var link = reading.Links[0];
 
-        board.Narrow(link, board.ConditionOf(link, Rows(0, 1)));
+        board.Narrow(link, board.ConditionOf(link, SelectedCells.Rows(0, 1)));
 
         var other = (BoundGridView)board["other"];
         Assert.Equal([0, 1], other.Grid!.Source.Window.Select(r => r.Position));
@@ -127,8 +116,8 @@ public sealed class BoardLinkTests : BunitContext
         blotter.Grid!.Source.OnSortChanged([new SortSpec("pnl", SortDirection.Descending)]);
 
         // Shown first: FX (500); a selection taken against more rows than are shown narrows nothing.
-        Assert.Equal([["FX"]], board.ConditionOf(link, Rows(0))!.Values);
-        Assert.Null(board.ConditionOf(link, Rows(7)));
+        Assert.Equal([["FX"]], board.ConditionOf(link, SelectedCells.Rows(0))!.Values);
+        Assert.Null(board.ConditionOf(link, SelectedCells.Rows(7)));
     }
 
     [Fact] // ADR-0340 Q5: a narrowed grid keeps the sort the user set on it
@@ -140,7 +129,7 @@ public sealed class BoardLinkTests : BunitContext
         var other = (BoundGridView)board["other"];
         other.Grid!.Source.OnSortChanged([new SortSpec("month", SortDirection.Ascending)]);
 
-        board.Narrow(link, board.ConditionOf(link, Rows(0)));
+        board.Narrow(link, board.ConditionOf(link, SelectedCells.Rows(0)));
 
         // Rates' rows, Feb before Jan.
         Assert.Equal([2, 0], other.Grid!.Source.Window.Select(r => r.Position));
@@ -224,10 +213,10 @@ public sealed class BoardLinkTests : BunitContext
         var reading = BoardSpec.Read(Board("""{"from": "blotter", "to": ["byDesk"], "on": ["desk"]}"""));
         var board = BoundBoard.Bind(reading, Data(reading));
 
-        Assert.True(board.Select("blotter", Rows(0)));
+        Assert.True(board.Select("blotter", SelectedCells.Rows(0)));
         var pivot = ((BoundPivotView)board["byDesk"]).Source;
         // Row 2 is Rates too: the same condition, so the pivot keeps its source.
-        Assert.False(board.Select("blotter", Rows(2)));
+        Assert.False(board.Select("blotter", SelectedCells.Rows(2)));
         Assert.Same(pivot, ((BoundPivotView)board["byDesk"]).Source);
         Assert.True(board.Select("blotter", GridSelection.Empty));
         Assert.False(board.Select("blotter", GridSelection.Empty));
@@ -288,7 +277,7 @@ public sealed class BoardLinkTests : BunitContext
     {
         var board = MatrixBoard("""{"from": "matrix", "to": ["blotter"], "on": ["desk"]}, {"from": "other", "to": ["blotter"], "on": ["desk"]}""");
 
-        Assert.Throws<ArgumentException>(() => board.ConditionOf(board.Board.Links[0], Rows(0)));
+        Assert.Throws<ArgumentException>(() => board.ConditionOf(board.Board.Links[0], SelectedCells.Rows(0)));
         Assert.Throws<ArgumentException>(() => board.ConditionOf(board.Board.Links[1], [Cell()]));
         Assert.Throws<ArgumentException>(() => board.SelectCells("other", [Cell()]));
         // A cell naming a field the pivot's data does not hold would constrain nothing: refused, not let through.
@@ -320,7 +309,7 @@ public sealed class BoardLinkTests : BunitContext
         board.SelectCells("matrix", [Cell("Rates")]);
         Assert.Equal(2, blotter.Grid!.Source.Window.Count);
 
-        board.Select("other", Rows(0));
+        board.Select("other", SelectedCells.Rows(0));
 
         Assert.Equal(3, ((BoundPivotView)board["matrix"]).Source!.Snapshot.RowCount);
         Assert.Null(board.ConditionOf(board.Board.Links[1]));
@@ -334,7 +323,7 @@ public sealed class BoardLinkTests : BunitContext
         var board = BoundBoard.Bind(reading, Data(reading));
         Assert.Equal("plan!A1 and what it comes from:\n- A1 =SUM(trades[pnl]) is 1500\n- trades[pnl] is 5 rows", BoardSpec.ReadSheet("""{"cells": "plan!A1"}""", board).Text);
 
-        board.Select("blotter", Rows(0));
+        board.Select("blotter", SelectedCells.Rows(0));
 
         Assert.Equal("plan!A1 and what it comes from:\n- A1 =SUM(trades[pnl]) is 400\n- trades[pnl] is 2 rows, those a selection on the Board lets through",
             BoardSpec.ReadSheet("""{"cells": "plan!A1"}""", board).Text);
@@ -405,7 +394,7 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Equal(["Credit"], Desks((BoundGridView)board["limits"]));
 
         // January's rows alone: FX's 500 is above Credit's 400.
-        board.Select("other", Rows(0));
+        board.Select("other", SelectedCells.Rows(0));
         Assert.Equal(["FX"], Desks((BoundGridView)board["limits"]));
         board.Select("other", GridSelection.Empty);
         Assert.Equal(["Credit"], Desks((BoundGridView)board["limits"]));
@@ -486,7 +475,7 @@ public sealed class BoardLinkTests : BunitContext
     {
         var board = Opening("""{"from": "blotter", "to": ["curve"], "on": ["month"]}, {"from": "curve", "to": ["other"], "on": ["desk", "month"]}""");
         board.OpenChart("curve", ["Rates"]);
-        board.Select("blotter", Rows(1));
+        board.Select("blotter", SelectedCells.Rows(1));
         Assert.Equal(["Feb"], Labels(board));
         Assert.Equal([["Rates", "Feb"]], board.ConditionOf(board.Board.Links[1])!.Values);
         // No row of FX is in February: the chart is of nothing, and lets no row through.
@@ -571,7 +560,7 @@ public sealed class BoardLinkTests : BunitContext
         board.SelectPoints("curve", [On(6)]);
         Assert.Equal([On(6)], curve.Selected);
 
-        board.Select("blotter", Rows(0));
+        board.Select("blotter", SelectedCells.Rows(0));
 
         Assert.Empty(curve.Selected);
         Assert.Null(board.ConditionOf(board.Board.Links[1]));
@@ -588,7 +577,7 @@ public sealed class BoardLinkTests : BunitContext
         var fx = ExChart.Engine.Appearance.Of(whole.Definition).Looks.Single(l => l.Key.EndsWith("FX", StringComparison.Ordinal));
         Assert.Equal(2, fx.Value.Colour);
 
-        board.Select("other", Rows(4));
+        board.Select("other", SelectedCells.Rows(4));
 
         Assert.Equal(fx, Assert.Single(ExChart.Engine.Appearance.Of(curve.Reading.Definition).Looks));
         board.Select("other", GridSelection.Empty);
@@ -604,7 +593,7 @@ public sealed class BoardLinkTests : BunitContext
         Assert.StartsWith("The link starts at grid 'blotter', and points are selected in a chart.",
             Assert.Throws<ArgumentException>(() => board.ConditionOfPoints(fromGrid, [])).Message, StringComparison.Ordinal);
         Assert.StartsWith("The link starts at chart 'curve', and rows are selected in a grid.",
-            Assert.Throws<ArgumentException>(() => board.ConditionOf(fromChart, Rows(0))).Message, StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() => board.ConditionOf(fromChart, SelectedCells.Rows(0))).Message, StringComparison.Ordinal);
         Assert.StartsWith("The link starts at chart 'curve', and cells are selected in a pivot.",
             Assert.Throws<ArgumentException>(() => board.ConditionOf(fromChart, [Cell()])).Message, StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => board.SelectPoints("blotter", []));

@@ -12,7 +12,7 @@ import {
     type PlacedComment, type SheetComments,
 } from './comments-write';
 import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
-import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
+import { grouped, roundTrip } from '../../shared/src/invariant';
 import {
     autoFilterReference, isValidTableName, mergedCellReference, tableLastDataRow, tableLastRow, tableReference,
     type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxMergedCell, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
@@ -32,7 +32,7 @@ import { carries, encodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlTextWriter } from './xml-writer';
 import { ZipWriter, type ZipEntryWriter } from './zip-write';
-import { foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { elementAt } from './must';
 
 /** A defined name to write. */
@@ -66,6 +66,31 @@ export interface XlsxWriteOptions {
      * (`XlsxError`, `tooLarge`), naming the part, and the sheet, it met; the workbook is then abandoned.
      */
     readonly maxUncompressedBytes?: number;
+}
+
+/** What a worksheet begins with, beside its name. */
+export interface XlsxSheetOptions {
+    /** The column widths: ranges that do not overlap, each naming a cell format the styles hold; none when left out. */
+    readonly columns?: readonly XlsxColumnInput[];
+    /** Whether the sheet is shown; `visible` when left out. */
+    readonly visibility?: XlsxSheetVisibility;
+    /** The rows and columns the sheet's view freezes; none when left out. */
+    readonly frozen?: XlsxFrozenPanes;
+    /** The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row is written whether or
+     * not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default (`zeroHeight`) and lists
+     * those shown instead, as Excel writes a sheet whose unused rows are hidden. */
+    readonly hiddenRows?: readonly XlsxRowRun[];
+    /** The rows whose height is set by hand, as runs in order that do not overlap, each with its height in points, more than
+     * 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where they are more than the
+     * rest, the height most of them have is written as every row's (`sheetFormatPr`'s `customHeight`), as Excel writes a sheet
+     * whose rows are all given one, and a row given none is listed at 15 points without `customHeight`, one Excel fits to its
+     * text again. */
+    readonly rowHeights?: readonly XlsxRowHeightRun[];
+    /** The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out. */
+    readonly tabColor?: XlsxColor;
+    /** The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. The columns' groups
+     * are `columns`'s. A grouped row is written whether or not it holds a cell. */
+    readonly outline?: XlsxOutline;
 }
 
 /** The text a part's writer gathers before it is counted and deflated. */
@@ -125,20 +150,15 @@ export interface XlsxWriter {
      * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
      * @param visibility - Whether the sheet is shown; `visible` when left out.
      * @param frozen - The rows and columns the sheet's view freezes; none when left out.
-     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
-     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
-     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
-     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
-     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
-     * grouped row is written whether or not it holds a cell.
-     * @param rowHeights - The rows whose height is set by hand, as runs in order that do not overlap, each with its height
-     * in points, more than 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where
-     * they are more than the rest, the height most of them have is written as every row's (`sheetFormatPr`'s
-     * `customHeight`), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15 points
-     * without `customHeight`, one Excel fits to its text again.
      */
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
-        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline, rowHeights?: readonly XlsxRowHeightRun[]): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    /**
+     * Begins the next worksheet as the other form does, with everything else a sheet can begin with: the rows it hides, groups
+     * and gives a height, and its tab's colour.
+     * @param name - The sheet's name, as the other form takes it.
+     * @param options - What the sheet begins with.
+     */
+    addSheet(name: string, options: XlsxSheetOptions): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -176,7 +196,7 @@ export interface XlsxSheetWriter {
     /**
      * Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an `autoFilter` element
      * after the cells, and the hidden `_xlnm._FilterDatabase` Excel names its range by. The rows it filters out are the
-     * caller's to write hidden (`addSheet`'s `hiddenRows`), as Excel writes them. A second AutoFilter, a range outside the
+     * caller's to write hidden (`XlsxSheetOptions.hiddenRows`), as Excel writes them. A second AutoFilter, a range outside the
      * sheet or of one row, a column outside it or filtered twice, a value list or condition the file cannot carry, or an
      * AutoFilter over an Excel Table of the sheet (which has its own) is refused.
      */
@@ -229,6 +249,10 @@ export interface XlsxSheetWriter {
     /** Awaits the deflating of what is written so far, so that memory holds it compressed: call it between batches of a
      * large sheet. */
     flush(): Promise<void>;
+}
+
+function isColumns(given: readonly XlsxColumnInput[] | XlsxSheetOptions): given is readonly XlsxColumnInput[] {
+    return Array.isArray(given);
 }
 
 class WorkbookWriter implements XlsxWriter {
@@ -342,29 +366,14 @@ class WorkbookWriter implements XlsxWriter {
         };
     }
 
-    /**
-     * Begins the next worksheet, after the ones before it, ending the one being written. Its cells are then written in the
-     * order of the sheet: row by row, left to right.
-     * @param name - The sheet's name: 1 to 31 characters, none of `[ ] : * ? / \` and no control character or half of a
-     * surrogate pair, not beginning or ending with `'`, and no other sheet's in any case.
-     * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
-     * @param visibility - Whether the sheet is shown; `visible` when left out.
-     * @param frozen - The rows and columns the sheet's view freezes; none when left out.
-     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
-     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
-     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
-     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
-     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
-     * grouped row is written whether or not it holds a cell.
-     * @param rowHeights - The rows whose height is set by hand, as runs in order that do not overlap, each with its height
-     * in points, more than 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where
-     * they are more than the rest, the height most of them have is written as every row's (`sheetFormatPr`'s
-     * `customHeight`), as Excel writes a sheet whose rows are all given one, and a row given none is listed at 15 points
-     * without `customHeight`, one Excel fits to its text again.
-     */
-    addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
-        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor, outline?: XlsxOutline,
-        rowHeights: readonly XlsxRowHeightRun[] = []): XlsxSheetWriter {
+    addSheet(name: string, given?: readonly XlsxColumnInput[] | XlsxSheetOptions, visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter {
+        if (given !== undefined && !isColumns(given)) return this.#begin(name, given);
+        return this.#begin(name, {
+            ...(given === undefined ? {} : { columns: given }), ...(visibility === undefined ? {} : { visibility }), ...(frozen === undefined ? {} : { frozen }),
+        });
+    }
+
+    #begin(name: string, { columns = [], visibility = 'visible', frozen, hiddenRows = [], rowHeights = [], tabColor, outline }: XlsxSheetOptions): SheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {

@@ -311,7 +311,6 @@ ExSheet.Engine.DataValidation.RaisesErrorAlert.get -> bool
 ExSheet.Engine.DataValidation.RaisesErrorAlert.init -> void
 ExSheet.Engine.DataValidation.Ranges.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellRange>!
 ExSheet.Engine.DataValidation.Rule.get -> ExSheet.Engine.ValidationRule!
-ExSheet.Engine.DataValidation.SaysAs(ExSheet.Engine.DataValidation! other) -> bool
 ExSheet.Engine.DataValidation.ShowsInputMessage.get -> bool
 ExSheet.Engine.DataValidation.ShowsInputMessage.init -> void
 ExSheet.Engine.DateCondition
@@ -382,12 +381,8 @@ ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
 ExSheet.Engine.HiddenPositions.Has(int position) -> bool
 ExSheet.Engine.HiddenPositions.HasAll(int first, int last) -> bool
-ExSheet.Engine.HiddenPositions.HasAny(int first, int last) -> bool
-ExSheet.Engine.HiddenPositions.HiddenBefore(int position) -> int
 ExSheet.Engine.HiddenPositions.IsEmpty.get -> bool
-ExSheet.Engine.HiddenPositions.PositionOfShown(int index) -> int
 ExSheet.Engine.HiddenPositions.Runs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.HiddenRun>!
-ExSheet.Engine.HiddenPositions.ShownIndexOf(int position) -> int
 ExSheet.Engine.HiddenRun
 ExSheet.Engine.HiddenRun.Deconstruct(out int First, out int Last) -> void
 ExSheet.Engine.HiddenRun.Equals(ExSheet.Engine.HiddenRun other) -> bool
@@ -971,9 +966,6 @@ static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.Cust
 static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.Value value) -> ExSheet.Engine.CustomFunctionResult
 static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.Value[,]! rows) -> ExSheet.Engine.CustomFunctionResult
 static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(string! text) -> ExSheet.Engine.CustomFunctionResult
-static ExSheet.Engine.FormulaEntry.Complete(string! text, int caret, System.Collections.Generic.IEnumerable<string!>! linkedTables, System.Func<string!, System.Collections.Generic.IReadOnlyList<string!>?>! columnsOf, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.FormulaCompletion?
-static ExSheet.Engine.FormulaEntry.Complete(string! text, int caret, System.Collections.Generic.IEnumerable<string!>! linkedTables, System.Func<string!, System.Collections.Generic.IReadOnlyList<string!>?>! columnsOf, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions, System.Collections.Generic.IEnumerable<string!>! definedNames) -> ExSheet.Engine.FormulaCompletion?
-static ExSheet.Engine.FormulaEntry.HintAt(string! text, int caret, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.ArgumentHint?
 static ExSheet.Engine.AverageCondition.operator !=(ExSheet.Engine.AverageCondition? left, ExSheet.Engine.AverageCondition? right) -> bool
 static ExSheet.Engine.AverageCondition.operator ==(ExSheet.Engine.AverageCondition? left, ExSheet.Engine.AverageCondition? right) -> bool
 static ExSheet.Engine.BlankCondition.operator !=(ExSheet.Engine.BlankCondition? left, ExSheet.Engine.BlankCondition? right) -> bool

@@ -1,6 +1,6 @@
 import { NumberFormat, type Culture } from '@ex-grid/sheet-engine';
 import { firstCustomNumberFormat } from '@ex-grid/data-xlsx';
-import { equalsIgnoreCase } from './text-casing';
+import { equalsIgnoreCase } from '../../shared/src/text-casing';
 
 // A Number Format between an .xlsx's id and code and the engine's NumberFormat, both ways (ADR-0330 §4, ADR-0071), as
 // ExSheet.Xlsx's XlsxNumberFormats crosses it. A built-in id is the engine's format of the same meaning: the dates and the

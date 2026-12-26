@@ -13,7 +13,7 @@
 // margin on either side, and rest cells merging the siblings beyond each margin, one a shown column group.
 
 import type { AggregateResult, SnapshotDecimal } from '@ex-grid/data';
-import { decimalCanonical, decimalDivide, decimalEquals, decimalToNumber } from '../aggregates/exact-decimal';
+import { decimalCanonical, decimalDivide, decimalToNumber } from '../aggregates/exact-decimal';
 import { PartColumns, partsText } from '../aggregates/parts';
 import { MetNumbering, Tally, tallyNumberId } from '../aggregates/tally';
 import { itemKeyText, pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
@@ -105,12 +105,6 @@ export function pivotNumberAverage(sum: PivotNumber, count: number): PivotNumber
     return sum.kind === 'exact'
         ? Object.freeze({ kind: 'exact', value: decimalDivide(sum.value, count) })
         : Object.freeze({ kind: 'double', value: sum.value / count });
-}
-
-/** Whether two numbers are one: both exact and equal, or both doubles with the same bits. */
-export function pivotNumbersEqual(a: PivotNumber, b: PivotNumber): boolean {
-    if (a.kind === 'exact') return b.kind === 'exact' && decimalEquals(a.value, b.value);
-    return b.kind === 'double' && Object.is(a.value, b.value);
 }
 
 function exact(value: SnapshotDecimal): PivotNumber {

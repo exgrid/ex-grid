@@ -1,0 +1,102 @@
+{
+  "about": "Ctrl+click and Ctrl+drag on Headings (ADR-0050 item 1 and ADR-0012, both 2026-09-29; SR-2e, DC-42). A column or a row not wholly selected is added as a new range, the range made last, with the Focus where the holder says; one wholly selected is taken out, and the Focus follows ADR-0052's take-out rule: the first remaining cell, by rows, of the range made last. A drag is the add followed by an extension. From dotnet/tests/ExGrid.Tests/HeadingToggleTests.cs; the plain add and take-out are in whole-ranges.json.",
+  "kind": "selection",
+  "extent": [100, 26],
+  "cases": [
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / SR-2e: a column only partly selected is not wholly selected, and is added whole",
+      "steps": [
+        { "click": [0, 2] },
+        { "extendTo": [4, 2] },
+        { "toggleColumn": 2, "focusRow": 0 },
+        { "expect": { "ranges": [[0, 2, 5, 1], [0, 2, 100, 1]], "focus": [0, 2], "focusRange": [0, 2, 100, 1] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / SR-2e: a wholly selected column taken out of three leaves the one to its right and the one to its left, and the Focus goes to the first remaining cell by rows",
+      "steps": [
+        { "selectColumn": 0, "focusRow": 7 },
+        { "extendToColumn": 2, "focusRowIfEmpty": 0 },
+        { "toggleColumn": 1, "focusRow": 7 },
+        { "expect": { "ranges": [[0, 2, 100, 1], [0, 0, 100, 1]], "focus": [0, 0], "notContains": [[50, 1]] } }
+      ]
+    },
+    {
+      "name": "ADR-0052 (third run) / SR-2e: taking out the column made last moves the Focus to the range before it",
+      "steps": [
+        { "click": [0, 0] },
+        { "extendTo": [1, 1] },
+        { "toggleColumn": 3, "focusRow": 0 },
+        { "toggleColumn": 3, "focusRow": 0 },
+        { "expect": { "ranges": [[0, 0, 2, 2]], "focus": [0, 0] } }
+      ]
+    },
+    {
+      "name": "ADR-0052 (third run) / SR-2e: a column taken out of an earlier range leaves the Focus in the range made last",
+      "steps": [
+        { "selectColumn": 1, "focusRow": 0 },
+        { "extendToColumn": 3, "focusRowIfEmpty": 0 },
+        { "toggleRange": [10, 8] },
+        { "extendTo": [12, 9] },
+        { "toggleColumn": 2, "focusRow": 0 },
+        { "expect": { "ranges": [[0, 3, 100, 1], [0, 1, 100, 1], [10, 8, 3, 2]], "focus": [10, 8] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / SR-2e: a column is wholly selected when every cell of it is, whichever ranges hold them, and is taken out of all of them",
+      "steps": [
+        { "click": [0, 0] },
+        { "toggleRange": [0, 2] },
+        { "extendTo": [49, 2] },
+        { "toggleRange": [50, 2] },
+        { "extendTo": [99, 2] },
+        { "expect": { "coversColumn": [[2, true], [0, false]] } },
+        { "toggleColumn": 2, "focusRow": 0 },
+        { "expect": { "ranges": [[0, 0, 1, 1]], "focus": [0, 0] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / SR-2e: from nothing selected, Ctrl+click on a Column Heading selects the column",
+      "steps": [
+        { "toggleColumn": 6, "focusRow": 20 },
+        { "expect": { "ranges": [[0, 6, 100, 1]], "focus": [20, 6] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / SR-2e: Ctrl+drag adds the columns from the pressed one to the pointer's as one range",
+      "steps": [
+        { "click": [3, 3] },
+        { "toggleColumn": 8, "focusRow": 0 },
+        { "extendToColumn": 5, "focusRowIfEmpty": 0 },
+        { "expect": { "ranges": [[3, 3, 1, 1], [0, 5, 100, 4]], "focus": [0, 8] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / DC-42: a wholly selected row taken out of three leaves the one below and the one above",
+      "steps": [
+        { "selectRow": 10, "focusColumn": 0 },
+        { "extendToRow": 12, "focusColumnIfEmpty": 0 },
+        { "toggleRow": 11, "focusColumn": 0 },
+        { "expect": { "ranges": [[12, 0, 1, 26], [10, 0, 1, 26]], "focus": [10, 0], "coversRow": [[12, true], [11, false]] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1 (2026-09-29) / DC-42: Ctrl+drag on Row Headings adds whole rows as one range",
+      "steps": [
+        { "click": [0, 0] },
+        { "toggleRow": 20, "focusColumn": 0 },
+        { "extendToRow": 23, "focusColumnIfEmpty": 0 },
+        { "expect": { "ranges": [[0, 0, 1, 1], [20, 0, 4, 26]], "focus": [20, 0] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 1: a column or a row outside the grid is refused, and nothing changes",
+      "steps": [
+        { "click": [0, 0] },
+        { "toggleColumn": 26, "focusRow": 0, "throws": "outOfRange" },
+        { "toggleRow": -1, "focusColumn": 0, "throws": "outOfRange" },
+        { "expect": { "ranges": [[0, 0, 1, 1]] } }
+      ]
+    }
+  ]
+}

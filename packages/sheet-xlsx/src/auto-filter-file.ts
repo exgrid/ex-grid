@@ -7,7 +7,7 @@ import {
     CellAddress, CellRange, HiddenPositions, SheetAutoFilter,
     type AutoFilterCondition, type AutoFilterCriterion, type Culture,
 } from '@ex-grid/sheet-engine';
-import { parseDouble, roundTrip } from './invariant';
+import { parseDouble, roundTrip } from '../../shared/src/invariant';
 import type { NotCarriedKind } from './open-report';
 
 /** What the file layer names that is a criterion ExSheet's AutoFilter has no place for. */

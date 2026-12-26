@@ -218,47 +218,6 @@ public sealed record GridColumn<TRow>
     /// filter operand reads as this type or is refused (ADR-0023, section of 2026-10-02).</summary>
     public DateType DateType => Info.DateType;
 
-    /// <summary>
-    /// One cell's kind (ADR-0050, item 6): the Consumer's per-cell answer where it supplies
-    /// one, this column's <see cref="Type"/> where it does not. It is what alignment, the
-    /// numeric class and the <c>####</c> decision follow (ADR-0016); sorting and filtering
-    /// never ask it — they stay on <see cref="Type"/>. An undefined answer is refused by
-    /// name rather than painted as some kind nobody declared.
-    /// </summary>
-    /// <param name="row">The row the cell is on.</param>
-    /// <param name="cellType">The Consumer's per-cell lookup, or null for none.</param>
-    internal ColumnType TypeAt(TRow row, Func<TRow, GridColumn<TRow>, ColumnType>? cellType)
-    {
-        if (cellType is null)
-            return Type;
-        var type = cellType(row, this);
-        if (type is not (ColumnType.Text or ColumnType.Number or ColumnType.Date or ColumnType.Boolean))
-            throw new ArgumentOutOfRangeException(nameof(cellType), type,
-                $"The per-cell kind for a cell of column '{Name}' is not a ColumnType (ADR-0050).");
-        return type;
-    }
-
-    /// <summary>
-    /// One cell's alignment (ADR-0050, item 7): the Consumer's per-cell answer where it
-    /// supplies one other than <see cref="CellAlign.Auto"/>, this column's
-    /// <see cref="Align"/> where it does not. <see cref="CellAlign.Auto"/> then leaves the
-    /// kind's default to decide (ADR-0016), so the precedence is per cell, then column,
-    /// then kind. An undefined answer is refused by name rather than painted as some
-    /// alignment nobody declared.
-    /// </summary>
-    /// <param name="row">The row the cell is on.</param>
-    /// <param name="cellAlign">The Consumer's per-cell lookup, or null for none.</param>
-    internal CellAlign AlignAt(TRow row, Func<TRow, GridColumn<TRow>, CellAlign>? cellAlign)
-    {
-        if (cellAlign is null)
-            return Align;
-        var align = cellAlign(row, this);
-        if (align is not (CellAlign.Auto or CellAlign.Left or CellAlign.Center or CellAlign.Right))
-            throw new ArgumentOutOfRangeException(nameof(cellAlign), align,
-                $"The per-cell alignment for a cell of column '{Name}' is not a CellAlign (ADR-0050).");
-        return align == CellAlign.Auto ? Align : align;
-    }
-
     /// <summary>How the value is extracted from a row — what Filter, Sort, copy and the
     /// painted text all read. Null is a Blank (ADR-0023).</summary>
     public Func<TRow, object?> Value => Info.Value;

@@ -5,6 +5,26 @@ using ExSheet.Engine;
 namespace ExSheet.Xlsx;
 
 /// <summary>
+/// What <see cref="XlsxWorkbookReader.ReadAsync"/> may be told beside the file layer's limits, progress and pacing: the
+/// application's own functions, and what becomes of a cell ExSheet does not read.
+/// </summary>
+public sealed class XlsxOpenOptions : XlsxReadOptions
+{
+    /// <summary>
+    /// The names of the Custom Functions the application declares to the Sheet it opens the document in (ADR-0843), without
+    /// regard to case: a Formula that calls one of them is not listed in the Open Report as calling a function ExSheet does
+    /// not support. The document records no function, so opening it elsewhere still needs them declared there.
+    /// </summary>
+    public IReadOnlyCollection<string> CustomFunctions { get; init; } = [];
+
+    /// <summary>
+    /// What becomes of a cell whose Formula ExSheet does not compute, or whose Number Format it does not read (ADR-0835): it
+    /// is marked, by default, or the whole file is refused by name.
+    /// </summary>
+    public XlsxUnreadCells UnreadCells { get; init; }
+}
+
+/// <summary>
 /// Reads an <c>.xlsx</c> workbook into a Workbook Document and its Open Report (ADR-0330 §3, §4, §5, §7). Every worksheet
 /// becomes a Sheet, in the file's order, and the worksheet shown is the Sheet shown. Constants — numbers, text, booleans,
 /// Error Values — and Formulas are carried, never a Value the file stored: opening the document computes every Value
@@ -31,49 +51,14 @@ public static class XlsxWorkbookReader
     /// The Workbook's culture, declared by the application as a CSV's encoding is (ADR-0330 §7): how typing is read and
     /// Values are shown from here on. No Value read from the file depends on it, and nothing in the file is taken for it.
     /// </param>
-    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults.</param>
+    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults. An
+    /// <see cref="XlsxOpenOptions"/> says too which functions are the application's own, and what becomes of a cell ExSheet does
+    /// not read.</param>
     /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
     /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
     /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
-    public static ValueTask<XlsxOpenResult> ReadAsync(Stream stream, CultureInfo culture, XlsxReadOptions? options = null, CancellationToken cancellationToken = default)
-        => ReadAsync(stream, culture, [], XlsxUnreadCells.Mark, options, cancellationToken);
-
-    /// <summary>
-    /// Reads as <see cref="ReadAsync(Stream, CultureInfo, XlsxReadOptions?, CancellationToken)"/> does, for an application
-    /// that declares Custom Functions to the Sheet it opens the document in (ADR-0843): a Formula that calls one of them is
-    /// not listed in the Open Report as calling a function ExSheet does not support. The document records no function, so
-    /// opening it elsewhere still needs them declared there.
-    /// </summary>
-    /// <param name="stream">The file, from its current position. The read owns it from here, and disposes it.</param>
-    /// <param name="culture">The Workbook's culture, declared by the application.</param>
-    /// <param name="customFunctions">The names of the Custom Functions the application declares, without regard to case.</param>
-    /// <param name="options">The file layer's limits, progress and pacing; null for its defaults.</param>
-    /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
-    /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
-    /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
-    public static ValueTask<XlsxOpenResult> ReadAsync(
-        Stream stream, CultureInfo culture, IReadOnlyCollection<string> customFunctions, XlsxReadOptions? options, CancellationToken cancellationToken)
-        => ReadAsync(stream, culture, customFunctions, XlsxUnreadCells.Mark, options, cancellationToken);
-
-    /// <summary>
-    /// Reads the workbook in <paramref name="stream"/> as the other overloads do, saying what becomes of a cell ExSheet does not
-    /// read (ADR-0835).
-    /// </summary>
-    /// <param name="stream">The file, from its current position. The read owns it from here, and disposes it.</param>
-    /// <param name="culture">The Workbook's culture, declared by the application (ADR-0330 §7).</param>
-    /// <param name="customFunctions">The names of the Custom Functions the application declares (ADR-0843), without regard to case.</param>
-    /// <param name="unreadCells">
-    /// What becomes of a cell whose Formula ExSheet does not compute, or whose Number Format it does not read: it is marked, as
-    /// the other overloads have it, or the whole file is refused by name.
-    /// </param>
-    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults.</param>
-    /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
-    /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
-    /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
-    public static async ValueTask<XlsxOpenResult> ReadAsync(
-        Stream stream, CultureInfo culture, IReadOnlyCollection<string> customFunctions, XlsxUnreadCells unreadCells, XlsxReadOptions? options, CancellationToken cancellationToken)
+    public static async ValueTask<XlsxOpenResult> ReadAsync(Stream stream, CultureInfo culture, XlsxReadOptions? options = null, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(customFunctions);
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(culture);
         try
@@ -101,7 +86,8 @@ public static class XlsxWorkbookReader
             try
             {
                 var tables = new FileTables(reader, Enumerable.Range(0, reader.Sheets.Count).Where(i => Mapping.IsWorksheet(reader.Sheets[i])));
-                return await new Mapping(reader, tables, culture, new HashSet<string>(customFunctions, StringComparer.OrdinalIgnoreCase), unreadCells == XlsxUnreadCells.Refuse, cancellationToken).ReadAsync().ConfigureAwait(false);
+                var open = options as XlsxOpenOptions ?? new XlsxOpenOptions();
+                return await new Mapping(reader, tables, culture, new HashSet<string>(open.CustomFunctions, StringComparer.OrdinalIgnoreCase), open.UnreadCells == XlsxUnreadCells.Refuse, cancellationToken).ReadAsync().ConfigureAwait(false);
             }
             catch (XlsxException e)
             {

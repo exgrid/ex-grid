@@ -66,7 +66,7 @@ public static class SheetBoard
     /// <param name="diff">What the user has changed on the Board drawn, or null.</param>
     /// <param name="drawn">The Board drawn, or null.</param>
     public static BoardSpecAnswer Answer(string call, BoardDiff? diff = null, BoardReading? drawn = null) =>
-        BoardSpec.Answer(call, handle => handle == "h-2b90" ? Results : null, null, diff, drawn);
+        BoardSpec.Answer(call, handle => handle == "h-2b90" ? Results : null, new BoardAnswerOptions { Diff = diff, Drawn = drawn });
 
     /// <summary>What the <c>read_sheet</c> tool answers the model about <paramref name="cells"/>, such as <c>plan!E3</c>, on
     /// the Board drawn as the user has it.</summary>

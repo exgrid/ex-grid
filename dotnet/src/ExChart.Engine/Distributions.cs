@@ -48,7 +48,7 @@ public enum OutlineWidths
     Shared,
 }
 
-/// <summary>How <see cref="Distribution.Of(IEnumerable{DistributionGroup}, DistributionRule)"/> estimates the outlines of its boxes (ADR-0947).</summary>
+/// <summary>How <see cref="Distribution.Of"/> estimates the outlines of its boxes (ADR-0947).</summary>
 public sealed record OutlineRule
 {
     /// <summary>
@@ -61,7 +61,7 @@ public sealed record OutlineRule
     public OutlineWidths Widths { get; init; }
 }
 
-/// <summary>What <see cref="Distribution.Of(IEnumerable{DistributionGroup}, DistributionRule)"/> makes of the values at a position: what the whiskers reach (ADR-0907), and what is drawn beside the box (ADR-0947).</summary>
+/// <summary>What <see cref="Distribution.Of"/> makes of the values at a position: what the whiskers reach (ADR-0907), and what is drawn beside the box (ADR-0947).</summary>
 public sealed record DistributionRule
 {
     /// <summary>What the whiskers reach; not read where <see cref="Percentiles"/> are given.</summary>
@@ -77,7 +77,7 @@ public sealed record DistributionRule
     public bool Dots { get; init; }
 }
 
-/// <summary>What the whiskers of the boxes <see cref="Distribution.Of(IEnumerable{DistributionGroup}, WhiskerRule)"/> makes reach (ADR-0907).</summary>
+/// <summary>What the whiskers of the boxes <see cref="Distribution.Of"/> makes reach (ADR-0907).</summary>
 public enum WhiskerRule
 {
     /// <summary>The last value within one and a half times the box's length past the quartiles, Tukey's rule.</summary>
@@ -94,7 +94,7 @@ public sealed record DistributionGroup(double X, IEnumerable<ChartValue?> Values
 
 /// <summary>
 /// What a series of the kind <see cref="SeriesKind.Distribution"/> is drawn from (ADR-0907): its boxes, and what they say. The chart never computes: a Consumer
-/// hands in the boxes, or calls <see cref="Of(IEnumerable{DistributionGroup}, WhiskerRule)"/>, explicitly, to make them of the values.
+/// hands in the boxes, or calls <see cref="Of"/>, explicitly, to make them of the values.
 /// </summary>
 /// <param name="Whiskers">What the whiskers reach — "the lowest and the highest value", "percentiles 5 and 95"; required, and said in the Notes.</param>
 /// <param name="Boxes">The boxes, one a position, in any order.</param>
@@ -114,84 +114,67 @@ public sealed record Distribution(string Whiskers, IReadOnlyList<DistributionBox
     public OutlineWidths Widths { get; init; }
 
     /// <summary>
-    /// The boxes of the values at each position: the quartiles as Excel's <c>QUARTILE.INC</c> computes them, the whiskers as <paramref name="whiskers"/> says,
-    /// every value past them one by one, the mean and the count. It says in <see cref="Quartiles"/> and <see cref="Whiskers"/> what it did, and in
-    /// <see cref="Missing"/> how many values were missing. A position with no value has a box of none.
+    /// The boxes of the values at each position: the quartiles as Excel's <c>QUARTILE.INC</c> computes them, the whiskers as <paramref name="rule"/> says,
+    /// every value past them one by one, the mean and the count; where the rule asks, the outline of how densely they lie, and the values themselves (ADR-0947).
+    /// It says in <see cref="Quartiles"/>, <see cref="Whiskers"/> and <see cref="Density"/> what it did, and in <see cref="Missing"/> how many values were
+    /// missing. A position with no value has a box of none, and one of fewer than ten values, or of ten alike, no outline.
     /// </summary>
     /// <param name="groups">The values at each position.</param>
-    /// <param name="whiskers">What the whiskers reach.</param>
-    public static Distribution Of(IEnumerable<DistributionGroup> groups, WhiskerRule whiskers = WhiskerRule.Fences) => whiskers switch
+    /// <param name="rule">What is made of them; null for boxes alone, their whiskers reaching the last value within one and a half times the box's length.</param>
+    public static Distribution Of(IEnumerable<DistributionGroup> groups, DistributionRule? rule = null)
     {
-        WhiskerRule.Fences => Made(groups, "the last value within 1.5 times the box's length", Fences),
-        WhiskerRule.Extremes => Made(groups, "the lowest and the highest value", (sorted, _, _) => (sorted[0], sorted[^1])),
-        _ => throw new ArgumentOutOfRangeException(nameof(whiskers), whiskers, "Not a rule for a box's whiskers."),
-    };
-
-    /// <summary>The boxes of the values at each position, their whiskers reaching two percentiles, such as 5 and 95.</summary>
-    /// <param name="groups">The values at each position.</param>
-    /// <param name="lowerPercentile">Where the lower whisker ends, from 0 to 25.</param>
-    /// <param name="upperPercentile">Where the upper whisker ends, from 75 to 100.</param>
-    public static Distribution Of(IEnumerable<DistributionGroup> groups, double lowerPercentile, double upperPercentile)
-    {
-        if (!(lowerPercentile >= 0 && lowerPercentile <= 25 && upperPercentile >= 75 && upperPercentile <= 100))
-            throw new ArgumentException($"The whiskers cannot reach percentiles {R(lowerPercentile)} and {R(upperPercentile)}: the one is from 0 to 25 and the other from 75 to 100, outside the box.");
-        return Made(groups, $"percentiles {R(lowerPercentile)} and {R(upperPercentile)}", (sorted, _, _) => (Quantile(sorted, lowerPercentile), Quantile(sorted, upperPercentile)));
-    }
-
-    /// <summary>
-    /// The boxes of the values at each position as <paramref name="rule"/> says, with the outline of how densely the values lie and the values themselves where it asks
-    /// for them (ADR-0947). A position of fewer than ten values, or of ten alike, has no outline. It says in <see cref="Density"/> how the others were estimated.
-    /// </summary>
-    /// <param name="groups">The values at each position.</param>
-    /// <param name="rule">What is made of them.</param>
-    public static Distribution Of(IEnumerable<DistributionGroup> groups, DistributionRule rule)
-    {
-        ArgumentNullException.ThrowIfNull(rule);
         ArgumentNullException.ThrowIfNull(groups);
+        rule ??= new DistributionRule();
         if (rule.Outline?.Bandwidth is { } bandwidth && !(double.IsFinite(bandwidth) && bandwidth > 0))
             throw new ArgumentException($"{R(bandwidth)} is no bandwidth: it is how far a value counts to either side of itself, above zero.");
-        // Read once: the values may be a query's.
-        var held = groups.Select(g => new DistributionGroup(g.X, g.Values.ToList())).ToList();
-        var made = rule.Percentiles is { } ends ? Of(held, ends.Lower, ends.Upper) : Of(held, rule.Whiskers);
-        if (rule is { Outline: null, Dots: false }) return made;
-        var boxes = made.Boxes.Select((box, i) =>
-        {
-            var sorted = held[i].Values.OfType<ChartValue>().OrderBy(v => v.ToDouble()).ToArray();
-            return box with
-            {
-                Outline = rule.Outline is { } outline ? Distributions.OutlineOf(sorted.Select(v => v.ToDouble()).ToArray(), outline.Bandwidth, box) : [],
-                Values = rule.Dots ? sorted : [],
-            };
-        }).ToArray();
-        return made with
-        {
-            Boxes = boxes,
-            Density = rule.Outline is null ? "" : $"a Gaussian kernel {(rule.Outline.Bandwidth is { } said ? $"of bandwidth {R(said)}" : "of Silverman's bandwidth")} where there are {Distributions.FewestOutlined} values or more",
-            Widths = rule.Outline?.Widths ?? OutlineWidths.Each,
-        };
-    }
-
-    private static Distribution Made(IEnumerable<DistributionGroup> groups, string whiskers, Func<List<ChartValue>, ChartValue, ChartValue, (ChartValue Low, ChartValue High)> reach)
-    {
-        ArgumentNullException.ThrowIfNull(groups);
+        var (whiskers, reach) = ReachOf(rule);
         var missing = 0;
         var boxes = groups.Select(g =>
         {
             var all = g.Values.ToList();
             var sorted = all.OfType<ChartValue>().OrderBy(v => v.ToDouble()).ToList();
             missing += all.Count - sorted.Count;
-            if (sorted.Count == 0) return new DistributionBox(g.X, null, null, null, null, null);
-            var (lowerQuartile, upperQuartile) = (Quantile(sorted, 25), Quantile(sorted, 75));
-            var mean = Bars.ExactSum(sorted).ToDouble() / sorted.Count;
-            var (low, high) = reach(sorted, lowerQuartile, upperQuartile);
-            return new DistributionBox(g.X, low, lowerQuartile, Quantile(sorted, 50), upperQuartile, high)
-            {
-                Mean = Figure(mean, mean, sorted),
-                Beyond = sorted.Where(v => v.ToDouble() < low.ToDouble() || v.ToDouble() > high.ToDouble()).ToArray(),
-                Count = sorted.Count,
-            };
+            return sorted.Count == 0 ? new DistributionBox(g.X, null, null, null, null, null) : BoxOf(g.X, sorted, reach, rule);
         }).ToArray();
-        return new Distribution(whiskers, boxes) { Quartiles = "QUARTILE.INC", Missing = missing };
+        return new Distribution(whiskers, boxes)
+        {
+            Quartiles = "QUARTILE.INC", Missing = missing,
+            Density = rule.Outline is null ? "" : $"a Gaussian kernel {(rule.Outline.Bandwidth is { } said ? $"of bandwidth {R(said)}" : "of Silverman's bandwidth")} where there are {Distributions.FewestOutlined} values or more",
+            Widths = rule.Outline?.Widths ?? OutlineWidths.Each,
+        };
+    }
+
+    // What the whiskers reach, in the words the Notes say it with, and how they are found among a position's values in order and its two quartiles.
+    private static (string Says, Func<List<ChartValue>, ChartValue, ChartValue, (ChartValue Low, ChartValue High)> Reach) ReachOf(DistributionRule rule)
+    {
+        if (rule.Percentiles is (var lower, var upper))
+        {
+            if (!(lower >= 0 && lower <= 25 && upper >= 75 && upper <= 100))
+                throw new ArgumentException($"The whiskers cannot reach percentiles {R(lower)} and {R(upper)}: the one is from 0 to 25 and the other from 75 to 100, outside the box.");
+            return ($"percentiles {R(lower)} and {R(upper)}", (sorted, _, _) => (Quantile(sorted, lower), Quantile(sorted, upper)));
+        }
+        return rule.Whiskers switch
+        {
+            WhiskerRule.Fences => ("the last value within 1.5 times the box's length", Fences),
+            WhiskerRule.Extremes => ("the lowest and the highest value", (sorted, _, _) => (sorted[0], sorted[^1])),
+            _ => throw new ArgumentOutOfRangeException(nameof(rule), rule.Whiskers, "Not a rule for a box's whiskers."),
+        };
+    }
+
+    // The box of some values in order.
+    private static DistributionBox BoxOf(double x, List<ChartValue> sorted, Func<List<ChartValue>, ChartValue, ChartValue, (ChartValue Low, ChartValue High)> reach, DistributionRule rule)
+    {
+        var (lowerQuartile, upperQuartile) = (Quantile(sorted, 25), Quantile(sorted, 75));
+        var mean = Bars.ExactSum(sorted).ToDouble() / sorted.Count;
+        var (low, high) = reach(sorted, lowerQuartile, upperQuartile);
+        var box = new DistributionBox(x, low, lowerQuartile, Quantile(sorted, 50), upperQuartile, high)
+        {
+            Mean = Figure(mean, mean, sorted),
+            Beyond = sorted.Where(v => v.ToDouble() < low.ToDouble() || v.ToDouble() > high.ToDouble()).ToArray(),
+            Count = sorted.Count,
+            Values = rule.Dots ? sorted : [],
+        };
+        return rule.Outline is { } outline ? box with { Outline = Distributions.OutlineOf(sorted.Select(v => v.ToDouble()).ToArray(), outline.Bandwidth, box) } : box;
     }
 
     // The last value on each side within one and a half times the box's length. A whisker ends at a value, or where none lies between the box and its reach at the box.

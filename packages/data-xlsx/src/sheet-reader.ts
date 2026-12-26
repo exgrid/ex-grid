@@ -4,7 +4,7 @@
 // the text it was read from.
 
 import { formatCell, maxColumns, maxOutlineLevel, maxRows, parseCell } from './cell-reference';
-import { parseDigits } from './invariant';
+import { parseDigits } from '../../shared/src/invariant';
 import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,

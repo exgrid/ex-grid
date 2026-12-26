@@ -13,7 +13,7 @@ import { heldCulture } from '@ex-grid/data';
 import type { HeldCultureConventions } from '@ex-grid/data';
 import { gridCulture, invariantLocale } from '../chrome/grid-culture';
 import { defined } from '../must';
-import type { NumberCulture } from './custom-number-format';
+import type { NumberCulture } from '../../../shared/src/custom-number-format';
 
 /** The names a .NET custom date format writes, as its DateTimeFormatInfo holds them (Gregorian calendar). */
 export interface DateNames {

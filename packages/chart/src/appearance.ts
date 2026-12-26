@@ -3,9 +3,6 @@ import type { ChartDefinition } from './definition';
 import type { AppearanceKeys, MarkerShape, SeriesLook } from './model';
 import { elementAt } from './must';
 
-/** The line-style slots the stylesheet defines: solid, dashed, dotted, dash-dot. */
-export const lineStyles = 4;
-
 /** The marker shapes there are. */
 export const markers = 4;
 

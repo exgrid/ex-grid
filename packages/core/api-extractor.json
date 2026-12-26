@@ -1,7 +1,7 @@
 // The public surface of @ex-grid/core (ADR-0350, section 13; ADR-0201). scripts/build.mjs runs it.
 {
   "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
-  "mainEntryPointFilePath": "<projectFolder>/temp/types/index.d.ts",
+  "mainEntryPointFilePath": "<projectFolder>/temp/types/core/src/index.d.ts",
   // @ex-grid/data is read as it is published, from its build, as tsconfig.build.json reads it.
   "compiler": { "tsconfigFilePath": "<projectFolder>/tsconfig.build.json" },
   "bundledPackages": [],

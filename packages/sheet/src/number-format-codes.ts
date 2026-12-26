@@ -1,6 +1,6 @@
 // The format codes the Number tab's categories write, and how a code is recognised as one of them when Format
-// Cells opens (ADR-0071), the counterpart of C#'s NumberFormatCodes. Every code here is one the engine reads; a
-// code that matches none of them opens under Custom, as it is.
+// Cells opens (ADR-0071). Every code here is one the engine reads; a code that matches none of them opens under
+// Custom, as it is. What they paint is measured: test/glyph-corpus.test.ts.
 
 import { NumberFormat, type Culture } from '@ex-grid/sheet-engine';
 import { currencyDecimalDigitsOf, currencyPositivePatternOf, currencySymbolOf, isJapaneseCulture } from './culture-facts';

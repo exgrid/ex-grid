@@ -1491,8 +1491,6 @@ export class Sheet {
     // @internal
     setEntries(entries: Iterable<EntryOfCell>): SheetChange;
     // @internal
-    setEntry(address: CellAddress, entry: Entry | undefined): SheetChange;
-    // @internal
     setFrozen(rows: number, columns: number): boolean;
     // @internal
     setHidden(axis: 'rows' | 'columns', hidden: HiddenPositions): boolean;
@@ -2294,8 +2292,6 @@ export class Workbook {
     // @internal
     nameTaken(name: string, sheet: Sheet | undefined): SheetRefusal | undefined;
     // @internal
-    nextSheetName(): string;
-    // @internal
     nextSheetNumber(): number;
     get normalFont(): NormalFont;
     nowSource: (() => SheetMoment | undefined) | undefined;
@@ -2444,6 +2440,6 @@ export function writeRepeatedKey(error: RepeatedKeyError): string;
 
 // Warnings were encountered during analysis:
 //
-// temp/types/workbook.d.ts:174:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
+// temp/types/sheet-engine/src/workbook.d.ts:174:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
 
 ```

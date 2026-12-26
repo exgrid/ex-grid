@@ -25,7 +25,7 @@ public static class DeskSpread
 
     /// <summary>Two years beside one another on an axis that runs down, the whiskers from the 5th percentile to the 95th.</summary>
     public static readonly ChartDefinition TwoYears = new(ChartAxis.Categories(Desks) with { Down = true },
-        [.. new[] { "2025", "2026" }.Select(year => ChartSeries.Boxes(year, year, Distribution.Of(ByDesk(year), lowerPercentile: 5, upperPercentile: 95)) with { FormatCode = "#,##0" })]);
+        [.. new[] { "2025", "2026" }.Select(year => ChartSeries.Boxes(year, year, Distribution.Of(ByDesk(year), new DistributionRule { Percentiles = (5, 95) })) with { FormatCode = "#,##0" })]);
 
     // Boxes a database computed, a row a month: its five percentiles, and how many fills they stand for.
     private static readonly (DateOnly Month, decimal P10, decimal P25, decimal P50, decimal P75, decimal P90, int Fills)[] Query =

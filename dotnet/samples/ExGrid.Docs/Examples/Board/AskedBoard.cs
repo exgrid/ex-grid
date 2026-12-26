@@ -64,9 +64,9 @@ public static class AskedBoard
         return builder.Build();
     }
 
-    /// <summary>What the tool answers the model, for a Board drawn with an AI (<c>asks</c>): without one, the call is refused.</summary>
+    /// <summary>What the tool answers the model, for a Board drawn with an AI (<c>Asks</c>): without one, the call is refused.</summary>
     public static BoardSpecAnswer Answer(string call)
-        => BoardSpec.Answer(call, handle => handle == "h-88d2" ? Complaints : null, null, null, null, figures: true, width: 940, asks: true);
+        => BoardSpec.Answer(call, handle => handle == "h-88d2" ? Complaints : null, new BoardAnswerOptions { Width = 940, Asks = true });
 
     /// <summary>The AI that fills the columns in. An application calls a small model of its own here, with <c>ask.Prompt</c> as the
     /// message and <c>ask.Schema</c> as the form of its answer. This page has no model: a stand-in looks each comment up.</summary>

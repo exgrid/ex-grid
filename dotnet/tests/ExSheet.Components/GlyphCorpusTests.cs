@@ -12,7 +12,9 @@ namespace ExSheet.Components.Tests;
 /// keeps it with the painted widths of every string, which a browser measured, and the layer-1
 /// tests in ExGrid.Tests and ExGrid.MudBlazor.Tests hold every string's estimate at or over its
 /// painted width. A format that changes what it paints changes the corpus, and its new strings
-/// have never been measured, so this test fails until they are.
+/// have never been measured, so this test fails until they are. The codes are those Format Cells'
+/// Number tab writes, which the Script Core makes (<c>packages/sheet/src/number-format-codes.ts</c>):
+/// <c>glyph-corpus.test.ts</c> holds them to the same corpus.
 /// </summary>
 public class GlyphCorpusTests
 {
@@ -40,6 +42,27 @@ public class GlyphCorpusTests
         new DateTime(2026, 11, 11, 11, 11, 11).ToOADate(),
         new DateTime(2026, 5, 8, 8, 8, 8).ToOADate(),
     ];
+
+    // The Date category's formats, then the Time category's.
+    private static readonly string[] DatesAndTimes =
+    [
+        "m/d/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy",
+        "h:mm", "h:mm AM/PM", "h:mm:ss", "h:mm:ss AM/PM", "mm:ss", "m/d/yyyy h:mm",
+    ];
+
+    /// <summary>The culture's currency symbol beside the digits, where the culture puts it, quoted unless it is a currency sign alone.</summary>
+    private static string WithCurrency(string digits, CultureInfo culture)
+    {
+        var symbol = NumberFormat.CurrencySymbolOf(culture);
+        if (!symbol.All(c => char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol)) symbol = $"\"{symbol}\"";
+        return culture.NumberFormat.CurrencyPositivePattern switch
+        {
+            1 => digits + symbol,
+            2 => $"{symbol} {digits}",
+            3 => $"{digits} {symbol}",
+            _ => symbol + digits,
+        };
+    }
 
     /// <summary>
     /// Every text the built-in formats paint for the values above: Number and Currency in each
@@ -72,23 +95,22 @@ public class GlyphCorpusTests
                     }
                 }
             }
-            foreach (var places in new[] { 0, 2 })
+            foreach (var places in new[] { "", ".00" })
             {
-                for (var negative = 0; negative < NumberFormatCodes.NumberNegativeStyles; negative++)
-                {
-                    Add(NumberFormatCodes.Number(places, true, negative), Amounts);
-                    Add(NumberFormatCodes.Number(places, false, negative), Amounts);
-                }
-                for (var negative = 0; negative < NumberFormatCodes.CurrencyNegativeStyles; negative++)
-                    Add(NumberFormatCodes.Currency(places, negative, culture), Amounts);
-                Add(NumberFormatCodes.Percentage(places), Fractions);
-                Add(NumberFormatCodes.Scientific(places), Scientific);
+                foreach (var digits in new[] { "#,##0" + places, "0" + places })
+                    foreach (var code in new[] { digits, $"{digits};[Red]{digits}", $"{digits}_);({digits})", $"{digits}_);[Red]({digits})" }) Add(code, Amounts);
+                var amount = WithCurrency("#,##0" + places, culture);
+                foreach (var code in new[] { amount, $"{amount};[Red]{amount}", $"{amount};[Red]-{amount}", $"{amount}_);({amount})", $"{amount}_);[Red]({amount})" })
+                    Add(code, Amounts);
+                Add($"0{places}%", Fractions);
+                Add($"0{places}E+00", Scientific);
             }
             Add(NumberFormat.BuiltInCurrency(culture).Code, Amounts);
             Add("General", [.. Amounts, .. Fractions, .. Scientific]);
-            // The two times ADR-0830 added paint digits, colons and the decimal separator, which the corpus holds:
-            // every platform's record was measured without them, and stays the record of this corpus.
-            foreach (var code in NumberFormatCodes.DateTypes.Concat(NumberFormatCodes.TimeTypes).Except(["mm:ss.0", "[h]:mm:ss"])) Add(code, Dates);
+            // Without the two times ADR-0830 added, "mm:ss.0" and "[h]:mm:ss". They paint digits, colons and the decimal
+            // separator, which the corpus holds: every platform's record was measured without them, and stays the
+            // record of this corpus.
+            foreach (var code in DatesAndTimes) Add(code, Dates);
         }
         return all;
     }

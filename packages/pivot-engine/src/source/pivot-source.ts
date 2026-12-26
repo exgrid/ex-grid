@@ -418,14 +418,6 @@ interface HeldPass {
     readonly deferred: { readonly change: SnapshotChange; readonly bindings: ReadonlyMap<string, FieldBinding> }[];
 }
 
-let aggregateOn: (source: SnapshotPivotSource, query: PivotQuery, slicer: Slicer) => Promise<PivotAnswer>;
-
-/** A source over a Snapshot asked a question on another's slices: a report source's pass, cube and report
- * share one Slicer, so the work yields only where a slice is spent, as the C# engine's does. */
-export function aggregateSliced(source: SnapshotPivotSource, query: PivotQuery, slicer: Slicer): Promise<PivotAnswer> {
-    return aggregateOn(source, query, slicer);
-}
-
 /** A Snapshot the source answers from, its fields' bindings, and the Source Version it answers under. */
 export interface BoundSnapshot {
     readonly snapshot: Snapshot;
@@ -596,10 +588,6 @@ export class SnapshotPivotSource implements PivotSource {
                 versionOf: snapshot => source.#versionOf(snapshot),
             };
             return Object.freeze(link);
-        };
-        aggregateOn = (source, query, slicer) => {
-            const refusal = queryRefusal(source.fields, source.features, query);
-            return refusal === undefined ? source.#aggregate(query, slicer) : Promise.resolve(PivotAnswer.refused(refusal));
         };
     }
 

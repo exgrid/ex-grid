@@ -50,14 +50,6 @@
       ]
     },
     {
-      "name": "ADR-0021: an observation replaces the gutter and leaves the declared size; no bar again restores the box exactly",
-      "via": "declared",
-      "create": {"outerWidthPx": 900, "outerHeightPx": 600},
-      "expect": [
-        {"call": "withGutter", "args": [15, 15], "then": [{"get": "outerWidthPx", "is": 900}, {"get": "outerHeightPx", "is": 600}, {"get": "visibleWidthPx", "is": 885}, {"call": "withGutter", "args": [0, 0], "then": [{"get": "outerWidthPx", "is": 900}, {"get": "outerHeightPx", "is": 600}, {"get": "gutterWidthPx", "is": 0}, {"get": "gutterHeightPx", "is": 0}]}]}
-      ]
-    },
-    {
       "name": "ADR-0013: a Viewport is a finite, positive number of pixels: 0 \u00d7 600 is refused",
       "create": {"outerWidthPx": 0, "outerHeightPx": 600, "gutterWidthPx": 0, "gutterHeightPx": 0},
       "throws": "outOfRange",
