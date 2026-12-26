@@ -135,6 +135,15 @@
 }
 :where(.mui-ex-grid .ex-action:hover) { background-image: linear-gradient(var(--mui-palette-action-hover), var(--mui-palette-action-hover)); }
 
+/* A popover stands on the theme's paper, whatever the header is painted (ADR-1010). The grid gives it the header's ground and
+   colour, and MUI's controls inside write the theme's own colours, which are made for the theme's paper: beside a header in the
+   primary a menu's letters read 1.0 to 1.7 to 1. The second selector is a grid that takes the Chrome with no Paper
+   around it. */
+.mui-ex-grid .ex-popover,
+.ex-popover:has(.mui-ex-grid-menu, .mui-ex-grid-filter, .mui-ex-grid-find) {
+    --ex-header-background: var(--mui-palette-background-paper);
+    --ex-header-color: var(--mui-palette-text-primary);
+}
 /* The menus' items (ADR-0010/0036): MUI's list item buttons, laid out as its Menu's list. Scoped to the
    menu's own element, which stands inside the core's popover; the popover, its place and its box stay the core's. */
 .mui-ex-grid-menu {

@@ -1474,7 +1474,8 @@ select.ex-filter-field { padding: 0; }
    The line remains one overlay rectangle per run, above the Headings.
    The marked letters are text, which needs 4.5:1 where a line needs 3:1, so they read their own token,
    --ex-heading-mark-color, before the line's (ADR-0029's note of 2026-11-09): a Wrapper whose Focus
-   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. */
+   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. Where
+   nothing names a mark's colour they are the header's, whose ground is under their shade (ADR-1010). */
 .ex-heading-state { display: none; }
 /* Rows or columns the Consumer leaves out beside a heading (ADR-0731) are marked on that edge with a
    rule twice a heading rule's width, as Excel's double line marks hidden rows and columns. The edges
@@ -1493,11 +1494,11 @@ select.ex-filter-field { padding: 0; }
 }
 .ex-header-cell.ex-heading-marked {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-header-background, Canvas)));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-row:where(:has(+ .ex-heading-state.ex-heading-marked)) > .ex-row-heading {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-heading-background, var(--ex-header-background, Canvas))));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-header-cell.ex-heading-whole {
     background-color: var(--ex-heading-mark-whole-background, color-mix(in srgb, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)) 20%, var(--ex-header-background, Canvas)));

@@ -311,6 +311,15 @@
 .mud-ex-grid .mud-ex-grid-loading {
     height: 4px;
 }
+/* A popover stands on the palette's surface, whatever the header is painted (ADR-1010). The grid gives it the header's ground and
+   colour, and MudBlazor's controls inside write the theme's own colours, which are made for the palette's surface: beside a header in the
+   primary a menu's letters read 1.0 to 1.7 to 1. The second selector is a grid that takes the Chrome with no Paper
+   around it. */
+.mud-ex-grid .ex-popover,
+.ex-popover:has(.mud-ex-grid-menu, .mud-ex-grid-filter, .mud-ex-grid-find) {
+    --ex-header-background: var(--mud-palette-surface);
+    --ex-header-color: var(--mud-palette-text-primary);
+}
 /* The menus' items (ADR-0010/0036): MudButtons laid out as a Material menu — each label at
    the start, in sentence case rather than a button's capitals. Scoped to the menu's own
    element, which stands inside the core's popover whether or not a paper wraps the grid;

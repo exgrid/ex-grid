@@ -159,7 +159,8 @@ public sealed class MudSheetChrome : ISheetChrome
             builder.OpenComponent<global::MudBlazor.MudText>(0);
             builder.AddComponentParameter(1, nameof(global::MudBlazor.MudText.Typo), global::MudBlazor.Typo.body2);
             builder.AddComponentParameter(2, nameof(global::MudBlazor.MudText.HtmlTag), "span");
-            builder.AddComponentParameter(3, nameof(global::MudBlazor.MudText.Color), context.Selected ? global::MudBlazor.Color.Primary : global::MudBlazor.Color.Inherit);
+            // The stylesheet writes the shown Sheet's name in the primary, held to a lightness that reads as text (ADR-1010).
+            builder.AddComponentParameter(3, nameof(global::MudBlazor.MudText.Color), global::MudBlazor.Color.Inherit);
             builder.AddComponentParameter(4, nameof(global::MudBlazor.MudText.Class), "mud-ex-sheet-tab-face");
             builder.AddComponentParameter(5, nameof(global::MudBlazor.MudText.ChildContent), (RenderFragment)(name => name.AddContent(0, context.Name)));
             builder.CloseComponent();

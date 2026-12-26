@@ -39,8 +39,18 @@ code, kbd { background: #f3f5f7; color: #646b79; }
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea { background: #fbfcfc; color: #373c44; border: 1px solid #cfd5e2; }
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):is(:active, :focus), select:is(:active, :focus) { background: #fff; }`;
 
+// A Theme that gives the header a ground of its own, as the Docs Site's Examples do: the grid gives a popover the header's
+// tokens, and what a design system's controls write in it must still be read. Under the built-in Chrome the popover does
+// wear them, and a refusal's red on whatever ground the Consumer chose is theirs to set.
+const HEADER = `
+.ex-grid, .ex-sheet, .ex-pivot, .ex-search-area, .mud-ex-grid.mud-ex-grid, .mantine-ex-grid.mantine-ex-grid, .mui-ex-grid.mui-ex-grid {
+    --ex-header-background: #3b2fc9;
+    --ex-header-color: #fff;
+}`;
+
 const PAGES = [
     { name: 'in the dark scheme', css: ':root { color-scheme: dark; }', dark: true },
+    { name: 'in a popover, under a header of its own colours', css: HEADER, within: ':is(.mud-ex-grid, .mantine-ex-grid, .mui-ex-grid) .ex-popover' },
     { name: 'beside a page whose buttons are blue with white letters', css: BUTTONS, application: true },
     { name: 'beside a dark page that does not declare its scheme', css: DARK_PAGE, application: true },
     { name: 'beside a class-less framework', css: CLASSLESS, application: true },
@@ -48,7 +58,7 @@ const PAGES = [
 
 // What is not read, each with its reason. `at` is a selector the text itself or an ancestor matches.
 const LEFT_OUT = [
-    { at: ':disabled, [aria-disabled="true"], .mud-ex-sheet-script-choice-disabled', why: 'a control that cannot be used is exempt (WCAG 1.4.3)' },
+    { at: ':disabled, [aria-disabled="true"], .mud-disabled, .Mui-disabled, [data-disabled], .mud-ex-sheet-script-choice-disabled', why: 'a control that cannot be used is exempt (WCAG 1.4.3), and its label with it' },
     { at: '[class*=" ex-font-"], [class*=" ex-fill-"]', why: 'a Cell Format\'s Font colour and Fill are the document\'s, painted as they were chosen (ADR-0071)' },
     { at: '.ex-row-panel-slot', why: 'what stands in a panel under a row is the Consumer\'s own content (ADR-0876)' },
     {
@@ -59,7 +69,9 @@ const LEFT_OUT = [
     { at: '.ex-chart-paler', why: 'what a choice elsewhere leaves out is drawn paler, and in full again once the choice is gone' },
     { at: '.ex-chart-hidden', why: 'a legend entry whose series is hidden is a control in its off state, and says so by fading' },
     {
-        at: '.mantine-Button-root, .mantine-Checkbox-root, .mantine-Radio-root, .mantine-Tabs-tab, .mantine-ComboboxChevron-chevron',
+        at: '.mantine-Button-root, .mantine-Checkbox-root, .mantine-Radio-root, .mantine-Tabs-tab, .mantine-ComboboxChevron-chevron, '
+            + '.mud-button-text-primary, .mud-button-outlined-primary, .mud-button-filled-primary, .mud-tab-active, '
+            + '.mud-input-control-input-container:focus-within > .mud-input-label',
         why: 'a component of the design system in that system\'s own colours, which are its theme\'s to choose',
     },
     {
@@ -68,8 +80,11 @@ const LEFT_OUT = [
     },
 ];
 
+// What a test draws in a colour of its own, to tell two pictures apart (`stillPictures`): read again once it has let go.
+const A_TESTS_OWN = '[data-drawn], [data-harness-way]';
+
 // Runs in the page, before the page's own scripts.
-function readInPage({ pages, leftOut, said }) {
+function readInPage({ pages, leftOut, testsOwn, said }) {
     if (window !== window.top) return;
     const own = /^(ex|mud-ex|mantine-ex|mui-ex)-/;
     const leftOutAt = leftOut.map((one) => one.at).join(', ');
@@ -203,7 +218,7 @@ function readInPage({ pages, leftOut, said }) {
         const found = [];
         const add = (element, kind, words) => {
             const at = `${kind} ${place(element)}`;
-            if (read.has(at)) return;
+            if (read.has(at) || element.closest(testsOwn) !== null) return;
             if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return;
             const box = element.getBoundingClientRect();
             if (box.width < 2 || box.height < 2) return;
@@ -249,6 +264,8 @@ function readInPage({ pages, leftOut, said }) {
         owed = 0;
         last = performance.now();
         if (document.body === null || matchMedia('(forced-colors: active)').matches) return;
+        // A test that sets Visual Tokens on the body paints the page in colours of its own.
+        if (document.body.getAttribute('style')?.includes('--ex-')) return;
         // Until a stylesheet the page links has come, what is drawn is not yet what the page shows. One that never comes is
         // a console error of its own.
         if ([...document.querySelectorAll('link[rel~="stylesheet"]:not([disabled])')].some((one) => one.sheet === null)) return later();
@@ -272,6 +289,7 @@ function readInPage({ pages, leftOut, said }) {
             for (const one of found) {
                 // MudBlazor's palette is still its light one here (`darken`).
                 if (page.dark && one.element.closest('[class*="mud-ex-"]') !== null) continue;
+                if (page.within && one.element.closest(page.within) === null) continue;
                 const answer = measure(one);
                 if (answer !== null && answer.ratio < answer.least - 0.005) {
                     console.error(`${said} ${page.name}: ${answer.ratio.toFixed(2)} to 1, where ${answer.least} is the least; `
@@ -313,5 +331,5 @@ export const UNREADABLE = /^layer 3: text that cannot be read,/;
 
 /** Has every page `context` opens read its text as it comes to stand (Chromium only). */
 export async function readTextContrast(context) {
-    await context.addInitScript(readInPage, { pages: PAGES, leftOut: LEFT_OUT, said: 'layer 3: text that cannot be read,' });
+    await context.addInitScript(readInPage, { pages: PAGES, leftOut: LEFT_OUT, testsOwn: A_TESTS_OWN, said: 'layer 3: text that cannot be read,' });
 }

@@ -35,7 +35,8 @@ Neither was seen for one reason: **no host of the repository carries a page's ow
 
 In the same rule, in every stylesheet the family ships: the colour that belongs to that ground, or `inherit` where the ground is
 its parent's. What a ground from the header's token carries is the header's colour (`--ex-header-color`), so a theme that sets a dark
-header and a light body has menus it can read.
+header and a light body has menus it can read. A marked Heading's letters are the header's colour too, where nothing names a colour for
+the mark or the Focus outline.
 
 - **A button the family draws keeps its ground and its colour together in every state.** A page's `button:hover`, `:focus` and `:active`
   outweigh one class, so the family restates both there, before the button's own rules for those states, which still paint over it.
@@ -70,6 +71,12 @@ did.
 Quiet text under MudBlazor and Mantine is the palette's text mixed 82% into its surface: MudBlazor's secondary text falls to 4.2 to 1 and
 Mantine's dimmed to 3.3.
 
+**A popover under a Wrapper stands on the theme's surface, whatever the header is painted.** The grid gives a popover the header's ground and
+colour, which is right for the built-in Chrome, whose words take them. A design system's controls write the theme's own colours, made for
+its surface: beside a header in the primary, which the Docs Site's own Examples show, MudBlazor's column menu read 1.0 to 1.7 to 1. So each
+Wrapper gives `--ex-header-background` and `--ex-header-color` its surface and its text again on the popover. The name of the Sheet shown,
+on MudBlazor's tab, is the primary held to the marked Heading's lightness: the dark palette's read 2.8 to 1.
+
 The words of a MudBlazor alert this family shows (the Stale Report's notice, a refusal) are the text's own colour, and its ground, edge
 and icon stay the severity's: MudBlazor writes an outlined warning's words at 3.0 to 1 and a warning button's at 2.2.
 
@@ -83,7 +90,7 @@ dark scheme a stripe keeps the palette's colour and takes at most 8% of it. A pa
 - **Every stylesheet's rules, on every pull request** (`packages/core/test/stylesheet-grounds.test.ts`): a rule that sets a ground and says no
   colour fails, unless the test names it with the reason it needs none.
 - **Every text layer 3 shows, as it shows it** (`tests/browser/text-contrast.mjs`): each kind of text and icon a page of the suite brings up is
-  measured once, as it stands, in the dark scheme, and beside the stylesheets of three applications, put on and taken off before the browser
+  measured once, as it stands, in the dark scheme, in a Wrapper's popover under a header of its own colours, and beside the stylesheets of three applications, put on and taken off before the browser
   paints. What reads below section 2's figures is a console error, so the test that showed it fails (CON-1). What is faint on purpose
   is listed there with its reason.
 

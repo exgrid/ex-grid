@@ -271,6 +271,10 @@ button.mud-ex-sheet-swatch { padding: 0; }
    palette's primary, the + button's MudIcon, and a tab's menu as a MudPaper of commands. ExSheet keeps
    the elements that hold the keyboard; their own box gives way to the paper drawn inside it. */
 .ex-sheet-tab .mud-ex-sheet-tab-face { font-weight: inherit; }
+/* The palette's primary is made to be filled: as the shown Sheet's name, MudBlazor's dark one read 2.8 to 1 on the tab
+   (ADR-1010). It is held to the marked Heading's lightness, which reads in both schemes; with no Paper around the
+   Sheet the name is the tab's own colour. */
+.ex-sheet-tab[aria-selected="true"] .mud-ex-sheet-tab-face { color: var(--mud-ex-ink, inherit); }
 .ex-sheet-tab[aria-selected="true"] { border-bottom-color: var(--mud-palette-primary); }
 .ex-sheet-tab-add .mud-icon-root { vertical-align: middle; }
 .ex-sheet-tab-name { border-color: var(--mud-palette-primary); }

@@ -13,6 +13,7 @@ const theme: CSSProperties & Record<`--ex-${string}`, string> = {
     '--ex-row-stripe-background': 'light-dark(rgba(31, 58, 95, 0.05), rgba(120, 160, 210, 0.06))',
     '--ex-selection-fill': 'rgba(47, 129, 247, 0.16)',
     '--ex-focus-outline': '#2f81f7',
+    '--ex-heading-mark-color': '#f2f6fb',
     '--ex-tone-positive-color': 'light-dark(#1a7f37, #4ac26b)',
     '--ex-tone-negative-color': 'light-dark(#cf222e, #ff7b72)',
 };

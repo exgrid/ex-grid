@@ -262,7 +262,7 @@
             the grid has a Headings corner, its triangle takes the mark's colour when every cell is selected.
             <code>--ex-heading-mark</code> colours the line and triangle, using the Focus outline's colour
             unless you set it, and <code>--ex-heading-mark-color</code> the letters, using the line's colour unless
-            you set it. The two background tokens above set the shades. A bare grid uses system colours; the
+            you set it, or the header's text where neither the line nor the Focus outline has one. The two background tokens above set the shades. A bare grid uses system colours; the
             Wrappers (ExGrid.MudBlazor, <code>@@ex-grid/mantine</code>, <code>@@ex-grid/mui</code>) use their theme, with the
             primary for the line and, for the letters, the primary darkened in a light scheme and lightened in a
             dark one until it reads as text (4.5:1) on either shade, whatever primary the theme has. The line, the
@@ -590,7 +590,9 @@
             on it too: <em>(Select All)</em>, the items of the figures menu, the labels of a form and the cells of a chart's table keep
             the panel's text colour, under the pointer and while pressed as well, whatever your page's rules for
             <code>button</code>, <code>label</code> or <code>td</code> say. The panels take the header's colours,
-            <code>--ex-header-background</code> and <code>--ex-header-color</code>.
+            <code>--ex-header-background</code> and <code>--ex-header-color</code>. Under a Wrapper (ExGrid.MudBlazor,
+            <code>@@ex-grid/mantine</code>, <code>@@ex-grid/mui</code>) they stand on the theme's own surface instead, so a
+            header painted in the primary leaves its menus as the design system draws them.
         </p>
         <p>
             Chrome draws and calls back; the grid decides what every choice means. The same filter chosen under
