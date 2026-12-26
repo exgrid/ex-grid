@@ -1,0 +1,895 @@
+dotnet 11.0.100-rc.1.26425.128 (nix-managed)
+  Determining projects to restore...
+  Restored /home/claude/ex-grid/dotnet/src/ExPivot.Chart/ExPivot.Chart.csproj (in 500 ms).
+  Restored /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/ExPivot.Chart.Tests.csproj (in 745 ms).
+  Restored /home/claude/ex-grid/dotnet/src/ExGrid.Mcp/ExGrid.Mcp.csproj (in 513 ms).
+  Restored /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/ExSheet.MudBlazor.Tests.csproj (in 756 ms).
+  Restored /home/claude/ex-grid/dotnet/src/ExBoard/ExBoard.csproj (in 19 ms).
+  Restored /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/ExBoard.Tests.csproj (in 361 ms).
+  Restored /home/claude/ex-grid/dotnet/samples/ExGrid.Docs.Markdown/ExGrid.Docs.Markdown.csproj (in 204 ms).
+  Restored /home/claude/ex-grid/dotnet/samples/ExGrid.Docs/ExGrid.Docs.csproj (in 216 ms).
+  Restored /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/ExGrid.Docs.Markdown.Tests.csproj (in 581 ms).
+  Restored /home/claude/ex-grid/dotnet/samples/ExGrid.DemoPages/ExGrid.DemoPages.csproj (in 247 ms).
+  Restored /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj (in 13 ms).
+  Restored /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj (in 22 ms).
+  42 of 54 projects are up-to-date for restore.
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExGrid.DemoApi/ExGrid.DemoApi.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExChart.Showcases/ExChart.Showcases.csproj]
+/nix/store/4x3gym6djchglqpa7vgz3x3ad0xgjkhl-dotnet-sdk-11.0.100-rc.1.26425.128/share/dotnet/sdk/11.0.100-rc.1.26425.128/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.RuntimeIdentifierInference.targets(385,5): message NETSDK1057: You are using a preview version of .NET. See: https://aka.ms/dotnet-support-policy [/home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj]
+  ExGrid.Docs.Generator -> /home/claude/ex-grid/dotnet/samples/ExGrid.Docs.Generator/bin/Debug/netstandard2.0/ExGrid.Docs.Generator.dll
+  ExGrid.Release -> /home/claude/ex-grid/dotnet/tools/release/ExGrid.Release/bin/Debug/net10.0/ExGrid.Release.dll
+  ExGrid.Mcp -> /home/claude/ex-grid/dotnet/src/ExGrid.Mcp/bin/Debug/net10.0/ExGrid.Mcp.dll
+  ExGrid.Release.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net10.0/ExGrid.Release.Tests.dll
+  ExGrid.Release.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Release.Tests/bin/Debug/net11.0/ExGrid.Release.Tests.dll
+  ExGrid.CultureTable -> /home/claude/ex-grid/dotnet/tools/culture-table/bin/Debug/net10.0/ExGrid.CultureTable.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Debug/net10.0/ExGrid.Data.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Debug/net10.0/ExGrid.Data.Arrow.dll
+  ExGrid.Data -> /home/claude/ex-grid/dotnet/src/ExGrid.Data/bin/Debug/net11.0/ExGrid.Data.dll
+  ExGrid.Data.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net10.0/ExGrid.Data.Tests.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Debug/net10.0/ExPivot.Engine.dll
+  
+  added 294 packages in 24s
+  ../../dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js: 64681 bytes from 12 sources, version abd6ff6de5b3
+  ../../dotnet/src/ExGrid/wwwroot/ex-grid-script.min.js: 1310971 bytes from 383 sources, version 5d1f0f85d52b
+  ExGrid.Data.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Tests/bin/Debug/net11.0/ExGrid.Data.Tests.dll
+  ExPivot.Engine -> /home/claude/ex-grid/dotnet/src/ExPivot.Engine/bin/Debug/net11.0/ExPivot.Engine.dll
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Debug/net11.0/ExGrid.Data.Xlsx.dll
+  ExGrid.Data.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net11.0/ExGrid.Data.Xlsx.Tests.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Debug/net11.0/ExChart.Engine.dll
+  ExChart.Engine -> /home/claude/ex-grid/dotnet/src/ExChart.Engine/bin/Debug/net10.0/ExChart.Engine.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Debug/net10.0/ExSheet.Engine.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Debug/net10.0/ExGrid.dll
+  ExGrid.Data.Arrow.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net10.0/ExGrid.Data.Arrow.Tests.dll
+  ../../dotnet/src/ExChart/wwwroot/ex-chart-core.min.js: 839938 bytes from 145 sources, version 338c4b7fc86d
+  ../../dotnet/src/ExSheet/wwwroot/ex-sheet.min.js: 1163765 bytes from 234 sources, version 3f9e47229ebd
+  ExGrid.Data.Xlsx -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Xlsx/bin/Debug/net10.0/ExGrid.Data.Xlsx.dll
+  ../../dotnet/src/ExPivot/wwwroot/ex-pivot.min.js: 625276 bytes from 121 sources, version 2f844fe16e35
+  ExPivot.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net10.0/ExPivot.Engine.Tests.dll
+  ExPivot.Oracle -> /home/claude/ex-grid/dotnet/tools/pivot-oracle/bin/Debug/net10.0/ExPivot.Oracle.dll
+  ExPivot.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Engine.Tests/bin/Debug/net11.0/ExPivot.Engine.Tests.dll
+  ExChart.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net11.0/ExChart.Engine.Tests.dll
+  ExPivot.Chart -> /home/claude/ex-grid/dotnet/src/ExPivot.Chart/bin/Debug/net11.0/ExPivot.Chart.dll
+  ExPivot.Chart.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net11.0/ExPivot.Chart.Tests.dll
+  ExSheet.Engine -> /home/claude/ex-grid/dotnet/src/ExSheet.Engine/bin/Debug/net11.0/ExSheet.Engine.dll
+  ExPivot.Chart -> /home/claude/ex-grid/dotnet/src/ExPivot.Chart/bin/Debug/net10.0/ExPivot.Chart.dll
+  ExGrid.Data.Arrow -> /home/claude/ex-grid/dotnet/src/ExGrid.Data.Arrow/bin/Debug/net11.0/ExGrid.Data.Arrow.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Debug/net10.0/ExGrid.MudBlazor.dll
+  ExSheet.Xlsx -> /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Debug/net10.0/ExSheet.Xlsx.dll
+  ExGrid.DemoApi -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoApi/bin/Debug/net10.0/ExGrid.DemoApi.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Debug/net10.0/ExPivot.dll
+  ExGrid.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net10.0/ExGrid.Tests.dll
+  ExPivot.Xlsx -> /home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/bin/Debug/net10.0/ExPivot.Xlsx.dll
+  ExGrid.DemoApi.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net10.0/ExGrid.DemoApi.Tests.dll
+  ExGrid.Data.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Xlsx.Tests/bin/Debug/net10.0/ExGrid.Data.Xlsx.Tests.dll
+  ExGrid.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net10.0/ExGrid.MudBlazor.Tests.dll
+  ExGrid.Mcp.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net10.0/ExGrid.Mcp.Tests.dll
+  ExGrid.Mcp.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Mcp.Tests/bin/Debug/net11.0/ExGrid.Mcp.Tests.dll
+  ExGrid.Components -> /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net10.0/ExGrid.Components.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Debug/net10.0/ExSheet.dll
+  ExSheet.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net10.0/ExSheet.Engine.Tests.dll
+  ExGrid -> /home/claude/ex-grid/dotnet/src/ExGrid/bin/Debug/net11.0/ExGrid.dll
+  ExSheet.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net10.0/ExSheet.Xlsx.Tests.dll
+  ExGrid.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExGrid.MudBlazor/bin/Debug/net11.0/ExGrid.MudBlazor.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Debug/net11.0/ExChart.dll
+  ExSheet -> /home/claude/ex-grid/dotnet/src/ExSheet/bin/Debug/net11.0/ExSheet.dll
+  ExGrid.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Tests/bin/Debug/net11.0/ExGrid.Tests.dll
+  ExSheet.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Debug/net11.0/ExSheet.MudBlazor.dll
+  ExGrid.Components -> /home/claude/ex-grid/dotnet/tests/ExGrid.Components/bin/Debug/net11.0/ExGrid.Components.dll
+  ExPivot.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net10.0/ExPivot.Xlsx.Tests.dll
+  ExGrid.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.MudBlazor.Tests/bin/Debug/net11.0/ExGrid.MudBlazor.Tests.dll
+  ExChart.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Debug/net11.0/ExChart.MudBlazor.dll
+  ExGrid.Data.Arrow.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Data.Arrow.Tests/bin/Debug/net11.0/ExGrid.Data.Arrow.Tests.dll
+  ExSheet.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExSheet.MudBlazor/bin/Debug/net10.0/ExSheet.MudBlazor.dll
+  ExSheet.Oracle -> /home/claude/ex-grid/dotnet/tools/sheet-oracle/bin/Debug/net10.0/ExSheet.Oracle.dll
+  ExSheet.Xlsx -> /home/claude/ex-grid/dotnet/src/ExSheet.Xlsx/bin/Debug/net11.0/ExSheet.Xlsx.dll
+  ExSheet.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Xlsx.Tests/bin/Debug/net11.0/ExSheet.Xlsx.Tests.dll
+  ExSheet.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.Engine.Tests/bin/Debug/net11.0/ExSheet.Engine.Tests.dll
+  ExSheet.Components -> /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net10.0/ExSheet.Components.Tests.dll
+  ExSheet.Components -> /home/claude/ex-grid/dotnet/tests/ExSheet.Components/bin/Debug/net11.0/ExSheet.Components.Tests.dll
+  ExGrid.Docs.Generator.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net10.0/ExGrid.Docs.Generator.Tests.dll
+  ExPivot.Components -> /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net10.0/ExPivot.Components.Tests.dll
+  ExChart.Components -> /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net11.0/ExChart.Components.Tests.dll
+  ExPivot.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Debug/net10.0/ExPivot.MudBlazor.dll
+  ExPivot.Chart.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Chart.Tests/bin/Debug/net10.0/ExPivot.Chart.Tests.dll
+  ExPivot -> /home/claude/ex-grid/dotnet/src/ExPivot/bin/Debug/net11.0/ExPivot.dll
+  ExPivot.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net10.0/ExPivot.MudBlazor.Tests.dll
+  ExGrid.DemoApi.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.DemoApi.Tests/bin/Debug/net11.0/ExGrid.DemoApi.Tests.dll
+  ../../dotnet/src/ExBoard/wwwroot/ex-board.min.js: 1871892 bytes from 319 sources, version aad006f17ddf
+  ../../dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js: 1111856 bytes from 230 sources
+  ExGrid.Docs.Generator.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Generator.Tests/bin/Debug/net11.0/ExGrid.Docs.Generator.Tests.dll
+  ExChart.Engine.Tests -> /home/claude/ex-grid/dotnet/tests/ExChart.Engine.Tests/bin/Debug/net10.0/ExChart.Engine.Tests.dll
+  ExPivot.Xlsx -> /home/claude/ex-grid/dotnet/src/ExPivot.Xlsx/bin/Debug/net11.0/ExPivot.Xlsx.dll
+  ExChart -> /home/claude/ex-grid/dotnet/src/ExChart/bin/Debug/net10.0/ExChart.dll
+  ExPivot.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExPivot.MudBlazor/bin/Debug/net11.0/ExPivot.MudBlazor.dll
+  ExPivot.Xlsx.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.Xlsx.Tests/bin/Debug/net11.0/ExPivot.Xlsx.Tests.dll
+  ExPivot.Components -> /home/claude/ex-grid/dotnet/tests/ExPivot.Components/bin/Debug/net11.0/ExPivot.Components.Tests.dll
+  ExChart.MudBlazor -> /home/claude/ex-grid/dotnet/src/ExChart.MudBlazor/bin/Debug/net10.0/ExChart.MudBlazor.dll
+  ExPivot.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExPivot.MudBlazor.Tests/bin/Debug/net11.0/ExPivot.MudBlazor.Tests.dll
+  ExBoard -> /home/claude/ex-grid/dotnet/src/ExBoard/bin/Debug/net11.0/ExBoard.dll
+  ExBoard.Tests -> /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net11.0/ExBoard.Tests.dll
+  ExSheet.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net11.0/ExSheet.MudBlazor.Tests.dll
+  ExChart.Showcases -> /home/claude/ex-grid/dotnet/samples/ExChart.Showcases/bin/Debug/net10.0/ExChart.Showcases.dll
+  ExChart.Components -> /home/claude/ex-grid/dotnet/tests/ExChart.Components/bin/Debug/net10.0/ExChart.Components.Tests.dll
+  ExBoard -> /home/claude/ex-grid/dotnet/src/ExBoard/bin/Debug/net10.0/ExBoard.dll
+  
+  > exgrid-docs-react@0.0.0 typecheck
+  > tsc --noEmit -p tsconfig.json
+  
+  ExSheet.MudBlazor.Tests -> /home/claude/ex-grid/dotnet/tests/ExSheet.MudBlazor.Tests/bin/Debug/net10.0/ExSheet.MudBlazor.Tests.dll
+  ExBoard.Tests -> /home/claude/ex-grid/dotnet/tests/ExBoard.Tests/bin/Debug/net10.0/ExBoard.Tests.dll
+  
+  > exgrid-docs-react@0.0.0 build
+  > vite build
+  
+  vite v8.4.4 building client environment for production...
+  transforming...
+  ✓ 3554 modules transformed.
+  rendering chunks...
+  computing gzip size...
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/index.html                                          0.60 kB │ gzip:   0.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/strict.html                                         1.25 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-Vy5ROjW-.css                          1.96 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-Dyl02d_b.css                          1.97 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-QJbj2XVF.css                          5.03 kB │ gzip:   1.12 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-B5yrYttG.css                          5.36 kB │ gzip:   1.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-BcD79ZtV.css                          8.26 kB │ gzip:   1.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-CzMDz1qE.css                          8.52 kB │ gzip:   1.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-DH96Np2E.css                          8.56 kB │ gzip:   1.93 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-DgmZm4ov.css                          9.99 kB │ gzip:   2.09 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/main-CijgAMKh.css                          166.82 kB │ gzip:  26.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-CdnE55ca.css                        267.52 kB │ gzip:  39.19 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/must-CVaeW2IU.js                             0.04 kB │ gzip:   0.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListPanel-CqPB_oUQ.js                     0.05 kB │ gzip:   0.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListButton-D2Ds6Oe9.js                    0.06 kB │ gzip:   0.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListChrome-DpFd7nu8.js                    0.06 kB │ gzip:   0.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/get-env-DN1byi3J.js                          0.08 kB │ gzip:   0.09 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SpecialColumnsParts-B-mhT2-s.js              0.13 kB │ gzip:   0.13 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/getValidReactChildren-DmzX6NmT.js            0.15 kB │ gzip:   0.15 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-DnRmrhHh.js                           0.15 kB │ gzip:   0.13 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Seeded-Du9ehEWr.js                           0.16 kB │ gzip:   0.14 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/create-safe-context-BcIQnkER.js              0.19 kB │ gzip:   0.16 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-source-Br4_L48J.js                      0.20 kB │ gzip:   0.16 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SmallSheet-Z2Q5wiNi.js                       0.24 kB │ gzip:   0.21 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/crc32-Cyl-72nr.js                            0.24 kB │ gzip:   0.19 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/to-int--VWYV5VG.js                           0.24 kB │ gzip:   0.19 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/text-width-BTPC6Ced.js                       0.27 kB │ gzip:   0.20 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicerBoardBuiltin-DzywxYlG.js               0.28 kB │ gzip:   0.21 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FontGridMui-Dhx7572Z.js                      0.28 kB │ gzip:   0.22 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FontGrid-C5VRxZdf.js                         0.28 kB │ gzip:   0.22 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumericHeaders-jA6HNavU.js                   0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BarsAndIcons-DY3APZwS.js                     0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumericHeadersMui-BDQcvf7C.js                0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReferenceOperators-DvNrH6RD.js               0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FunctionsOverArrays-ISNYSoot.js              0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BarsAndIconsMui-Bbi3LAXM.js                  0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CellFormats-Bzl4EHtu.js                      0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReferenceOperatorsMui-zqK1z9u8.js            0.29 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FunctionsOverArraysMui-CBiasr1q.js           0.30 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CellFormatsMui-NREN8W6c.js                   0.30 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FontGridMantine-DTmr2SL6.js                  0.30 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CornerMarks-dP9xFif5.js                      0.30 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CornerMarksMui-BJnSjoZ9.js                   0.30 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumericHeadersMantine-CHVu6qM7.js            0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionsByDeskMantine-DPwbKuG7.js           0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BarsAndIconsMantine-CvrHF7vZ.js              0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthsInColour-CdfiNNfh.js                   0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionsByDeskMui-Dq0jPUw7.js               0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReferenceOperatorsMantine-C2_BzwDQ.js        0.31 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BordersUnderSelection-BaqHPc3x.js            0.31 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FunctionsOverArraysMantine-CMLg96ty.js       0.32 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CellFormatsMantine-_uCaKbY7.js               0.32 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthsInColourMui-BGZutZdc.js                0.32 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraggedRowHeights-cx5fT1CU.js                0.32 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraftFills-BHL7rRk6.js                       0.32 kB │ gzip:   0.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CornerMarksMantine-BKyHjJTd.js               0.32 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraggedRowHeightsMui-Cjnf19Zw.js             0.32 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraftFillsMui-CqrE_Sao.js                    0.32 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumberFormats-B6RE0c56.js                    0.33 kB │ gzip:   0.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumberFormatsMui-CmsjvgqB.js                 0.33 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthsInColourMantine-CBqoZ3I-.js            0.33 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraggedRowHeightsMantine-BLrAjZ1m.js         0.34 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraftFillsMantine-D540cRm9.js                0.34 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumberFormatsMantine-D_bfwjT1.js             0.35 kB │ gzip:   0.27 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/clsx-DB0hHKMi.js                             0.36 kB │ gzip:   0.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedNames-CJVnkqHo.js                     0.37 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Amounts-BJ4E90p7.js                          0.38 kB │ gzip:   0.27 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MillionRows-l6b79aRb.js                      0.38 kB │ gzip:   0.28 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chart-filter-text-Db8HhppM.js                0.38 kB │ gzip:   0.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionsByDesk-CKJZbfE1.js                  0.38 kB │ gzip:   0.29 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Changes-CmdlsfR9.js                          0.39 kB │ gzip:   0.28 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnEditors-x3vOCF07.js                    0.39 kB │ gzip:   0.28 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WrappedNotes-CXHzsDf0.js                     0.41 kB │ gzip:   0.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MillionRowsMui-Ci12P3F2.js                   0.41 kB │ gzip:   0.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WrappedNotesMui-BEm_jeXO.js                  0.41 kB │ gzip:   0.31 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MillionRowsMantine-Bmr6adc5.js               0.42 kB │ gzip:   0.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AmountsDown-CJlIWOyN.js                      0.42 kB │ gzip:   0.29 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TypedNumber-CrLtwBjq.js                      0.42 kB │ gzip:   0.28 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateEditors-Bw0S1MKk.js                      0.43 kB │ gzip:   0.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WrappedNotesMantine-j8BZtqT1.js              0.43 kB │ gzip:   0.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WithheldActions-aa759HUr.js                  0.45 kB │ gzip:   0.31 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/usePivotChart-0mkeVQXj.js                    0.45 kB │ gzip:   0.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Anchor-UfEigp4N.js                           0.46 kB │ gzip:   0.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldsPane-Cg_1vn_r.js                       0.46 kB │ gzip:   0.31 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldsPaneMui-B1kGWI0A.js                    0.46 kB │ gzip:   0.31 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnEditorsMui-CZiGuVzZ.js                 0.47 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnEditorsMantine-DHLAHkrl.js             0.47 kB │ gzip:   0.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WithheldActionsMui-Dm5lJLy0.js               0.47 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListChrome-75Gcl0-W.js                    0.48 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WithheldActionsMantine-CVubtx-W.js           0.48 kB │ gzip:   0.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldsPaneMantine-BY82o-dG.js                0.48 kB │ gzip:   0.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryLines-CAn_hrvG.js                       0.49 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstPivot-QZBq4yS9.js                       0.49 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstPivotMui-4_p4T5t7.js                    0.49 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerSource-5kvEWFCD.js                     0.50 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerSourceMui-BO6p8MdK.js                  0.50 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateEditorsMui-CnuZI7Nw.js                   0.50 kB │ gzip:   0.35 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateEditorsMantine-DiHaDTHh.js               0.51 kB │ gzip:   0.35 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstPivotMantine-D4-WqJjx.js                0.51 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstSheet-D7LnIQ6W.js                       0.51 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstSheetMui-D2ioRUay.js                    0.52 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDropdowns--AQO3LHR.js                  0.52 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDropdownsMui-BKoz_E5x.js               0.52 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerSourceMantine-BIRR1nNC.js              0.52 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/snapshot-error-BPhXDj56.js                   0.53 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FetchGrid-CLMUcJlZ.js                        0.53 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstSheetMantine-ClMz7V6Q.js                0.53 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDropdownsMantine-1EXD4SnX.js           0.54 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/YearsAcross-BNaMLa9U.js                      0.54 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/YearsAcrossMui-_G7gmIhD.js                   0.54 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicerBoardBuiltinMantine-BnJsgWc-.js        0.54 kB │ gzip:   0.33 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LabelFilters-DZyGdQyf.js                     0.55 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LabelFiltersMui-BxdRfHw-.js                  0.55 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SmallChartsMantine-BBq_UOb9.js               0.55 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ThemedGridMui-ClS4zFYX.js                    0.55 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryLinesMantine-CqR8PS_c.js                0.55 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryLinesMui-QuuHNWub.js                    0.55 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SmallCharts-B5LhgX_f.js                      0.55 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnitedKingdomWords-C-PHOHrq.js               0.55 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnitedKingdomWordsMui-DhkIc7-P.js            0.55 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExactMoney-IpqSJWHA.js                       0.56 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TopProducts-DKr8mATu.js                      0.56 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExactMoneyMui-B0yR40aT.js                    0.56 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TopProductsMui-1Q0ld6V3.js                   0.56 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ThemedGridMantine-CIM19n1y.js                0.56 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/write-report-QUUkKY6B.js                     0.56 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/YearsAcrossMantine-B0DO4JCn.js               0.56 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LabelFiltersMantine-Dp13ryuj.js              0.56 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindInReport-_G8uqPk-.js                     0.57 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindInReportMui-CWTqLgki.js                  0.57 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnitedKingdomWordsMantine-DsrpI7I6.js        0.57 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AddingRows-D8R0xahs.js                       0.57 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ValuesApart-CNdvmPwT.js                      0.57 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExactMoneyMantine-6s9ZOgrP.js                0.57 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TopProductsMantine-uZIyDT5b.js               0.57 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ValuesApartMui-DsXSJ2VY.js                   0.57 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AddingRowsMui-DyID1R_C.js                    0.58 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SmallChartsMui-CjPHbpWk.js                   0.58 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicerBoardBuiltinMui-BvYjMj4w.js            0.59 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnOrder-DZUV-qMB.js                      0.59 kB │ gzip:   0.31 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindInReportMantine-CuGlDafE.js              0.59 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesCsv-Bo5bAwyB.js                         0.59 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EmptyCells-Dx32Q0Yi.js                       0.59 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EmptyCellsMui-lOBF0Pyl.js                    0.59 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ValuesApartMantine-BdKwXQ58.js               0.59 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/pacer-CEsWYEXP.js                            0.59 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AddingRowsMantine-BH-80EoR.js                0.60 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/theme-C_0v80vV.js                            0.60 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesByMonth-CvaJw8Qz.js                     0.60 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AccountTree-u8TWXbw0.js                      0.60 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesByMonthMui-DOpWNPTH.js                  0.60 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Timeline-B_F5doxD.js                         0.61 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TimelineMui-Cais7M0J.js                      0.61 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskAmounts-CzcIz9D_.js                      0.61 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectWhere-DsTIjYRG.js                      0.61 kB │ gzip:   0.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EmptyCellsMantine-BUZspd2F.js                0.61 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/must-DEYdfDob.js                             0.61 kB │ gzip:   0.27 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateFilters-BTZojIIQ.js                      0.62 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateFiltersMui-DzzgbpJf.js                   0.62 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderSizes-D3dDiAno.js                       0.62 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderSizesMui-acaeQLeZ.js                    0.62 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesByMonthMantine-CyvZxAue.js              0.62 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TimelineMantine-D0eLtDQk.js                  0.63 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ItemsAndOrder-zyCGkUBh.js                    0.63 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ItemsAndOrderMui-CipRVeU8.js                 0.63 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateFiltersMantine-CPPZ2Nlh.js               0.63 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderSizesMantine-OsUY8bPi.js                0.64 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QuoteFile-9pdOchGI.js                        0.64 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AccountTreeMui-B7rjAm_7.js                   0.64 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AccountTreeMantine-TsLirrNi.js               0.65 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Slicers-B53T17wh.js                          0.65 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedNamesMantine-B-QDIphx.js              0.65 kB │ gzip:   0.35 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicersMui-Brrr1frL.js                       0.65 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ItemsAndOrderMantine-DIGqX-1K.js             0.65 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AmountsMantine-BJ5u5LeF.js                   0.66 kB │ gzip:   0.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnRowHeights-PbZXfE3N.js                    0.66 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PnlWalk-DESViC4R.js                          0.66 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Trades-BGTTy_Yf.js                           0.66 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedNamesMui-Be4sJfpV.js                  0.66 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicersMantine-B0XmUJEk.js                   0.67 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AmountsMui-Z_30kaMX.js                       0.67 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Code-PdOaqKF6.js                             0.67 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedTotals-mxMoinL2.js                     0.67 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ChangesMantine-CxJcu-aS.js                   0.67 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ToolbarOwnList-CEBktJXG.js                   0.67 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskEarlyMantine-BHJXthE_.js                  0.68 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveQuotes-DhDs5Ii8.js                       0.69 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ChangesMui-C3Pg2_Xy.js                       0.69 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SqlSource-CbyEj5me.js                        0.70 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FetchGridMantine-DtKAT54x.js                 0.70 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindMarks-DhQJ5l9S.js                        0.70 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SqlSourceMui-DCb3AyCT.js                     0.70 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AmountsDownMantine-f6X5a8c_.js               0.70 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldFolders-CG8bAXmh.js                     0.70 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Box-SdyiWBeA.js                              0.70 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldFoldersMui-BwC2_Ucw.js                  0.70 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Stack-Db3CKvSZ.js                            0.70 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AmountsDownMui-Cp5hmqE6.js                   0.71 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/esm-6CH9lwVl.js                              0.71 kB │ gzip:   0.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskEarly-DeFJewts.js                         0.71 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveWrites-Cjovn0UB.js                       0.71 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SqlSourceMantine-DqpmiZsT.js                 0.71 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FetchGridMui-KSoYExsq.js                     0.72 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldFoldersMantine-D_OErkA7.js              0.72 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DefinedNames-eKIj_Ydf.js                     0.73 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskEarlyMui-CriG08f0.js                      0.73 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromSnapshot-btPD0Zsh.js                     0.73 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DefinedNamesMui-C9f-I7qX.js                  0.73 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromSnapshotMui-D5IXQ0Dn.js                  0.73 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenDataFile-B44ZVGmC.js                     0.74 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveQuotesMantine-BFXp2wem.js                0.74 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Aggregations-C1qRdwr4.js                     0.74 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AggregationsMui-DQVFrjth.js                  0.74 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/in-slices-Bb7aWvWj.js                        0.74 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FileButton-C3oIz2N4.js                       0.74 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnRowHeightsMantine-DZr6RE0R.js             0.75 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportTitles-BCnS1O7F.js                     0.75 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DefinedNamesMantine-BLHSR2x9.js              0.75 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromSnapshotMantine-44b-KQsE.js              0.75 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportTitlesMui-BXk4SO3h.js                  0.75 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ThemedGridParts-_hQo6ykp.js                  0.75 kB │ gzip:   0.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TrendBoardBuiltin-DxPengLv.js                0.75 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EditingGrid-DNblYM0A.js                      0.76 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SurfaceBoardBuiltin-D8tBAhnn.js              0.76 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightBoardBuiltin-BHUls89m.js            0.76 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightSheetBuiltin-RIPBPZId.js            0.76 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PivotChartBoardBuiltin-Dmdf_4Cd.js           0.76 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AggregationsMantine--o1yYxU0.js              0.76 kB │ gzip:   0.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetTables-BMuw6jLM.js                      0.76 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnRowHeightsParts-d0-We6QR.js               0.76 kB │ gzip:   0.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskYears-EyykP8tB.js                        0.76 kB │ gzip:   0.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedOrders-Bxry6y2k.js                      0.76 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectWhereMantine-D2o41ko2.js               0.76 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetTablesMui-DFw_eOJG.js                   0.76 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedTotalsMantine-CVkYdsmX.js              0.76 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportTitlesMantine-Bi-mkKRm.js              0.77 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedRows-B7VPIuVQ.js                      0.78 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetTablesMantine-BH5ilQRH.js               0.78 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerOrderKey-BxvUFsVt.js                   0.79 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerOrderKeyMui-B-h_ZrQf.js                0.79 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DistinctAndMedian-B4G72JDH.js                0.79 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldListPlace-BEZHL6_A.js                   0.79 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DistinctAndMedianMui-C974CwZp.js             0.79 kB │ gzip:   0.44 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldListPlaceMui-DujjYXUl.js                0.79 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TabColours-DP1vOqYN.js                       0.80 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindMarksMantine-tm8P2KFS.js                 0.80 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HiddenRows-4arnLW_M.js                       0.80 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerOrderKeyMantine-DmcQNMbs.js            0.80 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TabColoursMui-XiBRw-KG.js                    0.81 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveWritesMantine-DRsWR58l.js                0.81 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HiddenRowsMui-BHtpGW3O.js                    0.81 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HoldingsData-DNCuxJtL.js                     0.81 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DistinctAndMedianMantine-CX1zUGLq.js         0.81 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindReplace-Bt8iVqIC.js                      0.81 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedRowsMantine-D5kn6LXF.js               0.81 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DrawnBoardBuiltin-DWEfwoWT.js                0.82 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mantine-ex-sheet-kMJAYu0e.js                 0.82 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TabColoursMantine-DX0W2WvG.js                0.82 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedRowsMui-DzcPjqPe.js                   0.82 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FieldListPlaceMantine-DWXkagIy.js            0.83 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HiddenRowsMantine-CX4Mu6fB.js                0.83 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveQuotesMui-BPvbfZhk.js                    0.83 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowDetails-BC6AG_zV.js                      0.84 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionsByDeskParts-56nS_abY.js             0.84 kB │ gzip:   0.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesTable-CdNkehxf.js                       0.84 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectWhereMui-CX_0YNdw.js                   0.85 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HalfYear-Blr67Pen.js                         0.86 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PeriodFilter-Bn_kq2SI.js                     0.86 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveWritesMui-BgbcBu_G.js                    0.86 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PeriodFilterMui-CibkXBGI.js                  0.86 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveServer-l_-ERFxa.js                       0.86 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedTotalsMui-BNLcdDJn.js                  0.86 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mui-ex-sheet-CL7dHcK0.js                     0.86 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BoardToolCallBuiltin-jm0Legta.js             0.87 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnRowHeightsMui-C6J1ZkZt.js                 0.87 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChartInTime-D2zHb7UJ.js                0.87 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoLive-i3QNaaEd.js                         0.87 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraggedRowHeightsParts-D8WNLCoi.js           0.87 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionBuilder-BXqVhAPY.js                 0.88 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstGrid-TDeHhqa5.js                        0.88 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EditingGridMantine-CBL-vRSp.js               0.88 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PeriodFilterMantine-CZnDXjCe.js              0.88 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SightBoardBuiltin-DULVojsR.js                0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WhereBoardBuiltin-C9DhlNpI.js                0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionBuilderMui-IZMOc5cq.js              0.88 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FigureBoardBuiltin-Dp_hQAuX.js               0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowDetailsMantine-D-1GTfkw.js               0.88 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BoardByValueBuiltin-7rXr9wjk.js              0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ComputedBoardBuiltin-DO6rJjqX.js             0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderedFieldText-CQmhz9t3.js                 0.88 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavingTogether-h5BwG2Hz.js                   0.88 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AccountLedger-B-eHBFMn.js                    0.89 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportFonts-DpxgwvaX.js                      0.89 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenDataFileMantine-Bvb6XY8f.js              0.89 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindMarksMui-DwtHGpeU.js                     0.89 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoServer-D2idYGe2.js                       0.89 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportFontsMui-BjN2fFwa.js                   0.89 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedLayout-CeupmwcG.js                      0.90 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EditingGridMui-Df0QE2g8.js                   0.90 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionBuilderMantine-2Qvn1CgW.js          0.90 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LargeCopy-BAjKAae5.js                        0.90 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Comments-CL89ASpo.js                         0.90 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LargeCopyMui-CxAOVzqL.js                     0.91 kB │ gzip:   0.45 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CommentsMui-EyS5_qgo.js                      0.91 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportFontsMantine-B7zeb8Kh.js               0.91 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoStore-C8YlnV-r.js                        0.92 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstGridMui-DozTiYbe.js                     0.92 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedTotalsParts-CE-Kic6N.js                0.92 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/RegionUnits-GPWafbd1.js                      0.92 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataBarsAndIcons-DhYaAzTw.js                 0.92 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LargeCopyMantine-1vD1nNZO.js                 0.92 kB │ gzip:   0.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CommentsMantine-DFWdPLwC.js                  0.93 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SearchRows-BIVd7-K6.js                       0.93 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataBarsAndIconsMui-BQqkrXFQ.js              0.93 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SearchRowsMui-CgK2ekSs.js                    0.93 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FirstGridMantine-CayquDZ2.js                 0.93 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthByMonth-BboBG5rv.js                     0.93 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthByMonthMui-DjEf6i8w.js                  0.93 kB │ gzip:   0.47 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListButton-B94Po2cI.js                    0.93 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CustomAggregations-_KtxYn0n.js               0.94 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CustomAggregationsMui-BvhcTsmd.js            0.94 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/InvoiceNames-BRR2xIe9.js                     0.94 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataBarsAndIconsMantine-CQiH1vqj.js          0.95 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NoRowLeft-zZcUbKf0.js                        0.95 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SearchRowsMantine-CTIqAVXF.js                0.95 kB │ gzip:   0.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReadingCutText-CP08yvPb.js                   0.95 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NoRowLeftMui-UA02R-ls.js                     0.95 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthByMonthMantine-BSOeGg0D.js              0.95 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromGrid-8YLjCddh.js                         0.95 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReadingCutTextMui-DM4vn25s.js                0.95 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CurveTrades-CJO4LNGO.js                      0.96 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CustomAggregationsMantine-CLMimtqP.js        0.96 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderedFieldTextMui-DYpK3kpK.js              0.96 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueuedRowCommands-wBw2xiPK.js                0.96 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataValidations-Ck9Cx9ub.js                  0.96 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderedFieldTextMantine-Ek_QBuQI.js          0.96 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataValidationsMui-D9u8a4uS.js               0.97 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ThemedGrid-8QfoEDNN.js                       0.97 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NoRowLeftMantine-BtiUq0Ze.js                 0.97 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/date-formats-CahRW2mJ.js                     0.97 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReadingCutTextMantine-DWLSfbkB.js            0.97 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveServerMantine--nrBH4M9.js                0.98 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenDataFileMui-DwJ3Ggj4.js                  0.98 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DataValidationsMantine-BhgjKzCF.js           0.98 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveServerMui-DGj7o61v.js                    0.98 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SpecialColumns-B8cUesib.js                   0.99 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoLiveMantine-CZWK7oKK.js                  0.99 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FrozenPanes-Cls-0QoS.js                      1.00 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MergedCells-DgBVAtpL.js                      1.00 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Positions-BQJP8coS.js                        1.00 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnreadCells-DQBgHnEy.js                      1.00 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/general-forms-CAgHo1yb.js                    1.00 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FrozenPanesMui-BONuUybl.js                   1.00 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MergedCellsMui-jsnzxNQG.js                   1.00 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SpecialColumnsMantine-C73DgpcQ.js            1.00 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnreadCellsMui-CVila8h4.js                   1.00 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavingTogetherMantine-Cqn5ocLS.js            1.01 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UnreadCellsMantine-Dfpv4JbI.js               1.01 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRow-BpHiTLu1.js                        1.01 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedView-Dr_vEjZn.js                        1.01 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SpecialColumnsMui-BgyXSOpj.js                1.01 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TrendBoardBuiltinMantine-BfsNu6QH.js         1.01 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SurfaceBoardBuiltinMantine-B7AgNGEy.js       1.01 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoServerMantine-C75YG7JR.js                1.01 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryBoardBuiltin-XV5ry9bL.js                1.01 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRowMui-Dukg-7XQ.js                     1.01 kB │ gzip:   0.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindMarksParts-CLKHLVYL.js                   1.01 kB │ gzip:   0.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupBoardBuiltin-Ca64QZot.js                1.01 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightBoardBuiltinMantine-Dj2OKOs7.js     1.01 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SaveAndLoad-D1kPLk75.js                      1.02 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FrozenPanesMantine-D0TOrg1j.js               1.02 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MergedCellsMantine-91HhAf_9.js               1.02 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TrendBoardBuiltinMui-C8w3R279.js             1.02 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortRows-PUP-_8PX.js                         1.02 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SurfaceBoardBuiltinMui-DnjNyrTt.js           1.02 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskedBoardBuiltin-Bwz6_995.js                1.03 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightBoardBuiltinMui-bvdy7Uq5.js         1.03 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenPositions-CrprzwPn.js                    1.03 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightSheetBuiltinMui-BsiEJ7Uz.js         1.03 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontParts-Bn0CDuoE.js                   1.03 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortFilterFind-_rVObWxy.js                   1.03 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortRowsMui-CBEQ3ljs.js                      1.03 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoServerMui-CgXx75r3.js                    1.03 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortFilterFindMui-DE-ICb_x.js                1.03 kB │ gzip:   0.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRowMantine-CB_ggnFU.js                 1.03 kB │ gzip:   0.52 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedLayoutMantine-0sG7YwR4.js               1.03 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ResponsiveBox-CL9C5zcd.js                    1.03 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoStoreMantine-Dx8qxBGX.js                 1.04 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowDetailsMui-Dh_ScBo4.js                   1.04 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/iso-date-CGG9FI3R.js                         1.04 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueuedRowCommandsMantine-Dj2Lc3RS.js         1.04 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChartInTimeMui-BTwzvDN5.js             1.04 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Toolbar-C76LgAsZ.js                          1.04 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindAll-C5l6ZATP.js                          1.04 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortRowsMantine-BrUkbBcO.js                  1.05 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ToolbarMui-CEnzM_Yn.js                       1.05 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindAllMui-BhSOBvwx.js                       1.05 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SortFilterFindMantine-Dx3VSQd_.js            1.05 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightSheetBuiltinMantine-DT5sD6bB.js     1.05 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoRedo-Dic7RBbd.js                         1.06 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoStoreMui--yXyZPEs.js                     1.06 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FontGridParts-C4XlWJzP.js                    1.06 kB │ gzip:   0.50 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectWhereParts-D_5iD80F.js                 1.06 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormats-BYOu0DB3.js               1.06 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mui-ex-grid-Cz76u2Bv.js                      1.06 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormatsMui-Cv0fV68-.js            1.06 kB │ gzip:   0.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChartInTimeMantine-BK4VLZWZ.js         1.06 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ToolbarMantine-C8qZVePn.js                   1.06 kB │ gzip:   0.67 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindAllMantine-CxNS7wRQ.js                   1.07 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoLiveMui-gnXOIrlQ.js                      1.07 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavingTogetherMui-C3QZzf3t.js                1.07 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CornerMarksParts-D-FrxH2g.js                 1.07 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/RatesReport-DhCJSc4A.js                      1.07 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DrawnBoardBuiltinMantine-BYZUx6p1.js         1.08 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CounterpartyAmounts-D7m7anaU.js              1.08 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormatsMantine-CZNnTes6.js        1.08 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenPositionsMantine-D7aknwKS.js             1.08 kB │ gzip:   0.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedLayoutMui-BX129Naz.js                   1.08 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueuedRowCommandsMui-CeXdpKJZ.js             1.08 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DrawnBoardBuiltinMui-BK6v21Oe.js             1.09 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ProtectedSheet-BUEX5Er7.js                   1.09 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CsvOpenSave-BjY3LvTc.js                      1.09 kB │ gzip:   0.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedReports-Dbs5f9TM.js                     1.09 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedReportsMui-CXyxYvub.js                  1.09 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ProtectedSheetMui-CQ8ZzmaT.js                1.09 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnConventions-CAXcW5Xe.js                   1.10 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpenPositionsMui-B8Tm-yLF.js                 1.11 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontPivot-Bs_8vy5z.js                   1.11 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedReportsMantine-BfPIRvBw.js              1.11 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ProtectedSheetMantine-DdtiPHg4.js            1.11 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Group-Bgf7etEu.js                            1.12 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveBatches-DY57bHOZ.js                      1.12 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/json-numbers-vTbkdpX6.js                     1.12 kB │ gzip:   0.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mantine-ex-grid-DPtZ0XEm.js                  1.12 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BoardRedrawBuiltin-D5dKmkr3.js               1.12 kB │ gzip:   0.67 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DraftFillsParts-Bn73xV2_.js                  1.12 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRows-DXyahpTy.js                       1.13 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PoppedOutGrid-CvG4wdQa.js                    1.13 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/NumericHeaderCopy-D70qIaTc.js                1.13 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRowsMui-D4RqG2Tr.js                    1.13 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FileBoardBuiltin-CHTtG5Yd.js                 1.13 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ResponsiveBoxMantine-DpKfdi1r.js             1.14 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ResponsiveBoxMui-0WW40vPn.js                 1.14 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BlotterOrders-DynnEL7q.js                    1.14 kB │ gzip:   0.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormats-DX8z65fY.js               1.14 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontGrid-B6Nx5sZO.js                    1.14 kB │ gzip:   0.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormatsMui-DsUvmlDt.js            1.14 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FilterRowsMantine-Dql3c7JG.js                1.15 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ChartSpecBoardBuiltin-DGo5SXno.js            1.15 kB │ gzip:   0.67 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SightBoardBuiltinMantine-D00fdID7.js         1.15 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WhereBoardBuiltinMantine-rY-UBpGF.js         1.15 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FigureBoardBuiltinMantine-FccAFdUq.js        1.16 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ComputedBoardBuiltinMantine-DqrmtBLI.js      1.16 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SightBoardBuiltinMui-BriXGKuY.js             1.16 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WhereBoardBuiltinMui-C35gBiNQ.js             1.16 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FigureBoardBuiltinMui-CmF2Wzsc.js            1.16 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PivotChartBoardBuiltinMantine-DqIg9CTv.js    1.16 kB │ gzip:   0.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ComputedBoardBuiltinMui-dJ0CWN9w.js          1.16 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BarsAndIconsParts-CzcEoyE3.js                1.16 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ConditionalFormatsMantine-Vg_AEi6d.js        1.16 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PivotChartBoardBuiltinMui-DEU2w2p6.js        1.16 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoLiveDesk-Uff_S4MV.js                     1.18 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SeededDraws-nKaswEz8.js                      1.18 kB │ gzip:   0.63 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedAmounts-DKGnlh4h.js                   1.20 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mantine-pivot-BRRBmitH.js                    1.20 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TallRows-Cs-Qgoap.js                         1.21 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TallRowsMui-BLrICgnn.js                      1.21 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WorkbookTabs-D4Lzc9FN.js                     1.21 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontGridMui-C524BP8X.js                 1.22 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WorkbookTabsMui-2dOIzO0J.js                  1.22 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShapedColumns-GEz0y6an.js                    1.22 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LoadInSlices-CdczhGzw.js                     1.22 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TallRowsMantine-CTNobwXT.js                  1.23 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightSheet-DI89hx0o.js                   1.23 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WorkbookTabsMantine-B54PIWIz.js              1.24 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindHeaders-CxiqyOpg.js                      1.24 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/portals-DbOLHvRD.js                          1.25 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontGridMantine-BLpnsnL-.js             1.25 kB │ gzip:   0.64 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedViewMui-DbypKlkJ.js                     1.25 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SmallChartsParts-Q_lH3e4J.js                 1.26 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportFormsMantine-FbpAzjZ9.js               1.27 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ex-pivot-CBLj3gHs.js                         1.27 kB │ gzip:   0.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryBoardBuiltinMantine-BdlMf71k.js         1.29 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupBoardBuiltinMantine-Dvu_9B5N.js         1.29 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QuarterReport-DdQNHhmR.js                    1.29 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryBoardBuiltinMui-DXq91JXg.js             1.29 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupBoardBuiltinMui-DKJ168Le.js             1.29 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowValuesAs-CNUBn64Y.js                     1.29 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskedBoardBuiltinMantine-Seyz-sax.js         1.30 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskedBoardBuiltinMui-2WzIQA_M.js             1.30 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EngineOnly-6BA55XAu.js                       1.30 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetBoardBuiltin-uck8KqSh.js                1.31 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportForms-CZtovcBo.js                      1.31 kB │ gzip:   0.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/snapshot-item-RNVPrWHL.js                    1.33 kB │ gzip:   0.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskCommentary-BdZ9fRR4.js                   1.34 kB │ gzip:   0.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskBoardBuiltin-DEp0-YtM.js                 1.34 kB │ gzip:   0.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/mui-pivot-DSnkotOQ.js                        1.34 kB │ gzip:   0.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShapedColumnsMui-CXKXEgnf.js                 1.35 kB │ gzip:   0.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionsData-CelvwL3e.js                    1.36 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DrawnBoard-DaKomdYn.js                       1.36 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UserColumns-SapkYY8u.js                      1.37 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnToolbar-C3dpsXGN.js                       1.37 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowValuesAsMantine-Cak7_Ltb.js              1.37 kB │ gzip:   0.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FileBoardBuiltinMantine-DCHsLB-o.js          1.38 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BoardToolCall-Bug6PUe4.js                    1.39 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SizedFontSheet-BbRg3jQo.js                   1.39 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FormatCodes-DtOX1JQT.js                      1.40 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueuedRowCommandsDesk-DjfZU66I.js            1.40 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindHeadersMantine-CilUUqL3.js               1.42 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OwnListPanel-Cg0c4gvP.js                     1.42 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UserColumnsMantine-CgDIMf52.js               1.42 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QuarterlyPnl-Nsbl1Y8m.js                     1.43 kB │ gzip:   0.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReshapingArrays-CaY0vQuP.js                  1.44 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FileBoardBuiltinMui-ClRo1aEJ.js              1.44 kB │ gzip:   0.85 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EngineWorkbook-UKaqOnCa.js                   1.44 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnTypesMui-Ba1MwG-d.js                   1.46 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SightBoard-DkMIVvEF.js                       1.46 kB │ gzip:   0.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromXlsx-DlHpwdhv.js                         1.46 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UserColumnsMui-BY0hNeot.js                   1.46 kB │ gzip:   0.77 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChart-BXTkyxH2.js                      1.46 kB │ gzip:   0.83 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/RegionSales-oz211i6_.js                      1.47 kB │ gzip:   0.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WorkbookSpan-CPcKvzXz.js                     1.47 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnTypesMantine-Cu0F-nnG.js               1.47 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportFormsMui-BYBB-uIX.js                   1.49 kB │ gzip:   0.77 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesServer-D8tNQ8Mr.js                      1.49 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportXlsx-DUKZFyna.js                       1.49 kB │ gzip:   0.86 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SplittingTexts-BtYiN5oP.js                   1.50 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExpandableGroups-DkJKOORq.js                 1.51 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExpandableGroupsMui-Dp5SwQXG.js              1.51 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindHeadersMui-DnBjAtea.js                   1.52 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupedRowsParts-ChemDHD7.js                 1.52 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromCsv-QSOYN7aI.js                          1.52 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExpandableGroupsMantine-nmlW0_qi.js          1.53 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CsvOpenSaveMui-DBIHdYIZ.js                   1.55 kB │ gzip:   0.80 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/StrictPolicy-E861T62Q.js                     1.57 kB │ gzip:   0.83 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetDay-CXT0Tanv.js                         1.57 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromXlsxMantine-A2N2IcIF.js                  1.58 kB │ gzip:   0.85 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnTypes-BRmZCcj6.js                      1.60 kB │ gzip:   0.79 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionStatus-LeOEXiwd.js                  1.62 kB │ gzip:   0.81 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionStatusMui-tCguYQrf.js               1.63 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DensityGridMantine-DDYBLVBw.js               1.63 kB │ gzip:   0.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DateEditorsDesk-CP-y2DH0.js                  1.63 kB │ gzip:   0.72 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportXlsxMantine-Zs57z0mA.js                1.63 kB │ gzip:   0.92 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Distributions-DCQqvUyv.js                    1.64 kB │ gzip:   0.80 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesSnapshot-D7rXkq7N.js                    1.64 kB │ gzip:   0.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionStatusMantine-DeQwA9_B.js           1.64 kB │ gzip:   0.83 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedEdges-BvkGB89V.js                      1.64 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromCsvMantine-CLUBfb2r.js                   1.65 kB │ gzip:   0.88 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromXlsxMui-DDzsJZYM.js                      1.65 kB │ gzip:   0.90 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChartMantine-R99PmIe6.js               1.65 kB │ gzip:   0.90 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderBook-C9VvX1Xr.js                        1.67 kB │ gzip:   0.83 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FormatFromCode-C8DpDZiQ.js                   1.68 kB │ gzip:   0.80 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PositionFills-CKbd2vMr.js                    1.68 kB │ gzip:   0.83 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Alert-DcytJalZ.js                            1.68 kB │ gzip:   0.86 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DensityGrid-DoBpZZDA.js                      1.69 kB │ gzip:   0.71 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportPivotTable-DkAq0vQ8.js                 1.69 kB │ gzip:   0.97 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeldCultureConventions-BAfjSQYD.js           1.69 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedEdgesMui-D1_ttRh_.js                   1.70 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PinnedEdgesMantine-CUm7UTyO.js               1.70 kB │ gzip:   0.74 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromCsvMui-CShKCLBD.js                       1.71 kB │ gzip:   0.93 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportXlsxMui-Bu6yyBEx.js                    1.72 kB │ gzip:   0.98 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LimitReport-BXnzecoX.js                      1.73 kB │ gzip:   0.88 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportChartMui-BJtCeDiI.js                   1.74 kB │ gzip:   0.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CriteriaAndTrend-DBkV9hKZ.js                 1.74 kB │ gzip:   0.80 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDisplayGrid-CJ6QQ-LN.js                1.75 kB │ gzip:   0.80 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WhereBoard-BTT7Z-gt.js                       1.75 kB │ gzip:   0.81 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskBoardBuiltinMantine-BFBQb-d6.js          1.77 kB │ gzip:   0.87 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WrappedNotesParts-Pxzd_I_N.js                1.78 kB │ gzip:   1.20 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueryFromCode-TZ7JEURy.js                    1.79 kB │ gzip:   0.87 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/WithheldActionsParts-B2ppelxT.js             1.79 kB │ gzip:   0.89 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportOut-BdwAa-0Q.js                        1.79 kB │ gzip:   0.99 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Formulas-BI43DjeP.js                         1.81 kB │ gzip:   0.94 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/BranchResults-BTUIwhb3.js                    1.82 kB │ gzip:   0.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetBoardBuiltinMantine-CNtbsSfV.js         1.82 kB │ gzip:   0.93 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportPivotTableMantine-CNXlsOyq.js          1.83 kB │ gzip:   1.02 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskBoardBuiltinMui-Dcf5nM2c.js              1.83 kB │ gzip:   0.91 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDisplayGridMantine-BJhStMQP.js         1.83 kB │ gzip:   0.86 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/export-csv-BCncBvjX.js                       1.83 kB │ gzip:   1.11 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetBoardBuiltinMui-CFpxQ3k7.js             1.83 kB │ gzip:   0.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindReplace-CZTSUB74.js                      1.84 kB │ gzip:   0.97 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DensityGridMui-DZdKmZ61.js                   1.86 kB │ gzip:   0.84 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportOutMantine-Dt_LZ7YF.js                 1.91 kB │ gzip:   1.05 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportPivotTableMui-6WaXYGly.js              1.91 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoStoreGrid-Xp4romgr.js                    1.92 kB │ gzip:   0.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueryFromCodeMantine-6EDr9YeP.js             1.92 kB │ gzip:   0.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MonthsInColourParts-CoFxapQB.js              1.94 kB │ gzip:   1.01 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/QueryFromCodeMui-DcldaGCH.js                 1.94 kB │ gzip:   0.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Groupings-BYBcZ6WM.js                        1.95 kB │ gzip:   0.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindReplaceMantine-C3x2gg9U.js               1.96 kB │ gzip:   1.03 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReadAheadTrades-Ch0jPxGY.js                  1.99 kB │ gzip:   0.99 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionFigures-BKBRWybu.js                 2.00 kB │ gzip:   0.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FindReplaceMui-DYfGSdUn.js                   2.00 kB │ gzip:   1.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PivotChartBoard-DYIffHx3.js                  2.01 kB │ gzip:   0.90 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Expenses-B_4AwZrc.js                         2.01 kB │ gzip:   0.92 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Lambdas-YJquXNy-.js                          2.02 kB │ gzip:   0.92 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HeaderDisplayGridMui-Bzkb-O4J.js             2.03 kB │ gzip:   0.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ReportOutMui-hCHA-dft.js                     2.04 kB │ gzip:   1.11 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/PackingSums-D35ZP2ET.js                      2.06 kB │ gzip:   0.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/MillionTrades-C3VMyhUq.js                    2.06 kB │ gzip:   1.11 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/HighlightBoard-C-o2biKD.js                   2.07 kB │ gzip:   0.90 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FileBoard-CcEJLPjz.js                        2.07 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExportGrid-1785qWAh.js                       2.09 kB │ gzip:   1.07 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShapedTrades-CgdXLNW9.js                     2.13 kB │ gzip:   0.97 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionFiguresMantine-Zxq3SuR1.js          2.14 kB │ gzip:   1.02 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/pacer-DZa-y2eX.js                            2.16 kB │ gzip:   1.05 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TradeServer-_T-yMCgM.js                      2.23 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesData-BqqksxNV.js                        2.24 kB │ gzip:   1.13 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Stack-BVahtw7y.js                            2.24 kB │ gzip:   1.09 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SelectionFiguresMui-kczIfc2K.js              2.24 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Quotes-AfYs-KL4.js                           2.25 kB │ gzip:   1.21 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-presentation-defaults-D4Y7paQ_.js       2.29 kB │ gzip:   0.77 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveWritesDesk-CAVllUrj.js                   2.30 kB │ gzip:   1.17 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExportGridMantine-D2CBy6j_.js                2.32 kB │ gzip:   1.16 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/GroupBoard-DTDSCaxQ.js                       2.34 kB │ gzip:   1.01 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/DeskBoard-BS-vbsf8.js                        2.35 kB │ gzip:   0.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderCalendar-Btka8yuo.js                    2.36 kB │ gzip:   0.94 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnChooser-DPZcv6g8.js                    2.36 kB │ gzip:   1.04 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnEditorsDesk-BZtxpQIP.js                2.37 kB │ gzip:   1.05 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExportGridMui-BYASmlRs.js                    2.43 kB │ gzip:   1.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/excel-format-code-CUnB0bHx.js                2.44 kB │ gzip:   1.12 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CollectionRules-D3J8Bgoi.js                  2.45 kB │ gzip:   1.16 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnChooserMantine-CiGKPe8F.js             2.45 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesStatistics-CUgpG6Lz.js                  2.47 kB │ gzip:   1.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AccountTreeParts-D6rIBR6P.js                 2.48 kB │ gzip:   1.16 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnChooserMui-BxX33cbf.js                 2.49 kB │ gzip:   1.11 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CollectionRulesMantine-DUutU6V6.js           2.57 kB │ gzip:   1.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CustomFunctions-DaUHNOxk.js                  2.58 kB │ gzip:   1.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CollectionRulesMui-gJ0L4CzE.js               2.60 kB │ gzip:   1.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryBoard-BayQU6hL.js                       2.61 kB │ gzip:   1.03 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EntryLinesDesk-BFCV5mvB.js                   2.66 kB │ gzip:   1.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ClipboardGrid-BC2cH1Qk.js                    2.68 kB │ gzip:   1.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OpeningBoardBuiltin-Dmjt5nOI.js              2.68 kB │ gzip:   0.93 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SpecialColumnsParts-CKzd6sDA.js              2.68 kB │ gzip:   1.35 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ClipboardGridMantine-CbG5auMp.js             2.69 kB │ gzip:   1.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ClipboardGridMui-EJkiesJc.js                 2.70 kB │ gzip:   1.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Bonds-BlR8lcJm.js                            2.72 kB │ gzip:   1.07 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveBatchesMantine-DPTl_Vn9.js               2.72 kB │ gzip:   1.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromGridMantine-DbRm0yK_.js                  2.79 kB │ gzip:   1.29 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SlicerBoard-B6ANmbu3.js                      2.83 kB │ gzip:   0.89 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TrendBoard-DlExCsYY.js                       2.85 kB │ gzip:   1.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CsvOpenSaveMantine-DNUJ2NFr.js               2.87 kB │ gzip:   1.35 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ex-grid-Clv4Njho.js                          2.90 kB │ gzip:   1.25 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnLayout-Zw2IC0fR.js                     2.92 kB │ gzip:   1.22 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LoansAndRates-CgyezcvI.js                    2.99 kB │ gzip:   1.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnLayoutMantine-KejDnI0g.js              3.01 kB │ gzip:   1.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ColumnLayoutMui-CQAVBhCs.js                  3.05 kB │ gzip:   1.29 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/report-table-C9KyPFbk.js                     3.06 kB │ gzip:   1.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/filled-words-BaZZ-a_y.js                     3.06 kB │ gzip:   1.23 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ExportedTrades-BCtvxLrm.js                   3.09 kB │ gzip:   1.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SurfaceBoard-BricnrvV.js                     3.13 kB │ gzip:   1.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SyncedBoardBuiltin-DdoUI_dx.js               3.16 kB │ gzip:   1.02 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FigureBoard-W5IbdKys.js                      3.19 kB │ gzip:   1.08 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/FromGridMui-6kX3aRMY.js                      3.26 kB │ gzip:   1.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chart-chrome-CeEdNv23.js                     3.28 kB │ gzip:   1.24 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/IconButton-CrTnwgGE.js                       3.31 kB │ gzip:   1.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LinkedTable-CpC2WgZW.js                      3.31 kB │ gzip:   1.51 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ToggleButtonGroup-C5bGEizc.js                3.40 kB │ gzip:   1.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Switch-C3IAds5O.js                           3.44 kB │ gzip:   1.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Textarea-CmQr0N80.js                         3.48 kB │ gzip:   1.56 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Link-BRkj-ujA.js                             3.50 kB │ gzip:   1.43 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/cell-sparkline-Bw4190N9.js                   3.55 kB │ gzip:   1.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/UndoServerDesk-CP9pNnWL.js                   3.61 kB │ gzip:   1.67 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ToggleButton-JZ6iW7NL.js                     3.61 kB │ gzip:   1.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/AskedBoard-R39wlK0F.js                       3.63 kB │ gzip:   1.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ComputedBoard-DwSX447I.js                    3.67 kB │ gzip:   1.21 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ServerBoardBuiltin-DeHP_BH7.js               3.71 kB │ gzip:   1.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/dates-C6m52DqS.js                            3.78 kB │ gzip:   1.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/react-dom-sFJ82Pd5.js                        3.85 kB │ gzip:   1.39 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LoadInSlicesMantine-CE7VQPDd.js              3.88 kB │ gzip:   1.75 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SqlSalesInPage-CGnDgjfz.js                   3.90 kB │ gzip:   1.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chart-chrome-wMThPjQX.js                     3.97 kB │ gzip:   1.38 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShapedColumnsMantine-CDZEYjnl.js             4.05 kB │ gzip:   1.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/icon-drawings-oFgLRi1g.js                    4.21 kB │ gzip:   1.49 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/json-write-B-PiEFYF.js                       4.33 kB │ gzip:   1.96 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/toolbar-item-imRTUdR-.js                     4.39 kB │ gzip:   1.92 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/OrderBook-Cd_LeTQD.js                        4.43 kB │ gzip:   1.82 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/slices-C_KfKpml.js                           4.47 kB │ gzip:   1.89 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/EditingDesk-BPIl8Fr-.js                      4.60 kB │ gzip:   1.97 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-ruleset-ivQRohYB.js                     4.64 kB │ gzip:   1.88 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/export-xlsx-BfC4VlFt.js                      4.79 kB │ gzip:   2.30 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Alert-CRqzi2m4.js                            4.93 kB │ gzip:   2.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedViewParts-CTUPabyB.js                   5.16 kB │ gzip:   2.22 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ShowValuesAsMui-6d8RjMwP.js                  5.34 kB │ gzip:   2.32 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ButtonGroup-DkYftzHc.js                      5.42 kB │ gzip:   1.60 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ClickBoardBuiltin-CNT6SRdX.js                5.84 kB │ gzip:   1.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Switch-Dstc9nci.js                           5.96 kB │ gzip:   1.90 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/csv-read-FWPsCusY.js                         6.14 kB │ gzip:   2.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Tabs-iDKxnj7m.js                             6.45 kB │ gzip:   2.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/report-cells-BFQdRirw.js                     6.99 kB │ gzip:   2.99 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SegmentedControl-KiJy54uQ.js                 7.43 kB │ gzip:   3.00 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LoadInSlicesMui-CuetqZS2.js                  7.46 kB │ gzip:   2.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/follow-chart--DhkeMOM.js                     7.68 kB │ gzip:   3.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-lGAv2RX6.js                           8.21 kB │ gzip:   3.05 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/presentation-Z1e91nkM.js                     8.28 kB │ gzip:   2.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SheetBoard-C0mfVbEF.js                       8.37 kB │ gzip:   3.76 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/jsx-runtime-tMCGELM_.js                      8.94 kB │ gzip:   3.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/writer-2RYaR-qv.js                           9.15 kB │ gzip:   3.37 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/LiveBatchesMui-BwiItZqo.js                   9.42 kB │ gzip:   3.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/styles-Z68aTP9F.js                          11.63 kB │ gzip:   4.36 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/report-print-CY9UVvrZ.js                    12.13 kB │ gzip:   5.17 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/useCsvSheet-dbYgCmfM.js                     12.71 kB │ gzip:   5.69 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/snapshot-Bj-RplI7.js                        13.45 kB │ gzip:   3.95 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SalesXlsx-DCdYJIGS.js                       15.29 kB │ gzip:   5.48 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Tabs-9bs0rhrI.js                            15.73 kB │ gzip:   5.57 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/suggest-C8guZVp6.js                         16.22 kB │ gzip:   6.53 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/format-code-DZtWayHG.js                     16.50 kB │ gzip:   6.10 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/text-bytes-BBizfIyy.js                      18.05 kB │ gzip:   6.88 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/SavedViewMantine-cf7sMVDK.js                18.45 kB │ gzip:   6.04 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/fetching-source-be3xfsI4.js                 19.40 kB │ gzip:   6.66 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/pivot-chrome-DNjgBiq5.js                    19.70 kB │ gzip:   4.46 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/CurveHistory-CA90czEP.js                    20.65 kB │ gzip:   7.42 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-summary-CT6r-QFU.js                    20.93 kB │ gzip:   7.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/write-pivot-table-Bl2NXi1-.js               21.22 kB │ gzip:   7.98 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/pivot-chrome-DSBq8Hmp.js                    21.76 kB │ gzip:   5.00 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-column-CsmR6GhI.js                     21.79 kB │ gzip:   7.73 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-CQFLbIP4.js                          25.63 kB │ gzip:   7.98 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/floating-ui.react-7Olp4tS2.js               25.95 kB │ gzip:   9.78 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/esm-BmowrxDn.js                             26.13 kB │ gzip:   7.92 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/schema-BN8Lshp2.js                          26.24 kB │ gzip:   9.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-CY5QEwgT.js                          32.13 kB │ gzip:  10.10 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/XlsxOpenSave-R_5jln3j.js                    36.96 kB │ gzip:  12.68 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-xNjRQJja.js                          41.27 kB │ gzip:  13.61 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/Button-BFdwmCLR.js                          42.35 kB │ gzip:  12.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/reader-kKEjNqca.js                          42.63 kB │ gzip:  14.02 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/shaped-grid-CJdoDBy-.js                     42.75 kB │ gzip:  13.26 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-metrics-BugvSkUj.js                    43.75 kB │ gzip:  13.76 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-CuVlQk_y.js                          46.05 kB │ gzip:  14.40 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/useDataFile-BXZHuike.js                     50.97 kB │ gzip:  17.58 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/temporal-polyfill-a9Wxl2Pf.js               54.92 kB │ gzip:  18.62 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/engine-values-BLxWuVTx.js                   59.73 kB │ gzip:  20.27 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/grid-culture-8niGzUbA.js                    69.59 kB │ gzip:  12.19 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/writer-DWZgIzIR.js                          69.76 kB │ gzip:  24.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/writer-Dj0KVx76.js                          74.16 kB │ gzip:  22.86 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/local-report-source-CQCX2-n5.js             74.28 kB │ gzip:  24.20 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/createTheme-BrOnqtcs.js                     78.25 kB │ gzip:  27.21 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/reader-B6C667io.js                          86.94 kB │ gzip:  28.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ex-board-7u7FC_Qu.js                        89.77 kB │ gzip:  31.55 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/in-memory-source-DEX4t4gl.js               108.61 kB │ gzip:  33.91 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/board-tool-i2kymXuT.js                     114.56 kB │ gzip:  34.88 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/TextField-CUf340rS.js                      119.88 kB │ gzip:  36.65 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/chrome-DkBca_qs.js                         227.06 kB │ gzip:  69.59 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/engine-DfBs45al.js                         286.94 kB │ gzip:  87.00 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ex-chart-D7P_6B-2.js                       304.69 kB │ gzip:  91.06 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/main-BV14ukI4.js                           369.59 kB │ gzip:  90.54 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/ex-sheet-CXFTVipY.js                       411.96 kB │ gzip: 118.12 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/sheet-revision-CzVWUslc.js                 414.02 kB │ gzip: 129.41 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/sketches-ev-1wxZI.js                       417.87 kB │ gzip: 140.34 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/create-grid-fTJo7Ugw.js                    653.03 kB │ gzip: 190.70 kB
+  ../../dotnet/samples/ExGrid.Docs/wwwroot/react/assets/workbook-MI_7Easa.js                       717.91 kB │ gzip: 208.09 kB
+  
+  ✓ built in 1.69s
+  ExGrid.Docs -> /home/claude/ex-grid/dotnet/samples/ExGrid.Docs/bin/Debug/net10.0/ExGrid.Docs.dll
+  ExGrid.Docs (Blazor output) -> /home/claude/ex-grid/dotnet/samples/ExGrid.Docs/bin/Debug/net10.0/wwwroot
+  ExGrid.Docs.Markdown -> /home/claude/ex-grid/dotnet/samples/ExGrid.Docs.Markdown/bin/Debug/net10.0/ExGrid.Docs.Markdown.dll
+  ExGrid.DemoPages -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoPages/bin/Debug/net10.0/ExGrid.DemoPages.dll
+  ExGrid.DemoHost -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Debug/net10.0/ExGrid.DemoHost.dll
+  ExGrid.DemoHost (Blazor output) -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost/bin/Debug/net10.0/wwwroot
+  ExGrid.DemoHost.Server -> /home/claude/ex-grid/dotnet/samples/ExGrid.DemoHost.Server/bin/Debug/net10.0/ExGrid.DemoHost.Server.dll
+  ExGrid.Docs.Markdown.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net10.0/ExGrid.Docs.Markdown.Tests.dll
+  ExGrid.Docs.Markdown.Tests -> /home/claude/ex-grid/dotnet/tests/ExGrid.Docs.Markdown.Tests/bin/Debug/net11.0/ExGrid.Docs.Markdown.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:03:32.49
