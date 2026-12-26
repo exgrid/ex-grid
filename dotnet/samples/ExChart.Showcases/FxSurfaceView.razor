@@ -1,4 +1,5 @@
 @using System.Globalization
+@using global::ExGrid.Cells
 @* FX volatility › Surface: the quotes as the market sends them, one row per expiry and one column per
    delta, beside the surface made from them. A blank cell is a quote that did not come in: the surface
    fills it where it lies between two quotes of its expiry, and says so in its tooltip and Notes, and
@@ -16,13 +17,13 @@
         {
             @* A block-level paper: the Wrapper's own is inline, as wide as its grids, which leaves a stretched grid no width. *@
             <MudExGridPaper Elevation="1" Style="display: flex">
-                <ExGrid TRow="FxVolRow" Rows="FxVolData.Quotes" Columns="Columns" HeaderGroups="Groups" PinnedColumnCount="1"
-                        ViewportHeight="GridHeight" ViewportWidth="ViewportSize.Stretch" Chrome="MudGridChrome.Default" />
+                <ExGrid TRow="FxVolRow" Rows="FxVolData.Quotes" Columns="Columns" HeaderGroups="Groups" PinnedColumnCount="1" CellAppearance="Coloured"
+                        ViewportHeight="MudGridHeight" ViewportWidth="ViewportSize.Stretch" Chrome="MudGridChrome.Default" />
             </MudExGridPaper>
         }
         else
         {
-            <ExGrid TRow="FxVolRow" Rows="FxVolData.Quotes" Columns="Columns" HeaderGroups="Groups" PinnedColumnCount="1"
+            <ExGrid TRow="FxVolRow" Rows="FxVolData.Quotes" Columns="Columns" HeaderGroups="Groups" PinnedColumnCount="1" CellAppearance="Coloured"
                     ViewportHeight="GridHeight" ViewportWidth="ViewportSize.Stretch" />
         }
     </div>
@@ -48,15 +49,29 @@
 
     private const string Title = $"{FxVolData.Pair} volatility";
     private const double SurfaceWidth = 480, SurfaceHeight = 360, SliceWidth = 320;
-    private static readonly ViewportSize GridHeight = 344;
+    // Every expiry in sight, at the row height of each Chrome.
+    private static readonly ViewportSize GridHeight = 400, MudGridHeight = 400;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private static readonly GridColumn<FxVolRow>[] Columns =
     [
-        new("Tenor", ColumnType.Text, r => r.Tenor),
-        new("Expiry", ColumnType.Date, r => r.Expiry, dateType: DateType.DateOnly),
-        .. FxVolData.Deltas.Select((d, i) => new GridColumn<FxVolRow>(d, ColumnType.Number, r => r.Vols[i], format: FxVolSurface.Percent)),
+        new("Tenor", ColumnType.Text, r => r.Tenor, width: new(ColumnWidth.Fixed(90))),
+        .. FxVolData.Deltas.Select((d, i) => new GridColumn<FxVolRow>(d, ColumnType.Number, r => r.Vols[i], format: FxVolSurface.Percent, width: new(ColumnWidth.Fixed(84)))),
+        new("Expiry", ColumnType.Date, r => r.Expiry, dateType: DateType.DateOnly, width: new(ColumnWidth.Fixed(120))),
     ];
+
+    // The surface's colours in a paler tone behind the quotes, low to high (ADR-0957), so a corner is found in either.
+    private static readonly CellColourScale Heat = MakeHeat();
+
+    private static CellColourScale MakeHeat()
+    {
+        double[] vols = [.. FxVolData.Quotes.SelectMany(r => r.Vols).OfType<double>()];
+        var (low, high) = (vols.Min(), vols.Max());
+        return new(new(low, RgbColour.FromRgb(0xcdeccf)), new((low + high) / 2, RgbColour.FromRgb(0xfdf1c4)), new(high, RgbColour.FromRgb(0xf7bfa8)));
+    }
+
+    private static readonly CellAppearanceOf<FxVolRow> Coloured = (row, column) =>
+        Array.IndexOf(FxVolData.Deltas, column.Name) is >= 0 and var i ? Heat.Of(row.Vols[i]) : CellAppearance.None;
 
     private static readonly HeaderGroup[] Groups = [new("Implied volatility (%)", FxVolData.Deltas)];
 

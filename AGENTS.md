@@ -486,8 +486,8 @@ site quietly wrong about the product, the spine's first rule turned on ourselves
   every Example.
 - **Every product it reaches.** A change in ExGrid that ExSheet or ExPivot shows is said on their
   pages too.
-- **The Showcases and the README's GIFs** are re-recorded (`tools/readme-media/`) when a change
-  alters what they show; a GIF is never edited.
+- **The Showcases and the README's animations** are re-recorded (`tools/readme-media/`) when a change
+  alters what they show; an animation is never edited.
 - **Verified as the code is**: the site builds in `dotnet/ExGrid.slnx`, so an Example that no longer
   compiles fails the build. Run the site and use the new Example once before calling it done —
   `nix develop -c bash -c 'cd dotnet && dotnet run --project samples/ExGrid.Docs'` — and say in the report that it was

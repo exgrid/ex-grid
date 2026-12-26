@@ -6,103 +6,60 @@
 @using ExSheet.Components
 @using ExSheet.Engine
 @using ExSheet.MudBlazor
+@using global::ExChart.Showcases
 
 <ShowcaseFrame Title="Budget sheet">
-    <style>
-        .budget-app { height: calc(100vh - var(--docs-banner-height, 0px)); display: flex; flex-direction: column; overflow: hidden; }
-        .budget-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 16px; gap: 10px; }
-        .budget-sheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-        .budget-sheet > .mud-ex-grid { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; }
-        .budget-figures { display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; }
-        .budget-figure-label { font-size: 12px; letter-spacing: .02em; text-transform: uppercase; opacity: .7; }
-        .budget-figure-value { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-        .budget-figure-value.budget-bad { color: #c62828; }
-        .budget-figure-value.budget-good { color: #2e7d32; }
-
-        .budget-bar { display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 16px; flex: 0 0 auto;
-                      background: #1f3864; color: #fff; font: 14px/1.4 Roboto, "Helvetica Neue", Arial, sans-serif; }
-        .budget-brand { font-weight: 600; font-size: 16px; letter-spacing: .01em; display: flex; align-items: center; gap: 10px; }
-        .budget-logo { width: 26px; height: 26px; border-radius: 6px; background: #8faadc; color: #1f3864;
-                       display: grid; place-items: center; font-weight: 700; font-size: 13px; }
-        .budget-crumb { opacity: .8; }
-        .budget-spacer { flex: 1; }
-        .budget-bar select, .budget-bar button { font: inherit; font-size: 13px; color: #fff; background: rgba(255,255,255,.12);
-                      border: 1px solid rgba(255,255,255,.28); border-radius: 4px; padding: 5px 10px; cursor: pointer; }
-        .budget-bar select option { color: #1f2329; }
-        .budget-bar button:disabled { opacity: .45; cursor: default; }
-        .budget-bar button.budget-primary { background: #fff; color: #1f3864; border-color: #fff; font-weight: 500; }
-        .budget-saved { font-size: 12px; opacity: .75; min-width: 110px; text-align: right; }
-        .docs-showcase-builtin .budget-body { font-family: Roboto, "Helvetica Neue", Arial, sans-serif; }
-    </style>
-
-    <div class="budget-app">
-        @if (State.Mud)
-        {
-            <MudAppBar Fixed="false" Dense="true" Elevation="1" Color="@(State.Dark ? Color.Surface : Color.Primary)">
-                <MudIcon Icon="@Icons.Material.Filled.TableChart" Class="mr-3" />
-                <MudText Typo="Typo.h6" Class="mr-6">Ledgerline Planning</MudText>
-                <MudText Typo="Typo.body2" Class="mr-4" Style="opacity: .85">Operations · FY2025 actual vs budget</MudText>
-                <MudSpacer />
-                <MudIconButton Icon="@Icons.Material.Filled.Undo" Color="Color.Inherit" aria-label="Undo"
+    <ShowcaseShell Mud="State.Mud" Fill="true" App="Budget" Crumb="Operations · FY2025 against budget, USD thousands" Glyph="M4 5h16v14H4zM4 10h16M10 10v9">
+        <Tools>
+            @if (State.Mud)
+            {
+                <MudText Typo="Typo.caption" Class="xs-crumb">@_saved</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" aria-label="Undo"
                                Disabled="@(_editing || _sheet?.CanUndo != true)" OnClick="UndoAsync" />
-                <MudIconButton Icon="@Icons.Material.Filled.Redo" Color="Color.Inherit" aria-label="Redo"
+                <MudIconButton Icon="@Icons.Material.Filled.Redo" Size="Size.Small" aria-label="Redo"
                                Disabled="@(_editing || _sheet?.CanRedo != true)" OnClick="RedoAsync" />
-                <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.FormatPaint"
-                           Disabled="_editing" OnClick="FormatCellsAsync" Class="ml-2">Format Cells</MudButton>
-                <MudText Typo="Typo.caption" Class="mx-4" Style="opacity: .8">@_saved</MudText>
-                <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Disabled="_editing" OnClick="Submit">Submit for review</MudButton>
-            </MudAppBar>
-            <div class="budget-body">
-                <MudStack Row="true" Spacing="8" AlignItems="AlignItems.Center">
-                    @foreach (var (label, value, tone) in Figures())
-                    {
-                        <div>
-                            <MudText Typo="Typo.overline" Style="line-height: 1.6">@label</MudText>
-                            <MudText Typo="Typo.h6" Color="@(tone switch { > 0 => Color.Success, < 0 => Color.Error, _ => Color.Default })">@value</MudText>
-                        </div>
-                    }
-                </MudStack>
-                <div class="budget-sheet">
-                    <MudExGridPaper Elevation="1">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_editing" OnClick="FormatCellsAsync">Format Cells</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="_editing" OnClick="Submit">Submit for review</MudButton>
+            }
+            else
+            {
+                <span class="xs-crumb">@_saved</span>
+                <button type="button" class="xs-button xs-icon" aria-label="Undo" disabled="@(_editing || _sheet?.CanUndo != true)" @onclick="UndoAsync">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" /></svg>
+                </button>
+                <button type="button" class="xs-button xs-icon" aria-label="Redo" disabled="@(_editing || _sheet?.CanRedo != true)" @onclick="RedoAsync">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4" /></svg>
+                </button>
+                <button type="button" class="xs-button" disabled="@_editing" @onclick="FormatCellsAsync">Format Cells…</button>
+                <button type="button" class="xs-button xs-primary" disabled="@_editing" @onclick="Submit">Submit for review</button>
+            }
+        </Tools>
+        <ChildContent>
+            <div class="xs-figures">
+                @foreach (var figure in Figures())
+                {
+                    <ShowcaseFigure Label="@figure.Label" Value="@figure.Value" Note="@figure.Note" Bars="figure.Bars" Trend="figure.Trend" />
+                }
+            </div>
+            <div class="xs-panel xs-flush xs-grow">
+                @if (State.Mud)
+                {
+                    <MudExGridPaper Class="budget-paper" Elevation="1">
                         @SheetView(MudSheetChrome.Default)
                     </MudExGridPaper>
-                </div>
-            </div>
-        }
-        else
-        {
-            <header class="budget-bar">
-                <span class="budget-brand"><span class="budget-logo">L</span>Ledgerline Planning</span>
-                <span class="budget-crumb">Operations · FY2025 actual vs budget</span>
-                <span class="budget-spacer"></span>
-                <select aria-label="Department">
-                    <option>Operations</option>
-                    <option>Technology</option>
-                    <option>Marketing</option>
-                </select>
-                <button type="button" disabled="@(_editing || _sheet?.CanUndo != true)" @onclick="UndoAsync">Undo</button>
-                <button type="button" disabled="@(_editing || _sheet?.CanRedo != true)" @onclick="RedoAsync">Redo</button>
-                <button type="button" disabled="@_editing" @onclick="FormatCellsAsync">Format Cells…</button>
-                <span class="budget-saved">@_saved</span>
-                <button type="button" class="budget-primary" disabled="@_editing" @onclick="Submit">Submit for review</button>
-            </header>
-            <div class="budget-body">
-                <div class="budget-figures">
-                    @foreach (var (label, value, tone) in Figures())
-                    {
-                        <div>
-                            <div class="budget-figure-label">@label</div>
-                            <div class="@($"budget-figure-value {(tone > 0 ? "budget-good" : tone < 0 ? "budget-bad" : "")}")">@value</div>
-                        </div>
-                    }
-                </div>
-                <div class="budget-sheet">
+                }
+                else
+                {
                     @SheetView(null)
-                </div>
+                }
             </div>
-        }
-    </div>
+        </ChildContent>
+    </ShowcaseShell>
 </ShowcaseFrame>
+
+<style>
+    .budget-paper { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+</style>
 
 @code {
     private ExSheet? _sheet;
@@ -115,7 +72,7 @@
 
     private RenderFragment SheetView(global::ExGrid.Chrome.IGridChrome? chrome) =>
         @<ExSheet @ref="_sheet" @bind-Document="_document" @bind-Document:after="OnChanged" Chrome="chrome"
-                  @bind-ShowToolbar="_toolbar" EditingChanged="_editingChanged" PinnedColumnCount="1" RowHeight="24"
+                  @bind-ShowToolbar="_toolbar" EditingChanged="_editingChanged" PinnedColumnCount="1" RowHeight="26"
                   ViewportHeight="ViewportSize.Stretch" ViewportWidth="ViewportSize.Stretch" />;
 
     protected override void OnInitialized()
@@ -133,20 +90,24 @@
         _saved = $"Saved {DateTime.Now:HH:mm}";
     }
 
-    // The headline figures, read from the document's own Values: revenue, operating profit and margin.
-    private IEnumerable<(string Label, string Value, int Tone)> Figures()
+    private sealed record Figure(string Label, string Value, string Note, IReadOnlyList<double>? Bars = null, IReadOnlyList<double>? Trend = null);
+
+    // The headline figures, read from the document's own Values, each with its twelve months.
+    private IEnumerable<Figure> Figures()
     {
-        yield return ("Revenue, FY actual", Shown("B6"), 0);
-        yield return ("Revenue vs budget", Shown("D6"), Sign("D6"));
-        yield return ("Operating profit", Shown("B25"), 0);
-        yield return ("Operating profit vs budget", Shown("D25"), Sign("D25"));
-        yield return ("Operating margin", Shown("B26"), 0);
+        yield return new("Revenue", Shown("B6"), $"{Shown("C6")} budgeted", Bars: Months(6));
+        yield return new("Gross margin", Shown("B13"), $"{Shown("C13")} budgeted", Trend: Months(13));
+        yield return new("Operating costs", Shown("B23"), $"{Shown("C23")} budgeted", Bars: Months(23));
+        yield return new("Operating profit", Shown("B25"), $"{Shown("C25")} budgeted", Bars: Months(25));
+        yield return new("Operating margin", Shown("B26"), $"{Shown("C26")} budgeted", Trend: Months(26));
     }
 
     private string Shown(string address) => _computed.GetDisplay(CellAddress.Parse(address)).Text;
 
-    private int Sign(string address) =>
-        _computed.GetValue(CellAddress.Parse(address)) is { Kind: ValueKind.Number } value ? Math.Sign(value.Number) : 0;
+    // A row's months, F to Q; a month whose cell holds no number is left out.
+    private List<double> Months(int row) =>
+        [.. Enumerable.Range(5, 12).Select(column => _computed.GetValue(new CellAddress(row - 1, column)))
+            .OfType<Value>().Where(value => value.Kind == ValueKind.Number).Select(value => value.Number)];
 
     private async Task UndoAsync() => await _sheet!.UndoAsync();
 

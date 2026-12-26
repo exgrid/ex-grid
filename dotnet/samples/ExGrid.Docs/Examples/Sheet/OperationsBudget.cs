@@ -14,12 +14,16 @@ public static class OperationsBudget
     // Columns: A the line; B the year's actual, C its budget, D the variance, E in per cent; F..Q the months.
     private const string Actual = "B", Budget = "C", Variance = "D", Percent = "E", FirstMonth = "F", LastMonth = "Q";
 
-    private static readonly CellColour Navy = CellColour.FromRgb(0x1F3864);
-    private static readonly CellColour White = CellColour.FromRgb(0xFFFFFF);
-    private static readonly CellColour Section = CellColour.FromRgb(0xD9E1F2);
-    private static readonly CellColour Total = CellColour.FromRgb(0xF2F2F2);
-    private static readonly CellColour Result = CellColour.FromRgb(0xE2EFDA);
-    private static readonly CellColour Muted = CellColour.FromRgb(0x595959);
+    // A sheet read all day is quiet: one blue for what heads a part, a grey ground under a total, a blue one under a result.
+    private static readonly CellColour Heading = CellColour.FromRgb(0x1B4F8F);
+    private static readonly CellColour HeadingGround = CellColour.FromRgb(0xE8F0FA);
+    private static readonly CellColour TotalGround = CellColour.FromRgb(0xF5F7FA);
+    private static readonly CellColour ResultGround = CellColour.FromRgb(0xDCE9F8);
+    private static readonly CellColour Rule = CellColour.FromRgb(0xAEB8C6);
+    private static readonly CellColour Muted = CellColour.FromRgb(0x5B6675);
+    private static readonly CellColour Over = CellColour.FromRgb(0x4F8FDB);
+    private static readonly CellColour Under = CellColour.FromRgb(0xE58B90);
+    private static readonly CellColour Negative = CellColour.FromRgb(0xC2363C);
 
     private enum Kind { Header, Section, Line, Subtotal, Result, Ratio, Blank }
 
@@ -109,18 +113,19 @@ public static class OperationsBudget
 
         workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse("A:A"), 24));
         workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse($"{FirstMonth}:{LastMonth}"), 6.5));
-        workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse($"{Actual}:{Variance}"), 9));
+        workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse($"{Actual}:{Budget}"), 8.5));
+        workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse($"{Variance}:{Variance}"), 11));
         workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(CellRange.Parse($"{Percent}:{Percent}"), 7.5));
 
         var last = rows.Length;
         Format($"B2:{LastMonth}{last}", new CellFormatChange { NumberFormat = NumberFormat.Parse("#,##0;(#,##0)") });
-        Format($"{Variance}2:{Variance}{last}", new CellFormatChange { NumberFormat = NumberFormat.Parse("#,##0;[Red](#,##0)") });
-        Format($"{Percent}2:{Percent}{last}", new CellFormatChange { NumberFormat = NumberFormat.Parse("0.0%;[Red]-0.0%") });
+        Format($"{Variance}2:{Variance}{last}", new CellFormatChange { NumberFormat = NumberFormat.Parse("#,##0;(#,##0)") });
+        Format($"{Percent}2:{Percent}{last}", new CellFormatChange { NumberFormat = NumberFormat.Parse("0.0%;-0.0%") });
         Format($"{Actual}1:{Actual}{last}", new CellFormatChange { Bold = true });
 
-        Format($"A1:{LastMonth}1", new CellFormatChange { Bold = true, FontColour = White, Fill = CellFill.Solid(Navy) });
+        Format($"A1:{LastMonth}1", new CellFormatChange { Bold = true, FontColour = Heading, Fill = CellFill.Solid(HeadingGround) });
         Format($"B1:{LastMonth}1", new CellFormatChange { Alignment = HorizontalAlignment.Right });
-        Format($"{Percent}1:{Percent}{last}", new CellFormatChange { Borders = new BorderChange { Right = new BorderLine(BorderLineStyle.Medium) } });
+        Format($"{Percent}1:{Percent}{last}", new CellFormatChange { Borders = new BorderChange { Right = new BorderLine(BorderLineStyle.Thin, Rule) } });
         for (var i = 0; i < rows.Length; i++)
         {
             var n = i + 1;
@@ -128,17 +133,17 @@ public static class OperationsBudget
             switch (rows[i].Kind)
             {
                 case Kind.Section:
-                    Format(line, new CellFormatChange { Bold = true, Fill = CellFill.Solid(Section) });
+                    Format(line, new CellFormatChange { Bold = true, FontColour = Heading });
                     break;
                 case Kind.Subtotal:
-                    Format(line, new CellFormatChange { Bold = true, Fill = CellFill.Solid(Total), Borders = new BorderChange { Top = new BorderLine(BorderLineStyle.Thin) } });
+                    Format(line, new CellFormatChange { Bold = true, Fill = CellFill.Solid(TotalGround), Borders = new BorderChange { Top = new BorderLine(BorderLineStyle.Thin, Rule) } });
                     break;
                 case Kind.Result:
                     Format(line, new CellFormatChange
                     {
                         Bold = true,
-                        Fill = CellFill.Solid(Result),
-                        Borders = new BorderChange { Top = new BorderLine(BorderLineStyle.Thin), Bottom = new BorderLine(BorderLineStyle.Double) },
+                        Fill = CellFill.Solid(ResultGround),
+                        Borders = new BorderChange { Top = new BorderLine(BorderLineStyle.Thin, Rule), Bottom = new BorderLine(BorderLineStyle.Double, Rule) },
                     });
                     break;
                 case Kind.Ratio:
@@ -146,6 +151,12 @@ public static class OperationsBudget
                     break;
             }
         }
+        // How far each line is over or under its budget, as a bar from zero, and a number below zero in red.
+        workbook.Do(sheet.Name, SheetEdit.SetConditionalFormats([
+            new ConditionalFormat([CellRange.Parse($"{Variance}2:{Variance}{last}")], new DataBarCondition(Over) { NegativeColour = Under, AxisColour = Rule }),
+            new ConditionalFormat([CellRange.Parse($"{Variance}2:{Percent}{last}")], new CellCondition(ConditionOperator.LessThan, "=0"),
+                new ConditionalLook { FontColour = Negative }),
+        ]));
         return workbook.ToDocument(sheet.Name);
     }
 

@@ -132,7 +132,7 @@ export function ExposureShowcase(): ReactElement {
                 <div className="xs-panel">
                     <ExGrid ref={grid} hideColumnMenu columns={columns} source={source} headerGroups={groups} pinnedColumnCount={1}
                         contextCommands={bridge.commands} commandLabel={gridChartCommandLabel}
-                        viewportHeight={260} viewportWidth="stretch" temporal={Temporal} />
+                        viewportHeight={236} viewportWidth="stretch" temporal={Temporal} />
                 </div>
                 <ChartTabs tabs={tabs} bridge={bridge} chartWidth={chartWidth} chartHeight={chartHeight} fileName="exposure-profile" />
             </ShowcaseShell>

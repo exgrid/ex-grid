@@ -24,7 +24,7 @@ export function ShowcaseShell({ app, crumb, tools, children }: {
         <div className="xs-app xs-builtin">
             <style>{shellStyle}</style>
             <header className="xs-bar">
-                <span className="xs-mark">{app.slice(0, 1)}</span>
+                <span className="xs-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8" /></svg></span>
                 <span className="xs-name">{app}</span>
                 <span className="xs-crumb">{crumb}</span>
                 <span className="xs-spacer" />

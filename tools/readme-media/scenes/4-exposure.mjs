@@ -11,7 +11,8 @@ export default {
   name: 'exposure',
   path: 'showcase/exposure',
   chromes: ['mud'],
-  gif: { width: 800, fps: 6, colours: 48, dither: 'none' },
+  // As wide as its chart, and tall enough for the grid and the chart under it.
+  viewport: { width: 1130, height: 780 },
   async ready(page) {
     await rowsPainted(page);
     await chartsDrawn(page);

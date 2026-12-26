@@ -8,7 +8,7 @@ export default {
   path: '',
   chromes: ['builtin'],
   viewport: { width: 1440, height: 900 },
-  gif: { width: 960, fps: 5, colours: 224, dither: 'none' },
+  pointer: [330, 868],   // over Send: the top of this page is the Board's title
   async ready(page) {
     await page.locator('.chat-input textarea').waitFor();
     await pause(page, 600);

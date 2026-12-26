@@ -70,13 +70,17 @@ each page a description, live examples with their code, and the API.
   The page fills the window. Its explanation lives on the product's Docs Site page, which links to
   it. The data is invented from a fixed seed, so every visit, and every recording, shows the same
   rows.
-- **The README's GIFs are recorded from the Showcases, by a script in the repository**
+- **The README's animations are recorded from the Showcases, by a script in the repository**
   (`tools/readme-media/`). The script runs Playwright against a local build of the Docs Site and
-  turns the recording into the GIF. When the UI changes, the GIFs are recorded again, not edited.
-  Each GIF links to its Showcase on the Docs Site.
+  turns the recording into the animation. When the UI changes, the animations are recorded again, not edited.
+  Each links to its Showcase on the Docs Site.
+  *(They were GIFs until 2026-12-26, and are animated WebP since: the user found the old ones dated beside the product.
+  A GIF holds 256 colours, and to keep its size down it was cut to 960 pixels and 96 colours, so text blurred on a dense
+  screen and pale fills came out speckled. The WebP is recorded at two device pixels to the CSS pixel, holds the page's
+  own colours, and the eight weigh 5.5 MB together where the GIFs weighed 11.6 MB. GitHub shows both alike.)*
   *(Since 2026-12-26, asked for by the user, who found the README hard to take in before 0.7.0: it shows each product as
   a picture on its first screens and says how to start right after them, and the script's folder takes those pictures
-  too, from the site's Examples and from a page made for the kinds of chart (`stills.mjs`). ExBoard's GIF is the
+  too, from the site's Examples and from a page made for the kinds of chart (`stills.mjs`). ExBoard's animation is the
   exception to "from the Showcases": it is the replay of a recorded conversation that `samples/ExBoard.Chat` runs,
   since that is where an AI draws a Board, and both the page and the README say that it is a replay. The figures that
   number a product's parts are the Docs Site's alone: their names are for a reader who is already working with the
@@ -383,7 +387,7 @@ above; the theme and the Chrome still are not.)*
 
 - **`samples/` gains `ExGrid.Docs`**, in `ExGrid.slnx`. It references the shipped packages and
   MudBlazor, and nothing references it.
-- **`tools/readme-media/` holds the recording script**, and the README's GIFs come from it.
+- **`tools/readme-media/` holds the recording script**, and the README's animations come from it.
 - **GitHub Pages must be enabled for the repository**, with "GitHub Actions" as its source. That
   is a setting, and a person makes it.
 - **The README links to the site.** The package readmes stay as they are: they go to nuget.org

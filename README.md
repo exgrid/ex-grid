@@ -17,7 +17,7 @@
 [![NuGet](https://img.shields.io/nuget/v/ExGrid?label=NuGet)](https://www.nuget.org/packages/ExGrid)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1b6ac9)](LICENSE)
 
-<a href="https://ex-grid.com/showcase/blotter"><img src="docs/readme/blotter-builtin.gif" alt="A trade blotter in ExGrid: prices tick and the changed cells flash, a desk is chosen, and a rectangle of P&amp;L is selected with the mouse and extended with the keyboard" /></a>
+<a href="https://ex-grid.com/showcase/blotter"><img src="docs/readme/blotter-builtin.webp" alt="A trade blotter in ExGrid: prices tick and the changed cells flash, a desk is chosen, and a rectangle of P&amp;L is selected with the mouse and extended with the keyboard" /></a>
 
 </div>
 
@@ -174,7 +174,7 @@ needed.
 
 ## ExSheet
 
-<a href="https://ex-grid.com/showcase/budget"><img src="docs/readme/budget-builtin.gif" alt="A budget sheet in ExSheet: a month's figure is typed and every total follows, a variance shows its formula, a block is made bold and undone" /></a>
+<a href="https://ex-grid.com/showcase/budget"><img src="docs/readme/budget-builtin.webp" alt="A budget sheet in ExSheet: a month's figure is typed and every total follows, a variance shows its formula, a block is made bold and undone" /></a>
 
 - **452 of Excel's functions,** dynamic arrays, `LAMBDA`, `XLOOKUP` and `GROUPBY` among them, and functions of
   your own. The [Release notes](https://ex-grid.com/release-notes) say which were not compared with Excel itself yet
@@ -188,7 +188,7 @@ needed.
 
 ## ExPivot
 
-<a href="https://ex-grid.com/showcase/sales"><img src="docs/readme/sales-builtin.gif" alt="A sales analysis in ExPivot: a region is collapsed and opened, and a field is added to the rows from the Fields pane and taken off again" /></a>
+<a href="https://ex-grid.com/showcase/sales"><img src="docs/readme/sales-builtin.webp" alt="A sales analysis in ExPivot: a region is collapsed and opened, and a field is added to the rows from the Fields pane and taken off again" /></a>
 
 - **Excel's PivotTable:** the Fields pane with drag and drop, subtotals, three layouts, the whole of
   Show Values As, and a double-click to the rows behind a figure
@@ -217,19 +217,19 @@ needed.
 
 Select cells in the grid, choose Chart, and it opens beside the first (here in MudBlazor):
 
-<a href="https://ex-grid.com/showcase/exposure?chrome=mud"><img src="docs/readme/exposure-mud.gif" alt="An exposure profile under MudBlazor: columns are selected by their headers, Chart is chosen from the grid's context menu, and the new chart opens in a second tab below the grid" /></a>
+<a href="https://ex-grid.com/showcase/exposure?chrome=mud"><img src="docs/readme/exposure-mud.webp" alt="An exposure profile under MudBlazor: columns are selected by their headers, Chart is chosen from the grid's context menu, and the new chart opens in a second tab below the grid" /></a>
 
 A volatility surface, turned with a drag and cut into a smile and a term structure:
 
-<a href="https://ex-grid.com/showcase/fx-volatility"><img src="docs/readme/surface-builtin.gif" alt="An FX volatility surface is turned with the mouse and the arrow keys, a click on a tenor's line draws its smile beside it, and a click on the at-the-money line its term structure" /></a>
+<a href="https://ex-grid.com/showcase/fx-volatility"><img src="docs/readme/surface-builtin.webp" alt="An FX volatility surface is turned with the mouse and the arrow keys, a click on a tenor's line draws its smile beside it, and a click on the at-the-money line its term structure" /></a>
 
 Ten years of an index as months, and as days again when the range is narrowed:
 
-<a href="https://ex-grid.com/showcase/equity-index"><img src="docs/readme/candles-builtin.gif" alt="A merged candle's tooltip names its month and rows, a drag across a few months narrows the range and the candles are days again, and Whole range merges them back into months" /></a>
+<a href="https://ex-grid.com/showcase/equity-index"><img src="docs/readme/candles-builtin.webp" alt="A merged candle's tooltip names its month and rows, a drag across a few months narrows the range and the candles are days again, and Whole range merges them back into months" /></a>
 
 200 names' credit spread against leverage, where a click on a mark goes to its row:
 
-<a href="https://ex-grid.com/showcase/cds-spread"><img src="docs/readme/scatter-builtin.gif" alt="A rectangle across the crowded lower left of a scatter narrows both axes, the whole range comes back, and a click on one name's mark moves the grid to its row" /></a>
+<a href="https://ex-grid.com/showcase/cds-spread"><img src="docs/readme/scatter-builtin.webp" alt="A rectangle across the crowded lower left of a scatter narrows both axes, the whole range comes back, and a click on one name's mark moves the grid to its row" /></a>
 
 </details>
 
@@ -241,7 +241,7 @@ A board is a screen described as JSON: grids, pivots, charts, sheets and large f
 user can change. An AI in your application's chat writes one from a request, as data and never as
 code, and the board runs again tomorrow without it.
 
-<a href="https://ex-grid.com/exboard"><img src="docs/readme/chat-builtin.gif" alt="A chat beside a board: asked four questions, the model answers with a figure and a chart, a pivot by desk, both together, and the trades with losses in red; a click on Credit in the pivot narrows the trades to that desk" /></a>
+<a href="https://ex-grid.com/exboard"><img src="docs/readme/chat-builtin.webp" alt="A chat beside a board: asked four questions, the model answers with a figure and a chart, a pivot by desk, both together, and the trades with losses in red; a click on Credit in the pivot narrows the trades to that desk" /></a>
 
 *A recorded conversation, replayed: no model is asked, and every answer is drawn afresh.*
 
