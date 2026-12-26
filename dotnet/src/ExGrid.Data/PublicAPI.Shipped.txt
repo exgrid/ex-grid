@@ -574,3 +574,232 @@ static ExGrid.Data.HeldCultures.Names.get -> System.Collections.Generic.IReadOnl
 static ExGrid.Data.HeldCultures.Of(System.Globalization.CultureInfo! culture) -> System.Globalization.CultureInfo!
 static ExGrid.Data.HeldCultures.Source.get -> string!
 static ExGrid.Data.HeldCultures.With(System.Globalization.CultureInfo! culture, ExGrid.Data.CultureConventions! conventions) -> System.Globalization.CultureInfo!
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed, System.Collections.Generic.IEnumerable<string!>? key = null, System.Collections.Generic.IEnumerable<ExGrid.Data.EnteredColumn!>? entered = null) -> void
+ExGrid.Data.BoardInput.Computed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedColumn!>!
+ExGrid.Data.BoardInput.Entered.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.EnteredColumn!>!
+ExGrid.Data.BoardInput.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.BoardInput.WithComputed(ExGrid.Data.Snapshot! snapshot) -> ExGrid.Data.ComputedSnapshot!
+ExGrid.Data.BoardInput.WithEntered(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<object?>!>! values) -> ExGrid.Data.Snapshot!
+ExGrid.Data.BoardInput.WriteDeclaration() -> string!
+ExGrid.Data.ComputedBlanks
+ExGrid.Data.ComputedBlanks.Column.get -> string!
+ExGrid.Data.ComputedBlanks.Count.get -> int
+ExGrid.Data.ComputedBlanks.MissingValue.get -> int
+ExGrid.Data.ComputedBlanks.NotFinite.get -> int
+ExGrid.Data.ComputedBlanks.ZeroDivisor.get -> int
+ExGrid.Data.ComputedColumn
+ExGrid.Data.ComputedColumn.DividesBy.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.ComputedColumn.Formula.get -> string!
+ExGrid.Data.ComputedColumn.IsRatio.get -> bool
+ExGrid.Data.ComputedColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.ComputedColumn.Name.get -> string!
+ExGrid.Data.ComputedColumn.NoRatioOfSums.get -> string?
+ExGrid.Data.ComputedColumn.RatioOfSums(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IEnumerable<ExGrid.Data.SnapshotRow>! rows) -> object?
+ExGrid.Data.ComputedSnapshot
+ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedBlanks!>!
+ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
+ExGrid.Data.CsvDoubt.EmptyLines = 15 -> ExGrid.Data.CsvDoubt
+ExGrid.Data.CsvDoubt.SkippedLines = 14 -> ExGrid.Data.CsvDoubt
+ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.Double = 0 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.None = 2 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvQuote.Single = 1 -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvRecordOptions
+ExGrid.Data.CsvRecordOptions.Comment.get -> char?
+ExGrid.Data.CsvRecordOptions.Comment.init -> void
+ExGrid.Data.CsvRecordOptions.CsvRecordOptions() -> void
+ExGrid.Data.CsvRecordOptions.Culture.get -> System.Globalization.CultureInfo?
+ExGrid.Data.CsvRecordOptions.Culture.init -> void
+ExGrid.Data.CsvRecordOptions.Encoding.get -> ExGrid.Data.CsvEncoding!
+ExGrid.Data.CsvRecordOptions.Encoding.init -> void
+ExGrid.Data.CsvRecordOptions.Quote.get -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvRecordOptions.Quote.init -> void
+ExGrid.Data.CsvRecordOptions.Separator.get -> ExGrid.Data.CsvSeparator?
+ExGrid.Data.CsvRecordOptions.Separator.init -> void
+ExGrid.Data.CsvRecordOptions.SkipEmptyLines.get -> bool
+ExGrid.Data.CsvRecordOptions.SkipEmptyLines.init -> void
+ExGrid.Data.CsvRecordOptions.SkipLines.get -> int
+ExGrid.Data.CsvRecordOptions.SkipLines.init -> void
+ExGrid.Data.CsvRecordReader
+ExGrid.Data.CsvRecordReader.Dispose() -> void
+ExGrid.Data.CsvRecordReader.Encoding.get -> ExGrid.Data.CsvEncoding!
+ExGrid.Data.CsvRecordReader.ReadAsync() -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>?>
+ExGrid.Data.CsvRecordReader.Separator.get -> ExGrid.Data.CsvSeparator
+ExGrid.Data.CsvSchema.Comment.get -> char?
+ExGrid.Data.CsvSchema.Comment.init -> void
+ExGrid.Data.CsvSchema.Quote.get -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvSchema.Quote.init -> void
+ExGrid.Data.CsvSchema.SkipEmptyLines.get -> bool
+ExGrid.Data.CsvSchema.SkipEmptyLines.init -> void
+ExGrid.Data.CsvSchema.SkipLines.get -> int
+ExGrid.Data.CsvSchema.SkipLines.init -> void
+ExGrid.Data.CsvSeparator.Pipe = 3 -> ExGrid.Data.CsvSeparator
+ExGrid.Data.CsvSuggestionOptions.Comment.get -> char?
+ExGrid.Data.CsvSuggestionOptions.Comment.init -> void
+ExGrid.Data.CsvSuggestionOptions.Quote.get -> ExGrid.Data.CsvQuote
+ExGrid.Data.CsvSuggestionOptions.Quote.init -> void
+ExGrid.Data.CsvSuggestionOptions.SkipLines.get -> int?
+ExGrid.Data.CsvSuggestionOptions.SkipLines.init -> void
+ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
+ExGrid.Data.DataShapeColumn.Computed.init -> void
+ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?
+ExGrid.Data.DataShapeColumn.Entered.init -> void
+ExGrid.Data.EnteredColumn
+ExGrid.Data.EnteredColumn.Ask.get -> string?
+ExGrid.Data.EnteredColumn.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.EnteredColumn.EnteredColumn(string! name, ExGrid.Data.SnapshotKind kind, System.Collections.Generic.IEnumerable<string!>? choices = null, string? startsAs = null, string? ask = null, System.Collections.Generic.IEnumerable<string!>? reads = null) -> void
+ExGrid.Data.EnteredColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.EnteredColumn.Name.get -> string!
+ExGrid.Data.EnteredColumn.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.EnteredColumn.StartsAs.get -> string?
+ExGrid.Data.ExportColumn<TRow>
+ExGrid.Data.ExportColumn<TRow>.ExportColumn(string! name, System.Func<TRow, object?>! value, string? header = null, System.Func<TRow, string!>? text = null) -> void
+ExGrid.Data.ExportColumn<TRow>.Header.get -> string!
+ExGrid.Data.ExportColumn<TRow>.Name.get -> string!
+ExGrid.Data.ExportColumn<TRow>.Text.get -> System.Func<TRow, string!>?
+ExGrid.Data.ExportColumn<TRow>.Value.get -> System.Func<TRow, object?>!
+ExGrid.Data.ExportCsv
+ExGrid.Data.ExportCsvOptions
+ExGrid.Data.ExportCsvOptions.ByteOrderMark.get -> bool
+ExGrid.Data.ExportCsvOptions.ByteOrderMark.init -> void
+ExGrid.Data.ExportCsvOptions.ExportCsvOptions() -> void
+ExGrid.Data.ExportCsvOptions.Headers.get -> bool
+ExGrid.Data.ExportCsvOptions.Headers.init -> void
+ExGrid.Data.ExportCsvOptions.Progress.get -> System.IProgress<ExGrid.Data.ExportProgress>?
+ExGrid.Data.ExportCsvOptions.Progress.init -> void
+ExGrid.Data.ExportCsvOptions.SanitizeFormulas.get -> bool
+ExGrid.Data.ExportCsvOptions.SanitizeFormulas.init -> void
+ExGrid.Data.ExportCsvOptions.Separator.get -> ExGrid.Data.CsvSeparator
+ExGrid.Data.ExportCsvOptions.Separator.init -> void
+ExGrid.Data.ExportCsvOptions.Values.get -> ExGrid.Data.ExportCsvValues
+ExGrid.Data.ExportCsvOptions.Values.init -> void
+ExGrid.Data.ExportCsvValues
+ExGrid.Data.ExportCsvValues.Text = 1 -> ExGrid.Data.ExportCsvValues
+ExGrid.Data.ExportCsvValues.Value = 0 -> ExGrid.Data.ExportCsvValues
+ExGrid.Data.ExportException
+ExGrid.Data.ExportException.Column.get -> string?
+ExGrid.Data.ExportException.ExportException(ExGrid.Data.ExportRefusal refusal, string! message, long? row = null, string? column = null, System.Exception? innerException = null) -> void
+ExGrid.Data.ExportException.Refusal.get -> ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportException.Row.get -> long?
+ExGrid.Data.ExportHeader
+ExGrid.Data.ExportHeader.<Clone>$() -> ExGrid.Data.ExportHeader!
+ExGrid.Data.ExportHeader.ColumnCount.get -> int
+ExGrid.Data.ExportHeader.ColumnCount.init -> void
+ExGrid.Data.ExportHeader.Deconstruct(out string! Label, out int FirstColumn, out int ColumnCount) -> void
+ExGrid.Data.ExportHeader.Equals(ExGrid.Data.ExportHeader? other) -> bool
+ExGrid.Data.ExportHeader.ExportHeader(string! Label, int FirstColumn, int ColumnCount) -> void
+ExGrid.Data.ExportHeader.FirstColumn.get -> int
+ExGrid.Data.ExportHeader.FirstColumn.init -> void
+ExGrid.Data.ExportHeader.Label.get -> string!
+ExGrid.Data.ExportHeader.Label.init -> void
+ExGrid.Data.ExportProgress
+ExGrid.Data.ExportProgress.Deconstruct(out int Rows, out int TotalRows) -> void
+ExGrid.Data.ExportProgress.Equals(ExGrid.Data.ExportProgress other) -> bool
+ExGrid.Data.ExportProgress.ExportProgress() -> void
+ExGrid.Data.ExportProgress.ExportProgress(int Rows, int TotalRows) -> void
+ExGrid.Data.ExportProgress.Rows.get -> int
+ExGrid.Data.ExportProgress.Rows.init -> void
+ExGrid.Data.ExportProgress.TotalRows.get -> int
+ExGrid.Data.ExportProgress.TotalRows.init -> void
+ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportRefusal.Source = 3 -> ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportRefusal.Text = 0 -> ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportRefusal.TooManyColumns = 2 -> ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportRefusal.TooManyRows = 1 -> ExGrid.Data.ExportRefusal
+ExGrid.Data.ExportTable<TRow>
+ExGrid.Data.ExportTable<TRow>.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ExportColumn<TRow>!>!
+ExGrid.Data.ExportTable<TRow>.Emphasised.get -> System.Func<TRow, bool>?
+ExGrid.Data.ExportTable<TRow>.Emphasised.init -> void
+ExGrid.Data.ExportTable<TRow>.ExportTable(System.Collections.Generic.IReadOnlyList<ExGrid.Data.ExportColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<TRow>! rows) -> void
+ExGrid.Data.ExportTable<TRow>.HeaderTiers.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExGrid.Data.ExportHeader!>!>!
+ExGrid.Data.ExportTable<TRow>.HeaderTiers.init -> void
+ExGrid.Data.ExportTable<TRow>.Rows.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Microseconds = 2 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Milliseconds = 1 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Nanoseconds = 3 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Seconds = 0 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonTableColumn
+ExGrid.Data.JsonTableColumn.<Clone>$() -> ExGrid.Data.JsonTableColumn!
+ExGrid.Data.JsonTableColumn.Caption.get -> string?
+ExGrid.Data.JsonTableColumn.Caption.init -> void
+ExGrid.Data.JsonTableColumn.DateFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.JsonTableColumn.DateFormats.init -> void
+ExGrid.Data.JsonTableColumn.Deconstruct(out string! Name, out ExGrid.Data.SnapshotKind Kind) -> void
+ExGrid.Data.JsonTableColumn.Epoch.get -> ExGrid.Data.JsonEpoch?
+ExGrid.Data.JsonTableColumn.Epoch.init -> void
+ExGrid.Data.JsonTableColumn.Equals(ExGrid.Data.JsonTableColumn? other) -> bool
+ExGrid.Data.JsonTableColumn.JsonTableColumn(string! Name, ExGrid.Data.SnapshotKind Kind) -> void
+ExGrid.Data.JsonTableColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.JsonTableColumn.Kind.init -> void
+ExGrid.Data.JsonTableColumn.Member.get -> string?
+ExGrid.Data.JsonTableColumn.Member.init -> void
+ExGrid.Data.JsonTableColumn.Name.get -> string!
+ExGrid.Data.JsonTableColumn.Name.init -> void
+ExGrid.Data.JsonTableColumn.Optional.get -> bool
+ExGrid.Data.JsonTableColumn.Optional.init -> void
+ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Columns = 2 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Lines = 1 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Rows = 0 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableSchema
+ExGrid.Data.JsonTableSchema.<Clone>$() -> ExGrid.Data.JsonTableSchema!
+ExGrid.Data.JsonTableSchema.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>!
+ExGrid.Data.JsonTableSchema.Columns.init -> void
+ExGrid.Data.JsonTableSchema.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>! Columns) -> void
+ExGrid.Data.JsonTableSchema.Equals(ExGrid.Data.JsonTableSchema? other) -> bool
+ExGrid.Data.JsonTableSchema.JsonTableSchema(System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>! Columns) -> void
+ExGrid.Data.JsonTableSchema.Layout.get -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableSchema.Layout.init -> void
+ExGrid.Data.JsonTableSchema.ReadAsync(string! path, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.JsonTableSchema.ReadAsync(System.IO.Stream! stream, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.JsonTableSchema.RecordKey.get -> string?
+ExGrid.Data.JsonTableSchema.RecordKey.init -> void
+ExGrid.Data.ParquetReadOptions
+ExGrid.Data.ParquetReadOptions.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.ParquetReadOptions.Columns.init -> void
+ExGrid.Data.ParquetReadOptions.ParquetReadOptions() -> void
+ExGrid.Data.ParquetReadOptions.RecordKey.get -> string?
+ExGrid.Data.ParquetReadOptions.RecordKey.init -> void
+ExGrid.Data.RowFormula
+ExGrid.Data.RowFormula.Over(System.Func<string!, decimal?>! valueOf) -> decimal?
+ExGrid.Data.RowFormula.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.RowFormula.Text.get -> string!
+ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.None = 0 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Number = 1 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Other = 2 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.SnapshotParquet
+override ExGrid.Data.ExportHeader.Equals(object? obj) -> bool
+override ExGrid.Data.ExportHeader.GetHashCode() -> int
+override ExGrid.Data.ExportHeader.ToString() -> string!
+override ExGrid.Data.ExportProgress.GetHashCode() -> int
+static ExGrid.Data.CsvRecordReader.OpenAsync(System.IO.Stream! stream, ExGrid.Data.CsvRecordOptions? options = null, ExGrid.Data.SnapshotLoadOptions? load = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.CsvRecordReader!>
+static ExGrid.Data.ExportCsv.WriteAsync<TRow>(ExGrid.Data.ExportTable<TRow>! table, System.IO.Stream! stream, ExGrid.Data.ExportCsvOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static ExGrid.Data.ExportHeader.operator !=(ExGrid.Data.ExportHeader? left, ExGrid.Data.ExportHeader? right) -> bool
+static ExGrid.Data.ExportHeader.operator ==(ExGrid.Data.ExportHeader? left, ExGrid.Data.ExportHeader? right) -> bool
+static ExGrid.Data.ExportProgress.operator !=(ExGrid.Data.ExportProgress left, ExGrid.Data.ExportProgress right) -> bool
+static ExGrid.Data.ExportProgress.operator ==(ExGrid.Data.ExportProgress left, ExGrid.Data.ExportProgress right) -> bool
+ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.get -> long
+ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.init -> void
+override ExGrid.Data.JsonTableColumn.Equals(object? obj) -> bool
+override ExGrid.Data.JsonTableColumn.GetHashCode() -> int
+override ExGrid.Data.JsonTableColumn.ToString() -> string!
+override ExGrid.Data.JsonTableSchema.Equals(object? obj) -> bool
+override ExGrid.Data.JsonTableSchema.GetHashCode() -> int
+override ExGrid.Data.JsonTableSchema.ToString() -> string!
+static ExGrid.Data.CsvEncoding.Utf16BigEndian.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.CsvEncoding.Utf16LittleEndian.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.CsvEncoding.Windows1252.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.JsonTableColumn.IsoDateFormats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ExGrid.Data.JsonTableColumn.operator !=(ExGrid.Data.JsonTableColumn? left, ExGrid.Data.JsonTableColumn? right) -> bool
+static ExGrid.Data.JsonTableColumn.operator ==(ExGrid.Data.JsonTableColumn? left, ExGrid.Data.JsonTableColumn? right) -> bool
+static ExGrid.Data.JsonTableSchema.operator !=(ExGrid.Data.JsonTableSchema? left, ExGrid.Data.JsonTableSchema? right) -> bool
+static ExGrid.Data.JsonTableSchema.operator ==(ExGrid.Data.JsonTableSchema? left, ExGrid.Data.JsonTableSchema? right) -> bool
+static ExGrid.Data.RowFormula.Renamed(string! text, System.Func<string!, string!>! nameOf) -> string!
+static ExGrid.Data.RowFormula.TryRead(string! text, System.Func<string!, ExGrid.Data.RowFormulaColumn>! columnOf, out ExGrid.Data.RowFormula? formula, out string? reason) -> bool
+static ExGrid.Data.SnapshotParquet.ReadAsync(string! path, ExGrid.Data.ParquetReadOptions? read = null, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+static ExGrid.Data.SnapshotParquet.ReadAsync(System.IO.Stream! stream, ExGrid.Data.ParquetReadOptions? read = null, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+static ExGrid.Data.SnapshotParquet.ReadAsync(System.ReadOnlyMemory<byte> file, ExGrid.Data.ParquetReadOptions? read = null, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+~override ExGrid.Data.ExportProgress.Equals(object obj) -> bool
+~override ExGrid.Data.ExportProgress.ToString() -> string

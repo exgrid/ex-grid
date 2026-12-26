@@ -375,3 +375,530 @@ virtual ExBoard.BoardView.PrintMembers(System.Text.StringBuilder! builder) -> bo
 ExBoard.BoardReading.Deconstruct(out string! Title, out System.Collections.Generic.IReadOnlyList<ExGrid.Data.BoardInput!>! Inputs, out System.Collections.Generic.IReadOnlyList<ExBoard.BoardView!>! Views, out System.Collections.Generic.IReadOnlyList<ExBoard.BoardRow!>! Layout, out System.Collections.Generic.IReadOnlyList<ExBoard.BoardLink!>! Links, out System.Collections.Generic.IReadOnlyList<ExBoard.BoardOutputDeclaration!>! Outputs) -> void
 ExBoard.Components.ExBoard.SanitizeFormulas.get -> bool
 ExBoard.Components.ExBoard.SanitizeFormulas.set -> void
+ExBoard.BoardChartChange.BoardChartChange(System.Collections.Generic.IEnumerable<string!>! hiddenSeries, ExChart.ChartRange? range, ExChart.Engine.AxisScale? scale, System.Collections.Generic.IReadOnlyList<string!>! opened, System.Collections.Generic.IEnumerable<ExChart.Engine.Sketch!>! sketches, System.Collections.Generic.IEnumerable<string!>! sketchesRemoved) -> void
+ExBoard.BoardChartChange.Sketches.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.Sketch!>!
+ExBoard.BoardChartChange.SketchesRemoved.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardChartView.IsSurface.get -> bool
+ExBoard.BoardGridView.Trends.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridTrend!>!
+ExBoard.BoundChartView.ChangeSketches(ExChart.Engine.ChartSketches! sketches) -> void
+ExBoard.BoundChartView.Sketches.get -> ExChart.Engine.ChartSketches?
+ExBoard.GridTrend
+ExBoard.GridTrend.Column.get -> string!
+ExBoard.GridTrend.Drawing.get -> ExBoard.GridTrendDrawing
+ExBoard.GridTrend.GridTrend(ExBoard.GridTrend! original) -> void
+ExBoard.GridTrendAlong
+ExBoard.GridTrendAlong.By.get -> string!
+ExBoard.GridTrendAlong.Equals(ExBoard.GridTrendAlong? other) -> bool
+ExBoard.GridTrendAlong.Every.get -> ExBoard.TrendPeriod?
+ExBoard.GridTrendAlong.Kind.get -> ExGrid.Data.SnapshotKind
+ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.Columns = 1 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.Line = 0 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.WinLoss = 2 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendOfColumns
+ExBoard.GridTrendOfColumns.Equals(ExBoard.GridTrendOfColumns? other) -> bool
+ExBoard.GridTrendOfColumns.Of.get -> System.Collections.Generic.IReadOnlyList<string!>!
+abstract ExBoard.GridHighlight.<Clone>$() -> ExBoard.GridHighlight!
+ExBoard.BoardAi
+ExBoard.BoardAi.Ask.get -> System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>!
+ExBoard.BoardAi.Batch.get -> int
+ExBoard.BoardAi.Batch.init -> void
+ExBoard.BoardAi.BoardAi(System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>! ask) -> void
+ExBoard.BoardAi.Parallel.get -> int
+ExBoard.BoardAi.Parallel.init -> void
+ExBoard.BoardAi.UpTo.get -> int
+ExBoard.BoardAi.UpTo.init -> void
+ExBoard.BoardAnswer
+ExBoard.BoardAnswer.BoardAnswer(System.Collections.Generic.IReadOnlyList<object?>! key, object? value, string! of) -> void
+ExBoard.BoardAnswer.Key.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExBoard.BoardAnswer.Of.get -> string!
+ExBoard.BoardAnswer.Value.get -> object?
+ExBoard.BoardAnswerOptions
+ExBoard.BoardAnswerOptions.Asks.get -> bool
+ExBoard.BoardAnswerOptions.Asks.init -> void
+ExBoard.BoardAnswerOptions.BoardAnswerOptions() -> void
+ExBoard.BoardAnswerOptions.Culture.get -> System.Globalization.CultureInfo?
+ExBoard.BoardAnswerOptions.Culture.init -> void
+ExBoard.BoardAnswerOptions.Diff.get -> ExBoard.BoardDiff?
+ExBoard.BoardAnswerOptions.Diff.init -> void
+ExBoard.BoardAnswerOptions.Drawn.get -> ExBoard.BoardReading?
+ExBoard.BoardAnswerOptions.Drawn.init -> void
+ExBoard.BoardAnswerOptions.Figures.get -> bool
+ExBoard.BoardAnswerOptions.Figures.init -> void
+ExBoard.BoardAnswerOptions.Width.get -> double?
+ExBoard.BoardAnswerOptions.Width.init -> void
+ExBoard.BoardAsk
+ExBoard.BoardAsk.<Clone>$() -> ExBoard.BoardAsk!
+ExBoard.BoardAsk.BoardAsk(string! Input, string! Column, int RowCount, string! Prompt, string! Schema) -> void
+ExBoard.BoardAsk.Column.get -> string!
+ExBoard.BoardAsk.Column.init -> void
+ExBoard.BoardAsk.Deconstruct(out string! Input, out string! Column, out int RowCount, out string! Prompt, out string! Schema) -> void
+ExBoard.BoardAsk.Equals(ExBoard.BoardAsk? other) -> bool
+ExBoard.BoardAsk.Input.get -> string!
+ExBoard.BoardAsk.Input.init -> void
+ExBoard.BoardAsk.Prompt.get -> string!
+ExBoard.BoardAsk.Prompt.init -> void
+ExBoard.BoardAsk.RowCount.get -> int
+ExBoard.BoardAsk.RowCount.init -> void
+ExBoard.BoardAsk.Schema.get -> string!
+ExBoard.BoardAsk.Schema.init -> void
+ExBoard.BoardCellRevision
+ExBoard.BoardCellRevision.<Clone>$() -> ExBoard.BoardCellRevision!
+ExBoard.BoardCellRevision.After.get -> string!
+ExBoard.BoardCellRevision.After.init -> void
+ExBoard.BoardCellRevision.At.get -> string!
+ExBoard.BoardCellRevision.At.init -> void
+ExBoard.BoardCellRevision.Before.get -> string!
+ExBoard.BoardCellRevision.Before.init -> void
+ExBoard.BoardCellRevision.BoardCellRevision(string! View, string! Sheet, string! At, string! Before, string! After, bool Restyled) -> void
+ExBoard.BoardCellRevision.Deconstruct(out string! View, out string! Sheet, out string! At, out string! Before, out string! After, out bool Restyled) -> void
+ExBoard.BoardCellRevision.Equals(ExBoard.BoardCellRevision? other) -> bool
+ExBoard.BoardCellRevision.Restyled.get -> bool
+ExBoard.BoardCellRevision.Restyled.init -> void
+ExBoard.BoardCellRevision.Sheet.get -> string!
+ExBoard.BoardCellRevision.Sheet.init -> void
+ExBoard.BoardCellRevision.View.get -> string!
+ExBoard.BoardCellRevision.View.init -> void
+ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>? inputs = null) -> void
+ExBoard.BoardDiff.Has(string! id) -> bool
+ExBoard.BoardDiff.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>!
+ExBoard.BoardDiff.Sheets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>!
+ExBoard.BoardCellsQuery.Culture.get -> System.Globalization.CultureInfo!
+ExBoard.BoardCellsQuery.Culture.init -> void
+ExBoard.BoardCellsQuery.Today.get -> System.DateOnly?
+ExBoard.BoardCellsQuery.Today.init -> void
+ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
+ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
+ExBoard.BoardEnteredChange
+ExBoard.BoardEnteredChange.Answered.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>!
+ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>? answered = null) -> void
+ExBoard.BoardEnteredChange.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardEnteredChange.Kinds.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>!
+ExBoard.BoardEnteredChange.Rows.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardEnteredRow!>!
+ExBoard.BoardEnteredRow
+ExBoard.BoardEnteredRow.BoardEnteredRow(System.Collections.Generic.IReadOnlyList<object?>! key, System.Collections.Generic.IReadOnlyDictionary<string!, object!>! values) -> void
+ExBoard.BoardEnteredRow.Key.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExBoard.BoardEnteredRow.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+ExBoard.BoardFigureView
+ExBoard.BoardFigureView.Equals(ExBoard.BoardFigureView? other) -> bool
+ExBoard.BoardFigureView.Figure.get -> ExBoard.FigureSpecReading!
+ExBoard.BoardGridChange.BoardGridChange(ExGrid.GridViewState! viewState, System.Collections.Generic.IEnumerable<string!>! hidden, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>? kinds, ExBoard.BoardGridGroups? groups) -> void
+ExBoard.BoardGridChange.Groups.get -> ExBoard.BoardGridGroups?
+ExBoard.BoardGridGroups
+ExBoard.BoardGridGroups.BoardGridGroups(System.Collections.Generic.IReadOnlyList<string!>! by, int openLevels, System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<object?>!>! toggled) -> void
+ExBoard.BoardGridGroups.By.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardGridGroups.OpenLevels.get -> int
+ExBoard.BoardGridGroups.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
+ExBoard.BoardGridView.Highlight.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridHighlight!>!
+ExBoard.BoardOutput.Entered.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardOutput.FromAi.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
+ExBoard.BoardOutputDeclaration.Entered.get -> bool
+ExBoard.BoardOutputDeclaration.Entered.init -> void
+ExBoard.BoardPivotChartSpec
+ExBoard.BoardPivotChartSpec.<Clone>$() -> ExBoard.BoardPivotChartSpec!
+ExBoard.BoardPivotChartSpec.BoardPivotChartSpec(string! Pivot, bool Lines, bool Stack, bool Down, bool ByValue) -> void
+ExBoard.BoardPivotChartSpec.ByValue.get -> bool
+ExBoard.BoardPivotChartSpec.ByValue.init -> void
+ExBoard.BoardPivotChartSpec.Deconstruct(out string! Pivot, out bool Lines, out bool Stack, out bool Down, out bool ByValue) -> void
+ExBoard.BoardPivotChartSpec.Down.get -> bool
+ExBoard.BoardPivotChartSpec.Down.init -> void
+ExBoard.BoardPivotChartSpec.Equals(ExBoard.BoardPivotChartSpec? other) -> bool
+ExBoard.BoardPivotChartSpec.Lines.get -> bool
+ExBoard.BoardPivotChartSpec.Lines.init -> void
+ExBoard.BoardPivotChartSpec.Pivot.get -> string!
+ExBoard.BoardPivotChartSpec.Pivot.init -> void
+ExBoard.BoardPivotChartSpec.Stack.get -> bool
+ExBoard.BoardPivotChartSpec.Stack.init -> void
+ExBoard.BoardPivotChartView
+ExBoard.BoardPivotChartView.Chart.get -> ExBoard.BoardPivotChartSpec!
+ExBoard.BoardPivotChartView.Equals(ExBoard.BoardPivotChartView? other) -> bool
+ExBoard.BoardRange
+ExBoard.BoardRange.Before.get -> object?
+ExBoard.BoardRange.BoardRange(string! column, object? from = null, object? to = null, object? before = null) -> void
+ExBoard.BoardRange.Column.get -> string!
+ExBoard.BoardRange.From.get -> object?
+ExBoard.BoardRange.Keeps(object? value) -> bool
+ExBoard.BoardRange.To.get -> object?
+ExBoard.BoardSheetChange
+ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook, bool moved = false) -> void
+ExBoard.BoardSheetChange.Moved.get -> bool
+ExBoard.BoardSheetChange.Workbook.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.BoardSheetChange.Written.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.BoardSheetView
+ExBoard.BoardSheetView.Equals(ExBoard.BoardSheetView? other) -> bool
+ExBoard.BoardSheetView.Sheet.get -> ExBoard.SheetViewSpecReading!
+ExBoard.BoardSheetView.Spec.get -> string!
+ExBoard.BoardSource.PivotWithin.get -> System.Func<System.Collections.Generic.IReadOnlyList<ExBoard.LinkCondition!>!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardRange!>!, ExPivot.Engine.PivotSource!>?
+ExBoard.BoardSource.PivotWithin.init -> void
+ExBoard.BoardSpecAnswer.Revisions.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardCellRevision!>!
+ExBoard.BoardSpecAnswer.Revisions.init -> void
+ExBoard.BoundBoard.EnteredRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
+ExBoard.BoundBoard.FilledRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
+ExBoard.BoundBoard.IsFromAi(string! name, int row, string! column) -> bool
+ExBoard.BoundFigureView
+ExBoard.BoundFigureView.Answered -> System.Action?
+ExBoard.BoundFigureView.Failure.get -> string?
+ExBoard.BoundFigureView.Figure.get -> ExBoard.FigureSpecReading!
+ExBoard.BoundFigureView.Served.get -> bool
+ExBoard.BoundFigureView.Shown.get -> ExBoard.FigureShown?
+ExBoard.BoundGridView.Withheld.get -> string?
+ExBoard.BoundPivotChartView
+ExBoard.BoundPivotChartView.Change.get -> ExBoard.BoardChartChange?
+ExBoard.BoundPivotChartView.ChangeRange(ExChart.ChartRange? range) -> void
+ExBoard.BoundPivotChartView.ChangeScale(ExChart.Engine.AxisScale scale) -> void
+ExBoard.BoundPivotChartView.ChangeVisibility(ExChart.SeriesVisibility! change) -> void
+ExBoard.BoundPivotChartView.HiddenSeries.get -> System.Collections.Generic.IReadOnlySet<string!>!
+ExBoard.BoundPivotChartView.Range.get -> ExChart.ChartRange?
+ExBoard.BoundPivotChartView.Scale.get -> ExChart.Engine.AxisScale?
+ExBoard.BoundSheetView
+ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
+ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved = false) -> void
+ExBoard.BoundSheetView.LinkedTableFormat(string! table, string! column) -> ExSheet.Engine.NumberFormat?
+ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
+ExBoard.BoundSheetView.ToWorkbook(System.DateTime? now = null) -> ExSheet.Engine.Workbook!
+ExBoard.BoundSheetView.Written.get -> ExSheet.Engine.WorkbookDocument!
+ExBoard.Components.ExBoard.Ai.get -> ExBoard.BoardAi?
+ExBoard.Components.ExBoard.Ai.set -> void
+ExBoard.Components.ExBoard.ReviewChanges.get -> bool
+ExBoard.Components.ExBoard.ReviewChanges.set -> void
+ExBoard.BoardLink.By.get -> ExBoard.BoardLinkBy
+ExBoard.BoardLink.By.init -> void
+ExBoard.BoardLinkBy
+ExBoard.BoardLinkBy.Filters = 1 -> ExBoard.BoardLinkBy
+ExBoard.BoardLinkBy.Selection = 0 -> ExBoard.BoardLinkBy
+ExBoard.BoundBoard.ApplyFilters(string! from) -> bool
+ExBoard.BoundBoard.ApplyFiltersAsync(string! from, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+ExBoard.BoundPivotView.FilterFailure.get -> string?
+ExBoard.BoardChartChange.BoardChartChange(System.Collections.Generic.IEnumerable<string!>! hiddenSeries, ExChart.ChartRange? range, ExChart.Engine.AxisScale? scale, System.Collections.Generic.IReadOnlyList<string!>! opened) -> void
+ExBoard.BoardChartChange.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardChartSeries
+ExBoard.BoardChartSeries.<Clone>$() -> ExBoard.BoardChartSeries!
+ExBoard.BoardChartSeries.BoardChartSeries(string! Data, string? X) -> void
+ExBoard.BoardChartSeries.Data.get -> string!
+ExBoard.BoardChartSeries.Data.init -> void
+ExBoard.BoardChartSeries.Deconstruct(out string! Data, out string? X) -> void
+ExBoard.BoardChartSeries.Equals(ExBoard.BoardChartSeries? other) -> bool
+ExBoard.BoardChartSeries.X.get -> string?
+ExBoard.BoardChartSeries.X.init -> void
+ExBoard.BoardChartView.Axis.get -> ExChart.Engine.AxisValues?
+ExBoard.BoardChartView.Series.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardChartSeries!>!
+ExBoard.BoardChartView.Shows.get -> ExChart.Engine.ChartPeriod?
+ExBoard.BoardReading.Sync.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
+ExBoard.BoardReading.Sync.init -> void
+ExBoard.BoundBoard.ConditionOfPoints(ExBoard.BoardLink! link, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> ExBoard.LinkCondition?
+ExBoard.BoundBoard.OpenChart(string! id, System.Collections.Generic.IReadOnlyList<string!>! opened) -> bool
+ExBoard.BoundBoard.SelectPoints(string! from, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> bool
+ExBoard.BoundChartView.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoundChartView.Selected.get -> System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>!
+ExBoard.DataDescriptionAnswer
+ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
+ExBoard.DataDescriptionAnswer.Accepted.get -> bool
+ExBoard.DataDescriptionAnswer.Accepted.init -> void
+ExBoard.DataDescriptionAnswer.DataDescriptionAnswer(bool Accepted, string! Text) -> void
+ExBoard.DataDescriptionAnswer.Deconstruct(out bool Accepted, out string! Text) -> void
+ExBoard.DataDescriptionAnswer.Equals(ExBoard.DataDescriptionAnswer? other) -> bool
+ExBoard.DataDescriptionAnswer.Text.get -> string!
+ExBoard.DataDescriptionAnswer.Text.init -> void
+ExBoard.DescribeDataTool
+ExBoard.DescribeDataTool.<Clone>$() -> ExBoard.DescribeDataTool!
+ExBoard.DescribeDataTool.Deconstruct(out string! Name, out string! Description, out string! InputSchema) -> void
+ExBoard.DescribeDataTool.DescribeDataTool(string! Name, string! Description, string! InputSchema) -> void
+ExBoard.DescribeDataTool.Description.get -> string!
+ExBoard.DescribeDataTool.Description.init -> void
+ExBoard.DescribeDataTool.Equals(ExBoard.DescribeDataTool? other) -> bool
+ExBoard.DescribeDataTool.InputSchema.get -> string!
+ExBoard.DescribeDataTool.InputSchema.init -> void
+ExBoard.DescribeDataTool.Name.get -> string!
+ExBoard.DescribeDataTool.Name.init -> void
+ExBoard.DifferenceTone
+ExBoard.DifferenceTone.Negative = 1 -> ExBoard.DifferenceTone
+ExBoard.DifferenceTone.Reversed = 2 -> ExBoard.DifferenceTone
+ExBoard.DifferenceTone.Sign = 0 -> ExBoard.DifferenceTone
+ExBoard.FigureBound
+ExBoard.FigureBound.<Clone>$() -> ExBoard.FigureBound!
+ExBoard.FigureBound.Day.get -> bool
+ExBoard.FigureBound.Day.init -> void
+ExBoard.FigureBound.Deconstruct(out object! Value, out bool Day) -> void
+ExBoard.FigureBound.Equals(ExBoard.FigureBound? other) -> bool
+ExBoard.FigureBound.FigureBound(object! Value, bool Day) -> void
+ExBoard.FigureBound.Value.get -> object!
+ExBoard.FigureBound.Value.init -> void
+ExBoard.FigureCompared
+ExBoard.FigureCompared.Deconstruct(out string! Label, out string! Text, out long RowCount, out string? Difference, out ExGrid.Cells.CellTone Tone) -> void
+ExBoard.FigureCompared.<Clone>$() -> ExBoard.FigureCompared!
+ExBoard.FigureCompared.Difference.get -> string?
+ExBoard.FigureCompared.Difference.init -> void
+ExBoard.FigureCompared.FigureCompared(string! Label, string! Text, long RowCount, string? Difference, ExGrid.Cells.CellTone Tone) -> void
+ExBoard.FigureCompared.Equals(ExBoard.FigureCompared? other) -> bool
+ExBoard.FigureCompared.Label.get -> string!
+ExBoard.FigureCompared.Label.init -> void
+ExBoard.FigureCompared.RowCount.get -> long
+ExBoard.FigureCompared.RowCount.init -> void
+ExBoard.FigureCompared.Text.get -> string!
+ExBoard.FigureCompared.Text.init -> void
+ExBoard.FigureCompared.Tone.get -> ExGrid.Cells.CellTone
+ExBoard.FigureCompared.Tone.init -> void
+ExBoard.FigureComparison
+ExBoard.FigureComparison.Label.get -> string!
+ExBoard.FigureComparison.Tone.get -> ExBoard.DifferenceTone?
+ExBoard.FigureCondition
+ExBoard.FigureCondition.Column.get -> string!
+ExBoard.FigureCondition.Kind.get -> ExGrid.Data.SnapshotKind
+ExBoard.FigureList
+ExBoard.FigureList.Values.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExBoard.FigureMeasure
+ExBoard.FigureMeasure.Aggregation.get -> ExGrid.Data.Aggregation
+ExBoard.FigureMeasure.Column.get -> string!
+ExBoard.FigureMeasure.Data.get -> string!
+ExBoard.FigureMeasure.Where.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureCondition!>!
+ExBoard.FigurePart
+ExBoard.FigurePart.Per.get -> ExBoard.FigureMeasure?
+ExBoard.FigureRange
+ExBoard.FigureRange.From.get -> ExBoard.FigureBound?
+ExBoard.FigureRange.To.get -> ExBoard.FigureBound?
+ExBoard.FigureShown
+ExBoard.FigureShown.<Clone>$() -> ExBoard.FigureShown!
+ExBoard.FigureShown.Compared.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>!
+ExBoard.FigureShown.Compared.init -> void
+ExBoard.FigureShown.Deconstruct(out string! Text, out bool IsNumber, out ExGrid.Cells.CellTone Tone, out long RowCount, out System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, out ExBoard.FigureTrendShown? Trend) -> void
+ExBoard.FigureShown.FigureShown(string! Text, bool IsNumber, ExGrid.Cells.CellTone Tone, long RowCount, System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, ExBoard.FigureTrendShown? Trend) -> void
+ExBoard.FigureShown.Equals(ExBoard.FigureShown? other) -> bool
+ExBoard.FigureShown.IsNumber.get -> bool
+ExBoard.FigureShown.IsNumber.init -> void
+ExBoard.FigureShown.RowCount.get -> long
+ExBoard.FigureShown.RowCount.init -> void
+ExBoard.FigureShown.Text.get -> string!
+ExBoard.FigureShown.Text.init -> void
+ExBoard.FigureShown.Tone.get -> ExGrid.Cells.CellTone
+ExBoard.FigureShown.Tone.init -> void
+ExBoard.FigureShown.Trend.get -> ExBoard.FigureTrendShown?
+ExBoard.FigureShown.Trend.init -> void
+ExBoard.FigureSpecReading
+ExBoard.FigureSpecReading.Compare.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureComparison!>!
+ExBoard.FigureSpecReading.Format.get -> string!
+ExBoard.FigureSpecReading.Tone.get -> ExGrid.ShapedTone?
+ExBoard.FigureSpecReading.Trend.get -> ExBoard.FigureTrend?
+ExBoard.FigureTrend
+ExBoard.FigureTrend.By.get -> string!
+ExBoard.FigureTrend.Every.get -> ExBoard.TrendPeriod?
+ExBoard.FigureTrend.Kind.get -> ExGrid.Data.SnapshotKind
+ExBoard.FigureTrendPoint
+ExBoard.FigureTrendPoint.<Clone>$() -> ExBoard.FigureTrendPoint!
+ExBoard.FigureTrendPoint.At.get -> string!
+ExBoard.FigureTrendPoint.At.init -> void
+ExBoard.FigureTrendPoint.Deconstruct(out string! At, out double Position, out double? Value, out string! Text) -> void
+ExBoard.FigureTrendPoint.Equals(ExBoard.FigureTrendPoint? other) -> bool
+ExBoard.FigureTrendPoint.FigureTrendPoint(string! At, double Position, double? Value, string! Text) -> void
+ExBoard.FigureTrendPoint.Position.get -> double
+ExBoard.FigureTrendPoint.Position.init -> void
+ExBoard.FigureTrendPoint.Text.get -> string!
+ExBoard.FigureTrendPoint.Text.init -> void
+ExBoard.FigureTrendPoint.Value.get -> double?
+ExBoard.FigureTrendPoint.Value.init -> void
+ExBoard.FigureTrendShown
+ExBoard.FigureTrendShown.<Clone>$() -> ExBoard.FigureTrendShown!
+ExBoard.FigureTrendShown.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExBoard.FigureTrendPoint!>! Points, out string! Scale) -> void
+ExBoard.FigureTrendShown.Equals(ExBoard.FigureTrendShown? other) -> bool
+ExBoard.FigureTrendShown.FigureTrendShown(System.Collections.Generic.IReadOnlyList<ExBoard.FigureTrendPoint!>! Points, string! Scale) -> void
+ExBoard.FigureTrendShown.Points.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureTrendPoint!>!
+ExBoard.FigureTrendShown.Points.init -> void
+ExBoard.FigureTrendShown.Scale.get -> string!
+ExBoard.FigureTrendShown.Scale.init -> void
+ExBoard.GridHighlight
+ExBoard.GridHighlight.GridHighlight(ExBoard.GridHighlight! original) -> void
+ExBoard.GridLook
+ExBoard.GridLook.Bad = 0 -> ExBoard.GridLook
+ExBoard.GridLook.Good = 2 -> ExBoard.GridLook
+ExBoard.GridLook.Warning = 1 -> ExBoard.GridLook
+ExBoard.GridLookHighlight
+ExBoard.GridLookHighlight.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExBoard.GridLookHighlight.Equals(ExBoard.GridLookHighlight? other) -> bool
+ExBoard.GridLookHighlight.Look.get -> ExBoard.GridLook
+ExBoard.GridLookHighlight.When.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureCondition!>!
+ExBoard.GridPaint
+ExBoard.GridPaint.Bar = 0 -> ExBoard.GridPaint
+ExBoard.GridPaint.HighGood = 1 -> ExBoard.GridPaint
+ExBoard.GridPaint.LowGood = 2 -> ExBoard.GridPaint
+ExBoard.GridPaint.Strength = 3 -> ExBoard.GridPaint
+ExBoard.GridPaintHighlight
+ExBoard.GridPaintHighlight.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.GridPaintHighlight.Equals(ExBoard.GridPaintHighlight? other) -> bool
+ExBoard.GridPaintHighlight.Paint.get -> ExBoard.GridPaint
+ExBoard.SheetReadingAnswer
+ExBoard.SheetReadingAnswer.<Clone>$() -> ExBoard.SheetReadingAnswer!
+ExBoard.SheetReadingAnswer.Accepted.get -> bool
+ExBoard.SheetReadingAnswer.Accepted.init -> void
+ExBoard.SheetReadingAnswer.Deconstruct(out bool Accepted, out string! Text) -> void
+ExBoard.SheetReadingAnswer.Equals(ExBoard.SheetReadingAnswer? other) -> bool
+ExBoard.SheetReadingAnswer.SheetReadingAnswer(bool Accepted, string! Text) -> void
+ExBoard.SheetReadingAnswer.Text.get -> string!
+ExBoard.SheetReadingAnswer.Text.init -> void
+ExBoard.SheetSpec
+ExBoard.SheetSpec.Cells.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecCell!>!
+ExBoard.SheetSpec.Formats.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecFormat!>!
+ExBoard.SheetSpec.FrozenColumns.get -> int
+ExBoard.SheetSpec.FrozenRows.get -> int
+ExBoard.SheetSpec.Highlight.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecHighlight!>!
+ExBoard.SheetSpec.Name.get -> string!
+ExBoard.SheetSpec.Widths.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecWidth!>!
+ExBoard.SheetSpecCell
+ExBoard.SheetSpecCell.Address.get -> ExSheet.Engine.CellAddress
+ExBoard.SheetSpecCell.DateFormat.get -> ExSheet.Engine.NumberFormat?
+ExBoard.SheetSpecCell.Entry.get -> ExSheet.Engine.Entry!
+ExBoard.SheetSpecFormat
+ExBoard.SheetSpecFormat.Change.get -> ExSheet.Engine.CellFormatChange!
+ExBoard.SheetSpecFormat.Range.get -> ExSheet.Engine.CellRange
+ExBoard.SheetSpecHighlight
+ExBoard.SheetSpecHighlight.Look.get -> ExBoard.GridLook?
+ExBoard.SheetSpecHighlight.Paint.get -> ExBoard.GridPaint?
+ExBoard.SheetSpecHighlight.Rule.get -> ExSheet.Engine.ConditionalFormat!
+ExBoard.SheetSpecHighlight.When.get -> string?
+ExBoard.SheetSpecWidth
+ExBoard.SheetSpecWidth.Columns.get -> ExSheet.Engine.CellRange
+ExBoard.SheetSpecWidth.Width.get -> double
+ExBoard.SheetViewSpecReading
+ExBoard.SheetViewSpecReading.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.SheetViewSpecReading.Sheets.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpec!>!
+ExBoard.TrendPeriod
+ExBoard.TrendPeriod.Day = 0 -> ExBoard.TrendPeriod
+ExBoard.TrendPeriod.Month = 1 -> ExBoard.TrendPeriod
+ExBoard.TrendPeriod.Quarter = 2 -> ExBoard.TrendPeriod
+ExBoard.TrendPeriod.Year = 3 -> ExBoard.TrendPeriod
+abstract ExBoard.GridTrend.<Clone>$() -> ExBoard.GridTrend!
+override ExBoard.BoardAsk.Equals(object? obj) -> bool
+override ExBoard.BoardAsk.GetHashCode() -> int
+override ExBoard.BoardAsk.ToString() -> string!
+override ExBoard.BoardCellRevision.Equals(object? obj) -> bool
+override ExBoard.BoardCellRevision.GetHashCode() -> int
+override ExBoard.BoardCellRevision.ToString() -> string!
+override ExBoard.BoardFigureView.<Clone>$() -> ExBoard.BoardFigureView!
+override ExBoard.BoardFigureView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override ExBoard.BoardFigureView.Equals(object? obj) -> bool
+override ExBoard.BoardFigureView.GetHashCode() -> int
+override ExBoard.BoardFigureView.ToString() -> string!
+override ExBoard.BoardPivotChartSpec.Equals(object? obj) -> bool
+override ExBoard.BoardPivotChartSpec.GetHashCode() -> int
+override ExBoard.BoardPivotChartSpec.ToString() -> string!
+override ExBoard.BoardPivotChartView.<Clone>$() -> ExBoard.BoardPivotChartView!
+override ExBoard.BoardPivotChartView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override ExBoard.BoardPivotChartView.Equals(object? obj) -> bool
+override ExBoard.BoardPivotChartView.GetHashCode() -> int
+override ExBoard.BoardPivotChartView.ToString() -> string!
+override ExBoard.BoardSheetView.<Clone>$() -> ExBoard.BoardSheetView!
+override ExBoard.BoardSheetView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override ExBoard.BoardSheetView.Equals(object? obj) -> bool
+override ExBoard.BoardSheetView.GetHashCode() -> int
+override ExBoard.BoardSheetView.ToString() -> string!
+override ExBoard.BoardChartSeries.Equals(object? obj) -> bool
+override ExBoard.BoardChartSeries.GetHashCode() -> int
+override ExBoard.BoardChartSeries.ToString() -> string!
+override ExBoard.DataDescriptionAnswer.Equals(object? obj) -> bool
+override ExBoard.DataDescriptionAnswer.GetHashCode() -> int
+override ExBoard.DataDescriptionAnswer.ToString() -> string!
+override ExBoard.DescribeDataTool.Equals(object? obj) -> bool
+override ExBoard.DescribeDataTool.GetHashCode() -> int
+override ExBoard.DescribeDataTool.ToString() -> string!
+override ExBoard.FigureBound.Equals(object? obj) -> bool
+override ExBoard.FigureBound.GetHashCode() -> int
+override ExBoard.FigureBound.ToString() -> string!
+override ExBoard.FigureCompared.Equals(object? obj) -> bool
+override ExBoard.FigureCompared.GetHashCode() -> int
+override ExBoard.FigureCompared.ToString() -> string!
+override ExBoard.FigureShown.Equals(object? obj) -> bool
+override ExBoard.FigureShown.GetHashCode() -> int
+override ExBoard.FigureShown.ToString() -> string!
+override ExBoard.FigureTrendPoint.Equals(object? obj) -> bool
+override ExBoard.FigureTrendPoint.GetHashCode() -> int
+override ExBoard.FigureTrendPoint.ToString() -> string!
+override ExBoard.FigureTrendShown.Equals(object? obj) -> bool
+override ExBoard.FigureTrendShown.GetHashCode() -> int
+override ExBoard.FigureTrendShown.ToString() -> string!
+override ExBoard.GridHighlight.Equals(object? obj) -> bool
+override ExBoard.GridHighlight.GetHashCode() -> int
+override ExBoard.GridHighlight.ToString() -> string!
+override ExBoard.GridLookHighlight.<Clone>$() -> ExBoard.GridLookHighlight!
+override ExBoard.GridLookHighlight.Equals(object? obj) -> bool
+override ExBoard.GridLookHighlight.GetHashCode() -> int
+override ExBoard.GridLookHighlight.ToString() -> string!
+override ExBoard.GridPaintHighlight.<Clone>$() -> ExBoard.GridPaintHighlight!
+override ExBoard.GridPaintHighlight.Equals(object? obj) -> bool
+override ExBoard.GridPaintHighlight.GetHashCode() -> int
+override ExBoard.GridPaintHighlight.ToString() -> string!
+override ExBoard.GridTrend.Equals(object? obj) -> bool
+override ExBoard.GridTrend.GetHashCode() -> int
+override ExBoard.GridTrend.ToString() -> string!
+override ExBoard.GridTrendAlong.<Clone>$() -> ExBoard.GridTrendAlong!
+override ExBoard.GridTrendAlong.Equals(object? obj) -> bool
+override ExBoard.GridTrendAlong.GetHashCode() -> int
+override ExBoard.GridTrendAlong.ToString() -> string!
+override ExBoard.GridTrendOfColumns.<Clone>$() -> ExBoard.GridTrendOfColumns!
+override ExBoard.GridTrendOfColumns.Equals(object? obj) -> bool
+override ExBoard.GridTrendOfColumns.GetHashCode() -> int
+override ExBoard.GridTrendOfColumns.ToString() -> string!
+override ExBoard.SheetReadingAnswer.Equals(object? obj) -> bool
+override ExBoard.SheetReadingAnswer.GetHashCode() -> int
+override ExBoard.SheetReadingAnswer.ToString() -> string!
+override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
+override sealed ExBoard.BoardPivotChartView.Equals(ExBoard.BoardView? other) -> bool
+override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
+override sealed ExBoard.GridLookHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+override sealed ExBoard.GridPaintHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+override sealed ExBoard.GridTrendAlong.Equals(ExBoard.GridTrend? other) -> bool
+override sealed ExBoard.GridTrendOfColumns.Equals(ExBoard.GridTrend? other) -> bool
+static ExBoard.BoardAsk.operator !=(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
+static ExBoard.BoardAsk.operator ==(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
+static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
+static ExBoard.BoardCellRevision.operator ==(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
+static ExBoard.BoardFigureView.operator !=(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
+static ExBoard.BoardFigureView.operator ==(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
+static ExBoard.BoardPivotChartSpec.operator !=(ExBoard.BoardPivotChartSpec? left, ExBoard.BoardPivotChartSpec? right) -> bool
+static ExBoard.BoardPivotChartSpec.operator ==(ExBoard.BoardPivotChartSpec? left, ExBoard.BoardPivotChartSpec? right) -> bool
+static ExBoard.BoardPivotChartView.operator !=(ExBoard.BoardPivotChartView? left, ExBoard.BoardPivotChartView? right) -> bool
+static ExBoard.BoardPivotChartView.operator ==(ExBoard.BoardPivotChartView? left, ExBoard.BoardPivotChartView? right) -> bool
+static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
+static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
+static ExBoard.BoardChartSeries.operator !=(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
+static ExBoard.BoardChartSeries.operator ==(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
+static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, ExBoard.BoardAnswerOptions! options) -> ExBoard.BoardSpecAnswer!
+static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
+static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
+static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!
+static ExBoard.BoardSpec.ReadSheet(string! json, ExBoard.BoundBoard! bound) -> ExBoard.SheetReadingAnswer!
+static ExBoard.BoardSpec.ReadSheetTool.get -> ExBoard.DescribeDataTool!
+static ExBoard.BoardSpec.SayFigures(ExBoard.BoundBoard! board) -> string!
+static ExBoard.BoundBoard.Bind(ExBoard.BoardReading! board, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.Snapshot!>! data, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoundBoard!
+static ExBoard.DataDescriptionAnswer.operator !=(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
+static ExBoard.DataDescriptionAnswer.operator ==(ExBoard.DataDescriptionAnswer? left, ExBoard.DataDescriptionAnswer? right) -> bool
+static ExBoard.DescribeDataTool.operator !=(ExBoard.DescribeDataTool? left, ExBoard.DescribeDataTool? right) -> bool
+static ExBoard.DescribeDataTool.operator ==(ExBoard.DescribeDataTool? left, ExBoard.DescribeDataTool? right) -> bool
+static ExBoard.FigureBound.operator !=(ExBoard.FigureBound? left, ExBoard.FigureBound? right) -> bool
+static ExBoard.FigureBound.operator ==(ExBoard.FigureBound? left, ExBoard.FigureBound? right) -> bool
+static ExBoard.FigureCompared.operator !=(ExBoard.FigureCompared? left, ExBoard.FigureCompared? right) -> bool
+static ExBoard.FigureCompared.operator ==(ExBoard.FigureCompared? left, ExBoard.FigureCompared? right) -> bool
+static ExBoard.FigureShown.operator !=(ExBoard.FigureShown? left, ExBoard.FigureShown? right) -> bool
+static ExBoard.FigureShown.operator ==(ExBoard.FigureShown? left, ExBoard.FigureShown? right) -> bool
+static ExBoard.FigureTrendPoint.operator !=(ExBoard.FigureTrendPoint? left, ExBoard.FigureTrendPoint? right) -> bool
+static ExBoard.FigureTrendPoint.operator ==(ExBoard.FigureTrendPoint? left, ExBoard.FigureTrendPoint? right) -> bool
+static ExBoard.FigureTrendShown.operator !=(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
+static ExBoard.FigureTrendShown.operator ==(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
+static ExBoard.GridHighlight.operator !=(ExBoard.GridHighlight? left, ExBoard.GridHighlight? right) -> bool
+static ExBoard.GridHighlight.operator ==(ExBoard.GridHighlight? left, ExBoard.GridHighlight? right) -> bool
+static ExBoard.GridLookHighlight.operator !=(ExBoard.GridLookHighlight? left, ExBoard.GridLookHighlight? right) -> bool
+static ExBoard.GridLookHighlight.operator ==(ExBoard.GridLookHighlight? left, ExBoard.GridLookHighlight? right) -> bool
+static ExBoard.GridPaintHighlight.operator !=(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
+static ExBoard.GridPaintHighlight.operator ==(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
+static ExBoard.GridTrend.operator !=(ExBoard.GridTrend? left, ExBoard.GridTrend? right) -> bool
+static ExBoard.GridTrend.operator ==(ExBoard.GridTrend? left, ExBoard.GridTrend? right) -> bool
+static ExBoard.GridTrendAlong.operator !=(ExBoard.GridTrendAlong? left, ExBoard.GridTrendAlong? right) -> bool
+static ExBoard.GridTrendAlong.operator ==(ExBoard.GridTrendAlong? left, ExBoard.GridTrendAlong? right) -> bool
+static ExBoard.GridTrendOfColumns.operator !=(ExBoard.GridTrendOfColumns? left, ExBoard.GridTrendOfColumns? right) -> bool
+static ExBoard.GridTrendOfColumns.operator ==(ExBoard.GridTrendOfColumns? left, ExBoard.GridTrendOfColumns? right) -> bool
+static ExBoard.SheetReadingAnswer.operator !=(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
+static ExBoard.SheetReadingAnswer.operator ==(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
+virtual ExBoard.GridHighlight.EqualityContract.get -> System.Type!
+virtual ExBoard.GridHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+virtual ExBoard.GridHighlight.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual ExBoard.GridTrend.EqualityContract.get -> System.Type!
+virtual ExBoard.GridTrend.Equals(ExBoard.GridTrend? other) -> bool
+virtual ExBoard.GridTrend.PrintMembers(System.Text.StringBuilder! builder) -> bool
