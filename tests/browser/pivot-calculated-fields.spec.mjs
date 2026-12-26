@@ -27,6 +27,8 @@ async function writeDouble(page, panel) {
     const quiet = async () => { if (page.url().includes('/script-pivot')) await circuitQuiet(); };
     await quiet();
     await expect(panel.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
+    const field = panel.getByRole('button', { name: /^Insert / }).first();
+    const name = (await field.textContent()).trim();
     await page.keyboard.type('Doubled');
     const formula = panel.getByRole('textbox', { name: 'Formula', exact: true });
     await formula.click();
@@ -47,8 +49,6 @@ async function writeDouble(page, panel) {
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    const field = panel.getByRole('button', { name: /^Insert / }).first();
-    const name = (await field.textContent()).trim();
     await field.click();
     await quiet();
     await expect(formula).toBeFocused();
