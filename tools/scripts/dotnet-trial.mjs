@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readJson } from './read-json.mjs';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RELEASES = 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json';
@@ -27,13 +28,6 @@ const HOSTS = 'dotnet/samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.cspr
 const SHIPPED = 'dotnet/src/ExGrid/ExGrid.csproj';
 const BLAZOR_ROOT = 'Microsoft.AspNetCore.Components.Web';
 const BLAZOR = [BLAZOR_ROOT, 'Microsoft.AspNetCore.Components.Authorization', 'Microsoft.AspNetCore.Components.WebAssembly', 'Microsoft.AspNetCore.Components.WebAssembly.Authentication'];
-
-/** @param {string} url @returns {Promise<any>} */
-async function read(url) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-    if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
-    return response.json();
-}
 
 /** A channel as two numbers, 11.0 as [11, 0]. @param {string} channel @returns {[number, number]} */
 function channelOf(channel) {
@@ -89,7 +83,7 @@ const [command, ...args] = process.argv.slice(2);
 if (command === 'plan' && args.length === 0) {
     const ours = channelOf(soleFramework(HOSTS).replace(/^net/, ''));
     const targets = new Set(fs.readFileSync(path.join(workspace, SHIPPED), 'utf8').match(/net\d+\.\d+/g));
-    const index = (await read(RELEASES))['releases-index'];
+    const index = (await readJson(RELEASES))['releases-index'];
     if (!Array.isArray(index)) throw new Error(`${RELEASES} is not a releases index: it has no 'releases-index'.`);
     const trials = [];
     for (const entry of index) {
@@ -111,7 +105,7 @@ if (command === 'plan' && args.length === 0) {
     const framework = `net${match[1]}.${match[2]}`;
 
     // ASP.NET Core's packages carry the runtime's version. Read from nuget.org, never assumed.
-    const listed = (await read(`${NUGET}/microsoft.aspnetcore.components.web/index.json`)).versions;
+    const listed = (await readJson(`${NUGET}/microsoft.aspnetcore.components.web/index.json`)).versions;
     if (!Array.isArray(listed) || !listed.includes(runtime)) throw new Error(`nuget.org lists no Microsoft.AspNetCore.Components.Web ${runtime}.`);
 
     const globalFile = path.join(workspace, 'dotnet/global.json');

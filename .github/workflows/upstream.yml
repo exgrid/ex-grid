@@ -36,6 +36,7 @@ on:
       - .github/workflows/upstream.yml
       - tools/scripts/upstream.mjs
       - tools/scripts/dotnet-trial.mjs
+      - tools/scripts/read-json.mjs
 
 permissions:
   contents: read

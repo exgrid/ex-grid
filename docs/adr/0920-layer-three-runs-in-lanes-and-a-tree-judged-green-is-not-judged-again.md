@@ -313,7 +313,9 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
   dealt out to the shards as well: those are the longest, and kept whole they would leave one shard at nine minutes where
   the others end at six. Thirteen files that had taken the three hosts 12.6, 14.8 and 17.1 minutes took 6.2, 8.1 and 9.2
   ([run 51814655522](https://github.com/exgrid/ex-grid/actions/runs/51814655522)). More than three a host end no sooner
-  while there are twenty runners.
+  while there are twenty runners. *(2026-12-26:)* A test of `differential.spec.mjs` counts as five on the Server host and as
+  two on WebAssembly, because it takes that much longer: its thirty had been given one runner, for sixteen minutes on the
+  Server host, and are three runners' for six.
 - **What a job takes before it begins, it takes side by side** (2026-12-25). Every job that runs .NET spent some 25 seconds
   on the SDK, the older runtime, Node and the npm workspace, one after the other, and layer 3's then fetched the hosts.
   None of these asks anything of another, so they are one `parallel` group of steps, which GitHub has had since June:

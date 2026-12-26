@@ -125,7 +125,10 @@ after it, each a run of its own in `laterRecords`, and the release check's readi
 the versions the records named. A run at the commit being released, with the versions listed that day, asks
 for each of those by running it. The release tool's `--mudblazor-index` and the code that read the list went
 with them. The procedure is the one a person ran; what it typed, the floor `9.6.0` and the version list, it
-now reads, from the Wrappers' projects and from nuget.org.
+now reads, from the Wrappers' projects and from nuget.org. *(2026-12-26:)* A list nuget.org does not give is
+asked for again, for a minute (`tools/scripts/read-json.mjs`): the checks of v0.7.0-rc.2 were red on one
+connection that timed out before a test had begun
+([run 51956203801](https://github.com/exgrid/ex-grid/actions/runs/51956203801)).
 
 ### ED-30 moves into CI
 
