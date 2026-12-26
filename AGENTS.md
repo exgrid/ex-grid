@@ -125,9 +125,10 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   `ExGrid.Components.ExGrid` from `packages/` as it builds (ADR-0350 section 7, ADR-0123's note of 2026-10-26),
   so the default shell carries Node, and the first build runs `npm ci` at the repository's root. The bundle
   is not committed
-- **Node is 26.12.1, the security release of 2026-10-21** (26 is LTS from 2026-10-28 to 2029-04-30). `.node-version` names it for CI's
-  `setup-node`, and the flake takes it from an input of its own (`nixpkgs-node`; the SDKs are `nixpkgs-dotnet`'s). Move both
-  together, and the `engines` ranges with them, when the next security release lands. Its npm runs a
+- **Node is 26.15.1, one release past the security release of 2026-12-07** (26 is LTS from 2026-10-28 to 2029-04-30). `.node-version`
+  names it for CI's `setup-node`, and the flake takes it from an input of its own (`nixpkgs-node`; the SDKs are `nixpkgs-dotnet`'s). Move
+  both together, and the `engines` ranges with them, each line to its own security release, when the next one lands: the Upstream
+  Watch says so once a week (`node tools/scripts/node-security.mjs`). Its npm runs a
   dependency's install script only when `allowScripts` in the root `package.json` names the exact version
   (esbuild's two, today): a bumped esbuild warns until `npm install-scripts approve esbuild` is run again
 - **A pin, a declared range and what comes next are three things** ([ADR-0530](docs/adr/0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md)).
