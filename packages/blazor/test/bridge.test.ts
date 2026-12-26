@@ -1689,6 +1689,27 @@ describe('what .NET answers of each row, and asks of the user\'s gestures (ADR-0
         expect(await navigator.clipboard.readText()).toBe('Rates (desk)');
     });
 
+    it('ADR-0050 item 9 / ADR-0440: the marks of a pasted table of the family\'s own cross beside its fields, none where a field carried none', async () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({ options: options({ rowHeight: 24, hears: ['paste'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('ArrowDown', { shiftKey: true });
+        await turns();
+        for (const carried of [' data-ex-mark="refused:TODAY"', '']) {
+            const html = `<table data-ex-grid="invariant"><tr><td${carried}>#VALUE!</td></tr><tr><td>Rates</td></tr></table>`;
+            const paste = new Event('paste', { bubbles: true, cancelable: true });
+            Object.defineProperty(paste, 'clipboardData', { value: { getData: (flavour: string) => (flavour === 'text/html' ? html : '#VALUE!\nRates') } });
+            document.activeElement?.dispatchEvent(paste);
+            await turns();
+        }
+        const crossed = dotnet.heard('paste').map(payload => JSON.parse(JSON.stringify(payload)) as { readonly values: unknown; readonly marks?: unknown });
+        expect(crossed.map(({ values, marks }) => [values, marks])).toEqual([
+            [[['#VALUE!'], ['Rates']], [['refused:TODAY'], [null]]],
+            [[['#VALUE!'], ['Rates']], undefined],
+        ]);
+    });
+
     it('ADR-0440: a declared key crosses as a write with the selection it was pressed on', async () => {
         const dotnet = new FakeDotNet();
         const { root } = mount({ options: options({ rowHeight: 24, declaredKeys: ['F9'], hears: ['declaredKey'] }) }, dotnet);
