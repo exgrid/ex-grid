@@ -1,1 +1,7 @@
 #nullable enable
+ExPivot.MudBlazor.MudPivotChrome.CalculatedField(ExPivot.Chrome.PivotCalculatedFieldView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotScriptCalculatedField
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.MudPivotScriptCalculatedField() -> void
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.View.get -> ExPivot.Chrome.PivotCalculatedFieldView!
+ExPivot.MudBlazor.MudPivotScriptCalculatedField.View.set -> void
+~override ExPivot.MudBlazor.MudPivotScriptCalculatedField.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void

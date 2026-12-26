@@ -425,6 +425,73 @@
             "japanese": "レポートの一部だけが読み込まれているため、すべての値を必要とする条件付き書式は表示されていません。",
             "unitedKingdom": null
           },
+          "calculated-field": {"english": "Calculated Field…", "japanese": "集計フィールド...", "unitedKingdom": null},
+          "calculated-field-title": {"english": "Calculated Field", "japanese": "集計フィールド", "unitedKingdom": null},
+          "calculated-fields": {"english": "Calculated fields", "japanese": "集計フィールドの一覧", "unitedKingdom": null},
+          "calculated-none": {"english": "No calculated fields yet.", "japanese": "集計フィールドはまだありません。", "unitedKingdom": null},
+          "calculated-name": {"english": "Name", "japanese": "名前", "unitedKingdom": null},
+          "calculated-formula": {"english": "Formula", "japanese": "数式", "unitedKingdom": null},
+          "calculated-insert": {"english": "Fields", "japanese": "フィールド", "unitedKingdom": null},
+          "calculated-insert-field": {"english": "Insert {0}", "japanese": "{0} を挿入", "unitedKingdom": null},
+          "calculated-note": {
+            "english": "A field in the formula is its sum over the records of each cell, so the total of a ratio is the ratio of the totals.",
+            "japanese": "数式のフィールドは、各セルのレコードでのそのフィールドの合計です。比率の総計は、総計どうしの比率になります。",
+            "unitedKingdom": null
+          },
+          "calculated-add": {"english": "Add", "japanese": "追加", "unitedKingdom": null},
+          "calculated-modify": {"english": "Modify", "japanese": "変更", "unitedKingdom": null},
+          "calculated-delete": {"english": "Delete", "japanese": "削除", "unitedKingdom": null},
+          "calculated-refused-name-empty": {"english": "Type a name.", "japanese": "名前を入力してください。", "unitedKingdom": null},
+          "calculated-refused-name-taken": {
+            "english": "“{0}” is already a field's name.",
+            "japanese": "「{0}」は既にフィールドの名前に使われています。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-unknown-field": {
+            "english": "There is no field “{0}”.",
+            "japanese": "フィールド「{0}」はありません。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-reads-itself": {"english": "The formula reads itself.", "japanese": "数式が自分自身を参照しています。", "unitedKingdom": null},
+          "calculated-refused-too-large": {
+            "english": "The formula is too long with the calculated fields it reads.",
+            "japanese": "参照する集計フィールドを含めると、数式が長すぎます。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-not-a-formula": {"english": "A formula begins with =.", "japanese": "数式は = で始めてください。", "unitedKingdom": null},
+          "calculated-refused-no-field": {"english": "The formula reads no field.", "japanese": "数式がフィールドを参照していません。", "unitedKingdom": null},
+          "calculated-refused-open-parenthesis": {
+            "english": "A parenthesis is not closed.",
+            "japanese": "かっこが閉じていません。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-open-quote": {"english": "A quotation mark is not closed.", "japanese": "引用符が閉じていません。", "unitedKingdom": null},
+          "calculated-refused-too-deep": {
+            "english": "The formula is nested too deeply.",
+            "japanese": "数式の入れ子が深すぎます。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-function": {
+            "english": "The function {0} cannot be used here. These can: {1}.",
+            "japanese": "関数 {0} はここでは使えません。使える関数: {1}",
+            "unitedKingdom": null
+          },
+          "calculated-refused-arguments": {
+            "english": "{0} is given too few or too many values.",
+            "japanese": "{0} に渡す値の数が正しくありません。",
+            "unitedKingdom": null
+          },
+          "calculated-refused-unread": {
+            "english": "The formula cannot be read from character {0}: {1}",
+            "japanese": "数式を {0} 文字目から読み取れません: {1}",
+            "unitedKingdom": null
+          },
+          "calculated-refused-ends": {"english": "The formula ends too soon.", "japanese": "数式が途中で終わっています。", "unitedKingdom": null},
+          "calculated-refused-read-by": {
+            "english": "It cannot be deleted while “{0}” reads it.",
+            "japanese": "「{0}」が参照しているため、削除できません。",
+            "unitedKingdom": null
+          },
           "saved-reports": {"english": "Reports", "japanese": "レポート", "unitedKingdom": null},
           "save-report-as": {"english": "Save Report As…", "japanese": "名前を付けてレポートを保存...", "unitedKingdom": null},
           "save-report-heading": {"english": "Save Report", "japanese": "レポートの保存", "unitedKingdom": null},

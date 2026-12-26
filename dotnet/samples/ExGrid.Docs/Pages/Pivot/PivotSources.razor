@@ -146,7 +146,7 @@
             database wants changed.
         </p>
         <ul>
-            <li><strong>Rows and Columns</strong> become the <code>GROUP BY</code>, one query whatever the subtotals and totals: ExPivot makes those, Show Values As and the order from the groups, with no further query.</li>
+            <li><strong>Rows and Columns</strong> become the <code>GROUP BY</code>, one query whatever the subtotals and totals: ExPivot makes those, Show Values As, calculated fields and the order from the groups, with no further query.</li>
             <li><strong>Filters</strong> become the <code>WHERE</code>. A Blank that is not hidden is kept by name, because SQL's <code>NOT IN</code> drops a <code>NULL</code> without a word and every total would be short by its records.</li>
             <li><strong>Values</strong> become <code>sum</code>, <code>count</code>, <code>min</code> and <code>max</code>. An average is made from a sum and a count, so a total's is right and not an average of averages. The other Aggregations, and <em>Group…</em>, are not declared, so the pivot does not offer them; declare and answer the ones you need.</li>
             <li><strong>Filter…</strong> reads a field's distinct values, and <strong>Show Details</strong> a page of the records behind a cell.</li>

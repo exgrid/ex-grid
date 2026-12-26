@@ -1,0 +1,401 @@
+{
+  "about": "Edits of a layout with a calculated field (ADR-0914): it stands in Values alone. The answers are written by the C# engine.",
+  "kind": "pivotLayoutEdits",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0914: a calculated field takes a place in Values and in no other Area",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Price",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "place": "Price",
+          "area": "rows",
+          "index": 0
+        },
+        {
+          "place": "Price",
+          "area": "filters",
+          "index": 0
+        },
+        {
+          "place": "Price",
+          "area": "values",
+          "index": 0
+        },
+        {
+          "move": {
+            "area": "values",
+            "index": 1
+          },
+          "to": "rows",
+          "index": 0,
+          "field": "Price"
+        },
+        {
+          "move": {
+            "area": "values",
+            "index": 1
+          },
+          "to": "values",
+          "index": 0,
+          "field": "Price"
+        },
+        {
+          "untick": "Price"
+        },
+        {
+          "tick": "Price"
+        },
+        {
+          "tick": "Price",
+          "on": "previous"
+        }
+      ],
+      "expect": [
+        {
+          "same": true
+        },
+        {
+          "same": true
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Price",
+                "aggregation": "sum"
+              },
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              },
+              {
+                "field": "Price",
+                "aggregation": "sum"
+              }
+            ]
+          }
+        },
+        {
+          "same": true
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Price",
+                "aggregation": "sum"
+              },
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              }
+            ]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              }
+            ]
+          }
+        },
+        {
+          "same": true
+        },
+        {
+          "same": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0914: a caption may not be a calculated field's name",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Price",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "setValueField": 0,
+          "value": {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "price"
+          }
+        },
+        {
+          "setValueField": 1,
+          "value": {
+            "field": "Price",
+            "aggregation": "sum",
+            "caption": "Unit price",
+            "numberFormat": "0.00"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "refused": "captionTaken",
+          "word": "PivotTable field name already exists."
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              },
+              {
+                "field": "Price",
+                "aggregation": "sum",
+                "caption": "Unit price",
+                "numberFormat": "0.00"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0914: a tick after an untick places it again, its formula kept",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Price",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "edits": [
+        {
+          "untick": "Price"
+        },
+        {
+          "tick": "Price",
+          "on": "previous",
+          "report": true
+        }
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              }
+            ]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "calculatedFields": [
+              {
+                "name": "Price",
+                "formula": "=Amount/Quantity"
+              }
+            ],
+            "filters": [],
+            "rows": [
+              {
+                "field": "Region"
+              }
+            ],
+            "columns": [],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum"
+              },
+              {
+                "field": "Price",
+                "aggregation": "sum"
+              }
+            ]
+          },
+          "report": {
+            "headers": [
+              "Row Labels",
+              "Sum of Amount",
+              "Sum of Price"
+            ],
+            "lines": [
+              "i East || 180 | 10",
+              "i North || 10 | 10",
+              "i West || 90 | 10",
+              "i (blank) || 5 | 5",
+              "t Grand Total || 285 | 9.827586207"
+            ],
+            "spans": [],
+            "captions": [
+              "Sum of Amount",
+              "Sum of Price"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

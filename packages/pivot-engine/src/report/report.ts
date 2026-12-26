@@ -9,6 +9,7 @@ import { cubeParts, placedMetas, type AxisNode, type CubeAxis, type CubeWindow, 
 import { detailsHidingOf, everyRecord, pivotDetailsQuery, type PivotDetailsQuery, type PivotFieldItem } from '../cube/query';
 import type { FieldMeta } from '../fields/pivot-field';
 import { fromPublicKey, itemKeysEqual, itemKeyText, keyIdOf, publicKeyId, sameItem, type PivotItemKey } from '../items/item-key';
+import { computedBy, type PivotCalculatedField } from '../layout/calculated-field';
 import type { PivotAxis, PivotColumnRole, PivotRowRole } from '../layout/pivot-enums';
 import { isPivotPercentage, itemKindOrder } from '../layout/pivot-enums';
 import { takenBaseItem, valuesPlace, type PivotFieldPlacement, type PivotLayout, type PivotValueField } from '../layout/pivot-layout';
@@ -27,10 +28,12 @@ import { pivotValueOf, type PivotValue } from './value';
  * and no Pivot Field's caption; or the default, `Sum of Amount` in the report's words, numbered 2, 3 … to stay
  * unique.
  */
-export function valueCaptions(values: readonly PivotValueField[], fields: ReadonlyMap<string, FieldMeta>, options: ResolvedOptions): readonly string[] {
+export function valueCaptions(values: readonly PivotValueField[], fields: ReadonlyMap<string, FieldMeta>, options: ResolvedOptions,
+    calculated: readonly PivotCalculatedField[] | undefined): readonly string[] {
     const captions: (string | undefined)[] = values.map(() => undefined);
     const taken = new Set<string>();
     const fieldCaptions = new Set([...fields.values()].map(meta => foldedText(meta.field.caption)));
+    calculated?.forEach(({ name }) => fieldCaptions.add(foldedText(name)));
     values.forEach((value, i) => {
         const own = value.caption;
         if (own === undefined) return;
@@ -689,9 +692,10 @@ export class ReportBuilder {
         this.#columnMeta = layout.columns.map(p => metaOf(p.field));
         this.#rowCollapse = layout.rows.map(p => new CollapseState(p));
         this.#columnCollapse = layout.columns.map(p => new CollapseState(p));
-        const captions = valueCaptions(layout.values, cubeParts(cube).meta, options);
+        const captions = valueCaptions(layout.values, cubeParts(cube).meta, options, layout.calculatedFields);
         this.#values = layout.values.map((value, i) => Object.freeze({
             value,
+            computed: computedBy(layout, value),
             caption: elementAt(captions, i),
             showValuesAs: value.showValuesAs,
             numberFormat: value.numberFormat,

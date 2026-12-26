@@ -67,6 +67,8 @@ export interface FieldListModel {
     /** The field menu or panel open in the pane: the entry it was opened on, and its frame, which the pane places
      * under that entry. */
     readonly popup: { readonly entry: PivotEntry; readonly frame: HTMLElement } | undefined;
+    /** Calculated Field…, with its panel's frame while it is open (ADR-0914); undefined where the Consumer offers none. */
+    readonly calculated: { readonly frame: HTMLElement | undefined } | undefined;
 }
 
 /** Whom the pane calls back. */
@@ -79,6 +81,8 @@ export interface FieldListHandlers {
     readonly dragging: (removable: boolean) => void;
     /** An entry's button was pressed, which opens its menu or closes it (ADR-0061). */
     readonly menu: (entry: PivotEntry) => void;
+    /** Calculated Field… was pressed, which opens its panel or closes it (ADR-0914). */
+    readonly calculated: () => void;
     /** Defer Layout Update was ticked or unticked. */
     readonly defer: (deferred: boolean) => void;
     /** Update was pressed. */
@@ -116,9 +120,16 @@ export function tickEdit(layout: PivotLayout, field: PivotField): FieldListEdit 
     return { layout: next, against: layout, moved: area === undefined ? undefined : { field: field.name, area } };
 }
 
-/** Whether `area` takes a drop of `drag`: Σ Values goes only to Rows or Columns. */
+/** Whether `area` takes a drop of `drag`: Σ Values goes only to Rows or Columns, and a calculated field only to Values (ADR-0914). */
 export function acceptsDrag(drag: Drag, area: PivotArea): boolean {
+    if (area !== 'values' && isCalculatedDrag(drag)) return false;
     return drag.subject.kind === 'field' || !isValuesPseudoField(drag.subject.entry) || area === 'rows' || area === 'columns';
+}
+
+function isCalculatedDrag({ subject, layout }: Drag): boolean {
+    if (layout.calculatedFields === undefined || (subject.kind === 'entry' && isValuesPseudoField(subject.entry))) return false;
+    const name = subject.kind === 'field' ? subject.field : fieldOf(layout, subject.entry);
+    return layout.calculatedFields.some(field => field.name === name);
 }
 
 /** Whether a drop of `drag` on the report or the list removes it: a placed field's entry. */
@@ -246,6 +257,8 @@ export class FieldListView {
     readonly #chooseCaption: HTMLElement;
     readonly #search: HTMLInputElement;
     readonly #list: HTMLUListElement;
+    readonly #calculated: HTMLElement;
+    readonly #calculatedButton: HTMLButtonElement;
     readonly #dragCaption: HTMLElement;
     readonly #defer: HTMLInputElement;
     readonly #deferCaption: HTMLElement;
@@ -295,6 +308,13 @@ export class FieldListView {
             event.preventDefault();
             this.#dropOnList();
         });
+        this.#calculated = element(document, 'div', 'ex-pivot-calculated');
+        this.#calculatedButton = element(document, 'button', 'ex-pivot-calculated-button');
+        this.#calculatedButton.type = 'button';
+        this.#calculatedButton.setAttribute('data-ex-claims', 'click');
+        this.#calculatedButton.setAttribute('aria-haspopup', 'dialog');
+        this.#calculatedButton.addEventListener('click', () => { this.#handlers.calculated(); });
+        this.#calculated.append(this.#calculatedButton);
         this.#dragCaption = element(document, 'div', 'ex-pivot-pane-caption');
         const areas = element(document, 'div', 'ex-pivot-areas');
         for (const area of areaOrder) {
@@ -359,6 +379,7 @@ export class FieldListView {
         this.#update.textContent = words.word('update');
         this.#update.disabled = !model.canUpdate;
         this.#drawFields();
+        this.#drawCalculated();
         this.#drawAreas();
         this.#placeMenu();
         this.#paintDrag();
@@ -377,6 +398,11 @@ export class FieldListView {
         const drawn = name === undefined ? undefined : this.#fieldItems.get(name);
         if (drawn?.item.isConnected === true) drawn.box.focus();
         else this.#search.focus();
+    }
+
+    /** Gives the keyboard to Calculated Field…. */
+    focusCalculated(): void {
+        this.#calculatedButton.focus();
     }
 
     /** Whether a placed field is being dragged, which a drop on the report removes. */
@@ -463,6 +489,19 @@ export class FieldListView {
             if (at === item) at = at.nextElementSibling;
             else this.#list.insertBefore(item, at);
         }
+    }
+
+    // Calculated Field… under the fields, its panel in the flow under it, as an entry's menu stands under its entry.
+    #drawCalculated(): void {
+        const { calculated, words } = this.#current;
+        if (calculated === undefined) {
+            this.#calculated.remove();
+            return;
+        }
+        this.#calculatedButton.textContent = words.word('calculated-field');
+        this.#calculatedButton.setAttribute('aria-expanded', calculated.frame === undefined ? 'false' : 'true');
+        if (this.#calculated.parentNode === null) this.#dragCaption.before(this.#calculated);
+        if (calculated.frame !== undefined && calculated.frame.parentNode !== this.#calculated) this.#calculated.append(calculated.frame);
     }
 
     // A folder's item, kept while the pane stands and written over in place.

@@ -128,6 +128,8 @@ public static class PivotTableXlsxWriter
             throw Refuse("A PivotTable is written for a report with a Value Field and a field in Rows or Columns.");
         foreach (var value in layout.Values)
         {
+            if (layout.CalculatedFields.Any(calculated => calculated.Name == value.Field))
+                throw Refuse($"{value.Field} is a calculated field, which is not written into a PivotTable yet.");
             // A layout that names no field of the source is the source's to refuse.
             if (fields.FirstOrDefault(candidate => candidate.Name == value.Field) is not { } field)
                 continue;

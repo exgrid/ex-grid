@@ -184,8 +184,9 @@ function drawnValues(metadata: PivotReportMetadata, options: PivotChartOptions, 
         if (!shown) return [];
         const kind = own.kind === undefined ? chartKind : own.kind;
         const asked = (own.stack === undefined ? stack : own.stack) && kind === 'amount';
-        const adds = value.customAggregation === undefined && additive.has(value.aggregation) && additiveShown.has(value.showValuesAs);
-        if (asked && !adds) notes.push(`${caption} is not stacked: its figures do not add up across the columns.`);
+        const formula = metadata.layout.calculatedFields?.some(({ name }) => name === value.field) === true;
+        const adds = !formula && value.customAggregation === undefined && additive.has(value.aggregation) && additiveShown.has(value.showValuesAs);
+        if (asked && !adds) notes.push(`${caption} is not stacked: ${formula ? "a formula's figures need not add up" : 'its figures do not add up'} across the columns.`);
         return [{ index, caption, value, own, kind, panel, stacked: asked && adds }];
     });
 }

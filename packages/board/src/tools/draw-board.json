@@ -620,7 +620,7 @@
         "required": ["version"],
         "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
         "properties": {
-          "version": { "enum": [1, 2, 3, 4, 5, 6, 7, 8], "description": "8 with conditionalFormats; else 7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+          "version": { "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9], "description": "9 with calculatedFields or a customAggregation of its later operations; else 8 with conditionalFormats; else 7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
           "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
           "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
           "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -630,6 +630,19 @@
           "repeatItemLabels": { "type": "boolean" },
           "multipleFilters": { "const": true, "description": "Lets a field carry several of hiddenItems, labelFilter, dateFilter and valueFilter at once, such as last month and the top 10; without it a field carries one of them." },
           "emptyCells": { "type": "string", "description": "What a cell with no value shows, such as 0 or -, as text; by default nothing." },
+          "calculatedFields": {
+            "type": "array",
+            "description": "Fields the pivot itself computes, each a formula over sums, placed in values by its name with aggregation sum; the layout is then version 9. A field in a formula is the sum of that input column over the cell's own rows, so =pnl/revenue is a margin at every total too.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "formula"],
+              "properties": {
+                "name": { "type": "string", "description": "Its name, no input column's." },
+                "formula": { "type": "string", "description": "Such as =pnl/revenue, or =IF(revenue=0,0,ROUND(pnl/revenue,4)). Takes + - * / ^ %, comparisons, IF, AND, OR, NOT, IFERROR, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, MIN, MAX, SUM, SQRT, POWER, LN and EXP. A name of other than letters, digits, _ and . stands in single quotes: 'Unit price'." }
+              }
+            }
+          },
           "filters": {
             "type": "array",
             "items": { "$ref": "#/$defs/pivotField" },
@@ -835,7 +848,7 @@
             "description": "In place of aggregation, a ratio or other arithmetic over aggregations, computed again for every cell and total from its own rows; the layout is then version 7. A weighted average is {\"divide\":[{\"sum\":\"amount\"},{\"sum\":\"units\"}]}.",
             "properties": {
               "name": { "type": "string", "description": "What it is called, such as Average price; also its header unless caption says another." },
-              "expression": { "type": ["number", "string", "object"], "description": "A number; an aggregation's name, such as \"max\", of this value field's own field; {\"sum\":\"units\"}, one of a named input column; or {op:[...]}, op one of add, subtract, multiply, divide, power, largest and smallest, or {op:expression}, op one of abs, sqrt, ln and exp. At most 32 levels deep." }
+              "expression": { "type": ["number", "string", "object"], "description": "A number; an aggregation's name, such as \"max\", of this value field's own field; {\"sum\":\"units\"}, one of a named input column; or {op:[...]}, op one of add, subtract, multiply, divide, power, largest and smallest, or {op:expression}, op one of abs, sqrt, ln and exp; or, the layout then version 9, equal, notEqual, less, lessOrEqual, greater, greaterOrEqual, and, or, not, if, ifError, round, roundUp, roundDown and int, a comparison being 1 or 0. At most 32 levels deep." }
             }
           },
           "conditionalFormats": {

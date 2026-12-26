@@ -30,7 +30,7 @@ internal sealed record BasePlace(bool Rows, int Level)
 /// caption, how it is shown and in what format, and what its Show Values As is calculated in and
 /// against — null for one that takes none (ADR-0780).</summary>
 internal sealed record ValueFieldPlan(
-    PivotValueField Value, string Caption, PivotShowValuesAs ShowValuesAs, string? NumberFormat,
+    PivotValueField Value, PivotExpression? Computed, string Caption, PivotShowValuesAs ShowValuesAs, string? NumberFormat,
     BasePlace? Base, PivotBaseItem? BaseItem);
 
 /// <summary>
@@ -107,7 +107,7 @@ internal sealed class CellReader(PivotCube cube, ValueFieldPlan[] values, Func<A
     public AggregateValue Read(AxisNode row, AxisNode column, int vf)
     {
         var plan = values[vf];
-        return cube.Read(row, column, plan.Value);
+        return cube.Read(row, column, plan.Value, plan.Computed);
     }
 
     /// <summary>

@@ -75,6 +75,7 @@ internal static class FeatureMatrixByHand
         new("IPivotChrome.LabelFilter", "Label Filters… and Date Filters…", ["ADR-0641", "ADR-0882"]),
         new("IPivotChrome.ValueFilter", "Value Filters… and Top 10…", ["ADR-0641"]),
         new("IPivotChrome.Group", "Group…", ["ADR-0783"]),
+        new("IPivotChrome.CalculatedField", "Calculated Field…", ["ADR-0914"]),
         new("IPivotChrome.ConditionalFormats", "Conditional Formatting…", ["ADR-0913"]),
         new("IPivotChrome.EmptyCells", "Empty Cells…", ["ADR-0885"]),
         new("IPivotChrome.SaveReport", "Save Report As…", ["ADR-0887"]),

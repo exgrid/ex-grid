@@ -673,6 +673,70 @@
         "path": "views[0].pivot.layout.values[0].customAggregation",
         "message": "The custom aggregation 'Average price' reads 'units', which input 'trades' does not declare."
       }
+    },
+    {
+      "name": "ADR-0914: a calculated field is not stacked",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"columns\": [{\"field\": \"quarter\"}], \"values\": [{\"field\": \"unit\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"unit\", \"formula\": \"=pnl/price\"}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\", \"stack\": true}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}]}",
+      "refused": {
+        "path": "views[1].chart.stack",
+        "message": "The calculated field 'unit' need not add up across the pivot's columns, so it is not stacked: leave out 'stack', or use a sum or a count."
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field that reads a column the input does not have is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"unit\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"unit\", \"formula\": \"=pnl/units\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.calculatedFields[0]",
+        "message": "The calculated field 'unit' reads 'units', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field named as a column is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"Price\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"Price\", \"formula\": \"=pnl/2\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.calculatedFields[0]",
+        "message": "The calculated field 'Price' has the name of a column of input 'trades'; name it otherwise."
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field named as a group is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"Month\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"month\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"month\"}], \"calculatedFields\": [{\"name\": \"Month\", \"formula\": \"=pnl/2\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.calculatedFields[0]",
+        "message": "The calculated field 'Month' has the name of a group; name it otherwise."
+      }
+    },
+    {
+      "name": "ADR-0914: calculated fields that read each other are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"a\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"a\", \"formula\": \"=b\"}, {\"name\": \"b\", \"formula\": \"=a\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.calculatedFields[0]",
+        "message": "The calculated field 'a' reads itself: a, b, a (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field in rows is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"unit\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"unit\", \"formula\": \"=pnl/price\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0]",
+        "message": "The pivot places the calculated field 'unit' in rows; one stands in values only."
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field summarised by more than sum is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"unit\", \"aggregation\": \"average\"}], \"calculatedFields\": [{\"name\": \"unit\", \"formula\": \"=pnl/price\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0]",
+        "message": "The calculated field 'unit' is summarised by Average; a calculated field takes sum alone."
+      }
+    },
+    {
+      "name": "ADR-0914: a value captioned as a calculated field is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\", \"caption\": \"Unit\"}], \"calculatedFields\": [{\"name\": \"unit\", \"formula\": \"=pnl/price\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].caption",
+        "message": "The value of 'pnl' is captioned 'Unit', which is a calculated field's name; caption it otherwise, such as Total Unit."
+      }
     }
   ]
 }

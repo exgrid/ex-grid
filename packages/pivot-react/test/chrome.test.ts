@@ -163,6 +163,9 @@ function PlainFieldList({ context }: { readonly context: PivotFieldListSlotConte
         }, labelled(field.caption, createElement('input', {
             ref: context.control(field.key), type: 'checkbox', checked: field.placed, onChange: () => { context.toggle(field.name); },
         }))))),
+        view.calculatedField === undefined ? null : createElement('div', { ref: context.anchor('calculated-field') }, createElement('button', {
+            ref: context.control('calculated-field'), type: 'button', 'aria-expanded': view.calculatedField.open, onClick: context.toggleCalculatedField,
+        }, view.calculatedField.label)),
         ...view.areas.map(area => createElement('div', { key: area.area, ref: context.area(area.area), ...target(area.area, area.end) },
             area.title,
             area.overCap === undefined ? null : createElement('div', { role: 'status' }, area.overCap),

@@ -7,6 +7,7 @@
 import { ChromeMountsMade } from '@ex-grid/react';
 import { ExGridChrome } from '@ex-grid/react';
 import { GridPortals } from '@ex-grid/react';
+import type { PivotCalculatedFieldSlotContext } from '@ex-grid/pivot';
 import type { PivotChrome } from '@ex-grid/pivot';
 import type { PivotConditionalFormatsSlotContext } from '@ex-grid/pivot';
 import type { PivotDetailsDialogSlotContext } from '@ex-grid/pivot';
@@ -36,6 +37,7 @@ export function ExPivot(props: ExPivotProps): ReactElement;
 
 // @public
 export interface ExPivotChrome {
+    readonly calculatedField?: (context: PivotCalculatedFieldSlotContext) => ReactNode;
     readonly conditionalFormats?: (context: PivotConditionalFormatsSlotContext) => ReactNode;
     readonly detailsDialog?: (context: PivotDetailsDialogSlotContext) => ReactNode;
     readonly detailsTabs?: (context: PivotDetailsTabsSlotContext) => ReactNode;

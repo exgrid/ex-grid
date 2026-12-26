@@ -61,6 +61,15 @@
                 }
             }
         </div>
+        @if (View.CalculatedField is { } calculated)
+        {
+            <div class="mud-ex-pivot-calculated">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" FullWidth="true" Class="mud-ex-pivot-calculated-button"
+                           UserAttributes="@(PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, "calculated-field", PivotScriptSlotAttributes.Control, "calculated-field")
+                               .With("aria-haspopup", "dialog").With("aria-expanded", calculated.Open ? "true" : "false"))">@calculated.Label</MudButton>
+                <div class="mud-ex-pivot-entry-anchor" @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Anchor, "calculated-field")"></div>
+            </div>
+        }
         <MudText Typo="Typo.caption" Class="mud-ex-pivot-pane-caption">@View.DragCaption</MudText>
         <div class="mud-ex-pivot-areas">
             @foreach (var area in View.Areas)

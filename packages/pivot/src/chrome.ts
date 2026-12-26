@@ -346,6 +346,61 @@ export type PivotFormatControl = {
     readonly value: boolean;
 });
 
+/** What a press of Calculated Field…'s buttons does (ADR-0914). */
+export type PivotCalculatedFieldCommandId = 'add' | 'modify' | 'delete';
+
+/** What Calculated Field… shows now (ADR-0914): a new object at each change, and the same one otherwise. */
+export interface PivotCalculatedFieldView {
+    /** The panel's title: "Calculated Field". */
+    readonly title: string;
+    /** The list's name: "Calculated fields". */
+    readonly fieldsLabel: string;
+    /** The calculated fields of the draft, each with its formula in the fields' captions, and whether it is the one the name names. */
+    readonly fields: readonly { readonly name: string; readonly formula: string; readonly selected: boolean }[];
+    /** What stands in place of an empty list. */
+    readonly none: string;
+    /** The words before the name. */
+    readonly nameLabel: string;
+    /** The name as typed. */
+    readonly name: string;
+    /** The words before the formula. */
+    readonly formulaLabel: string;
+    /** The formula as typed, beginning with `=`. */
+    readonly formula: string;
+    /** The words before the fields a press puts into the formula. */
+    readonly insertLabel: string;
+    /** Those fields: what `insert` is handed, what each is called, and what its button says. */
+    readonly insertable: readonly { readonly name: string; readonly label: string; readonly insertLabel: string }[];
+    /** What a field in the formula stands for, a sentence. */
+    readonly note: string;
+    /** Add, Modify and Delete, in order, and whether each can be pressed. One that cannot be is marked `aria-disabled` and never
+     * disabled, so that the press that made it so leaves the keyboard on it. */
+    readonly commands: readonly { readonly id: PivotCalculatedFieldCommandId; readonly label: string; readonly enabled: boolean }[];
+    /** Where the keyboard goes on in the formula, right after `insert` put a field into it: the contents give the formula's box
+     * the keyboard there. Absent after any other change. */
+    readonly caret?: number;
+    /** Why Add, Modify, Delete or OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Calculated Field…'s contents are handed (ADR-0914): the calculated fields of the pane's layout, the name and the formula
+ * being written. OK takes what is typed and not yet added. A request for the keyboard is for the name. */
+export interface PivotCalculatedFieldSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotCalculatedFieldView;
+    /** Takes a calculated field of the list into the name and the formula, by its name. */
+    readonly select: (name: string) => void;
+    /** Sets the name as it is typed; one of the list's selects nothing, and Modify then changes its formula. */
+    readonly setName: (name: string) => void;
+    /** Sets the formula as it is typed. */
+    readonly setFormula: (formula: string) => void;
+    /** Puts a field into the formula in place of its characters from `start` to `end`, as the formula's box says them
+     * (`selectionStart`, `selectionEnd`); at its end where they are left out. */
+    readonly insert: (name: string, start?: number, end?: number) => void;
+    /** Presses Add, Modify or Delete. */
+    readonly press: (command: PivotCalculatedFieldCommandId) => void;
+}
+
 /** A choice of a {@link PivotFormatControl}. */
 export interface PivotFormatChoice {
     /** What `set` is handed. */
@@ -761,6 +816,9 @@ export interface PivotFieldListView {
     /** The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the list has
      * no folders, a row for each of `fields`. */
     readonly rows: readonly PivotFieldListRowView[];
+    /** Calculated Field… under the fields (ADR-0914): its words, and whether its panel is open; absent where the Consumer
+     * offers none, and then there is no button. */
+    readonly calculatedField?: { readonly label: string; readonly open: boolean };
     /** The caption above the Areas: "Drag fields between areas below:". */
     readonly dragCaption: string;
     /** The four Areas, in Excel's order: Filters, Columns, Rows, Values. */
@@ -795,6 +853,8 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly toggleFolder: (key: string) => void;
     /** An entry's button pressed: opens its menu, or closes the one standing under it. */
     readonly openMenu: (entry: PivotEntry) => void;
+    /** Calculated Field… pressed: opens its panel in the anchor `calculated-field`, or closes it (ADR-0914). */
+    readonly toggleCalculatedField: () => void;
     /** The heading's close button pressed: hides the Field List, keeping the layout and any pending one. */
     readonly close: () => void;
     /** A `dragstart` on a field or an entry: the drag starts, against the layout the pane shows. */
@@ -813,9 +873,9 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setDeferred: (deferred: boolean) => void;
     /** Update pressed: applies the pending layout in one change. */
     readonly update: () => void;
-    /** Hands in a control: `search`, a field's tick box by its `key`, or an entry's button by its `key`. */
+    /** Hands in a control: `search`, `calculated-field`, a field's tick box by its `key`, or an entry's button by its `key`. */
     readonly control: (key: string) => PivotPartRef;
-    /** Hands in the anchor around an entry's button, or beside it, by the entry's `key`: an element of no position of
+    /** Hands in the anchor around an entry's button, or beside it, by the entry's `key`, and `calculated-field`, around that button: an element of no position of
      * its own, so the frame the pivot places in it takes the pane's width (ADR-0061). A press or focus on the entry's
      * button, handed in by `control`, is inside its open menu wherever the anchor stands. */
     readonly anchor: (key: string) => PivotPartRef;
@@ -917,6 +977,8 @@ export interface PivotChrome {
     readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
     /** Conditional Formatting… of a Value Field. */
     readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
+    /** Calculated Field… of the Field List. */
+    readonly calculatedField?: PivotChromeSlot<PivotCalculatedFieldSlotContext>;
     /** Save Report As… of the Reports menu. */
     readonly saveReport?: PivotChromeSlot<PivotSaveReportSlotContext>;
     /** The Pivot Toolbar above the report. */
@@ -934,7 +996,7 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'calculatedField', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
     'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose

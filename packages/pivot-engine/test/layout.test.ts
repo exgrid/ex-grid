@@ -74,7 +74,7 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
     { readonly made: PivotLayout; readonly result?: PivotEditResult } {
     const info = (field: Json): PivotFieldInfo => {
         // A group with a name of its own is placed as a field is (ADR-0783).
-        const group = pivotFieldsUnder(data.fields, layout.groups).find(f => f.name === field && f.group !== undefined);
+        const group = pivotFieldsUnder(data.fields, layout.groups, layout.calculatedFields).find(f => f.name === field && (f.group ?? f.calculated) !== undefined);
         const found = group === undefined ? infos.get(text(field)) : { name: group.name, caption: group.caption, type: group.type };
         if (found === undefined) throw new Error(`The data set declares no field ${JSON.stringify(field)}.`);
         return found;

@@ -264,7 +264,7 @@ measurements, and the Japanese words with Q6.
 | Excel's Group… command: ranges of numbers, and dates grouped from the report *(built 2026-12-24, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md))* | | ✓ | the date parts serve the common case |
 | Label filters, value filters, Top 10 | | ✓ | |
 | The other Show Values As (% of parent, difference from, running total, rank) *(built 2026-12-24, [ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md))* | | ✓ | |
-| Calculated fields and calculated items | | ✓ | a formula language, which ExSheet owns |
+| Calculated fields and calculated items | | ✓ | a formula language, which ExSheet owns. *(2026-12-25: calculated fields are ADR-0914's, a short formula of ExPivot's own; calculated items stay out)* |
 | A Field List placed outside the component *(built 2026-12-24, [ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md))* | | ✓ | |
 | A dropdown on the report's headers ("Row Labels ▾") *(built 2026-12-24, [ADR-0912](./0912-a-reports-headers-carry-excels-dropdowns-over-the-layouts-own-commands.md))* | | ✓ | ExGrid's header menus first (above) |
 | A source that writes its own SQL | | ✓ | one dialect per database, ADR-0066 |

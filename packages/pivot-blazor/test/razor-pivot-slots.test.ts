@@ -517,7 +517,7 @@ describe('ExPivot\'s Razor slots', () => {
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
             setSearch: text => { heard.push(`search ${text}`); view = { ...view, search: text }; },
-            toggle: field => { heard.push(`toggle ${field}`); }, toggleFolder: key => { heard.push(`toggle ${key}`); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            toggle: field => { heard.push(`toggle ${field}`); }, toggleFolder: key => { heard.push(`toggle ${key}`); }, toggleCalculatedField: () => { heard.push('calculated'); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => { heard.push('close'); }, update: () => { heard.push('update'); },
             startDrag: (_event, subject) => { heard.push(`start ${JSON.stringify(subject)}`); }, dragOver: () => { heard.push('over'); },
             dragEnter: (area, index) => { heard.push(`enter ${area} ${String(index)}`); }, drop: (_event, area, index) => { heard.push(`drop ${area} ${String(index)}`); },
@@ -619,7 +619,7 @@ describe('ExPivot\'s Razor slots', () => {
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, toggleCalculatedField: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,
@@ -656,7 +656,7 @@ describe('ExPivot\'s Razor slots', () => {
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, toggleCalculatedField: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,

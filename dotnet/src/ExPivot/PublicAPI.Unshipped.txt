@@ -1,1 +1,111 @@
 #nullable enable
+ExPivot.Chrome.IPivotChrome.CalculatedField(ExPivot.Chrome.PivotCalculatedFieldView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.Chrome.PivotCalculatedFieldButtonView
+ExPivot.Chrome.PivotCalculatedFieldButtonView.<Clone>$() -> ExPivot.Chrome.PivotCalculatedFieldButtonView!
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Deconstruct(out string! Label, out bool Open) -> void
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Equals(ExPivot.Chrome.PivotCalculatedFieldButtonView? other) -> bool
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Label.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Label.init -> void
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Open.get -> bool
+ExPivot.Chrome.PivotCalculatedFieldButtonView.Open.init -> void
+ExPivot.Chrome.PivotCalculatedFieldButtonView.PivotCalculatedFieldButtonView(string! Label, bool Open) -> void
+ExPivot.Chrome.PivotCalculatedFieldCommandView
+ExPivot.Chrome.PivotCalculatedFieldCommandView.<Clone>$() -> ExPivot.Chrome.PivotCalculatedFieldCommandView!
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Deconstruct(out string! Id, out string! Label, out bool Enabled) -> void
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Enabled.get -> bool
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Enabled.init -> void
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Equals(ExPivot.Chrome.PivotCalculatedFieldCommandView? other) -> bool
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Id.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Id.init -> void
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Label.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldCommandView.Label.init -> void
+ExPivot.Chrome.PivotCalculatedFieldCommandView.PivotCalculatedFieldCommandView(string! Id, string! Label, bool Enabled) -> void
+ExPivot.Chrome.PivotCalculatedFieldInsertView
+ExPivot.Chrome.PivotCalculatedFieldInsertView.<Clone>$() -> ExPivot.Chrome.PivotCalculatedFieldInsertView!
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Deconstruct(out string! Name, out string! Label, out string! InsertLabel) -> void
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Equals(ExPivot.Chrome.PivotCalculatedFieldInsertView? other) -> bool
+ExPivot.Chrome.PivotCalculatedFieldInsertView.InsertLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldInsertView.InsertLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Label.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Label.init -> void
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Name.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldInsertView.Name.init -> void
+ExPivot.Chrome.PivotCalculatedFieldInsertView.PivotCalculatedFieldInsertView(string! Name, string! Label, string! InsertLabel) -> void
+ExPivot.Chrome.PivotCalculatedFieldItemView
+ExPivot.Chrome.PivotCalculatedFieldItemView.<Clone>$() -> ExPivot.Chrome.PivotCalculatedFieldItemView!
+ExPivot.Chrome.PivotCalculatedFieldItemView.Deconstruct(out string! Name, out string! Formula, out bool Selected) -> void
+ExPivot.Chrome.PivotCalculatedFieldItemView.Equals(ExPivot.Chrome.PivotCalculatedFieldItemView? other) -> bool
+ExPivot.Chrome.PivotCalculatedFieldItemView.Formula.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldItemView.Formula.init -> void
+ExPivot.Chrome.PivotCalculatedFieldItemView.Name.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldItemView.Name.init -> void
+ExPivot.Chrome.PivotCalculatedFieldItemView.PivotCalculatedFieldItemView(string! Name, string! Formula, bool Selected) -> void
+ExPivot.Chrome.PivotCalculatedFieldItemView.Selected.get -> bool
+ExPivot.Chrome.PivotCalculatedFieldItemView.Selected.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView
+ExPivot.Chrome.PivotCalculatedFieldView.<Clone>$() -> ExPivot.Chrome.PivotCalculatedFieldView!
+ExPivot.Chrome.PivotCalculatedFieldView.CancelLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.CancelLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Commands.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldCommandView!>!
+ExPivot.Chrome.PivotCalculatedFieldView.Commands.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Deconstruct(out string! Title, out string! FieldsLabel, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldItemView!>! Fields, out string! None, out string! NameLabel, out string! Name, out string! FormulaLabel, out string! Formula, out string! InsertLabel, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldInsertView!>! Insertable, out string! Note, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldCommandView!>! Commands, out string? Refusal, out string! FrameLabel, out string! OkLabel, out string! CancelLabel) -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Equals(ExPivot.Chrome.PivotCalculatedFieldView? other) -> bool
+ExPivot.Chrome.PivotCalculatedFieldView.Fields.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldItemView!>!
+ExPivot.Chrome.PivotCalculatedFieldView.Fields.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.FieldsLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.FieldsLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Formula.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.Formula.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.FormulaLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.FormulaLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.FrameLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.FrameLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.InsertLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.InsertLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Insertable.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldInsertView!>!
+ExPivot.Chrome.PivotCalculatedFieldView.Insertable.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Name.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.Name.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.NameLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.NameLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.None.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.None.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Note.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.Note.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.OkLabel.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.OkLabel.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.PivotCalculatedFieldView(string! Title, string! FieldsLabel, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldItemView!>! Fields, string! None, string! NameLabel, string! Name, string! FormulaLabel, string! Formula, string! InsertLabel, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldInsertView!>! Insertable, string! Note, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotCalculatedFieldCommandView!>! Commands, string? Refusal, string! FrameLabel, string! OkLabel, string! CancelLabel) -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Refusal.get -> string?
+ExPivot.Chrome.PivotCalculatedFieldView.Refusal.init -> void
+ExPivot.Chrome.PivotCalculatedFieldView.Title.get -> string!
+ExPivot.Chrome.PivotCalculatedFieldView.Title.init -> void
+ExPivot.Chrome.PivotFieldListView.CalculatedField.get -> ExPivot.Chrome.PivotCalculatedFieldButtonView?
+ExPivot.Chrome.PivotFieldListView.CalculatedField.init -> void
+ExPivot.Chrome.PivotScriptSlots.CalculatedField = 65536 -> ExPivot.Chrome.PivotScriptSlots
+ExPivot.Components.ExPivot.ShowCalculatedFields.get -> bool
+ExPivot.Components.ExPivot.ShowCalculatedFields.set -> void
+override ExPivot.Chrome.PivotCalculatedFieldButtonView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotCalculatedFieldButtonView.GetHashCode() -> int
+override ExPivot.Chrome.PivotCalculatedFieldButtonView.ToString() -> string!
+override ExPivot.Chrome.PivotCalculatedFieldCommandView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotCalculatedFieldCommandView.GetHashCode() -> int
+override ExPivot.Chrome.PivotCalculatedFieldCommandView.ToString() -> string!
+override ExPivot.Chrome.PivotCalculatedFieldInsertView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotCalculatedFieldInsertView.GetHashCode() -> int
+override ExPivot.Chrome.PivotCalculatedFieldInsertView.ToString() -> string!
+override ExPivot.Chrome.PivotCalculatedFieldItemView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotCalculatedFieldItemView.GetHashCode() -> int
+override ExPivot.Chrome.PivotCalculatedFieldItemView.ToString() -> string!
+override ExPivot.Chrome.PivotCalculatedFieldView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotCalculatedFieldView.GetHashCode() -> int
+override ExPivot.Chrome.PivotCalculatedFieldView.ToString() -> string!
+static ExPivot.Chrome.PivotCalculatedFieldButtonView.operator !=(ExPivot.Chrome.PivotCalculatedFieldButtonView? left, ExPivot.Chrome.PivotCalculatedFieldButtonView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldButtonView.operator ==(ExPivot.Chrome.PivotCalculatedFieldButtonView? left, ExPivot.Chrome.PivotCalculatedFieldButtonView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldCommandView.operator !=(ExPivot.Chrome.PivotCalculatedFieldCommandView? left, ExPivot.Chrome.PivotCalculatedFieldCommandView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldCommandView.operator ==(ExPivot.Chrome.PivotCalculatedFieldCommandView? left, ExPivot.Chrome.PivotCalculatedFieldCommandView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldInsertView.operator !=(ExPivot.Chrome.PivotCalculatedFieldInsertView? left, ExPivot.Chrome.PivotCalculatedFieldInsertView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldInsertView.operator ==(ExPivot.Chrome.PivotCalculatedFieldInsertView? left, ExPivot.Chrome.PivotCalculatedFieldInsertView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldItemView.operator !=(ExPivot.Chrome.PivotCalculatedFieldItemView? left, ExPivot.Chrome.PivotCalculatedFieldItemView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldItemView.operator ==(ExPivot.Chrome.PivotCalculatedFieldItemView? left, ExPivot.Chrome.PivotCalculatedFieldItemView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldView.operator !=(ExPivot.Chrome.PivotCalculatedFieldView? left, ExPivot.Chrome.PivotCalculatedFieldView? right) -> bool
+static ExPivot.Chrome.PivotCalculatedFieldView.operator ==(ExPivot.Chrome.PivotCalculatedFieldView? left, ExPivot.Chrome.PivotCalculatedFieldView? right) -> bool

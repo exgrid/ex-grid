@@ -3,7 +3,7 @@
 // engine's PivotCube, AxisNode and ItemRef. The order totals are merged in is C#'s, leaf by leaf, each
 // leaf into its row's ancestors and its column's, so a double total agrees with C#'s to the last bit.
 
-import { evaluateExpression } from '../aggregates/expression';
+import { evaluateExpression, type PivotExpression } from '../aggregates/expression';
 import { PartColumns, emptyValue, type AggregateValue } from '../aggregates/parts';
 import { fromPublicKey, itemValueOf, type ItemKey, type PivotItemKey } from '../items/item-key';
 import { metasUnder } from '../fields/grouped-fields';
@@ -224,15 +224,16 @@ export function readCell(parts: CubeParts, row: AxisNode, column: AxisNode, sour
     return parts.cells.read(row.id, column.id, source, aggregation);
 }
 
-/** A Value Field's figure at a row and a column of a cube: its Aggregation's answer, or its Custom Aggregation evaluated over
- * the Aggregations it reads there (ADR-0888). */
-export function readValueField(parts: CubeParts, row: AxisNode, column: AxisNode, value: Pick<PivotValueField, 'field' | 'aggregation' | 'customAggregation'>): AggregateValue {
+/** A Value Field's figure at a row and a column of a cube: its Aggregation's answer, or what it computes in its place, `computed`,
+ * a Custom Aggregation's expression or a calculated field's (ADR-0888, ADR-0914), evaluated over the Aggregations read there. */
+export function readValueField(parts: CubeParts, row: AxisNode, column: AxisNode, value: Pick<PivotValueField, 'field' | 'aggregation'>,
+    computed: PivotExpression | undefined): AggregateValue {
     const read = (field: string, aggregation: PivotAggregation): AggregateValue => {
         const source = parts.sources.indexOf(field);
         if (source < 0) throw new Error(`Internal: the cube holds no '${field}'.`);
         return readCell(parts, row, column, source, aggregation);
     };
-    return value.customAggregation === undefined ? read(value.field, value.aggregation) : evaluateExpression(value.customAggregation.expression, value.field, read);
+    return computed === undefined ? read(value.field, value.aggregation) : evaluateExpression(computed, value.field, read);
 }
 
 let partsOfCube: (cube: PivotCube) => CubeParts;
@@ -307,7 +308,7 @@ export class PivotCube {
             return false;
         }
         for (const value of layout.values) {
-            for (const { field, aggregation } of readsOf(value)) {
+            for (const { field, aggregation } of readsOf(layout, value)) {
                 const source = this.#parts.sources.indexOf(field);
                 if (source < 0 || !pivotAggregations.includes(aggregation) || !elementAt(this.#values, source).answers(aggregation)) return false;
             }

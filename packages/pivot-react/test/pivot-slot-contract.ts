@@ -54,9 +54,9 @@ async function press(control: HTMLElement): Promise<void> {
 
 /** Types `text` as the browser does: through the field's own value setter, which a framework's change tracking reads,
  * and an input event after it. */
-async function typeText(field: HTMLInputElement, text: string): Promise<void> {
+async function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string): Promise<void> {
     await act(async () => {
-        if (!Reflect.set(HTMLInputElement.prototype, 'value', text, field)) throw new Error('This document\'s fields have no value setter.');
+        if (!Reflect.set(field instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value', text, field)) throw new Error('This document\'s fields have no value setter.');
         field.dispatchEvent(new Event('input', { bubbles: true }));
         await Promise.resolve();
     });
@@ -276,6 +276,33 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
             expect(layouts.at(-1)?.values[0]?.conditionalFormats).toMatchObject([
                 { kind: 'cell', operand: 5, look: { fontColour: '#9C0006', bold: true, fill: '#00FF00' } }, { kind: 'iconSet', set: '3TrafficLights1' },
             ]);
+        });
+
+        it('ADR-0914 (PV-120): Calculated Field… draws the pivot\'s fields and draft, a refusal said and a field put in at a press, and OK applies them', async () => {
+            const { root, layouts } = await mounted(chrome, host);
+            const opener = within(root).getByRole('button', { name: 'Calculated Field…' });
+            await press(opener);
+            const settings = frameOf(root, 'dialog');
+            const nameBox = within(settings).getByLabelText('Name');
+            const formula = within(settings).getByLabelText('Formula');
+            if (!(nameBox instanceof HTMLInputElement) || !(formula instanceof HTMLTextAreaElement)) throw new Error('A name is a text field, and a formula a text area.');
+            const off = (): readonly (string | null)[] => ['Add', 'Modify', 'Delete'].map(label => buttonOf(settings, label).getAttribute('aria-disabled'));
+            expect([document.activeElement, off()]).toEqual([nameBox, ['true', 'true', 'true']]);
+            await typeText(nameBox, 'Half');
+            await typeText(formula, '=VLOOKUP(Amount)');
+            await press(buttonOf(settings, 'Add'));
+            expect(within(settings).getByRole('alert').textContent).toContain('The function VLOOKUP cannot be used here.');
+            await typeText(formula, '');
+            await press(within(settings).getByRole('button', { name: 'Insert Amount' }));
+            expect([formula.value, document.activeElement, formula.selectionStart]).toEqual(['=Amount', formula, 7]);
+            await typeText(formula, '=Amount/2');
+            await press(buttonOf(settings, 'Add'));
+            const listed = within(settings).getByRole('group', { name: 'Calculated fields' });
+            expect(within(listed).getByRole('button', { pressed: true }).textContent).toBe('Half =Amount/2');
+            expect(off()).toEqual(['true', 'true', 'false']);
+            await press(buttonOf(settings, 'OK'));
+            expect([root.querySelector('.ex-pivot-popup'), document.activeElement]).toEqual([null, opener]);
+            expect([layouts.at(-1)?.calculatedFields, layouts.at(-1)?.values.map(value => value.field)]).toEqual([[{ name: 'Half', formula: '=Amount/2' }], ['Amount', 'Half']]);
         });
 
         it('ADR-0887: Reports draws the Saved Reports, the one on screen marked, and Save Report As… the draft in its place, a name replaced and a blank one said', async () => {

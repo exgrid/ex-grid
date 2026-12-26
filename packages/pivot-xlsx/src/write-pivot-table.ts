@@ -75,6 +75,9 @@ function checkLayout(layout: PivotLayout, fields: readonly PivotField[]): void {
         throw refuse('A PivotTable is written for a report with a Value Field and a field in Rows or Columns.');
     }
     for (const value of layout.values) {
+        if (layout.calculatedFields?.some(({ name }) => name === value.field) === true) {
+            throw refuse(`${value.field} is a calculated field, which is not written into a PivotTable yet.`);
+        }
         const field = fields.find(candidate => candidate.name === value.field);
         // A layout that names no field of the source is the source's to refuse.
         if (field === undefined) continue;

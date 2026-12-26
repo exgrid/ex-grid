@@ -369,6 +369,25 @@ public static class PivotEngine
     private static bool HoldsDates(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared, string field)
         => layout.Groups.Named(field) is null && declared.TryGetValue(field, out var meta) && meta.Field is { Type: PivotFieldType.Date, DatePart: null };
 
+    // The calculated fields of a layout (ADR-0914): each named as no field is, and reading fields that are declared, no
+    // ring among them.
+    private static void ValidateCalculated(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared)
+    {
+        if (layout.CalculatedFields.Count == 0)
+            return;
+        var taken = declared.Keys.Concat(declared.Values.Select(meta => meta.Info.Caption)).Concat(layout.Groups.Select(group => group.Name))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in layout.CalculatedFields.Select(field => field.Name))
+        {
+            if (taken.Contains(name))
+                throw new InvalidOperationException($"The calculated field '{name}' has the name of a Pivot Field, its caption or its group (ADR-0914).");
+            if (PivotCalculatedFields.Problem(layout.CalculatedFields, name) is { } problem)
+                throw new InvalidOperationException(problem);
+            if (PivotCalculatedFields.Reads(layout.CalculatedFields, name).FirstOrDefault(field => !declared.ContainsKey(field)) is { } unknown)
+                throw new InvalidOperationException($"The calculated field '{name}' reads '{unknown}', and no Pivot Field of that name is declared (ADR-0914).");
+        }
+    }
+
     private static void Validate(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared)
     {
         foreach (var group in layout.Groups)
@@ -378,6 +397,7 @@ public static class PivotEngine
             if (group.Name != group.Field && declared.ContainsKey(group.Name))
                 throw new InvalidOperationException($"The layout groups '{group.Field}' as '{group.Name}', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783).");
         }
+        ValidateCalculated(layout, declared);
         bool Placeable(string field) => declared.ContainsKey(field) || layout.Groups.Named(field) is not null;
         var standing = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (area, placements) in new[]
@@ -388,6 +408,8 @@ public static class PivotEngine
             foreach (var placement in placements)
             {
                 ArgumentNullException.ThrowIfNull(placement, nameof(layout));
+                if (!Placeable(placement.Field) && layout.CalculatedFields.Named(placement.Field) is not null)
+                    throw new InvalidOperationException($"The layout places the calculated field '{placement.Field}' in {area}; one stands in Values only (ADR-0914).");
                 if (!Placeable(placement.Field))
                     throw new InvalidOperationException($"The layout places '{placement.Field}' in {area}, and no Pivot Field of that name is declared (ADR-0060).");
                 if (!standing.Add(placement.Field))
@@ -421,7 +443,10 @@ public static class PivotEngine
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
             if (!declared.ContainsKey(value.Field) && layout.Groups.Named(value.Field) is not null)
                 throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783).");
-            if (!declared.ContainsKey(value.Field))
+            var calculated = layout.CalculatedFields.Named(value.Field) is not null;
+            if (calculated && (value.Aggregation != PivotAggregation.Sum || value.CustomAggregation is not null))
+                throw new InvalidOperationException($"The Value Field of the calculated field '{value.Field}' is summarised by {value.CustomAggregation?.Name ?? PivotLayoutJson.Name(value.Aggregation)}; a calculated field is summarised by sum alone (ADR-0914).");
+            if (!calculated && !declared.ContainsKey(value.Field))
                 throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and no Pivot Field of that name is declared (ADR-0060).");
             if (!Enum.IsDefined(value.Aggregation))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Aggregation ({value.Aggregation}).");

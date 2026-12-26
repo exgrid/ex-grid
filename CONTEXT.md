@@ -507,7 +507,7 @@ the Consumer declares it. The text is Excel's structured reference, `=[@pnl]/[@n
 narrower than a sheet's **Formula**; a value it needs that is missing, or a divisor of zero, makes it Blank
 ([ADR-0802](./docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md),
 [ADR-0894](./docs/adr/0894-a-user-adds-a-computed-column-to-a-grid-and-the-consumer-holds-it.md)).
-_Avoid_: calculated column, derived column, calculated field (Excel's, which divides a pivot's sums)
+_Avoid_: calculated column, derived column, calculated field (a pivot's, over sums)
 
 **Entered Column**:
 A column of a Board Input that no source holds and the user fills in on a grid, each value kept by the key that
@@ -2211,7 +2211,13 @@ _Avoid_: group (that is Group…'s), category, display folder
 A name and arithmetic over Aggregations of one field or several, which a Value Field carries in place of an
 Aggregation, such as Sum of Revenue divided by Sum of Units; evaluated at every cell and total over its own records'
 ([ADR-0888](./docs/adr/0888-a-custom-aggregation-is-arithmetic-over-aggregations-carried-in-the-layout.md)).
-_Avoid_: calculated field (Excel's, which its user types), measure, aggregate function
+_Avoid_: calculated field (the one a user writes), measure, aggregate function
+
+**Calculated Field**:
+A name and a formula a user writes in ExPivot, over the sums of Pivot Fields, such as `=(Revenue-Cost)/Revenue`. It stands in Values,
+is evaluated at every cell and total over its own records' sums, and is carried by the Pivot Layout
+([ADR-0914](./docs/adr/0914-a-calculated-field-is-a-short-formula-the-user-writes-over-sums-and-exsheet-does-not-read-it.md)).
+_Avoid_: calculated column, measure; Formula (that is a sheet's), Custom Aggregation (the one an application declares)
 
 **Σ Values**:
 The pseudo-field that says where the Value Fields' captions stand when there are two or more — in

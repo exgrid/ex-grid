@@ -48,7 +48,7 @@ public sealed class MudPivotChrome : IPivotChrome
     /// <see cref="MudGridChrome"/>'s.</summary>
     public PivotScriptSlots ScriptSlots => PivotScriptSlots.Menu | PivotScriptSlots.Toolbar | PivotScriptSlots.StaleReport
         | PivotScriptSlots.ReportFilters | PivotScriptSlots.ItemFilter | PivotScriptSlots.FieldSettings | PivotScriptSlots.ValueFieldSettings
-        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.Group | PivotScriptSlots.EmptyCells | PivotScriptSlots.SaveReport | PivotScriptSlots.ConditionalFormats | PivotScriptSlots.FieldList
+        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.Group | PivotScriptSlots.EmptyCells | PivotScriptSlots.SaveReport | PivotScriptSlots.ConditionalFormats | PivotScriptSlots.CalculatedField | PivotScriptSlots.FieldList
         | PivotScriptSlots.DetailsTabs | PivotScriptSlots.DetailsDialog;
 
     /// <summary>A menu when the Script Core draws the pivot (ADR-0410): <c>MudButton</c> items, each marked
@@ -107,6 +107,11 @@ public sealed class MudPivotChrome : IPivotChrome
     /// to the pivot in the browser.</summary>
     public RenderFragment? ConditionalFormats(PivotConditionalFormatsView view)
         => ScriptView<MudPivotScriptConditionalFormats, PivotConditionalFormatsView>(view, chrome: false);
+
+    /// <summary>Calculated Field… when the Script Core draws the pivot (ADR-0914, ADR-0410): MudBlazor buttons and text fields,
+    /// marked for the script that hands each change to the pivot in the browser.</summary>
+    public RenderFragment? CalculatedField(PivotCalculatedFieldView view)
+        => ScriptView<MudPivotScriptCalculatedField, PivotCalculatedFieldView>(view, chrome: false);
 
     /// <summary>The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410): MudBlazor's search,
     /// checkboxes and entry buttons, marked for the script that hands each tick, press and drag to the pivot in the

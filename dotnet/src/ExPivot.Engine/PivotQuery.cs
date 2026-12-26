@@ -166,7 +166,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         foreach (var value in layout.Values)
         {
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
-            foreach (var (field, aggregation) in value.Reads)
+            foreach (var (field, aggregation) in PivotCalculatedFields.ReadsOf(layout, value))
             {
                 var parts = PartsOf(aggregation);
                 if (index.TryGetValue(field, out var at))

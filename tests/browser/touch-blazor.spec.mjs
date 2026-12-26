@@ -136,7 +136,10 @@ for (const chrome of ['builtin', 'mud']) {
             const inRows = (before ?? '').replace(/^Rows: /u, '').split(', ').filter(name => name !== '');
             const name = names.find(candidate => !inRows.includes(candidate));
             expect(name, `a field not in Rows among ${JSON.stringify(names)}`).toBeDefined();
-            const from = await middle(pane.locator(`[${fieldMark}="${name}"] .ex-pivot-grip`).first());
+            // The list shows two or three fields of its own on a phone: the grip is brought into it first, as a finger does.
+            const grip = pane.locator(`[${fieldMark}="${name}"] .ex-pivot-grip`).first();
+            await grip.scrollIntoViewIfNeeded();
+            const from = await middle(grip);
             const to = await middle(rows.locator(chrome === 'mud' ? '[data-ex-pivot-entry]' : '.ex-pivot-entry').last());
             await touch('touchStart', from);
             await touch('touchMove', { x: Math.round((from.x + to.x) / 2), y: Math.round((from.y + to.y) / 2) });

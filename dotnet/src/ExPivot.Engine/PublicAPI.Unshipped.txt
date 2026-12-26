@@ -1,1 +1,50 @@
 #nullable enable
+ExPivot.Engine.PivotCalculatedField
+ExPivot.Engine.PivotCalculatedField.<Clone>$() -> ExPivot.Engine.PivotCalculatedField!
+ExPivot.Engine.PivotCalculatedField.Equals(ExPivot.Engine.PivotCalculatedField? other) -> bool
+ExPivot.Engine.PivotCalculatedField.Formula.get -> string!
+ExPivot.Engine.PivotCalculatedField.Name.get -> string!
+ExPivot.Engine.PivotCalculatedField.PivotCalculatedField(string! name, string! formula) -> void
+ExPivot.Engine.PivotField.Calculated.get -> ExPivot.Engine.PivotCalculatedField?
+ExPivot.Engine.PivotFormula
+ExPivot.Engine.PivotFormulaException
+ExPivot.Engine.PivotFormulaException.At.get -> int?
+ExPivot.Engine.PivotFormulaException.Function.get -> string?
+ExPivot.Engine.PivotFormulaException.Refusal.get -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.Arguments = 6 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.Function = 5 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.NoField = 1 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.NotAFormula = 0 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.OpenParenthesis = 2 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.OpenQuote = 3 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.TooDeep = 4 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotFormulaRefusal.Unread = 7 -> ExPivot.Engine.PivotFormulaRefusal
+ExPivot.Engine.PivotLayout.CalculatedFieldReads(string! name) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExPivot.Engine.PivotLayout.CalculatedFields.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotCalculatedField!>!
+ExPivot.Engine.PivotLayout.CalculatedFields.init -> void
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 9 -> int
+override ExPivot.Engine.PivotCalculatedField.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotCalculatedField.GetHashCode() -> int
+override ExPivot.Engine.PivotCalculatedField.ToString() -> string!
+static ExPivot.Engine.PivotCalculatedField.operator !=(ExPivot.Engine.PivotCalculatedField? left, ExPivot.Engine.PivotCalculatedField? right) -> bool
+static ExPivot.Engine.PivotCalculatedField.operator ==(ExPivot.Engine.PivotCalculatedField? left, ExPivot.Engine.PivotCalculatedField? right) -> bool
+static ExPivot.Engine.PivotExpression.And(params ExPivot.Engine.PivotExpression![]! of) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Equal(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.If(ExPivot.Engine.PivotExpression! condition, ExPivot.Engine.PivotExpression! then, ExPivot.Engine.PivotExpression! otherwise) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.IfError(ExPivot.Engine.PivotExpression! value, ExPivot.Engine.PivotExpression! otherwise) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Int(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Not(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.NotEqual(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Or(params ExPivot.Engine.PivotExpression![]! of) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Round(ExPivot.Engine.PivotExpression! value, ExPivot.Engine.PivotExpression! places) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.RoundDown(ExPivot.Engine.PivotExpression! value, ExPivot.Engine.PivotExpression! places) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.RoundUp(ExPivot.Engine.PivotExpression! value, ExPivot.Engine.PivotExpression! places) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator <(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator <=(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator >(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator >=(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotFormula.Functions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ExPivot.Engine.PivotFormula.NameOf(string! name) -> string!
+static ExPivot.Engine.PivotFormula.Read(string! text) -> ExPivot.Engine.PivotExpression!
+*REMOVED*const ExPivot.Engine.PivotLayoutJson.NewestVersion = 8 -> int

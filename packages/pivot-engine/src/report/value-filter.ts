@@ -7,6 +7,7 @@
 
 import { cubeParts, readValueField, type AxisNode, type PivotCube } from '../cube/cube';
 import { hiddenPathsOf, queryForLayout, withHiddenPaths, type PivotQuery, type PivotQueryField } from '../cube/query';
+import { computedBy } from '../layout/calculated-field';
 import type { PivotItemKey } from '../items/item-key';
 import {
     createPivotFieldPlacement, createPivotLayout, withLayout, type PivotFieldPlacement, type PivotLayout, type PivotValueFilter,
@@ -71,6 +72,7 @@ export function valueFilterQuestion(working: PivotLayout, step: ValueFilterStep,
             ...(valueField.customAggregation === undefined ? {} : { customAggregation: valueField.customAggregation }),
         }],
         ...(working.groups === undefined ? {} : { groups: working.groups }),
+        ...(working.calculatedFields === undefined ? {} : { calculatedFields: working.calculatedFields }),
     });
     const paths = new Map([...own, ...across].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
     const layout = withHiddenPaths(asked, paths);
@@ -87,8 +89,9 @@ export function failingPaths(working: PivotLayout, step: ValueFilterStep, cube: 
     const parts = cubeParts(cube);
     const axis = step.axis === 'rows' ? parts.rows : parts.columns;
     const otherRoot = step.axis === 'rows' ? parts.columns.root : parts.rows.root;
+    const computed = computedBy(working, valueField);
     const figure = (node: AxisNode): number | undefined => {
-        const read = step.axis === 'rows' ? readValueField(parts, node, otherRoot, valueField) : readValueField(parts, otherRoot, node, valueField);
+        const read = step.axis === 'rows' ? readValueField(parts, node, otherRoot, valueField, computed) : readValueField(parts, otherRoot, node, valueField, computed);
         return read.kind === 'number' ? read.number : undefined;
     };
     const failing: (readonly PivotItemKey[])[] = [];

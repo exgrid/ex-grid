@@ -1,0 +1,1373 @@
+{
+  "about": "Calculated fields (ADR-0914): a formula the user writes over the sums of fields, computed at every cell, subtotal and grand total over its own sums. The expectations were written by the C# engine and checked by hand.",
+  "kind": "pivotReport",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0914: a sum over a sum is computed at every total from its own sums, and never averaged from the figures below",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          },
+          {
+            "field": "Quantity"
+          },
+          {
+            "field": "Price"
+          }
+        ]
+      },
+      "records": [
+        [
+          "East",
+          "Apples",
+          null,
+          {
+            "decimal": "100"
+          },
+          {
+            "integer": "10"
+          },
+          true
+        ],
+        [
+          "East",
+          "Pears",
+          null,
+          {
+            "decimal": "50"
+          },
+          {
+            "integer": "2"
+          },
+          true
+        ],
+        [
+          "West",
+          "Apples",
+          null,
+          {
+            "decimal": "70"
+          },
+          {
+            "integer": "0"
+          },
+          true
+        ],
+        [
+          "North",
+          "Apples",
+          null,
+          null,
+          {
+            "integer": "4"
+          },
+          true
+        ],
+        [
+          "South",
+          "Apples",
+          null,
+          null,
+          null,
+          true
+        ]
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Sum of Price"
+        ],
+        "lines": [
+          "i East || 150 | 12 | 12.5",
+          "i North ||  | 4 | 0",
+          "i South ||  |  |",
+          "i West || 70 | 0 | #DIV/0!",
+          "t Grand Total || 220 | 16 | 13.75"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: a field's name is its sum whatever the field is summarised by beside it",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Doubled",
+            "formula": "=Amount*2"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "average"
+          },
+          {
+            "field": "Doubled"
+          }
+        ]
+      },
+      "also": [
+        "captions"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Average of Amount",
+          "Sum of Doubled"
+        ],
+        "lines": [
+          "i East || 60 | 360",
+          "i North || 10 | 20",
+          "i West || 45 | 180",
+          "i (blank) || 5 | 10",
+          "t Grand Total || 40.71428571 | 570"
+        ],
+        "spans": [],
+        "captions": [
+          "Average of Amount",
+          "Sum of Doubled"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0914: the grand total of a product is the product of the sums",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Product of sums",
+            "formula": "=Amount*Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Product of sums"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Product of sums"
+        ],
+        "lines": [
+          "i East || 3240",
+          "i North || 10",
+          "i West || 810",
+          "i (blank) || 5",
+          "t Grand Total || 8265"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: operators in Excel's order of precedence, each from the left",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "A",
+            "formula": "=1+2*3^2-Quantity*0"
+          },
+          {
+            "name": "B",
+            "formula": "=-2^2+Quantity*0"
+          },
+          {
+            "name": "C",
+            "formula": "=2^3^2+Quantity*0"
+          },
+          {
+            "name": "D",
+            "formula": "=100-10-5+Quantity*0"
+          },
+          {
+            "name": "E",
+            "formula": "=50%*200+Quantity*0"
+          },
+          {
+            "name": "F",
+            "formula": "=(1+2)*3+Quantity*0"
+          },
+          {
+            "name": "G",
+            "formula": "=1+1=2+Quantity*0"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "A"
+          },
+          {
+            "field": "B"
+          },
+          {
+            "field": "C"
+          },
+          {
+            "field": "D"
+          },
+          {
+            "field": "E"
+          },
+          {
+            "field": "F"
+          },
+          {
+            "field": "G"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of A",
+          "Sum of B",
+          "Sum of C",
+          "Sum of D",
+          "Sum of E",
+          "Sum of F",
+          "Sum of G"
+        ],
+        "lines": [
+          "i East || 19 | 4 | 64 | 85 | 100 | 9 | 1",
+          "i North || 19 | 4 | 64 | 85 | 100 | 9 | 1",
+          "i West || 19 | 4 | 64 | 85 | 100 | 9 | 1",
+          "i (blank) || 19 | 4 | 64 | 85 | 100 | 9 | 1",
+          "t Grand Total || 19 | 4 | 64 | 85 | 100 | 9 | 1"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: comparisons, AND, OR and NOT answer 1 or 0",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Big",
+            "formula": "=Amount>=100"
+          },
+          {
+            "name": "Both",
+            "formula": "=AND(Amount>50,Quantity<10)"
+          },
+          {
+            "name": "Either",
+            "formula": "=OR(Amount>50,Quantity<1)"
+          },
+          {
+            "name": "Neither",
+            "formula": "=NOT(Amount<>70)"
+          },
+          {
+            "name": "One",
+            "formula": "=AND(Amount)"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          },
+          {
+            "field": "Quantity"
+          },
+          {
+            "field": "Big"
+          },
+          {
+            "field": "Both"
+          },
+          {
+            "field": "Either"
+          },
+          {
+            "field": "Neither"
+          },
+          {
+            "field": "One"
+          }
+        ]
+      },
+      "records": [
+        [
+          "East",
+          "Apples",
+          null,
+          {
+            "decimal": "100"
+          },
+          {
+            "integer": "10"
+          },
+          true
+        ],
+        [
+          "East",
+          "Pears",
+          null,
+          {
+            "decimal": "50"
+          },
+          {
+            "integer": "2"
+          },
+          true
+        ],
+        [
+          "West",
+          "Apples",
+          null,
+          {
+            "decimal": "70"
+          },
+          {
+            "integer": "0"
+          },
+          true
+        ],
+        [
+          "North",
+          "Apples",
+          null,
+          null,
+          {
+            "integer": "4"
+          },
+          true
+        ],
+        [
+          "South",
+          "Apples",
+          null,
+          null,
+          null,
+          true
+        ]
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Sum of Big",
+          "Sum of Both",
+          "Sum of Either",
+          "Sum of Neither",
+          "Sum of One"
+        ],
+        "lines": [
+          "i East || 150 | 12 | 1 | 0 | 1 | 0 | 1",
+          "i North ||  | 4 |  | 0 | 0 |  |",
+          "i South ||  |  |  |  |  |  |",
+          "i West || 70 | 0 | 0 | 1 | 1 | 1 | 1",
+          "t Grand Total || 220 | 16 | 1 | 0 | 1 | 0 | 1"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: IF takes the branch its condition says, and an error in the other is not the answer",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Safe",
+            "formula": "=IF(Quantity=0,0,Amount/Quantity)"
+          },
+          {
+            "name": "Short",
+            "formula": "=IF(Quantity>3,Amount)"
+          },
+          {
+            "name": "Wrong",
+            "formula": "=IF(1/Quantity,1,2)"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          },
+          {
+            "field": "Quantity"
+          },
+          {
+            "field": "Safe"
+          },
+          {
+            "field": "Short"
+          },
+          {
+            "field": "Wrong"
+          }
+        ]
+      },
+      "records": [
+        [
+          "East",
+          "Apples",
+          null,
+          {
+            "decimal": "100"
+          },
+          {
+            "integer": "10"
+          },
+          true
+        ],
+        [
+          "East",
+          "Pears",
+          null,
+          {
+            "decimal": "50"
+          },
+          {
+            "integer": "2"
+          },
+          true
+        ],
+        [
+          "West",
+          "Apples",
+          null,
+          {
+            "decimal": "70"
+          },
+          {
+            "integer": "0"
+          },
+          true
+        ],
+        [
+          "North",
+          "Apples",
+          null,
+          null,
+          {
+            "integer": "4"
+          },
+          true
+        ],
+        [
+          "South",
+          "Apples",
+          null,
+          null,
+          null,
+          true
+        ]
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Sum of Safe",
+          "Sum of Short",
+          "Sum of Wrong"
+        ],
+        "lines": [
+          "i East || 150 | 12 | 12.5 | 150 | 1",
+          "i North ||  | 4 | 0 | 0 | 1",
+          "i South ||  |  |  |  |",
+          "i West || 70 | 0 | 0 | 0 | #DIV/0!",
+          "t Grand Total || 220 | 16 | 13.75 | 220 | 1"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: IFERROR answers its second where the first is an error",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Shown",
+            "formula": "=IFERROR(Amount/Quantity,-1)"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Shown"
+          }
+        ]
+      },
+      "records": [
+        [
+          "East",
+          "Apples",
+          null,
+          {
+            "decimal": "100"
+          },
+          {
+            "integer": "10"
+          },
+          true
+        ],
+        [
+          "East",
+          "Pears",
+          null,
+          {
+            "decimal": "50"
+          },
+          {
+            "integer": "2"
+          },
+          true
+        ],
+        [
+          "West",
+          "Apples",
+          null,
+          {
+            "decimal": "70"
+          },
+          {
+            "integer": "0"
+          },
+          true
+        ],
+        [
+          "North",
+          "Apples",
+          null,
+          null,
+          {
+            "integer": "4"
+          },
+          true
+        ],
+        [
+          "South",
+          "Apples",
+          null,
+          null,
+          null,
+          true
+        ]
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Shown"
+        ],
+        "lines": [
+          "i East || 12.5",
+          "i North || 0",
+          "i South ||",
+          "i West || -1",
+          "t Grand Total || 13.75"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: a half rounds away from 0, before the point too, and a double from the fifteen digits it holds",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "P",
+            "formula": "=ROUND(2.675+Quantity*0,2)"
+          },
+          {
+            "name": "N",
+            "formula": "=ROUND(-2.5+Quantity*0,0)"
+          },
+          {
+            "name": "T",
+            "formula": "=ROUND(1250+Quantity*0,-2)"
+          },
+          {
+            "name": "U",
+            "formula": "=ROUNDUP(1.001+Quantity*0,2)"
+          },
+          {
+            "name": "D",
+            "formula": "=ROUNDDOWN(-1.999+Quantity*0,2)"
+          },
+          {
+            "name": "I",
+            "formula": "=INT(-1.2+Quantity*0)"
+          },
+          {
+            "name": "X",
+            "formula": "=ROUND(Amount,29)"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "P",
+            "numberFormat": "G"
+          },
+          {
+            "field": "N",
+            "numberFormat": "G"
+          },
+          {
+            "field": "T",
+            "numberFormat": "G"
+          },
+          {
+            "field": "U",
+            "numberFormat": "G"
+          },
+          {
+            "field": "D",
+            "numberFormat": "G"
+          },
+          {
+            "field": "I",
+            "numberFormat": "G"
+          },
+          {
+            "field": "X",
+            "numberFormat": "G"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of P",
+          "Sum of N",
+          "Sum of T",
+          "Sum of U",
+          "Sum of D",
+          "Sum of I",
+          "Sum of X"
+        ],
+        "lines": [
+          "i East || 2.68 | -3 | 1300 | 1.01 | -1.99 | -2 | #NUM!",
+          "i North || 2.68 | -3 | 1300 | 1.01 | -1.99 | -2 | #NUM!",
+          "i West || 2.68 | -3 | 1300 | 1.01 | -1.99 | -2 | #NUM!",
+          "i (blank) || 2.68 | -3 | 1300 | 1.01 | -1.99 | -2 | #NUM!",
+          "t Grand Total || 2.68 | -3 | 1300 | 1.01 | -1.99 | -2 | #NUM!"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: a rounded quotient, and one beyond a decimal",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "R",
+            "formula": "=ROUND(Amount/7,3)"
+          },
+          {
+            "name": "B",
+            "formula": "=ROUND(10^30*Quantity,-28)"
+          },
+          {
+            "name": "S",
+            "formula": "=ROUND(Quantity/10^20,25)"
+          },
+          {
+            "name": "L",
+            "formula": "=ROUND(123456789012345*Quantity/3,-3)"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "R",
+            "numberFormat": "G"
+          },
+          {
+            "field": "B",
+            "numberFormat": "G"
+          },
+          {
+            "field": "S",
+            "numberFormat": "G"
+          },
+          {
+            "field": "L",
+            "numberFormat": "G"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of R",
+          "Sum of B",
+          "Sum of S",
+          "Sum of L"
+        ],
+        "lines": [
+          "i East || 25.714 | 1.8E+31 | 0.00000000000000000018 | 740740734074000",
+          "i North || 1.429 | 1E+30 | 0.00000000000000000001 | 41152263004000",
+          "i West || 12.857 | 9E+30 | 0.00000000000000000009 | 370370367037000",
+          "i (blank) || 0.714 | 1E+30 | 0.00000000000000000001 | 41152263004000",
+          "t Grand Total || 40.714 | 2.9E+31 | 0.00000000000000000029 | 1193415627119000"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: every function",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Abs",
+            "formula": "=ABS(0-Amount)"
+          },
+          {
+            "name": "Low",
+            "formula": "=MIN(Amount,Quantity,20)"
+          },
+          {
+            "name": "High",
+            "formula": "=max(Amount,Quantity)"
+          },
+          {
+            "name": "All",
+            "formula": "=Sum(Amount,Quantity,1)"
+          },
+          {
+            "name": "Root",
+            "formula": "=SQRT(Amount)"
+          },
+          {
+            "name": "Square",
+            "formula": "=POWER(Quantity,2)"
+          },
+          {
+            "name": "Log",
+            "formula": "=LN(EXP(Quantity))"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Abs"
+          },
+          {
+            "field": "Low"
+          },
+          {
+            "field": "High"
+          },
+          {
+            "field": "All"
+          },
+          {
+            "field": "Root"
+          },
+          {
+            "field": "Square"
+          },
+          {
+            "field": "Log"
+          }
+        ]
+      },
+      "records": [
+        [
+          "East",
+          "Apples",
+          null,
+          {
+            "decimal": "100"
+          },
+          {
+            "integer": "10"
+          },
+          true
+        ],
+        [
+          "East",
+          "Pears",
+          null,
+          {
+            "decimal": "50"
+          },
+          {
+            "integer": "2"
+          },
+          true
+        ],
+        [
+          "West",
+          "Apples",
+          null,
+          {
+            "decimal": "70"
+          },
+          {
+            "integer": "0"
+          },
+          true
+        ],
+        [
+          "North",
+          "Apples",
+          null,
+          null,
+          {
+            "integer": "4"
+          },
+          true
+        ],
+        [
+          "South",
+          "Apples",
+          null,
+          null,
+          null,
+          true
+        ]
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Abs",
+          "Sum of Low",
+          "Sum of High",
+          "Sum of All",
+          "Sum of Root",
+          "Sum of Square",
+          "Sum of Log"
+        ],
+        "lines": [
+          "i East || 150 | 12 | 150 | 163 | 12.24744871 | 144 | 12",
+          "i North ||  | 4 | 4 | 5 |  | 16 | 4",
+          "i South ||  |  |  |  |  |  |",
+          "i West || 70 | 0 | 70 | 71 | 8.366600265 | 0 | 0",
+          "t Grand Total || 220 | 16 | 220 | 237 | 14.83239697 | 256 | 16"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: a calculated field another reads is written out in its place, whichever stands first",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Twice",
+            "formula": "=Price*2"
+          },
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Twice"
+          },
+          {
+            "field": "Price"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Twice",
+          "Sum of Price"
+        ],
+        "lines": [
+          "i East || 20 | 10",
+          "i North || 20 | 10",
+          "i West || 20 | 10",
+          "i (blank) || 10 | 5",
+          "t Grand Total || 19.65517241 | 9.827586207"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: names in quotes, a quote written twice, and names beyond ASCII",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "It's a price",
+            "formula": "=Amount/Quantity"
+          },
+          {
+            "name": "単価の2倍",
+            "formula": "='It''s a price'*2"
+          },
+          {
+            "name": "さらに2倍",
+            "formula": "=単価の2倍*2"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "さらに2倍"
+          },
+          {
+            "field": "It's a price"
+          }
+        ]
+      },
+      "also": [
+        "captions"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of さらに2倍",
+          "Sum of It's a price"
+        ],
+        "lines": [
+          "i East || 40 | 10",
+          "i North || 40 | 10",
+          "i West || 40 | 10",
+          "i (blank) || 20 | 5",
+          "t Grand Total || 39.31034483 | 9.827586207"
+        ],
+        "spans": [],
+        "captions": [
+          "Sum of さらに2倍",
+          "Sum of It's a price"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0914: it is ordered, filtered and shown as any other value is",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region",
+            "sort": {
+              "direction": "descending",
+              "byValue": 0
+            },
+            "valueFilter": {
+              "value": 0,
+              "comparison": "greaterThan",
+              "operand": 5
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Price"
+          },
+          {
+            "field": "Price",
+            "showValuesAs": "percentOfGrandTotal"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Price",
+          "Sum of Price2"
+        ],
+        "lines": [
+          "i East || 10 | 100.00%",
+          "i North || 10 | 100.00%",
+          "i West || 10 | 100.00%",
+          "t Grand Total || 10 | 100.00%"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: subtotals and a column field's totals are computed over their own records",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Price"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "FALSE",
+          "TRUE",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 10 | 10 | 10",
+          "i   Apples ||  | 10 | 10",
+          "i   Pears || 10 |  | 10",
+          "g [-]North || 10 |  | 10",
+          "i   Pears || 10 |  | 10",
+          "g [-]West || 10 | 10 | 10",
+          "i   Apples || 10 |  | 10",
+          "i   Plums ||  | 10 | 10",
+          "g [-](blank) ||  | 5 | 5",
+          "i   Plums ||  | 5 | 5",
+          "t Grand Total || 10 | 9.6875 | 9.827586207"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0914: numbered beside another of itself, and its name is no caption another may take",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Price"
+          },
+          {
+            "field": "Price"
+          },
+          {
+            "field": "Amount",
+            "caption": "price"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The Value Field of 'Amount' is captioned 'price', which is a Pivot Field's caption (ADR-0060)."
+      }
+    },
+    {
+      "name": "ADR-0914: a layout that reads a field not declared is refused by name",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Cost"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The calculated field 'Price' reads 'Cost', and no Pivot Field of that name is declared (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: two that read each other are refused, with the ring",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "A",
+            "formula": "=B+Amount"
+          },
+          {
+            "name": "B",
+            "formula": "=A*2"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The calculated field 'A' reads itself: A, B, A (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: the name of a Pivot Field is refused, whatever the case",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "amount",
+            "formula": "=Quantity*2"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Quantity"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The calculated field 'amount' has the name of a Pivot Field, its caption or its group (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: one in Rows is refused",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Price"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The layout places the calculated field 'Price' in Rows; one stands in Values only (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: one summarised by another Aggregation is refused",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Price",
+            "aggregation": "average"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The Value Field of the calculated field 'Price' is summarised by average; a calculated field is summarised by sum alone (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: one that doubles through others beyond 1,000 parts is refused",
+      "layout": {
+        "calculatedFields": [
+          {
+            "name": "X0",
+            "formula": "=Amount+Amount"
+          },
+          {
+            "name": "X1",
+            "formula": "=X0+X0"
+          },
+          {
+            "name": "X2",
+            "formula": "=X1+X1"
+          },
+          {
+            "name": "X3",
+            "formula": "=X2+X2"
+          },
+          {
+            "name": "X4",
+            "formula": "=X3+X3"
+          },
+          {
+            "name": "X5",
+            "formula": "=X4+X4"
+          },
+          {
+            "name": "X6",
+            "formula": "=X5+X5"
+          },
+          {
+            "name": "X7",
+            "formula": "=X6+X6"
+          },
+          {
+            "name": "X8",
+            "formula": "=X7+X7"
+          },
+          {
+            "name": "X9",
+            "formula": "=X8+X8"
+          },
+          {
+            "name": "X10",
+            "formula": "=X9+X9"
+          },
+          {
+            "name": "X11",
+            "formula": "=X10+X10"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "X11"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The calculated field 'X8' comes to over 1000 parts with those it reads (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: an operation it brought stands in a Custom Aggregation too",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "customAggregation": {
+              "name": "Capped",
+              "expression": {
+                "if": [
+                  {
+                    "greater": [
+                      "sum",
+                      60
+                    ]
+                  },
+                  60,
+                  "sum"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Capped of Amount"
+        ],
+        "lines": [
+          "i East || 60",
+          "i North || 10",
+          "i West || 60",
+          "i (blank) || 5",
+          "t Grand Total || 60"
+        ],
+        "spans": []
+      }
+    }
+  ]
+}

@@ -94,7 +94,7 @@ public class PivotLayoutCaseTests
     {
         var infos = fields.ToDictionary(f => f.Name, f => f.Info, StringComparer.Ordinal);
         // A group with a name of its own is placed as a field is (ADR-0783).
-        PivotFieldInfo Info(JsonNode? field) => layout.FieldsOf(fields).FirstOrDefault(f => f.Name == (string)field! && f.Group is not null)?.Info ?? infos[(string)field!];
+        PivotFieldInfo Info(JsonNode? field) => layout.FieldsOf(fields).FirstOrDefault(f => f.Name == (string)field! && (f.Group is not null || f.Calculated is not null))?.Info ?? infos[(string)field!];
         PivotArea Area(string key) => PivotCases.Member<PivotArea>((string)PivotCases.Must(step, key)!);
         int Index(string key) => (int)PivotCases.Must(step, key);
         PivotEntry Entry(JsonNode written) => written is JsonValue

@@ -546,8 +546,9 @@ public static partial class BoardSpec
 
     // What a Value Field shows, as the answer says it: a Custom Aggregation by its name, of its field where it reads it
     // (ADR-0888).
-    private static string Summarized(PivotValueField value) => value.CustomAggregation switch
+    private static string Summarized(PivotLayout layout, PivotValueField value) => value.CustomAggregation switch
     {
+        null when layout.CalculatedFields.Any(field => field.Name == value.Field) => $"the calculated field {value.Field}",
         null => $"{value.Aggregation} of {value.Field}",
         { Expression.ReadsOwnField: true } custom => $"{custom.Name} of {value.Field}",
         var custom => custom.Name,
@@ -586,7 +587,7 @@ public static partial class BoardSpec
                     parts.Add($"columns {And(layout.Columns.Select(f => PlacedAs(layout, f.Field)))}");
                 if (layout.Filters.Count > 0)
                     parts.Add($"filtered by {And(layout.Filters.Select(f => PlacedAs(layout, f.Field)))}");
-                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(Summarized))}");
+                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(value => Summarized(layout, value)))}");
                 return $"{named} is a pivot of {(pivot.Source is { } snapshot ? Count(snapshot.Snapshot.RowCount, "row") : "a report")} of {pivot.Input}: {string.Join("; ", parts)}.";
             case BoundChartView { Refusal: not null, Waits: { } waits }:
                 return $"{named} is a chart, a 3D surface drawn once a selection narrows its rows, and until then in its place: {waits.Shown} Every row together is refused: {waits.Reason}";

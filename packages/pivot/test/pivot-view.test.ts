@@ -2311,6 +2311,88 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(view.shownLayout.values[0]).toMatchObject({ caption: 'Total', conditionalFormats: [{ kind: 'cell' }, { kind: 'iconSet' }] });
     });
 
+    it('ADR-0914 (PV-120): Calculated Field… adds, reads back, changes and deletes a calculated field, each refusal said, and OK applies the draft as one change', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, view } = mount({ source: local(), layout: byRegion, customAggregations: [perDeal], onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        const opener = (): HTMLButtonElement => defined(root.querySelector<HTMLButtonElement>('.ex-pivot-calculated-button') ?? undefined, 'the button'); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        const rows = (): readonly string[] => [...panel(root).querySelectorAll('.ex-pivot-format-rule')].map(row => `${row.getAttribute('aria-pressed') === 'true' ? '> ' : ''}${row.textContent}`);
+        const button = (label: string): HTMLButtonElement => defined([...panel(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-format-command')].find(({ textContent }) => textContent === label), label);
+        const insert = (label: string): HTMLButtonElement => defined([...panel(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-calculated-insert')].find(({ textContent }) => textContent === label), label);
+        const name = (): HTMLInputElement => defined(panel(root).querySelector<HTMLInputElement>('input') ?? undefined, 'the name'); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        const formula = (): HTMLTextAreaElement => defined(panel(root).querySelector<HTMLTextAreaElement>('textarea') ?? undefined, 'the formula'); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        const write = (text: string): void => { formula().value = text; formula().dispatchEvent(new Event('input', { bubbles: true })); };
+        const refusal = (): string | null | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        const off = (): readonly (string | null)[] => ['Add', 'Modify', 'Delete'].map(label => button(label).getAttribute('aria-disabled'));
+
+        opener().click();
+        expect(document.activeElement).toBe(name());
+        expect([panel(root).querySelector('.ex-pivot-format-rules')?.textContent, formula().value, off()]).toEqual(['No calculated fields yet.', '', ['true', 'true', 'true']]);
+        // A field of text has no sum, so it is not offered.
+        expect([...panel(root).querySelectorAll('.ex-pivot-calculated-insert')].map(chip => chip.textContent)).toEqual(['Amount']);
+
+        typeInto(name(), 'Half');
+        insert('Amount').click();
+        expect([formula().value, document.activeElement, formula().selectionStart]).toEqual(['=Amount', formula(), 7]);
+        for (const [text, says] of [
+            ['Amount/2', 'A formula begins with =.'], ['=VLOOKUP(Amount)', 'The function VLOOKUP cannot be used here. These can: IF, AND, OR, NOT, IFERROR, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, MIN, MAX, SUM, SQRT, POWER, LN, EXP.'],
+            ['=Price/2', 'There is no field “Price”.'], ['=Amount/', 'The formula ends too soon.'], ['=(Amount', 'A parenthesis is not closed.'], ['=Half+Amount', 'The formula reads itself.'],
+        ] as const) {
+            write(text);
+            expect(refusal()).toBeUndefined();
+            button('Add').click();
+            expect([text, refusal()]).toEqual([text, says]);
+        }
+        write('=amount/2');
+        button('Add').click();
+        expect([rows(), off(), refusal()]).toEqual([['> Half =Amount/2'], ['true', 'true', 'false'], undefined]);
+        // What is typed and not added is taken by OK, and nothing was applied before it.
+        typeInto(name(), 'Quarter');
+        write('=Half/2');
+        expect(changed).toHaveLength(0);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect([root.querySelector('.ex-pivot-popup'), document.activeElement]).toEqual([null, opener()]);
+        expect(changed).toHaveLength(1);
+        expect(view.shownLayout.calculatedFields).toEqual([{ name: 'Half', formula: '=Amount/2' }, { name: 'Quarter', formula: '=Half/2' }]);
+        expect(entries(root, 'values')).toEqual(['Sum of Amount', 'Sum of Half', 'Sum of Quarter']);
+
+        // Sum alone in Value Field Settings…, and none of the application's own.
+        entryButton(root, 'values', 1).click();
+        command(root, 'Value Field Settings…').click();
+        expect([...defined(panelList(root), 'the first list').options].map(option => option.text)).toEqual(['Sum']);
+        press(root, 'ex-pivot-ok');
+
+        // One another reads is not deleted, the reader named; the reader goes with its Value Field; Cancel keeps both.
+        const press2 = (label: string): void => { defined([...panel(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-format-rule')].find(row => row.textContent.startsWith(label)), label).click(); };
+        opener().click();
+        press2('Half');
+        button('Delete').click();
+        expect(refusal()).toBe('It cannot be deleted while “Quarter” reads it.');
+        press2('Quarter');
+        button('Delete').click();
+        expect(rows()).toEqual(['Half =Amount/2']);
+        press(root, 'ex-pivot-cancel');
+        await settled();
+        expect(changed).toHaveLength(1);
+        opener().click();
+        press2('Half');
+        write('=Amount*2');
+        button('Modify').click();
+        press2('Quarter');
+        button('Delete').click();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect([changed.length, view.shownLayout.calculatedFields, entries(root, 'values')]).toEqual([2, [{ name: 'Half', formula: '=Amount*2' }], ['Sum of Amount', 'Sum of Half']]);
+    });
+
+    it('ADR-0914 (PV-120): without showCalculatedFields no button stands, and the layout\'s own calculated fields are still shown', async () => {
+        const { root } = mount({ source: local(), showCalculatedFields: false, layout: createPivotLayout({ rows: ['Region'], values: ['Half'], calculatedFields: [{ name: 'Half', formula: '=Amount/2' }] }) });
+        await settled();
+        expect(root.querySelector('.ex-pivot-calculated-button')).toBeNull();
+        expect([entries(root, 'values'), field(root, 'Half').querySelector('input')?.checked]).toEqual([['Sum of Half'], true]);
+    });
+
     it('ADR-0888 (PV-103): the Custom Aggregations offered on the field stand after the thirteen, and one chosen brings its caption and its number format into the layout', async () => {
         const { root, view } = mount({ source: local(), layout: byRegion, customAggregations: [perDeal, { name: 'Another\'s', expression: 'sum', fields: ['Desk'] }] });
         await settled();

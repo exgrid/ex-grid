@@ -27,6 +27,18 @@
       "text": "board.views[0].pivot.layout: The pivot's layout cannot be read: A 'customAggregation' cannot be: 'ratio' is not an operation an expression knows (ADR-0888)."
     },
     {
+      "name": "ADR-0914: a pivot of a calculated field is said by its name, and every total computes the formula again",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"amount\", \"type\": \"decimal\"}, {\"name\": \"units\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"prices\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"price\", \"aggregation\": \"sum\", \"caption\": \"Average price\"}], \"calculatedFields\": [{\"name\": \"price\", \"formula\": \"=ROUND(amount/units, 1)\"}]}}}], \"layout\": [{\"views\": [\"prices\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"100\", 10], [\"FX\", \"90\", 30]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. trades, by value: 2 rows; amount sums to 190; units sums to 40. prices is a pivot of 2 rows of trades: rows desk; values the calculated field price. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- prices, Average price:\n  desk | Average price\n  FX | 3\n  Rates | 10\n  Grand Total | 4.8"
+    },
+    {
+      "name": "ADR-0914: a function a formula does not take is refused by its name",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"amount\", \"type\": \"decimal\"}, {\"name\": \"units\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"prices\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"price\", \"aggregation\": \"sum\"}], \"calculatedFields\": [{\"name\": \"price\", \"formula\": \"=VLOOKUP(amount, units)\"}]}}}], \"layout\": [{\"views\": [\"prices\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"100\", 10], [\"FX\", \"90\", 30]]}}",
+      "accepted": false,
+      "text": "board.views[0].pivot.layout: The pivot's layout cannot be read: 'calculatedFields' cannot be: The formula of the calculated field 'price' is refused: it calls VLOOKUP, which a calculated field does not have; it has IF, AND, OR, NOT, IFERROR, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, MIN, MAX, SUM, SQRT, POWER, LN, EXP (ADR-0914)."
+    },
+    {
       "name": "ADR-0720: no rows at all is an input of no rows, said as such",
       "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": []}}",
       "accepted": true,

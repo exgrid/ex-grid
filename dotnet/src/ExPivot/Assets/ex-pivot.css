@@ -381,6 +381,8 @@
     right: 8px;
     z-index: 2;
 }
+/* From the pane's top, over the fields: a panel nearly as tall as the pane, whose opener stands halfway down it (ADR-0914). */
+.ex-pivot-field-list .ex-pivot-popup.ex-pivot-popup-top { top: 0; margin-top: 0; }
 /* Under the report filter band, over the report, with the backdrop that closes it beneath. */
 .ex-pivot-popup-overlay {
     position: absolute;
@@ -440,7 +442,7 @@
 /* Conditional Formatting…: the rules, their buttons, and the selected rule's controls, a line at a time (ADR-0913). */
 .ex-pivot-format-rules { display: flex; flex-direction: column; max-height: 132px; overflow: auto; border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
 .ex-pivot-format-rules > .ex-pivot-note { padding: 4px 6px; }
-.ex-pivot-format-rule { flex: none; padding: 3px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
+.ex-pivot-format-rule { display: block; flex: none; padding: 3px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
 .ex-pivot-format-rule[aria-pressed="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
 .ex-pivot-format-rule:focus-visible { outline: 2px solid; outline-offset: -2px; }
 .ex-pivot-format-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
@@ -450,6 +452,15 @@
 .ex-pivot-format-controls > .ex-pivot-select { flex: 1 1 96px; min-width: 0; }
 .ex-pivot-format-controls > .ex-pivot-text { flex: 1 1 56px; min-width: 0; width: 56px; box-sizing: border-box; }
 .ex-pivot-colour { flex: none; width: 40px; height: 24px; padding: 1px 2px; box-sizing: border-box; }
+/* Calculated Field… under the fields, and its panel: a formula, the fields a press puts into it, and its buttons (ADR-0914). */
+.ex-pivot-calculated-button { font: inherit; padding: 2px 6px; }
+.ex-pivot-calculated-says { color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-weight: 400; }
+.ex-pivot-calculated-formula { resize: vertical; }
+.ex-pivot-calculated-inserts { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow: auto; }
+.ex-pivot-calculated-insert { flex: none; max-width: 100%; padding: 1px 6px; font: inherit; overflow-wrap: anywhere; text-align: start; }
+.ex-pivot-calculated-commands { display: flex; gap: 4px; }
+.ex-pivot-calculated-commands > .ex-pivot-format-command { flex: 1 1 0; }
+.ex-pivot-calculated-commands > [aria-disabled="true"] { color: var(--ex-pivot-muted-color, GrayText); cursor: default; }
 .ex-pivot-unjudged { padding: 4px 8px; }
 
 /* The report filter band, on the Pivot Toolbar's left. */

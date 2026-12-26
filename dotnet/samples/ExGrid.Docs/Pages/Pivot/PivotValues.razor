@@ -105,7 +105,8 @@
                 An expression reads any Aggregation, of a field you name (<code>PivotExpression.Sum("Units")</code>) or of
                 the Value Field's own (<code>PivotExpression.Max()</code>), and has <code>+ - * /</code>, numbers,
                 <code>Power</code>, <code>Largest</code>, <code>Smallest</code>, <code>Abs</code>, <code>Sqrt</code>,
-                <code>Ln</code> and <code>Exp</code>.
+                <code>Ln</code> and <code>Exp</code>. It has the comparisons, <code>If</code>, <code>IfError</code> and
+                <code>Round</code> as well, for a layout of version 9.
             </li>
             <li>
                 It is data and not a function. The layout carries it whole, so a saved report keeps its figures, a server
@@ -128,6 +129,53 @@
             pick <em>Margin</em> under <em>Summarize value field by</em>.
         </p>
         <DocsExample Builtin="typeof(CustomAggregations)" Mud="typeof(CustomAggregationsMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Calculated fields">
+        <p>
+            Your users can write a figure themselves. <strong>Calculated Field…</strong>, above the fields in the pane, takes
+            a name and a formula such as <code>=(Revenue-Cost)/Revenue</code>, and <em>Add</em> puts it into Values. It is
+            Excel's calculated field, with one formula language for every Chrome.
+        </p>
+        <ul>
+            <li>
+                <strong>A field in a formula is its sum</strong> over the records of each cell, as in Excel. A total's margin
+                is the whole profit over the whole revenue, never a sum of margins. So <code>=Price*Units</code> is the sum of the
+                prices times the sum of the units, and not the revenue: declare such a field on the source, computed for each record.
+            </li>
+            <li>
+                A formula has <code>+ - * / ^ %</code>, the comparisons, <code>IF</code>, <code>AND</code>, <code>OR</code>,
+                <code>NOT</code>, <code>IFERROR</code>, <code>ROUND</code>, <code>ROUNDUP</code>, <code>ROUNDDOWN</code>,
+                <code>INT</code>, <code>ABS</code>, <code>MIN</code>, <code>MAX</code>, <code>SUM</code>, <code>SQRT</code>,
+                <code>POWER</code>, <code>LN</code> and <code>EXP</code>. Any other function is refused by its name. A field whose
+                name has a space stands in single quotes, <code>'Unit price'</code>; choosing it from the panel's list writes it so.
+            </li>
+            <li>
+                A formula may read another calculated field. One that reads itself, through another or not, is refused, and
+                so is deleting one that another reads.
+            </li>
+            <li>
+                It stands in Values only, summarised by Sum alone. A cell in which every field it reads is empty is empty,
+                and dividing by 0 is <code>#DIV/0!</code>, which <code>IFERROR</code> can answer.
+            </li>
+            <li>
+                The layout carries it, in <code>CalculatedFields</code> (<code>calculatedFields</code> in TypeScript), so your code may
+                declare one and a saved report keeps them. The layout is then version 9 of its JSON, which an ExPivot before this
+                feature refuses. A server is asked for sums only and needs no change. <code>draw_board</code> takes it too.
+            </li>
+            <li>
+                <code>ShowCalculatedFields="false"</code> (<code>showCalculatedFields</code>) takes the button away, and the
+                ones a layout has are still computed.
+            </li>
+            <li>
+                Written <a href="expivot/xlsx">to an Excel file</a> as the cells it shows, a report has its figures. As a
+                PivotTable of Excel's own it is refused by the calculated field's name, which is not written there yet.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(CalculatedFields)" Mud="typeof(CalculatedFieldsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Press <em>Calculated Field…</em> in the pane, name one <em>Unit price</em>, write <code>=ROUND(Revenue/Units, 2)</code>, and
+            press <em>Add</em> and then <em>OK</em>.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Where the values stand">

@@ -1491,6 +1491,38 @@
         ],
         "notes": ["Average price is not stacked: its figures do not add up across the columns."]
       }
+    },
+    {
+      "name": "ADR-0752 §5, ADR-0914: a calculated field need not add up across the columns, so it is drawn beside and says so",
+      "layout": {
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Unit price", "aggregation": "sum"}],
+        "calculatedFields": [{"name": "Unit price", "formula": "=Amount/Quantity"}]
+      },
+      "options": {"stack": true},
+      "expect": {
+        "title": "Sum of Unit price",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "points": [[0, 10, "10", "Online=FALSE", 0]]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "points": [[0, 9.6875, "9.6875", "Online=TRUE", 1]]
+          }
+        ],
+        "notes": ["Sum of Unit price is not stacked: a formula's figures need not add up across the columns."]
+      }
     }
   ]
 }

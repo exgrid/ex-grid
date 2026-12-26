@@ -223,7 +223,7 @@ ADR-0059's "Later" column:
 - Excel's Group… command (built 2026-12-24, ADR-0783);
 - label filters, value filters and Top 10;
 - the other Show Values As;
-- calculated fields and calculated items;
+- calculated items (calculated fields are ADR-0914's);
 - a Field List outside the component (built 2026-12-24, ADR-0784);
 - a dropdown on the report's headers;
 - a source that writes its own SQL;

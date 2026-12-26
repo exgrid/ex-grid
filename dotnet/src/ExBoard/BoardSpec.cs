@@ -710,7 +710,9 @@ public static partial class BoardSpec
                     + "a group takes the name of its own field, or one no column has.");
             }
         }
-        var placed = layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Select(f => BoardDiff.SourceField(layout, f.Field)).Concat(layout.Values.Select(v => v.Field));
+        var calculated = CalculatedReads(layout, declared, data, $"{path}.layout");
+        var placed = layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Select(f => BoardDiff.SourceField(layout, f.Field))
+            .Concat(layout.Values.Select(v => v.Field).Where(name => !calculated.ContainsKey(name)));
         foreach (var field in placed)
         {
             if (!declared.TryGetColumn(field, out _))
@@ -719,7 +721,8 @@ public static partial class BoardSpec
         CheckLayout(layout, declared, $"{path}.layout");
         // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it
         // is (ADR-0802).
-        var reads = layout.Values.SelectMany((value, i) => value.CustomAggregation is not { } custom ? [(value.Field, value.Aggregation)]
+        var reads = layout.Values.SelectMany((value, i) => calculated.TryGetValue(value.Field, out var sums) ? sums.Select(read => (Field: read, Aggregation: PivotAggregation.Sum))
+            : value.CustomAggregation is not { } custom ? [(value.Field, value.Aggregation)]
             : custom.Expression.Reads(value.Field).Select(read => declared.TryGetColumn(read.Field, out _) ? read
                 : throw new BoardRefusedException($"{path}.layout.values[{i}].customAggregation", $"The custom aggregation '{custom.Name}' reads '{read.Field}', which input '{data}' does not declare.")));
         foreach (var (field, _) in reads.ToList().Where(read => read.Aggregation == PivotAggregation.Sum))
@@ -736,6 +739,51 @@ public static partial class BoardSpec
                 throw new BoardRefusedException($"{path}.layout", $"The pivot is calculated in the Base Field '{baseField}', which input '{data}' does not declare.");
         }
         return new BoardPivotView(id, title, data, layout);
+    }
+
+    // The calculated fields of a pivot's layout, each with the columns it sums (ADR-0914): what the engine would throw for
+    // once it computes is refused here by its path.
+    private static Dictionary<string, IReadOnlyList<string>> CalculatedReads(PivotLayout layout, DataShape input, string data, string path)
+    {
+        var reads = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        for (var i = 0; i < layout.CalculatedFields.Count; i++)
+        {
+            var (name, at) = (layout.CalculatedFields[i].Name, $"{path}.calculatedFields[{i}]");
+            if (input.Columns.Any(column => string.Equals(column.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new BoardRefusedException(at, $"The calculated field '{name}' has the name of a column of input '{data}'; name it otherwise.");
+            if (layout.Groups.Any(group => string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new BoardRefusedException(at, $"The calculated field '{name}' has the name of a group; name it otherwise.");
+            IReadOnlyList<string> fields;
+            try
+            {
+                fields = layout.CalculatedFieldReads(name);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new BoardRefusedException(at, e.Message);
+            }
+            if (fields.FirstOrDefault(field => !input.TryGetColumn(field, out _)) is { } unknown)
+                throw new BoardRefusedException(at, $"The calculated field '{name}' reads '{unknown}', which input '{data}' does not declare.");
+            reads.Add(name, fields);
+        }
+        foreach (var (area, fields) in new[] { ("filters", layout.Filters), ("rows", layout.Rows), ("columns", layout.Columns) })
+        {
+            for (var i = 0; i < fields.Count; i++)
+            {
+                if (reads.ContainsKey(fields[i].Field))
+                    throw new BoardRefusedException($"{path}.{area}[{i}]", $"The pivot places the calculated field '{fields[i].Field}' in {area}; one stands in values only.");
+            }
+        }
+        for (var i = 0; i < layout.Values.Count; i++)
+        {
+            var value = layout.Values[i];
+            if (reads.ContainsKey(value.Field) && (value.Aggregation != PivotAggregation.Sum || value.CustomAggregation is not null))
+            {
+                throw new BoardRefusedException($"{path}.values[{i}]", $"The calculated field '{value.Field}' is summarised by {value.CustomAggregation?.Name ?? value.Aggregation.ToString()}; "
+                    + "a calculated field takes sum alone.");
+            }
+        }
+        return reads;
     }
 
     // What a Pivot Layout's own reader leaves to the engine, which throws for it once it computes (ADR-0060, ADR-0061,
@@ -782,6 +830,8 @@ public static partial class BoardSpec
                 throw new BoardRefusedException(at, $"The value of '{field}' has an empty caption; leave it out for Excel's own, such as Sum of {field}.");
             if (columns.Contains(caption))
                 throw new BoardRefusedException(at, $"The value of '{field}' is captioned '{caption}', which is a column's name; caption it otherwise, such as Total {caption}.");
+            if (layout.CalculatedFields.Any(calculated => string.Equals(calculated.Name, caption, StringComparison.OrdinalIgnoreCase)))
+                throw new BoardRefusedException(at, $"The value of '{field}' is captioned '{caption}', which is a calculated field's name; caption it otherwise, such as Total {caption}.");
             if (!captions.Add(caption))
                 throw new BoardRefusedException(at, $"Two values are captioned '{caption}'.");
         }

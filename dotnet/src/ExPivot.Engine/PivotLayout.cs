@@ -302,10 +302,6 @@ public sealed record PivotValueField
     /// (ADR-0888), or null for the Aggregation.</summary>
     public PivotCustomAggregation? CustomAggregation { get; init; }
 
-    /// <summary>The Aggregations it is computed from: its own, or each its Custom Aggregation reads.</summary>
-    internal IEnumerable<(string Field, PivotAggregation Aggregation)> Reads
-        => CustomAggregation?.Expression.Reads(Field) ?? [(Field, Aggregation)];
-
     /// <summary>A caption of the Value Field's own — Excel's Custom Name — or null for
     /// <c>&lt;Aggregation&gt; of &lt;field caption&gt;</c>; a Custom Aggregation that reads no field but
     /// those it names is captioned with its name alone.</summary>
@@ -415,13 +411,37 @@ public sealed record PivotLayout
         init => _groups = value is null ? throw new ArgumentNullException(nameof(Groups)) : PivotFieldGroups.Checked(value, nameof(Groups));
     }
 
+    private readonly IReadOnlyList<PivotCalculatedField> _calculatedFields = [];
+
+    /// <summary>The calculated fields (ADR-0914): each a formula the user wrote over the sums of fields, placed in
+    /// <see cref="Values"/> by its name. Refuses two of one name.</summary>
+    public IReadOnlyList<PivotCalculatedField> CalculatedFields
+    {
+        get => _calculatedFields;
+        init => _calculatedFields = value is null ? throw new ArgumentNullException(nameof(CalculatedFields)) : PivotCalculatedFields.Checked(value);
+    }
+
+    /// <summary>The source's fields a calculated field reads the sums of, itself or through another, each once (ADR-0914).</summary>
+    /// <param name="name">The calculated field, one of <see cref="CalculatedFields"/>.</param>
+    /// <exception cref="ArgumentException">The layout has no calculated field of that name.</exception>
+    /// <exception cref="InvalidOperationException">It reads itself, or is too large, which the message says.</exception>
+    public IReadOnlyList<string> CalculatedFieldReads(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (CalculatedFields.Named(name) is null)
+            throw new ArgumentException($"The layout has no calculated field named '{name}' (ADR-0914).", nameof(name));
+        return PivotCalculatedFields.Problem(CalculatedFields, name) is { } problem ? throw new InvalidOperationException(problem) : [.. PivotCalculatedFields.Reads(CalculatedFields, name)];
+    }
+
     /// <summary>The fields this layout can place, as the Field List shows them (ADR-0783): <paramref name="fields"/> in
-    /// their order, a grouped one in its groups, and each group with a name of its own after the field it groups.</summary>
+    /// their order, a grouped one in its groups, and each group with a name of its own after the field it groups;
+    /// then the calculated fields, in theirs (ADR-0914).</summary>
     /// <param name="fields">The source's fields.</param>
     public IReadOnlyList<PivotField> FieldsOf(IReadOnlyList<PivotField> fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        return PivotFieldGroups.Under(fields, Groups);
+        var grouped = PivotFieldGroups.Under(fields, Groups);
+        return CalculatedFields.Count == 0 ? grouped : [.. grouped, .. CalculatedFields.Select(PivotField.Of)];
     }
 
     /// <summary>Where Σ Values stands when there are two or more Value Fields: in Columns (the
@@ -520,15 +540,21 @@ public sealed record PivotLayout
     /// naming an undeclared field by name rather than dropping it quietly (ADR-0060); a Consumer
     /// that expects old views calls this first, knowingly. A Value Field calculated in a Base Field not
     /// among them goes with it (ADR-0780): without the calculation its figures would be others. A Field
-    /// Group stays with the field it groups, and leaves with it (ADR-0783).
+    /// Group stays with the field it groups, and leaves with it (ADR-0783), and a calculated field leaves with
+    /// any field it reads (ADR-0914).
     /// </summary>
     public PivotLayout KeepingOnly(IEnumerable<string> fieldNames)
     {
         ArgumentNullException.ThrowIfNull(fieldNames);
         var known = fieldNames.ToHashSet(StringComparer.Ordinal);
         var groups = Groups.Where(group => known.Contains(group.Field)).ToArray();
+        var calculated = CalculatedFields.Where(field => PivotCalculatedFields.Problem(CalculatedFields, field.Name) is not null
+            || PivotCalculatedFields.Reads(CalculatedFields, field.Name).All(known.Contains)).ToArray();
         known.UnionWith(groups.Select(group => group.Name));
+        known.UnionWith(calculated.Select(field => field.Name));
         var layout = groups.Length == Groups.Count ? this : this with { Groups = groups };
+        if (calculated.Length != CalculatedFields.Count)
+            layout = layout with { CalculatedFields = calculated };
         foreach (var name in Filters.Concat(Rows).Concat(Columns).Select(p => p.Field)
                      .Concat(Values.Select(v => v.Field)).Distinct(StringComparer.Ordinal).ToArray())
         {

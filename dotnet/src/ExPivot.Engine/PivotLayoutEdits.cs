@@ -171,7 +171,7 @@ public static class PivotLayoutEdits
     /// (ADR-0061): in Values it is a new Value Field, whatever else it stands in; in Filters,
     /// Rows or Columns it is placed there, moving out of whichever of them it stood in, with its
     /// settings. A group with a name of its own takes no place in Values, where a field is the source's
-    /// (ADR-0783): the layout is the one given.</summary>
+    /// (ADR-0783), and a calculated field none anywhere else (ADR-0914): the layout is the one given.</summary>
     public static PivotLayout Place(PivotLayout layout, PivotFieldInfo field, PivotArea area, int index)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -179,6 +179,8 @@ public static class PivotLayoutEdits
         if (area == PivotArea.Values)
             return IsOwnGroup(layout, field.Name) ? layout : InsertValue(layout, new PivotValueField(field.Name, DefaultAggregation(field)), index);
         CheckArea(area);
+        if (layout.CalculatedFields.Named(field.Name) is not null)
+            return layout;
         if (layout.PlacementOf(field.Name) is { } at)
             return Move(layout, new PivotEntry(at.Area, at.Index), area, index, field);
         return Insert(layout, area, new PivotFieldPlacement(field.Name), index);
@@ -220,6 +222,8 @@ public static class PivotLayoutEdits
                 throw new ArgumentException($"The dragged Value Field is '{value.Field}', not '{field.Name}'.", nameof(field));
             if (area == PivotArea.Values)
                 return MoveValue(layout, entry.Index, index);
+            if (layout.CalculatedFields.Named(value.Field) is not null)
+                return layout;
             var withoutValue = RemoveValue(layout, entry.Index);
             // Σ Values, which the index counts, may have left with the Value Field.
             var to = PlaceIn(layout, area) is { } values && index > values && PlaceIn(withoutValue, area) is null ? index - 1 : index;
@@ -482,9 +486,10 @@ public static class PivotLayoutEdits
             if (caption.Trim().Length == 0)
                 return new PivotEditResult(layout, PivotRefusal.CaptionEmpty);
             var others = layout.Values.Where((_, i) => i != index).ToArray();
-            var otherCaptions = ValueCaptions.Resolve(others, fields, options);
+            var named = PivotCalculatedFields.With(fields, layout);
+            var otherCaptions = ValueCaptions.Resolve(others, named, options);
             if (otherCaptions.Contains(caption, StringComparer.OrdinalIgnoreCase)
-                || fields.Values.Any(f => string.Equals(f.Caption, caption, StringComparison.OrdinalIgnoreCase)))
+                || named.Values.Any(f => string.Equals(f.Caption, caption, StringComparison.OrdinalIgnoreCase)))
                 return new PivotEditResult(layout, PivotRefusal.CaptionTaken);
         }
         if (value.NumberFormat is { } format && PivotNumberFormat.Check(format) is not null)
@@ -698,7 +703,8 @@ public static class PivotLayoutEdits
         PivotDateUnit[] units = [.. dates.Units.Distinct().Order()];
         if (units.Length == 0)
             throw new ArgumentException($"'{field}' is grouped by at least one unit of dates (ADR-0783).", nameof(grouping));
-        var taken = fields.Select(each => each.Name).Concat(layout.Groups.Select(group => group.Name)).ToHashSet(StringComparer.Ordinal);
+        var taken = fields.Select(each => each.Name).Concat(layout.Groups.Select(group => group.Name))
+            .Concat(layout.CalculatedFields.Select(calculated => calculated.Name)).ToHashSet(StringComparer.Ordinal);
         var made = units.Select((unit, i) =>
         {
             var held = Array.Find(before, group => group is PivotDateGroup date && date.Unit == unit);

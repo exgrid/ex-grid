@@ -319,6 +319,45 @@ export type PivotAxis = 'columns' | 'rows';
 export type PivotBaseItem = 'previous' | 'next' | PivotItemKey;
 
 // @public
+export interface PivotCalculatedField {
+    readonly formula: string;
+    readonly name: string;
+}
+
+// @public
+export function pivotCalculatedField(input: PivotCalculatedField): PivotCalculatedField;
+
+// @public
+export type PivotCalculatedFieldProblem = {
+    readonly reason: 'name-empty';
+} | {
+    readonly reason: 'name-taken';
+    readonly name: string;
+} | {
+    readonly reason: 'unknown-field';
+    readonly name: string;
+} | {
+    readonly reason: 'reads-itself';
+} | {
+    readonly reason: 'too-large';
+} | PivotFormulaRefusal;
+
+// @public
+export function pivotCalculatedFieldProblem(layout: PivotLayout, field: PivotCalculatedField, fields: readonly PivotField[]): PivotCalculatedFieldProblem | undefined;
+
+// @public
+export function pivotCalculatedFieldReads(fields: readonly PivotCalculatedField[], name: string): readonly string[];
+
+// @public
+export function pivotCalculatedFieldsEqual(a: readonly PivotCalculatedField[] | undefined, b: readonly PivotCalculatedField[] | undefined): boolean;
+
+// @public
+export function pivotCalculatedFieldsReading(fields: readonly PivotCalculatedField[], name: string): readonly PivotCalculatedField[];
+
+// @public
+export function pivotCalculatedFieldUncomputable(fields: readonly PivotCalculatedField[], name: string): string | undefined;
+
+// @public
 export function pivotCaptionId(aggregation: PivotAggregation): string;
 
 // @public
@@ -593,6 +632,36 @@ export type PivotExpressionCall = {
     readonly ln: PivotExpression;
 } | {
     readonly exp: PivotExpression;
+} | {
+    readonly equal: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly notEqual: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly less: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly lessOrEqual: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly greater: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly greaterOrEqual: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly and: readonly PivotExpression[];
+} | {
+    readonly or: readonly PivotExpression[];
+} | {
+    readonly not: PivotExpression;
+} | {
+    readonly if: readonly [PivotExpression, PivotExpression, PivotExpression];
+} | {
+    readonly ifError: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly round: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly roundUp: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly roundDown: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly int: PivotExpression;
 };
 
 // @public
@@ -615,6 +684,7 @@ export interface PivotFetchers {
 
 // @public
 export interface PivotField {
+    readonly calculated?: PivotCalculatedField;
     readonly caption: string;
     readonly column?: string;
     readonly datePart?: PivotDatePart;
@@ -699,7 +769,7 @@ export interface PivotFieldPlacementInput {
 }
 
 // @public
-export function pivotFieldsUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined): readonly PivotField[];
+export function pivotFieldsUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined, calculated?: readonly PivotCalculatedField[]): readonly PivotField[];
 
 // @public
 export type PivotFieldType = 'text' | 'number' | 'date' | 'boolean';
@@ -711,6 +781,35 @@ export function pivotFoldedText(text: string): string;
 export class PivotFormatError extends Error {
     constructor(message: string, options?: ErrorOptions);
 }
+
+// @public
+export const pivotFormulaFunctions: readonly ["IF", "AND", "OR", "NOT", "IFERROR", "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "ABS", "MIN", "MAX", "SUM", "SQRT", "POWER", "LN", "EXP"];
+
+// @public
+export function pivotFormulaName(name: string): string;
+
+// @public
+export type PivotFormulaReading = {
+    readonly expression: PivotExpression;
+    readonly fields: readonly string[];
+} | {
+    readonly refusal: PivotFormulaRefusal;
+    readonly says: string;
+};
+
+// @public
+export type PivotFormulaRefusal = {
+    readonly reason: 'not-a-formula' | 'no-field' | 'open-parenthesis' | 'open-quote' | 'too-deep';
+} | {
+    readonly reason: 'function';
+    readonly name: string;
+} | {
+    readonly reason: 'arguments';
+    readonly name: string;
+} | {
+    readonly reason: 'unread';
+    readonly at: number;
+};
 
 // @public
 export type PivotGrouping = {
@@ -914,6 +1013,7 @@ export interface PivotLabelMetrics {
 
 // @public
 export interface PivotLayout {
+    readonly calculatedFields?: readonly PivotCalculatedField[];
     readonly columns: readonly PivotFieldPlacement[];
     readonly emptyCells?: string;
     readonly filters: readonly PivotFieldPlacement[];
@@ -938,6 +1038,7 @@ export const pivotLayoutChoices: readonly PivotLayoutChoice[];
 
 // @public
 export interface PivotLayoutInput {
+    readonly calculatedFields?: readonly PivotCalculatedField[];
     readonly columns?: readonly (string | PivotFieldPlacementInput)[];
     readonly emptyCells?: string;
     readonly filters?: readonly (string | PivotFieldPlacementInput)[];
@@ -955,7 +1056,7 @@ export interface PivotLayoutInput {
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 8;
+export const pivotLayoutJsonNewestVersion = 9;
 
 // @public
 export const pivotLayoutJsonVersion = 1;
@@ -1753,6 +1854,9 @@ export function placesField(layout: PivotLayout, field: string): boolean;
 export function queryForLayout(layout: PivotLayout, maxLeaves?: number): PivotQuery;
 
 // @public
+export function readPivotFormula(text: string): PivotFormulaReading;
+
+// @public
 export function readPivotLayoutJson(json: string): PivotLayout;
 
 // @public
@@ -1777,10 +1881,19 @@ export function recordsBehind<TRecord>(records: readonly TRecord[], fields: read
 export function refusalWord(refusal: PivotRefusal): string;
 
 // @public
+export function removeCalculatedField(layout: PivotLayout, name: string): PivotLayout;
+
+// @public
 export function removeEntry(layout: PivotLayout, entry: PivotEntry): PivotLayout;
 
 // @public
+export function renamePivotFormula(text: string, nameOf: (name: string) => string): string;
+
+// @public
 export function rowsShown(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): readonly number[];
+
+// @public
+export function setCalculatedField(layout: PivotLayout, field: PivotCalculatedField): PivotLayout;
 
 // @public
 export function setCollapsed(layout: PivotLayout, field: string, item: PivotItemKey, collapsed: boolean): PivotLayout;

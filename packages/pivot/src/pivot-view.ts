@@ -22,8 +22,8 @@ import {
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, isPivotTimeline, localToday, pivotDay, setSlicer, layoutReadsToday, setEmptyCells, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
-    layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
-    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice, type PivotTimeLevel,
+    layoutChoiceChanges, pivotCalculatedFieldReads, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
+    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotCalculatedField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice, type PivotTimeLevel,
     type PivotReportCopyCell, type PivotReportMetadata, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
     pivotReportDetailsQuery, PivotItemPage, itemsOfPage, PivotChangeTimes, type PivotFieldItem,
 } from '@ex-grid/pivot-engine';
@@ -33,11 +33,12 @@ import {
     type PivotStaleReportView, type PivotToolbarSlotContext, type PivotToolbarView,
 } from './chrome';
 import { DetailsSheets, type MountGrid } from './details-view';
+import { calculatedFieldPanel } from './calculated-field-panel';
 import { emptyCellsPanel } from './empty-cells-panel';
 import { carriedTo, headerButtonOf, headerCommands, headerFieldsAt } from './header-dropdowns';
 import { entryMenuCommands, entryOfField, groupableField, type EntryMenuCommand, type EntryPanel } from './entry-menu';
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
-import { entryKey, SlottedFieldList } from './field-list-slot';
+import { calculatedKey, entryKey, SlottedFieldList } from './field-list-slot';
 import { SlicerStrip, slicerPressed } from './slicers';
 import { TimelineExtents, timelinePressed, type TimelineModel } from './timeline';
 import { hearTouchGrips } from './touch-field-drag';
@@ -241,6 +242,9 @@ export interface PivotViewOptions {
     /** Whether the report's headers carry the fields' dropdowns (ADR-0912), Excel's "Row Labels ▾" and "Column Labels ▾", which sort
      * and filter from the report itself. On unless given. */
     readonly showHeaderDropdowns?: boolean;
+    /** Whether the Field List offers Calculated Field… (ADR-0914), where the user writes a formula over the sums of fields. On
+     * unless given; a layout that has calculated fields shows them either way. */
+    readonly showCalculatedFields?: boolean;
     /** The Selection Summary's figures, Excel's Average, Count and Sum unless given (ADR-0130). The report holds the
      * choice made in the figures menu from then on; figures handed in that differ from the ones last handed replace
      * it. */
@@ -382,6 +386,18 @@ function entryAt(layout: PivotLayout, field: string): PivotEntry {
     return defined(placementOf(layout, field), `the entry of '${field}'`);
 }
 
+// The lists of fields made of another list, by what they were made with: made again only for another list.
+type FieldsMade<Key extends object> = WeakMap<Key, { readonly of: readonly PivotField[]; readonly fields: readonly PivotField[] }>;
+
+function fieldsMade<Key extends object>(by: Key | undefined, held: FieldsMade<Key>, of: readonly PivotField[], make: (key: Key) => readonly PivotField[]): readonly PivotField[] {
+    if (by === undefined) return of;
+    const known = held.get(by);
+    if (known?.of === of) return known.fields;
+    const fields = make(by);
+    held.set(by, { of, fields });
+    return fields;
+}
+
 /** What a menu or a panel opened under a field's entry, or under a header of the report, was opened on. */
 interface AtEntry {
     readonly entry: PivotEntry;
@@ -402,6 +418,7 @@ type OpenSurface =
     | (AtEntry & { readonly kind: 'entry'; readonly popup: PivotMenu })
     | (AtEntry & { readonly kind: 'panel'; readonly popup: PivotPanel })
     | { readonly kind: 'emptyCells'; readonly against: PivotLayout; readonly popup: PivotPanel }
+    | { readonly kind: 'calculated'; readonly against: PivotLayout; readonly popup: PivotPanel }
     | { readonly kind: 'saveReport'; readonly against: PivotLayout; readonly popup: PivotPanel }
     | { readonly kind: 'band'; readonly field: string; readonly against: PivotLayout; readonly popup: PivotPanel };
 
@@ -432,6 +449,7 @@ function closed(open: OpenSurface): void {
         case 'panel':
         case 'band':
         case 'emptyCells':
+        case 'calculated':
         case 'saveReport':
             open.popup.close?.();
     }
@@ -574,6 +592,8 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     if (showSummary !== undefined && typeof showSummary !== 'boolean') throw new TypeError('showSelectionSummary is true or false.');
     const showDropdowns = given['showHeaderDropdowns'];
     if (showDropdowns !== undefined && typeof showDropdowns !== 'boolean') throw new TypeError('showHeaderDropdowns is true or false.');
+    const showCalculated = given['showCalculatedFields'];
+    if (showCalculated !== undefined && typeof showCalculated !== 'boolean') throw new TypeError('showCalculatedFields is true or false (ADR-0914).');
     const figures: unknown = given['summaryFigures'];
     if (figures !== undefined && (!Array.isArray(figures) || !figures.every(figure => (summaryFigureOrder as readonly unknown[]).includes(figure)))) {
         throw new TypeError(`summaryFigures is a list of the figures ${summaryFigureOrder.join(', ')} (ADR-0130).`);
@@ -782,7 +802,9 @@ export class PivotView {
     // The fields each layout's groups make of the source's, made once for each list of groups.
     // The Field List's folders, with those the user opened (ADR-0910).
     readonly #fieldFolders = new FieldFolders();
-    readonly #groupedFields = new WeakMap<readonly PivotFieldGroup[], { readonly of: readonly PivotField[]; readonly fields: readonly PivotField[] }>();
+    readonly #groupedFields: FieldsMade<readonly PivotFieldGroup[]> = new WeakMap();
+    // And what its calculated fields add to those (ADR-0914).
+    readonly #calculatedFields: FieldsMade<readonly PivotCalculatedField[]> = new WeakMap();
     // A field menu the pane left while it held the keyboard: the keyboard goes to its field's entry once drawn.
     #keyboardAfterDraw: OpenSurface | undefined;
     // Stops waiting for the first rows of the report a toggled Item keeps the Focus in.
@@ -947,6 +969,7 @@ export class PivotView {
             close: () => { this.#setFieldListShown(false); },
             dragging: removable => { this.#paintDropRemove(removable); },
             menu: entry => { this.#toggleEntryMenu(entry); },
+            calculated: () => { this.#toggleCalculated(); },
             defer: deferred => { this.#setDeferred(deferred); },
             update: () => { this.#applyPending(); },
         };
@@ -1740,14 +1763,10 @@ export class PivotView {
 
     // The fields `layout` can place: the source's, in the groups the layout has them in (ADR-0783). The same list while
     // neither changes, which the Field List tells its fields by.
-    #fieldsUnder({ groups }: PivotLayout): readonly PivotField[] {
+    #fieldsUnder({ groups, calculatedFields }: PivotLayout): readonly PivotField[] {
         const { fields } = this.#options.source;
-        if (groups === undefined) return fields;
-        const held = this.#groupedFields.get(groups);
-        if (held?.of === fields) return held.fields;
-        const made = pivotFieldsUnder(fields, groups);
-        this.#groupedFields.set(groups, { of: fields, fields: made });
-        return made;
+        const grouped = fieldsMade(groups, this.#groupedFields, fields, by => pivotFieldsUnder(fields, by));
+        return fieldsMade(calculatedFields, this.#calculatedFields, grouped, by => pivotFieldsUnder(grouped, undefined, by));
     }
 
     // Each field's count of Items, asked once when the source is opened and again under a new Source Version,
@@ -2211,7 +2230,7 @@ export class PivotView {
         if (row.values[valueColumn] === undefined) return;
         const { metadata } = answer;
         const words = this.#words;
-        const fields = pivotFieldsUnder(question.source.fields, metadata.layout.groups);
+        const fields = pivotFieldsUnder(question.source.fields, metadata.layout.groups, metadata.layout.calculatedFields);
         const options = { locale: question.locale, ...(words.label === undefined ? {} : { label: words.label }) };
         // Each Item with its field's caption and its label, by the engine's rule for its field (ADR-0060).
         const items = (path: readonly PivotFieldItem[]): readonly PivotDetailItem[] => Object.freeze(path.map(step => {
@@ -2531,6 +2550,7 @@ export class PivotView {
     #returnKeyboard(open: OpenSurface, entry: PivotEntry | undefined): void {
         if (open.kind === 'layout' || open.kind === 'emptyCells') this.#parts.focus('layout');
         else if (open.kind === 'reports' || open.kind === 'saveReport') this.#parts.focus(this.#options.savedReports === undefined ? 'field-list' : 'reports');
+        else if (open.kind === 'calculated') this.#fieldList.focusCalculated();
         else if (open.kind === 'band') this.#focusBand(open.field);
         // A header's button is the grid's, which no Tab reaches: the keyboard is the grid's again.
         else if (open.header !== undefined) {
@@ -2708,6 +2728,30 @@ export class PivotView {
         this.#openSurface(surface);
     }
 
+    // Calculated Field…, under its button in the Field List: what it makes is the pane's next, as a panel under an entry's is.
+    #toggleCalculated(): void {
+        if (this.#open?.kind === 'calculated') {
+            this.#close('opener');
+            return;
+        }
+        if (this.#fieldListSlotted) {
+            this.#anchorFor(calculatedKey, `chrome.fieldList hands in no anchor '${calculatedKey}': hand context.anchor('${calculatedKey}') the element around Calculated Field…`);
+        }
+        const against = this.#paneLayout;
+        const popup = calculatedFieldPanel(this.#root.ownerDocument, { layout: against, fields: this.#options.source.fields, words: this.#words }, {
+            // Taken against the layout the panel was opened on (spine rule 6).
+            apply: layout => {
+                this.#finish(surface, () => {
+                    this.#edited({ layout, against, moved: undefined });
+                    return undefined;
+                });
+            },
+            cancel: () => { if (this.#open === surface) this.#close('opener'); },
+        }, this.#chrome?.calculatedField);
+        const surface: OpenSurface = { kind: 'calculated', against, popup };
+        this.#openSurface(surface);
+    }
+
     #entryCaption(entry: PivotEntry, valueCaptions: readonly string[] | undefined, layout: PivotLayout): string {
         if (isValuesPseudoField(entry)) return this.#words.word('values-pseudo-field');
         if (entry.area === 'values') return elementAt(defined(valueCaptions, 'the Value Fields\' captions'), entry.index);
@@ -2860,7 +2904,7 @@ export class PivotView {
     // the entry or the button its field stands at now.
     #drawMenu(valueCaptions: readonly string[] | undefined): void {
         const open = this.#open;
-        const inList = isInList(open);
+        const inList = isInList(open) || (open?.kind === 'calculated');
         const inHeader = this.#headerOpen() !== undefined;
         const holding = inHeader || open?.kind === 'band' || open?.kind === 'emptyCells' || open?.kind === 'saveReport' ? this.#layoutAhead : this.#paneLayout;
         // Reports ▾ goes with the list, and what stands under it.
@@ -2868,7 +2912,7 @@ export class PivotView {
             const held = open.popup.element.contains(this.#root.ownerDocument.activeElement);
             this.#takeDown();
             if (held) this.#parts.focus('field-list');
-        } else if (open !== undefined && open.kind !== 'layout' && open.kind !== 'reports' && (open.against !== holding || (inList && !this.#fieldListShown) || (inHeader && this.#options.showHeaderDropdowns === false))) {
+        } else if (open !== undefined && open.kind !== 'layout' && open.kind !== 'reports' && (open.against !== holding || (inList && !this.#fieldListShown) || (inHeader && this.#options.showHeaderDropdowns === false) || (open.kind === 'calculated' && this.#options.showCalculatedFields === false))) {
             const held = open.popup.element.contains(this.#root.ownerDocument.activeElement);
             this.#takeDown();
             // Hidden with the Field List, the keyboard goes to the toggle that shows it again.
@@ -2891,7 +2935,7 @@ export class PivotView {
         if (shown?.kind === 'emptyCells') this.#parts.place('layout', shown.popup.element);
         if (shown?.kind === 'band') this.#parts.place(bandName(shown.field), shown.popup.element);
         // Under what is open from the Pivot Toolbar, a press anywhere else closes it.
-        if (shown !== undefined && !isInList(shown)) {
+        if (shown !== undefined && shown.kind !== 'calculated' && !isInList(shown)) {
             if (this.#backdrop.parentNode !== this.#root) this.#root.append(this.#backdrop);
         } else {
             this.#backdrop.remove();
@@ -3430,6 +3474,8 @@ export class PivotView {
                 deferred: this.#deferred !== undefined,
                 canUpdate: this.#deferred !== undefined && this.#pendingApplies(this.#deferred.layout),
                 popup: isInList(this.#open) ? { entry: this.#open.entry, frame: this.#open.popup.element } : undefined,
+                calculated: this.#options.showCalculatedFields === false ? undefined
+                    : { frame: this.#open?.kind === 'calculated' ? this.#open.popup.element : undefined },
             });
         }
         const left = this.#keyboardAfterDraw;
@@ -3495,12 +3541,15 @@ function holdsMove(layout: PivotLayout, move: FieldListMove): boolean {
 }
 
 // Whether every field `layout` places or groups, and every Base Field its values are calculated in, is one of `declared`, or
-// one of the layout's groups of one (ADR-0783).
+// one of the layout's groups of one (ADR-0783), or a calculated field that reads only declared ones (ADR-0914).
 function placesOnly(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): boolean {
     const placeable = (field: string): boolean => declared.has(field) || groupNamed(layout, field);
-    return (layout.groups === undefined || layout.groups.every(group => declared.has(group.field) && (group.name === group.field || !declared.has(group.name))))
+    const calculated = layout.calculatedFields;
+    const valued = (field: string): boolean => declared.has(field) || calculated?.some(({ name }) => name === field) === true;
+    return (calculated === undefined || calculated.every(({ name }) => !declared.has(name) && pivotCalculatedFieldReads(calculated, name).every(read => declared.has(read))))
+        && (layout.groups === undefined || layout.groups.every(group => declared.has(group.field) && (group.name === group.field || !declared.has(group.name))))
         && [...layout.filters, ...layout.rows, ...layout.columns].every(placed => placeable(placed.field))
-        && layout.values.every(({ field, showValuesAs, baseField }) => declared.has(field)
+        && layout.values.every(({ field, showValuesAs, baseField }) => valued(field)
             && (baseField === undefined || !pivotTakesBaseField(showValuesAs) || placeable(baseField)));
 }
 
@@ -3510,7 +3559,9 @@ function missingField(layout: PivotLayout, declared: ReadonlyMap<string, unknown
         const group = layout.groups?.find(each => each.name === name);
         return group === undefined ? name : group.field;
     };
-    return [...[...layout.filters, ...layout.columns, ...layout.rows].map(({ field }) => grouped(field)), ...layout.values.map(({ field }) => field)]
+    const calculated = layout.calculatedFields;
+    const read = (field: string): readonly string[] => (calculated?.some(({ name }) => name === field) === true ? pivotCalculatedFieldReads(calculated, field) : [field]);
+    return [...[...layout.filters, ...layout.columns, ...layout.rows].map(({ field }) => grouped(field)), ...layout.values.flatMap(({ field }) => read(field))]
         .find(field => !declared.has(field));
 }
 

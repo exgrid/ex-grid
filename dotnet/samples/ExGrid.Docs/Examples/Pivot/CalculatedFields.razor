@@ -1,0 +1,21 @@
+@using ExPivot
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="640" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // Each field in a formula is its sum over the cell's own records, so a total's margin is the whole profit over the whole revenue.
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Category")],
+        Values =
+        [
+            new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" },
+            new PivotValueField("Margin", PivotAggregation.Sum) { NumberFormat = "0.0%" },
+        ],
+        CalculatedFields = [new PivotCalculatedField("Margin", "=(Revenue-Cost)/Revenue")],
+    };
+}

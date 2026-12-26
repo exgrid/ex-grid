@@ -176,6 +176,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// which sort and filter from the report itself. On unless set off.</summary>
     [Parameter] public bool ShowHeaderDropdowns { get; set; } = true;
 
+    /// <summary>Whether the Field List offers Calculated Field… (ADR-0914), where the user writes a formula over the sums of
+    /// fields. On unless set off; a layout that has calculated fields shows them either way.</summary>
+    [Parameter] public bool ShowCalculatedFields { get; set; } = true;
+
     /// <summary>The Selection Summary's figures (ADR-0130); Excel's Average, Count and Sum unless set. The report holds the
     /// figures menu's choice from then on; figures handed here that differ from the ones handed before replace it.</summary>
     [Parameter] public SummaryFigures? SummaryFigures { get; set; }
@@ -697,6 +701,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             json.WriteString("detailsView", Camel(detailsView));
         json.WriteBoolean("showSelectionSummary", ShowSelectionSummary);
         json.WriteBoolean("showHeaderDropdowns", ShowHeaderDropdowns);
+        json.WriteBoolean("showCalculatedFields", ShowCalculatedFields);
         if (SummaryFigures is { } figures)
         {
             json.WriteStartArray("summaryFigures");

@@ -239,9 +239,10 @@ internal sealed class PivotChartMaking(PivotReportMetadata metadata, IReadOnlyLi
                 continue;
             var kind = own.Kind ?? options.Kind;
             var stacked = (own.Stack ?? options.Stack) && kind == PivotChartKind.Amount;
-            if (stacked && !AddsUp(value))
+            var formula = metadata.Layout.CalculatedFields.Any(field => field.Name == value.Field);
+            if (stacked && (formula || !AddsUp(value)))
             {
-                _notes.Add($"{caption} is not stacked: its figures do not add up across the columns.");
+                _notes.Add($"{caption} is not stacked: {(formula ? "a formula's figures need not add up" : "its figures do not add up")} across the columns.");
                 stacked = false;
             }
             values.Add(new DrawnValue(index, caption, value, own, kind, own.Panel ?? $"value {Index(index)}", stacked));
