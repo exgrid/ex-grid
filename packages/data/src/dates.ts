@@ -4,7 +4,7 @@
 // at the edge. The package never reads the global `Temporal`: a value is recognised by its own tag, as the
 // Script Core recognises one, and read through its own members.
 
-import { elementAt } from './must';
+import { int32At } from './typed-reads';
 
 /** The ticks in a day. */
 export const ticksPerDay = 864_000_000_000n;
@@ -15,17 +15,17 @@ export const epochTicks = 621_355_968_000_000_000n;
 /** 9999-12-31T23:59:59.9999999 in ticks, the last a Date holds. */
 export const maxTicks = 3_155_378_975_999_999_999n;
 
-const daysBefore = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const daysBefore = Int32Array.of(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334);
 
 function isLeap(year: number): boolean {
     return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
-const monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const monthDays = Int32Array.of(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
 
 /** The days of a month the caller has checked is one. */
 export function daysIn(year: number, month: number): number {
-    return month === 2 && isLeap(year) ? 29 : elementAt(monthDays, month - 1);
+    return month === 2 && isLeap(year) ? 29 : int32At(monthDays, month - 1);
 }
 
 /** The days from 0001-01-01 to the day, which the caller has checked is one. */
@@ -33,7 +33,7 @@ function dayNumber(year: number, month: number, day: number): number {
     const before = year - 1;
     const leap = month > 2 && isLeap(year) ? 1 : 0;
     return before * 365 + Math.floor(before / 4) - Math.floor(before / 100) + Math.floor(before / 400)
-        + elementAt(daysBefore, month - 1) + leap + day - 1;
+        + int32At(daysBefore, month - 1) + leap + day - 1;
 }
 
 /** The ticks of a date and time, refused with a `RangeError` when it is not one a Date holds. */
@@ -46,9 +46,13 @@ export function ticksOf(year: number, month: number, day: number, hour = 0, minu
         throw new RangeError(`${hour}:${minute}:${second} is not a time of day.`);
     }
     if (!Number.isInteger(fraction) || fraction < 0 || fraction > 9_999_999) throw new RangeError(`${fraction} is not a number of ticks within a second.`);
-    // A date's seconds, 3.2e11 at most, are a double's exact integers; its ticks are not.
-    const seconds = dayNumber(year, month, day) * 86_400 + (hour * 60 + minute) * 60 + second;
-    return BigInt(seconds) * 10_000_000n + BigInt(fraction);
+    return BigInt(secondsOf(year, month, day, hour, minute, second)) * 10_000_000n + BigInt(fraction);
+}
+
+/** The whole seconds from 0001-01-01T00:00 to a date and time the caller has checked is one. They are 3.2e11 at most,
+ * which a double holds exactly; a date's ticks it does not. */
+export function secondsOf(year: number, month: number, day: number, hour: number, minute: number, second: number): number {
+    return dayNumber(year, month, day) * 86_400 + (hour * 60 + minute) * 60 + second;
 }
 
 /**

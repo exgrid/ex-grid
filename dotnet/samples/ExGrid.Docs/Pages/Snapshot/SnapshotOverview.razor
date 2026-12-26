@@ -100,6 +100,11 @@ const snapshot = await readCsvSnapshot({
             way.
         </p>
         <p>
+            A large file is read in the page itself. A million rows of twelve columns, 94 MB, took 1.2 to 1.6 seconds in
+            Chromium on the machine it was measured on. The read is cut into slices: the page
+            paints what <code>onProgress</code> says meanwhile, and the <code>signal</code> you pass cancels it.
+        </p>
+        <p>
             <code>suggestCsvSchema</code> proposes a Schema for a file nobody has described, as <code>CsvSchema.SuggestAsync</code>
             does, with the same marks in the same words; a <code>Blob</code> is read only as far as the rows sampled. Its
             <code>culture</code> settles what the sample cannot (the decimal point, whether a date has its day first, and the list

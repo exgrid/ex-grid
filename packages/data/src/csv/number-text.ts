@@ -3,8 +3,11 @@
 // digits. Nothing else is a number: no currency, no percent, no exponent but a Double's. Trailing zeros after
 // the point are not places, so `1.50` is 15 at one place.
 
+import { maxDecimalScale } from '../decimal';
 import { numberCulture } from './culture';
 import { pointOf, thousandsOf, type PlannedColumn } from './schema';
+import { writtenAsIs } from './tokenizer';
+import { byteAt } from '../typed-reads';
 
 /** How one column reads a number: its decimal point, its thousands separator and the sizes of the groups
  * it separates, and the culture's signs besides the hyphen-minus and the plus, which are always read. */
@@ -102,66 +105,105 @@ function grouped(groups: readonly number[], sizes: readonly number[]): boolean {
     return true;
 }
 
-/** A number of at most fifteen significant digits, which a double holds exactly: ± `mantissa` at `scale` places. */
-export interface ShortNumber {
-    readonly negative: boolean;
-    readonly mantissa: number;
-    readonly scale: number;
-    readonly hasPoint: boolean;
+/** The byte a text of one character is written as, or -1 for any other text. */
+function byteOf(text: string): number {
+    return text.length === 1 && writtenAsIs(text) ? text.charCodeAt(0) : -1;
 }
 
 /**
- * Reads `s`, already trimmed, as {@link parseNumber} reads it, when it is a sign, digits, and the decimal point
- * followed by digits, with at most fifteen significant digits: most numbers a file holds, read without a
- * `bigint`. `undefined` for any other text, which `parseNumber` then reads, or refuses.
+ * Reads from a field's bytes the numbers most files hold, as {@link parseNumber} reads them from its text: a sign,
+ * digits, with the thousands separator between groups of three, and the decimal point followed by digits, with at
+ * most fifteen significant digits, which a double holds exactly. Neither a text nor a `bigint` is made of one. Any
+ * other field is `NaN`, for `parseNumber` to read, or refuse, from its text.
  */
-export function parseShort(s: string, reading: NumberReading): ShortNumber | undefined {
-    const point = reading.point.length === 1 ? reading.point.charCodeAt(0) : -1;
-    let i = 0;
-    let negative = false;
-    const first = s.charCodeAt(0);
-    if (first === 0x2d || first === 0x2b) {
-        negative = first === 0x2d;
-        i = 1;
+export class ShortNumbers {
+    readonly #point: number;
+    readonly #thousands: number;
+    /** The places after the point of the number last read, the trailing zeros there not counted. */
+    scale = 0;
+    /** Whether the number last read holds a decimal point. */
+    hasPoint = false;
+
+    constructor(reading: NumberReading) {
+        this.#point = byteOf(reading.point);
+        // Only the sizes most cultures write are read here; a separator of any other is left to `parseNumber`.
+        this.#thousands = reading.groupSizes.length === 1 && reading.groupSizes[0] === 3 ? byteOf(reading.thousands) : -1;
     }
-    let mantissa = 0;
-    let significant = 0;
-    let anyDigit = false;
-    for (; i < s.length; i++) {
-        const digit = s.charCodeAt(i) - 0x30;
-        if (digit < 0 || digit > 9) break;
-        anyDigit = true;
-        if (mantissa === 0 && digit === 0) continue;
-        mantissa = mantissa * 10 + digit;
-        significant++;
-    }
-    let scale = 0;
-    let hasPoint = false;
-    if (i < s.length && s.charCodeAt(i) === point) {
-        hasPoint = true;
-        let zeros = 0;
-        for (i++; i < s.length; i++) {
-            const digit = s.charCodeAt(i) - 0x30;
-            if (digit < 0 || digit > 9) break;
-            anyDigit = true;
-            if (digit === 0) {
-                zeros++;
+
+    /** ± the digits of the number the bytes [`from`, `to`) write, with the ASCII spaces around it set aside, at
+     * {@link scale} places; or `NaN`. A zero written with a minus is -0. */
+    read(data: Uint8Array, from: number, to: number): number {
+        const point = this.#point;
+        const thousands = this.#thousands;
+        let i = from;
+        let end = to;
+        while (i < end && byteAt(data, i) === 0x20) i++;
+        while (end > i && byteAt(data, end - 1) === 0x20) end--;
+        if (i === end) return Number.NaN;
+        const first = byteAt(data, i);
+        const negative = first === 0x2d;
+        if (negative || first === 0x2b) i++;
+        let mantissa = 0;
+        let significant = 0;
+        let digits = 0;
+        let groups = 0;
+        let inGroup = 0;
+        for (; i < end; i++) {
+            const byte = byteAt(data, i);
+            if (byte >= 0x30 && byte <= 0x39) {
+                digits++;
+                inGroup++;
+                if (significant === 0 && byte === 0x30) continue;
+                mantissa = mantissa * 10 + (byte - 0x30);
+                significant++;
                 continue;
             }
-            // The zeros before a digit after the point are places; those at the end are not.
-            for (; zeros > 0; zeros--) {
-                mantissa *= 10;
-                scale++;
-                if (significant > 0) significant++;
-            }
-            mantissa = mantissa * 10 + digit;
-            scale++;
-            significant++;
+            if (byte !== thousands) break;
+            // The leftmost group has one to three digits, and each after it three.
+            if (groups === 0 ? inGroup === 0 || inGroup > 3 : inGroup !== 3) return Number.NaN;
+            if (++groups > 8) return Number.NaN;
+            inGroup = 0;
         }
+        if (groups > 0 && inGroup !== 3) return Number.NaN;
+        let scale = 0;
+        const hasPoint = i < end && byteAt(data, i) === point;
+        if (hasPoint) {
+            let zeros = 0;
+            for (i++; i < end; i++) {
+                const byte = byteAt(data, i);
+                if (byte < 0x30 || byte > 0x39) break;
+                digits++;
+                if (byte === 0x30) {
+                    zeros++;
+                    continue;
+                }
+                // The zeros before a digit after the point are places; those at the end are not.
+                for (; zeros > 0; zeros--) {
+                    mantissa *= 10;
+                    scale++;
+                    if (significant > 0) significant++;
+                }
+                mantissa = mantissa * 10 + (byte - 0x30);
+                scale++;
+                significant++;
+            }
+        }
+        // Past twenty-eight places no kind holds the number, which `parseNumber` then says.
+        if (i !== end || digits === 0 || significant > 15 || scale > maxDecimalScale) return Number.NaN;
+        this.scale = scale;
+        this.hasPoint = hasPoint;
+        return negative ? -mantissa : mantissa;
     }
-    // Past twenty-eight places no kind holds the number, which `parseNumber` then says.
-    if (i !== s.length || !anyDigit || significant > 15 || scale > 28) return undefined;
-    return { negative, mantissa, scale, hasPoint };
+}
+
+/** The powers of ten a double holds exactly, each read from its text, which every engine reads exactly. */
+const exactPowers = Object.freeze(Array.from({ length: 23 }, (_, power) => Number(`1e${power}`)));
+
+/** The double nearest `mantissa` × 10^-`scale`, as `Number` reads it from the number's text: the quotient of two
+ * numbers a double holds exactly is rounded once. `undefined` for a scale whose power of ten it does not hold. */
+export function shortDouble(mantissa: number, scale: number): number | undefined {
+    const power = exactPowers[scale];
+    return power === undefined ? undefined : mantissa / power;
 }
 
 /** Reads `s`, already trimmed, as a fixed-point number under `reading`. */
