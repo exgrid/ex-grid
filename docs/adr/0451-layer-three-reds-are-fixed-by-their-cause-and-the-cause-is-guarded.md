@@ -514,6 +514,29 @@ none. The browser had no part in it: Chrome gives the same error below.
 of it until now, and did not know a script's scroll for an input. It is one now: a single reading after it is refused
 until something waits, and so is the Settled Mark until two frames have passed.
 
+## The hunt of 2026-12-26, begun at 03:27 UTC
+
+Run 51890182451, started by hand on `main` at 430a77a8c, the charts' last items in it, before 0.7.0 was cut. Two tests were red, each in a
+widened run, and both reds were the products'.
+
+1. **A page that holds a Board was read as ready before the Board was there** (`navigation.spec.mjs`, RI-3, Server host, Edge): "2 adopted where
+   they were … 0 adopted", the stylesheets of a Sheet's grid on a page that had been left. The last page of the index is `/board-sheet`, and the
+   test left it while its Board was still loading the script for sheets. The Board was then drawn on a page already gone, and stopped as soon as
+   .NET had heard of it, a round trip later; the harness compared the document in between. Nothing stays behind: of 80 departures at 150 ms, made
+   at any moment up to 400 ms, 14 found the two stylesheets when read at once, and none once the circuit was quiet.
+
+   A grid, a Sheet and a pivot say that they are still mounting (A11Y-20's note of 2026-10-30), which is what `ready` waits for. ExBoard's element
+   said nothing. It carries both marks now, until the Board is drawn, so a test that starts on a Board's page starts on the Board, and one that leaves it
+   has .NET stop a Board it knows of before the next page is drawn: of 120 departures the moment the page said it was ready, at a quarter of the
+   CPU, none found anything. `board-sheet.spec.mjs` holds the script back and reads the page.
+
+2. **A key held on a chart was told before it was let go** (`chart-navigator.spec.mjs`, CH-73, React host, Chrome): "Told 1 times" where the key was still
+   down. ADR-0933 has a key over when it is let go, a key held down too, and the wheel, whose end no browser tells, over once it has rested for
+   200 ms. The keys went through the wheel's rest as well. The test held its key at machine speed, and only a slow runner took 200 ms between two
+   presses; a person's keyboard waits longer than that before it repeats a key at all, so everyone who held one had the page told twice, and a page that
+   asks a server asked it twice. Layer 2 held its keys with no time passing, which is why it had not seen it: it lets a second pass now. A key has no rest any more,
+   and one let go in another window, which nobody tells this page, is over as its window loses the keyboard.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

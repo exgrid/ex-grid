@@ -128,6 +128,26 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         expect(drawn.last.diff).toBeUndefined();
     });
 
+    it('A11Y-20: the element the component marked as mounting keeps the mark while the Board is read, and the attach lifts it as it draws', async () => {
+        const root = document.createElement('div');
+        root.setAttribute('data-ex-mounting', 'board');
+        root.setAttribute('aria-busy', 'true');
+        const marks = (): readonly boolean[] => [root.hasAttribute('data-ex-mounting'), root.hasAttribute('aria-busy')];
+        const drawn = new Drawn();
+        const read = gate();
+        const asDrawn: (readonly boolean[])[] = [];
+        const attached = attach(root, new FakeDotNet(), attachJson(), [stream(first, read.promise)], (element, options) => {
+            asDrawn.push(marks());
+            return drawn.draw(element, options);
+        });
+        await new Promise(resolve => { setTimeout(resolve, 0); });
+        expect([drawn.options.length, marks()]).toEqual([0, [true, true]]);
+
+        read.open();
+        await attached;
+        expect([drawn.options.length, asDrawn, marks()]).toEqual([1, [[false, false]], [false, false]]);
+    });
+
     // ADR-0803: the script that draws sheets, loaded only for a Board or a Diff that holds one, and before either is read.
     const planJson = `{"version": 1, "inputs": {}, "views": [{"id": "plan", "sheet": {"sheets": [{"name": "Plan", "cells": {"A1": "Growth", "B1": 0.05}}]}}], "layout": [{"views": ["plan"]}]}`;
     const empty = { data: {}, sent: [] } as const;

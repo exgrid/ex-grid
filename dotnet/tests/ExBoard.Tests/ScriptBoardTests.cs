@@ -157,6 +157,22 @@ public sealed class ScriptBoardTests : BunitContext
         Assert.Equal((BoardDiff.Empty.ToJson(), 2), (update.GetProperty("diff").GetString(), update.GetProperty("diffsSent").GetInt32()));
     }
 
+    [Fact] // A11Y-20's note of 2026-12-26: the element the script mounts on is Busy and says it is mounting until the script attaches, and a refused script's says neither
+    public void A11Y20_the_mount_is_busy_until_the_script_attaches_and_a_refused_one_is_not()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var cut = Draw(new Dictionary<string, Snapshot> { ["trades"] = Trades("""[{"desk": "Rates", "day": "2026-10-19"}]""") });
+
+        var mount = cut.Find("[data-ex-mounting='board']");
+        Assert.Equal("true", mount.GetAttribute("aria-busy"));
+
+        stamp.SetResult(new string('0', 64));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-ex-notice='script']")));
+        Assert.Empty(cut.FindAll("[data-ex-mounting]"));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+    }
+
     [Fact] // ADR-0370 section 1: a circuit that is closing calls off the dispose it was sent, and the Board lets go quietly
     public async Task ADR0370_a_dispose_the_closing_circuit_calls_off_is_not_raised()
     {
