@@ -6,8 +6,8 @@
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
     @* Blazor's InputFile, hidden, chosen through the button that labels it. *@
-    <InputFile id="@_inputId" accept=".xlsx" hidden OnChange="OpenAsync" />
-    <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Size="Size.Small">Open an .xlsx</MudButton>
+    <InputFile id="@_inputId" accept=".xlsx,.xlsm" hidden OnChange="OpenAsync" />
+    <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Size="Size.Small">Open an .xlsx or .xlsm</MudButton>
     <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="SaveAsync">Save as .xlsx</MudButton>
     @if (_saved is not null)
     {

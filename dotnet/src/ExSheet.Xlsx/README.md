@@ -19,6 +19,9 @@ is read and written by `ExGrid.Data.Xlsx`.
   Formula, shows the Value the file saved, and is marked (`Sheet.UnreadMark`), as is every cell computed from it. A
   Number Format the engine does not read is kept, its number shown in General. `XlsxOpenOptions.UnreadCells` set to
   `XlsxUnreadCells.Refuse` refuses the whole file by name instead.
+- **A workbook with macros opens without them** (`.xlsm`, `.xltm`): none is run or kept, the Open Report says so
+  (`NotCarriedKind.Macros`), and saving writes a plain `.xlsx`. A Formula that calls a function written in VBA shows
+  `#NAME?` unless the application declares a function of that name.
 - **What no mark can carry is refused by name**, and nothing opens: a constant that is no Value a cell holds, and every
   file the file layer refuses.
 - **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365

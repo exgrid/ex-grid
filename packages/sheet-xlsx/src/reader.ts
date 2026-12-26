@@ -251,6 +251,7 @@ class Mapping {
         const add = (kind: NotCarriedKind, description: string): void => {
             this.#notCarried.push({ kind, sheet: null, detail: null, description });
         };
+        if (this.#reader.hasMacros) add('macros', 'The workbook holds macros (VBA). They are not carried: none runs here, and saving writes none.');
         if (has('xl/pivotTables/')) add('pivotTables', 'The workbook holds PivotTables: the cells they show are carried as constants, the PivotTables are not.');
         if (has('xl/externalLinks/')) add('externalLinks', 'The workbook holds links to other workbooks, which are not carried.');
         if (has('xl/connections.xml') || has('xl/queryTables/')) {
@@ -947,6 +948,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'dataConnections':
         case 'definedName':
         case 'externalLinks':
+        case 'macros':
         case 'hiddenSheet':
         case 'sheetProperties':
         case 'other':

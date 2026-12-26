@@ -28,7 +28,7 @@ public sealed class XlsxReader : IDisposable
         this.package = package;
         Options = options;
         pacer = new Pacer(options, cancellationToken);
-        var workbookPart = WorkbookPart(package);
+        (var workbookPart, HasMacros) = WorkbookPart(package);
         var rels = Relationships(package, workbookPart);
         var (sheets, active, date1904, names) = ReadWorkbook(package, workbookPart, rels);
         Sheets = sheets;
@@ -137,6 +137,12 @@ public sealed class XlsxReader : IDisposable
 
     /// <summary>Whether the package has a theme part of its own.</summary>
     public bool HasTheme { get; }
+
+    /// <summary>
+    /// Whether the file holds macros: a VBA project, as an <c>.xlsm</c> does. It is never opened, run or handed on; the
+    /// workbook is read as it would be saved without it (ADR-1005).
+    /// </summary>
+    public bool HasMacros { get; }
 
     /// <summary>Every part the package holds, by name, as <c>xl/comments1.xml</c>: what else it holds than what is read.</summary>
     public IEnumerable<string> Parts => package.PartNames;
@@ -287,11 +293,13 @@ public sealed class XlsxReader : IDisposable
 
     internal readonly record struct Relationship(string Type, string Target);
 
-    /// <summary>The workbook part, from the content types and the package's relationships; refused by name when the
-    /// package is not a plain transitional workbook.</summary>
-    private static string WorkbookPart(Package package)
+    /// <summary>The workbook part, from the content types and the package's relationships, and whether the package holds
+    /// macros beside it; refused by name when the package is not a transitional workbook.</summary>
+    private static (string Part, bool HasMacros) WorkbookPart(Package package)
     {
         var (defaults, overrides) = ReadContentTypes(package);
+        string ContentTypeOf(string name) => overrides.TryGetValue(name, out var o) ? o
+            : defaults.TryGetValue(Path.GetExtension(name).TrimStart('.'), out var d) ? d : "";
         var root = Relationships(package, "");
         var office = root.Values.FirstOrDefault(r => r.Type.EndsWith("/officeDocument", StringComparison.Ordinal));
         if (office.Type is null)
@@ -303,20 +311,18 @@ public sealed class XlsxReader : IDisposable
         if (office.Type.StartsWith(Names.StrictPrefix, StringComparison.Ordinal))
             throw Strict();
         var part = office.Target;
-        var contentType = overrides.TryGetValue(part, out var o) ? o
-            : defaults.TryGetValue(Path.GetExtension(part).TrimStart('.'), out var d) ? d : "";
+        var contentType = ContentTypeOf(part);
         if (contentType == Names.BinaryContent || part.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
         {
             throw new XlsxException(XlsxRefusal.Binary,
                 "The file is an Excel Binary Workbook (.xlsb), not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).", part);
         }
-        if (contentType.Contains("macroEnabled", StringComparison.OrdinalIgnoreCase)
-            || overrides.Values.Concat(defaults.Values).Any(t => t == Names.VbaProjectContent))
+        if (contentType == Names.AddInContent)
         {
             throw new XlsxException(XlsxRefusal.MacroEnabled,
-                "The file is a workbook with macros (.xlsm), which is not read. Save it from Excel as an Excel Workbook (.xlsx), which leaves the macros out.", part);
+                "The file is an Excel add-in (.xlam), which holds macros for other workbooks to use, and is not read.", part);
         }
-        if (contentType is not (Names.WorkbookContent or Names.TemplateContent))
+        if (contentType is not (Names.WorkbookContent or Names.TemplateContent or Names.MacroWorkbookContent or Names.MacroTemplateContent))
         {
             throw new XlsxException(XlsxRefusal.NotAWorkbook, string.IsNullOrEmpty(contentType)
                 ? "The package's document has no content type, so it is not an .xlsx."
@@ -324,7 +330,8 @@ public sealed class XlsxReader : IDisposable
         }
         if (!package.Has(part))
             throw new XlsxException(XlsxRefusal.Malformed, "The package names a workbook part it does not hold.", part);
-        return part;
+        // Only that the VBA project is there is looked at: the part itself is never opened (ADR-1005).
+        return (part, package.PartNames.Any(name => ContentTypeOf(name) == Names.VbaProjectContent));
     }
 
     private static XlsxException Strict()

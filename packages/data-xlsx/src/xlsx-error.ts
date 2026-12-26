@@ -7,7 +7,8 @@ export type XlsxRefusal =
     | 'notAZip'
     /** A zip package, but not a spreadsheet: it has no workbook part (a `.docx`, a `.pptx`, any other zip). */
     | 'notAWorkbook'
-    /** A workbook with macros (`.xlsm`, `.xltm`, `.xlam`): its content types name a macro-enabled workbook or a VBA project. */
+    /** An Excel add-in (`.xlam`), which holds macros for other workbooks to use. A workbook that holds macros (`.xlsm`, `.xltm`)
+     * is read without them (`XlsxReader.hasMacros`, ADR-1005). */
     | 'macroEnabled'
     /** A binary workbook (`.xlsb`). */
     | 'binary'

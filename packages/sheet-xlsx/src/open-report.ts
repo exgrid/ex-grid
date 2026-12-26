@@ -113,7 +113,10 @@ export type NotCarriedKind =
     /** A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back (ADR-0835).
      * `detail` is its code as the file spells it, or `Number Format N`, naming the id of a built-in whose code the file does not
      * spell out. */
-    | 'numberFormat';
+    | 'numberFormat'
+    /** The workbook's macros (ADR-1005): the file opens without them, and saving writes none. The buttons that ran them are
+     * `picturesAndCharts`, and a Formula that calls a function written in VBA is among `OpenReport.unsupportedFunctions`. */
+    | 'macros';
 
 /** One thing the file held that was not carried (ADR-0330 §4). */
 export interface NotCarried {

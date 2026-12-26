@@ -822,6 +822,9 @@ public partial class XlsxCaseTests
                     ["hasTheme"] = reader.HasTheme,
                     ["parts"] = new JsonArray([.. reader.Parts.Order(StringComparer.Ordinal).Select(p => (JsonNode)p)]),
                 };
+                // Only where the file holds macros, so that the cases written before ADR-1005 stand as they are.
+                if (reader.HasMacros)
+                    answer["workbook"]!["hasMacros"] = true;
             }
             if (holds.Contains("sharedStrings"))
             {

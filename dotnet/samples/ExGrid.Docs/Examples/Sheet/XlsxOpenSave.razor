@@ -4,7 +4,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 
 <div class="d-flex gap-2 mb-3 align-center flex-wrap">
-    <label>Open an .xlsx <InputFile accept=".xlsx" OnChange="OpenAsync" /></label>
+    <label>Open an .xlsx or .xlsm <InputFile accept=".xlsx,.xlsm" OnChange="OpenAsync" /></label>
     <button type="button" @onclick="SaveAsync">Save as .xlsx</button>
     @if (_saved is not null)
     {
