@@ -94,7 +94,8 @@ application asks for the refusal, [ADR-0835](./0835-a-cell-of-a-file-that-cannot
   locales, conditions and fractions among them,
   [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md).)*
 - a file that is not a plain `.xlsx`: `.xlsm`, `.xlsb`, `.xls`, an encrypted file. *(2026-12-26: an `.xlsm` opens without its macros,
-  [ADR-1005](./1005-a-workbook-with-macros-opens-without-them-and-says-so.md); an add-in, `.xlam`, is refused.)*
+  [ADR-1005](./1005-a-workbook-with-macros-opens-without-them-and-says-so.md); an add-in, `.xlam`, is refused.
+  An encrypted file opens with its password, [ADR-1006](./1006-a-workbook-protected-with-a-password-is-opened-with-it-and-saved-without-one.md).)*
 
 The refusal names the Sheet, the cell and what it held, as the CSV reader names a row and a column.
 

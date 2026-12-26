@@ -1,7 +1,8 @@
 // An .xlsx workbook opened for reading (ADR-0330 §1, §9), as ExGrid.Data.Xlsx's XlsxReader opens it. Opening reads the
 // package's parts that are small and whole — the workbook part, the shared strings, the styles and the theme — and
 // refuses by name a file that is not a plain .xlsx, or that passes a limit. Each worksheet's cells are then read as a
-// stream, a batch at a time, through `openSheet`; no worksheet is ever held as a document, nor is the file.
+// stream, a batch at a time, through `openSheet`; no worksheet is ever held as a document, nor is the file, save one
+// protected with a password, which is held decrypted (ADR-1006).
 
 import { grouped, parseHex32 } from '../../shared/src/invariant';
 import { formatCell } from './cell-reference';
@@ -12,7 +13,9 @@ import {
     addInContent, binaryContent, drawingNamespace, macroTemplateContent, macroWorkbookContent, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
 } from './names';
-import { classifyOle, isOle, isZip, Package } from './package';
+import { isOle, isZip, Package } from './package';
+import { CompoundFile } from './compound-file';
+import { decryptWorkbook } from './encryption';
 import { defaultMaxCells, defaultMaxUncompressedBytes, Pacer, type XlsxProgress, type XlsxReadOptions } from './pacer';
 import { relationships, type Relationship } from './relationships';
 import { XlsxSharedStrings } from './shared-strings';
@@ -201,9 +204,17 @@ class WorkbookReader implements XlsxReader {
     static async open(file: Uint8Array | ArrayBuffer | Blob, options: XlsxReadOptions = {}): Promise<WorkbookReader> {
         options.signal?.throwIfAborted();
         const max = options.maxUncompressedBytes === undefined ? defaultMaxUncompressedBytes : options.maxUncompressedBytes;
-        const source = byteSource(file);
-        const head = await source.read(0, 8);
-        if (isOle(head)) throw await classifyOle(source);
+        let source = byteSource(file);
+        let head = await source.read(0, 8);
+        if (isOle(head)) {
+            const compound = await CompoundFile.open(source);
+            if (compound === undefined || (compound.encryptionInfo === undefined && compound.encryptedPackage === undefined)) {
+                throw new XlsxError('legacy',
+                    'The file is an Excel 97–2003 workbook (.xls), or another Office binary file, not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).');
+            }
+            source = byteSource(await decryptWorkbook(compound, options.password, max, new Pacer(options)));
+            head = await source.read(0, 8);
+        }
         if (!isZip(head)) throw new XlsxError('notAZip', head.length === 0 ? 'The file is empty.' : 'The file is not a zip package, so it is not an .xlsx.');
         const pkg = await Package.open(source, max);
         const read = await readWorkbookParts(pkg);

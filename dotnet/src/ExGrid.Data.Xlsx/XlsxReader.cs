@@ -49,8 +49,8 @@ public sealed class XlsxReader : IDisposable
     /// <summary>
     /// Opens the workbook in <paramref name="stream"/>, reading its workbook part, shared strings, styles and theme, or
     /// refuses it by name (<see cref="XlsxException"/>). A stream that cannot seek — a browser's file, a request body — is
-    /// copied into memory first, as far as <see cref="XlsxReadOptions.MaxUncompressedBytes"/> allows. The reader owns the
-    /// stream from here, and disposes it.
+    /// copied into memory first, as far as <see cref="XlsxReadOptions.MaxUncompressedBytes"/> allows, and so is a file protected
+    /// with a password (<see cref="XlsxReadOptions.Password"/>), decrypted. The reader owns the stream from here, and disposes it.
     /// </summary>
     /// <param name="stream">The file, from its current position.</param>
     /// <param name="options">The limits, progress and pacing; null for the defaults.</param>
@@ -68,17 +68,26 @@ public sealed class XlsxReader : IDisposable
             var got = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
             if (Sniff.IsOle(head.AsSpan(0, got)))
             {
-                // Only the compound file's header, the FAT sectors its directory's chain passes through and the directory
-                // are read: a stream that seeks is read where they lie, and one that cannot is read only as far as the
-                // last of them, never past the size limit.
+                // Told apart by the compound file's header, the FAT sectors its directory's chain passes through and the
+                // directory: a stream that seeks is read where they lie, and one that cannot is read only as far as the last of
+                // them, never past the size limit. A protected workbook is then read whole, to be decrypted.
                 var file = stream.CanSeek ? OleFile.Seeking(stream, start) : OleFile.Forward(stream, head.AsMemory(0, got), options.MaxUncompressedBytes);
-                throw await Sniff.ClassifyOleAsync(file, cancellationToken).ConfigureAwait(false);
+                var compound = await CompoundFile.OpenAsync(file, cancellationToken).ConfigureAwait(false);
+                if (compound is null or { EncryptionInfo: null, EncryptedPackage: null })
+                {
+                    throw new XlsxException(XlsxRefusal.Legacy,
+                        "The file is an Excel 97–2003 workbook (.xls), or another Office binary file, not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).");
+                }
+                seekable = await EncryptedWorkbook.DecryptAsync(compound, options, cancellationToken).ConfigureAwait(false);
+                await stream.DisposeAsync().ConfigureAwait(false);
+                got = await seekable.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                start = 0;
             }
             if (!Sniff.IsZip(head.AsSpan(0, got)))
                 throw new XlsxException(XlsxRefusal.NotAZip, got == 0 ? "The file is empty." : "The file is not a zip package, so it is not an .xlsx.");
-            if (stream.CanSeek)
+            if (seekable.CanSeek)
             {
-                stream.Position = start;
+                seekable.Position = start;
             }
             else
             {
@@ -281,15 +290,16 @@ public sealed class XlsxReader : IDisposable
             if (n == 0)
                 break;
             if (memory.Length + n > limit)
-            {
-                throw new XlsxException(XlsxRefusal.TooLarge, string.Create(CultureInfo.InvariantCulture,
-                    $"The file is larger than the {limit:N0} uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."));
-            }
+                throw LargerThan(limit);
             memory.Write(buffer, 0, n);
         }
         memory.Position = 0;
         return memory;
     }
+
+    internal static XlsxException LargerThan(long limit)
+        => new(XlsxRefusal.TooLarge, string.Create(CultureInfo.InvariantCulture,
+            $"The file is larger than the {limit:N0} uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."));
 
     internal readonly record struct Relationship(string Type, string Target);
 

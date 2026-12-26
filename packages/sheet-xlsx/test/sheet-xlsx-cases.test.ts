@@ -141,10 +141,11 @@ async function open(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefin
         bytes = await fileOf(object(source));
     }
     const given = step['options'] === undefined ? {} : object(step['options']);
-    known(given, 'maxUncompressedBytes', 'maxCells', 'unreadCells');
+    known(given, 'maxUncompressedBytes', 'maxCells', 'unreadCells', 'password');
     const options = {
         ...(given['maxUncompressedBytes'] === undefined ? {} : { maxUncompressedBytes: number(given['maxUncompressedBytes']) }),
         ...(given['maxCells'] === undefined ? {} : { maxCells: number(given['maxCells']) }),
+        ...(given['password'] === undefined ? {} : { password: text(given['password']) }),
         ...(given['unreadCells'] === undefined ? {} : { unreadCells: oneOf(string(given['unreadCells']), 'mark', 'refuse') }),
     };
     const opening = step['culture'] === undefined ? culture : cultureOf(string(step['culture']));

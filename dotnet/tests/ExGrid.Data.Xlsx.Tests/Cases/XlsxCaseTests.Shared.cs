@@ -672,6 +672,16 @@ public partial class XlsxCaseTests
     /// <summary>The file a read case reads, as tests/cases/README.md writes one.</summary>
     internal static byte[] FileOf(JsonObject file)
     {
+        if (file["protected"] is JsonObject inner)
+        {
+            Known(file, "protected", "password", "scheme", "hash", "keyBits", "spinCount", "integrity", "edits", "info", "damage", "sectorSize");
+            var scheme = (string?)file["scheme"] ?? "agile";
+            return ProtectedFiles.Protect(FileOf(inner), new Protection(
+                Text(Must(file, "password")), scheme, (string?)file["hash"] ?? "SHA512", (int?)file["keyBits"] ?? (scheme == "agile" ? 256 : 128),
+                (int?)file["spinCount"] ?? 1000, (bool?)file["integrity"] ?? true,
+                [.. (file["edits"]?.AsArray() ?? []).Select(edit => (Text(edit![0]!), Text(edit[1]!)))],
+                file["info"] is { } info ? Bytes(info) : null, (string?)file["damage"], (int?)file["sectorSize"] ?? 512));
+        }
         byte[] bytes;
         if (file["bytes"] is { } pieces)
             bytes = Bytes(pieces);
@@ -751,8 +761,8 @@ public partial class XlsxCaseTests
         => System.Text.RegularExpressions.Regex.Replace(escaped, @"\\u([0-9a-fA-F]{4})",
             m => ((char)int.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString());
 
-    /// <summary>The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, <c>{"hex": …}</c> or
-    /// <c>{"repeat": …, "times": n}</c>.</summary>
+    /// <summary>The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, <c>{"hex": …}</c>,
+    /// <c>{"base64": [lines]}</c> or <c>{"repeat": …, "times": n}</c>.</summary>
     internal static byte[] Bytes(JsonNode file)
     {
         var bytes = new List<byte>();
@@ -762,6 +772,9 @@ public partial class XlsxCaseTests
             {
                 case JsonValue text:
                     bytes.AddRange(Encoding.UTF8.GetBytes((string)text!));
+                    break;
+                case JsonObject base64 when base64["base64"] is { } lines:
+                    bytes.AddRange(Convert.FromBase64String(string.Concat(lines.AsArray().Select(line => (string)line!))));
                     break;
                 case JsonObject hex when hex["hex"] is { } written:
                     bytes.AddRange(Convert.FromHexString(((string)written!).Replace(" ", "", StringComparison.Ordinal)));

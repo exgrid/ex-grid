@@ -1,0 +1,1582 @@
+{
+  "about": "A workbook protected with a password (ADR-1006): opened with it, refused by name without it or with another, and every encryption that is not read refused by its name. A file is protected by the runner, with the platform's cipher; the one LibreOffice wrote is given as its bytes.",
+  "kind": "xlsxRead",
+  "cases": [
+    {
+      "name": "ADR-1006: a workbook protected with a password is refused as encrypted when none is given, so that the application asks for it",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "encrypted",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is protected with a password, and none was given."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: it opens with its password, encrypted as Excel encrypts it: AES-256 chained, SHA-512",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: another password is refused as wrong, and not as a damaged file",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "wrongPassword",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The password is not the one the file is protected with. Capital and small letters are told apart."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: an empty password is a password, and a wrong one",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": ""
+      },
+      "expect": {
+        "refused": {
+          "reason": "wrongPassword",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The password is not the one the file is protected with. Capital and small letters are told apart."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a password of any script is hashed as UTF-16",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": {
+          "utf16": "\\u864E-T\\u00EFger \\uD83D\\uDC2F"
+        }
+      },
+      "options": {
+        "password": {
+          "utf16": "\\u864E-T\\u00EFger \\uD83D\\uDC2F"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file encrypted under SHA1 and a key of 128 bits opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "hash": "SHA1",
+        "keyBits": 128
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file encrypted under SHA256 and a key of 192 bits opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "hash": "SHA256",
+        "keyBits": 192
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file encrypted under SHA384 and a key of 256 bits opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "hash": "SHA384",
+        "keyBits": 256
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file protected as Excel 2007 protects one (AES-128, SHA-1) opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "scheme": "standard"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: another password for one is refused as wrong",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "scheme": "standard"
+      },
+      "options": {
+        "password": "Tiger 8"
+      },
+      "expect": {
+        "refused": {
+          "reason": "wrongPassword",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The password is not the one the file is protected with. Capital and small letters are told apart."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: Excel 2007's protection with a key of 256 bits opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "scheme": "standard",
+        "keyBits": 256
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file LibreOffice protected opens, its password outside ASCII",
+      "file": {
+        "bytes": [
+          {
+            "base64": [
+              "0M8R4KGxGuEAAAAAAAAAAAAAAAAAAAAAOwADAP7/CQAGAAAAAAAAAAAAAAABAAAAEAAAAAAAAAAAEAAAAgAAAAEAAAD+////AAAAAAAAAAD/////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9//////////7////+",
+              "////BQAAAAYAAAAHAAAACAAAAAkAAAAKAAAACwAAAAwAAAANAAAADgAAAA8AAAD+/////v//////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "/////////////////////////////////////////////////////////////////////////////////////////////////////////1IAbwBvAHQAIABFAG4AdAByAHkAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWAAUA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAD+////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wAAAAAAAAAAAQAAAAIAAAADAAAA/v//////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+              "//////////////////////////////////////////////////////////////////////8DAAIAJAAAAIwAAAAkAAAAAAAAAA5mAAAEgAAAgAAAABgAAAAAAAAAAAAAAE0AaQBjAHIA",
+              "bwBzAG8AZgB0ACAARQBuAGgAYQBuAGMAZQBkACAAUgBTAEEAIABhAG4AZAAgAEEARQBTACAAQwByAHkAcAB0AG8AZwByAGEAcABoAGkAYwAgAFAAcgBvAHYAaQBkAGUAcgAAABAAAAB8",
+              "UgSo7XMfjHceqzHPIUYkAexgC1mKIRoh6eZbYRj3QBQAAADCpgroDFNOUMbM0Kp9AGamVyJykU2nJ90RQA8NLgEfNwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOcWAAAAAAAA88wI/6rw5bevKKo2KwnAcenvZ7xRIeyvwMcHI2KYURHncCi1shXV30+knC6CM1zcoCvhVaGEtxRW",
+              "Hw76gn97227VWF9V0SQZyfGnJ0m7SmEEurAkOEaLyfA3mfRj3FPwt/NUeiPG9z9ANh2NPBhg1MQP1V+70xUK8vJTXmnnXac1KDBB/TWqT9Md3qkG1EsKSAYYulhgYcPF6CKQDyYdXWYq",
+              "Mq55x7jQUcTRa/XhhR44jUy2krapxmshPrk2laeTSP9Gks1ZZJ5A6VIn9n1cpB/EW5ZKhME3PPClDTTJLOQHX0/YKTlq4mc6BrHtZCnpCrhiaLA6A2ao3YWWgm8cNxsSf1By/lafMRWv",
+              "+9yYSQ52oQBNu8qamcWwywbntbHF1wgHCC0WjFT8gXggyp0MX39NE8fpW/qQhVLxdqFdoayVDYmyBrEtyM0NXJVyo6YI6XS//ELg5HWgBy7USqr/X3JViIgjFuEA0PWHls14Arv4/e56",
+              "552akn/1dwW8FCSnmb9Fas3CpjxWsvhaWAfdwXdTNy9k+Dd8qeTBuW1tsQKVwK2Xqwzucu+uxVRVHICZuncPfhGJk/HsCmC7eETFokBR5ScGmsoyk0wa6vYreBBfYXIADevijcPqeK0g",
+              "JiWffqIJ617Ff1aJjxhOeyjpPEQPWlrH8JnNUqIsAmt1NeUaL8Qods0XUhdE6XTWHdcLtsExIupoihoPqYnyfc6LEBZ8awmnHPBRHyRbr3Nxm3M3/yyC0Mz2WZLnKy2pEhgvDlPuiA5+",
+              "mNzgCeyGiiAhorhEokNUCBVDGJUDyI7jNq5iiaICYzLcu5wc14TtbmUH/K8MX/NczqkQvdNXsPBZh3PFfhgTCtE7RLKK58BnTN1sNlt7uUTW3FF+DNxParsFMm7UlUwwDacI/IzXXOfi",
+              "pqx3e70a6ziZUepVawd+QEVJpHfigKcw+TYC4oplaLfiuowbsrfXX8St1PvdpqCCZ9hdYqTa3kymHVbqHTodiLv0PX5V6euq+ehx/0tJ57sY8oC8tVs/vuQ/GuEey7cXP1kjGn+7Y4vR",
+              "7zhHYlvYV8sdKbXAlCzKS1LNQc6EfvIGWO8zXgpkcpy76IYIwNudr+/38DC7hAcQmaS7FpxgCyaHt8sFIeQ4YaYsFboer5HEVXfAStbj6Oi0GaZP8ocNGTuLRZul5XLdMGdZQagoyLW+",
+              "kFPLxDLRUYEhaG2Z5TLS1kunfupFU2HPim07CpAyAeMTJ9At3S84HEPTYZ6Agufif8h1mVC076Oq/MgR1WOEPnSCGd58S0ld+30DsA12I5m1dw7OOS/uK1M1QYE2KAT6nD3ye/XzzYfX",
+              "b9XQ795MrsYBPliwwb5heu5rwpRbHyFMQ+K3nBlvoBgTwAIqhC0d8wafhH9yi80N0n6jAMS7vFseCFGy7Ih4b7j5XDNEMKR2leY6oUs8+tYfz1ZCqGDG5HYBoeoxv2WDFU48Ad2XdsnG",
+              "5p34cC57p8ZSIeAkqDx1+zC5Wz9cnAPWf9jxlPJz7EuwCVrUqW2Apf3K/6oSMiIoVGhhYHnO7JMn3XDmLdbXYKW8Arrqzcm5OIIQIZomRJeDG/V2PBHaAif0dO/rMxbvciN4D4sB3tWM",
+              "IhevSTTF+yrPZNEa79qQcUK3R6C7zRAeb3oOvvGuOFyR7cHDb6duNP8DH2LReAC/9wCaLIgl9eVA79MdqBpMwHApExhRARfofwEhlW8uTu48/yOC/j1l7Fkozlqoi0pJ3EQSE73iDG9h",
+              "A8zUpymuduXAwjrF/aYSx42Mtu4uSeD5+dRtpGM/24xK9picPBsJvIBsD+WmRUUQ6CkiOPFQX3DhLWmhkGOv2XC8SOz+iAdejBrPSTEP7hCtSVBVcm/rHMDi05kKE4mMHiVgAAn+RFvJ",
+              "IYvHCkWJt9V2vldUh1sYVVdYY8/eoTtp1pBKCm1cYviJa570mOYQ4nEn3lkAp7vmTLtkL9nu5DBctbZihtT53LJ3p8oXTXuLrOlLM3qWrMXUoDNEshmMYPJ8zZ62I0YJJmsa7MVZpqWu",
+              "OkbDhIZpUSO6c6Y56yVRY1XPcya6vtqf0qK5Se7jT1e9logopH7PuyNW/VjdUvDnLDW0kLe/fn0dwlAuPL96ubgfXOxUx8Non7ms3KWEiY+kdsASdqIgeBbeybvsB5B5pYnQBhvWB8rD",
+              "VKLU2wgPkJP32EMeKmSVH7T77HI1gtRlpRmEh4tTGE7WdRszYA3Et1GD0wg/PRht9v6ZWwdYlTHLuyDljCleO5ZgWpFzprJrq0ZegviO51SZmwqjvB8oUMeogk5ZHZbeVZHEBpDw4zqa",
+              "voYv4cYxgQfrXAGW+vtOIFOWR11fSPoMAVElSpMwBbWyvNgyK9lQ/v2Tcb7EDh8TGLQ9IJXTwQmzJnbpyz9oW1kvtKLgUZd89+eFK0PgItaiPLUQlUMg0QL6YzcYHgJIf0tUpcvM6/RA",
+              "gtkWlpeCHvozSUIBpakVMgEQY77azOj4+1saLptiW+S5HK/C8A9dDpDKB8oTtUpxAI+IPY/vdoa3Q/AwQ8ph/awsIW7U8i+kVOpBYbSQwMJv1lX+1NW/54ZHVLUZmNlpQ+iVylp1aM14",
+              "WR/a813QiCgzymB39bMZn9HHg7uxjr0vOsK9YyWsuAdAMJ0HyVQXgbsumAPP4mICtRh49/TTfcy2SAN5gfQjvJvGwQQv0Y0OU8BZT5kuX0Rymv0X6XCSZETvmyOW9wn4DlGKAURHXQpn",
+              "jNvrQQ5bOhC9KyEPLlovu7RxjB7XigFwcAOQ07fbX8tGXNWSyJ3XI4Vp4TdJdTP4P4xGsUlbij4wAJg3l8KAvo/03jy1BUHV1WMZL0F4SJEkuhFC8OfdUxHmqwgDSutKJsdoE69sZQnT",
+              "iiaajShS4lSOmTVvQjvWtDynk6hpWooxFKTyhz9HaJHsCiyldpuVki14uNZ0wGyNX+Esn0NPCMG31DnsVoxs+/UUkiV5g+3At6CjmOJyCJfmlcbyGnMj06NfPuAQbf8fkyjTumsyRY/2",
+              "3LZlDoAgZCNagMiZb57Nn13o7ZFVw57W/OZ4MmYtqZRPYTpGXOy/qOfehEY316IYthMlXavqbzKsb2BqUVni0parr9d4v82n08qKVkGuTZqwJyUU2y7Gr5/xf1YtQxcXVtoJbmX7BUXM",
+              "VMO9iZNbtoA2boCcDGVip1nZeNiEqNO+qlZwTrTlKShC7h4oc2U4nKWwtA7Rh6SffGrhCncG+IRohRx2+RlZuJYaI0sSJ+RG2ord4zK5l26Up0RcFploKX9dTcgXKyEqYEqM8ONNX9C4",
+              "94OokdAcOx3s/QDKDHoEpk2rVnU+rgfZlSIX4NIPPpPcF+6rK/C/4mwojVSCiQxYU7TMRSO9Sxtpqc7Yq3/3kfDgUsKCdNVfLCZn9hELP4EB+6M9Bf/Vpd9QRWFYnHWyCNA0GZX7XxtR",
+              "CxyUQGC2T8zw5p9iINoZyxZwhzW2xa/bkwn4J23rUPAf6Aplda29vS/wGh3FRLba/1e5ByeAwXJ6hxl5EeKbNNAp/XjatO2kx/p3Rcu806peoG8SwnPUMrFml5JcQn3es1M+6/FJKckp",
+              "HAFVBofEeoOEFdVlHuS9ojWrJRg/nzpm2KYVOkNDSj8w+17ArgUwzpBDXSx34PBZSfOE1Ptsqco1fhqL7INSKKTM7wrh1asQS2ZZfzFCxVDPiYnKkaQvhtVZO1aZUSEeFFe1kCBN0PIc",
+              "PQd2uzHyPZGhsxUqVpF/TIklykE92Av5GBthV9fL8Rmx5WM9SKm1trwXT6cI61ioXE6xE+ZKEozBX8AHJClJY9W30jO9GFX0dkXO3/0AdsmIyYdJAKQ4osowhWQnLW2HPUj7SlakGQy1",
+              "V5lfTdxTLiAJMOWh8gKGVaVszF+i04drmPssSgZP/N2uAcjjqsbKkFkbh7HicfQCHo9jtqlVu2opNBiONOOBgxQZz/hzIvq6H5Nvd/pkVz8pCDas5KPfiz45MqAkBz+cmjtnJdTIQve8",
+              "tGyoGUZ2XEEvP8CBssfIy2Y261SFNxpyHF2UR8JrE2N0IfuGHJdESDl8LLIrzaeaw1JQ5LXTLBmcu4+KRMGG0ZQ3E/b11WEnVGtBjYOHg8ybvpsNdm242OLmbqZi8pm/Dk7Bk1zGobx7",
+              "/1tLvR0pgs0pADZchnMZ168gslMqbXhkzxHTbEHz210ZUqXr4Dv0t2eaqULI5r/lASWTlVKPDuGKv6HVcmtrfAfS90M3KFfylbK/meNfnUHvXJnM4VRlIZ4NIrQ0ueWL/GduPAao6yag",
+              "Zy6L53lXnU9UuBGquaCpKRYIrt98eFyOjPptfxzVn5IYweKBT36WQdl6NY6fzgSahdEGjb0Ie0weputyDyyFcf9IL9HI4w8SOhOUCIqD5pNnQlOnJANQY8opxe+VMM3ziKgqYtc2jsGm",
+              "w/sEoaUZ1VBb0/Eoe2nrPFSFMo2cBwXrYhyEA5Y3GMJJvezNCaigZpCdghDMKCKCu1bHqeZinkMcGtBG1shjRo0VF0r2aYzSz895xfWOVp8bujca47GdX1PRbKtczhVjiZTWWOIA50ln",
+              "ADePEgLPYEbh9eqXFCh0EwG8gIS/0aWXf2APzaKBDDepfOonaEnjGG438JiMDb8y+HjTUJ9H1HUQ1vdbuglanoAiLmaOLZ4uHkuo/DE5feAKOwqGUHnG6FNr5+zwwdk6cj1JQ8IeFmpS",
+              "NR+pLEBnyYOksbYSosBc55uLudvHt34vfL90ZkhWNl+eodQu5SiLSYL1+Jvc9KJecwRSt00AWxh8cXCgKme8cMU6npdAUjq1zZxxA65f1Hjp7W/0JAKOyrsvmqBOP5pNfrd331G8Cl/5",
+              "DVwJDMBAD+xb9tUOJjLplVTRfDFOnTm5NBY0gNMq2/ujSeBcefz2SITq3MkCaiEXngf0IFgQsL6Q91VEQk8u4iSe/pzE+x4vVlT+PY+gw95BN96Y1lMfBNGXd0Wk5kC8nuzGi5x85/Nt",
+              "iZsTnw+Id8EPqZJvEfNaWgr5IDujx2lOZQ895aRuWJFO/8TMF2rOdrrC1z9ci6wjaqEzR3jhWoXzKKjov2fCx9BxAUNMcEpZHEMzmfosVBkRZyNETddkBSVCkpnQLaIi5WG9Yj2+ULoY",
+              "QYBQmVZ4zhsd9DLbBPFMg++FTTJIiljdtM2NYJGZEvDidMTvq+mc1Lyn8VyBIv1WtIyFVE/wzFgMeXhd1EGgXC8YANDvDuCL1OCxkEXXSJoMX3YO1f2BFioWPHjUfK5lo2+jRje9agFs",
+              "BLXhXInmUF+1HO6RRFyu944AVI6AK88AbjuWLN3Q9sBgBawxTkq2NbhxKODC1oUIxqxa7I5aw2B7icDg454c4ToZOqa40hDjLWJog9OMUYCloaZ/K3eKUGO+Xk8JDhfZM9eEQzpS5jQe",
+              "oXgXd5VnZDs5znsb3mL0qve8CuF8yFkqCGzv7rDcXbm+gvoP1/kKIO6Y7VkxEXTypy2o4vyuNTfUq/6Cz/rt1RMnoAexNSRzklyy78+2oG8XkVjRE4MhyQMq91zUbxBrh4Evbdhx9GT5",
+              "yuXjMSI1BOzkWzBzs9/dkWKl3Su/os+Z8yC4bYGYZ8kpb4RruhLePkptJ1rkoL63VcFxoPssjLr5sNiaYaGIpoAecgHs78caLqKVNuLeEcWMDwUnqd+z+37f8hmSdY3E1hQfvCZDCgtM",
+              "bjB/RO6q9GNSJamUJOlLHvM0ssSq/gYvCrPsLFIc8S+9V/zBnGdU7iSF1t+lfdkcEIwrXDuUXaC6dQWrCgcXbo+aLsCSGFi3X1ALy19UGMTqahATLbiExC2zeoKSwstCjwk6DPi/c2kR",
+              "U9obMS32N7BV5mJbhAFURyFLJw9A8qeGzs971dFQJbch+wfiJZRFJG1stMBnnCV6fabffoQCEiMxkSbmVHeZ/56qZpdNdY4iSFa+d4QZsBfk/+14Z7t9DpY2gSPLAs8Fv7XwiVriSUhU",
+              "g2pN7SyMNfENGAqOYhWqoWm/jCzs14k9ySbsWFmCo5o/H6+OV/wJSLGNbh50JZeyNmBb9Eiq9/4ROUZv981WWl5FZo5QMt3I20I5H6j+MT2wGh2UoiiArYOU6xkzZ6ZYK2GxtY3MbA0D",
+              "NxFcYKSE+f7INIPVptuNzc8Ewob1OBn1IQ8wO71XR4NKF+71u7S/yDDxTBPHJxADaDJHSNj7wZZUpp6/UFA5uWQPduJdRSVTx4PZyEIkGrVPqLBHi1kSmLdlIG5csjvzEk/0cViR2A48",
+              "t1wm+Nw8VnAIE+Sa/q1pda/elfvfHeerBMqJJwQ6GkeTt3ayqy1QNArH3gqThdb7Pw955f7aLjcqv6IePrica6vmlI/u3vmq4roqVboLtJTpFuBXogDe+fzwzJ996DTyAg5ZMQtMydEb",
+              "CPjUVJ2euGbtYZP4g28dA8NPvbKIS8pJQuOTzdXretRHOxuXN6Oi5KBdwK6eYv0rN/xFtyiAybz2baRUAll7IGhExrNGPNSUVXzQMUsmZfKKDxGhYPieSLmuJRPZCEJe+JHTOtbl/mew",
+              "pZQ6Vw5/y9NE3PsT/vTbJw9Zy57DLRUQJ9qSEDOUCZfoqQMHAuLJ/8R1SHyFOasLpGJGoDJ/vhs6lZ2sEQA0L6WCfA6aeNqX+p+x7kCAF1Xq8YJC/z99KANVvwFES/3/1cui5CPJcrYU",
+              "tGozVlJs+zDe77KvWSacCcdQ8Wum6TmH+73HRuleEhVVuwg7ZV7F82SqF8/Qt98Z8Qg/ANvVbQj1GaKAQG297rfj/QrUbKzLR6EQttLcNXAgVZirOE1U0G3Wf6r/JNM74opTka6WXWX3",
+              "nzohYeUBhI8cPr6f7Uu3/CX+O3MWtGI63sxb1+as/MZkJsSwcGDB33xK6bUv2ABh1GCcMRxQdPrO5ESeFWkHAQr4g+u1IWVs7w7lRrU/WXsNlJFMUrYB53AotbIV1d9PpJwugjNc3Ogw",
+              "8tdHlRuFj9gtsojsdPL/YQ/0B3uatvcIT9ujsUGISvlowghk795C94JNNeolgQ5d1ck9UGpt/C+lH594n0BXSUc7uAB2Z4oBGILHFqtoHcTZCxrL4xYE9iPi7xLXI46PYg9+wPRDireX",
+              "l4UcD3PerXwdNFpfKejJWZtbTHljMvvwdToKjGGmZYlHZGvrTOh0CP2SrtjS80pBAaUsmcgADAC7lD+LwcQZhRIi7LM50/LavP9saI6htPWkB68wPjHL/eNxvBEXf1/OyAQSowVxi5Qm",
+              "oMF9DPlXVLUQJPq8ftPvUKTLSTeR/jJZuC5jKLEZJnyCdMCLe8IiCceXb0c0AWJ9L1yMXwYpjTjmxGlUhm2dGqBcwDDQHSvtyPRnxKlGRT4Xcat9n4ErdTg69Zm7ASSwvLzOEynNejSJ",
+              "pJwj3K0Ui9R8IGlG7fPML/+uv+KMH/arqFvW2IXX2go8VFrBc+pKFehB8+/0n1TESHVsO66SC8q0wN9h1ppdIpxbyS3B3kVMdUMrT7PGE9kmRijN5mIsMhZTiEv8yRF3ijY19X3K4vMO",
+              "TMa3ZtZkRb5k2MN8oZpsJS7IO29+V8XTtXUxy/3jcbwRF39fzsgEEqMFdAR2fbWqR/eX4vZXeHW8jRH+1Un1/Xrd9cec57dRhIVSKlr/+YYDRXZ6jT1I5vtnB4fYEVzSnnZTdwLx2tYH",
+              "WsWIJNDH/RsMuxKI4w1N71O1vSK1N3pgAy3M/TcBCmKaSv0+CwGW+2Z/A+h5o8hxK5Ubtq5nWKNZacNIPv2XdsTHOOxWIe+gurpzD4MHN9g5PyrVx5S7J63xCyTbmA1DgkBcynICoKig",
+              "5U/gqD6PiiR8LkXDAx2RxzbAzWsb01baM0CxuNbJcQacr6rLj7CxJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFIAbwBvAHQAIABF",
+              "AG4AdAByAHkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWAAUA//////////8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AwAAAAABAAAAAAAARQBuAGMAcgB5AHAAdABpAG8AbgBJAG4AZgBvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAgD/////AgAAAP////8AAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAABFAG4AYwByAHkAcAB0AGUAZABQAGEAYwBrAGEAZwBlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIgACAP//",
+              "/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAD4FgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v///wAAAAAAAAAA"
+            ]
+          }
+        ]
+      },
+      "options": {
+        "password": "Tïger 虎"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "sharedString",
+                "value": "0",
+                "text": "Fund"
+              },
+              {
+                "at": "B1",
+                "type": "sharedString",
+                "value": "1",
+                "text": "Fee"
+              },
+              {
+                "at": "A2",
+                "type": "sharedString",
+                "value": "2",
+                "text": "Global Bond"
+              },
+              {
+                "at": "B2",
+                "type": "number",
+                "value": "468750"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "sheetPr",
+                "attributes": {
+                  "filterMode": "false"
+                },
+                "children": [
+                  {
+                    "name": "pageSetUpPr",
+                    "attributes": {
+                      "fitToPage": "false"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "dimension",
+                "attributes": {
+                  "ref": "A1:B2"
+                }
+              },
+              {
+                "name": "sheetViews",
+                "children": [
+                  {
+                    "name": "sheetView",
+                    "attributes": {
+                      "showFormulas": "false",
+                      "showGridLines": "true",
+                      "showRowColHeaders": "true",
+                      "showZeros": "true",
+                      "rightToLeft": "false",
+                      "tabSelected": "true",
+                      "showOutlineSymbols": "true",
+                      "defaultGridColor": "true",
+                      "view": "normal",
+                      "topLeftCell": "A1",
+                      "colorId": "64",
+                      "zoomScale": "100",
+                      "zoomScaleNormal": "100",
+                      "zoomScalePageLayoutView": "100",
+                      "workbookViewId": "0"
+                    },
+                    "children": [
+                      {
+                        "name": "selection",
+                        "attributes": {
+                          "pane": "topLeft",
+                          "activeCell": "A1",
+                          "activeCellId": "0",
+                          "sqref": "A1"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "sheetFormatPr",
+                "attributes": {
+                  "defaultColWidth": "8.6796875",
+                  "defaultRowHeight": "15",
+                  "zeroHeight": "false",
+                  "outlineLevelRow": "0",
+                  "outlineLevelCol": "0"
+                }
+              },
+              {
+                "name": "printOptions",
+                "attributes": {
+                  "headings": "false",
+                  "gridLines": "false",
+                  "gridLinesSet": "true",
+                  "horizontalCentered": "false",
+                  "verticalCentered": "false"
+                }
+              },
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.75",
+                  "right": "0.75",
+                  "top": "1",
+                  "bottom": "1",
+                  "header": "0.511811023622047",
+                  "footer": "0.511811023622047"
+                }
+              },
+              {
+                "name": "pageSetup",
+                "attributes": {
+                  "paperSize": "9",
+                  "scale": "100",
+                  "fitToWidth": "1",
+                  "fitToHeight": "1",
+                  "pageOrder": "downThenOver",
+                  "orientation": "portrait",
+                  "blackAndWhite": "false",
+                  "draft": "false",
+                  "cellComments": "none",
+                  "horizontalDpi": "300",
+                  "verticalDpi": "300",
+                  "copies": "1"
+                }
+              },
+              {
+                "name": "headerFooter",
+                "attributes": {
+                  "differentFirst": "false",
+                  "differentOddEven": "false"
+                },
+                "children": [
+                  {
+                    "name": "oddHeader"
+                  },
+                  {
+                    "name": "oddFooter"
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a password given for a file that has none is not looked at",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+        }
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a workbook of more than one segment of 4,096 bytes opens whole, its sectors out of order in the file",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "holds": [
+        "batches"
+      ],
+      "expect": {
+        "batches": [
+          [
+            [
+              400,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a compound file of 4,096-byte sectors opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7",
+        "sectorSize": 4096
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "holds": [
+        "batches"
+      ],
+      "expect": {
+        "batches": [
+          [
+            [
+              400,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a workbook whose sectors are listed past the 109 places of the header opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\" t=\"inlineStr\"><is><t>Row {i} of a workbook long enough that its sectors are listed past the header</t></is></c></row>",
+                "from": 1,
+                "to": 60000
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "holds": [
+        "batches"
+      ],
+      "expect": {
+        "batches": [
+          [
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              4096,
+              0
+            ],
+            [
+              2656,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: a file that writes no integrity value opens",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "integrity": false
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1006: one bit of the encrypted workbook turned is refused as damaged, before anything of it is read",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "damage": "package"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it was changed after it was encrypted."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: one that says it is longer than it is, is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "damage": "length",
+        "integrity": false
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: the encrypted workbook is cut short."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: one whose chain of sectors ends too soon is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7",
+        "damage": "chain"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: the encrypted workbook is cut short."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: one whose chain of sectors runs in a circle ends, and is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7",
+        "damage": "circle"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it was changed after it was encrypted."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a file that asks for more hashing than the format allows is refused, whatever the password",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "spinCount=\"1000\"",
+            "spinCount=\"10000001\""
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it asks for a password to be hashed 10,000,001 times, and 10,000,000 is the format's limit."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a key's length AES does not take is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "keyBits=\"256\"",
+            "keyBits=\"512\""
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: its keyBits is 512, which AES does not take."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a salt that is not as long as it says is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "saltSize=\"16\"",
+            "saltSize=\"17\""
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: its saltValue is 16 bytes, and 17 are needed."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a value that is not base64 is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "encryptedKeyValue=\"",
+            "encryptedKeyValue=\"?"
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: its encryptedKeyValue is not base64."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a missing attribute is refused as damaged, naming it",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "spinCount=",
+            "spins="
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it does not give its spinCount."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a description that is not well-formed XML is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "</encryption>",
+            ""
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "saying": "The encrypted file is damaged: what says how it is encrypted is not well-formed XML: ",
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: what says how it is encrypted is not well-formed XML: "
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a description that declares a document type is not read",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "<encryption ",
+            "<!DOCTYPE encryption><encryption "
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "saying": "The encrypted file is damaged: what says how it is encrypted is not well-formed XML: ",
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: what says how it is encrypted is not well-formed XML: "
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a cipher other than AES is refused by its name, with a password or without, so that none is asked for",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "cipherAlgorithm=\"AES\"",
+            "cipherAlgorithm=\"DES\""
+          ]
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with DES, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: AES in cipher feedback mode is refused by its name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "ChainingModeCBC",
+            "ChainingModeCFB"
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with AES chained as ChainingModeCFB, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a hash other than SHA is refused by its name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "hashAlgorithm=\"SHA512\"",
+            "hashAlgorithm=\"WHIRLPOOL\""
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with the hash WHIRLPOOL, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a file only a certificate opens is refused by name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "xmlns:p=\"http://schemas.microsoft.com/office/2006/keyEncryptor/password\"",
+            "xmlns:p=\"http://schemas.microsoft.com/office/2006/keyEncryptor/certificate\""
+          ]
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with a certificate and no password, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a description with no key a password opens is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "edits": [
+          [
+            "p:encryptedKey",
+            "p:somethingElse"
+          ]
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it does not say how its password is checked."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: an extensible encryption is refused by name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "info": [
+          {
+            "hex": "04 00 03 00 10 00 00 00 00 00 00 00"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with an extensible encryption, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: RC4 is refused by name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "info": [
+          {
+            "hex": "02 00 02 00 04 00 00 00 20 00 00 00 04 00 00 00 00 00 00 00 01 68 00 00 04 80 00 00 80 00 00 00"
+          },
+          {
+            "hex": "01 00 00 00 00 00 00 00 00 00 00 00"
+          },
+          {
+            "repeat": "\u0001",
+            "times": 80
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with RC4, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a provider of its own is refused by name",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "info": [
+          {
+            "hex": "02 00 02 00 14 00 00 00 20 00 00 00 14 00 00 00 00 00 00 00 0E 66 00 00 04 80 00 00 80 00 00 00"
+          },
+          {
+            "hex": "01 00 00 00 00 00 00 00 00 00 00 00"
+          },
+          {
+            "repeat": "\u0001",
+            "times": 80
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with a provider of its own, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a description cut short is refused as damaged",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "info": [
+          {
+            "hex": "02 00 02 00 24 00 00 00 20 00"
+          }
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: what says how it is encrypted is cut short."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a version no Office writes is refused by its number",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+          }
+        },
+        "password": "Tiger 7",
+        "info": [
+          {
+            "hex": "09 00 07 00 00 00 00 00"
+          }
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with an encryption of version 9.7, which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a file with nothing that says how it is encrypted is one rights management protects, which no password opens",
+      "file": {
+        "ole": [
+          "Root Entry",
+          {
+            "utf16": "\\u0006DataSpaces"
+          },
+          "Version",
+          "DataSpaceMap",
+          "DataSpaceInfo",
+          "EncryptedPackage"
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "unsupportedEncryption",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is encrypted with rights management (IRM), which is not read. Remove its encryption in the program it was saved from, and save it again."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a file that says how it is encrypted and holds no workbook is refused as damaged",
+      "file": {
+        "ole": [
+          "Root Entry",
+          "EncryptionInfo"
+        ]
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The encrypted file is damaged: it holds no encrypted workbook."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a protected file larger than a read allows is refused before it is decrypted",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          },
+          "stored": true
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7",
+        "maxUncompressedBytes": 4000
+      },
+      "expect": {
+        "refused": {
+          "reason": "tooLarge",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is larger than the 4,000 uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: what a protected file inflates to is bounded as any file's is",
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": [
+              {
+                "each": "<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>",
+                "from": 1,
+                "to": 400
+              }
+            ]
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7",
+        "maxUncompressedBytes": 8000
+      },
+      "expect": {
+        "refused": {
+          "reason": "tooLarge",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file holds more than the 8,000 uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a protected file that holds no zip is refused as one that is not a zip",
+      "file": {
+        "protected": {
+          "bytes": [
+            "Not a workbook at all."
+          ]
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "notAZip",
+          "part": null,
+          "sheet": null,
+          "cell": null,
+          "message": "The file is not a zip package, so it is not an .xlsx."
+        }
+      }
+    },
+    {
+      "name": "ADR-1006: a protected Word document is refused as one that is not a workbook",
+      "file": {
+        "protected": {
+          "zip": [
+            [
+              "[Content_Types].xml",
+              "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>"
+            ],
+            [
+              "_rels/.rels",
+              "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{Rel}/officeDocument\" Target=\"word/document.xml\"/></Relationships>"
+            ],
+            [
+              "word/document.xml",
+              "<document/>"
+            ]
+          ]
+        },
+        "password": "Tiger 7"
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "refused": {
+          "reason": "notAWorkbook",
+          "part": "word/document.xml",
+          "sheet": null,
+          "cell": null,
+          "message": "Part 'word/document.xml': The package's document is 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml', not a workbook: the file is not an .xlsx."
+        }
+      }
+    }
+  ]
+}

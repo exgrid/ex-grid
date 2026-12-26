@@ -447,6 +447,10 @@ ExGrid.Data.Xlsx.XlsxMergedCell.LastRow.get -> int
 ExGrid.Data.Xlsx.XlsxMergedCell.LastRow.init -> void
 ExGrid.Data.Xlsx.XlsxMergedCell.Reference.get -> string!
 ExGrid.Data.Xlsx.XlsxMergedCell.XlsxMergedCell(int FirstRow, int FirstColumn, int LastRow, int LastColumn) -> void
+ExGrid.Data.Xlsx.XlsxReadOptions.Password.get -> string?
+ExGrid.Data.Xlsx.XlsxReadOptions.Password.init -> void
+ExGrid.Data.Xlsx.XlsxRefusal.UnsupportedEncryption = 12 -> ExGrid.Data.Xlsx.XlsxRefusal
+ExGrid.Data.Xlsx.XlsxRefusal.WrongPassword = 11 -> ExGrid.Data.Xlsx.XlsxRefusal
 ExGrid.Data.Xlsx.XlsxRowHeightRun
 ExGrid.Data.Xlsx.XlsxRowHeightRun.<Clone>$() -> ExGrid.Data.Xlsx.XlsxRowHeightRun!
 ExGrid.Data.Xlsx.XlsxRowHeightRun.Deconstruct(out int First, out int Last, out double Height) -> void

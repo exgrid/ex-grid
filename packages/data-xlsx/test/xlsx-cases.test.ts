@@ -51,10 +51,11 @@ async function answer(kind: string, entry: JsonObject): Promise<Json> {
 
 async function readAnswer(entry: JsonObject): Promise<Json> {
     const given = optional(entry, 'options', object, {});
-    known(given, 'maxUncompressedBytes', 'maxCells');
+    known(given, 'maxUncompressedBytes', 'maxCells', 'password');
     const options: XlsxReadOptions = {
         ...(given['maxUncompressedBytes'] === undefined ? {} : { maxUncompressedBytes: number(given['maxUncompressedBytes']) }),
         ...(given['maxCells'] === undefined ? {} : { maxCells: number(given['maxCells']) }),
+        ...(given['password'] === undefined ? {} : { password: text(given['password']) }),
     };
     return read(await fileOf(key(entry, 'file')), holdsOf(entry['holds']), options, optional<string | undefined>(entry, 'saying', string, undefined));
 }

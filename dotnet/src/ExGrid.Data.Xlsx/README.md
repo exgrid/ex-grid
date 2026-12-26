@@ -14,11 +14,14 @@ file layer of the Ex family's `.xlsx` support: ExSheet maps a workbook to its ow
   large file is read.
 - **A file it cannot read faithfully is refused by name**, and nothing of it is read: not a zip,
   an Excel add-in (`.xlam`), a binary workbook (`.xlsb`), an Excel 97–2003 workbook
-  (`.xls`), an encrypted workbook, Strict Open XML, a part that declares a DTD, a part that is not
+  (`.xls`), a protected workbook without its password, Strict Open XML, a part that declares a DTD, a part that is not
   well-formed, and a file past the size or cell-count limit.
 
 - **A workbook with macros (`.xlsm`, `.xltm`) is read without them.** Its VBA project is never
   opened; `HasMacros` says that the file holds one.
+- **A workbook protected with a password is read with it** (`XlsxReadOptions.Password`), as Excel 2007 and later
+  encrypt one: AES, under Agile or Standard encryption. `XlsxRefusal.Encrypted` says that a password is needed,
+  `WrongPassword` that it is not the one, `UnsupportedEncryption` that none would help. Nothing is written encrypted.
 
 > **`ExGrid.Data.Xlsx` ships beside `ExGrid.Data`, at the same version.** While the version is
 > `0.x`, the API may change from one version to the next; each version's
@@ -82,9 +85,9 @@ for the program reading the file to judge whether it holds anything that matters
 wrote each and when. `AddNote` and `AddCommentThread` write them, in the parts Excel has for them.
 
 A stream that cannot seek — a browser's `IBrowserFile` stream, a request body — is copied into
-memory first, as far as the size limit allows. An Excel 97–2003 or encrypted file is told apart
-by its header and directory alone: only those sectors are read, and a stream that cannot seek is
-read no further than the last of them.
+memory first, as far as the size limit allows. An Excel 97–2003 file, or a protected one whose
+password is not given, is told apart by its header and directory: a stream that cannot seek is
+read no further than the last sector they need. A protected file is decrypted into memory whole.
 
 ### Limits
 
@@ -95,6 +98,9 @@ an application raises them for files it trusts.
 |---|---|---|
 | `MaxUncompressedBytes` | 1 GiB | every part's uncompressed bytes, as the zip declares them; a part is never read past what it declares |
 | `MaxCells` | 10,000,000 | the cells of every worksheet, as they are read |
+
+A protected file says how often its password is hashed, up to the format's own 10,000,000 times (Excel writes 100,000). A
+server that opens files from outside passes a cancellation token with a time limit.
 
 ### Styles and colours
 

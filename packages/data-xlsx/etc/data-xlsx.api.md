@@ -693,6 +693,7 @@ export interface XlsxReadOptions {
     readonly maxCells?: number;
     readonly maxUncompressedBytes?: number;
     readonly onProgress?: (progress: XlsxProgress) => void;
+    readonly password?: string;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;
     readonly yield?: () => Promise<void>;
@@ -711,7 +712,8 @@ export type XlsxRefusal =
 | 'binary'
 /** A legacy Excel 97–2003 workbook (`.xls`): an OLE compound file that holds no encrypted package. */
 | 'legacy'
-/** An encrypted (password-protected) workbook: an OLE compound file holding an `EncryptedPackage`. */
+/** A workbook protected with a password, and none was given: ask for it, and read the file again with
+* `XlsxReadOptions.password` (ADR-1006). */
 | 'encrypted'
 /** A workbook written as Strict Open XML, whose parts use other namespaces than the transitional ones Excel saves by default. */
 | 'strictOpenXml'
@@ -722,7 +724,12 @@ export type XlsxRefusal =
 /** The file holds more uncompressed bytes than a read allows; or a workbook written would hold more than a write allows. */
 | 'tooLarge'
 /** The workbook holds more cells than a read allows. */
-| 'tooManyCells';
+| 'tooManyCells'
+/** The password given is not the one the file is protected with. */
+| 'wrongPassword'
+/** The file is encrypted in a way no password opens here: with rights management (IRM), a certificate, RC4, or another
+* algorithm Excel does not write to an `.xlsx`. */
+| 'unsupportedEncryption';
 
 // @public
 export interface XlsxRow {

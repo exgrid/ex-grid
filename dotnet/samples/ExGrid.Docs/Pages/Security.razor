@@ -148,6 +148,13 @@
             <li><strong>A small file cannot grow without end.</strong> What a file may expand to, and how many cells it may
                 hold, is bounded, and a file past a bound is refused by name
                 (<MudLink Href="exsheet/xlsx">Open and save .xlsx</MudLink>).</li>
+            <li><strong>A password stays with your page.</strong> A protected workbook is decrypted where it is read, in the
+                browser or in your server's process. The password is not kept, logged or put into a message, and a file saved
+                from the Workbook has none
+                (<MudLink Href="exsheet/xlsx#workbooks-with-a-password">Workbooks with a password</MudLink>).</li>
+            <li><strong>A protected file decides how much work its password takes</strong>, up to the format's own limit of
+                10,000,000 hashes, a hundred times what Excel writes. The work is done in slices and can be cancelled. A server
+                that opens files from outside passes a cancellation token with a time limit.</li>
         </ul>
     </DocsSection>
 
