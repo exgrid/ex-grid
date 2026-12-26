@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- No native apphost, for the reason in dotnet/tests/Directory.Build.targets: every program here is run as a
+         dll, by `dotnet run` too, which is how layer 3 starts its hosts where none is published. -->
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+</Project>

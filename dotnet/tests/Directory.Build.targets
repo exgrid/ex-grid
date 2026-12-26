@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Replaces xunit.v3's build guard (_XunitValidateBuild in xunit.v3.core.targets),
+  <!-- Replaces xunit.v3's build guard (_XunitValidateBuild in xunit.v3.core.mtp-v2.targets),
        which refuses to build a .NET test project unless it emits a native apphost.
        Both test projects here deliberately set UseAppHost=false, so what is kept below
        is the half of that guard which still applies.
@@ -18,10 +18,11 @@
        the only net8 executables here, so they are the only things that hit it — the
        DemoHost is a Blazor WebAssembly project and emits no apphost at all.
 
-       (Written while the tests targeted net8.0. Since ADR-0022 moved them to net10.0 the
-       apphost would come from the SDK's own template, which nixpkgs does patch; the
-       override stays until that is seen to work under nix on every platform, since the
-       failure only ever showed on WSL2.)
+       (Written while the tests targeted net8.0. While the SDK was 10, a net10.0 apphost came
+       from its own template, which nixpkgs does patch. SDK 11's own is net11.0's, so the
+       net10.0 one is NuGet's again, and on Ubuntu 24.04 it stops at "version
+       `GLIBC_ABI_GNU2_TLS' not found" (2026-12-26). The samples have none for the same
+       reason: dotnet/samples/Directory.Build.props.)
 
        With no apphost, `dotnet test` runs the test dll through the nix muxer, which
        already carries the nix interpreter: one glibc throughout, and the same path taken
