@@ -498,6 +498,13 @@ export type ConditionTextOperator = 'contains' | 'notContains' | 'beginsWith' | 
 export const conditionTextOperators: readonly ConditionTextOperator[];
 
 // @public
+export interface ConstantReading {
+    readonly keptAsText: KeptAsText | undefined;
+    readonly numberFormat: NumberFormat | undefined;
+    readonly value: Value;
+}
+
+// @public
 export function constantText(value: Value): string | undefined;
 
 // @public
@@ -923,6 +930,9 @@ export function isFontName(name: string): boolean;
 export function isFontSize(size: number): boolean;
 
 // @public
+export type KeptAsText = 'leadingZeros' | 'tooManyDigits' | 'exponent' | 'plusSign' | 'date' | 'offset' | 'anotherCulture' | 'formula';
+
+// @public
 export class LinkedTable {
     constructor(name: string, columns: readonly string[], isWaiting: boolean, rows: number, keyColumns?: readonly string[]);
     readonly columns: readonly string[];
@@ -1113,6 +1123,9 @@ export interface RangeEdgeLines {
 
 // @public
 export function readCellFormatChange(json: string): CellFormatChange;
+
+// @public
+export function readConstant(text: string, culture: Culture): ConstantReading;
 
 // @public
 export function readLinkedRows(json: string): (Value | undefined)[][];

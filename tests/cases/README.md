@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `jsonTableRead`, `parquetRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `xlsxSnapshot`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `csvRecords`, `constantReading`, `jsonTableRead`, `parquetRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `xlsxSnapshot`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -936,6 +936,13 @@ runner takes on the Workbook as it stands:
   and `{"sameAs": {kept, range, currencyWritten}}` answers, for every Sheet, each cell of the `range` and the last cell of the
   Sheet, its Cell Format and what it shows (`text`, `cannotShow`, `alignment`, `colour`, `isNumber`), and the range's column
   widths, against the Workbook kept, a built-in currency compared as the file writes it when `currencyWritten` says so.
+
+- `{"openCsv": file}` opens a CSV (ADR-1003), written as a `csvRead` case writes one or `"saved"`, under the step's `culture` and with
+  its `options` (`separator`, `culture`, `sheetName`, `allText`, `textColumns`, `maxCells`). Its answer is `{document, keptAsText,
+  separator}`, each of `keptAsText` `{column, reason, count, firstCell, firstText}`, or `{"refused": message}`, the message
+  `argument` for an option no file is read with. `{"saveCsv": options}` writes one Sheet (`sheet`, `values`, `culture`, `separator`,
+  `byteOrderMark`, `sanitizeFormulas`), answered by the file's `text`, its byte order mark with it, or `{"refused": "text"}` for a text
+  no file can carry and `{"refused": "argument"}`.
 
 An answer holding text JSON cannot carry, half of a surrogate pair, is written `{"utf16": "Desk\\uD800"}`.
 

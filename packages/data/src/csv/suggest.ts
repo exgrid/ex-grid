@@ -356,6 +356,20 @@ function check(options: CsvSuggestionOptions): Settings {
     return { rows, encoding, separator, quote, comment, skipLines, hasHeader, culture };
 }
 
+/** The records a separator nobody declared is looked for in. */
+const separatorRecords = 1000;
+
+/** The separator that parts the first records of `bytes` best, as a suggestion finds it (ADR-1003); a comma where none
+ * parts any. The quote and the comment are the bytes they are, or -1. */
+export function separatorFound(bytes: Uint8Array, encoding: CsvEncoding, eof: boolean, quote: number, comment: number, culture: string | undefined): CsvSeparator {
+    const cuttings = separators.filter(each => separatorCode(each) !== comment).flatMap(each => {
+        const cutting = cuttingOf(bytes, 0, each, { separator: separatorCode(each), quote, comment, skipEmptyLines: false }, eof, separatorRecords, encoding, true);
+        return cutting === undefined ? [] : [cutting];
+    });
+    const chosen = detect(cuttings, culture, []);
+    return chosen === undefined ? 'comma' : chosen.separator;
+}
+
 const lenientUtf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** A record of the sample, cut but not read. */

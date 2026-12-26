@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ExGrid.Data;
 using ExGrid.Data.Xlsx;
 using ExGrid.Workbooks;
 using ExSheet.Engine;
@@ -34,7 +35,7 @@ public class SheetXlsxCaseTests
     private static readonly string[] Kinds = ["sheetXlsx", "sheetXlsxCall"];
 
     // The steps this runner takes itself; every other step is a Sheet case's, taken by its runner.
-    private static readonly string[] Verbs = ["open", "save", "workbook", "entries", "keep", "sameAs"];
+    private static readonly string[] Verbs = ["open", "save", "workbook", "entries", "keep", "sameAs", "openCsv", "saveCsv"];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -100,6 +101,14 @@ public class SheetXlsxCaseTests
                 case "save":
                     Known(step, "save", "parts", "file", "expect", "note");
                     (answer, saved) = await Save(step, run.Workbook, saved);
+                    break;
+                case "openCsv":
+                    Known(step, "openCsv", "culture", "options", "document", "expect", "note");
+                    answer = await OpenCsv(step, run, saved, culture);
+                    break;
+                case "saveCsv":
+                    Known(step, "saveCsv", "expect", "note");
+                    (answer, saved) = await SaveCsv(step, run.Workbook, saved);
                     break;
                 case "workbook":
                     Known(step, "workbook", "note");
@@ -213,6 +222,83 @@ public class SheetXlsxCaseTests
                 },
             };
         }
+    }
+
+    // ---- a CSV (ADR-1003) ---------------------------------------------------------------------------
+
+    private static async Task<JsonNode> OpenCsv(JsonObject step, Run run, byte[]? saved, CultureInfo culture)
+    {
+        var bytes = step["openCsv"] is JsonValue named && (string?)named == "saved"
+            ? saved ?? throw new InvalidOperationException("The case opens what it saved before it saves.")
+            : ExGrid.Data.Tests.Cases.CaseFile.Bytes(Must(step, "openCsv"));
+        var given = step["options"]?.AsObject() ?? [];
+        Known(given, "separator", "culture", "sheetName", "allText", "textColumns", "maxCells");
+        var options = new CsvOpenOptions
+        {
+            Separator = given["separator"] is { } separator ? Enum.Parse<CsvSeparator>((string)separator!, ignoreCase: true) : null,
+            Culture = given["culture"] is { } written ? SheetCases.Culture((string)written!) : null,
+            SheetName = given["sheetName"] is { } name ? (string)name! : "Sheet1",
+            AllText = (bool?)given["allText"] ?? false,
+            TextColumns = given["textColumns"]?.AsArray().Select(c => (int)c!).ToList() ?? [],
+            MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+        };
+        try
+        {
+            var result = await CsvWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture, options, null, Token);
+            run.Workbook = Workbook.Open(result.Document);
+            var answer = new JsonObject();
+            if ((bool?)step["document"] ?? true)
+                answer["document"] = JsonNode.Parse(result.Document.ToJson());
+            answer["keptAsText"] = new JsonArray([.. result.KeptAsText.Select(k => (JsonNode)new JsonObject
+            {
+                ["column"] = k.Column,
+                ["reason"] = SheetCases.Camel(k.Reason),
+                ["count"] = k.Count,
+                ["firstCell"] = k.FirstCell.ToString(),
+                ["firstText"] = k.FirstText,
+            })]);
+            answer["separator"] = SheetCases.Camel(result.Separator);
+            return answer;
+        }
+        catch (SnapshotException e)
+        {
+            return new JsonObject { ["refused"] = e.Message };
+        }
+        catch (ArgumentException)
+        {
+            return new JsonObject { ["refused"] = "argument" };
+        }
+    }
+
+    private static async Task<(JsonNode Answer, byte[]? Saved)> SaveCsv(JsonObject step, Workbook workbook, byte[]? before)
+    {
+        var given = Must(step, "saveCsv").AsObject();
+        Known(given, "sheet", "values", "culture", "separator", "byteOrderMark", "sanitizeFormulas");
+        using var stream = new MemoryStream();
+        try
+        {
+            await CsvWorkbookWriter.WriteAsync(workbook, stream, new CsvSaveOptions
+            {
+                Sheet = (string?)given["sheet"],
+                Values = given["values"] is { } values ? Enum.Parse<ExportCsvValues>((string)values!, ignoreCase: true) : ExportCsvValues.Value,
+                Culture = given["culture"] is { } culture ? SheetCases.Culture((string)culture!) : null,
+                Separator = given["separator"] is { } separator ? Enum.Parse<CsvSeparator>((string)separator!, ignoreCase: true) : null,
+                ByteOrderMark = (bool?)given["byteOrderMark"] ?? true,
+                SanitizeFormulas = (bool?)given["sanitizeFormulas"] ?? false,
+            }, Token);
+        }
+        catch (ExportException)
+        {
+            Assert.Equal(0, stream.Length);
+            return (new JsonObject { ["refused"] = "text" }, before);
+        }
+        catch (ArgumentException)
+        {
+            Assert.Equal(0, stream.Length);
+            return (new JsonObject { ["refused"] = "argument" }, before);
+        }
+        var bytes = stream.ToArray();
+        return (new JsonObject { ["text"] = Encoding.UTF8.GetString(bytes) }, bytes);
     }
 
     /// <summary>

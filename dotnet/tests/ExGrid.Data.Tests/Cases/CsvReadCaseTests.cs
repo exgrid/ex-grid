@@ -45,7 +45,7 @@ public class CsvReadCaseTests
     public void Csv_read(string file, string name)
     {
         var entry = Read(Path.Combine(Root, file))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
-        var bytes = Bytes(Must(entry, "file"));
+        var bytes = CaseFile.Bytes(Must(entry, "file"));
         var answer = Answer(entry, bytes, CsvLoad.DefaultBufferSize, int.MaxValue);
         // A file of 64 MiB is read once: through sixteen bytes at a time it would take minutes.
         if (bytes.Length < 1 << 20)
@@ -177,45 +177,6 @@ public class CsvReadCaseTests
     };
 
     internal static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
-
-    /// <summary>The file, as the case writes it: a list of pieces, each UTF-8 text, <c>{"hex": "ef bb bf"}</c>
-    /// bytes, <c>{"base64": "H4sI…"}</c> bytes, <c>{"utf-16le": "A,B\n"}</c> or <c>{"utf-16be": "A,B\n"}</c>
-    /// text in UTF-16, or <c>{"repeat": "1\n", "times": 1024}</c> UTF-8 text written that many times.</summary>
-    internal static byte[] Bytes(JsonNode file)
-    {
-        var bytes = new List<byte>();
-        foreach (var piece in file.AsArray())
-        {
-            switch (piece)
-            {
-                case JsonValue text:
-                    bytes.AddRange(Encoding.UTF8.GetBytes((string)text!));
-                    break;
-                case JsonObject hex when hex["hex"] is { } written:
-                    bytes.AddRange(Convert.FromHexString(((string)written!).Replace(" ", "", StringComparison.Ordinal)));
-                    break;
-                case JsonObject base64 when base64["base64"] is { } written:
-                    bytes.AddRange(Convert.FromBase64String((string)written!));
-                    break;
-                case JsonObject low when low["utf-16le"] is { } written:
-                    bytes.AddRange(Encoding.Unicode.GetBytes((string)written!));
-                    break;
-                case JsonObject high when high["utf-16be"] is { } written:
-                    bytes.AddRange(Encoding.BigEndianUnicode.GetBytes((string)written!));
-                    break;
-                case JsonObject repeat:
-                    var once = Encoding.UTF8.GetBytes((string)Must(repeat, "repeat")!);
-                    var times = (int)Must(repeat, "times");
-                    bytes.Capacity = bytes.Count + (once.Length * times);
-                    for (var i = 0; i < times; i++)
-                        bytes.AddRange(once);
-                    break;
-                default:
-                    throw new InvalidOperationException($"{piece?.ToJsonString()} is not a piece of a file.");
-            }
-        }
-        return [.. bytes];
-    }
 
     /// <summary>A value as the Arrow cases write it for its kind (<c>tests/cases/README.md</c>), a Blank <c>null</c>.</summary>
     internal static JsonNode? Value(object? value) => value switch

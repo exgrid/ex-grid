@@ -62,6 +62,17 @@ ExSheet.Engine.AutoFilterValueList
 ExSheet.Engine.AutoFilterValueList.AutoFilterValueList(System.Collections.Generic.IEnumerable<string!>! values, bool blanks) -> void
 ExSheet.Engine.AutoFilterValueList.Blanks.get -> bool
 ExSheet.Engine.AutoFilterValueList.Values.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.ConstantReading
+ExSheet.Engine.ConstantReading.ConstantReading() -> void
+ExSheet.Engine.ConstantReading.ConstantReading(ExSheet.Engine.Value Value, ExSheet.Engine.NumberFormat? NumberFormat, ExSheet.Engine.KeptAsText? KeptAsText) -> void
+ExSheet.Engine.ConstantReading.Deconstruct(out ExSheet.Engine.Value Value, out ExSheet.Engine.NumberFormat? NumberFormat, out ExSheet.Engine.KeptAsText? KeptAsText) -> void
+ExSheet.Engine.ConstantReading.Equals(ExSheet.Engine.ConstantReading other) -> bool
+ExSheet.Engine.ConstantReading.KeptAsText.get -> ExSheet.Engine.KeptAsText?
+ExSheet.Engine.ConstantReading.KeptAsText.init -> void
+ExSheet.Engine.ConstantReading.NumberFormat.get -> ExSheet.Engine.NumberFormat?
+ExSheet.Engine.ConstantReading.NumberFormat.init -> void
+ExSheet.Engine.ConstantReading.Value.get -> ExSheet.Engine.Value
+ExSheet.Engine.ConstantReading.Value.init -> void
 ExSheet.Engine.CustomArgument
 ExSheet.Engine.CustomArgument.<Clone>$() -> ExSheet.Engine.CustomArgument!
 ExSheet.Engine.CustomArgument.CustomArgument(string! Name, ExSheet.Engine.CustomArgumentKind Takes) -> void
@@ -437,6 +448,15 @@ ExSheet.Engine.IconStep.OrEqual.get -> bool
 ExSheet.Engine.IconStep.OrEqual.init -> void
 ExSheet.Engine.IconStep.Place.get -> ExSheet.Engine.ScalePlace!
 ExSheet.Engine.IconStep.Place.init -> void
+ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.AnotherCulture = 6 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.Date = 4 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.Exponent = 2 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.Formula = 7 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.LeadingZeros = 0 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.Offset = 5 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.PlusSign = 3 -> ExSheet.Engine.KeptAsText
+ExSheet.Engine.KeptAsText.TooManyDigits = 1 -> ExSheet.Engine.KeptAsText
 ExSheet.Engine.ListFromRule
 ExSheet.Engine.ListFromRule.Deconstruct(out string! Source) -> void
 ExSheet.Engine.ListFromRule.Equals(ExSheet.Engine.ListFromRule? other) -> bool
@@ -777,6 +797,7 @@ override ExSheet.Engine.AutoFilterCondition.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterCondition.ToString() -> string!
 override ExSheet.Engine.AutoFilterCriterion.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterCriterion.GetHashCode() -> int
+override ExSheet.Engine.ConstantReading.GetHashCode() -> int
 override ExSheet.Engine.CustomArgument.Equals(object? obj) -> bool
 override ExSheet.Engine.CustomArgument.GetHashCode() -> int
 override ExSheet.Engine.CustomArgument.ToString() -> string!
@@ -956,6 +977,9 @@ static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterCho
 static ExSheet.Engine.AutoFilterChoices.operator ==(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator !=(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator ==(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
+static ExSheet.Engine.ConstantReading.operator !=(ExSheet.Engine.ConstantReading left, ExSheet.Engine.ConstantReading right) -> bool
+static ExSheet.Engine.ConstantReading.operator ==(ExSheet.Engine.ConstantReading left, ExSheet.Engine.ConstantReading right) -> bool
+static ExSheet.Engine.ConstantReading.Read(string! text, System.Globalization.CultureInfo! culture) -> ExSheet.Engine.ConstantReading
 static ExSheet.Engine.CustomArgument.operator !=(ExSheet.Engine.CustomArgument? left, ExSheet.Engine.CustomArgument? right) -> bool
 static ExSheet.Engine.CustomArgument.operator ==(ExSheet.Engine.CustomArgument? left, ExSheet.Engine.CustomArgument? right) -> bool
 static ExSheet.Engine.CustomFunction.ProblemOf(System.Collections.Generic.IEnumerable<(string! Name, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, bool Repeats)>! functions) -> string?
@@ -1111,6 +1135,8 @@ virtual ExSheet.Engine.ValidationRule.PrintMembers(System.Text.StringBuilder! bu
 static ExSheet.Engine.TextPlacement.Default.get -> ExSheet.Engine.TextPlacement
 static ExSheet.Engine.TextPlacement.operator !=(ExSheet.Engine.TextPlacement left, ExSheet.Engine.TextPlacement right) -> bool
 static ExSheet.Engine.TextPlacement.operator ==(ExSheet.Engine.TextPlacement left, ExSheet.Engine.TextPlacement right) -> bool
+~override ExSheet.Engine.ConstantReading.Equals(object obj) -> bool
+~override ExSheet.Engine.ConstantReading.ToString() -> string
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string
 ExSheet.Engine.OutlineLevels

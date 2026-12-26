@@ -13,12 +13,14 @@ import {
     CellAddress, CellFormat, CellRange, Culture, Entry, FormulaSyntaxError, NumberFormat, Sheet, SheetEdit, Value, Workbook, WorkbookDocument,
     type BorderLineStyle, type CellDisplay, type SheetColumnWidth,
 } from '@ex-grid/sheet-engine';
+import { ExportError, SnapshotError } from '@ex-grid/data';
 import { createXlsxWriter, type XlsxCellInput, type XlsxRow, type XlsxSheetVisibility, type XlsxTable, type XlsxTableTotal, type XlsxTotalFunction } from '@ex-grid/data-xlsx';
 import { type Json, type JsonObject, flag, isObject, key, known, list, number, object, string, text } from '../../data-xlsx/test/case-json';
+import { fileOf as csvFileOf } from '../../data/test/case-json';
 import { fileOf as xlsxFileOf, zipOf } from '../../data-xlsx/test/files';
 import { cellInput, columnInput, holdsOf, partsOf, read, textsOf, writeOptions } from '../../data-xlsx/test/xlsx-case-io';
 import { Run, cellFormatJson, cultureOf } from '../../sheet-engine/test/sheet-case';
-import { openXlsxWorkbook, saveXlsxWorkbook, XlsxOpenError, XlsxSaveError, type XlsxSaveOptions } from '../src/index';
+import { openCsvWorkbook, openXlsxWorkbook, saveCsvWorkbook, saveXlsxWorkbook, XlsxOpenError, XlsxSaveError, type XlsxSaveOptions } from '../src/index';
 import { widthFromFile, widthToFile } from '../src/column-width-unit';
 import { codeShowsDate, showsDate } from '../../shared/src/date-formats';
 import { isoDateSerial } from '../src/iso-date';
@@ -33,7 +35,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const kinds = ['sheetXlsx', 'sheetXlsxCall'];
 
 // The steps this runner takes itself; every other step is a Sheet case's, taken by its runner.
-const verbs = ['open', 'save', 'workbook', 'entries', 'keep', 'sameAs'];
+const verbs = ['open', 'save', 'workbook', 'entries', 'keep', 'sameAs', 'openCsv', 'saveCsv'];
 
 const files = fs.readdirSync(root)
     .filter(name => name.endsWith('.json'))
@@ -87,6 +89,17 @@ async function run(file: JsonObject, entry: JsonObject): Promise<string[]> {
             case 'save': {
                 known(step, 'save', 'parts', 'file', 'expect', 'note');
                 const done = await save(step, sheetRun.workbook);
+                answer = done.answer;
+                if (done.saved !== undefined) saved = done.saved;
+                break;
+            }
+            case 'openCsv':
+                known(step, 'openCsv', 'culture', 'options', 'document', 'expect', 'note');
+                answer = await openCsv(step, sheetRun, saved, culture);
+                break;
+            case 'saveCsv': {
+                known(step, 'saveCsv', 'expect', 'note');
+                const done = await saveCsv(step, sheetRun.workbook);
                 answer = done.answer;
                 if (done.saved !== undefined) saved = done.saved;
                 break;
@@ -168,6 +181,60 @@ async function open(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefin
                 reason: e.reason, sheet: orNull(e.sheet), cell: orNull(e.cell), held: orNull(e.held), message: e.message, fileRefusal: orNull(e.fileRefusal),
             },
         };
+    }
+}
+
+// ---- a CSV (ADR-1003) -------------------------------------------------------------------------------
+
+const separators = ['comma', 'tab', 'semicolon', 'pipe'] as const;
+
+async function openCsv(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefined, culture: Culture): Promise<Json> {
+    const source = key(step, 'openCsv');
+    if (source === 'saved' && saved === undefined) throw new Error('The case opens what it saved before it saves.');
+    const bytes = source === 'saved' && saved !== undefined ? saved : csvFileOf(source);
+    const given = step['options'] === undefined ? {} : object(step['options']);
+    known(given, 'separator', 'culture', 'sheetName', 'allText', 'textColumns', 'maxCells');
+    const options = {
+        ...(given['separator'] === undefined ? {} : { separator: oneOf(string(given['separator']), ...separators) }),
+        ...(given['culture'] === undefined ? {} : { culture: string(given['culture']) }),
+        ...(given['sheetName'] === undefined ? {} : { sheetName: string(given['sheetName']) }),
+        ...(given['allText'] === undefined ? {} : { allText: flag(given['allText']) }),
+        ...(given['textColumns'] === undefined ? {} : { textColumns: list(given['textColumns']).map(number) }),
+        ...(given['maxCells'] === undefined ? {} : { maxCells: number(given['maxCells']) }),
+    };
+    try {
+        const { document, keptAsText, separator } = await openCsvWorkbook(bytes, step['culture'] === undefined ? culture : cultureOf(string(step['culture'])), options);
+        sheetRun.workbook = Workbook.open(document);
+        return {
+            ...(step['document'] === undefined || flag(step['document']) ? { document: JSON.parse(document.toJson()) as Json } : {}),
+            keptAsText: keptAsText.map(kept => ({ ...kept })),
+            separator,
+        };
+    } catch (e) { // oxlint-disable-line ex-grid/no-catch -- how the file was refused is the case's answer; anything else is rethrown
+        if (e instanceof SnapshotError) return { refused: e.message };
+        if (e instanceof RangeError || e instanceof TypeError) return { refused: 'argument' };
+        throw e;
+    }
+}
+
+async function saveCsv(step: JsonObject, workbook: Workbook): Promise<{ answer: Json; saved: Uint8Array | undefined }> {
+    const given = object(key(step, 'saveCsv'));
+    known(given, 'sheet', 'values', 'culture', 'separator', 'byteOrderMark', 'sanitizeFormulas');
+    try {
+        const file = await saveCsvWorkbook(workbook, {
+            ...(given['sheet'] === undefined ? {} : { sheet: string(given['sheet']) }),
+            ...(given['values'] === undefined ? {} : { values: oneOf(string(given['values']), 'value', 'text') }),
+            ...(given['culture'] === undefined ? {} : { culture: string(given['culture']) }),
+            ...(given['separator'] === undefined ? {} : { separator: oneOf(string(given['separator']), ...separators) }),
+            ...(given['byteOrderMark'] === undefined ? {} : { byteOrderMark: flag(given['byteOrderMark']) }),
+            ...(given['sanitizeFormulas'] === undefined ? {} : { sanitizeFormulas: flag(given['sanitizeFormulas']) }),
+        });
+        const saved = new Uint8Array(await file.arrayBuffer());
+        return { answer: { text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(saved) }, saved };
+    } catch (e) { // oxlint-disable-line ex-grid/no-catch -- how the save was refused is the case's answer; anything else is rethrown
+        if (e instanceof ExportError) return { answer: { refused: 'text' }, saved: undefined };
+        if (e instanceof RangeError || e instanceof TypeError) return { answer: { refused: 'argument' }, saved: undefined };
+        throw e;
     }
 }
 

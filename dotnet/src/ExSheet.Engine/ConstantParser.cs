@@ -87,6 +87,10 @@ internal static partial class ConstantParser
     public static bool IsPlainNumber(string typed, CultureInfo culture) =>
         TryParseNumber(typed.Trim(' '), HeldCulture.Of(culture), out _, out var shape) && !shape.HasFlag(NumberShape.Percent);
 
+    /// <summary>Whether the text, with no space around it, is a number or a dollar amount, and no date or time.</summary>
+    public static bool IsWrittenNumber(string text, CultureInfo culture)
+        => TryParseNumber(text, culture, out _, out _) || TryParseDollars(text, culture, out _, out _);
+
     /// <summary>Text read as a number the way a typed number is: what Excel's arithmetic does with numeric text.</summary>
     public static bool TryParseNumber(string text, CultureInfo culture, out double number)
     {

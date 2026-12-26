@@ -19,6 +19,7 @@ export {
     type ConditionTextOperator, type FormatCondition,
 } from './conditional-format';
 export type { ShownDrawing } from './conditional-judge';
+export { readConstant, type ConstantReading, type KeptAsText } from './constant-reading';
 export { Culture } from './culture';
 export {
     DataBar, dataBarAxes, dataBarDirections,
