@@ -126,10 +126,15 @@ describe('the Crosshair (ADR-0818)', () => {
         const { x, y, height } = elementAt(scene.panels, 0).plot;
         const covers = (place: Partial<CrosshairPlace>): readonly (readonly Box[])[] =>
             crosshairReadings(definition, scene, metrics, { panel: 0, x: 100, position: null, y: null, read: null, ...place }).map(({ covered }) => covered);
-        // Half a line over the 20, and a pixel past the label on every side; clear of every tick nothing is.
+        // Half a line over the 20: a pixel past the label at either end, and as high as letters are; clear of every tick nothing is.
         const twenty = heightOf(scene, 20);
-        expect(covers({ y: twenty - 8 })[0]).toEqual([{ x: x - 4 - 16 - 1, y: twenty - 9, width: 18, height: 18 }]);
+        const [over] = elementAt(covers({ y: twenty - 8 }), 0);
+        expect([over?.x, over?.width]).toEqual([x - 4 - 16 - 1, 18]);
+        expect([over?.y, over?.height].map(v => Math.round(Number(v) * 100) / 100)).toEqual([Math.round((twenty - 6.88) * 100) / 100, 13.76]);
         expect(covers({ y: twenty - 18 })[0]).toEqual([]);
+        // The lowest label's line reaches over the letters written under the corner, which begin 6.9 pixels below the plot: they stay whole.
+        const [lowest] = elementAt(covers({ y: y + height - 8 }), 0);
+        expect(Number(lowest?.y) + Number(lowest?.height)).toBeLessThan(y + height + 6.9);
         // Under the plot, "0" stands at the axis' start: the box beside it stands on its right half.
         const [zero] = elementAt(covers({ x: x + 24, position: 0.035 }), 0);
         expect([zero?.x, zero?.width]).toEqual([x - 5, 10]);

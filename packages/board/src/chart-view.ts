@@ -95,6 +95,17 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
     });
 }
 
+/** Why nothing is drawn on the chart of `spec`, a spec that says nothing of it (ADR-0966): what the reader refuses of the same spec with an empty `sketches`; undefined where a user may draw. */
+export function drawingRefusal(spec: string, shape: (name: string) => DataShape): string | undefined {
+    try {
+        readChartSpec(`{"sketches":[],${spec.trimStart().slice(1)}`, name => declarationOf(shape(name)));
+        return undefined;
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0966: which charts take a drawing is the reader's to say, and what it says goes to the AI
+        if (!(error instanceof ChartSpecRefusedError)) throw error;
+        return error.message;
+    }
+}
+
 // What the Chart Spec's reader refuses, refused by the Board where the spec stands in it.
 function inBoard<T>(path: string, read: () => T): T {
     try {

@@ -1,8 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
-using ExChart.Components;
-using ExChart.Engine;
 
-namespace ExChart;
+namespace ExChart.Engine;
 
 /// <summary>What a <see cref="Sketch"/> is (ADR-0942), in the order a chart offers them.</summary>
 public enum SketchKind
@@ -76,7 +75,41 @@ public sealed record ChartSketches(EquatableList<Sketch> Items)
 
     /// <summary>These as JSON, to be kept or shared: the list the React component hands its page.</summary>
     /// <exception cref="ArgumentException">An end stands at no finite number.</exception>
-    public string ToJson() => ChartWire.Json(json => SketchWire.Write(json, this));
+    public string ToJson() => SketchWire.Json(this);
+
+    /// <summary>
+    /// What an AI is told is drawn on a chart along <paramref name="axis"/> (ADR-0966), in the order it was drawn: each Sketch by its kind, its ends as the data writes them, and
+    /// its text; empty where nothing is.
+    /// </summary>
+    /// <param name="axis">The axis of the chart they are drawn on.</param>
+    public string Say(ChartAxis axis)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        return Items.Count == 0 ? "" : $"Drawn on it: {string.Join("; ", Items.Select(sketch => Said(axis, sketch)))}.";
+    }
+
+    private static string Said(ChartAxis axis, Sketch sketch)
+    {
+        var kind = SketchWire.Camel(sketch.Kind);
+        var stands = sketch.To is { } to ? $"from {End(sketch.From)} to {End(to)}" : $"at {End(sketch.From)}";
+        var said = $"{(sketch.Kind is SketchKind.Arrow or SketchKind.Area or SketchKind.Upright ? "an" : "a")} {kind} {stands}";
+        if (sketch.Panel != "") said += $" in panel \"{sketch.Panel}\"";
+        if (sketch.Axis == AxisSide.Right) said += " on the right axis";
+        if (!string.IsNullOrWhiteSpace(sketch.Text)) said += $" \"{string.Join(' ', sketch.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}\"";
+        return sketch.Tone is { } tone ? $"{said} ({SketchWire.Camel(tone)})" : said;
+
+        string End(SketchEnd end)
+        {
+            var position = end.Name ?? (end.At is not { } at ? null : axis.Values switch
+            {
+                AxisValues.Dates => Moments.Text(at, Moments.ClockOf(at)),
+                AxisValues.Labels when at >= 0 && at < axis.Labels.Count && at == Math.Floor(at) => axis.LabelName((int)at),
+                _ => at.ToString("R", CultureInfo.InvariantCulture),
+            });
+            var value = end.Value?.ToString("R", CultureInfo.InvariantCulture);
+            return position is null ? value ?? "" : value is null ? position : $"({position}, {value})";
+        }
+    }
 
     /// <summary>What <see cref="ToJson"/>, or the React component's page, wrote.</summary>
     /// <param name="json">The list.</param>

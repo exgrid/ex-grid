@@ -4,7 +4,7 @@
 
 import {
     chartSourceOver, ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type AxisScale, type ChartRange, type ChartSource, type ChartSourceReading,
-    type ChartPointRows, type ChartSpecReading, type SelectedPoint,
+    type ChartPointRows, type ChartSpecReading, type SelectedPoint, type Sketch,
 } from '@ex-grid/chart';
 import {
     engineFilterOf, FetchingGridSource, foldCase, GridViewState, GridViewStateJsonError, InMemoryGridSource, sameGridFilter, type ColumnViewState, type GridColumn, type GridFilter,
@@ -14,6 +14,7 @@ import {
     BoardRefusedError, shapeColumn, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
 } from '@ex-grid/data';
 import { localToday, SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
+import { sketchesChanged, sketchesOver, writtenSketches, type SketchesChange } from './chart-sketches';
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, periodAlone, placed, rangeSaid, rangeShown, type BoardSheetChange } from './board-diff';
 import { BoardOutput, valueJson } from './board-output';
 import { filters, valuesUnder, type BoardCellsQuery, type BoardSource, type PivotCellItems } from './board-source';
@@ -1873,6 +1874,10 @@ export class BoundChartView {
     selected: readonly SelectedPoint[] = Object.freeze([]);
     /** The names of the positions the user went into, outermost first (ADR-0937): a new array each time they change, and none at the chart's top. */
     opened: readonly string[] = Object.freeze([]);
+    // What the user drew, changed and took off (ADR-0966), how many Sketches the Board writes, and whether the user may draw.
+    #drawn: SketchesChange = { sketches: [], removed: [] };
+    readonly #writes: number;
+    #isDrawnOn: boolean;
     // The rows each was read from, as they were when it was selected.
     #under: ReadonlyMap<string, ChartPointRows> = new Map();
     // The chart of every row, read as the Board was bound: what a narrowed one takes its looks from (ADR-0936).
@@ -1892,6 +1897,9 @@ export class BoundChartView {
         this.refusal = waits?.shown;
         this.thinned = reading === undefined && waits === undefined;
         this.range = rangeShown(undefined, view.shows);
+        const written = writtenSketches(view.spec);
+        this.#writes = written.texts.length;
+        this.#isDrawnOn = written.isDrawnOn;
     }
 
     /** @internal The chart of every row, as they stood when the Board was bound. */
@@ -1910,8 +1918,32 @@ export class BoundChartView {
 
     /** What the user changed, or undefined where nothing is. */
     get change(): BoardChartChange | undefined {
-        const change = new BoardChartChange(this.hiddenSeries, rangeSaid(this.range, this.view.shows), this.scale, this.opened);
+        const change = new BoardChartChange(this.hiddenSeries, rangeSaid(this.range, this.view.shows), this.scale, this.opened, this.#drawn.sketches, this.#drawn.removed);
         return change.isNone ? undefined : change;
+    }
+
+    /**
+     * What is drawn on the chart (ADR-0966), as it takes it in its `sketches`: those the Board writes that its data has a place for, as the user has them, then the user's own.
+     * Undefined where the Board's spec says nothing of drawing and the user has drawn nothing: nobody draws on the chart then.
+     */
+    get sketches(): readonly Sketch[] | undefined {
+        return this.#isDrawnOn ? this.#shown() : undefined;
+    }
+
+    /** Everything drawn on the chart, as it hands it over (ADR-0942): what the user drew, changed and took off is kept as their change. */
+    changeSketches(sketches: readonly Sketch[]): void {
+        this.#drawn = sketchesChanged(this.#writes, this.#written(), this.#shown(), this.#drawn, sketches);
+        this.#isDrawnOn = true;
+    }
+
+    // Those the Board writes that the data drawn has a place for.
+    #written(): readonly Sketch[] {
+        const reading = this.#reading;
+        return reading?.sketches === undefined ? [] : reading.sketches;
+    }
+
+    #shown(): readonly Sketch[] {
+        return sketchesOver(this.#writes, this.#written(), this.#drawn);
     }
 
     /** A series hidden or shown from the legend (ADR-0271). */
@@ -1970,6 +2002,9 @@ export class BoundChartView {
         this.range = rangeShown(change.range, this.view.shows);
         this.scale = change.scale;
         this.opened = change.opened;
+        this.#drawn = { sketches: change.sketches, removed: change.sketchesRemoved };
+        // One they take off again leaves the chart to be drawn on.
+        if (change.sketches.length > 0) this.#isDrawnOn = true;
     }
 
     /** @internal Takes a reading of the rows let through, and, read through its sources, the version of each input

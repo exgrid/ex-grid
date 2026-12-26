@@ -797,6 +797,25 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>What the model draws on five months of the index: a retracement and a note at prices the data holds, and a level the user named.</summary>
+    public const string MarkedSpec = """
+        {
+          "version": 1,
+          "title": "The index, and what to look at",
+          "axis": { "values": "dates", "packed": true, "periods": ["6 months", "all"], "shows": "6 months" },
+          "series": [
+            { "id": "index", "name": "Index", "kind": "priceRange", "data": "index", "x": "date",
+              "open": "open", "high": "high", "low": "low", "close": "close", "format": "#,##0" }
+          ],
+          "sketches": [
+            { "kind": "retracement", "from": { "at": "2025-07-30", "series": "index", "price": "low" },
+              "to": { "at": "2025-12-31", "series": "index", "price": "high" } },
+            { "kind": "level", "from": { "value": 53000 }, "text": "Stop", "tone": "negative" },
+            { "kind": "note", "from": { "at": "2025-12-04", "series": "index", "price": "low" }, "text": "The largest fall", "tone": "negative" }
+          ]
+        }
+        """;
+
     /// <summary>A spec that writes its numbers in, as a model sometimes tries: refused, with the path and the reason.</summary>
     public const string NumbersSpec = """
         {

@@ -426,10 +426,11 @@ keys: the others are pale while it is followed
 _Avoid_: highlighted series, active series, Selected Point (what is chosen, and stays)
 
 **Sketch**:
-What the user has drawn on a chart: a line, an arrow, a level, an area, a measure, a note. It stands at positions and
+What is drawn on a chart by hand: a line, an arrow, a level, an area, a measure, a note. It stands at positions and
 values of the data, never at pixels, and on an axis of names at a name; the Consumer holds the list and hands it back
-([ADR-0942](./docs/adr/0942-the-user-draws-on-a-chart-in-the-datas-terms-and-the-page-holds-what-was-drawn.md)). A line the page declares
-is a Reference Line.
+([ADR-0942](./docs/adr/0942-the-user-draws-on-a-chart-in-the-datas-terms-and-the-page-holds-what-was-drawn.md)). The user draws one, or an AI
+in a Chart Spec, whose Sketches the user may change and take off
+([ADR-0966](./docs/adr/0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md)). A line the page declares is a Reference Line.
 _Avoid_: annotation, drawing object, overlay (the grid's word), shape
 
 **Crosshair**:

@@ -2,7 +2,7 @@
 // against a Board with what no longer fits dropped by name. The shared cases of tests/cases/board/diff.json hold the two
 // to one another.
 
-import { isPeriod, type AxisScale, type ChartPeriod, type ChartRange } from '@ex-grid/chart';
+import { isPeriod, type AxisScale, type ChartPeriod, type ChartRange, type Sketch } from '@ex-grid/chart';
 import {
     foldCase, GridViewState, GridViewStateJsonError, readGridViewStateJson, sameGridFilter, writeGridViewStateJson,
     type ColumnViewState, type FilterSpec, type GridFilter, type SortSpec,
@@ -17,6 +17,8 @@ import {
 } from '@ex-grid/pivot-engine';
 import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { valueJson } from './board-output';
+import { orderedSketches, readSketches, sayDroppedSketches, sketchesJson, sketchesSince, sketchesWithin, writtenSketches, type SketchesChange } from './chart-sketches';
+import { drawingRefusal } from './chart-view';
 import { declaredInput, sourceField, type BoardChartView, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
 import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
@@ -34,7 +36,7 @@ const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
 const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
 const groupKeys = ['by', 'openLevels', 'toggled'];
 const pivotKeys = ['layout', 'kinds'];
-const chartKeys = ['hidden', 'range', 'scale', 'opened'];
+const chartKeys = ['hidden', 'range', 'scale', 'opened', 'sketches', 'sketchesRemoved'];
 const sheetKeys = ['written', 'workbook', 'moved'];
 const endKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
 const rangeKeys = ['period', ...endKeys];
@@ -133,19 +135,27 @@ export class BoardChartChange {
     readonly scale: AxisScale | undefined;
     /** The names of the positions gone into, outermost first (ADR-0937); none at the chart's top. */
     readonly opened: readonly string[];
+    /** What the user drew (ADR-0966): those of the Board's Sketches they changed, each by its identity `s1`, `s2`… in the order its spec writes them, then their own. */
+    readonly sketches: readonly Sketch[];
+    /** The identities of the Board's Sketches the user took off. */
+    readonly sketchesRemoved: readonly string[];
 
-    /** A chart's part: the series hidden, the range narrowed to, the axis switched to and the names gone into. */
-    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened: readonly string[] = []) {
+    /** A chart's part: the series hidden, the range narrowed to, the axis switched to, the names gone into, and what the user drew and took off. */
+    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened: readonly string[] = [], sketches: Iterable<Sketch> = [], sketchesRemoved: Iterable<string> = []) {
         this.hiddenSeries = Object.freeze(ordinal(new Set(hiddenSeries)));
         this.range = range === undefined ? undefined : periodAlone(range);
         this.scale = scale;
         this.opened = Object.freeze([...opened]);
+        const drawn = orderedSketches(sketches, sketchesRemoved);
+        this.sketches = drawn.sketches;
+        this.sketchesRemoved = drawn.removed;
         Object.freeze(this);
     }
 
     /** Whether the part changes nothing. */
     get isNone(): boolean {
-        return this.hiddenSeries.length === 0 && this.range === undefined && this.scale === undefined && this.opened.length === 0;
+        return this.hiddenSeries.length === 0 && this.range === undefined && this.scale === undefined && this.opened.length === 0
+            && this.sketches.length === 0 && this.sketchesRemoved.length === 0;
     }
 }
 
@@ -368,6 +378,8 @@ export class BoardDiff {
         }
         if (chart.scale !== undefined) written.push(`"scale":${jsonStringText(chart.scale)}`);
         if (chart.opened.length > 0) written.push(`"opened":${strings(chart.opened)}`);
+        if (chart.sketches.length > 0) written.push(`"sketches":${sketchesJson(chart.sketches)}`);
+        if (chart.sketchesRemoved.length > 0) written.push(`"sketchesRemoved":${strings(chart.sketchesRemoved)}`);
         return `{"chart":{${written.join(',')}}}`;
     }
 
@@ -470,11 +482,15 @@ export class BoardDiff {
         }
         for (const [id, change] of this.charts) {
             const view = viewOf(board, id, 'chart', dropped);
-            // A pivot's chart opens into nothing (ADR-0895).
-            if (view?.kind === 'pivotChart' && !change.isNone) charts.set(id, change);
+            if (view?.kind === 'pivotChart') {
+                // A pivot's chart opens into nothing (ADR-0895), and nothing is drawn on it (ADR-0966).
+                if (change.sketches.length > 0) dropped.push(`views.${id}.chart.sketches: the chart is a pivot's now, whose positions move with its layout, so what the user had drawn on it is dropped.`);
+                const fitted = new BoardChartChange(change.hiddenSeries, change.range, change.scale, change.opened);
+                if (!fitted.isNone) charts.set(id, fitted);
+            }
             if (view?.kind !== 'chart') continue;
             if (view.isSurface) {
-                dropped.push(`views.${id}.chart: the chart is a 3D surface now, which has none of the series, the range or the scale the user had changed.`);
+                dropped.push(`views.${id}.chart: the chart is a 3D surface now, which has none of what the user had changed in it.`);
                 continue;
             }
             const { length } = drillOf(view.spec);
@@ -486,7 +502,8 @@ export class BoardDiff {
                 dropped.push(`views.${id}.chart.range: the chart's axis places no dates, and the user's range, ${range.period}, is counted back over them.`);
                 range = undefined;
             }
-            const fitted = new BoardChartChange(change.hiddenSeries, range === undefined ? undefined : rangeSaid(range, view.shows), change.scale, fits ? change.opened : []);
+            const drawn = sketchesFitted(board, view, change, dropped);
+            const fitted = new BoardChartChange(change.hiddenSeries, range === undefined ? undefined : rangeSaid(range, view.shows), change.scale, fits ? change.opened : [], drawn.sketches, drawn.removed);
             if (!fitted.isNone) charts.set(id, fitted);
         }
         for (const [id, change] of this.sheets) {
@@ -516,7 +533,7 @@ export class BoardDiff {
     /**
      * This Diff, made on the Board `drawn`, laid against `board`, the Board sent since (ADR-0722): each part `board` sets
      * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
-     * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range, scale and what was gone into, when its axis changed —
+     * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range, scale and what was gone into, when its axis changed, and what the user did to a Sketch the Board now writes otherwise (ADR-0966) —
      * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
      * the Board's own and goes unsaid. A sheet's part is merged cell by cell by {@link BoardDiff.fitTo}, which needs no Board drawn: the part holds what it was made on (ADR-0804). What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
      */
@@ -545,13 +562,18 @@ export class BoardDiff {
             // A chart that is a 3D surface now has none of it, which `fitTo` says once (ADR-0965).
             if (before === undefined || after === undefined || (now?.kind === 'chart' && now.isSurface)) {
                 charts.set(id, change);
-            } else if (before !== after && !new BoardChartChange([], change.range, change.scale, change.opened).isNone) {
+                continue;
+            }
+            const { sketches, removed } = was?.kind === 'chart' && now?.kind === 'chart' ? sketchesUnder(was, now, change, dropped) : { sketches: change.sketches, removed: change.sketchesRemoved };
+            let { range, scale, opened } = change;
+            if (before !== after && !new BoardChartChange([], range, scale, opened).isNone) {
                 dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose${change.opened.length === 0 ? '' : ', and what they had gone into,'} are dropped.`);
-                charts.set(id, new BoardChartChange(change.hiddenSeries));
+                [range, scale, opened] = [undefined, undefined, []];
             } else if (change.opened.length > 0 && was?.kind === 'chart' && now?.kind === 'chart' && acrossOf(was) !== acrossOf(now)) {
                 dropped.push(`views.${id}.chart.opened: the Board stands this chart's series at other columns, so what the user had gone into is dropped.`);
-                charts.set(id, new BoardChartChange(change.hiddenSeries, undefined, change.scale));
-            } else charts.set(id, change);
+                [range, opened] = [undefined, []];
+            }
+            charts.set(id, new BoardChartChange(change.hiddenSeries, range, scale, opened, sketches, removed));
         }
         return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets, inputs: this.inputs }), dropped: Object.freeze(dropped) });
     }
@@ -815,6 +837,38 @@ function drillOf(spec: string): readonly JsonValue[] {
     const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
     const drill = isJsonObject(axis) ? jsonMember(axis, 'drill') : undefined;
     return isJsonArray(drill) ? drill : [];
+}
+
+// What a chart's part says is drawn, as far as `view` still takes it (ADR-0966).
+function sketchesFitted(board: BoardReading, view: BoardChartView, change: BoardChartChange, dropped: string[]): SketchesChange {
+    const drawn = { sketches: change.sketches, removed: change.sketchesRemoved };
+    if (drawn.sketches.length === 0 && drawn.removed.length === 0) return drawn;
+    const path = `views.${view.id}.chart.sketches`;
+    const written = writtenSketches(view.spec);
+    if (!written.isDrawnOn) {
+        const refusal = drawingRefusal(view.spec, name => declaredInput(board, name).shape);
+        if (refusal !== undefined) {
+            if (drawn.sketches.length > 0) dropped.push(`${path}: what the user had drawn on the chart is dropped, since ${refusal}`);
+            return { sketches: [], removed: [] };
+        }
+    }
+    const { change: within, dropped: gone } = sketchesWithin(drawn, written.texts.length);
+    if (gone > 0) dropped.push(`${path}: ${sayDroppedSketches(gone)}`);
+    return within;
+}
+
+// What a chart's part says is drawn, made on the view `was`, laid on `now` (ADR-0966).
+function sketchesUnder(was: BoardChartView, now: BoardChartView, { sketches, sketchesRemoved: removed }: BoardChartChange, dropped: string[]): SketchesChange {
+    const drawn = { sketches, removed };
+    if (sketches.length === 0 && removed.length === 0) return drawn;
+    const path = `views.${now.id}.chart.sketches`;
+    if (now.axis !== undefined && was.axis !== now.axis) {
+        if (sketches.length > 0) dropped.push(`${path}: the chart's axis is of ${now.axis} now, so what the user had drawn on it is dropped.`);
+        return { sketches: [], removed: [] };
+    }
+    const { change, dropped: gone } = sketchesSince(drawn, writtenSketches(was.spec).texts, writtenSketches(now.spec).texts);
+    if (gone > 0) dropped.push(`${path}: ${sayDroppedSketches(gone)}`);
+    return change;
 }
 
 // The columns a chart's series stand at, as text to compare: a name gone into is of theirs.
@@ -1093,7 +1147,9 @@ function readChart(node: JsonValue | undefined, path: string): BoardChartChange 
         if (scale === undefined) throw new BoardRefusedError(`${path}.scale`, `A chart's scale is one of ${scales.join(', ')}.`);
     }
     const opened = texts(jsonMember(node, 'opened'), `${path}.opened`, "A chart's 'opened' is a list of the names gone into, outermost first.");
-    return new BoardChartChange(hidden, range, scale, opened);
+    const sketches = readSketches(jsonMember(node, 'sketches'), `${path}.sketches`);
+    const removed = texts(jsonMember(node, 'sketchesRemoved'), `${path}.sketchesRemoved`, "A chart's 'sketchesRemoved' is a list of the Board's drawings the user took off, each by its id.");
+    return new BoardChartChange(hidden, range, scale, opened, sketches, removed);
 }
 
 function readSheet(node: JsonValue | undefined, path: string): BoardSheetChange {

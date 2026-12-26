@@ -46,6 +46,7 @@
     <button @onclick="() => Load(LatticeTables.FarSpec)">One value far from the others</button>
     <button @onclick="() => Load(LatticeTables.MonthsSpec)">Months over their year</button>
     <button @onclick="() => Load(LatticeTables.RatiosSpec)">Forty years by their ratios</button>
+    <button @onclick="() => Load(LatticeTables.MarkedSpec)">What to look at</button>
     <button @onclick="() => Load(LatticeTables.NumbersSpec)">A spec with numbers in it</button>
 </p>
 <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
@@ -61,7 +62,7 @@
     else if (Shown is { } reading)
     {
         <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380"
-                     Opened="_opened" OnOpenedChanged="Open" />
+                     Opened="_opened" OnOpenedChanged="Open" Range="_range" OnRangeChanged="Narrow" Sketches="reading.Sketches" />
     }
 </div>
 
@@ -70,12 +71,16 @@
     private ChartSpecAnswer _answer = ChartSpec.Answer(LatticeTables.LatticeSpec, LatticeTables.Lookup, new ChartMetrics(560, 380));
 
     private IReadOnlyList<string> _opened = [];
+    // Where the chart stands: the period its spec opens it at, if it names one, until the user narrows it (ADR-0939).
+    private ChartRange? _range;
 
     // The chart that stands where the user has gone into a bar, of a spec whose axis names a drill (ADR-0937).
     private ChartSpecReading? Shown =>
         _opened.Count == 0 ? _answer.Reading : ChartSpec.Read(_spec, LatticeTables.Lookup, _opened);
 
     private void Open(IReadOnlyList<string> opened) => _opened = opened;
+
+    private void Narrow(ChartRange? range) => _range = range;
 
     private void Load(string spec)
     {
@@ -88,5 +93,6 @@
     {
         _opened = [];
         _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+        _range = _answer.Reading?.Shows is { } period ? ChartRange.Last(period) : null;
     }
 }

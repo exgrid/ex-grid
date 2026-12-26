@@ -510,6 +510,7 @@ public static partial class BoardSpec
                     parts.Add($"on a {scale switch { AxisScale.Proportional => "proportional", AxisScale.Categories => "categories", AxisScale.Logarithmic => "logarithmic", _ => throw new System.Diagnostics.UnreachableException($"Scale {scale} has no name.") }} axis");
                 if (change.Opened.Count > 0)
                     parts.Add($"opened to {string.Join(" › ", change.Opened)}");
+                parts.AddRange(change.Drawn.Say());
                 return parts.Count == 0 ? null : $"{id} {And(parts)}";
             }
             case BoundSheetView when diff.Sheets.TryGetValue(id, out var change):

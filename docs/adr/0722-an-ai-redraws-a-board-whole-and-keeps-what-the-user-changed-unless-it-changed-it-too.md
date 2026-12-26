@@ -46,3 +46,6 @@ user had changed, so the AI described a Board the user was not looking at.*
   AI can say so to the person; drawing it again is the person asking again.
 - A host that keeps a Diff per user (ADR-0340) and redraws from an AI's newer Board keeps it whole only where the AI
   left the parts alone, as the person would expect from asking for a change.
+
+*Note of 2026-12-26, [ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md):* what the user draws on a chart is kept in the same way. One of the Board's own Sketches that they changed is matched by what the spec writes of it, wherever it
+stands in the list now.

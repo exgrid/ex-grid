@@ -1,31 +1,48 @@
+using System.Buffers;
+using System.Text;
 using System.Text.Json;
-using ExChart.Engine;
 
-namespace ExChart.Components;
+namespace ExChart.Engine;
 
 /// <summary>The Sketches of a chart as the Script Core writes them (ADR-0942), which is also how a page keeps them. What of a Sketch makes no sense together, a note
 /// without a text or a line with one end, the Script Core refuses as it draws.</summary>
 internal static class SketchWire
 {
-    internal static void Write(Utf8JsonWriter w, ChartSketches sketches)
+    internal static string Json(ChartSketches sketches)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+            Write(json, sketches);
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    internal static string Camel<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        if (!Enum.IsDefined(value))
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"{value} is not a {typeof(TEnum).Name}.");
+        var name = value.ToString();
+        return string.Concat(char.ToLowerInvariant(name[0]).ToString(), name.AsSpan(1));
+    }
+
+    private static void Write(Utf8JsonWriter w, ChartSketches sketches)
     {
         w.WriteStartArray();
         foreach (var sketch in sketches.Items)
         {
             w.WriteStartObject();
             w.WriteString("id", sketch.Id);
-            w.WriteString("kind", ChartWire.Camel(sketch.Kind));
+            w.WriteString("kind", Camel(sketch.Kind));
             if (sketch.Panel != "")
                 w.WriteString("panel", sketch.Panel);
             if (sketch.Axis != AxisSide.Left)
-                w.WriteString("axis", ChartWire.Camel(sketch.Axis));
+                w.WriteString("axis", Camel(sketch.Axis));
             WriteEnd(w, "from", sketch, sketch.From);
             if (sketch.To is { } to)
                 WriteEnd(w, "to", sketch, to);
             if (sketch.Text is { } text)
                 w.WriteString("text", text);
             if (sketch.Tone is { } tone)
-                w.WriteString("tone", ChartWire.Camel(tone));
+                w.WriteString("tone", Camel(tone));
             w.WriteEndObject();
         }
         w.WriteEndArray();
@@ -105,10 +122,10 @@ internal static class SketchWire
             return null;
         foreach (var member in Enum.GetValues<TEnum>())
         {
-            if (ChartWire.Camel(member) == text)
+            if (Camel(member) == text)
                 return member;
         }
-        throw Refused($"{path}.{name}", $"is '{text}', which is none of {string.Join(", ", Enum.GetValues<TEnum>().Select(ChartWire.Camel))}");
+        throw Refused($"{path}.{name}", $"is '{text}', which is none of {string.Join(", ", Enum.GetValues<TEnum>().Select(Camel))}");
     }
 
     private static JsonException Refused(string path, string why) => new($"The Sketch at {path} {why} (ADR-0942).");

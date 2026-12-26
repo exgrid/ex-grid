@@ -652,6 +652,7 @@ export class ChartSpecReading {
     rowsAt(point: SelectedPoint): ChartPointRows;
     get rowsOpened(): readonly ChartPointRows[];
     get shows(): ChartPeriod | undefined;
+    get sketches(): readonly Sketch[] | undefined;
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
     withLooksOf(whole: ChartSpecReading): ChartSpecReading;
@@ -667,6 +668,7 @@ export type ChartSpecReadingOptions = {
     readonly opensInto?: readonly string[];
     readonly rowsOpened?: readonly ChartPointRows[];
     readonly shows?: ChartPeriod;
+    readonly sketches?: readonly Sketch[];
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
@@ -869,6 +871,9 @@ export type ChartZoom = 'withCtrl' | 'wheel' | 'none';
 
 // @public
 export function checkChartSpec(text: string, tables: (handle: string) => ChartData | undefined): void;
+
+// @public
+export function checkSketches(value: unknown): asserts value is readonly Sketch[];
 
 // @public
 export interface ColourKey {
@@ -2701,6 +2706,9 @@ export interface SketchEnd {
     readonly name?: string;
     readonly value?: number;
 }
+
+// @public
+export function sketchesSaid(axis: ChartAxis, sketches: readonly Sketch[]): string;
 
 // @public
 export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'measure' | 'retracement' | 'note';

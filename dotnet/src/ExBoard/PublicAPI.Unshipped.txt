@@ -1,6 +1,11 @@
 #nullable enable
+ExBoard.BoardChartChange.BoardChartChange(System.Collections.Generic.IEnumerable<string!>! hiddenSeries, ExChart.ChartRange? range, ExChart.Engine.AxisScale? scale, System.Collections.Generic.IReadOnlyList<string!>! opened, System.Collections.Generic.IEnumerable<ExChart.Engine.Sketch!>! sketches, System.Collections.Generic.IEnumerable<string!>! sketchesRemoved) -> void
+ExBoard.BoardChartChange.Sketches.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.Sketch!>!
+ExBoard.BoardChartChange.SketchesRemoved.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardChartView.IsSurface.get -> bool
 ExBoard.BoardGridView.Trends.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridTrend!>!
+ExBoard.BoundChartView.ChangeSketches(ExChart.Engine.ChartSketches! sketches) -> void
+ExBoard.BoundChartView.Sketches.get -> ExChart.Engine.ChartSketches?
 ExBoard.GridTrend
 ExBoard.GridTrend.Column.get -> string!
 ExBoard.GridTrend.Drawing.get -> ExBoard.GridTrendDrawing

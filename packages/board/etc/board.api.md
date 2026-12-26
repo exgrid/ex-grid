@@ -54,6 +54,7 @@ import { SheetChrome } from '@ex-grid/sheet';
 import { SheetHandle } from '@ex-grid/sheet';
 import { SheetMoment } from '@ex-grid/sheet-engine';
 import { SheetOptions } from '@ex-grid/sheet';
+import { Sketch } from '@ex-grid/chart';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 import { SnapshotKind } from '@ex-grid/data';
@@ -164,12 +165,14 @@ export interface BoardCellsQuery {
 
 // @public
 export class BoardChartChange {
-    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened?: readonly string[]);
+    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened?: readonly string[], sketches?: Iterable<Sketch>, sketchesRemoved?: Iterable<string>);
     readonly hiddenSeries: readonly string[];
     get isNone(): boolean;
     readonly opened: readonly string[];
     readonly range: ChartRange | undefined;
     readonly scale: AxisScale | undefined;
+    readonly sketches: readonly Sketch[];
+    readonly sketchesRemoved: readonly string[];
 }
 
 // @public
@@ -618,6 +621,7 @@ export class BoundChartView {
     get change(): BoardChartChange | undefined;
     changeRange(range: ChartRange | undefined): void;
     changeScale(scale: AxisScale): void;
+    changeSketches(sketches: readonly Sketch[]): void;
     changeVisibility(key: string, hidden: boolean): void;
     hiddenSeries: readonly string[];
     // @internal
@@ -641,6 +645,7 @@ export class BoundChartView {
     // @internal
     select(points: readonly SelectedPoint[]): readonly ChartPointRows[];
     selected: readonly SelectedPoint[];
+    get sketches(): readonly Sketch[] | undefined;
     // @internal
     stopAsking(): void;
     readonly thinned: boolean;

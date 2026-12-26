@@ -659,6 +659,23 @@ describe('createBoard (ADR-0340)', () => {
         expect(diffs.at(-1)?.isEmpty).toBe(true);
     });
 
+    it('has a chart drawn on where the Board says so, and raises what the user draws as a change of theirs (ADR-0966)', () => {
+        const drawnOn = readBoard(JSON.stringify({ ...boardJson(), views: views.map(view => {
+            const one = JSON.parse(view) as { readonly id: string; readonly chart?: object };
+            return one.chart === undefined ? one : { ...one, chart: { ...one.chart, sketches: [{ kind: 'level', from: { value: 90 } }] } };
+        }) }));
+        const plain = only(draw({ board: board() }).mounts.charts);
+        expect([plain.options.sketches, plain.options.onSketchesChanged]).toEqual([undefined, undefined]);
+        const { mounts, diffs } = draw({ board: drawnOn });
+        const chart = only(mounts.charts);
+        const level = { id: 's1', kind: 'level', from: { value: 90 } } as const;
+        expect(chart.options.sketches).toEqual([level]);
+        const own = { id: '1', kind: 'upright', from: { at: 739_908 } } as const;
+        call(chart.options.onSketchesChanged, [level, own]);
+        expect(chart.options.sketches).toEqual([level, own]);
+        expect(only(diffs).charts.get('curve')?.sketches).toEqual([own]);
+    });
+
     it('hears no selection from a chart no link leaves, which is then not offered', () => {
         const { options } = only(draw({ board: board() }).mounts.charts);
         expect(options.onSelectionChanged).toBeUndefined();

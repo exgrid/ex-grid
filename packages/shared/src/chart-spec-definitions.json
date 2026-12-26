@@ -561,6 +561,32 @@
       "title": { "type": "string", "description": "What the values are; by default the column's name." }
     }
   },
+  "sketch": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["kind", "from"],
+    "description": "A mark drawn on the plot, which the user may move, change and take off. line, arrow, area (a box), measure (the box between two points with the change, in percent too, and how far apart they are) and retracement (the levels a move from its start to its end is taken to turn back at) have a from and a to; level (a line across at a value), upright (a line through a position) and note (a text at a point) a from alone.",
+    "properties": {
+      "kind": { "enum": ["line", "arrow", "level", "upright", "area", "measure", "retracement", "note"] },
+      "from": { "$ref": "#/$defs/sketchEnd" },
+      "to": { "$ref": "#/$defs/sketchEnd" },
+      "text": { "type": "string", "description": "What is written on it, in a few words; a note needs one." },
+      "tone": { "enum": ["negative", "positive"] },
+      "panel": { "type": "string", "description": "The panel it stands in, where its ends write a value; the one with no name otherwise." },
+      "axis": { "enum": ["left", "right"] }
+    }
+  },
+  "sketchEnd": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A position and a value: a level has a value alone, an upright an at alone.",
+    "properties": {
+      "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\" or \"2026-07-01 09:30\", a name of the axis, or a number." },
+      "value": { "type": "number", "description": "Only a value the user said, or an answer gave; for a value of the data, name its series instead." },
+      "series": { "type": "string", "description": "In place of value, the id of a series of kind level, rateOverInterval, amount or priceRange: the end stands at its value there." },
+      "price": { "enum": ["open", "high", "low", "close"], "description": "Which price of a priceRange; its close unless given." }
+    }
+  },
   "surface": {
     "type": "object",
     "additionalProperties": false,

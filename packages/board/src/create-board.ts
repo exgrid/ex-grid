@@ -3,7 +3,7 @@
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
 import {
-    ChartSync, createChart, createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint, type SurfaceHandle, type SurfaceOptions, type SurfaceView,
+    ChartSync, createChart, createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint, type Sketch, type SurfaceHandle, type SurfaceOptions, type SurfaceView,
 } from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type CellAppearance, type GridChrome, type GridColumn, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
@@ -1047,6 +1047,11 @@ export class BoardDrawing {
                 ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), changed),
                 // Read and narrowed with the charts the Board lists it with; each raises its own range, which is its view's (ADR-0932).
                 ...(sync === undefined ? {} : { sync }),
+                // Drawn on where the Board's spec says so, or the user has already (ADR-0966).
+                ...(view.sketches === undefined ? {} : {
+                    sketches: view.sketches,
+                    onSketchesChanged: (sketches: readonly Sketch[]) => { if (this.#bound === bound) view.changeSketches(sketches); changed(); },
+                }),
                 opened: view.opened,
                 onOpenedChanged: opened => { if (this.#bound === bound) bound.openChart(id, opened); changed(); },
                 // The points selected narrow the views the chart's links reach (ADR-0936); where none starts at it, selecting would do nothing, and is not offered.

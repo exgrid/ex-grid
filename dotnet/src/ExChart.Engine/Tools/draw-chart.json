@@ -32,6 +32,7 @@
       "yScale": { "enum": ["proportional", "logarithmic"], "description": "How the vertical axes place their values: logarithmic for prices or sizes that run over several times ten, read by their ratios. Its values are above zero; a panel of amounts or changes, which are drawn from zero, stays proportional, and so does an indicator's own. Proportional without it." },
       "panelScales": { "type": "object", "additionalProperties": { "enum": ["proportional", "logarithmic"] }, "description": "The scale of one panel's vertical axes, by its name, where it is not yScale's: {\"Spread\": \"proportional\"}. The panel of the series that name none is \"\"." },
       "panelHeights": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }, "description": "How high a panel stands against the others, by its name, 1 where it is not said: {\"Volume\": 0.4} beneath prices. The panel of the series that name none is \"\"." },
+      "sketches": { "type": "array", "items": { "$ref": "#/$defs/sketch" }, "description": "What is drawn on the plot, over the data: a trend line, a level the user named, a note at a point. Empty, the user may draw on it. A limit or a mean that belongs to the chart is a referenceLine." },
       "surface": { "$ref": "#/$defs/surface" },
       "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
     }

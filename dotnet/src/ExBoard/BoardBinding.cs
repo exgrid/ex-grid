@@ -1550,6 +1550,7 @@ public sealed class BoundChartView : BoundView
         Reading = reading;
         Whole = reading;
         _shows = view.Shows;
+        _writes = SketchesChange.Written(view.Spec)?.Count;
         Range = BoardChartChange.Shown(null, _shows);
     }
 
@@ -1617,7 +1618,27 @@ public sealed class BoundChartView : BoundView
     }
 
     /// <summary>What the user changed, or null where nothing is.</summary>
-    public BoardChartChange? Change => new BoardChartChange(HiddenSeries, BoardChartChange.Said(Range, _shows), Scale, Opened) is { IsNone: false } change ? change : null;
+    public BoardChartChange? Change => new BoardChartChange(HiddenSeries, BoardChartChange.Said(Range, _shows), Scale, Opened, _drawn.Sketches, _drawn.Removed) is { IsNone: false } change ? change : null;
+
+    // What the user drew, changed and took off (ADR-0966), and how many Sketches the Board writes; null where nobody draws on the chart.
+    private SketchesChange _drawn = SketchesChange.None;
+    private int? _writes;
+
+    /// <summary>
+    /// What is drawn on the chart (ADR-0966), as it takes it in its <c>Sketches</c>: those the Board writes that its data has a place for, as the user has them, then the user's
+    /// own. Null where the Board's spec says nothing of drawing and the user has drawn nothing: nobody draws on the chart then.
+    /// </summary>
+    public ChartSketches? Sketches => _writes is null && _drawn.Sketches.Count == 0 ? null : _drawn.Over(_writes ?? 0, Reading?.Sketches ?? ChartSketches.None);
+
+    /// <summary>Everything drawn on the chart, as it hands it over (ADR-0942): what the user drew, changed and took off is kept as their change.</summary>
+    /// <param name="sketches">The whole list.</param>
+    public void ChangeSketches(ChartSketches sketches)
+    {
+        ArgumentNullException.ThrowIfNull(sketches);
+        _drawn = _drawn.Raised(_writes ?? 0, Reading?.Sketches ?? ChartSketches.None, Sketches ?? ChartSketches.None, sketches);
+        // One they take off again leaves the chart to be drawn on.
+        _writes ??= 0;
+    }
 
     /// <summary>A series hidden or shown from the legend (ADR-0271).</summary>
     public void ChangeVisibility(SeriesVisibility change)
@@ -1669,6 +1690,7 @@ public sealed class BoundChartView : BoundView
         Range = BoardChartChange.Shown(change.Range, _shows);
         Scale = change.Scale;
         Opened = change.Opened;
+        _drawn = change.Drawn;
     }
 
     /// <summary>Why the chart is not drawn, naming the path, when its spec cannot draw the rows its links

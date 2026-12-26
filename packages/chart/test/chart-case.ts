@@ -2173,7 +2173,7 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
     const asked = entry['points'];
     return {
         title: reading.title, definition, surface: plain(reading.surface), remarks: plain(reading.remarks), answer: { accepted: told.accepted, text: told.text },
-        opened: plain(reading.opened), opensInto: plain(reading.opensInto), shows: plain(reading.shows),
+        opened: plain(reading.opened), opensInto: plain(reading.opensInto), shows: plain(reading.shows), sketches: reading.sketches === undefined ? null : JSON.stringify(reading.sketches),
         rows: asked === undefined ? null : list(asked, 'points').map(p => rowsAt(reading, p)),
     };
 }

@@ -562,7 +562,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteNull("selected");
         json.WriteNumber("selectionHeard", _selectionHeard);
         json.WritePropertyName("sketches");
-        SketchWire.Write(json, Sketches ?? ChartSketches.None);
+        json.WriteRawValue((Sketches ?? ChartSketches.None).ToJson());
         json.WriteNumber("sketchesHeard", _sketchesHeard);
         json.WriteStartArray("opened");
         foreach (var name in Opened ?? [])
@@ -733,7 +733,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             {
                 // Drawn in the data's terms, so one drawn on a definition the Consumer has since replaced means what it did: none is refused.
                 var raised = payload.GetProperty("raised").GetInt32();
-                var sketches = SketchWire.Read(payload.GetProperty("sketches"));
+                var sketches = ChartSketches.FromJson(payload.GetProperty("sketches").GetRawText());
                 return async () =>
                 {
                     try
