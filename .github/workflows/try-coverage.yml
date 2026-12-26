@@ -1,0 +1,147 @@
+name: Try the coverage steps
+on:
+  push:
+    branches: [claude/project-thread-p3iekl-3]
+permissions:
+  contents: read
+env:
+  COVERAGE: 'true'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+jobs:
+  tests:
+    name: Build, layers 1 and 2${{ matrix.half != 'all' && format(', the {0}', matrix.half) || '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [all]
+    # Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest
+    # (ADR-0370 section 9).
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v7
+
+      # SDK 11 builds both targets, and each test assembly executes on its own runtime: net11.0 on the SDK's, net10.0
+      # on the 10.0 the action installs beside it (ADR-0022's note of 2026-12-11, ADR-0560).
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+
+      - name: The projects of this half
+        run: node ../tools/scripts/solution-half.mjs ${{ matrix.half }}
+
+      # What merges the coverage reports, below.
+      - name: Restore tools
+        if: env.COVERAGE == 'true'
+        run: dotnet tool restore
+
+      # The Docs Site's build is told the version a tag publishes, and then holds the Release Notes to
+      # it (ADR-0190): that version's notes exist and are the newest, and no Change Note is left. On
+      # any other run there is no version to publish, and "dev" builds it as a local build.
+      - name: Build
+        env:
+          DOCS_VERSION: dev
+        run: dotnet build half.slnf -p:DocsVersion="$DOCS_VERSION"
+
+      - name: Layers 1 and 2
+        if: env.COVERAGE != 'true'
+        run: dotnet test --solution half.slnf --no-build
+
+      # Each assembly writes its report into a folder of its own: by default every one of them writes into the same
+      # folder, where a report replaces the last one of its name. `dotnet test` would then merge them, which is
+      # ReportGenerator's work, below.
+      - name: Layers 1 and 2, with coverage
+        if: env.COVERAGE == 'true'
+        run: >
+          dotnet test --solution half.slnf --no-build
+          --results-directory-layout per-module --no-artifact-post-processing
+          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          --coverage-settings ${{ github.workspace }}/dotnet/tests/coverage.settings.xml
+
+      # `dotnet test` ran each target on a runtime that exists, and this reads back which: the runner's first line
+      # names it, so a roll-forward left in the environment cannot make a net11.0 assembly pass on .NET 10 (ADR-0560).
+      - name: Each target ran on its own runtime
+        run: |
+          set -euo pipefail
+          ran=0
+          for project in $(jq -r '.solution.projects[]' half.slnf); do
+            grep -q '<PackageReference Include="xunit.v3"' "$project" || continue
+            name=$(sed -n 's:.*<AssemblyName>\(.*\)</AssemblyName>.*:\1:p' "$project")
+            name=${name:-$(basename "$project" .csproj)}
+            for tfm in net10.0 net11.0; do
+              assembly="$(dirname "$project")/bin/Debug/$tfm/$name.dll"
+              [[ -f "$assembly" ]] || { echo "::error::$project built no $assembly"; exit 1; }
+              # Read whole, never piped to head: the runner exits 2 on --help, and under pipefail so would the pipe.
+              output=$(dotnet "$assembly" --help 2>&1 || true)
+              first=${output%%$'\n'*}
+              grep -Eq "\(64-bit \.NET ${tfm#net}\." <<<"$first" || { echo "::error::$name's $tfm ran as: $first"; exit 1; }
+              ran=$((ran + 1))
+            done
+          done
+          echo "$ran test assemblies, each on its own runtime"
+          echo "ASSEMBLIES=$ran" >> "$GITHUB_ENV"
+
+      # Held to the number of assemblies that ran: a figure read from fewer reports looks like any other.
+      - name: Merge coverage
+        if: env.COVERAGE == 'true'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          reports=(TestResults/*/*/coverage.cobertura.xml)
+          [[ "${#reports[@]}" -eq "$ASSEMBLIES" ]] || { echo "::error::$ASSEMBLIES test assemblies ran, and ${#reports[@]} coverage reports are here."; exit 1; }
+          dotnet reportgenerator \
+            -reports:"TestResults/*/*/coverage.cobertura.xml" \
+            -targetdir:coverage \
+            -reporttypes:"MarkdownSummaryGithub;Badges;TextSummary"
+
+      # The same reports, once per product: its packages by their exact names, so ExGrid's
+      # figure never takes in ExGrid.Data's. The total above is all ten.
+      - name: Coverage per product
+        if: env.COVERAGE == 'true'
+        run: |
+          set -euo pipefail
+          product() {
+            dotnet reportgenerator \
+              -reports:"TestResults/*/*/coverage.cobertura.xml" \
+              -targetdir:"coverage/products/$1" \
+              -assemblyfilters:"$2" \
+              -reporttypes:"TextSummary"
+          }
+          product ExGrid  "+ExGrid;+ExGrid.MudBlazor"
+          product ExSheet "+ExSheet;+ExSheet.Engine;+ExSheet.MudBlazor;+ExSheet.Xlsx"
+          product ExPivot "+ExPivot;+ExPivot.Engine;+ExPivot.MudBlazor;+ExPivot.Xlsx;+ExPivot.Chart"
+          product ExChart "+ExChart;+ExChart.Engine;+ExChart.MudBlazor"
+          product ExBoard "+ExBoard"
+          product Data    "+ExGrid.Data;+ExGrid.Data.Arrow;+ExGrid.Data.Xlsx"
+          {
+            echo '## .NET coverage per product'
+            echo
+            echo '| Product | Line | Branch |'
+            echo '|---|---|---|'
+            for name in ExGrid ExSheet ExPivot ExChart ExBoard Data; do
+              summary="coverage/products/$name/Summary.txt"
+              echo "| $name | $(grep -oP 'Line coverage: \K[0-9.]+' "$summary")% | $(grep -oP 'Branch coverage: \K[0-9.]+' "$summary")% |"
+            done
+            echo
+          } > coverage/products/Summary.md
+
+      - name: Coverage into the run's summary
+        if: env.COVERAGE == 'true'
+        run: cat coverage/products/Summary.md coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: env.COVERAGE == 'true'
+        with:
+          name: coverage
+          path: dotnet/coverage/
+          retention-days: 30
+
+      - name: What the figures say
+        run: |
+          cat coverage/products/Summary.md
+          head -20 coverage/Summary.txt
+
