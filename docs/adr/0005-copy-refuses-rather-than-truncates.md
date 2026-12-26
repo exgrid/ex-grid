@@ -379,6 +379,9 @@ one mechanism, with one order, carries every product's.
 - **A separate export feature is required** — a path that generates a file server-side. That is a
   Consumer feature rather than a grid feature, but the grid must be able to hand over the current
   Query (range, Filter, Sort, column order).
+  *(2026-12-26: still the Consumer's to offer, and now one call to write, on a server or in the page: `exportCsv` and
+  `exportXlsx` over the source's whole result,
+  [ADR-1004](./1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md).)*
 - **The browser's default copy behaviour has to be suppressed.** Cells are `div`s, so left alone
   the browser's own text selection is what gets copied, which will not match the rectangular
   selection. The grid is made focusable and intercepts the keys

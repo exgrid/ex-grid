@@ -715,6 +715,12 @@ defines whether `contains` is case-sensitive and whether nulls sort first or las
 server-side implementations match it.
 _Avoid_: data provider, repository, feed, data source (which suggests the grid pulls)
 
+**Export Table**:
+What a file is written from: columns, each with a header and a value, and every row of a result in its order. It is plain
+data that knows neither the grid it was made from nor the format it leaves in: a CSV and an `.xlsx` are written from one
+([ADR-1004](./docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md)).
+_Avoid_: table (alone, where a Linked Table or an Excel Table could be meant), report (ExPivot's), dump, print view
+
 **Snapshot**:
 An immutable copy of the Consumer's tabular data at one version, which the Ex family's bundled
 sources read. A change to the data is a new Snapshot, never a rewrite of this one. ExPivot's bundled

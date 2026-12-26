@@ -6,7 +6,7 @@ namespace ExGrid.Docs.Examples.Grid;
 /// <summary>A trade with the note its trader typed against it.</summary>
 public sealed record NotedTrade(Trade Trade, string Note);
 
-/// <summary>The trades the export Example shows, and what its page knows about their columns that a file needs.</summary>
+/// <summary>The trades the export Example shows, and the number format each column takes in a workbook.</summary>
 public static class ExportedTrades
 {
     // What people typed. Nothing says a note is not a formula: the first is the attack, the next three are honest
@@ -38,10 +38,8 @@ public static class ExportedTrades
 
     private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
 
-    /// <summary>The columns whose text people typed, which only the page knows.</summary>
-    public static readonly IReadOnlySet<string> TypedByPeople = new HashSet<string> { "Note" };
-
-    /// <summary>Excel's Number Format for each column that shows its digits a set way in the grid.</summary>
+    /// <summary>Excel's format code for each column that shows its digits a set way in the grid. The grid's own
+    /// <c>format</c> is a function, which no spreadsheet can run.</summary>
     public static readonly IReadOnlyDictionary<string, string> NumberFormats = new Dictionary<string, string>
     {
         ["Notional"] = "#,##0",

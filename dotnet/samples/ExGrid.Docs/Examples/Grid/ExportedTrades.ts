@@ -35,10 +35,8 @@ export const columns: readonly GridColumn<NotedTrade>[] = [
     { name: 'Note', type: 'text', value: t => t.note, width: 250 },
 ];
 
-/** The columns whose text people typed, which only the page knows. */
-export const typedByPeople: ReadonlySet<string> = new Set(['Note']);
-
-/** Excel's Number Format for each column that shows its digits a set way in the grid. */
+/** Excel's format code for each column that shows its digits a set way in the grid. The grid's own `format` is a function,
+ * which no spreadsheet can run. */
 export const numberFormats: ReadonlyMap<string, string> = new Map([
     ['Notional', '#,##0'],
     ['Price', '0.000'],

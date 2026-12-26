@@ -87,6 +87,7 @@ ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.set -> void
 ExGrid.FetchingGridSource<TRow>.ReadAgainAsync(System.Collections.Generic.IEnumerable<object!>? writtenKeys = null) -> System.Threading.Tasks.Task!
 ExGrid.GridColumn<TRow>.IsGroupable.get -> bool
 ExGrid.GridColumn<TRow>.IsGroupable.init -> void
+ExGrid.GridTable
 ExGrid.InMemoryGridSource<TRow>.Tree.get -> ExGrid.Rows.RowTree<TRow>?
 ExGrid.Rows.GridRowTree<TRow>
 ExGrid.Rows.GridRowTree<TRow>.FilterKeeps.get -> ExGrid.Rows.GridTreeFilter
@@ -965,6 +966,8 @@ static ExGrid.Columns.GridColumnWrap.operator !=(ExGrid.Columns.GridColumnWrap? 
 static ExGrid.Columns.GridColumnWrap.operator ==(ExGrid.Columns.GridColumnWrap? left, ExGrid.Columns.GridColumnWrap? right) -> bool
 static ExGrid.GridRowFitColumn.operator !=(ExGrid.GridRowFitColumn left, ExGrid.GridRowFitColumn right) -> bool
 static ExGrid.GridRowFitColumn.operator ==(ExGrid.GridRowFitColumn left, ExGrid.GridRowFitColumn right) -> bool
+static ExGrid.GridTable.Of<TRow>(System.Collections.Generic.IReadOnlyList<TRow>! rows, System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.Columns.HeaderGroup!>? headerGroups = null, System.Func<TRow, ExGrid.Rows.RowKind>? rowKind = null) -> ExGrid.Data.ExportTable<TRow>!
+static ExGrid.GridTable.ReadAsync<TRow>(ExGrid.IGridSource<TRow>! source, System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.Columns.HeaderGroup!>? headerGroups = null, System.Func<TRow, ExGrid.Rows.RowKind>? rowKind = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.ExportTable<TRow>!>
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

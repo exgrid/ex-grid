@@ -8,6 +8,12 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
+  <!-- What the family's files are written from (ADR-1004): compiled into each package that writes one. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Exports\TextWidth.cs" LinkBase="Exports" />
+    <Using Include="ExGrid.Exports" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- The one direction there is (ADR-0640 §2): ExPivot.Xlsx writes a report source's report through the
          file layer. It references no component, and neither package it references knows it exists. -->

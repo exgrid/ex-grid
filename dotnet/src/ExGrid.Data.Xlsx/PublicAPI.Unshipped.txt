@@ -1,5 +1,16 @@
 #nullable enable
 abstract ExGrid.Data.Xlsx.XlsxFilterColumn.<Clone>$() -> ExGrid.Data.Xlsx.XlsxFilterColumn!
+ExGrid.Data.Xlsx.ExportXlsx
+ExGrid.Data.Xlsx.ExportXlsxOptions
+ExGrid.Data.Xlsx.ExportXlsxOptions.ExportXlsxOptions() -> void
+ExGrid.Data.Xlsx.ExportXlsxOptions.NumberFormats.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+ExGrid.Data.Xlsx.ExportXlsxOptions.NumberFormats.init -> void
+ExGrid.Data.Xlsx.ExportXlsxOptions.Progress.get -> System.IProgress<ExGrid.Data.ExportProgress>?
+ExGrid.Data.Xlsx.ExportXlsxOptions.Progress.init -> void
+ExGrid.Data.Xlsx.ExportXlsxOptions.SheetName.get -> string!
+ExGrid.Data.Xlsx.ExportXlsxOptions.SheetName.init -> void
+ExGrid.Data.Xlsx.ExportXlsxOptions.TableName.get -> string?
+ExGrid.Data.Xlsx.ExportXlsxOptions.TableName.init -> void
 ExGrid.Data.Xlsx.XlsxAutoFilter
 ExGrid.Data.Xlsx.XlsxAutoFilter.<Clone>$() -> ExGrid.Data.Xlsx.XlsxAutoFilter!
 ExGrid.Data.Xlsx.XlsxAutoFilter.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxFilterColumn!>!
@@ -589,6 +600,7 @@ override ExGrid.Data.Xlsx.XlsxValueFilter.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxValueFilter.ToString() -> string!
 override sealed ExGrid.Data.Xlsx.XlsxCustomFilters.Equals(ExGrid.Data.Xlsx.XlsxFilterColumn? other) -> bool
 override sealed ExGrid.Data.Xlsx.XlsxValueFilter.Equals(ExGrid.Data.Xlsx.XlsxFilterColumn? other) -> bool
+static ExGrid.Data.Xlsx.ExportXlsx.WriteAsync<TRow>(ExGrid.Data.ExportTable<TRow>! table, System.IO.Stream! stream, ExGrid.Data.Xlsx.ExportXlsxOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 static ExGrid.Data.Xlsx.XlsxAutoFilter.operator !=(ExGrid.Data.Xlsx.XlsxAutoFilter? left, ExGrid.Data.Xlsx.XlsxAutoFilter? right) -> bool
 static ExGrid.Data.Xlsx.XlsxAutoFilter.operator ==(ExGrid.Data.Xlsx.XlsxAutoFilter? left, ExGrid.Data.Xlsx.XlsxAutoFilter? right) -> bool
 static ExGrid.Data.Xlsx.XlsxAutoFilterRead.operator !=(ExGrid.Data.Xlsx.XlsxAutoFilterRead? left, ExGrid.Data.Xlsx.XlsxAutoFilterRead? right) -> bool

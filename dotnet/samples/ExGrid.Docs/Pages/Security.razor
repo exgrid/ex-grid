@@ -104,8 +104,8 @@
             formula to Excel. If your users copy or export data that people you do not trust have written, and open
             it in a spreadsheet, such a cell could run there. Unless you ask, no package rewrites it: the grid copies and the chart
             exports your data as it is, because a value changed on its way out, a negative number given a
-            quote in front, is a figure no longer the one shown. An <code>.xlsx</code> file ExSheet saves writes text as text,
-            which Excel does not evaluate.
+            quote in front, is a figure no longer the one shown. An <code>.xlsx</code> file the family writes holds text as
+            text, which Excel does not evaluate.
         </p>
         <p>
             Where your data can carry such text, neutralise it where you know which values to trust:
@@ -119,17 +119,16 @@
                 answer returns.
             </li>
             <li>
-                <strong>In your own export</strong>, when your application writes the file.
-                <MudLink Href="exgrid/export#formulas-in-text-people-typed">Export to CSV and Excel</MudLink> shows a
-                grid's rows written both ways: a CSV with the columns people type into neutralised, and an
-                <code>.xlsx</code>, where text is text and needs nothing.
+                <strong>In your own file</strong>, when your application writes one itself.
             </li>
         </ul>
         <p>
-            The two files the packages write as CSV, a chart's and a pivot report's, can do it for you, as AG Grid's CSV
-            export can: set <code>SanitizeFormulas</code> (<code>sanitizeFormulas</code> in React, and on <code>ExBoard</code>),
+            The files the packages write as CSV, a grid's rows, a chart's data and a pivot report, can do it for you, as AG
+            Grid's CSV export can: set <code>SanitizeFormulas</code> (<code>sanitizeFormulas</code> in React, and on <code>ExBoard</code>),
             and a field a spreadsheet would read as a formula is written after a single quote. It is off unless set, for the
-            reason above. <MudLink Href="exchart/export">Reading and export</MudLink> and
+            reason above. In an <code>.xlsx</code> text is text and needs nothing.
+            <MudLink Href="exgrid/export#formulas-in-text-people-typed">Export to CSV and Excel</MudLink>,
+            <MudLink Href="exchart/export">Reading and export</MudLink> and
             <MudLink Href="expivot/export">Print, PDF, CSV and pictures</MudLink> show it. The copy has no such
             option, as AG Grid's has none: answer the copy yourself.
         </p>

@@ -1,12 +1,13 @@
-@using System.Text
+@using ExGrid.Data
+@using ExGrid.Data.Xlsx
 @implements IDisposable
 
 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px">
-    <button type="button" @onclick="WriteCsv">Export .csv</button>
+    <button type="button" @onclick="WriteCsvAsync">Export .csv</button>
     <button type="button" @onclick="WriteXlsxAsync">Export .xlsx</button>
     <label style="display: inline-flex; gap: 6px; align-items: center; font-size: 14px">
-        <input type="checkbox" @bind="_notesAsText" />
-        In the .csv, write Note for a spreadsheet to read as text
+        <input type="checkbox" @bind="_sanitizeFormulas" />
+        In the .csv, keep a spreadsheet from reading text as a formula
     </label>
 </div>
 
@@ -31,7 +32,7 @@ else
     private const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly InMemoryGridSource<NotedTrade> _source = GridSource.From(ExportedTrades.Rows());
-    private bool _notesAsText = true;
+    private bool _sanitizeFormulas = true;
     private Written? _file;
     private int _result;
 
@@ -47,30 +48,41 @@ else
         StateHasChanged();
     }
 
-    // The source holds the whole result, under the Filter and Sorts in force. The grid holds only the rows it paints.
-    private void WriteCsv()
+    // Every row of the result under the Filter and the Sorts in force, not the ones the grid has painted.
+    private ValueTask<ExportTable<NotedTrade>> TableAsync() => GridTable.ReadAsync(_source, ExportedTrades.Columns);
+
+    private async Task WriteCsvAsync()
     {
-        var rows = _source.Window;
-        var csv = ExportFiles.Csv(rows, ExportedTrades.Columns, _notesAsText ? ExportedTrades.TypedByPeople : new HashSet<string>());
-        // A byte order mark first, or Excel reads a UTF-8 file in the machine's own code page.
-        byte[] bytes = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)];
-        _file = new("trades.csv", Link("text/csv;charset=utf-8", bytes),
-            $"{rows.Count:N0} trades, {bytes.Length:N0} bytes. It begins:", string.Join('\n', csv.Split("\r\n").Take(4)));
+        var result = _result;
+        var table = await TableAsync();
+        using var file = new MemoryStream();
+        await ExportCsv.WriteAsync(table, file, new() { SanitizeFormulas = _sanitizeFormulas });
+        Offer(result, new("trades.csv", Link("text/csv;charset=utf-8", file),
+            $"{table.Rows.Count:N0} trades, {file.Length:N0} bytes. It begins:", FirstLines(file)));
     }
 
     private async Task WriteXlsxAsync()
     {
-        var (rows, result) = (_source.Window, _result);
-        var bytes = await ExportFiles.XlsxAsync("Trades", rows, ExportedTrades.Columns, ExportedTrades.NumberFormats);
-        // The result changed while the file was written: the file is of rows the grid no longer shows.
-        if (result != _result) return;
-        _file = new("trades.xlsx", Link(XlsxType, bytes),
-            $"{rows.Count:N0} trades, {bytes.Length:N0} bytes. Note is written as text, which a spreadsheet does not evaluate.");
+        var result = _result;
+        var table = await TableAsync();
+        using var file = new MemoryStream();
+        await ExportXlsx.WriteAsync(table, file, new() { SheetName = "Trades", TableName = "Trades", NumberFormats = ExportedTrades.NumberFormats });
+        Offer(result, new("trades.xlsx", Link(XlsxType, file),
+            $"{table.Rows.Count:N0} trades, {file.Length:N0} bytes. Text is written as text, which a spreadsheet does not evaluate."));
+    }
+
+    // Where the result changed while the file was written, the file is of rows the grid no longer shows.
+    private void Offer(int result, Written file) => _file = result == _result ? file : _file;
+
+    private static string FirstLines(MemoryStream file)
+    {
+        using var lines = new StreamReader(new MemoryStream(file.ToArray()));
+        return string.Join('\n', Enumerable.Range(0, 4).Select(_ => lines.ReadLine()));
     }
 
     // A browser application hands the bytes to a link, which carries them in its address: enough for this page's
     // 2,000 rows (Chromium takes 2 MB there). A larger file is streamed to the browser or written by a server.
-    private static string Link(string type, byte[] bytes) => $"data:{type};base64,{Convert.ToBase64String(bytes)}";
+    private static string Link(string type, MemoryStream file) => $"data:{type};base64,{Convert.ToBase64String(file.ToArray())}";
 
     public void Dispose() => _source.StateChanged -= ResultChanged;
 }
