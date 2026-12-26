@@ -81,8 +81,8 @@
             the report from them (ADR-0370 section 3). ExPivot ships no HTTP client or endpoint. <code>PivotJson</code>
             writes the questions and answers as versioned JSON, preserving decimal and double values, the same document
             to the byte as <code>@@ex-grid/pivot-engine</code>'s. On the server, a <code>PivotSource.From(data)</code>
-            answers them over a Snapshot or your records, or write the answer yourself over SQL, one <code>GROUP BY</code>
-            at the leaves (below).
+            answers them over a Snapshot or your records, or have <a href="expivot/sources#aggregate-in-the-database">the database aggregate</a>,
+            one <code>GROUP BY</code> at the leaves.
         </p>
         <p>
             Code of your own that needs one figure out of an answer, a quarter out of days, asks the source by the day and
@@ -117,6 +117,82 @@
             <code>new PivotSourceFeatures(aggregations) { GroupsFields = true }</code>; a source that does not is never asked, and the menu's <em>Group…</em> is
             disabled over it. In <code>@@ex-grid/pivot-engine</code> it is <code>PivotSourceFeatures</code>' last argument
             and a question's <code>groups</code> (ADR-0783).
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Aggregate in the database">
+        <p>
+            Records that already live in a database need not leave it. A Pivot Source of your own turns each of ExPivot's
+            questions into SQL, the database aggregates, and only the groups travel: a report of a few hundred cells over
+            a table of any size. ExPivot ships no database package, because the SQL is short and is yours to shape:
+            <code>SqlPivotSource</code> below is all of it, in C# over any ADO.NET connection and in TypeScript over a
+            function that runs a statement. Copy it, name your table and your fields' columns, and change what your
+            database wants changed.
+        </p>
+        <ul>
+            <li><strong>Rows and Columns</strong> become the <code>GROUP BY</code>, one query whatever the subtotals and totals: ExPivot makes those, Show Values As and the order from the groups, with no further query.</li>
+            <li><strong>Filters</strong> become the <code>WHERE</code>. A Blank that is not hidden is kept by name, because SQL's <code>NOT IN</code> drops a <code>NULL</code> without a word and every total would be short by its records.</li>
+            <li><strong>Values</strong> become <code>sum</code>, <code>count</code>, <code>min</code> and <code>max</code>. An average is made from a sum and a count, so a total's is right and not an average of averages. The other Aggregations, and <em>Group…</em>, are not declared, so the pivot does not offer them; declare and answer the ones you need.</li>
+            <li><strong>Filter…</strong> reads a field's distinct values, and <strong>Show Details</strong> a page of the records behind a cell.</li>
+            <li><strong>Nothing a browser sends becomes SQL.</strong> A field's name is looked up among the ones you declare, and an Item travels as a parameter. Put who may see which rows in the source's table: <code>(SELECT * FROM sales WHERE tenant = …) AS s</code>.</li>
+        </ul>
+        <DocsExample Builtin="typeof(SqlSource)" Mud="typeof(SqlSourceMud)" Files="@(["Examples/Pivot/SqlPivotSource.cs", "Examples/Pivot/SqlSales.cs", "Examples/Pivot/SqlSalesInPage.cs"])">
+            Change the layout, filter a field or double-click a figure, and read the statement it becomes below the pivot.
+            This page has no database, so the figures come from the sample's sales in the browser; the statement is the
+            one <code>SqlPivotSource</code> sends to PostgreSQL.
+        </DocsExample>
+        <p>
+            On a server, one source answers the pivot's three questions, opening a connection for each. The browser asks them
+            as in <a href="expivot/sources#a-server-s-source">A server's source</a>, with <code>SqlSales.Sql</code>'s fields
+            and <code>SqlPivotSource.Offered</code>. A Blazor Server page hands the source to <code>ExPivot</code> itself.
+        </p>
+        <pre class="docs-code"><code>// ASP.NET Core, with Npgsql. sales_version holds one number, raised by whatever writes the sales.
+var source = new SqlPivotSource(() => new NpgsqlConnection(connectionString), SqlSales.Sql, "SELECT version FROM sales_version");
+app.MapPost("/api/pivot/aggregate", async (HttpRequest request, CancellationToken token) =>
+{
+    var question = PivotJson.ReadQuery(await new StreamReader(request.Body).ReadToEndAsync(token));
+    return Results.Content(PivotJson.Write(await source.AggregateAsync(question, token)), "application/json");
+});   // and the same for ItemsAsync and DetailsAsync</code></pre>
+        <pre class="docs-code"><code>// Node, with pg: every value as PostgreSQL's own text, so no figure passes through a JavaScript number.
+async function transaction&lt;T&gt;(work: (read: SqlRead) => Promise&lt;T&gt;): Promise&lt;T&gt; {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        const answer = await work(async ({ text, parameters }) => (await client.query({
+            text, values: [...parameters], rowMode: 'array', types: { getTypeParser: () => (value: string) => value },
+        })).rows);
+        await client.query('COMMIT');
+        return answer;
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+const source = new SqlPivotSource(transaction, salesSql, 'SELECT version FROM sales_version');
+// POST /api/pivot/aggregate
+response.end(PivotJson.writeAnswer(await source.aggregate(PivotJson.readQuery(body))));</code></pre>
+        <p>
+            The version is what keeps the figures and the records behind them together. It is read in the same transaction as
+            the figures, and once it has moved on, Filter… and Show Details are refused until the report is asked again,
+            rather than showing records that no longer add up to the cell.
+        </p>
+        <p>
+            Both files were run on PostgreSQL 16 and answered seeded questions as <code>PivotSource.From</code> does over the
+            same records. On <strong>SQL Server</strong>, which they were not run on, change these:
+        </p>
+        <ul>
+            <li>Limit with <code>SELECT TOP (n)</code> for the leaves, and page the records with <code>OFFSET … ROWS FETCH NEXT … ROWS ONLY</code>.</li>
+            <li>Read a date's parts with <code>DATEPART(year, sold_on)</code>.</li>
+            <li>Sum an <code>int</code> column as <code>CAST(units AS bigint)</code>, whose sum would overflow otherwise, and count with <code>COUNT_BIG</code> past two billion.</li>
+            <li>Read under <code>IsolationLevel.Snapshot</code>, which the database must allow, so that a report and its writers do not block each other.</li>
+            <li>Its usual collations ignore case already, so <code>upper</code> can go. Its comparisons also ignore trailing spaces, so two texts that differ only there are one Item.</li>
+        </ul>
+        <p>
+            Past the cap of 200,000 leaves this source refuses the layout by name. A source over a table that needs more
+            answers Level Aggregates (<a href="expivot/sources#caps">Caps</a>), and the repository's demo server,
+            <code>dotnet/samples/ExGrid.DemoApi</code>, is one, over SQLite.
         </p>
     </DocsSection>
 
