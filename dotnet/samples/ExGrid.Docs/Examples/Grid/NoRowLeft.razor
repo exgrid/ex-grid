@@ -1,0 +1,21 @@
+@using ExGrid.Chrome
+@using ExGrid.Docs.Examples.Data
+
+@* ShowEmptyMessage: a search that leaves no row is said, with a button that clears it. *@
+<ExGrid TRow="Trade" Source="_source" Columns="_columns" ShowSearchBox="true" ShowEmptyMessage="true"
+        ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(2_000));
+
+    private readonly GridColumn<Trade>[] _columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id),
+        new("Book", ColumnType.Text, t => t.Book, filterUi: FilterUiMode.ValueList),
+        new("Trader", ColumnType.Text, t => t.Trader, filterUi: FilterUiMode.ValueList),
+        new("Instrument", ColumnType.Text, t => t.Instrument, filterUi: FilterUiMode.Both),
+        new("Currency", ColumnType.Text, t => t.Currency, filterUi: FilterUiMode.ValueList),
+        new("Notional", ColumnType.Number, t => t.Notional, format: v => ((decimal)v).ToString("N0")),
+        new("TradeDate", ColumnType.Date, t => t.TradeDate, header: "Trade date", dateType: DateType.DateOnly),
+    ];
+}

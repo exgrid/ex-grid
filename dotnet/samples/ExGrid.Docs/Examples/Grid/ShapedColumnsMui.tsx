@@ -21,7 +21,7 @@ export default function ShapedColumnsMui(): ReactElement {
             </Stack>
             {'grid' in result && (
                 <MuiExGrid key={drawn} source={result.grid.source} columns={result.grid.columns}
-                    pinnedColumnCount={result.grid.pinnedColumnCount} temporal={Temporal} viewportHeight={180} viewportWidth="stretch" />
+                    pinnedColumnCount={result.grid.pinnedColumnCount} {...result.rows} temporal={Temporal} viewportHeight={180} viewportWidth="stretch" />
             )}
         </>
     );

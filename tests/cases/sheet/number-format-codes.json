@@ -1,0 +1,314 @@
+{
+  "about": "The Number Format codes ADR-0830 admits: fractions, * fill, conditions, currencies and locales in brackets, the Japanese eras, elapsed time, fractions of a second, General among text. The fractions, the phone numbers, the powers of a thousand and the elapsed times are Excel's own answers, taken from SheetJS's public test data (github.com/SheetJS/ssf, test/, Apache-2.0).",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ?/?",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}, "A11": {"constant": 0.3}, "A12": {"constant": 1.3}, "A13": {"constant": 2.3}}}},
+        {"setNumberFormat": {"A1": "# ?/?", "A2": "# ?/?", "A3": "# ?/?", "A4": "# ?/?", "A5": "# ?/?", "A6": "# ?/?", "A7": "# ?/?", "A8": "# ?/?", "A9": "# ?/?", "A10": "# ?/?", "A11": "# ?/?", "A12": "# ?/?", "A13": "# ?/?"}, "expect": {"displays": {"A1": {"text": "1    "}, "A2": {"text": "-1 1/5"}, "A3": {"text": "12 1/3"}, "A4": {"text": "-12 1/3"}, "A5": {"text": "123 4/9"}, "A6": {"text": "-123 1/2"}, "A7": {"text": "1234 4/7"}, "A8": {"text": "-1234 4/7"}, "A9": {"text": "12345 2/3"}, "A10": {"text": "-12345 2/3"}, "A11": {"text": " 2/7"}, "A12": {"text": "1 1/3"}, "A13": {"text": "2 2/7"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ??/??",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ??/??", "A2": "# ??/??", "A3": "# ??/??", "A4": "# ??/??", "A5": "# ??/??", "A6": "# ??/??", "A7": "# ??/??", "A8": "# ??/??", "A9": "# ??/??", "A10": "# ??/??"}, "expect": {"displays": {"A1": {"text": "1      "}, "A2": {"text": "-1  1/5 "}, "A3": {"text": "12  3/10"}, "A4": {"text": "-12 17/50"}, "A5": {"text": "123  9/20"}, "A6": {"text": "-123 26/57"}, "A7": {"text": "1234 55/97"}, "A8": {"text": "-1234 46/81"}, "A9": {"text": "12345 55/81"}, "A10": {"text": "-12345 55/81"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ???/???",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ???/???", "A2": "# ???/???", "A3": "# ???/???", "A4": "# ???/???", "A5": "# ???/???", "A6": "# ???/???", "A7": "# ???/???", "A8": "# ???/???", "A9": "# ???/???", "A10": "# ???/???"}, "expect": {"displays": {"A1": {"text": "1        "}, "A2": {"text": "-1   1/5  "}, "A3": {"text": "12   3/10 "}, "A4": {"text": "-12  17/50 "}, "A5": {"text": "123   9/20 "}, "A6": {"text": "-123  57/125"}, "A7": {"text": "1234  55/97 "}, "A8": {"text": "-1234  67/118"}, "A9": {"text": "12345  74/109"}, "A10": {"text": "-12345 573/844"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ?/2",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ?/2", "A2": "# ?/2", "A3": "# ?/2", "A4": "# ?/2", "A5": "# ?/2", "A6": "# ?/2", "A7": "# ?/2", "A8": "# ?/2", "A9": "# ?/2", "A10": "# ?/2"}, "expect": {"displays": {"A1": {"text": "1    "}, "A2": {"text": "-1    "}, "A3": {"text": "12 1/2"}, "A4": {"text": "-12 1/2"}, "A5": {"text": "123 1/2"}, "A6": {"text": "-123 1/2"}, "A7": {"text": "1234 1/2"}, "A8": {"text": "-1234 1/2"}, "A9": {"text": "12345 1/2"}, "A10": {"text": "-12345 1/2"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ?/4",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ?/4", "A2": "# ?/4", "A3": "# ?/4", "A4": "# ?/4", "A5": "# ?/4", "A6": "# ?/4", "A7": "# ?/4", "A8": "# ?/4", "A9": "# ?/4", "A10": "# ?/4"}, "expect": {"displays": {"A1": {"text": "1    "}, "A2": {"text": "-1 1/4"}, "A3": {"text": "12 1/4"}, "A4": {"text": "-12 1/4"}, "A5": {"text": "123 2/4"}, "A6": {"text": "-123 2/4"}, "A7": {"text": "1234 2/4"}, "A8": {"text": "-1234 2/4"}, "A9": {"text": "12345 3/4"}, "A10": {"text": "-12345 3/4"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ?/8",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ?/8", "A2": "# ?/8", "A3": "# ?/8", "A4": "# ?/8", "A5": "# ?/8", "A6": "# ?/8", "A7": "# ?/8", "A8": "# ?/8", "A9": "# ?/8", "A10": "# ?/8"}, "expect": {"displays": {"A1": {"text": "1    "}, "A2": {"text": "-1 2/8"}, "A3": {"text": "12 2/8"}, "A4": {"text": "-12 3/8"}, "A5": {"text": "123 4/8"}, "A6": {"text": "-123 4/8"}, "A7": {"text": "1234 5/8"}, "A8": {"text": "-1234 5/8"}, "A9": {"text": "12345 5/8"}, "A10": {"text": "-12345 5/8"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ??/16",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ??/16", "A2": "# ??/16", "A3": "# ??/16", "A4": "# ??/16", "A5": "# ??/16", "A6": "# ??/16", "A7": "# ??/16", "A8": "# ??/16", "A9": "# ??/16", "A10": "# ??/16"}, "expect": {"displays": {"A1": {"text": "1      "}, "A2": {"text": "-1  3/16"}, "A3": {"text": "12  5/16"}, "A4": {"text": "-12  5/16"}, "A5": {"text": "123  7/16"}, "A6": {"text": "-123  7/16"}, "A7": {"text": "1234  9/16"}, "A8": {"text": "-1234  9/16"}, "A9": {"text": "12345 11/16"}, "A10": {"text": "-12345 11/16"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ?/10",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ?/10", "A2": "# ?/10", "A3": "# ?/10", "A4": "# ?/10", "A5": "# ?/10", "A6": "# ?/10", "A7": "# ?/10", "A8": "# ?/10", "A9": "# ?/10", "A10": "# ?/10"}, "expect": {"displays": {"A1": {"text": "1     "}, "A2": {"text": "-1 2/10"}, "A3": {"text": "12 3/10"}, "A4": {"text": "-12 3/10"}, "A5": {"text": "123 5/10"}, "A6": {"text": "-123 5/10"}, "A7": {"text": "1234 6/10"}, "A8": {"text": "-1234 6/10"}, "A9": {"text": "12345 7/10"}, "A10": {"text": "-12345 7/10"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: # ??/100",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "# ??/100", "A2": "# ??/100", "A3": "# ??/100", "A4": "# ??/100", "A5": "# ??/100", "A6": "# ??/100", "A7": "# ??/100", "A8": "# ??/100", "A9": "# ??/100", "A10": "# ??/100"}, "expect": {"displays": {"A1": {"text": "1       "}, "A2": {"text": "-1 20/100"}, "A3": {"text": "12 30/100"}, "A4": {"text": "-12 34/100"}, "A5": {"text": "123 45/100"}, "A6": {"text": "-123 46/100"}, "A7": {"text": "1234 57/100"}, "A8": {"text": "-1234 57/100"}, "A9": {"text": "12345 68/100"}, "A10": {"text": "-12345 68/100"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction is the last convergent of the continued fraction that fits, as Excel shows it: ??/??",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": -1.2}, "A3": {"constant": 12.3}, "A4": {"constant": -12.34}, "A5": {"constant": 123.45}, "A6": {"constant": -123.456}, "A7": {"constant": 1234.567}, "A8": {"constant": -1234.5678}, "A9": {"constant": 12345.6789}, "A10": {"constant": -12345.67891}}}},
+        {"setNumberFormat": {"A1": "??/??", "A2": "??/??", "A3": "??/??", "A4": "??/??", "A5": "??/??", "A6": "??/??", "A7": "??/??", "A8": "??/??", "A9": "??/??", "A10": "??/??"}, "expect": {"displays": {"A1": {"text": " 1/1 "}, "A2": {"text": "- 6/5 "}, "A3": {"text": "123/10"}, "A4": {"text": "-617/50"}, "A5": {"text": "2469/20"}, "A6": {"text": "-7037/57"}, "A7": {"text": "119753/97"}, "A8": {"text": "-100000/81"}, "A9": {"text": "1000000/81"}, "A10": {"text": "-1000000/81"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: zero and a fraction that rounds to it, with no minus sign",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 0}, "A2": {"constant": -0.01}, "A3": {"constant": 0.25}, "A4": {"constant": 0.25}, "A5": {"constant": 0}, "A6": {"constant": 1.5}, "A7": {"constant": 0.99}, "A8": {"constant": 1e+300}}}},
+        {"setNumberFormat": {"A1": "# ?/?", "A2": "# ?/?", "A3": "# ?/?", "A4": "0 ?/?", "A5": "?/?", "A6": "# #/#", "A7": "# ?/4", "A8": "# ?/?"}, "expect": {"displays": {"A1": {"text": "0    "}, "A2": {"text": "0    "}, "A3": {"text": " 1/4"}, "A4": {"text": "0 1/4"}, "A5": {"text": "0/1"}, "A6": {"text": "1 1/2"}, "A7": {"text": "1    "}, "A8": {"text": "", "cannotShow": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: * fills the column where it stands, and the text holds none of it",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1234.5}, "A2": {"constant": -1234.5}, "A3": {"constant": 0}, "A4": {"constant": "cash"}, "A5": {"constant": 5}, "A6": {"constant": -5}, "A7": {"constant": "Total"}, "A8": {"constant": 45000}, "A9": {"constant": 5}}}},
+        {"setNumberFormat": {"A1": "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)", "A2": "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)", "A3": "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)", "A4": "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)", "A5": "0*-", "A6": "*-0", "A7": "@*.", "A8": "yyyy* mm", "A9": "0"}, "expect": {"displays": {"A1": {"text": " $1,234.50 ", "fill": {"at": 2, "character": " "}}, "A2": {"text": " $(1,234.50)", "fill": {"at": 2, "character": " "}}, "A3": {"text": " $-   ", "fill": {"at": 2, "character": " "}}, "A4": {"text": " cash ", "fill": null, "isNumber": false}, "A5": {"text": "5", "fill": {"at": 1, "character": "-"}}, "A6": {"text": "-5", "fill": {"at": 1, "character": "-"}}, "A7": {"text": "Total", "fill": {"at": 5, "character": "."}}, "A8": {"text": "202303", "fill": {"at": 4, "character": " "}}, "A9": {"text": "5", "fill": null}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: conditions choose the section; the rest go to the one after them",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 8675309}, "A2": {"constant": 2813308004}, "A3": {"constant": 2500000}, "A4": {"constant": 2500}, "A5": {"constant": 25}, "A6": {"constant": -25}, "A7": {"constant": 50}, "A8": {"constant": 51}, "A9": {"constant": 1}, "A10": {"constant": 2}, "A11": {"constant": 50}, "A12": {"constant": "text"}}}},
+        {"setNumberFormat": {"A1": "[<=9999999]###-####;(###) ###-####", "A2": "[<=9999999]###-####;(###) ###-####", "A3": "[>=1000000]0.0,,\"M\";[>=1000]0.0,\"K\";0", "A4": "[>=1000000]0.0,,\"M\";[>=1000]0.0,\"K\";0", "A5": "[>=1000000]0.0,,\"M\";[>=1000]0.0,\"K\";0", "A6": "[>=1000000]0.0,,\"M\";[>=1000]0.0,\"K\";0", "A7": "[Red][=50]0;[Blue]000", "A8": "[Red][=50]0;[Blue]000", "A9": "[=1]0 \"day\";0 \"days\"", "A10": "[=1]0 \"day\";0 \"days\"", "A11": "[<>50]0;000", "A12": "[<10]0;@"}, "expect": {"displays": {"A1": {"text": "867-5309"}, "A2": {"text": "(281) 330-8004"}, "A3": {"text": "2.5M"}, "A4": {"text": "2.5K"}, "A5": {"text": "25"}, "A6": {"text": "-25"}, "A7": {"text": "50", "colour": "red"}, "A8": {"text": "051", "colour": "blue"}, "A9": {"text": "1 day"}, "A10": {"text": "2 days"}, "A11": {"text": "050"}, "A12": {"text": "text"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a number no section is for cannot be shown",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 10}, "A2": {"constant": 9}, "A3": {"constant": 3}}}},
+        {"setNumberFormat": {"A1": "[<10]0", "A2": "[<10]0", "A3": "[<1]0;[<2]0.0"}, "expect": {"displays": {"A1": {"text": "", "cannotShow": true}, "A2": {"text": "9"}, "A3": {"text": "", "cannotShow": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a section for the negative numbers writes no minus sign of its own, and any other keeps it",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": -5}, "A2": {"constant": -5}, "A3": {"constant": -5}, "A4": {"constant": 0}, "A5": {"constant": -5}, "A6": {"constant": -26}, "A7": {"constant": -5}}}},
+        {"setNumberFormat": {"A1": "[<0](0);0", "A2": "[>=0]0;(0)", "A3": "[>0]0;[<0](0);\"-\"", "A4": "[>0]0;[<0](0);\"-\"", "A5": "[>0]0;[=0]\"-\";(0)", "A6": "[<-25]0;0", "A7": "[<10]0;0.0"}, "expect": {"displays": {"A1": {"text": "(5)"}, "A2": {"text": "(5)"}, "A3": {"text": "(5)"}, "A4": {"text": "-"}, "A5": {"text": "(5)"}, "A6": {"text": "-26"}, "A7": {"text": "-5"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a currency in brackets shows its symbol, whatever its locale",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1234}, "A2": {"constant": 1234.5}, "A3": {"constant": 1234.5}, "A4": {"constant": 5}, "A5": {"constant": -3.14159}, "A6": {"constant": 3.14159}, "A7": {"constant": -3.14159}, "A8": {"constant": 5}}}},
+        {"setNumberFormat": {"A1": "[$¥-411]#,##0", "A2": "[$€-407] #,##0.00", "A3": "#,##0.00 [$€-407]", "A4": "[$€-2] #,##0.00", "A5": "[$INR]\\ #,##0.00", "A6": "[$₹-4009]\\ #,##0.00", "A7": "[$£-809]#,##0.0000;\\-[$£-809]#,##0.0000", "A8": "[$-409]0"}, "expect": {"displays": {"A1": {"text": "¥1,234"}, "A2": {"text": "€ 1,234.50"}, "A3": {"text": "1,234.50 €"}, "A4": {"text": "€ 5.00"}, "A5": {"text": "-INR 3.14"}, "A6": {"text": "₹ 3.14"}, "A7": {"text": "-£3.1416"}, "A8": {"text": "5"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a date shows its names in the locale the section names",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 45000}, "A3": {"constant": 45000}, "A4": {"constant": 45000}, "A5": {"constant": 45000}, "A6": {"constant": 45000}, "A7": {"constant": 45000}, "A8": {"constant": 0.7}, "A9": {"constant": 0.7}}}},
+        {"setNumberFormat": {"A1": "[$-409]mmmm d, yyyy", "A2": "[$-407]d. mmmm yyyy", "A3": "[$-40C]dddd d mmmm", "A4": "[$-411]mmmm(ddd)", "A5": "[$-en-GB]d mmm yy", "A6": "[$-C09]mmm-yy", "A7": "[$-C0A]d/m/yyyy", "A8": "[$-409]h:mm AM/PM", "A9": "[$-411]AM/PM h\"時\"mm\"分\""}, "expect": {"displays": {"A1": {"text": "March 15, 2023"}, "A2": {"text": "15. März 2023"}, "A3": {"text": "mercredi 15 mars"}, "A4": {"text": "3月(水)"}, "A5": {"text": "15 Mar 23"}, "A6": {"text": "Mar-23"}, "A7": {"text": "15/3/2023"}, "A8": {"text": "4:48 PM"}, "A9": {"text": "午後 4時48分"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: the Japanese eras",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 43586}, "A3": {"constant": 43585}, "A4": {"constant": 32516}, "A5": {"constant": 32515}, "A6": {"constant": 9856}, "A7": {"constant": 9855}, "A8": {"constant": 4595}, "A9": {"constant": 4594}, "A10": {"constant": 1}, "A11": {"constant": 46000}, "A12": {"constant": 45000}, "A13": {"constant": 43586}, "A14": {"constant": 45000}, "A15": {"constant": 45000}}}},
+        {"setNumberFormat": {"A1": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A2": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A3": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A4": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A5": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A6": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A7": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A8": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A9": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A10": "[$-411]ggge\"年\"m\"月\"d\"日\"", "A11": "[$-411]ge.m.d", "A12": "[$-411]ggee\"年\"", "A13": "[$-ja-JP-x-gannen]ggge\"年\"", "A14": "[$-ja-JP-x-gannen]ggge\"年\"", "A15": "[$-411]aaa aaaa"}, "expect": {"displays": {"A1": {"text": "令和5年3月15日"}, "A2": {"text": "令和1年5月1日"}, "A3": {"text": "平成31年4月30日"}, "A4": {"text": "平成1年1月8日"}, "A5": {"text": "昭和64年1月7日"}, "A6": {"text": "昭和1年12月25日"}, "A7": {"text": "大正15年12月24日"}, "A8": {"text": "大正1年7月30日"}, "A9": {"text": "明治45年7月29日"}, "A10": {"text": "明治33年1月1日"}, "A11": {"text": "R7.12.9"}, "A12": {"text": "令05年"}, "A13": {"text": "令和元年"}, "A14": {"text": "令和5年"}, "A15": {"text": "水 水曜日"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a Japanese Sheet shows the eras with no locale named",
+      "culture": "ja-JP",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 0.7}}}},
+        {"setNumberFormat": {"A1": "ggge\"年\"m\"月\"d\"日\"(aaa)", "A2": "AM/PM h:mm"}, "expect": {"displays": {"A1": {"text": "令和5年3月15日(水)"}, "A2": {"text": "PM 4:48"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: an era shown under another language cannot be shown, and e is the year",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 45000}, "A3": {"constant": 45000}}}},
+        {"setNumberFormat": {"A1": "ggge", "A2": "aaa", "A3": "e"}, "expect": {"displays": {"A1": {"text": "", "cannotShow": true}, "A2": {"text": "", "cannotShow": true}, "A3": {"text": "2023"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: elapsed time counts past a day",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 2.9999999999999996}, "A2": {"constant": 1.5}, "A3": {"constant": 0.1}, "A4": {"constant": 0.1}, "A5": {"constant": 0.0123}, "A6": {"constant": 0.1}, "A7": {"constant": -0.5}}}},
+        {"setNumberFormat": {"A1": "[h]:mm:ss", "A2": "[h]:mm", "A3": "[hh]:mm", "A4": "[m]", "A5": "[mm]:ss", "A6": "[ss]", "A7": "[h]:mm"}, "expect": {"displays": {"A1": {"text": "72:00:00"}, "A2": {"text": "36:00"}, "A3": {"text": "02:24"}, "A4": {"text": "144"}, "A5": {"text": "17:43"}, "A6": {"text": "8640"}, "A7": {"text": "", "cannotShow": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction of a second",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 0.70707}, "A2": {"constant": 0.1234567}, "A3": {"constant": 0.1234567}, "A4": {"constant": 0.99999999}}}},
+        {"setNumberFormat": {"A1": "hh:mm:ss.000", "A2": "mm:ss.0", "A3": "[mm]:ss.00", "A4": "ss.0"}, "expect": {"displays": {"A1": {"text": "16:58:10.848"}, "A2": {"text": "57:46.7"}, "A3": {"text": "177:46.66"}, "A4": {"text": "00.0"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a fraction of a second takes the Sheet's decimal separator",
+      "culture": "de-DE",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 0.1234567}}}},
+        {"setNumberFormat": {"A1": "mm:ss.0"}, "expect": {"displays": {"A1": {"text": "57:46,7"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: the system's own long date and time",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 45000.6}, "A3": {"constant": "text"}}}},
+        {"setNumberFormat": {"A1": "[$-F800]dddd, mmmm dd, yyyy", "A2": "[$-F400]h:mm:ss AM/PM", "A3": "[$-F800]dddd, mmmm dd, yyyy"}, "expect": {"displays": {"A1": {"text": "Wednesday, March 15, 2023"}, "A2": {"text": "2:24:00 PM"}, "A3": {"text": "text"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: the system's own long date and time, in Japanese",
+      "culture": "ja-JP",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 45000}, "A2": {"constant": 45000.6}}}},
+        {"setNumberFormat": {"A1": "[$-F800]dddd, mmmm dd, yyyy", "A2": "[$-F400]h:mm:ss AM/PM"}, "expect": {"displays": {"A1": {"text": "2023年3月15日"}, "A2": {"text": "14:24:00"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: General stands among a section's text, and is fitted to what the text leaves",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 12.5}, "A2": {"constant": -12.5}, "A3": {"constant": -3}, "A4": {"constant": "a"}, "A5": {"constant": 0.3333333333333333}, "A6": {"constant": 0.3333333333333333}}}},
+        {"setNumberFormat": {"A1": "General\" kg\"", "A2": "General\" kg\"", "A3": "[Red]General;[Blue]-General", "A4": "0;-0;0;\"<\"General\">\"", "A5": "General\" kg\"", "A6": "General\" kg\""}, "expect": {"displays": {"A1": {"text": "12.5 kg"}, "A2": {"text": "-12.5 kg"}, "A3": {"text": "-3", "colour": "blue"}, "A4": {"text": "<a>"}, "A5": {"width": 9, "text": "0.3333 kg"}, "A6": {"width": 3, "text": "", "cannotShow": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: scientific notation in thousands' powers",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 1}, "A2": {"constant": 12}, "A3": {"constant": 123}, "A4": {"constant": 1234}, "A5": {"constant": 12345}, "A6": {"constant": 123456}, "A7": {"constant": 1234567}, "A8": {"constant": 123456789}, "A9": {"constant": 999960}, "A10": {"constant": 0.00123}, "A11": {"constant": 0}}}},
+        {"setNumberFormat": {"A1": "##0.0E+0", "A2": "##0.0E+0", "A3": "##0.0E+0", "A4": "##0.0E+0", "A5": "##0.0E+0", "A6": "##0.0E+0", "A7": "##0.0E+0", "A8": "##0.0E+0", "A9": "##0.0E+0", "A10": "##0.0E+0", "A11": "##0.0E+0"}, "expect": {"displays": {"A1": {"text": "1.0E+0"}, "A2": {"text": "12.0E+0"}, "A3": {"text": "123.0E+0"}, "A4": {"text": "1.2E+3"}, "A5": {"text": "12.3E+3"}, "A6": {"text": "123.5E+3"}, "A7": {"text": "1.2E+6"}, "A8": {"text": "123.5E+6"}, "A9": {"text": "1.0E+6"}, "A10": {"text": "1.2E-3"}, "A11": {"text": "0.0E+0"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: with no placeholder before its point, a number shows its whole part all the same",
+      "steps": [
+        {"do": {"setEntries": {"A1": {"constant": 3.14159}, "A2": {"constant": 0.5}, "A3": {"constant": -3.14159}}}},
+        {"setNumberFormat": {"A1": ".00", "A2": ".00", "A3": "\"This is a \".00\"test\"000"}, "expect": {"displays": {"A1": {"text": "3.14"}, "A2": {"text": ".50"}, "A3": {"text": "-This is a 3.14test159"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: two fills: 0** *-",
+      "steps": [
+        {"setNumberFormat": {"A1": "0** *-"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a middle section with no condition: [<10]0;0;0",
+      "steps": [
+        {"setNumberFormat": {"A1": "[<10]0;0;0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a condition on text: 0;0;0;[<1]@",
+      "steps": [
+        {"setNumberFormat": {"A1": "0;0;0;[<1]@"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a condition that compares with no number: [<x]0",
+      "steps": [
+        {"setNumberFormat": {"A1": "[<x]0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a locale that is none: [$-zz]0",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-zz]0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a locale of another calendar: [$-401]d/m/yyyy",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-401]d/m/yyyy"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a locale whose names the engine lacks: [$-C0A]d mmmm",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-C0A]d mmmm"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: the halves of the day in German: [$-407]h:mm AM/PM",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-407]h:mm AM/PM"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: the system date with no date: [$-F800]0",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-F800]0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: the system date beside another section: [$-F800]yyyy;0",
+      "steps": [
+        {"setNumberFormat": {"A1": "[$-F800]yyyy;0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a fraction of zeros: 0/0",
+      "steps": [
+        {"setNumberFormat": {"A1": "0/0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a fraction with spaces about its /: # ? / ?",
+      "steps": [
+        {"setNumberFormat": {"A1": "# ? / ?"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a fraction after a point: 0.0 ?/?",
+      "steps": [
+        {"setNumberFormat": {"A1": "0.0 ?/?"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: a fraction of no second: hh.00",
+      "steps": [
+        {"setNumberFormat": {"A1": "hh.00"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: an era with no year: ggg",
+      "steps": [
+        {"setNumberFormat": {"A1": "ggg"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: General beside digits: General0",
+      "steps": [
+        {"setNumberFormat": {"A1": "General0"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0830: a code it cannot show is refused: two elapsed times: [h]:[mm]",
+      "steps": [
+        {"setNumberFormat": {"A1": "[h]:[mm]"}, "expect": {"throws": {"refusal": "format"}}}
+      ]
+    },
+    {
+      "name": "ADR-0120, ADR-0830: TEXT shows what a cell shows, and leaves out what fills a column",
+      "steps": [
+        {"enter": {"A1": "=TEXT(1.5,\"[h]:mm\")", "A2": "=TEXT(1234.5,\"_($* #,##0.00_);_($* (#,##0.00);_($* \"\"-\"\"??_);_(@_)\")", "A3": "=TEXT(45000,\"[$-411]ggge\"\"年\"\"\")", "A4": "=TEXT(-0.5,\"[h]:mm\")", "A5": "=TEXT(1,\"General\"\" kg\"\"\")"}, "expect": {"values": {"A1": "36:00", "A2": " $1,234.50 ", "A3": "令和5年", "A4": {"error": "#VALUE!"}, "A5": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    }
+  ]
+}

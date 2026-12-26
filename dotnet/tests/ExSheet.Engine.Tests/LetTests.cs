@@ -27,10 +27,9 @@ public class LetTests
     }
 
     [Theory] // ADR-0181 (run 17), SH-67: the pairs let.json binds side by side are an Excel function the engine does not declare and one it does (LET-111 beside LET-101)
-    [InlineData("IRR", "SUM")]
-    [InlineData("NPER", "RAND")]
-    [InlineData("xirr", "rows")]
-    [InlineData("N", "PI")]
+    [InlineData("RTD", "SUM")]
+    [InlineData("CUBESET", "RAND")]
+    [InlineData("rtd", "rows")]
     public void ADR0181_the_pairs_bound_side_by_side_are_undeclared_and_declared(string undeclared, string declared)
     {
         Assert.Null(DeclaredFunction.Find(undeclared));

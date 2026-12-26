@@ -4,9 +4,12 @@
 
 import type { EditVerdict } from '../cells/edit-intent';
 import type { CellAlign, CellTone } from '../paint/cell-classes';
+import { frozenList } from '../frozen-list';
 import { ColumnWidth, ColumnWidthSpec } from '../columns/column-width';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
+import type { ComputedColumnDefinition } from '../columns/computed-columns';
 import type { QueryColumn } from '../query/columns';
+import { checkedColumnEditor, type ColumnEditor } from './column-editor';
 import type { FilterUi } from './filter-panel';
 import type { GridPopoverContext } from './consumer-popover';
 
@@ -125,6 +128,12 @@ export interface GridTemplateCell<Row> {
  */
 export type GridTemplate<Row> = (slot: HTMLElement, cell: GridTemplateCell<Row>) => () => void;
 
+/** How a column's text wraps (ADR-0872). */
+export interface GridColumnWrap {
+    /** The most lines a row grows for: a whole number of at least 1; as many as the text takes unless given. */
+    readonly maxLines?: number;
+}
+
 /** Which side of a heading rows or columns the Consumer leaves out lie on, there and not shown (ADR-0731): the heading
  * marks that edge with a double rule, as Excel marks hidden rows and columns. */
 export type HeadingGap = 'before' | 'after' | 'both';
@@ -137,9 +146,28 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly width?: GridColumnWidth;
     /** How the column's cells align; by their type unless given (ADR-0006). */
     readonly align?: CellAlign;
-    /** How the column's header aligns; as its cells unless given. A Sheet centres its column letters over cells
-     * that align each by its own kind (ADR-0050, item 7). */
+    /** How the column's header aligns; by the `align` given for its cells unless given itself. With neither, and with
+     * `auto`, it stands left whatever the column's type: a header is text, and Excel leaves one left over figures
+     * (ADR-0016). A Sheet centres its column letters over cells that align each by its own kind (ADR-0050, item 7). */
     readonly headerAlign?: CellAlign;
+    /**
+     * Whether the column's text wraps onto as many lines as it takes in the column's width, and its rows grow to show them
+     * (ADR-0872); one line, cut with an ellipsis, unless given. `maxLines` bounds how many a row grows for on its own; a
+     * row that is taller, by another column or by its user, shows as many as it holds. The text's own line breaks are
+     * shown. A column whose rows are over a source that cannot fit them (`GridSource.setRowFit`) shows the lines its rows
+     * have room for. Text and Boolean columns wrap; a number or a date is shown whole or as `####` (ADR-0016). The column
+     * declares its width: an Auto one is taken from the text, which leaves nothing to wrap at.
+     */
+    readonly wrap?: boolean | GridColumnWrap;
+    /**
+     * Whether rows one after another that hold the same value in the column each show it (`'everyRow'`, unless given), or are
+     * painted as one, with the value in the first of them in sight and no rule between them (`'once'`, ADR-0878). Of the look
+     * alone: every row still holds its value, and is selected, copied, edited, sorted and filtered by itself. The same value is
+     * asked for, and not the same text; a blank joins nothing; and a run ends where one to its left does, of the columns that
+     * show repeats once, and in a tree is of rows at one depth. A cell that a Find marks, that has a Cell State, a bar, an icon or
+     * a mark, or whose Change Highlight is lit shows its value.
+     */
+    readonly repeatedValues?: 'everyRow' | 'once';
     /** Whether typing and a paste may write this column's cells (ADR-0007, ADR-0035). Off unless given: this
      * is a display-first grid, and a cell written where nobody hears the intent would be written into
      * nothing, so a grid with no `onEdit` opens no Cell Editor, and one with no `onPaste` takes a paste on no
@@ -151,6 +179,11 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
      * changes is a new row (ADR-0003), and it is asked of rows beyond the Window too, which a write that reaches
      * them reads from the source first. */
     readonly editable?: boolean | ((row: Row) => boolean);
+    /** How the column's cells are written (ADR-0850): a list of choices under the editor, a number held to its bounds, or a
+     * checkbox in place of the text. Any text unless given. Given, a commit is read and judged by it before `validate`,
+     * and the Edit Intent carries the value read, `read`. For an Editable column alone; a paste, a fill
+     * and a Delete write texts as they do into any column, and theirs are the Consumer's to judge (ADR-0034). */
+    readonly editor?: ColumnEditor<Row>;
     /** The column's tone rule (ADR-0006): what a value means, a gain or a loss, for the theme to paint. The
      * Consumer declares when; the theme's Visual Tokens say what colour, and the bare grid paints none. A null or
      * missing value has no tone and the rule is not asked. It is asked once per painted cell, so it stays a
@@ -189,6 +222,12 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
      * its header marks that edge with a double rule, as Excel's Column Heading marks hidden columns (ADR-0731). None,
      * and the header is ruled as every other. It paints only: the grid neither knows nor counts what is left out. */
     readonly headingGap?: HeadingGap;
+    /** Whether the user may group the rows by the column (ADR-0862), by dropping its header on the Group Panel or from its
+     * menu. True unless given, for a column that is `queryable`. */
+    readonly groupable?: boolean;
+    /** What a Computed Column was made from (ADR-0894), given by `withComputedColumns`: its menu edits and removes it, where
+     * `onComputedColumnChanged` is heard. The grid computes nothing by it: the column's `value` does. */
+    readonly computed?: ComputedColumnDefinition;
 }
 
 /** A column with what its declaration resolves to, checked once, where the Consumer handed it over. */
@@ -201,12 +240,18 @@ export interface ResolvedColumn<Row> {
     readonly spec: ColumnWidthSpec;
     /** Whether its cells are a numeric presentation, `####` when too narrow (ADR-0016). */
     readonly numeric: boolean;
+    /** How its text wraps, or `undefined` for one line (ADR-0872). */
+    readonly wrap: GridColumnWrap | undefined;
+    /** Whether a run of rows with the same value shows it once (ADR-0878). */
+    readonly repeatsOnce: boolean;
     /** Whether a write may land in the column (ADR-0035): in every cell of it, or, where {@link editableOf} asks
      * the row, in the cells whose row answers yes. */
     readonly editable: boolean;
     /** The row's answer where the column's `editable` asks the row (ADR-0520), checked to be `true` or `false`;
      * `undefined` where the column answers for every row. */
     readonly editableOf: ((row: Row) => boolean) | undefined;
+    /** How its cells are written, where it declares its editor (ADR-0850). */
+    readonly editor: ColumnEditor<Row> | undefined;
     /** What its filter panel lays out (ADR-0009). */
     readonly filterUi: FilterUi;
     /** The actions its cells carry; none for every column but an Action Column (ADR-0020). */
@@ -235,7 +280,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
     if (!Array.isArray(given)) throw new TypeError('The columns are an array of columns, in display order.');
     const names = new Set<string>();
     let marking: string | undefined;
-    return Object.freeze(columns.map((column, index) => {
+    return frozenList(columns.map((column, index) => {
         // Checked as an untyped caller may hand it, where it arrives (CONVENTIONS.md).
         const { name, value, align, headerAlign, header, type, editable, validate, filterUi, actions, actionAvailable, template, queryable, mark, tone }: {
             readonly name: unknown; readonly value: unknown; readonly align?: unknown; readonly headerAlign?: unknown; readonly header?: unknown; readonly type: unknown;
@@ -292,7 +337,22 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap }: { readonly headingGap?: unknown } = column;
+        const { headingGap, groupable, computed, wrap, repeatedValues }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown; readonly wrap?: unknown; readonly repeatedValues?: unknown } = column;
+        if (groupable !== undefined && typeof groupable !== 'boolean') {
+            throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
+        }
+        if (computed !== undefined && (typeof computed !== 'object' || computed === null || type !== 'number'
+            || !('name' in computed) || computed.name !== name || !('header' in computed) || typeof computed.header !== 'string'
+            || !('formula' in computed) || typeof computed.formula !== 'string')) {
+            throw new TypeError(`Column '${name}': computed is the definition the Number column of its name was made from, by withComputedColumns (ADR-0894).`);
+        }
+        if (repeatedValues !== undefined && repeatedValues !== 'everyRow' && repeatedValues !== 'once') {
+            throw new TypeError(`Column '${name}': repeatedValues is 'everyRow' or 'once' (ADR-0878).`);
+        }
+        const paintsInstead = actions !== undefined ? 'actions' : template !== undefined ? 'a template' : mark === true || column.editor?.kind === 'checkbox' ? 'checkboxes' : undefined;
+        if (repeatedValues === 'once' && paintsInstead !== undefined) {
+            throw new TypeError(`Column '${name}' shows repeated values once and paints ${paintsInstead}: only a column that paints its values has any to repeat (ADR-0878).`);
+        }
         if (headingGap !== undefined && headingGap !== 'before' && headingGap !== 'after' && headingGap !== 'both') {
             throw new TypeError(`Column '${name}': headingGap is 'before', 'after' or 'both' (ADR-0731).`);
         }
@@ -315,13 +375,27 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             throw new TypeError(`Column '${name}' is editable and paints ${actions === undefined ? 'a template' : 'actions'}: the Cell Editor `
                 + 'opens over a value painted as text, and these cells paint none (ADR-0020).');
         }
+        const spec = specOf(column);
+        const wraps = checkedWrap(name, wrap);
+        if (wraps !== undefined && (actions !== undefined || template !== undefined || mark === true)) {
+            throw new TypeError(`Column '${name}' wraps and paints ${actions !== undefined ? 'actions' : template !== undefined ? 'a template' : 'checkboxes'}: only text wraps (ADR-0872).`);
+        }
+        if (wraps !== undefined && hashesWhenOverflowing(type)) {
+            throw new TypeError(`Column '${name}' holds ${type === 'number' ? 'numbers' : 'dates'} and wraps: a ${type} over two lines reads as two, so it is shown whole or as #### (ADR-0016, ADR-0872).`);
+        }
+        if (wraps !== undefined && spec.width.isAuto) {
+            throw new TypeError(`Column '${name}' wraps and declares no width: an Auto width is taken from the text, which leaves nothing to wrap at. Give it a width in pixels (ADR-0872).`);
+        }
         return Object.freeze({
             column,
             header: header ?? name,
-            spec: specOf(column),
+            spec,
+            wrap: wraps,
+            repeatsOnce: repeatedValues === 'once',
             numeric: hashesWhenOverflowing(type),
             editable: edits,
             editableOf: rowAnswerOf(name, column.editable),
+            editor: checkedColumnEditor(column, edits),
             filterUi: column.filterUi ?? 'condition', // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0009: the condition form is the safe default, which never enumerates
             actions: declaredActions,
             withholds: actionAvailable !== undefined,
@@ -343,6 +417,21 @@ export interface ActionColumnOptions<Row> {
      * given. What it is asked, and when, is {@link GridColumn.actionAvailable}'s. Hold the column in a field: a
      * new function is a new column, and every row paints again (ADR-0003). */
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
+}
+
+// A column's `wrap` as an untyped caller may hand it (ADR-0872).
+function checkedWrap(name: string, wrap: unknown): GridColumnWrap | undefined {
+    if (wrap === undefined || wrap === false) return undefined;
+    if (wrap === true) return Object.freeze({});
+    if (typeof wrap !== 'object' || wrap === null || Object.keys(wrap).some(key => key !== 'maxLines')) {
+        throw new TypeError(`Column '${name}': wrap is true, false, or an object with maxLines (ADR-0872).`);
+    }
+    const { maxLines }: { readonly maxLines?: unknown } = wrap;
+    if (maxLines === undefined) return Object.freeze({});
+    if (typeof maxLines !== 'number' || !Number.isSafeInteger(maxLines) || maxLines < 1) {
+        throw new RangeError(`Column '${name}': wrap.maxLines is a whole number of at least 1 (ADR-0872).`);
+    }
+    return Object.freeze({ maxLines });
 }
 
 // The row's answer to a column's `editable`, where it asks the row (ADR-0520). An answer that is neither `true`
@@ -461,4 +550,14 @@ function specOf<Row>(column: GridColumn<Row>): ColumnWidthSpec {
         throw new RangeError(`Column '${column.name}': a Fixed width of ${px} is below its MinWidth (${spec.minWidthPx}) — refused, not clamped (ADR-0016).`);
     }
     return spec;
+}
+
+/** A column as the find panel names it: its header, or its name where the header is blank (ADR-0332 §2). */
+export function headerOf<Row>(column: ResolvedColumn<Row>): string {
+    return column.header.trim() === '' ? column.column.name : column.header;
+}
+
+// The columns a Search of the grid's own names (ADR-0852): those shown that a source may be asked about.
+export function searchedColumnsOf<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
+    return columns.filter(({ column }) => column.queryable !== false).map(({ column }) => column.name);
 }

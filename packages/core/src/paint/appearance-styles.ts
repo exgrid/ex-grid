@@ -11,7 +11,8 @@
 // pixels (`--ex-dp`), as Excel's are.
 
 import type { BorderStyle, CellAppearance } from '../cells/cell-appearance';
-import { unreachable } from '../must';
+import { checkedGridFont, measuredTextStyle, type GridFont } from '../columns/measured-font';
+import { defined, unreachable } from '../must';
 
 /** What a share of one edge paints in a cell: nothing, the cell's share of a line, or the neighbour's Fill
  * over the gridline this cell holds. */
@@ -138,17 +139,32 @@ const fontKeyOf = (own: CellAppearance): FontKey => ({
 const fontId = (font: FontKey): string =>
     `${font.rgb}:${font.bold ? 'b' : ''}${font.italic ? 'i' : ''}${font.underline ? 'u' : ''}${font.strikethrough ? 's' : ''}`;
 
+// A cell's own font as its class is told by (ADR-0875): each part it names, in the class's own letters, so that one class is
+// one font in every grid on a page (ADR-0018). A character a class name cannot hold is written as its code.
+const faceId = (face: GridFont): string => [
+    ...(face.sizePx === undefined ? [] : [`s${classText(String(face.sizePx))}`]),
+    ...(face.family === undefined ? [] : [`f${classText(face.family)}`]),
+].join('-');
+
+const classText = (text: string): string => text.replaceAll(/[^A-Za-z0-9]/gu, character => `_${defined(character.codePointAt(0), 'a character').toString(16)}_`);
+
+function faceDeclarations(face: GridFont): string {
+    return `${face.sizePx === undefined ? '' : `font-size:${String(face.sizePx)}px;`}${face.family === undefined ? '' : `font-family:${face.family};`}${measuredTextStyle};`;
+}
+
 const paintsFont = (font: FontKey): boolean => font.rgb >= 0 || font.bold || font.italic || font.underline || font.strikethrough;
 
 /** One grid's appearance classes and their generated stylesheet. */
 export class AppearanceStyles {
     readonly #fonts = new Map<string, string>();
+    readonly #faces = new Map<string, string>();
     readonly #fills = new Map<number, string>();
     readonly #splits = new Map<string, string>();
     readonly #parts = new Map<string, string>();
     readonly #cells = new Map<string, string | undefined>();
     readonly #editors = new Map<string, string | undefined>();
     readonly #editorRules = new Set<string>();
+    readonly #overhangRules = new Set<string>();
     #rules = '';
     #version = 0;
 
@@ -168,10 +184,12 @@ export class AppearanceStyles {
         const font = fontKeyOf(own);
         const fill = own.fill ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- -1 is the key's "no Fill", never painted
         const lower = lowerRightKeyOf(own);
-        const key = `${fontId(font)}|${fill}/${lower}|${shareKey(top)}|${shareKey(right)}|${shareKey(bottom)}|${shareKey(left)}|${coverKey(rightCover)}|${coverKey(bottomCover)}`;
+        const face = faceOf(own);
+        const key = `${fontId(font)}|${face === undefined ? '' : faceId(face)}|${fill}/${lower}|${shareKey(top)}|${shareKey(right)}|${shareKey(bottom)}|${shareKey(left)}|${coverKey(rightCover)}|${coverKey(bottomCover)}`;
         if (this.#cells.has(key)) return this.#cells.get(key);
         const parts: string[] = [];
         if (paintsFont(font)) parts.push(this.#fontClass(font));
+        if (face !== undefined) parts.push(this.#faceClass(face));
         if (fill >= 0) parts.push(lower >= 0 ? this.#splitClass(fill, lower) : this.#fillClass(fill));
         if (top.kind !== 'none' || right.kind !== 'none' || bottom.kind !== 'none' || left.kind !== 'none' || rightCover !== undefined
             || bottomCover !== undefined) {
@@ -189,23 +207,32 @@ export class AppearanceStyles {
     }
 
     /**
-     * The Cell Editor's appearance half over a cell that looks like `own`, interned: the cell's own Font and
-     * Fill classes, or undefined for neither. The first time an editor names one, the class gains a rule for
+     * The Cell Editor's appearance half over a cell that looks like `own`, interned: the cell's own Font, font and
+     * Fill classes, or undefined for none. The first time an editor names one, the class gains a rule for
      * the editor's surfaces through the editor's own tokens (`--ex-editor-background`, `--ex-editor-color`).
      */
     editorClassFor(own: CellAppearance): string | undefined {
         const font = fontKeyOf(own);
         const fill = own.fill ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- -1 is the key's "no Fill", never painted
         const lower = lowerRightKeyOf(own);
-        const key = `${fontId(font)}|${fill}/${lower}`;
+        const face = faceOf(own);
+        const key = `${fontId(font)}|${face === undefined ? '' : faceId(face)}|${fill}/${lower}`;
         if (this.#editors.has(key)) return this.#editors.get(key);
         let fontClass: string | undefined;
         if (paintsFont(font)) {
             fontClass = this.#fontClass(font);
             if (!this.#editorRules.has(fontClass)) {
                 this.#editorRules.add(fontClass);
-                this.#rules += `.ex-viewport .ex-editor.${fontClass},.ex-viewport .ex-editor.${fontClass} :is(input,textarea,.ex-reference-text)`
-                    + `,.ex-viewport .ex-reference-text-cell.${fontClass}{${fontDeclarations(font, '--ex-editor-color')}}\n`;
+                this.#rules += `${editorSurfaces(fontClass)}{${fontDeclarations(font, '--ex-editor-color')}}\n`;
+                this.#version += 1;
+            }
+        }
+        let faceClass: string | undefined;
+        if (face !== undefined) {
+            faceClass = this.#faceClass(face);
+            if (!this.#editorRules.has(faceClass)) {
+                this.#editorRules.add(faceClass);
+                this.#rules += `${editorSurfaces(faceClass)}{${faceDeclarations(face)}}\n`;
                 this.#version += 1;
             }
         }
@@ -216,14 +243,38 @@ export class AppearanceStyles {
                 this.#editorRules.add(fillClass);
                 // The editor's surface is a background shorthand, so a Split Fill reaches it as the cell's two halves.
                 const ground = lower >= 0 ? splitImage(fill, lower) : `#${hex(fill)}`;
-                this.#rules += `.ex-viewport .ex-editor.${fillClass},.ex-viewport .ex-reference-text-cell.${fillClass}`
+                this.#rules += `${rowsOf} .ex-editor.${fillClass},${rowsOf} .ex-reference-text-cell.${fillClass}`
                     + `{--ex-editor-background:${ground}}\n`;
                 this.#version += 1;
             }
         }
-        const composed = fontClass === undefined ? fillClass : fillClass === undefined ? fontClass : `${fontClass} ${fillClass}`;
+        const classes = [fontClass, faceClass, fillClass].filter(name => name !== undefined);
+        const composed = classes.length === 0 ? undefined : classes.join(' ');
         this.#editors.set(key, composed);
         return composed;
+    }
+
+    /**
+     * The class a piece of a text that runs over cells is painted with (ADR-0874): the Font of the cell the text is of,
+     * which is `own`, or undefined where it has none. The piece stands in a box of its own, out of the reach of its cell's
+     * text decoration, and in another cell than its own of that cell's Font too.
+     */
+    overhangClassFor(own: CellAppearance): string | undefined {
+        const font = fontKeyOf(own);
+        const face = faceOf(own);
+        const names: string[] = [];
+        if (paintsFont(font)) names.push(this.#overhangRule(this.#fontClass(font), fontDeclarations(font, 'color')));
+        if (face !== undefined) names.push(this.#overhangRule(this.#faceClass(face), faceDeclarations(face)));
+        return names.length === 0 ? undefined : names.join(' ');
+    }
+
+    #overhangRule(name: string, declarations: string): string {
+        if (!this.#overhangRules.has(name)) {
+            this.#overhangRules.add(name);
+            this.#rules += `.ex-overhang.${name}{${declarations}}\n`;
+            this.#version += 1;
+        }
+        return name;
     }
 
     #addPart(parts: string[], side: 't' | 'r' | 'b' | 'l', share: Share): void {
@@ -247,6 +298,18 @@ export class AppearanceStyles {
         this.#fonts.set(id, name);
         // A Stale or Error Cell State keeps its own look (ADR-0006). Over a tone the Font wins, being the cell's own.
         this.#rules += `.ex-cell:not(.ex-state-stale, .ex-state-error).${name}{${fontDeclarations(font, 'color')}}\n`;
+        this.#version += 1;
+        return name;
+    }
+
+    #faceClass(face: GridFont): string {
+        const id = faceId(face);
+        const known = this.#faces.get(id);
+        if (known !== undefined) return known;
+        const name = `ex-face-${id}`;
+        this.#faces.set(id, name);
+        // Under every Cell State: the widths the cell was judged by are this font's (ADR-0875).
+        this.#rules += `.ex-cell.${name}{${faceDeclarations(face)}}\n`;
         this.#version += 1;
         return name;
     }
@@ -307,7 +370,7 @@ export class AppearanceStyles {
             this.#rules += horizontal
                 ? `.ex-cell.${name}{border-bottom:${width} solid ${colour}}\n`
                 : `.ex-cell.${name}{border-right:${width} solid ${colour};padding-right:calc(var(--ex-cell-padding-x, 8px) - ${width}`
-                    + ' - var(--ex-number-dp, 0px))}\n';
+                    + ' - var(--ex-number-dp, 0px) + var(--ex-indent-right, 0px) + var(--ex-button-room, 0px))}\n';
             return;
         }
 
@@ -340,6 +403,19 @@ export class AppearanceStyles {
         }
         this.#rules += `.${name}{${property}:${image};${property}-size:${size};${property}-at:${at}}\n`;
     }
+}
+
+// Where a Cell Editor stands over its cell: among the scrolled rows, or in a band of Pinned Rows (ADR-0600).
+const rowsOf = ':is(.ex-viewport,.ex-pinned-rows)';
+
+// The surfaces of a Cell Editor that wears `name`: its box, the fields a Chrome draws in it, and the coloured text under it.
+const editorSurfaces = (name: string): string =>
+    `${rowsOf} .ex-editor.${name},${rowsOf} .ex-editor.${name} :is(input,textarea,.ex-reference-text),${rowsOf} .ex-reference-text-cell.${name}`;
+
+/** A cell's own font, undefined for one that names no part of it. */
+function faceOf(own: CellAppearance): GridFont | undefined {
+    const face = checkedGridFont(own.font);
+    return face === undefined || (face.sizePx === undefined && face.family === undefined) ? undefined : face;
 }
 
 function fontDeclarations(font: FontKey, colour: string): string {

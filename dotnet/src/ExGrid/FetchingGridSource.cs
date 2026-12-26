@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using ExGrid.Undo;
 
 namespace ExGrid;
 
@@ -31,7 +32,7 @@ namespace ExGrid;
 /// server's data moved under the write — a row changed upstream since that answer — is the
 /// Consumer's server's to judge when it takes the write (ADR-0141).</para>
 /// </summary>
-public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IDisposable, IBindsToOneCircuit, Data.IShapedSource
+public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IRestoringSource<TRow>, IRowHeightsSource, IRowPanelsSource, IDisposable, IBindsToOneCircuit, Data.IShapedSource
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -93,6 +94,17 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     // The keys named as added, each with the last notice that named it, not yet let go: a carrying
     // answer that lands applies them all, and lets go of the ones its question was asked after.
     private Dictionary<object, long>? _named;
+
+    // ---- The user's own writes (ADR-0790 section 8). -----------------------------------------------------------
+    // The step whose cells the next answer to land says: every question asked meanwhile is asked of its fetch.
+    private Restoring? _restoring;
+    // The rows the user wrote, by Row Key, until an answer that carries the write lands: not marked as changed.
+    private readonly HashSet<object> _written = [];
+    // Who waits for an answer asked from now on to land, or to fail.
+    private List<TaskCompletionSource> _reading = [];
+
+    /// <summary>A step the server took, until an answer that says what it put back lands.</summary>
+    private sealed record Restoring(GridStepDirection Direction, Func<GridQuery, CancellationToken, ValueTask<GridRestoredPage<TRow>>> Fetch);
 
     // ---- Pinned Rows (ADR-0600). ------------------------------------------------------------------------------
     // The counts the grid asked for, and the epoch the Pinned Rows held were read in: a restart, an answer that moved
@@ -300,6 +312,88 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         });
     }
 
+    /// <summary>
+    /// The server has taken a write of the user's own, an edit or a paste (ADR-0790 section 8): the source reads its Window
+    /// again now, without gathering, and the task ends once the answer is on the grid. Await it in the handler of
+    /// <c>OnEdit</c>, and the typed value stands until the new row is there, never the old one in between.
+    /// <para>A read that fails is a failed fetch, as any is (<see cref="FetchFailed"/>, <see cref="LastError"/>), and the task
+    /// ends all the same: the server has the write, so an edit that waits for this has not failed. A question that supersedes
+    /// the read, a scroll's or a Sort's, is asked after the write as well, and its answer ends the task. May be called on any
+    /// thread.</para>
+    /// </summary>
+    /// <param name="writtenKeys">The Row Keys of the rows the user wrote, as the source's Row Key names them, none null: their
+    /// cells are not marked by <see cref="CellChangedAt"/>, which is for changes somebody else made. Null marks the user's own
+    /// as anybody's.</param>
+    /// <exception cref="InvalidOperationException">Rows are named, and the source was given no Row Key.</exception>
+    /// <exception cref="ArgumentException">A key is null; nothing is read.</exception>
+    public Task ReadAgainAsync(IEnumerable<object>? writtenKeys = null)
+    {
+        if (writtenKeys is null)
+            return ReadNowAsync(null);
+        if (_key is null)
+            throw NoKey(nameof(ReadAgainAsync));
+        // Taken now, on the caller's thread: the Consumer's collection may change once this returns.
+        var keys = writtenKeys.ToArray();
+        for (var i = 0; i < keys.Length; i++)
+        {
+            if (keys[i] is null)
+                throw new ArgumentException($"Written key {i} is null. A Row Key names a row, and no row is named by nothing (ADR-0140).", nameof(writtenKeys));
+        }
+        return ReadNowAsync(() => _written.UnionWith(keys));
+    }
+
+    /// <summary>
+    /// The server has taken an undo or a redo (ADR-0790 section 8): the source reads its Window again now through
+    /// <paramref name="fetch"/>, which answers as the source's own does and says beside the page where the cells the step put
+    /// back stand. The grid then selects them, brings the first into view, however far away it is, and says how many there
+    /// are.
+    /// <para>Only the server can say that: the row may be a hundred thousand rows away, or have moved under the Sort with the
+    /// value it got back. It is asked with the page, in one question, so the two cannot disagree; and where another question
+    /// supersedes it before it is answered, a scroll's or a Sort's, that one is asked of <paramref name="fetch"/> as well.
+    /// So <paramref name="fetch"/> only reads: it may be called more than once, and the write is made before.</para>
+    /// <para>Call it last in the undo and the redo of a step handed to <c>GridUndoStack.Record</c>, and await it: the grid
+    /// holds the keys pressed meanwhile until the row it went to has been read too. The task ends as <see cref="ReadAgainAsync"/>'s does, a
+    /// read that fails included, and the grid then says that the step was taken without showing where. The rows the cells
+    /// stand in are not marked by <see cref="CellChangedAt"/>. May be called on any thread.</para>
+    /// </summary>
+    /// <param name="direction">Which way the step went.</param>
+    /// <param name="fetch">Answers a <see cref="GridQuery"/> with the page and what the step put back in the same result.</param>
+    public Task ReadRestoredAsync(GridStepDirection direction, Func<GridQuery, CancellationToken, ValueTask<GridRestoredPage<TRow>>> fetch)
+    {
+        ArgumentNullException.ThrowIfNull(fetch);
+        if (!Enum.IsDefined(direction))
+            throw new ArgumentOutOfRangeException(nameof(direction), direction, "A step is an undo or a redo (ADR-0790).");
+        return ReadNowAsync(() => _restoring = new Restoring(direction, fetch));
+    }
+
+    // Reads the Window again for the user's own write: ended once a question asked from now on has landed or failed.
+    // Nothing is shown before the first question, nor after the source is disposed, so there is nothing to read again.
+    private Task ReadNowAsync(Action? first)
+    {
+        var read = new TaskCompletionSource();
+        OnContext(() =>
+        {
+            if (!_started || _disposed)
+            {
+                read.SetResult();
+                return;
+            }
+            first?.Invoke();
+            _reading.Add(read);
+            // The question carries the change, whatever the gatherer waits for. One already out was asked before the
+            // write, so it is asked again: the rows a scroll waits for are still the ones the grid needs.
+            _changeWaiting = true;
+            if (_inFlight is { } asked)
+                StartDetached(asked, _inFlightNeeded ?? throw new InvalidOperationException("Internal: a question is out with no rows needed of it."), quiet: true);
+            else
+                AskForChange();
+        });
+        return read.Task;
+    }
+
+    /// <inheritdoc/>
+    public GridRestored<TRow>? Restored { get; private set; }
+
     private static InvalidOperationException NoKey(string member) => new(
         $"{member} needs a Row Key, and this source was given none: GridSource.Fetch(..., rowKey: ...) takes one, or a " +
         "Row Mark adapter's key serves. Without one, rows read again cannot be paired with the rows painted (ADR-0141).");
@@ -357,6 +451,15 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// answer reported it (ADR-0001).</summary>
     public int WindowStart { get; private set; }
 
+    /// <summary>The heights of the result's rows as the server last named them (<see cref="GridPage{TRow}.RowHeights"/>,
+    /// ADR-0870): null until an answer names some, and again once the Query, the order or the total moves and the answer
+    /// that says so names none.</summary>
+    public RowHeights? RowHeights { get; private set; }
+
+    /// <summary>The rows a Row Panel is open under, each with its panel's height, as the server last named them
+    /// (<see cref="GridPage{TRow}.RowPanelHeights"/>, ADR-0876), held and dropped as <see cref="RowHeights"/> is.</summary>
+    public RowHeights? RowPanelHeights { get; private set; }
+
     /// <summary>Zero rather than null until the first answer: null would claim this empty
     /// Window <em>is</em> the whole result, and a later non-zero start would contradict
     /// it (ADR-0001).</summary>
@@ -384,6 +487,8 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// <summary>The last failure, kept so a Consumer can show it without subscribing.
     /// Cleared by the next answer that lands.</summary>
     public Exception? LastError { get; private set; }
+
+    bool IGridSource<TRow>.AnswerFailed => LastError is not null;
 
     /// <summary>Raised when something the grid paints moved: a fetch started or failed,
     /// an answer landed, or a Sort or Filter change dropped the Window.</summary>
@@ -588,6 +693,8 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         Window = [];
         WindowStart = 0;
         TotalCount = 0;
+        RowHeights = null;
+        RowPanelHeights = null;
         // A new query's first answer is compared with no order token: the restart has moved the
         // version already.
         _orderToken = null;
@@ -659,18 +766,25 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     private async Task RunAsync(
         RowRange wanted, int generation, CancellationTokenSource cancellation, bool carries)
     {
+        // Those who waited for this answer, told last, once everything here says so. One who asks to be told meanwhile
+        // waits for the question it set going.
+        List<TaskCompletionSource> reading = [];
         try
         {
-            var page = await _fetch(new GridQuery(wanted, Sorts, Filter), cancellation.Token)
-                .ConfigureAwait(true);
+            var query = new GridQuery(wanted, Sorts, Filter);
+            var restoring = _restoring;
+            var step = restoring is null ? null : await restoring.Fetch(query, cancellation.Token).ConfigureAwait(true);
+            var page = restoring is null ? await _fetch(query, cancellation.Token).ConfigureAwait(true) : step?.Page;
             // Late and superseded: a newer question has been asked, and this answer is to
             // the old one. Applying it would put rows on screen that nothing asked for —
             // the failure ADR-0001 names when it hands stale-answer discarding to the
             // source.
             if (generation != _generation || _disposed)
                 return;
+            (reading, _reading) = (_reading, []);
             ArgumentNullException.ThrowIfNull(page);
-            Apply(_inFlightNeeded ?? throw new InvalidOperationException("Internal: an answer landed with no rows needed of it."), page, carries);
+            Apply(_inFlightNeeded ?? throw new InvalidOperationException("Internal: an answer landed with no rows needed of it."), page, carries,
+                restoring is null || step is null ? null : new GridRestored<TRow>(restoring.Direction, [], step.Restored) { WentFrom = step.WentFrom });
             _windowAsked = wanted;
             Landed(carries);
         }
@@ -682,8 +796,12 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         {
             if (generation != _generation || _disposed)
                 return;
+            reading.AddRange(_reading);
+            _reading = [];
             _inFlight = null;
             _inFlightNeeded = null;
+            // A step whose cells could not be read is not shown later, when the user is doing something else.
+            _restoring = null;
             IsLoading = false;
             LastError = ex;
             // Set before anyone hears: a handler that scrolls meanwhile asks the question that carries it.
@@ -712,13 +830,16 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             if (ReferenceEquals(_cancellation, cancellation))
                 _cancellation = null;
             cancellation.Dispose();
+            foreach (var read in reading)
+                read.SetResult();
         }
     }
 
     /// <param name="asked">The rows the grid needs, which the answer has to reach.</param>
     /// <param name="page">The answer.</param>
     /// <param name="carries">Whether the question was asked after the data moved on.</param>
-    private void Apply(RowRange asked, GridPage<TRow> page, bool carries)
+    /// <param name="restored">What a step put back, where the answer says so.</param>
+    private void Apply(RowRange asked, GridPage<TRow> page, bool carries, GridRestored<TRow>? restored)
     {
         // A server free to clamp is not free to answer somewhere else: a page that does
         // not reach the row that was asked for leaves the Viewport on Placeholders, and
@@ -760,9 +881,17 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         if (moved)
             RowSequenceVersion++;
         if (keys is not null)
-            RecordChanges(page, keys, carries);
+            RecordChanges(page, keys, carries, restored?.Cells);
         if (carries)
+        {
             LetGoOfNotices();
+            _written.Clear();
+        }
+        if (restored is not null)
+        {
+            Restored = restored;
+            _restoring = null;
+        }
         _orderToken = page.OrderToken;
         _answered = true;
 
@@ -777,6 +906,11 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         Window = page.Rows;
         WindowStart = page.Start;
         TotalCount = page.TotalCount;
+        // The heights held stand while the order and the total do, where a page names none (ADR-0870).
+        if (page.RowHeights is not null ? !page.RowHeights.Equals(RowHeights) : moved || totalMoved)
+            RowHeights = page.RowHeights;
+        if (page.RowPanelHeights is not null ? !page.RowPanelHeights.Equals(RowPanelHeights) : moved || totalMoved)
+            RowPanelHeights = page.RowPanelHeights;
         FetchPinned();
         StateChanged?.Invoke();
         // A result that grew or shrank changed what the counts are made of.
@@ -925,9 +1059,10 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// The Change Highlight of one answer (ADR-0141/0067): its rows paired by key with the Window
     /// it replaces, and the cells whose painted text differs marked; on an answer that carries a
     /// change of data, a row not painted before marked whole where it cannot have slid into view
-    /// (see <see cref="CellChangedAt"/>).
+    /// (see <see cref="CellChangedAt"/>). The rows the user wrote, and the ones a step put
+    /// <paramref name="restored"/> cells back in, are nobody else's change, and are not marked.
     /// </summary>
-    private void RecordChanges(GridPage<TRow> page, object[] keys, bool carries)
+    private void RecordChanges(GridPage<TRow> page, object[] keys, bool carries, GridRestoredCells? restored)
     {
         if (_changeTimes is not { Wanted: true } times || Window.Count == 0)
             return;
@@ -939,6 +1074,12 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         }
         var pairs = new List<(object Key, TRow Old, TRow New)>();
         var appeared = new List<object>();
+        var own = carries ? new HashSet<object>(_written) : [];
+        foreach (var put in restored?.Runs ?? [])
+        {
+            for (var at = Math.Max(put.Start - page.Start, 0); at < Math.Min(put.Start - page.Start + put.Count, keys.Length); at++)
+                own.Add(keys[at]);
+        }
         // Whether the Window painted before reached an end of the result: nothing could slide in
         // past that end, so a row there was not painted because it was not there.
         var reachedTop = WindowStart == 0 && page.Start == 0;
@@ -966,7 +1107,7 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 // and after, as GridSource.From compares a key removed and added again within one
                 // gathering, so both bundled sources mark the same (ADR-0141). A judgement of D6's build.
                 var old = painted[keys[i]];
-                if (!ReferenceEquals(old, page.Rows[i]))
+                if (!ReferenceEquals(old, page.Rows[i]) && !own.Contains(keys[i]))
                     pairs.Add((keys[i], old, page.Rows[i]));
             }
             if (run >= 0)
@@ -987,6 +1128,7 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 run = -1;
             }
         }
+        appeared.RemoveAll(own.Contains);
         times.Record(_columns, pairs, appeared, []);
     }
 
@@ -1157,5 +1299,11 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _cancellation?.Cancel();
         // A read waiting for the interval's end is not asked for.
         _gatherer?.Disarm();
+        // No answer reaches anyone now, so nothing is waited for: a step of the history would otherwise never end.
+        _restoring = null;
+        var reading = _reading;
+        _reading = [];
+        foreach (var read in reading)
+            read.SetResult();
     }
 }

@@ -6,7 +6,8 @@
 
 /** A picture the built-in Chrome draws for a Toolbar Item. */
 export type SheetToolbarIcon =
-    | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'alignLeft' | 'alignCenter' | 'alignRight' | 'percent' | 'comma'
+    | 'increaseFontSize' | 'decreaseFontSize' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'alignTop' | 'alignMiddle' | 'alignBottom' | 'alignLeft' | 'alignCenter' | 'alignRight'
+    | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'mergeCells' | 'percent' | 'comma'
     | 'formatCells' | 'fontColour' | 'fill' | 'borders';
 
 /**

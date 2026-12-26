@@ -21,8 +21,8 @@ name: Hunt
 
 on:
   schedule:
-    # Daily, 04:23 UTC: off the hour, and clear of the weekly long run (ci.yml, Monday 03:17).
-    - cron: '23 4 * * *'
+    # Daily, 15:23 UTC: off the hour, and in the hours in which the fewest runs begin (ADR-0920 section 5).
+    - cron: '23 15 * * *'
   workflow_dispatch:
     inputs:
       repeat:
@@ -42,16 +42,17 @@ on:
         type: number
         default: 4
       diff_seeds:
-        description: 'A sweep of differential seeds, first-last (e.g. 1000-1159), cut into eight slices a host; empty for none'
+        description: 'A sweep of differential seeds, first-last (e.g. 1000-1159), cut into three slices a host; empty for none'
         type: string
         default: ''
   pull_request:
     paths:
       - .github/workflows/hunt.yml
       - tests/browser/counted-run.sh
+      - tests/browser/lanes.sh
       - tests/browser/shard-files.mjs
+      - tests/browser/listing.mjs
       - tests/browser/fixtures.mjs
-      - tests/browser/tags.mjs
       - tests/browser/latency-proxy.mjs
 
 permissions:
@@ -87,73 +88,79 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
       - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/dotnet
-
-      - name: Publish the WebAssembly DemoHost
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm
-
-      - name: Publish the Server host
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server
-
-      - name: Publish the demo API server
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
-
-      # The React DemoHost, which the behaviour specs run on (ADR-0370 section 11), as ci.yml builds it.
-      # Its dependencies are the npm workspace's, which the .NET action installed.
-      - name: Build the React DemoHost
-        working-directory: samples/ExGrid.DemoHost.React
-        run: |
-          npm run build
-          cp -r dist ../../hosts/react
-
-      - uses: actions/upload-artifact@v7
         with:
-          name: hunt-hosts
-          path: hosts/
-          if-no-files-found: error
-          retention-days: 3
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
-  # Ten shards each: CI's full run takes about forty minutes a browser on one runner, so ten
-  # repeats in ten shards take about forty minutes a shard. A shard keeps a spec file's tests
-  # together, except the differential test's, which go round the shards (shard-files.mjs), and
-  # --repeat-each repeats every test inside its shard.
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
+
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: hunt-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 3
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
+
+  # Three shards each, every one in four lanes (lanes.sh, ADR-0920). A shard keeps a spec file's tests
+  # together, except where the file deals them out, the differential test's among them: those go round the
+  # shards (shard-files.mjs). --repeat-each repeats every test inside its shard. It took ten shards while a
+  # runner drove one test at a time: with the widened run 85 jobs, 35 hours of runners a night, which held
+  # every runner the organization has from the pull requests for two hours. Four at once at most, and two of
+  # the widened run's, leave them the rest.
   hunt:
-    name: Hunt, ${{ github.event_name == 'pull_request' && 'three' || 'ten' }} times, against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/10 (Linux, headed)
+    name: Hunt, ${{ github.event_name == 'pull_request' && 'three' || 'ten' }} times, against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/3 (Linux, headed)
     needs: hosts
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      # One at a time on a pull request, beside one of the widened run's: nothing waits for this check, and the pull
+      # request's own run of CI waits for the same runners (ADR-0920 section 5).
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 4 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3]
     # Read alike by shard-files.mjs, which lists the tests, and by the run: a test the listing did not
     # draw would be in no shard.
     env:
       EXGRID_HOSTING: ${{ matrix.hosting }}
-      EXGRID_SHARD: ${{ matrix.shard }}/10
+      EXGRID_SHARD: ${{ matrix.shard }}/3
       # The differential test's seed drawn by this run, beside its fixed ones (ADR-0240 §8).
       EXGRID_DIFF_SEED: ${{ github.run_id }}
     steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           google-chrome --version
           microsoft-edge --version
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: hunt-hosts
-          path: hosts
 
       # The shard's tests, every repetition of each (shard-files.mjs): Playwright's --shard cuts the
       # tests after --repeat-each has multiplied them, and the first run of this workflow ran a third
@@ -174,13 +181,13 @@ jobs:
             echo "Shard ${EXGRID_SHARD} of \`${SPECS}\` takes no test." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Layer 3, each test ${{ env.REPEAT }} times, headed under xvfb
+      - name: Layer 3, each test ${{ env.REPEAT }} times, headed, in four lanes
         if: steps.shard.outputs.tests != ''
         working-directory: tests/browser
         env:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
         run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
+          ./lanes.sh 4
           ./counted-run.sh ${REPEAT} ${{ steps.shard.outputs.tests }} --project=${{ matrix.project }}
           --global-timeout=${RUN_BUDGET}
 
@@ -200,29 +207,37 @@ jobs:
   # runs CPU_THROTTLE times slower (fixtures.mjs). A page a test opens in a context of its own
   # making (browser.newContext in a spec) is not slowed.
   widened:
-    name: Widened against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/4 (Linux, headed)
+    name: Widened against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/2 (Linux, headed)
     needs: hosts
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     env:
       EXGRID_HOSTING: ${{ matrix.hosting }}
-      EXGRID_SHARD: ${{ matrix.shard }}/4
+      EXGRID_SHARD: ${{ matrix.shard }}/2
       EXGRID_DIFF_SEED: ${{ github.run_id }}
     steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
       - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/dotnet
-
-      - uses: actions/download-artifact@v8
         with:
-          name: hunt-hosts
-          path: hosts
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
+
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: Which tests this shard takes
         id: shard
@@ -238,7 +253,7 @@ jobs:
             echo "Shard ${EXGRID_SHARD} of \`${SPECS}\` takes no test." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Layer 3 widened, headed under xvfb
+      - name: Layer 3 widened, headed, in four lanes
         if: steps.shard.outputs.tests != ''
         working-directory: tests/browser
         env:
@@ -246,7 +261,7 @@ jobs:
           EXGRID_RTT_FLOOR: ${{ env.RTT_FLOOR }}
           EXGRID_CPU_THROTTLE: ${{ env.CPU_THROTTLE }}
         run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
+          ./lanes.sh 4
           ./counted-run.sh 1 ${{ steps.shard.outputs.tests }} --project=${{ matrix.project }}
           --global-timeout=${RUN_BUDGET}
 
@@ -265,7 +280,7 @@ jobs:
   # so a race the steps can draw is met one night in many. Each slice runs differential.spec.mjs once over its share of
   # the range, on the two Blazor hosts, where every verdict and answer crosses .NET.
   sweep:
-    name: Differential sweep against ${{ matrix.hosting }}, slice ${{ matrix.slice }}/8 (Linux, headed)
+    name: Differential sweep against ${{ matrix.hosting }}, slice ${{ matrix.slice }}/3 (Linux, headed)
     if: github.event_name == 'workflow_dispatch' && inputs.diff_seeds != ''
     needs: hosts
     runs-on: ubuntu-24.04
@@ -274,16 +289,23 @@ jobs:
       fail-fast: false
       matrix:
         hosting: [wasm, server]
-        slice: [1, 2, 3, 4, 5, 6, 7, 8]
+        slice: [1, 2, 3]
     steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
       - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/dotnet
-
-      - uses: actions/download-artifact@v8
         with:
-          name: hunt-hosts
-          path: hosts
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
+
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: This slice's seeds
         id: seeds
@@ -297,18 +319,18 @@ jobs:
           fi
           first=${BASH_REMATCH[1]}
           last=${BASH_REMATCH[2]}
-          size=$(( (last - first + 8) / 8 ))
+          size=$(( (last - first + 3) / 3 ))
           from=$(( first + (${{ matrix.slice }} - 1) * size ))
           to=$(( from + size - 1 > last ? last : from + size - 1 ))
           if [ "${from}" -gt "${last}" ]; then
-            echo "Slice ${{ matrix.slice }}/8 of ${RANGE} takes no seed." >> "$GITHUB_STEP_SUMMARY"
+            echo "Slice ${{ matrix.slice }}/3 of ${RANGE} takes no seed." >> "$GITHUB_STEP_SUMMARY"
             echo "range=" >> "$GITHUB_OUTPUT"
           else
-            echo "Slice ${{ matrix.slice }}/8: seeds ${from}-${to}" >> "$GITHUB_STEP_SUMMARY"
+            echo "Slice ${{ matrix.slice }}/3: seeds ${from}-${to}" >> "$GITHUB_STEP_SUMMARY"
             echo "range=${from}-${to}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: The differential test over the slice's seeds, headed under xvfb
+      - name: The differential test over the slice's seeds, headed, in four lanes
         if: steps.seeds.outputs.range != ''
         working-directory: tests/browser
         env:
@@ -316,7 +338,7 @@ jobs:
           EXGRID_HOSTING: ${{ matrix.hosting }}
           EXGRID_DIFF_SEEDS: ${{ steps.seeds.outputs.range }}
         run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
+          ./lanes.sh 4
           ./counted-run.sh 1 differential.spec.mjs --project=chrome --global-timeout=${RUN_BUDGET}
 
       - name: Keep the run's records

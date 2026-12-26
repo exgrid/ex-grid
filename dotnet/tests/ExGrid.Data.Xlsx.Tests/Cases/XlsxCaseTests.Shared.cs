@@ -15,23 +15,27 @@ namespace ExGrid.Data.Xlsx.Tests.Cases;
 /// </summary>
 public partial class XlsxCaseTests
 {
-    internal static readonly string[] AllAspects = ["workbook", "sharedStrings", "styles", "theme", "sheets", "batches"];
+    internal static readonly string[] AllAspects = ["workbook", "sharedStrings", "styles", "theme", "sheets", "batches", "comments"];
 
     /// <summary>Takes one step of a write case; true when the step completed the workbook.</summary>
     internal static async Task<bool> Step(XlsxWriter writer, JsonObject step)
     {
-        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows" or "outline"));
+        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows" or "rowHeights" or "outline"));
         switch (verb)
         {
             case "addSheet":
                 var columns = step["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = step["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var frozenPanes = step["frozen"] is JsonArray frozen ? new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!) : null;
-                LastSheet.AddOrUpdate(writer, step["outline"] is JsonObject outline
-                    ? writer.AddSheet(Text(argument!), OutlineInput(outline), null,
-                        [.. (step["hiddenRows"]?.AsArray() ?? []).Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
-                    : step["hiddenRows"] is JsonArray hiddenRows
-                    ? writer.AddSheet(Text(argument!), [.. hiddenRows.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
+                XlsxRowRun[]? hiddenRows = step["hiddenRows"] is JsonArray runs ? [.. runs.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))] : null;
+                XlsxRowHeightRun[]? rowHeights = step["rowHeights"] is JsonArray heights
+                    ? [.. heights.Select(r => new XlsxRowHeightRun((int)r![0]!, (int)r[1]!, (double)r[2]!))] : null;
+                var outlined = step["outline"] is JsonObject outline ? OutlineInput(outline) : null;
+                LastSheet.AddOrUpdate(writer, hiddenRows is not null || rowHeights is not null || outlined is not null
+                    ? writer.AddSheet(Text(argument!), new XlsxSheetOptions
+                    {
+                        Columns = columns, Visibility = visibility, Frozen = frozenPanes, HiddenRows = hiddenRows, RowHeights = rowHeights, Outline = outlined,
+                    })
                     : frozenPanes is not null
                         ? writer.AddSheet(Text(argument!), frozenPanes, columns, visibility)
                         : writer.AddSheet(Text(argument!), columns, visibility));
@@ -51,8 +55,26 @@ public partial class XlsxCaseTests
             case "addTable":
                 Last(writer).AddTable(TableInput(argument!.AsObject()));
                 return false;
+            case "addPivotTable":
+                Last(writer).AddPivotTable(new XlsxPivotTable(Text(Must(argument!.AsObject(), "definition")), Text(Must(argument.AsObject(), "cache"))));
+                return false;
             case "autoFilter":
                 Last(writer).AutoFilter(AutoFilterInput(argument!.AsObject()));
+                return false;
+            case "conditionalFormat":
+                Last(writer).AddConditionalFormat(ConditionalFormatInput(argument!.AsObject()));
+                return false;
+            case "dataValidation":
+                Last(writer).AddDataValidation(DataValidationInput(argument!.AsObject()));
+                return false;
+            case "note":
+                Last(writer).AddNote(NoteInput(argument!.AsObject()));
+                return false;
+            case "commentThread":
+                Last(writer).AddCommentThread(ThreadInput(argument!.AsObject()));
+                return false;
+            case "mergeCells":
+                Last(writer).MergeCells([.. argument!.AsArray().Select(corners => new XlsxMergedCell((int)corners![0]!, (int)corners[1]!, (int)corners[2]!, (int)corners[3]!))]);
                 return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
@@ -222,6 +244,368 @@ public partial class XlsxCaseTests
         _ => (XlsxFilterOperator)(-1),
     };
 
+    /// <summary>A colour in the model's shape: its kind, its value and its tint.</summary>
+    private static JsonObject ColorAnswer(XlsxColor color)
+    {
+        var shown = new JsonObject { ["kind"] = Name(color.Kind) };
+        if (color.Kind != XlsxColorKind.Automatic)
+            shown["value"] = color.Kind == XlsxColorKind.Rgb ? Hex(color.Value) : color.Value;
+        if (color.Tint != 0)
+            shown["tint"] = color.Tint;
+        return shown;
+    }
+
+    /// <summary>A worksheet's conditional formats as read, as a case expects them: the model's shape, what a rule leaves at its default left out.</summary>
+    private static JsonObject ConditionalFormatsAnswer(XlsxConditionalFormatsRead read) => new()
+    {
+        ["formats"] = new JsonArray([.. read.Formats.Select(f => (JsonNode)ConditionalFormatAnswer(f))]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
+    };
+
+    private static JsonObject ValueAnswer(XlsxConditionalValue value)
+    {
+        var stands = new JsonObject { ["type"] = Name(value.Type) };
+        if (value.Value is { } at) stands["value"] = at;
+        if (!value.GreaterOrEqual) stands["greaterOrEqual"] = false;
+        return stands;
+    }
+
+    private static JsonObject DataBarAnswer(XlsxDataBar bar)
+    {
+        var shown = new JsonObject { ["min"] = ValueAnswer(bar.Min), ["max"] = ValueAnswer(bar.Max), ["color"] = ColorAnswer(bar.Color) };
+        if (bar.MinLength != 0) shown["minLength"] = bar.MinLength;
+        if (bar.MaxLength != 100) shown["maxLength"] = bar.MaxLength;
+        if (!bar.ShowValue) shown["showValue"] = false;
+        if (!bar.Gradient) shown["gradient"] = false;
+        if (bar.BorderColor is { } border) shown["borderColor"] = ColorAnswer(border);
+        if (bar.NegativeColor is { } negative) shown["negativeColor"] = ColorAnswer(negative);
+        if (bar.NegativeBorderColor is { } outline) shown["negativeBorderColor"] = ColorAnswer(outline);
+        if (bar.AxisPosition != XlsxDataBarAxisPosition.Automatic) shown["axisPosition"] = Name(bar.AxisPosition);
+        if (bar.AxisColor is { } axis) shown["axisColor"] = ColorAnswer(axis);
+        if (bar.Direction != XlsxDataBarDirection.Context) shown["direction"] = Name(bar.Direction);
+        return shown;
+    }
+
+    private static XlsxConditionalValue ValueInput(JsonNode? value) =>
+        new(Enum.Parse<XlsxConditionalValueType>((string)value!["type"]!, ignoreCase: true), OptionalText(value["value"]), (bool?)value["greaterOrEqual"] ?? true);
+
+    /// <summary>An icon set's name in a file: <c>3Arrows</c>.</summary>
+    private static string IconSetText(XlsxIconSetType set) => set.ToString()
+        .Replace("Three", "3", StringComparison.Ordinal).Replace("Four", "4", StringComparison.Ordinal).Replace("Five", "5", StringComparison.Ordinal);
+
+    private static XlsxIconSetType IconSetInput(JsonNode? name) => Enum.GetValues<XlsxIconSetType>().Single(set => IconSetText(set) == (string?)name);
+
+    private static XlsxDataBar DataBarInput(JsonObject bar)
+    {
+        Known(bar, "min", "max", "minLength", "maxLength", "showValue", "gradient", "axisPosition", "direction", "color", "borderColor", "negativeColor",
+            "negativeBorderColor", "axisColor");
+        return new XlsxDataBar(ValueInput(bar["min"]), ValueInput(bar["max"]), ColorInput(bar["color"])!.Value)
+        {
+            MinLength = (int?)bar["minLength"] ?? 0,
+            MaxLength = (int?)bar["maxLength"] ?? 100,
+            ShowValue = (bool?)bar["showValue"] ?? true,
+            Gradient = (bool?)bar["gradient"] ?? true,
+            BorderColor = ColorInput(bar["borderColor"]),
+            NegativeColor = ColorInput(bar["negativeColor"]),
+            NegativeBorderColor = ColorInput(bar["negativeBorderColor"]),
+            AxisPosition = bar["axisPosition"] is { } axis ? Enum.Parse<XlsxDataBarAxisPosition>((string)axis!, ignoreCase: true) : XlsxDataBarAxisPosition.Automatic,
+            AxisColor = ColorInput(bar["axisColor"]),
+            Direction = bar["direction"] is { } way ? Enum.Parse<XlsxDataBarDirection>((string)way!, ignoreCase: true) : XlsxDataBarDirection.Context,
+        };
+    }
+
+    private static XlsxIconSet IconsInput(JsonObject set) => new(IconSetInput(Must(set, "set")), [.. Must(set, "values").AsArray().Select(ValueInput)])
+    {
+        Reverse = (bool?)set["reverse"] ?? false,
+        ShowValue = (bool?)set["showValue"] ?? true,
+        Icons = set["icons"] is JsonArray icons
+            ? [.. icons.Select(icon => icon is null ? (XlsxIcon?)null : new XlsxIcon(IconSetInput(icon["set"]), (int)icon["index"]!))]
+            : null,
+    };
+
+    private static JsonObject ConditionalFormatAnswer(XlsxConditionalFormat rule)
+    {
+        var shown = new JsonObject { ["reference"] = rule.Reference, ["type"] = Name(rule.Type), ["priority"] = rule.Priority };
+        if (rule.StopIfTrue) shown["stopIfTrue"] = true;
+        if (rule.Operator is { } op) shown["operator"] = Name(op);
+        if (rule.Formulas.Count > 0) shown["formulas"] = new JsonArray([.. rule.Formulas.Select(f => (JsonNode)f)]);
+        if (rule.Text is { } text) shown["text"] = text;
+        if (rule.TimePeriod is { } period) shown["timePeriod"] = Name(period);
+        if (rule.Rank is { } rank) shown["rank"] = rank;
+        if (rule.Percent) shown["percent"] = true;
+        if (rule.Bottom) shown["bottom"] = true;
+        if (!rule.AboveAverage) shown["aboveAverage"] = false;
+        if (rule.EqualAverage) shown["equalAverage"] = true;
+        if (rule.StdDev is { } deviations) shown["stdDev"] = deviations;
+        if (rule.ColorScale.Count > 0)
+        {
+            shown["colorScale"] = new JsonArray([.. rule.ColorScale.Select(point =>
+            {
+                var stands = new JsonObject { ["type"] = Name(point.Type) };
+                if (point.Value is { } value) stands["value"] = value;
+                stands["color"] = ColorAnswer(point.Color);
+                return (JsonNode)stands;
+            })]);
+        }
+        if (rule.DataBar is { } bar) shown["dataBar"] = DataBarAnswer(bar);
+        if (rule.IconSet is { } set)
+        {
+            var icons = new JsonObject { ["set"] = IconSetText(set.Set), ["values"] = new JsonArray([.. set.Values.Select(v => (JsonNode)ValueAnswer(v))]) };
+            if (set.Reverse) icons["reverse"] = true;
+            if (!set.ShowValue) icons["showValue"] = false;
+            if (set.Icons is { } own)
+                icons["icons"] = new JsonArray([.. own.Select(icon => icon is { } known ? new JsonObject { ["set"] = IconSetText(known.Set), ["index"] = known.Index } : null)]);
+            shown["iconSet"] = icons;
+        }
+        if (rule.Format is { } format) shown["format"] = DifferentialAnswer(format);
+        if (rule.IsExtension) shown["isExtension"] = true;
+        return shown;
+    }
+
+    private static JsonObject DifferentialAnswer(XlsxDifferentialFormat format)
+    {
+        var shown = new JsonObject();
+        if (format.NumberFormat is { } code) shown["numberFormat"] = code;
+        if (format.Font is { } font)
+        {
+            var parts = new JsonObject();
+            if (font.Bold is { } bold) parts["bold"] = bold;
+            if (font.Italic is { } italic) parts["italic"] = italic;
+            if (font.Underline is { } underline) parts["underline"] = Name(underline);
+            if (font.Strike is { } strike) parts["strike"] = strike;
+            if (font.Color is { } color) parts["color"] = ColorAnswer(color);
+            shown["font"] = parts;
+        }
+        if (format.Fill is { } fill)
+        {
+            var parts = new JsonObject { ["pattern"] = fill.Pattern };
+            if (fill.Foreground is { } foreground) parts["foreground"] = ColorAnswer(foreground);
+            if (fill.Background is { } background) parts["background"] = ColorAnswer(background);
+            if (fill.IsGradient) parts["gradient"] = true;
+            shown["fill"] = parts;
+        }
+        if (format.Border is { } border)
+        {
+            static JsonObject Edge(XlsxBorderEdge edge)
+            {
+                var drawn = new JsonObject { ["style"] = Name(edge.Style) };
+                if (edge.Color is { } color) drawn["color"] = ColorAnswer(color);
+                return drawn;
+            }
+            var parts = new JsonObject
+            {
+                ["left"] = Edge(border.Left), ["right"] = Edge(border.Right), ["top"] = Edge(border.Top), ["bottom"] = Edge(border.Bottom),
+                ["diagonal"] = Edge(border.Diagonal),
+            };
+            if (border.DiagonalUp) parts["diagonalUp"] = true;
+            if (border.DiagonalDown) parts["diagonalDown"] = true;
+            shown["border"] = parts;
+        }
+        return shown;
+    }
+
+    /// <summary>What a worksheet says about its cells as read, as a case expects it: the model's shape, each cell by its place, what one
+    /// leaves at its default left out.</summary>
+    private static JsonObject CommentsAnswer(XlsxCommentsRead read) => new()
+    {
+        ["notes"] = new JsonArray([.. read.Notes.Select(NoteAnswer)]),
+        ["threads"] = new JsonArray([.. read.Threads.Select(ThreadAnswer)]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
+    };
+
+    private static JsonNode NoteAnswer(XlsxNote note)
+    {
+        var shown = new JsonObject { ["at"] = XlsxCellReference.Format(note.Row, note.Column), ["author"] = note.Author, ["text"] = note.Text };
+        if (note.IsOpen)
+            shown["isOpen"] = true;
+        if (note.IsRich)
+            shown["isRich"] = true;
+        return shown;
+    }
+
+    private static JsonNode ThreadAnswer(XlsxCommentThread thread)
+    {
+        var shown = new JsonObject
+        {
+            ["at"] = XlsxCellReference.Format(thread.Row, thread.Column),
+            ["comments"] = new JsonArray([.. thread.Comments.Select(CommentAnswer)]),
+        };
+        if (thread.IsResolved)
+            shown["isResolved"] = true;
+        return shown;
+    }
+
+    private static JsonNode CommentAnswer(XlsxComment comment)
+    {
+        var shown = new JsonObject();
+        if (comment.Author is { } author)
+        {
+            var person = new JsonObject { ["name"] = author.Name };
+            if (author.UserId is { } userId)
+                person["userId"] = userId;
+            if (author.ProviderId is { } providerId)
+                person["providerId"] = providerId;
+            shown["author"] = person;
+        }
+        if (comment.Posted is { } posted)
+            shown["posted"] = posted;
+        shown["text"] = comment.Text;
+        if (comment.Id is { } id)
+            shown["id"] = id;
+        if (comment.HasMentions)
+            shown["hasMentions"] = true;
+        return shown;
+    }
+
+    /// <summary>A Note as a case writes it, the shape <see cref="NoteAnswer"/> writes.</summary>
+    internal static XlsxNote NoteInput(JsonObject note)
+    {
+        Known(note, "at", "author", "text", "isOpen");
+        var (row, column) = CommentPlace(note);
+        return new XlsxNote(row, column, Text(Must(note, "author")), Text(Must(note, "text"))) { IsOpen = (bool?)note["isOpen"] ?? false };
+    }
+
+    /// <summary>A thread as a case writes it, the shape <see cref="ThreadAnswer"/> writes.</summary>
+    internal static XlsxCommentThread ThreadInput(JsonObject thread)
+    {
+        Known(thread, "at", "comments", "isResolved");
+        var (row, column) = CommentPlace(thread);
+        return new XlsxCommentThread(row, column, [.. Must(thread, "comments").AsArray().Select(c => CommentInput(c!.AsObject()))])
+        {
+            IsResolved = (bool?)thread["isResolved"] ?? false,
+        };
+    }
+
+    private static XlsxComment CommentInput(JsonObject comment)
+    {
+        Known(comment, "author", "posted", "text", "id");
+        XlsxPerson? author = null;
+        if (comment["author"] is JsonObject person)
+        {
+            Known(person, "name", "userId", "providerId");
+            author = new XlsxPerson(Text(Must(person, "name")), OptionalText(person["userId"]), OptionalText(person["providerId"]));
+        }
+        return new XlsxComment(author, (string?)comment["posted"], Text(Must(comment, "text"))) { Id = (string?)comment["id"] };
+    }
+
+    /// <summary>The cell a Note or a thread is on: its <c>at</c>, or a <c>[row, column]</c> no sheet has.</summary>
+    private static (int Row, int Column) CommentPlace(JsonObject on)
+    {
+        if (Must(on, "at") is JsonArray place)
+            return ((int)place[0]!, (int)place[1]!);
+        Assert.True(XlsxCellReference.TryParse((string)on["at"]!, out var row, out var column), $"'{on["at"]}' is no cell.");
+        return (row, column);
+    }
+
+    /// <summary>A worksheet's data validations as read, as a case expects them: the model's shape, what one leaves at its default left out.</summary>
+    private static JsonObject DataValidationsAnswer(XlsxDataValidationsRead read) => new()
+    {
+        ["validations"] = new JsonArray([.. read.Validations.Select(v => (JsonNode)DataValidationAnswer(v))]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(n => (JsonNode)n)]),
+    };
+
+    private static JsonObject DataValidationAnswer(XlsxDataValidation validation)
+    {
+        var shown = new JsonObject { ["reference"] = validation.Reference, ["type"] = Name(validation.Type) };
+        void Flag(string name, bool set)
+        {
+            if (set)
+                shown[name] = true;
+        }
+        void Said(string name, string? text)
+        {
+            if (text is not null)
+                shown[name] = text;
+        }
+        if (validation.Operator != XlsxConditionalOperator.Between)
+            shown["operator"] = Name(validation.Operator);
+        if (validation.Formulas.Count > 0)
+            shown["formulas"] = new JsonArray([.. validation.Formulas.Select(f => (JsonNode)f)]);
+        Flag("allowBlank", validation.AllowBlank);
+        Flag("hidesDropDown", validation.HidesDropDown);
+        Flag("showsInputMessage", validation.ShowsInputMessage);
+        Flag("showsErrorMessage", validation.ShowsErrorMessage);
+        if (validation.ErrorStyle != XlsxDataValidationErrorStyle.Stop)
+            shown["errorStyle"] = Name(validation.ErrorStyle);
+        Said("errorTitle", validation.ErrorTitle);
+        Said("error", validation.Error);
+        Said("promptTitle", validation.PromptTitle);
+        Said("prompt", validation.Prompt);
+        Said("imeMode", validation.ImeMode);
+        Flag("isExtension", validation.IsExtension);
+        return shown;
+    }
+
+    /// <summary>A data validation as a case writes it, the model's shape as <see cref="DataValidationAnswer"/> writes it.</summary>
+    internal static XlsxDataValidation DataValidationInput(JsonObject validation)
+    {
+        Known(validation, "reference", "type", "operator", "formulas", "allowBlank", "hidesDropDown", "showsInputMessage", "showsErrorMessage",
+            "errorStyle", "errorTitle", "error", "promptTitle", "prompt", "imeMode", "isExtension");
+        return new XlsxDataValidation(Text(Must(validation, "reference")), Enum.Parse<XlsxDataValidationType>((string)Must(validation, "type")!, ignoreCase: true))
+        {
+            Operator = validation["operator"] is { } op ? Enum.Parse<XlsxConditionalOperator>((string)op!, ignoreCase: true) : XlsxConditionalOperator.Between,
+            Formulas = validation["formulas"] is JsonArray formulas ? [.. formulas.Select(f => Text(f!))] : [],
+            AllowBlank = (bool?)validation["allowBlank"] ?? false,
+            HidesDropDown = (bool?)validation["hidesDropDown"] ?? false,
+            ShowsInputMessage = (bool?)validation["showsInputMessage"] ?? false,
+            ShowsErrorMessage = (bool?)validation["showsErrorMessage"] ?? false,
+            ErrorStyle = validation["errorStyle"] is { } style ? Enum.Parse<XlsxDataValidationErrorStyle>((string)style!, ignoreCase: true) : XlsxDataValidationErrorStyle.Stop,
+            ErrorTitle = OptionalText(validation["errorTitle"]),
+            Error = OptionalText(validation["error"]),
+            PromptTitle = OptionalText(validation["promptTitle"]),
+            Prompt = OptionalText(validation["prompt"]),
+            ImeMode = (string?)validation["imeMode"],
+            IsExtension = (bool?)validation["isExtension"] ?? false,
+        };
+    }
+
+    /// <summary>A conditional format as a case writes it, the model's shape as <see cref="ConditionalFormatAnswer"/> writes it.</summary>
+    internal static XlsxConditionalFormat ConditionalFormatInput(JsonObject rule)
+    {
+        Known(rule, "reference", "type", "priority", "stopIfTrue", "operator", "formulas", "text", "timePeriod", "rank", "percent", "bottom",
+            "aboveAverage", "equalAverage", "stdDev", "colorScale", "dataBar", "iconSet", "format", "isExtension");
+        return new XlsxConditionalFormat(Text(Must(rule, "reference")), Enum.Parse<XlsxConditionalFormatType>((string)Must(rule, "type")!, ignoreCase: true), (int)Must(rule, "priority"))
+        {
+            StopIfTrue = (bool?)rule["stopIfTrue"] ?? false,
+            Operator = rule["operator"] is { } op ? Enum.Parse<XlsxConditionalOperator>((string)op!, ignoreCase: true) : null,
+            Formulas = rule["formulas"] is JsonArray formulas ? [.. formulas.Select(f => Text(f!))] : [],
+            Text = OptionalText(rule["text"]),
+            TimePeriod = rule["timePeriod"] is { } period ? Enum.Parse<XlsxTimePeriod>((string)period!, ignoreCase: true) : null,
+            Rank = (int?)rule["rank"],
+            Percent = (bool?)rule["percent"] ?? false,
+            Bottom = (bool?)rule["bottom"] ?? false,
+            AboveAverage = (bool?)rule["aboveAverage"] ?? true,
+            EqualAverage = (bool?)rule["equalAverage"] ?? false,
+            StdDev = (int?)rule["stdDev"],
+            ColorScale = rule["colorScale"] is JsonArray points
+                ? [.. points.Select(p => new XlsxColorScalePoint(Enum.Parse<XlsxColorScalePointType>((string)p!["type"]!, ignoreCase: true), ColorInput(p["color"])!.Value, OptionalText(p["value"])))]
+                : [],
+            DataBar = rule["dataBar"] is JsonObject bar ? DataBarInput(bar) : null,
+            IconSet = rule["iconSet"] is JsonObject set ? IconsInput(set) : null,
+            Format = rule["format"] is JsonObject format ? DifferentialInput(format) : null,
+            IsExtension = (bool?)rule["isExtension"] ?? false,
+        };
+    }
+
+    private static XlsxDifferentialFormat DifferentialInput(JsonObject format)
+    {
+        Known(format, "numberFormat", "font", "fill", "border");
+        return new XlsxDifferentialFormat(
+            OptionalText(format["numberFormat"]),
+            format["font"] is JsonObject font ? new XlsxDifferentialFont((bool?)font["bold"], (bool?)font["italic"],
+                font["underline"] is { } u ? Enum.Parse<XlsxUnderline>((string)u!, ignoreCase: true) : null, (bool?)font["strike"], ColorInput(font["color"])) : null,
+            format["fill"] is JsonObject fill ? FillInput(fill) : null,
+            format["border"] is JsonObject border ? BorderInput(border) : null);
+    }
+
+    private static XlsxFill FillInput(JsonNode fill) => new(
+        (string?)fill["pattern"], ColorInput(fill["foreground"]), ColorInput(fill["background"]), (bool?)fill["gradient"] ?? false);
+
+    private static XlsxBorder BorderInput(JsonObject border) => new(
+        EdgeInput(Must(border, "left")), EdgeInput(Must(border, "right")), EdgeInput(Must(border, "top")),
+        EdgeInput(Must(border, "bottom")), EdgeInput(Must(border, "diagonal")),
+        (bool?)border["diagonalUp"] ?? false, (bool?)border["diagonalDown"] ?? false);
+
     /// <summary>Styles as a case writes them, a list it leaves out taken from <see cref="XlsxStyles.Default"/>.</summary>
     internal static XlsxStyles StylesInput(JsonObject styles)
     {
@@ -243,15 +627,11 @@ public partial class XlsxCaseTests
                 },
                 "fills" => result with
                 {
-                    Fills = [.. value!.AsArray().Select(f => new XlsxFill(
-                        (string?)f!["pattern"], ColorInput(f["foreground"]), ColorInput(f["background"]), (bool?)f["gradient"] ?? false))],
+                    Fills = [.. value!.AsArray().Select(f => FillInput(f!))],
                 },
                 "borders" => result with
                 {
-                    Borders = [.. value!.AsArray().Select(b => new XlsxBorder(
-                        EdgeInput(Must(b!.AsObject(), "left")), EdgeInput(Must(b.AsObject(), "right")), EdgeInput(Must(b.AsObject(), "top")),
-                        EdgeInput(Must(b.AsObject(), "bottom")), EdgeInput(Must(b.AsObject(), "diagonal")),
-                        (bool?)b["diagonalUp"] ?? false, (bool?)b["diagonalDown"] ?? false))],
+                    Borders = [.. value!.AsArray().Select(b => BorderInput(b!.AsObject()))],
                 },
                 "cellFormats" => result with
                 {
@@ -292,6 +672,16 @@ public partial class XlsxCaseTests
     /// <summary>The file a read case reads, as tests/cases/README.md writes one.</summary>
     internal static byte[] FileOf(JsonObject file)
     {
+        if (file["protected"] is JsonObject inner)
+        {
+            Known(file, "protected", "password", "scheme", "hash", "keyBits", "spinCount", "integrity", "edits", "info", "damage", "sectorSize");
+            var scheme = (string?)file["scheme"] ?? "agile";
+            return ProtectedFiles.Protect(FileOf(inner), new Protection(
+                Text(Must(file, "password")), scheme, (string?)file["hash"] ?? "SHA512", (int?)file["keyBits"] ?? (scheme == "agile" ? 256 : 128),
+                (int?)file["spinCount"] ?? 1000, (bool?)file["integrity"] ?? true,
+                [.. (file["edits"]?.AsArray() ?? []).Select(edit => (Text(edit![0]!), Text(edit[1]!)))],
+                file["info"] is { } info ? Bytes(info) : null, (string?)file["damage"], (int?)file["sectorSize"] ?? 512));
+        }
         byte[] bytes;
         if (file["bytes"] is { } pieces)
             bytes = Bytes(pieces);
@@ -371,8 +761,8 @@ public partial class XlsxCaseTests
         => System.Text.RegularExpressions.Regex.Replace(escaped, @"\\u([0-9a-fA-F]{4})",
             m => ((char)int.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString());
 
-    /// <summary>The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, <c>{"hex": …}</c> or
-    /// <c>{"repeat": …, "times": n}</c>.</summary>
+    /// <summary>The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, <c>{"hex": …}</c>,
+    /// <c>{"base64": [lines]}</c> or <c>{"repeat": …, "times": n}</c>.</summary>
     internal static byte[] Bytes(JsonNode file)
     {
         var bytes = new List<byte>();
@@ -382,6 +772,9 @@ public partial class XlsxCaseTests
             {
                 case JsonValue text:
                     bytes.AddRange(Encoding.UTF8.GetBytes((string)text!));
+                    break;
+                case JsonObject base64 when base64["base64"] is { } lines:
+                    bytes.AddRange(Convert.FromBase64String(string.Concat(lines.AsArray().Select(line => (string)line!))));
                     break;
                 case JsonObject hex when hex["hex"] is { } written:
                     bytes.AddRange(Convert.FromHexString(((string)written!).Replace(" ", "", StringComparison.Ordinal)));
@@ -442,6 +835,9 @@ public partial class XlsxCaseTests
                     ["hasTheme"] = reader.HasTheme,
                     ["parts"] = new JsonArray([.. reader.Parts.Order(StringComparer.Ordinal).Select(p => (JsonNode)p)]),
                 };
+                // Only where the file holds macros, so that the cases written before ADR-1005 stand as they are.
+                if (reader.HasMacros)
+                    answer["workbook"]!["hasMacros"] = true;
             }
             if (holds.Contains("sharedStrings"))
             {
@@ -487,6 +883,8 @@ public partial class XlsxCaseTests
                         ["frozenPanes"] = sheet.FrozenPanes,
                     };
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
+                    if (sheet.RowHeights.Count > 0)
+                        shown["rowHeights"] = new JsonArray([.. sheet.RowHeights.Select(run => (JsonNode)new JsonArray(run.First, run.Last, run.Height))]);
                     if (sheet.HiddenRowRuns.Count > 0)
                         shown["hiddenRowRuns"] = new JsonArray([.. sheet.HiddenRowRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last))]);
                     // The runs of grouped rows, only where a row is grouped, for the same reason.
@@ -495,6 +893,17 @@ public partial class XlsxCaseTests
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     if (sheet.AutoFilter is { } autoFilter)
                         shown["autoFilter"] = AutoFilterAnswer(autoFilter);
+                    // The conditional formats, only where the sheet has some.
+                    if (sheet.ConditionalFormats is { } conditional && (conditional.Formats.Count > 0 || conditional.NotRead.Count > 0))
+                        shown["conditionalFormats"] = ConditionalFormatsAnswer(conditional);
+                    // The data validations, only where the sheet has some.
+                    if (sheet.DataValidations is { } validations && (validations.Validations.Count > 0 || validations.NotRead.Count > 0))
+                        shown["dataValidations"] = DataValidationsAnswer(validations);
+                    // The Merged Cells, and the references of one that name no range, only where the sheet has one, for the same reason.
+                    if (sheet.MergedCells.Count > 0)
+                        shown["mergedCells"] = new JsonArray([.. sheet.MergedCells.Select(cell => (JsonNode)cell.Reference)]);
+                    if (sheet.MergedCellsNotRead.Count > 0)
+                        shown["mergedCellsNotRead"] = new JsonArray([.. sheet.MergedCellsNotRead.Select(reference => (JsonNode)reference)]);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }
@@ -503,6 +912,8 @@ public partial class XlsxCaseTests
                 if (holds.Contains("batches"))
                     answer["batches"] = everyBatch;
             }
+            if (holds.Contains("comments"))
+                answer["comments"] = new JsonArray([.. Enumerable.Range(0, reader.Sheets.Count).Select(i => reader.Sheets[i].Part is null ? null : CommentsAnswer(reader.ReadComments(i)))]);
             if (saying is not null)
                 throw new InvalidOperationException($"The case expects a refusal saying \"{saying}\", and the file was read.");
             return answer;

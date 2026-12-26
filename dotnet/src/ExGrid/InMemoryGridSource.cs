@@ -1,4 +1,5 @@
 using ExGrid.Cells;
+using ExGrid.Undo;
 
 namespace ExGrid;
 
@@ -16,7 +17,7 @@ namespace ExGrid;
 ///
 /// <para><b>Given a Row Key, it takes live data</b> (ADR-0141): a Change Batch through
 /// <see cref="Apply(GridChangeBatch{TRow})"/>, or a whole new list paired by key through
-/// <see cref="ReplaceAll"/>. The changes are gathered on the source's clock and reach the grid at
+/// <see cref="ReplaceAll(IReadOnlyList{TRow})"/>. The changes are gathered on the source's clock and reach the grid at
 /// most once every <see cref="GatherInterval"/>, from the newest version, never half a batch; the
 /// result is brought up to date incrementally, equal to a whole requery; the Row Sequence Version
 /// moves exactly when the result's sequence moved; the source names its rows by the key
@@ -30,20 +31,27 @@ namespace ExGrid;
 /// test, they are replaced on the thread that applies them. The grid's own calls (a sort, a filter,
 /// <see cref="ReplaceRow"/>, <see cref="PublishGathered"/>) arrive on that context.</para>
 /// </summary>
-public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IBindsToOneCircuit
+public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowFitSource<TRow>, IRowPanelsSource, IBindsToOneCircuit
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
-    private readonly TRow[] _rows;
+    // Replaced by another array only where the user's own rows are added or taken out (ADR-0858).
+    private TRow[] _rows;
     private IReadOnlyList<ColumnInfo<TRow>>? _columns;
     // The rows put after the result, from it (ADR-0600, section 7), and the result without them: what the Query, a
     // change and an edit are compared with. The Window is this and the trailing rows.
     private readonly Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? _trailingRows;
     private IReadOnlyList<TRow> _result = [];
-    // The grouping (ADR-0710), and beside each row of the Window before the trailing rows, what a row the grouping made
+    // The grouping (ADR-0710) or the tree (ADR-0861), the tree again as itself, and beside each row of the Window before the trailing rows, what a row the grouping made
     // stands for, null for a row of the data.
-    private readonly Rows.RowGroupArranger<TRow>? _arranger;
+    private readonly Rows.IRowArranger<TRow>? _arranger;
+    private readonly Rows.RowTreeArranger<TRow>? _tree;
+    // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a group
+    // row stands for is.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> _trailed = new();
     private IReadOnlyList<Rows.MadeRow?> _madeFor = [];
+    // What the grid paints of each row of the Window that its instance does not say, where a tree is shown.
+    private IReadOnlyList<int>? _signs;
 
     // ---- Live data, under a Row Key (ADR-0141). All null or empty without one. ----------------
 
@@ -67,6 +75,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     // A whole new list put the base in another order since the Window was last computed (D7): the
     // Window's ordinals are of the order before, and the next publication requeries whole.
     private bool _reordered;
+    // Moves with every change to which rows are held, their order and what stands under what, and with no other: a step that
+    // places rows is planned over it (ADR-0790 section 6).
+    private long _shape;
 
     internal InMemoryGridSource(
         IReadOnlyList<TRow> rows, Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? trailingRows = null, Rows.GridRowGrouping<TRow>? grouping = null)
@@ -81,15 +92,21 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _rows = rows.ToArray();
         Show(_rows, Arranged(_rows, [], []));
         Marks = new Rows.InMemoryRowMarks<TRow>(this, _rows);
+        RowPanels = PanelsOf();
     }
 
     internal InMemoryGridSource(
         IReadOnlyList<TRow> rows, Func<TRow, object> rowKey, TimeProvider clock, Func<IReadOnlyList<TRow>, IReadOnlyList<TRow>>? trailingRows = null,
-        Rows.GridRowGrouping<TRow>? grouping = null)
+        Rows.GridRowGrouping<TRow>? grouping = null, Rows.GridRowTree<TRow>? tree = null)
     {
         _key = rowKey;
         _trailingRows = trailingRows;
         (_arranger, Groups) = Grouped(grouping);
+        if (tree is not null)
+        {
+            _arranger = _tree = new Rows.RowTreeArranger<TRow>(tree, rowKey);
+            Tree = new Rows.RowTree<TRow>(_tree, Rearrange);
+        }
         // Keys are checked before anything is kept: a repeated or null key is refused by name.
         _keyed = new KeyedRows<TRow>(rows, rowKey);
         _rows = [];
@@ -99,11 +116,15 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _gatherer = new ChangeGatherer(clock, OnGatherDue);
         _changeTimes = new CellChangeTimes<TRow>(rowKey, clock);
         Marks = new Rows.InMemoryRowMarks<TRow>(this);
+        RowPanels = PanelsOf();
     }
 
     /// <summary>The groups of this source's rows, and which are open (ADR-0710); null for a source made without a
     /// grouping.</summary>
     public Rows.RowGroups<TRow>? Groups { get; }
+
+    /// <summary>The tree of this source's rows, and which are open (ADR-0861); null for a source made without one.</summary>
+    public Rows.RowTree<TRow>? Tree { get; }
 
     /// <summary>The Row Marks of this source (ADR-0043): kept per row of the base, by
     /// identity, and carried across <see cref="ReplaceRow"/>. What a Mark Column bound to
@@ -112,6 +133,98 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     public Rows.InMemoryRowMarks<TRow> Marks { get; }
 
     Rows.IRowMarks<TRow>? IGridSource<TRow>.Marks => Marks;
+
+    /// <summary>What the user has changed in this source and not saved (ADR-0858); null until
+    /// <see cref="TrackUnsaved"/> is called.</summary>
+    public Rows.UnsavedChanges<TRow>? Unsaved { get; private set; }
+
+    /// <summary>
+    /// Keeps, from now on, what the user changes and has not saved (ADR-0858): every <see cref="ReplaceRow"/>, Replace All,
+    /// insertion and <see cref="DeleteRows"/>, so the changes can be saved together, marked in the grid and put back. Live
+    /// changes are the server's and are not unsaved. Needs a Row Key, and is called once, before the user's first change.
+    /// </summary>
+    /// <param name="rebase">Makes one row where live data has changed a row the user has changed too: the user's version, the
+    /// version it was made from, and the server's newest, which it answers with the user's own values in it, as in
+    /// <c>(mine, start, theirs) => theirs with { Price = mine.Price == start.Price ? theirs.Price : mine.Price }</c>. Answer
+    /// the server's row itself where nothing of the user's is left. It is called under the source's lock, so it reads
+    /// nothing but the rows. Null is for a source without live data: a live change that meets the user's is then refused,
+    /// with an <see cref="InvalidOperationException"/>, rather than either being lost.</param>
+    /// <exception cref="InvalidOperationException">The source was given no Row Key, or tracks already.</exception>
+    public Rows.UnsavedChanges<TRow> TrackUnsaved(Func<TRow, TRow, TRow, TRow>? rebase = null)
+    {
+        if (_keyed is null)
+            throw NoKey(nameof(TrackUnsaved));
+        if (Unsaved is not null)
+            throw new InvalidOperationException("This source tracks what is unsaved already: read Unsaved (ADR-0858).");
+        return Unsaved = new Rows.UnsavedChanges<TRow>(this, _gate, rebase);
+    }
+
+    internal object KeyOfRow(TRow row) => _keyed!.KeyOf(row, "The row");
+
+    /// <summary>Puts rows back as one change of the user's own (ADR-0858): <paramref name="plan"/> is read under the lock,
+    /// and <paramref name="taken"/> called under it once the change is in.</summary>
+    internal void PutBack(Func<Rows.UnsavedChanges<TRow>.PutBackPlan> plan, Action taken)
+    {
+        var keyed = _keyed!;
+        bool raise;
+        // Putting everything back is the user's own change too, and one step of their history (ADR-0790).
+        RowsWrite<TRow>[] writes = [];
+        lock (_gate)
+        {
+            var (changed, removed, restored) = plan();
+            var change = new ChangePlan([.. restored.Select(row => (row.Key, row.Row))], changed, removed, []);
+            if (restored.Count > 0)
+                change = change with { Order = OrderPutBack(OrderedKeys(keyed).Where(key => !removed.Contains(key)), restored) };
+            var gone = Recording && removed.Count > 0 ? RunsHeld(keyed, [.. removed]) : [];
+            var pairs = changed.ConvertAll(row => new Finding.GridReplacedRow<TRow>(HeldUnder(keyed, row.Key), row.Row));
+            Fold(keyed, change, byUser: true);
+            var back = Recording && restored.Count > 0 ? RunsHeld(keyed, [.. restored.Select(row => row.Key)]) : [];
+            writes = [new RowsWrite<TRow>.Moved(false, gone), new RowsWrite<TRow>.Replaced(pairs), new RowsWrite<TRow>.Moved(true, back)];
+            taken();
+            raise = PublishPending();
+        }
+        Published(raise);
+        Record(writes);
+    }
+
+    private static TRow HeldUnder(KeyedRows<TRow> keyed, object key) => keyed.TryGet(key, out var row, out _)
+        ? row
+        : throw new InvalidOperationException($"Internal: the Row Key '{key}' is not held.");
+
+    /// <summary>The runs the rows under these keys make among the rows held.</summary>
+    private static List<RowRun<TRow>> RunsHeld(KeyedRows<TRow> keyed, HashSet<object> keys) =>
+        StepDraft<TRow>.RunsOf(OrderedKeys(keyed), keys, key => HeldUnder(keyed, key), key => key);
+
+    /// <summary>Puts deleted keys back where they stood: each after the key it followed, once that one is there, the last
+    /// deleted first.</summary>
+    private static object[] OrderPutBack(IEnumerable<object> held, List<(object Key, TRow Row, object? After)> restored)
+    {
+        var order = held.ToList();
+        var waiting = restored;
+        while (waiting.Count > 0)
+        {
+            var left = new List<(object Key, TRow Row, object? After)>();
+            foreach (var row in waiting)
+            {
+                var at = row.After is null ? 0 : order.IndexOf(row.After) + 1;
+                if (row.After is not null && at == 0)
+                    left.Add(row);
+                else
+                    order.Insert(at, row.Key);
+            }
+            if (left.Count == waiting.Count)
+            {
+                // What they followed is gone for good: they come back at the end.
+                order.AddRange(left.Select(row => row.Key).Reverse());
+                break;
+            }
+            waiting = left;
+        }
+        return [.. order];
+    }
+
+    /// <summary>The keys held, in the source's order.</summary>
+    private static List<object> OrderedKeys(KeyedRows<TRow> keyed) => [.. keyed.Snapshot().Rows.Select(row => keyed.KeyOf(row, "The row"))];
 
     /// <summary>The Row Key this source was given (ADR-0140/0141), or null for none. The grid
     /// pairs a row's next version with the one it painted by it.</summary>
@@ -196,9 +309,157 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// <summary>None: the Window holds every Pinned Row (ADR-0600).</summary>
     public IReadOnlyList<GridPinnedRow<TRow>> PinnedRows => [];
 
-    /// <summary>How far each open group of a grouped source reaches, so the grid holds its row while its rows scroll by;
-    /// null without a grouping, or where the grouping holds none (ADR-0711).</summary>
+    /// <summary>How far each open group of a grouped source, or each open row of a tree, reaches, so the grid holds its row while
+    /// its rows scroll by; null without either, or where it holds none (ADR-0711).</summary>
     public GridGroupSpans<TRow>? GroupSpans { get; private set; }
+
+    private Func<TRow, double?>? _rowHeightOf;
+    // The heights last answered, and the Window they were answered for: null while they are owed.
+    private RowHeights? _rowHeights;
+    private IReadOnlyList<TRow>? _heightsOf;
+
+    /// <summary>
+    /// The height of a row that is not the grid's row height, in CSS pixels, and null for one that is (ADR-0870), which
+    /// where a column wraps is the height its text takes (ADR-0872); null, as it is unless set, where no row has one of its
+    /// own. Asked of every row of the result each time the result
+    /// changes, the group, subtotal and trailing rows among them, so the grid knows where each row stands without painting
+    /// it. Heights kept beside the rows, one the user dragged, say, are asked again by <see cref="RowHeightsChanged"/>.
+    /// Setting it asks every row, and raises <see cref="StateChanged"/>.
+    /// </summary>
+    public Func<TRow, double?>? RowHeightOf
+    {
+        get => _rowHeightOf;
+        set
+        {
+            if (ReferenceEquals(_rowHeightOf, value))
+                return;
+            _rowHeightOf = value;
+            _heightsOf = null;
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The heights of the rows of the result (ADR-0870): what <see cref="RowHeightOf"/> answers, and for a row it
+    /// answers nothing for, what the text of its wrapped cells takes (ADR-0872); null where neither is asked. The same
+    /// instance while no height has changed.</summary>
+    public RowHeights? RowHeights
+    {
+        get
+        {
+            var (own, fitted) = (_rowHeightOf, _fitted);
+            if (own is null && fitted is null)
+                return null;
+            var window = Window;
+            if (!ReferenceEquals(_heightsOf, window))
+            {
+                fitted?.LetGo(BaseCount(), BaseRows, window);
+                var heights = global::ExGrid.RowHeights.OfRows(window.Count, at => own?.Invoke(window[at]) ?? fitted?.HeightOf(window[at]));
+                if (!heights.Equals(_rowHeights))
+                    _rowHeights = heights;
+                _heightsOf = window;
+            }
+            return _rowHeights;
+        }
+    }
+
+    // What the grid's wrapped columns ask of each row, and what was counted (ADR-0872); null where none wraps.
+    private FittedHeights? _fitted;
+
+    /// <summary>Every row is in hand, so each is as tall as the text of its wrapped cells takes (ADR-0872), unless
+    /// <see cref="RowHeightOf"/> answers a height of its own for it. A row's text is counted once, and again when the row, a
+    /// wrapped column or its width changes.</summary>
+    /// <param name="fit">What a row's height is counted by, or null for nothing.</param>
+    public void OnRowFitChanged(GridRowFit<TRow>? fit)
+    {
+        if (ReferenceEquals(fit, _fitted?.Fit))
+            return;
+        var before = RowHeights;
+        _fitted = fit is null ? null : new FittedHeights(fit);
+        _heightsOf = null;
+        if (!ReferenceEquals(before, RowHeights))
+            StateChanged?.Invoke();
+    }
+
+    // The height each row's text takes, counted once for each row: a row that changed is another instance (ADR-0003), and
+    // one that is a value is counted each time. The rows a Filter hides are kept, since it may show them again.
+    private sealed class FittedHeights(GridRowFit<TRow> fit)
+    {
+        private const int LeastKept = 4096;
+
+        private Dictionary<object, double?> _heights = new(ReferenceEqualityComparer.Instance);
+
+        internal GridRowFit<TRow> Fit => fit;
+
+        // Lets go the rows no longer in hand, as soon as they are as many as the rows that are: a live source's old versions, and
+        // the group rows of arrangements before.
+        internal void LetGo(int inHandCount, Func<IReadOnlyList<TRow>> inHand, IReadOnlyList<TRow> window)
+        {
+            if (_heights.Count <= Math.Max(LeastKept, 2 * ((long)inHandCount + window.Count)))
+                return;
+            var held = new Dictionary<object, double?>(inHandCount, ReferenceEqualityComparer.Instance);
+            foreach (var row in inHand().Concat(window))
+            {
+                if (row is not null && _heights.TryGetValue(row, out var height))
+                    held.TryAdd(row, height);
+            }
+            _heights = held;
+        }
+
+        internal double? HeightOf(TRow row)
+        {
+            if (typeof(TRow).IsValueType || row is null)
+                return fit.HeightOf(row);
+            if (!_heights.TryGetValue(row, out var height))
+                _heights.Add(row, height = fit.HeightOf(row));
+            return height;
+        }
+    }
+
+    /// <summary>Asks <see cref="RowHeightOf"/> again for every row of the result (ADR-0870): call it when a height kept beside
+    /// the rows changed. The grid keeps the row at its top edge where it is; the rows, their order and the Selection
+    /// stand. Refused while <see cref="RowHeightOf"/> is not set.</summary>
+    public void RowHeightsChanged()
+    {
+        if (_rowHeightOf is null)
+            throw new InvalidOperationException("RowHeightOf is not set, so no row of this source has a height of its own to ask again (ADR-0870).");
+        var before = RowHeights;
+        _heightsOf = null;
+        if (!ReferenceEquals(before, RowHeights))
+            StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// How tall the Row Panel under a row is once it is open, in CSS pixels, and null for a row with none to open (ADR-0876);
+    /// null, as it is unless set, where no row has one. Said and never measured: contents taller than it scroll in it. Asked of
+    /// this source's rows alone, never of a group, a subtotal or a trailing row, and again for every panel open by
+    /// <see cref="Rows.RowPanels{TRow}.HeightsChanged"/>. The grid's <c>RowPanel</c> fills the panels, and <see cref="RowPanels"/> says
+    /// which are open. Refused on a source without a Row Key.
+    /// </summary>
+    public Func<TRow, double?>? RowPanelHeightOf
+    {
+        get => RowPanels.HeightOf;
+        set
+        {
+            if (!ReferenceEquals(RowPanels.HeightOf, value))
+                RowPanels.Take(value);
+        }
+    }
+
+    /// <summary>Which Row Panels of this source are open (ADR-0876); none while <see cref="RowPanelHeightOf"/> is not
+    /// set.</summary>
+    public Rows.RowPanels<TRow> RowPanels { get; }
+
+    /// <summary>The rows of the result whose panel is open, each with its panel's height (ADR-0876); null while there are none.
+    /// The same instance while none has changed.</summary>
+    public RowHeights? RowPanelHeights => RowPanels.Over(Window);
+
+    private Rows.RowPanels<TRow> PanelsOf() => new(_key, Holds, BaseRows, () => Window, () => StateChanged?.Invoke());
+
+    private bool Holds(object key)
+    {
+        lock (_gate)
+            return _keyed is not null && _keyed.Holds(key);
+    }
 
     /// <summary>Always 0: everything is in hand, so the Window is the whole result and
     /// starts at its beginning (ADR-0001).</summary>
@@ -233,6 +494,37 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// a moved sequence, a replaced row, live changes reaching the grid; the binding layer
     /// repushes from here. A no-op raises nothing.</summary>
     public event Action? StateChanged;
+
+    // ---- Undo (ADR-0790) -------------------------------------------------------------------------
+
+    /// <summary>
+    /// The undo stack this source records the user's writes in (ADR-0790): what <see cref="ReplaceRow"/>,
+    /// <see cref="ReplaceRows"/>,
+    /// <see cref="Replace(Finding.GridReplaceRequest, Func{TRow, string, string, Finding.GridReplaceWrite{TRow}}, Func{TRow, string, string}, IReadOnlyList{GridColumn{TRow}})"/>,
+    /// <see cref="InsertRows"/> and the like, <see cref="DeleteRows"/> and the Unsaved Changes' <c>Discard</c> write. Null, unless set, for none. Give the grid the same one. Live data, a Change Batch or a new list, is never
+    /// recorded. An application whose store owns the rows and has a history of its own sets none here.
+    /// </summary>
+    public GridUndoStack? History { get; set; }
+
+    /// <summary>
+    /// Puts back a row that a live change has replaced since the step (ADR-0790 section 6): given the row as it stands now,
+    /// and as the step found it and left it, answers the row now with what differs between those two as it should be, a
+    /// new instance, or null where that cannot be done, and the step is refused. The arguments are <c>now</c>, <c>from</c>
+    /// and <c>to</c>, and what is put back is <c>to</c>'s. Answer null too where <c>now</c> no longer holds what the step wrote,
+    /// <c>from</c>'s value: nothing else checks it, and the undo would take back somebody else's change unseen. Unless set,
+    /// a step over a row that a live change has replaced is refused. It may be asked more than once for one step, and only
+    /// answers: it writes nothing.
+    /// </summary>
+    public Func<TRow, TRow, TRow, TRow?>? RestoreRow { get; set; }
+
+    /// <summary>Raised for each step of <see cref="History"/> that was undone or redone in this source, once the stack has
+    /// moved, with the rows as they stood and stand: where an application that saves each edit saves its undo (ADR-0790
+    /// section 7).</summary>
+    public event Action<GridRestored<TRow>>? RowsRestored;
+
+    /// <summary>What the last undo or redo put back, which the grid selects, brings into view and says (ADR-0790); null
+    /// while there has been none.</summary>
+    public GridRestored<TRow>? Restored { get; private set; }
 
     /// <summary>Takes the grid's columns and requeries under the Filter and Sorts in
     /// force. The same columns again are a no-op, and new ones raise
@@ -294,6 +586,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         if (_keyed is not null)
         {
             ReplaceKeyedRow(row, replacement);
+            Record(new RowsWrite<TRow>.Replaced([new(row, replacement)]));
             return;
         }
         // Located by identity, never by value: with record rows, value equality would
@@ -353,6 +646,291 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             RowSequenceVersion++;
         Show(next, arranged, new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [replacement] = row });
         StateChanged?.Invoke();
+        Record(new RowsWrite<TRow>.Replaced([new(row, replacement)]));
+    }
+
+    /// <summary>
+    /// Several rows replaced as one change, each as <see cref="ReplaceRow"/> replaces one (ADR-0790): one requery, one move
+    /// of the Row Sequence Version at most, and one step of <see cref="History"/>. A paste, a fill or a Delete writes its
+    /// rows so. Every row is checked before any is taken in, and one that is refused, or named twice, leaves them all as
+    /// they were.
+    /// </summary>
+    /// <param name="changes">Each row as this source holds it, and the new instance that takes its place.</param>
+    /// <exception cref="ArgumentException">A replacement is the row itself, a row is named twice, or a row is not held by
+    /// this source, or no longer in that version.</exception>
+    public void ReplaceRows(IReadOnlyList<Finding.GridReplacedRow<TRow>> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var named = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var (before, after) in changes)
+        {
+            if (before is null || after is null)
+                throw new ArgumentException("A change replaces a row by a row, and one of the two is null.", nameof(changes));
+            if (ReferenceEquals(before, after))
+            {
+                throw new ArgumentException(
+                    "A replacement is the same instance as its row. An in-place rewrite does not reach the screen: hand over " +
+                    "a new instance; identity is the change signal (ADR-0003/0007).", nameof(changes));
+            }
+            if (!named.Add(before))
+                throw new ArgumentException("A row is replaced twice in one change: hand over the last replacement alone (ADR-0790).", nameof(changes));
+        }
+        if (changes.Count == 0)
+            return;
+        if (!TryReplaceRows(changes))
+        {
+            throw new ArgumentException(
+                "A row changed since this version of it was taken: a live change replaced it, or it is not in this source. A " +
+                "replacement built from it would quietly undo that change, so nothing was written (ADR-0141/0142); build the " +
+                "edits on the rows as the source holds them now.", nameof(changes));
+        }
+        Record(new RowsWrite<TRow>.Replaced([.. changes]));
+    }
+
+    /// <summary>
+    /// Adds the user's own rows at the end of the source's order (ADR-0858), as one change: one requery, one move of the Row
+    /// Sequence Version at most. A Sort in force places them by their values, and a Filter that leaves them out does not
+    /// show them. Under a Row Key they reach the grid at once, with the live changes gathered so far, and the Change
+    /// Highlight marks nothing of them. A row or a key the source already holds is refused by name, and nothing is added.
+    /// </summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <exception cref="ArgumentException">The rows are refused; the message says why.</exception>
+    public void InsertRows(IReadOnlyList<TRow> rows) => Insert(rows, default, 0);
+
+    /// <summary>Adds the user's own rows before a row this source holds, in the source's own order, as
+    /// <see cref="InsertRows"/> adds them at the end (ADR-0858).</summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <param name="beside">The row they come before; null, as in a source with no rows, puts them at the end.</param>
+    /// <exception cref="ArgumentException">The rows or the neighbour are refused; the message says why.</exception>
+    public void InsertRowsBefore(IReadOnlyList<TRow> rows, TRow? beside) => Insert(rows, beside, 0);
+
+    /// <summary>Adds the user's own rows after a row this source holds, in the source's own order, as
+    /// <see cref="InsertRows"/> adds them at the end (ADR-0858).</summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <param name="beside">The row they come after; null, as in a source with no rows, puts them at the end.</param>
+    /// <exception cref="ArgumentException">The rows or the neighbour are refused; the message says why.</exception>
+    public void InsertRowsAfter(IReadOnlyList<TRow> rows, TRow? beside) => Insert(rows, beside, 1);
+
+    private void Insert(IReadOnlyList<TRow> rows, TRow? beside, int step)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+            return;
+        if (_keyed is { } keyed)
+        {
+            bool raise;
+            List<RowRun<TRow>>? runs;
+            lock (_gate)
+            {
+                var plan = PlanOf(keyed, new GridChangeBatch<TRow>(rows, [], []));
+                if (beside is not null)
+                {
+                    // At the end is where a row added goes already; elsewhere the keys say the order.
+                    var named = HeldKey(keyed, beside, nameof(beside));
+                    var keys = OrderedKeys(keyed);
+                    keys.InsertRange(keys.IndexOf(named) + step, plan.Added.Select(added => added.Key));
+                    plan = plan with { Order = [.. keys] };
+                }
+                raise = TakeOwn(keyed, plan);
+                runs = Recording ? RunsHeld(keyed, [.. plan.Added.Select(added => added.Key)]) : null;
+            }
+            Published(raise);
+            if (runs is not null)
+                Record(new RowsWrite<TRow>.Moved(true, runs));
+            return;
+        }
+        var at = beside is null ? _rows.Length : IndexOf(beside, nameof(beside)) + step;
+        Rearrange([.. _rows[..at], .. rows, .. _rows[at..]], nameof(rows));
+        Record(new RowsWrite<TRow>.Moved(true, RunsAmong(rows)));
+    }
+
+    // Without a Row Key a row is its own name.
+    private List<RowRun<TRow>> RunsAmong(IReadOnlyList<TRow> rows) => StepDraft<TRow>.RunsOf(
+        [.. _rows.Cast<object>()], new HashSet<object>(rows.Cast<object>(), ReferenceEqualityComparer.Instance), row => (TRow)row, row => row);
+
+    /// <summary>
+    /// Takes the user's own rows out (ADR-0858), each the instance the grid painted, as one change. One that is not in this
+    /// source, an earlier version of a row a live change has replaced, or one named twice, is refused by name and nothing
+    /// is taken out: the user pressed Delete over what they saw, and it is no longer that.
+    /// </summary>
+    /// <param name="rows">The rows to take out.</param>
+    /// <exception cref="ArgumentException">A row is refused; the message says why.</exception>
+    public void DeleteRows(IReadOnlyList<TRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+            return;
+        var gone = new HashSet<TRow>(rows, RowIdentity.Instance);
+        if (gone.Count != rows.Count)
+            throw new ArgumentException("A row is deleted twice in one change (ADR-0858).", nameof(rows));
+        if (_keyed is { } keyed)
+        {
+            bool raise;
+            List<RowRun<TRow>>? runs;
+            lock (_gate)
+            {
+                var removed = rows.Select(row => HeldKey(keyed, row, nameof(rows))).ToList();
+                var keys = new HashSet<object>(removed);
+                if (keys.Count != removed.Count)
+                    throw new ArgumentException("A row is deleted twice in one change (ADR-0858).", nameof(rows));
+                runs = Recording ? RunsHeld(keyed, keys) : null;
+                raise = TakeOwn(keyed, new ChangePlan([], [], removed, []));
+            }
+            Published(raise);
+            if (runs is not null)
+                Record(new RowsWrite<TRow>.Moved(false, runs));
+            return;
+        }
+        foreach (var row in rows)
+            IndexOf(row, nameof(rows));
+        var stood = RunsAmong(rows);
+        Rearrange([.. _rows.Where(row => !gone.Contains(row))], nameof(rows));
+        Record(new RowsWrite<TRow>.Moved(false, stood));
+    }
+
+    /// <summary>Under the lock: takes in a checked change of the user's own, at once and with whatever was gathered
+    /// (ADR-0141), and tells the Unsaved Changes of it (ADR-0858). <paramref name="restored"/> is what it puts back, where it
+    /// is an undo or a redo. True when the grid has something new to hear.</summary>
+    private bool TakeOwn(KeyedRows<TRow> keyed, ChangePlan plan, GridRestored<TRow>? restored = null)
+    {
+        if (Unsaved is not { } unsaved)
+        {
+            Fold(keyed, plan, byUser: true);
+        }
+        else
+        {
+            var edited = plan.Changed.ConvertAll(change => HeldUnder(keyed, change.Key));
+            var order = plan.Removed.Count == 0 ? [] : OrderedKeys(keyed);
+            var gone = plan.Removed.ToDictionary(key => key, key => HeldUnder(keyed, key));
+            Fold(keyed, plan, byUser: true);
+            TrackDeleted(unsaved, order, gone);
+            for (var i = 0; i < edited.Count; i++)
+                unsaved.Edited(plan.Changed[i].Key, edited[i], plan.Changed[i].Row);
+            foreach (var (key, row) in plan.Added)
+                unsaved.Inserted(key, row);
+        }
+        Restored = restored is null ? Restored : WhereFrom(restored);
+        // Rows that a Filter hides change nothing the grid paints, and the user is still told of an undo.
+        return PublishPending() | restored is not null;
+    }
+
+    // What a step put back, with where the rows it took out stood where there is nothing else of it to show: the grid takes the
+    // Focus there, as after a deletion (ADR-0858). Asked while the Window is still the one they stand in.
+    private GridRestored<TRow> WhereFrom(GridRestored<TRow> restored)
+    {
+        if (restored.Rows.Any(row => row.After is not null))
+            return restored;
+        object NameOf(TRow row) => _key is { } key ? key(row) : row!;
+        var went = new HashSet<object>(restored.Rows.Select(row => NameOf(row.Before!)), _key is null ? ReferenceEqualityComparer.Instance : null);
+        for (var at = 0; at < Window.Count; at++)
+        {
+            if (went.Contains(NameOf(Window[at])))
+                return new GridRestored<TRow>(restored.Direction, restored.Rows) { WentFrom = at };
+        }
+        return restored;
+    }
+
+    /// <summary>Tells the Unsaved Changes of rows deleted, in the source's order, so those deleted together come back in it.</summary>
+    private static void TrackDeleted(Rows.UnsavedChanges<TRow> unsaved, List<object> order, Dictionary<object, TRow> taken)
+    {
+        object? last = null;
+        foreach (var key in order)
+        {
+            var added = unsaved.IsAdded(key);
+            if (taken.TryGetValue(key, out var row))
+                unsaved.Deleted(key, row, last);
+            if (!added)
+                last = key;
+        }
+    }
+
+    /// <summary>
+    /// This source's own rows at these positions of the result, each once and from top to bottom: what a Delete Rows Intent
+    /// names (ADR-0858). A group row, a subtotal row and a trailing row are not its own, and are left out. The positions
+    /// are read under <paramref name="rowSequenceVersion"/>, and refused where the order has moved since.
+    /// </summary>
+    /// <param name="ranges">The positions.</param>
+    /// <param name="rowSequenceVersion">The order they are written in.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The order has moved since.</exception>
+    public IReadOnlyList<TRow> OwnRowsAt(IReadOnlyList<RowRange> ranges, int rowSequenceVersion)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        if (RowSequenceVersion != rowSequenceVersion)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rowSequenceVersion), rowSequenceVersion,
+                $"The positions were read under the Row Sequence Version {rowSequenceVersion} and this source is at " +
+                $"{RowSequenceVersion}: they name other rows now (ADR-0011, ADR-0858).");
+        }
+        var own = _arranger is null ? _result.Count : _madeFor.Count;
+        var named = new SortedSet<int>();
+        foreach (var range in ranges)
+        {
+            for (var at = range.Start; at < Math.Min((long)range.Start + range.Count, own); at++)
+            {
+                if (_arranger is null || _madeFor[at] is null)
+                    named.Add(at);
+            }
+        }
+        return [.. named.Select(at => OwnOf(Window[at]))];
+    }
+
+    /// <summary>The row of this source a painted row stands for: what a tree's <c>ParentRow</c> made stands for the row it was
+    /// made of (ADR-0861), and any other row for itself.</summary>
+    internal TRow OwnOf(TRow row) => _tree is { } tree && tree.IsMade(row, out var of) ? of : row;
+
+    /// <summary>The key of a row this source holds, in this version of it.</summary>
+    private object HeldKey(KeyedRows<TRow> keyed, TRow row, string paramName)
+    {
+        var own = OwnOf(row);
+        var key = keyed.KeyOf(own, "The row");
+        if (keyed.TryGet(key, out var held, out _) && ReferenceEquals(held, own))
+            return key;
+        throw new ArgumentException(
+            $"The row under the Row Key '{key}' is not this version of it in this source: a live change replaced it, or took it " +
+            "out. Nothing was written (ADR-0141, ADR-0858).", paramName);
+    }
+
+    /// <summary>Where a row stands in the source's order, without a Row Key: by identity, as an edit finds it.</summary>
+    private int IndexOf(TRow row, string paramName)
+    {
+        for (var i = 0; i < _rows.Length; i++)
+        {
+            if (ReferenceEquals(_rows[i], row))
+                return i;
+        }
+        throw new ArgumentException("The row is not in this source, or is an earlier version of one that is. Nothing was written (ADR-0858).", paramName);
+    }
+
+    /// <summary>Without a Row Key, the rows as the user's own insertion or deletion leaves them, or a step that takes one back,
+    /// with the rows it changed beside, requeried once.</summary>
+    private void Rearrange(TRow[] rows, string paramName, IReadOnlyList<Finding.GridReplacedRow<TRow>>? changes = null, GridRestored<TRow>? restored = null)
+    {
+        DistinctRows.Refuse(rows, paramName);
+        var columns = _columns ?? [];
+        var next = GridQueryEngine.Apply(rows, columns, Filter, Sorts);
+        var arranged = Arranged(next, columns, Sorts);
+        // What each new instance stands for, so the sequence compares as one edit per row.
+        var stoodFor = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        foreach (var (before, after) in changes ?? [])
+        {
+            Marks.Replaced(IndexOf(before, paramName), before, after);
+            stoodFor[after!] = before!;
+        }
+        var moved = !next.Select(row => stoodFor.TryGetValue(row!, out var was) ? was : row).SequenceEqual(_result.Cast<object?>(), ReferenceEqualityComparer.Instance);
+        Restored = restored is null ? Restored : WhereFrom(restored);
+        _rows = rows;
+        // Rows none of which the Query shows change no figure the grid reads, and nobody is told.
+        var shown = moved || stoodFor.Count > 0;
+        if (shown)
+        {
+            if (moved && _arranger is null)
+                RowSequenceVersion++;
+            Show(next, arranged, stoodFor);
+        }
+        Marks.Rearranged(rows);
+        if (shown || restored is not null)
+            StateChanged?.Invoke();
+        Marks.AnnounceRemovals();
     }
 
     /// <summary>
@@ -377,14 +955,29 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         bool ask;
         lock (_gate)
         {
-            var plan = PlanOf(keyed, batch);
-            if (plan.IsEmpty)
-                return;
-            Fold(keyed, plan, byUser: false);
-            ask = Decide();
+            var (taken, commit) = Unsaved?.RebasedBatch(batch) ?? (batch, static () => { });
+            var plan = PlanOf(keyed, taken);
+            ask = Take(keyed, plan, commit);
         }
         if (ask)
             Dispatch();
+    }
+
+    /// <summary>
+    /// Applies a Change Batch that an application's own store made for the user (ADR-0790 section 4), checked as
+    /// <see cref="Apply(GridChangeBatch{TRow})"/> checks one. It is not gathered and marks nothing, as a row given to
+    /// <see cref="ReplaceRow"/> is not and does not, and after an undo or a redo the grid selects the cells it put back. It
+    /// is not recorded in <see cref="History"/>: the store has it. Called on the grid's own context, as
+    /// <see cref="ReplaceRow"/> is.
+    /// </summary>
+    /// <param name="batch">The batch.</param>
+    /// <param name="by">Whose the change is.</param>
+    /// <exception cref="InvalidOperationException">The source was given no Row Key.</exception>
+    /// <exception cref="ArgumentException">The batch is refused; the message names the key.</exception>
+    public void Apply(GridChangeBatch<TRow> batch, GridChangeBy by)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        TakeIn(_keyed ?? throw NoKey(nameof(Apply)), keyed => PlanOf(keyed, batch), by);
     }
 
     /// <summary>
@@ -412,14 +1005,49 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         bool ask;
         lock (_gate)
         {
-            var plan = PairWithHeld(keyed, rows);
-            if (plan.IsEmpty)
-                return;
-            Fold(keyed, plan, byUser: false);
-            ask = Decide();
+            var (taken, commit) = Unsaved?.RebasedList(rows, OrderedKeys(keyed)) ?? (rows, static () => { });
+            var plan = PairWithHeld(keyed, taken);
+            ask = Take(keyed, plan, commit);
         }
         if (ask)
             Dispatch();
+    }
+
+    /// <summary>
+    /// Takes a whole new list from an application whose store owns the rows, and says whose the change is: the user's own
+    /// write, or the undo or redo of one (ADR-0790 section 4). Paired as
+    /// <see cref="ReplaceAll(IReadOnlyList{TRow})"/> pairs it, and taken as
+    /// <see cref="Apply(GridChangeBatch{TRow}, GridChangeBy)"/> takes a batch: at once, without a Change Highlight, and
+    /// after an undo or a redo the grid selects the cells it put back.
+    /// </summary>
+    /// <param name="rows">The store's rows as they stand.</param>
+    /// <param name="by">Whose the change is.</param>
+    /// <exception cref="InvalidOperationException">The source was given no Row Key.</exception>
+    public void ReplaceAll(IReadOnlyList<TRow> rows, GridChangeBy by)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        TakeIn(_keyed ?? throw NoKey(nameof(ReplaceAll)), keyed => PairWithHeld(keyed, rows), by);
+    }
+
+    // Takes in what the user did through the application's own store: at once, with whatever was gathered.
+    private void TakeIn(KeyedRows<TRow> keyed, Func<KeyedRows<TRow>, ChangePlan> planned, GridChangeBy by)
+    {
+        if (!Enum.IsDefined(by))
+            throw new ArgumentOutOfRangeException(nameof(by), by, "A change is by the user, an undo or a redo (ADR-0790).");
+        bool raise;
+        lock (_gate)
+        {
+            var plan = planned(keyed);
+            if (plan.IsEmpty)
+                return;
+            raise = TakeOwn(keyed, plan, by == GridChangeBy.User ? null : new(by == GridChangeBy.Undo ? GridStepDirection.Undo : GridStepDirection.Redo,
+            [
+                .. plan.Changed.Select(change => new GridRestoredRow<TRow>(HeldUnder(keyed, change.Key), change.Row)),
+                .. plan.Added.Select(added => new GridRestoredRow<TRow>(default, added.Row)),
+                .. plan.Removed.Select(key => new GridRestoredRow<TRow>(HeldUnder(keyed, key), default)),
+            ]));
+        }
+        Published(raise);
     }
 
     /// <summary>Everything was pushed up front, so a Range Request needs no answer — a
@@ -603,6 +1231,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         IReadOnlyList<TRow> rows;
         int version;
         var made = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        // A parent of a tree is planned on as the row held, under what ParentRow shows of it: a cell that shows another value than
+        // the row's own is a figure of the rows under it, which no write reaches (ADR-0861).
+        var shownFor = new Dictionary<object, TRow>(ReferenceEqualityComparer.Instance);
         lock (_gate)
         {
             // Over the result only: the trailing rows are not this source's, and no write reaches them (ADR-0600).
@@ -614,6 +1245,15 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 if (_madeFor[i] is not null)
                     made.Add(rows[i]!);
             }
+            if (_tree is { } tree)
+            {
+                rows = rows.Select(shown =>
+                {
+                    if (tree.IsMade(shown, out var own))
+                        shownFor[own!] = shown;
+                    return own;
+                }).ToArray();
+            }
             version = RowSequenceVersion;
         }
         var answer = Finding.GridReplace.Plan(rows, version, request, name =>
@@ -624,25 +1264,26 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                     continue;
                 if (!column.IsQueryable)
                     return null;
-                if (entryOf is null && made.Count == 0)
+                if (entryOf is null && made.Count == 0 && shownFor.Count == 0)
                     return column.EntryOf;
-                return row => made.Contains(row!) ? "" : entryOf?.Invoke(row, name) ?? column.EntryOf(row);
+                return row => made.Contains(row!) || (shownFor.TryGetValue(row!, out var shown) && column.EntryOf(shown) != column.EntryOf(row)) ? "" : entryOf?.Invoke(row, name) ?? column.EntryOf(row);
             }
             return null;
         }, write, editable);
         // A row changed under the plan, by a change taken in while the Consumer's write planned:
         // nothing is applied, and the answer is under no version the request was read in, which the
         // grid refuses as the order having moved rather than write over the newer row.
-        if (answer.Changes.Count > 0 && !ReplaceRows(answer.Changes))
+        if (answer.Changes.Count > 0 && !TryReplaceRows(answer.Changes))
             return new(Finding.GridReplaceResult.Replaced(0, ~request.RowSequenceVersion), []);
+        Record(new RowsWrite<TRow>.Replaced([.. answer.Changes]));
         return answer;
     }
 
-    /// <summary>Applies a Replace All's rewritten rows as one change (ADR-0332 §3): each by identity,
-    /// as <see cref="ReplaceRow"/> places one, every one checked before any is taken in, and the
-    /// result requeried once. False, with nothing applied, when a row under a Row Key is no longer
-    /// the version planned on.</summary>
-    private bool ReplaceRows(IReadOnlyList<Finding.GridReplacedRow<TRow>> changes)
+    /// <summary>Applies rewritten rows, a Replace All's, a paste's or a step's, as one change (ADR-0332 §3, ADR-0790):
+    /// each by identity, as <see cref="ReplaceRow"/> places one, every one checked before any is taken in, and the result
+    /// requeried once. False, with nothing applied, when a row under a Row Key is no longer the version planned on.
+    /// <paramref name="restored"/> is what the change puts back, where it is an undo or a redo.</summary>
+    private bool TryReplaceRows(IReadOnlyList<Finding.GridReplacedRow<TRow>> changes, GridRestored<TRow>? restored = null)
     {
         RequireColumns();
         if (_keyed is { } keyed)
@@ -667,8 +1308,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                     replacements.Add(replacement);
                 }
                 CheckValues(replacements);
-                Fold(keyed, new ChangePlan([], changed, [], []), byUser: true);
-                raise = PublishPending();
+                raise = TakeOwn(keyed, new ChangePlan([], changed, [], []), restored);
             }
             Published(raise);
             return true;
@@ -683,7 +1323,8 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             if (!index.TryGetValue(changes[i].Before!, out at[i]))
             {
                 throw new ArgumentException(
-                    "A rewritten row is not in this source: a Replace All is planned on the rows this source holds (ADR-0332).",
+                    "A rewritten row is not in this source, or is an earlier version of one that is: the rows of one change are " +
+                    "rewritten from those this source holds (ADR-0332, ADR-0790).",
                     nameof(changes));
             }
         }
@@ -712,9 +1353,213 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         }
         if (sequenceChanged && _arranger is null)
             RowSequenceVersion++;
+        Restored = restored ?? Restored;
         Show(next, arranged, stoodFor);
         StateChanged?.Invoke();
         return true;
+    }
+
+    private bool Recording => History is { Records: true };
+
+    // The user's own write, recorded as a step, or as part of the one being made: this source's rows are one part of a step
+    // however many writes made it, so a paste written row by row is undone in one requery (ADR-0790 section 5).
+    private void Record(params ReadOnlySpan<RowsWrite<TRow>> writes)
+    {
+        if (History is not { Records: true } history)
+            return;
+        var part = history.OpenParts.OfType<RowsPart>().FirstOrDefault(open => ReferenceEquals(open.Owner, this));
+        var made = part ?? new RowsPart(this);
+        foreach (var write in writes)
+            made.Add(write);
+        if (part is null && !made.IsEmpty)
+            history.RecordPart(made);
+    }
+
+    // What undoing or redoing the rows of a step would write, or why it cannot be done (ADR-0790 section 6), and the shape of
+    // the rows it was planned on.
+    private (StepPlan<TRow>? Plan, GridStepOutcome? Refusal, long Shape) PlanStep(IReadOnlyList<RowsWrite<TRow>> writes, GridStepDirection direction)
+    {
+        // The rows as they stand are read together, and RestoreRow is asked once the lock is let go: it is the Consumer's, and
+        // one that waits for another thread's change would hold that change up for good. What arrives meanwhile is found as the
+        // step is written, and planned over (RowsPart.TakeAsync).
+        var (standing, shape) = StandingUnder(writes);
+        var (plan, refusal) = StepDraft<TRow>.Plan(standing, writes, direction);
+        if (plan is null || _tree is not { } tree || _keyed is not { } keyed
+            || plan.Rows.All(row => row.Had && row.Has && Equals(tree.ParentOf(row.Before), tree.ParentOf(row.After))))
+        {
+            return (plan, refusal, shape);
+        }
+        // In a tree a row goes with what stands under it, and comes back under its parent (ADR-0861): a live change may have
+        // put a row under one that would go, or taken away the one a row would come back to.
+        lock (_gate)
+        {
+            if (shape != Shape)
+                return (plan, null, shape);
+            var now = plan.Rows.ToDictionary(row => row.Name);
+            var rows = (plan.Names ?? OrderedKeys(keyed)).ConvertAll(key => now.TryGetValue(key, out var row) ? row.After : HeldUnder(keyed, key));
+            if (!tree.TryWithoutParent(rows, out var alone))
+                return (plan, null, shape);
+            return (null, keyed.TryGet(keyed.KeyOf(alone, "The row"), out var held, out _) ? GridStepOutcome.Refused(held) : GridStepOutcome.Refused(), shape);
+        }
+    }
+
+    // What a step is worked out over, as one state of this source: the rows it holds of those the step names, and where the
+    // step adds or deletes any, every row's name in order.
+    private (StepRows<TRow> Rows, long Shape) StandingUnder(IReadOnlyList<RowsWrite<TRow>> writes)
+    {
+        var named = writes.SelectMany(write => write switch
+        {
+            RowsWrite<TRow>.Replaced replaced => replaced.Pairs.SelectMany(pair => new[] { pair.Before, pair.After }),
+            RowsWrite<TRow>.Moved moved => moved.Runs.SelectMany(run => run.Rows),
+            _ => throw new InvalidOperationException($"Internal: {write} is no write of a step."),
+        });
+        var ordered = writes.Any(write => write is RowsWrite<TRow>.Moved);
+        var columns = _columns ?? [];
+        if (_keyed is not { } keyed)
+        {
+            var all = new HashSet<object>(_rows.Cast<object>(), ReferenceEqualityComparer.Instance);
+            var rows = new Dictionary<object, TRow>(ReferenceEqualityComparer.Instance);
+            foreach (var row in named)
+            {
+                if (all.Contains(row!))
+                    rows[row!] = row;
+            }
+            return (new(columns, null, rows, ordered ? [.. _rows.Cast<object>()] : null, PutBack, static (_, row) => row), 0);
+        }
+        var held = new Dictionary<object, TRow>();
+        var newer = new Dictionary<object, (TRow Start, TRow Newest)>();
+        var keys = named.Select(row => keyed.KeyOf(row, "The row")).ToList();
+        lock (_gate)
+        {
+            foreach (var key in keys)
+            {
+                if (keyed.TryGet(key, out var row, out _))
+                    held[key] = row;
+                if (Unsaved?.NewerThanDeleted(key) is { } moved)
+                    newer[key] = moved;
+            }
+            return (new(columns, row => keyed.KeyOf(row, "The row"), held, ordered ? OrderedKeys(keyed) : null, PutBack,
+                (key, row) => newer.TryGetValue(key, out var since) ? Unsaved!.BroughtBack(row, since) : row), Shape);
+        }
+    }
+
+    // Moves with every row that comes or goes, and with every live change to a row the user has deleted: what a step that puts
+    // rows in was planned over (ADR-0790 section 6).
+    private long Shape => _shape + (Unsaved?.DeletedMoved ?? 0);
+
+    // Writes a step as it was planned, as one change. False, with nothing written, where a live change arrived on another thread
+    // since: over a row the step writes, or over the order it places rows in.
+    private bool TryTakeStep(StepPlan<TRow> plan, long shape, GridRestored<TRow>? restored)
+    {
+        List<Finding.GridReplacedRow<TRow>> changes = [.. plan.Rows.Where(row => row.Had && row.Has).Select(row => new Finding.GridReplacedRow<TRow>(row.Before, row.After))];
+        if (_keyed is not { } keyed)
+        {
+            if (plan.Names is not { } names)
+                return TryReplaceRows(changes, restored);
+            var now = plan.Rows.ToDictionary(row => row.Name, row => row.After, ReferenceEqualityComparer.Instance);
+            Rearrange([.. names.Select(name => now.TryGetValue(name, out var after) ? after : (TRow)name)], nameof(plan), changes, restored);
+            return true;
+        }
+        bool raise;
+        lock (_gate)
+        {
+            if (shape != Shape && (plan.Names is not null || _tree is not null))
+                return false;
+            foreach (var row in plan.Rows)
+            {
+                var had = keyed.TryGet(row.Name, out var held, out _);
+                if (had != row.Had || (had && !StepDraft<TRow>.Same(held, row.Before)))
+                    return false;
+            }
+            CheckValues([.. plan.Rows.Where(row => row.Has).Select(row => row.After)]);
+            var change = new ChangePlan(
+                [.. plan.Rows.Where(row => !row.Had).Select(row => (row.Name, row.After))],
+                [.. plan.Rows.Where(row => row.Had && row.Has).Select(row => (row.Name, row.After))],
+                [.. plan.Rows.Where(row => !row.Has).Select(row => row.Name)],
+                []);
+            raise = TakeOwn(keyed, plan.Placed ? change with { Order = [.. plan.Names!] } : change, restored);
+        }
+        Published(raise);
+        return true;
+    }
+
+    private TRow? PutBack(TRow now, TRow from, TRow to)
+    {
+        if (RestoreRow is not { } restore)
+            return default;
+        var put = restore(now, from, to);
+        if (put is not null && ReferenceEquals(put, now))
+        {
+            throw new InvalidOperationException(
+                "RestoreRow answered the row it was given. A row put back is a new instance, since identity is what says a row " +
+                "changed (ADR-0003, ADR-0790); answer null where it cannot be put back.");
+        }
+        return put;
+    }
+
+    /// <summary>The rows this source wrote in one step, as the undo stack holds them (ADR-0790 section 5).</summary>
+    private sealed class RowsPart(InMemoryGridSource<TRow> owner) : IStepPart
+    {
+        private List<RowsWrite<TRow>> _writes = [];
+        // The pairs being gathered, the last write while it is one of rows replaced, and where the pair that ends in a row stands
+        // among them: a row written twice in one step is one pair. Let go at a row added or deleted, and once the step is made.
+        private List<Finding.GridReplacedRow<TRow>>? _pairs;
+        private readonly Dictionary<object, int> _endingIn = new(ReferenceEqualityComparer.Instance);
+
+        public InMemoryGridSource<TRow> Owner => owner;
+
+        public bool IsEmpty => _writes.Count == 0;
+
+        public void Add(RowsWrite<TRow> write)
+        {
+            if (write is RowsWrite<TRow>.Moved { Runs.Count: > 0 })
+            {
+                Sealed();
+                _writes.Add(write);
+            }
+            if (write is not RowsWrite<TRow>.Replaced { Pairs: { Count: > 0 } changes })
+                return;
+            if (_pairs is null)
+                _writes.Add(new RowsWrite<TRow>.Replaced(_pairs = []));
+            foreach (var change in changes)
+            {
+                if (_endingIn.Remove(change.Before!, out var at))
+                {
+                    _pairs[at] = _pairs[at] with { After = change.After };
+                }
+                else
+                {
+                    at = _pairs.Count;
+                    _pairs.Add(change);
+                }
+                _endingIn[change.After!] = at;
+            }
+        }
+
+        public void Sealed()
+        {
+            _pairs = null;
+            _endingIn.Clear();
+            _endingIn.TrimExcess();
+        }
+
+        public GridStepOutcome? Check(GridStepDirection direction) => owner.PlanStep(_writes, direction).Refusal;
+
+        public ValueTask<PartTaken> TakeAsync(GridStepDirection direction, bool puttingBack)
+        {
+            // Planned again as it is taken: a part taken before it may have written to this source, or been waited for
+            // while a live change arrived, and one may still arrive on another thread between the plan and the write.
+            while (true)
+            {
+                var (plan, refusal, shape) = owner.PlanStep(_writes, direction);
+                if (plan is null)
+                    return new(new PartTaken(refusal));
+                if (!owner.TryTakeStep(plan, shape, puttingBack ? null : plan.Restored))
+                    continue;
+                _writes = plan.Writes;
+                return new(new PartTaken(null, () => owner.RowsRestored?.Invoke(plan.Restored)));
+            }
+        }
     }
 
     /// <summary>Always: every row is in hand (ADR-0130).</summary>
@@ -775,6 +1620,15 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             return _rows;
         lock (_gate)
             return _keyed.Snapshot().Rows;
+    }
+
+    /// <summary>How many rows the base holds.</summary>
+    private int BaseCount()
+    {
+        if (_keyed is null)
+            return _rows.Length;
+        lock (_gate)
+            return _keyed.Count;
     }
 
     private void Commit(
@@ -989,10 +1843,41 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             GridQueryEngine.ApplyPositions(rows, _columns, Filter, Sorts);
     }
 
+    // Refuses a plan whose rows would be no tree, before anything is taken in (ADR-0861): a removed parent leaves with its
+    // children or not at all. Rows whose places do not move are not read again, so a tick of figures costs what it did. True
+    // where any does.
+    private bool CheckTree(KeyedRows<TRow> keyed, ChangePlan plan)
+    {
+        if (_tree is not { } tree)
+            return false;
+        var now = new Dictionary<object, TRow>();
+        var moved = plan.Added.Count > 0 || plan.Removed.Count > 0;
+        foreach (var (key, row) in plan.Changed)
+        {
+            now[key] = row;
+            moved = moved || (keyed.TryGet(key, out var held, out _) && !Equals(tree.ParentOf(held), tree.ParentOf(row)));
+        }
+        if (!moved)
+            return false;
+        var gone = new HashSet<object>(plan.Removed);
+        var rows = new List<TRow>();
+        foreach (var row in keyed.Snapshot().Rows)
+        {
+            var key = keyed.KeyOf(row, "A row held");
+            if (!gone.Contains(key))
+                rows.Add(now.TryGetValue(key, out var newer) ? newer : row);
+        }
+        rows.AddRange(plan.Added.Select(added => added.Row));
+        tree.Check(rows);
+        return true;
+    }
+
     /// <summary>Takes a checked plan in: the base moves to the newest version, and each key it
     /// touches remembers the version the Window was computed from.</summary>
     private void Fold(KeyedRows<TRow> keyed, ChangePlan plan, bool byUser)
     {
+        if (CheckTree(keyed, plan) || plan.Added.Count > 0 || plan.Removed.Count > 0 || plan.Order is not null)
+            _shape++;
         foreach (var key in plan.Removed)
         {
             Remember(keyed, key);
@@ -1011,7 +1896,13 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         }
         foreach (var (key, row) in plan.Added)
         {
-            Remember(keyed, key);
+            var pending = Remember(keyed, key);
+            if (byUser)
+            {
+                // The user's own row comes in unmarked, as an edit of theirs does (ADR-0067).
+                pending.ByUser = true;
+                pending.MarkAgainst = row;
+            }
             keyed.Add(key, row);
         }
         if (plan.Order is { } order)
@@ -1021,6 +1912,24 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             keyed.Reorder(order);
             _reordered = true;
         }
+    }
+
+    /// <summary>Under the lock: takes a live change in, and answers whether to publish now. One that leaves every row as it
+    /// is, because it brought back what the user has here already, may still have moved what is unsaved.</summary>
+    private bool Take(KeyedRows<TRow> keyed, ChangePlan plan, Action commit)
+    {
+        if (!plan.IsEmpty)
+        {
+            // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
+            Fold(keyed, plan, byUser: false);
+            commit();
+            return Decide();
+        }
+        commit();
+        if (_publishing || Unsaved is not { Owes: true })
+            return false;
+        _publishing = true;
+        return true;
     }
 
     private Pending Remember(KeyedRows<TRow> keyed, object key)
@@ -1089,7 +1998,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// the Window is the newest version this source holds: the grid calls it just before it judges a
     /// write, and a <see cref="ReplaceRow"/> built on the row it then reads is taken; and again as the
     /// handler of the write intent it raised completes, so a write the Consumer handed this source
-    /// through <see cref="Apply(GridChangeBatch{TRow})"/> or <see cref="ReplaceAll"/>, and this
+    /// through <see cref="Apply(GridChangeBatch{TRow})"/> or <see cref="ReplaceAll(IReadOnlyList{TRow})"/>, and this
     /// source gathered, is put out before the next gesture is handled (ADR-0142, D1). It is a
     /// publication like the one at an interval's end: the next live change waits
     /// <see cref="GatherInterval"/> from it, and the publication that interval would have made has
@@ -1214,6 +2123,12 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         lock (_gate)
         {
             var key = keyed.KeyOf(row, "The row");
+            if (_tree is { } tree && tree.IsMade(row, out _))
+            {
+                throw new ArgumentException(
+                    $"The row under the Row Key '{key}' is what the tree's ParentRow made, with figures from the rows under it. An edit built " +
+                    "on it would write them into the data as the row's own: build it on the row held, Tree.NodeOf(row).Row (ADR-0861).", nameof(row));
+            }
             if (!keyed.TryGet(key, out var held, out _))
             {
                 throw new ArgumentException(
@@ -1237,8 +2152,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             }
             RequireColumns();
             CheckValues([replacement]);
-            Fold(keyed, new ChangePlan([], [(key, replacement)], [], []), byUser: true);
-            raise = PublishPending();
+            raise = TakeOwn(keyed, new ChangePlan([], [(key, replacement)], [], []));
         }
         Published(raise);
     }
@@ -1263,7 +2177,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             // the way, since the grid sees this whole commit as one change.
             var before = _window;
             var version = RowSequenceVersion;
-            var (shownBefore, madeBefore, spansBefore) = (Window, _madeFor, GroupSpans);
+            var (shownBefore, madeBefore, spansBefore, signsBefore) = (Window, _madeFor, GroupSpans, _signs);
             // Compute first — a refusal from the engine must leave the source usable.
             var (rows, ordinals) = keyed.Snapshot();
             var positions = GridQueryEngine.ApplyPositions(rows, columns, filter, sorts);
@@ -1277,6 +2191,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             }
             var arranged = Arranged(next, columns, sorts);
             PublishPending();
+            // A tree answers for the arrangement made last, which a publication just before this one is.
+            if (_tree is not null)
+                arranged = Arranged(next, columns, sorts);
             _columns = columns.ToArray();
             Filter = GridFilters.Snapshot(filter);
             Sorts = sorts.ToArray();
@@ -1288,7 +2205,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             _window = windowChanged ? next : before;
             _windowOrdinals = nextOrdinals;
             if (_arranger is not null)
-                (Window, _madeFor, GroupSpans) = (shownBefore, madeBefore, spansBefore);
+                (Window, _madeFor, GroupSpans, _signs) = (shownBefore, madeBefore, spansBefore, signsBefore);
             var shown = Show(_window, arranged);
             if (_arranger is not null)
                 windowChanged = shown;
@@ -1312,7 +2229,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             _result = result;
             var (before, madeBefore) = (Window, _madeFor);
             _madeFor = arranged.MadeFor;
-            if (before.SequenceEqual(arranged.Window, RowIdentity.Instance))
+            var signs = _signs;
+            _signs = arranged.Signs;
+            if (before.SequenceEqual(arranged.Window, RowIdentity.Instance) && (signs is null ? arranged.Signs is null : arranged.Signs is not null && signs.SequenceEqual(arranged.Signs)))
                 return false;
             Window = arranged.Window;
             GroupSpans = arranged.Spans;
@@ -1366,7 +2285,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     // ---- Row Groups (ADR-0710) -------------------------------------------------------------------
 
-    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans);
+    private sealed record ArrangedRows(TRow[] Window, IReadOnlyList<Rows.MadeRow?> MadeFor, GridGroupSpans<TRow>? Spans, IReadOnlyList<int>? Signs);
 
     private sealed class RowIdentity : IEqualityComparer<TRow>
     {
@@ -1377,17 +2296,17 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         public int GetHashCode(TRow obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
     }
 
-    private (Rows.RowGroupArranger<TRow>?, Rows.RowGroups<TRow>?) Grouped(Rows.GridRowGrouping<TRow>? grouping)
+    private (Rows.IRowArranger<TRow>?, Rows.RowGroups<TRow>?) Grouped(Rows.GridRowGrouping<TRow>? grouping)
     {
         if (grouping is null)
             return (null, null);
         var arranger = new Rows.RowGroupArranger<TRow>(grouping);
-        return (arranger, new Rows.RowGroups<TRow>(arranger, ChangeGroups));
+        return (arranger, new Rows.RowGroups<TRow>(arranger, Rearrange, row => _trailed.TryGetValue(row!, out _)));
     }
 
-    // Opens, closes or groups otherwise, over the result as it was last shown: nothing gathered is put out by it. A
+    // Opens or closes a row, or groups otherwise, over the result as it was last shown: nothing gathered is put out by it. A
     // Consumer's function that throws leaves what was open as it was.
-    private void ChangeGroups(Action making)
+    private void Rearrange(Action making)
     {
         bool shown;
         lock (_gate)
@@ -1396,7 +2315,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             try
             {
                 making();
-                shown = Show(_result, Arranged(_result, _columns ?? [], Sorts));
+                shown = Show(_result, Arranged(_result, _columns ?? [], Sorts, again: true));
             }
             catch
             {
@@ -1408,20 +2327,25 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             StateChanged?.Invoke();
     }
 
-    // Under a grouping, the Window over a result about to be shown, made before anything of the change is taken in: the
+    // Under a grouping or a tree, the Window over a result about to be shown, made before anything of the change is taken in: the
     // Consumer's functions run here, and one that throws, or a Sort their rows refuse, leaves the source as it was.
-    private ArrangedRows? Arranged(IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts)
+    private ArrangedRows? Arranged(IReadOnlyList<TRow> result, IReadOnlyList<ColumnInfo<TRow>> columns, IReadOnlyList<SortSpec> sorts, bool again = false)
     {
         if (_arranger is null)
             return null;
-        var (rows, madeFor, spans) = _arranger.Arrange(result, columns, sorts);
+        var (rows, madeFor, spans, left, signs) = _arranger.Arrange(result, _tree is null || again ? null : _keyed!.Snapshot().Rows, columns, sorts);
         if (_trailingRows is { } trailing)
-            rows.AddRange(TrailingOf(trailing, result));
+        {
+            var after = TrailingOf(trailing, left);
+            rows.AddRange(after);
+            foreach (var row in after)
+                _trailed.TryAdd(row!, row!);
+        }
         if (_key is { } key)
             RefuseRepeatedKeys(rows, key);
         else
             DistinctRows.Refuse(rows, "grouping");
-        return new ArrangedRows([.. rows], madeFor, spans);
+        return new ArrangedRows([.. rows], madeFor, spans, signs);
     }
 
     // Whether two Windows of a grouped source differ in more than their rows' versions. A row the grouping made is the same
@@ -1524,12 +2448,14 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     }
 
     /// <summary>Outside the lock, after a publication: the grid hears the new state when there is
-    /// one, and the marks' own listeners hear a mark that went with its row.</summary>
+    /// one, the marks' own listeners a mark that went with its row, and those of the Unsaved Changes
+    /// what moved of them.</summary>
     private void Published(bool raise)
     {
         if (raise)
             StateChanged?.Invoke();
         Marks.AnnounceRemovals();
+        Unsaved?.Tell();
     }
 
     /// <summary>The rows held now, in base order.</summary>

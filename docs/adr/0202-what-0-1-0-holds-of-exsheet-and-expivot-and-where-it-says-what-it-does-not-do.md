@@ -38,7 +38,9 @@ those sections allowed while the products were built are no longer enough:
 ### What `0.1.0` holds
 
 - **The five functions are built before the tag**, as their tickets say. SH-66 to SH-68 stand.
-- **`IRR`, `XIRR` and `RATE` are not in `0.1.0`.** They stay `#NAME?`, as decided on 2026-10-10:
+- *(2026-12-24, decided with the user: a later version declares these three and `NPV`, answering the exact value,
+  [ADR-0844](./0844-the-financial-functions-answer-the-exact-value-and-refuse-cash-flows-with-more-than-one-rate.md).)*
+  **`IRR`, `XIRR` and `RATE` are not in `0.1.0`.** They stay `#NAME?`, as decided on 2026-10-10:
   a financial function that answers close to Excel is a plausible wrong number, which is worse than no
   answer. Ticket 13 stays `needs-info`.
 - **Dragging a Reference Outline is not in `0.1.0`.** The outline is drawn and no corner squares are, so
@@ -164,7 +166,8 @@ The run ExGrid's own by-hand rows need anyway (VZ-14, VZ-16, FN-12e, ED-30, SM-7
   *(2026-10-13, decided with the user: also a refused Anchor whose array's shape could depend on a Value —
   a refused `FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE` or `LET`, a call that can give a Reference, or
   a function given an array where it wants one Value, `=LEN(A1:A3)`: nothing spills, and the cells its
-  array would cover read as blank (ADR-0125's note of that date). And `PMT`'s last digits are 1 to 11
+  array would cover read as blank (ADR-0125's note of that date; `=LEN(A1:A3)` and its like are settled since
+  2026-12-24, ADR-0836). And `PMT`'s last digits are 1 to 11
   units in the last place at 23 of the 30 observed payments, at two of them in General's 15th digit.)*
   *(2026-10-12, decided with the user: also ExGrid's VZ-18 on the remote-isolation PC. The
   repaint after a reveal is in, and its layer-3 test gates; the check on that PC is not run for `0.1.0`,

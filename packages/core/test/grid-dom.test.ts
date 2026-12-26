@@ -59,7 +59,8 @@ describe('createGrid', () => {
             + '--ex-cell-padding-x: 8px; --ex-action-padding-x: 6px; --ex-action-border-width: 1px; --ex-action-gap: 4px; '
             + '--ex-menu-button-width: 16px; --ex-menu-button-inset: 6px; --ex-sort-mark-width: 20px; --ex-resize-grip-width: 5px; '
             // A Header Group's toggle's box is the Script Core's alone: the C# core never draws a toggle (ADR-0400 section 10).
-            + '--ex-column-guide-width: 2px; --ex-header-group-toggle-width: 20px; --ex-dp: 1px');
+            // A Cell Icon's box and the room it keeps from the text are the Script Core's alone too (ADR-0771).
+            + '--ex-column-guide-width: 2px; --ex-header-group-toggle-width: 20px; --ex-cell-icon-size: 16px; --ex-cell-icon-room: 20px; --ex-dp: 1px');
         // The root is a frame, focusable out of the tab sequence; the grid assistive technology reads is the grid element
         // inside the scroller, which owns the header and the rows' box by reference and holds nothing (ADR-0610).
         expect(Object.fromEntries(['dir', 'role', 'aria-multiselectable', 'aria-rowcount', 'tabindex']
@@ -97,6 +98,18 @@ describe('createGrid', () => {
         expect(q(root, '.ex-viewport').getAttribute('data-ex-first-row')).toBe('0');
     });
 
+    it('ADR-0016: a header stands left whatever its column\'s type, follows an align given for the cells, and headerAlign outranks both', () => {
+        const notional = elementAt(columns, 1);
+        const { root } = mount({ rows: trades(1), columns: [
+            { ...notional, name: 'By type' },
+            { ...notional, name: 'By align', align: 'center' },
+            { ...notional, name: 'Auto', align: 'center', headerAlign: 'auto' },
+            { ...notional, name: 'Its own', align: 'center', headerAlign: 'right' },
+        ] });
+        expect([...root.querySelectorAll('.ex-header-cell')].map(header => header.className))
+            .toEqual(['ex-header-cell', 'ex-header-cell ex-align-center', 'ex-header-cell', 'ex-header-cell ex-align-right']);
+    });
+
     it('ADR-0003: a row that stays on screen is not painted again when the Viewport moves one row', async () => {
         const { root } = mount({ columns, rows: trades(1000), rowHeight: 24, viewportHeight: 480 });
         await painted();
@@ -125,6 +138,39 @@ describe('createGrid', () => {
         expect(written.filter(node => surviving.some(row => row.contains(node)))).toEqual([]);
         expect(surviving.map(row => row.classList.contains('ex-row-stripe')))
             .toEqual(surviving.map(row => Number(row.getAttribute('aria-rowindex')) % 2 === 1));
+    });
+
+    it.each([[24 * 40, 'down'], [24 * 20, 'up']])('ADR-0003: a row that stays as the Viewport moves (to %dpx, %s) is never taken out of the page, so a press begun on it still ends as a click', async top => {
+        const { root } = mount({ columns, rows: trades(1000), rowHeight: 24, viewportHeight: 480 });
+        await painted();
+        await scrollTo(root, 24 * 30);
+        const before = rowsOf(root);
+        const removed: Node[] = [];
+        const observer = new MutationObserver(records => { for (const record of records) removed.push(...record.removedNodes); });
+        observer.observe(root, { subtree: true, childList: true });
+        await scrollTo(root, top);
+        for (const record of observer.takeRecords()) removed.push(...record.removedNodes);
+        observer.disconnect();
+        const staying = rowsOf(root).filter(row => before.includes(row));
+        expect(staying).toHaveLength(10);
+        // A row moved is taken out and put in again: the browser then drops the click of a press that began on it.
+        expect(staying.filter(row => removed.includes(row))).toEqual([]);
+    });
+
+    it('ADR-0350 §16: a grid drawn on the root of one destroyed writes the root\'s style and class again, as React\'s StrictMode asks', async () => {
+        const root = document.body.appendChild(document.createElement('div'));
+        const drawn = async (): Promise<readonly (string | null)[]> => {
+            const view = new GridView(root, { columns, rows: trades(3), viewportWidth: 300, viewportHeight: 200 }, new Told());
+            await painted();
+            const shown = [root.getAttribute('style'), root.getAttribute('class')];
+            view.destroy();
+            expect([root.getAttribute('style'), root.getAttribute('class')], 'and takes both away as it goes').toEqual([null, null]);
+            return shown;
+        };
+        const first = await drawn();
+        expect(first[0]).toContain('--ex-row-height: ');
+        expect(await drawn()).toEqual(first);
+        root.remove();
     });
 
     it('ADR-0018 MEM-4: destroying the grid removes every listener on its root and its Input Root, and stops every report it asked for', async () => {
@@ -163,8 +209,8 @@ describe('createGrid', () => {
             override observeViewport(scroller: HTMLElement, tell: Parameters<Told['observeViewport']>[1]): () => void {
                 return counted('viewport', super.observeViewport(scroller, tell));
             }
-            override observeCeiling(probe: HTMLElement, tell: (px: number) => void): () => void {
-                return counted('ceiling', super.observeCeiling(probe, tell));
+            override observeCeiling(tallest: HTMLElement, lower: readonly HTMLElement[], hear: (px: number) => void, tell: () => void): () => void {
+                return counted('ceiling', super.observeCeiling(tallest, lower, hear, tell));
             }
             override observeDevicePixel(element: HTMLElement, tell: (ratio: number) => void): () => void {
                 return counted('device pixel', super.observeDevicePixel(element, tell));

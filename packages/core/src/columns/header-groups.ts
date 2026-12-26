@@ -26,7 +26,7 @@ export interface HeaderGroupToggle {
     readonly focusColumn?: string;
 }
 
-const markedStates: ReadonlySet<unknown> = new Set<Exclude<CellState, 'normal'>>(['stale', 'missing', 'error', 'modified']);
+const markedStates: ReadonlySet<unknown> = new Set<Exclude<CellState, 'normal'>>(['stale', 'missing', 'error', 'modified', 'generated']);
 
 function isMarkedState(state: unknown): state is HiddenMark['state'] {
     return markedStates.has(state);
@@ -142,7 +142,7 @@ function markOf(label: string, expanded: boolean | undefined, given: unknown): H
     const { state, reason }: { readonly state?: unknown; readonly reason?: unknown } = given;
     if (!isMarkedState(state)) {
         throw new TypeError(`Header Group '${label}' wears a Hidden Mark in ${typeof state === 'string' ? `'${state}'` : `a ${typeof state}`}, which is no Cell State a mark says: `
-            + 'stale, missing, error or modified (ADR-0400).');
+            + 'stale, missing, error, modified or generated (ADR-0400).');
     }
     if (typeof reason !== 'string' || reason.trim() === '') {
         throw new TypeError(`Header Group '${label}' wears a Hidden Mark with no reason: the mark must say what it hides (ADR-0400 section 2).`);
@@ -199,18 +199,22 @@ export class HeaderGroupLayout {
      * {@link HeaderGroupLayout.empty}.
      */
     static resolve(options: {
-        readonly groups: readonly HeaderGroup[]; readonly columnNames: readonly string[]; readonly pinnedCount: number; readonly toggleHeard?: boolean;
+        readonly groups: readonly HeaderGroup[]; readonly columnNames: readonly string[]; readonly pinnedCount: number;
+        readonly pinnedTrailingCount?: number; readonly toggleHeard?: boolean;
     }): HeaderGroupLayout {
-        const { groups, columnNames, pinnedCount, toggleHeard } = options;
+        const { groups, columnNames, pinnedCount, pinnedTrailingCount = 0, toggleHeard } = options;
         if (!Number.isSafeInteger(pinnedCount) || pinnedCount < 0) {
             throw new RangeError(`A pinned count is a whole number, not negative. (pinnedCount: ${pinnedCount})`);
+        }
+        if (!Number.isSafeInteger(pinnedTrailingCount) || pinnedTrailingCount < 0) {
+            throw new RangeError(`A trailing pinned count is a whole number, not negative. (pinnedTrailingCount: ${pinnedTrailingCount})`);
         }
         if (groups.length === 0) {
             return HeaderGroupLayout.empty;
         }
         HeaderGroupLayout.refuseToggles(groups, toggleHeard === true);
         const indexOf = new Map(columnNames.map((name, i) => [name, i]));
-        const resolved = groups.map(group => resolveOne(group, indexOf, pinnedCount));
+        const resolved = groups.map(group => resolveOne(group, indexOf, pinnedCount, columnNames.length - pinnedTrailingCount));
         resolved.forEach((one, a) => {
             for (const two of resolved.slice(a + 1)) {
                 const columnsMeet = one.firstColumn <= two.firstColumn + two.memberCount - 1
@@ -310,7 +314,7 @@ export class HeaderGroupLayout {
     }
 }
 
-function resolveOne(group: HeaderGroup, indexOf: ReadonlyMap<string, number>, pinnedCount: number): ResolvedHeaderGroup {
+function resolveOne(group: HeaderGroup, indexOf: ReadonlyMap<string, number>, pinnedCount: number, firstTrailing: number): ResolvedHeaderGroup {
     const positions = group.columns.map(member => {
         const index = indexOf.get(member);
         if (index === undefined) {
@@ -328,6 +332,10 @@ function resolveOne(group: HeaderGroup, indexOf: ReadonlyMap<string, number>, pi
     if (first < pinnedCount && last >= pinnedCount) {
         throw new Error(`Header Group '${group.label}' straddles the pinned boundary: members ${first}-${last} cross the `
             + `first ${pinnedCount} pinned columns. Half sticky, half scrolling cannot be drawn honestly (ADR-0032).`);
+    }
+    if (first < firstTrailing && last >= firstTrailing) {
+        throw new Error(`Header Group '${group.label}' straddles the trailing pinned boundary: members ${first}-${last} cross into the `
+            + `columns pinned from ${firstTrailing} on. Half sticky, half scrolling cannot be drawn honestly (ADR-0032, ADR-0857).`);
     }
     return Object.freeze({
         group,

@@ -1,0 +1,38 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="Note">Note on order 1008, from code</button>
+    <span>@Said</span>
+</div>
+
+@* Notes and comments are Excel's Review tab's: a Review row, KeyTip R, holds them. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" CommentAuthor="Reader"
+         ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Review" KeyTip="R">
+            <CommentsItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    // Who the user is, from your own sign-in: the name every Note and Comment written here is signed with.
+    private static readonly CommentAuthor Reader = new("Ada Byrne");
+
+    // A week's orders with a Note, a thread that waits for an answer, and one that is resolved.
+    private SheetDocument _document = OrderBook.ReviewedDocument();
+
+    // The document records them.
+    private string Said => OrderBook.ReviewSaid(_document);
+
+    // Raised when the user writes, answers or deletes one, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // One step on the undo stack, as OK in the Note's panel is. A cell has one Annotation, so this takes the place of any there.
+    private Task Note() => _sheet!.DoAsync(SheetEdit.Annotate(CellAddress.Parse("D9"), new CellNote("From the warehouse.", "Stock feed")));
+}

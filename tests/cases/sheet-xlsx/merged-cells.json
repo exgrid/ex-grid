@@ -1,0 +1,841 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's Merged Cells across a file (ADR-0877 section 7, SH-255): each is carried both ways; one over cells that hold values, which Excel hides and counts, opens as those cells and is listed. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0877 §7: a file's Merged Cells open merged, and nothing of them is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "inlineString",
+                    "text": "Limits by desk"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A1:D1\"/><mergeCell ref=\"A2:A4\"/><mergeCell ref=\"C7:D9\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "mergedCells": [
+                    "A1:D1",
+                    "A2:A4",
+                    "C7:D9"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Limits by desk"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "mergedCells": [
+              "A1:D1",
+              "A2:A4",
+              "C7:D9"
+            ],
+            "texts": {
+              "A1": "Limits by desk"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7: a Merged Cell over cells that hold values opens as those cells, each value in its own, and is listed with the first such; the others stay merged",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "inlineString",
+                    "text": "Title"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "inlineString",
+                    "text": "North"
+                  },
+                  {
+                    "at": "A4",
+                    "type": "number",
+                    "value": "5"
+                  },
+                  {
+                    "at": "B4",
+                    "type": "number",
+                    "value": "7"
+                  },
+                  {
+                    "at": "A6",
+                    "type": "inlineString",
+                    "text": "South"
+                  },
+                  {
+                    "at": "C7",
+                    "type": "number",
+                    "value": "9"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A1:C1\"/><mergeCell ref=\"A3:A4\"/><mergeCell ref=\"A6:C7\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "mergedCells": [
+                    "A1:C1"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Title"
+                    },
+                    {
+                      "at": "A3",
+                      "text": "North"
+                    },
+                    {
+                      "at": "A4",
+                      "number": 5
+                    },
+                    {
+                      "at": "B4",
+                      "number": 7
+                    },
+                    {
+                      "at": "A6",
+                      "text": "South"
+                    },
+                    {
+                      "at": "C7",
+                      "number": 9
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "mergedCells",
+                  "sheet": "Trades",
+                  "detail": "A3:A4",
+                  "description": "Merged cells of 'Trades', the first A3:A4, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "mergedCells": [
+              "A1:C1"
+            ],
+            "values": {
+              "A4": 5,
+              "C7": 9
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7, ADR-0776: a Merged Cell with a Note on a cell it covers opens as those cells, the Note on its own; one with its Note on the first cell stays merged",
+      "steps": [
+        {
+          "open": {
+            "zip": [
+              [
+                "[Content_Types].xml",
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+              ],
+              [
+                "_rels/.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+              ],
+              [
+                "xl/_rels/workbook.xml.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells count=\"2\"><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"A3:B3\"/></mergeCells></worksheet>"
+              ],
+              [
+                "xl/worksheets/_rels/sheet1.xml.rels",
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/></Relationships>"
+              ],
+              [
+                "xl/comments1.xml",
+                "<comments xmlns=\"{Main}\"><authors><author>Mai</author></authors><commentList><comment ref=\"A1\" authorId=\"0\"><text><t>The desk</t></text></comment><comment ref=\"B3\" authorId=\"0\"><text><t>Under the merge</t></text></comment></commentList></comments>"
+              ]
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "annotations": [
+                    {
+                      "at": "A1",
+                      "note": {
+                        "author": "Mai",
+                        "text": "The desk"
+                      }
+                    },
+                    {
+                      "at": "B3",
+                      "note": {
+                        "author": "Mai",
+                        "text": "Under the merge"
+                      }
+                    }
+                  ],
+                  "mergedCells": [
+                    "A1:B1"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "mergedCells",
+                  "sheet": "Sheet1",
+                  "detail": "A3:B3",
+                  "description": "Merged cells of 'Sheet1', the first A3:B3, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7, ADR-0833 (SH-255): a Merged Cell over an Excel Table's cells opens as those cells and is listed, the table and one beside it kept",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "sharedString",
+                    "text": "Item"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "sharedString",
+                    "text": "Cost"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "sharedString",
+                    "text": "Tea"
+                  },
+                  {
+                    "at": "A5",
+                    "type": "sharedString",
+                    "text": "Note"
+                  }
+                ],
+                "tables": [
+                  {
+                    "name": "Costs",
+                    "at": "A1",
+                    "columns": [
+                      "Item",
+                      "Cost"
+                    ],
+                    "dataRows": 2
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A2:B2\"/><mergeCell ref=\"A5:B5\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "autoFilter": {
+                    "range": "A1:B3"
+                  },
+                  "tables": [
+                    {
+                      "name": "Costs",
+                      "range": "A1:B3",
+                      "columns": [
+                        "Item",
+                        "Cost"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "mergedCells": [
+                    "A5:B5"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Item"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Cost"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "Tea"
+                    },
+                    {
+                      "at": "A5",
+                      "text": "Note"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "mergedCells",
+                  "sheet": "Data",
+                  "detail": "A2:B2",
+                  "description": "Merged cells of 'Data', the first A2:B2, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell."
+                },
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Data",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Data' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7: where two share a cell none opens merged, as Excel drops them all; one named by no range is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A1:B2\"/><mergeCell ref=\"B2:C3\"/><mergeCell ref=\"E1:F1\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "mergedCells",
+                  "sheet": "Trades",
+                  "detail": "shared",
+                  "description": "'Trades' has merged cells that share a cell, which Excel repairs a file for; it opens with none of its cells merged."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "mergedCells": []
+          }
+        },
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"nowhere\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "mergedCells": [
+                    "A1:B1"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "mergedCells",
+                  "sheet": "Trades",
+                  "detail": "unread",
+                  "description": "'Trades' names merged cells by a reference that is no range of its cells; they open unmerged."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "mergedCells": [
+              "A1:B1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7: a Formula whose array would spill into a Merged Cell opens and shows #SPILL!, the merge kept",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1",
+                    "formula": {
+                      "text": "_xlfn.SEQUENCE(3)",
+                      "kind": "array",
+                      "ref": "A1:A3",
+                      "dynamic": true
+                    }
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><mergeCells><mergeCell ref=\"A2:B2\"/></mergeCells>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "mergedCells": [
+                    "A2:B2"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SEQUENCE(3)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "mergedCells": [
+              "A2:B2"
+            ],
+            "texts": {
+              "A1": "#SPILL!"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0877 §7: a Sheet's Merged Cells are saved as Excel writes them, the Borders of their outer edges on the cells that record them, and open again as they were",
+      "sheets": [
+        "Report",
+        "Plain"
+      ],
+      "steps": [
+        {
+          "on": "Report",
+          "do": {
+            "enter": {
+              "A1": "Limits",
+              "A3": "North",
+              "B3": "10",
+              "B4": "20"
+            }
+          }
+        },
+        {
+          "on": "Report",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "A1:C1"
+              ],
+              "change": {
+                "borders": {
+                  "outline": {
+                    "style": "thin",
+                    "colour": "Automatic"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "on": "Report",
+          "do": {
+            "mergeCells": {
+              "ranges": [
+                "A1:C1"
+              ],
+              "center": true
+            }
+          }
+        },
+        {
+          "on": "Report",
+          "do": {
+            "mergeCells": {
+              "ranges": [
+                "A3:A4"
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"2\" /><c r=\"C1\" s=\"3\" /></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>1</v></c><c r=\"B3\"><v>10</v></c></row><row r=\"4\"><c r=\"B4\"><v>20</v></c></row></sheetData><mergeCells count=\"2\"><mergeCell ref=\"A1:C1\" /><mergeCell ref=\"A3:A4\" /></mergeCells></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"4\"><border><left /><right /><top /><bottom /><diagonal /></border><border><left style=\"thin\" /><right /><top style=\"thin\" /><bottom style=\"thin\" /><diagonal /></border><border><left /><right /><top style=\"thin\" /><bottom style=\"thin\" /><diagonal /></border><border><left /><right style=\"thin\" /><top style=\"thin\" /><bottom style=\"thin\" /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"4\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" /></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"2\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" /></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"3\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" /></xf></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Report",
+              "sheets": [
+                {
+                  "name": "Report",
+                  "mergedCells": [
+                    "A1:C1",
+                    "A3:A4"
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Limits",
+                      "align": "center",
+                      "borders": {
+                        "top": {
+                          "style": "thin"
+                        },
+                        "bottom": {
+                          "style": "thin"
+                        },
+                        "left": {
+                          "style": "thin"
+                        }
+                      }
+                    },
+                    {
+                      "at": "B1",
+                      "align": "center",
+                      "borders": {
+                        "top": {
+                          "style": "thin"
+                        },
+                        "bottom": {
+                          "style": "thin"
+                        }
+                      }
+                    },
+                    {
+                      "at": "C1",
+                      "align": "center",
+                      "borders": {
+                        "top": {
+                          "style": "thin"
+                        },
+                        "bottom": {
+                          "style": "thin"
+                        },
+                        "right": {
+                          "style": "thin"
+                        }
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "text": "North"
+                    },
+                    {
+                      "at": "B3",
+                      "number": 10
+                    },
+                    {
+                      "at": "B4",
+                      "number": 20
+                    }
+                  ]
+                },
+                {
+                  "name": "Plain",
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "on": "Report",
+          "read": true,
+          "expect": {
+            "mergedCells": [
+              "A1:C1",
+              "A3:A4"
+            ],
+            "alignments": {
+              "A1": "center"
+            },
+            "texts": {
+              "A1": "Limits",
+              "A3": "North"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

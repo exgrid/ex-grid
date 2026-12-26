@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridChromeSlot, GridColumnMenuSlotContext, GridContextMenuSlotContext, GridMenuSlotContext } from '../src/dom/grid-chrome';
 import type { GridCommand } from '../src/dom/grid-command';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { columns, mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(unmountAll);

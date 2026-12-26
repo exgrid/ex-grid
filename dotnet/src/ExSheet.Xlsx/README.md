@@ -3,7 +3,7 @@
 ExSheet's **`.xlsx` support**: a workbook read into a **Workbook Document**, beside an **Open
 Report** of what the file held that was not carried, and a Workbook written back to a file. It
 references no component, so a server converts files with no Blazor in the process; the file itself
-is read and written by `ExGrid.Data.Xlsx`.
+is read and written by `ExGrid.Data.Xlsx`. A **CSV** is opened and saved as a Sheet too ([below](#a-csv)).
 
 - **Every worksheet becomes a Sheet**, in the file's order, and the worksheet shown is the Sheet
   shown.
@@ -13,18 +13,41 @@ is read and written by `ExGrid.Data.Xlsx`.
   opening the document computes every Value again.
 - **A workbook on the 1904 date system** has its date serials moved to 1900's, which changes no
   date.
-- **Anything that would change a Value is refused by name**, naming the Sheet, the cell and what it
-  held, and nothing opens: a Formula the engine cannot read, a reference to a defined name, to
-  another workbook or to an Excel Table, a legacy array formula, and every file the file layer
-  refuses.
-- **The Open Report** lists what was not carried — merged cells, conditional formatting, notes,
-  hyperlinks, row heights, defined names and the rest — and
+- **A cell ExSheet cannot read is marked, and the rest opens**: a Formula the engine cannot read, a reference to a
+  defined name that is not carried, to another workbook or to an Excel Table that is not carried, an array formula
+  (Ctrl+Shift+Enter) that a spilling Formula would not fill the same cells as, a What-If data table. The cell keeps its
+  Formula, shows the Value the file saved, and is marked (`Sheet.UnreadMark`), as is every cell computed from it. A
+  Number Format the engine does not read is kept, its number shown in General. `XlsxOpenOptions.UnreadCells` set to
+  `XlsxUnreadCells.Refuse` refuses the whole file by name instead.
+- **A workbook with macros opens without them** (`.xlsm`, `.xltm`): none is run or kept, the Open Report says so
+  (`NotCarriedKind.Macros`), and saving writes a plain `.xlsx`. A Formula that calls a function written in VBA shows
+  `#NAME?` unless the application declares a function of that name.
+- **A workbook protected with a password opens with it** (`XlsxReadOptions.Password`), and is saved without one.
+  `XlsxOpenException.FileRefusal` says `Encrypted` when a password is needed and `WrongPassword` when it is not the one.
+- **What no mark can carry is refused by name**, and nothing opens: a constant that is no Value a cell holds, and every
+  file the file layer refuses.
+- **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365
+  shows: `=A1:A3*2` as `=@A1:A3*2`.
+- **An Excel Table opens as a Sheet Table**, and a Formula reads it in every form a file stores
+  (`Sales[@Cost]`, `Sales[[#Totals],[Cost]]`). Its style is kept, not drawn. One that cannot be a
+  Sheet Table is listed in the Open Report with why. It is saved as an Excel Table again.
+- **The Open Report** lists what was not carried — hyperlinks, defined names that stand for
+  what ExSheet does not read, and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
 
 - **Cell Formats cross both ways** at cell, row and column level — Number Formats the engine reads,
-  horizontal alignment, the Font's colour and emphasis, solid fills and borders — with column
-  widths in Excel's own unit. A theme colour is carried as the RGB value the file's theme gives it.
+  alignment, wrapping and indent, the Font's typeface, size, colour and emphasis, solid fills and borders — with column
+  widths and the row heights set by hand in Excel's own units, and merged cells. A theme colour is carried as the RGB value the file's theme gives it.
+- **Conditional formatting crosses both ways**: the rules that colour a cell, the colour scales, the data
+  bars and the icon sets, in Excel's order. A rule ExSheet has no place for — an average by standard
+  deviations, a Formula it cannot read — never refuses the file: it is left out, and the Open Report says which.
+- **Data validation crosses both ways**: what may be typed, the lists, the input messages and the error
+  alerts. A rule whose Formula ExSheet cannot read, or a list with an item that holds a comma, is left out
+  and said the same way.
+- **Notes and comments cross both ways**: each cell's Note, and its thread with every reply, its author, its
+  moment and whether it is resolved. The look of a Note's text, a Note kept open over the Sheet and whom an
+  `@` names are left out and said the same way.
 - **Saving writes the Workbook as it stands**: every Sheet, each Formula with the Value it shows,
   Excel's prefixes put back, and the workbook marked to be calculated in full when Excel opens it,
   so a program that does not calculate still reads the Values the user saw. Each **Linked Table**
@@ -63,11 +86,12 @@ try
     foreach (var item in report.NotCarried) Console.WriteLine(item.Description);
     foreach (var cell in report.UnsupportedFunctions)
         Console.WriteLine($"{cell.Sheet}!{cell.Cell} names {string.Join(", ", cell.Functions)}, and shows #NAME?");
+    foreach (var cell in report.UnreadCells) Console.WriteLine(cell.Description);
     var workbook = Workbook.Open(document);
 }
 catch (XlsxOpenException refused)
 {
-    Console.WriteLine(refused.Message);   // Sheet 'Trades', cell B7 (=Rate*A7): The Formula reads the defined name …
+    Console.WriteLine(refused.Message);   // The file is protected with a password, and none was given …
 }
 ```
 
@@ -113,9 +137,11 @@ an ASP.NET response body accepts.
 - **Each Linked Table is written as an Excel Table** of its name, on a worksheet of its name after
   the Sheets: its columns' names in a header at A1, its rows below as they stand when the call is
   made. A Formula that reads it is written as it is (`SUM(Positions[PV])`), so it reads the table in
-  Excel. **The file opens in Excel, and opens in ExSheet only once ExSheet reads Excel Tables**:
-  nothing in a file can say that a table is the application's data, so the worksheet is not read
-  back as a Linked Table, and a Formula that reads an Excel Table is refused on opening.
+  Excel. Opened in ExSheet again, the worksheet holds a **Sheet Table** and the Formulas read that:
+  nothing in a file can say that a table is the application's data, so it is not a Linked Table. Its columns are as
+  wide as what they hold, up to 60 characters. A Linked Table holds a date as its serial:
+  `XlsxSaveOptions.LinkedTableFormat` names a column's Number Format, by the table's name and the column's, and
+  without it such a column is written as numbers such as `46380`.
 - **Refused by name, with nothing written:** a Linked Table that has not answered (its Formulas
   show `#GETTING_DATA`), one that holds no rows (an Excel Table holds at least one, and its Formulas
   would answer otherwise), more rows than a worksheet holds under its header (1,048,575) or more
@@ -127,12 +153,31 @@ an ASP.NET response body accepts.
   cell that shows `#CIRC!` (a file cannot hold it,
   and Excel would show 0), a Formula Excel
   would not take (longer than its 8,192 characters, a text constant over 255, calls nested past
-  64 levels, a call of more than 255 arguments, a name a `LET` binds or a `LAMBDA` takes called as
-  a function), text longer than its 32,767, half of a surrogate pair, a Sheet's name a file cannot
+  64 levels, a call of more than 255 arguments, a name a `LET` binds called
+  inside that name's own value), text longer than its 32,767, half of a surrogate pair, a Sheet's name a file cannot
   carry, more cells than `XlsxSaveOptions.MaxCells`, and more uncompressed bytes than
   `XlsxSaveOptions.MaxUncompressedBytes`. Both limits are by default the most a file is read with,
   so what is written opens again; a Sheet formatted on many rows and many columns counts a cell
   wherever a formatted row crosses a formatted column that records a part the row does not.
+
+## A CSV
+
+```csharp
+await using var file = File.OpenRead("settlements.csv");
+var opened = await CsvWorkbookReader.ReadAsync(file, CultureInfo.GetCultureInfo("en-GB"));
+foreach (var kept in opened.KeptAsText)
+    Console.WriteLine($"Column {kept.Column + 1}: {kept.Count} kept as text ({kept.Reason}), such as {kept.FirstText} in {kept.FirstCell}");
+var workbook = Workbook.Open(opened.Document);
+
+await using var saved = File.Create("saved.csv");
+await CsvWorkbookWriter.WriteAsync(workbook, saved);
+```
+
+- **A field is a number or a date only where nothing written is lost.** `00123`, a number of more than fifteen digits, `3-4`,
+  `+81312345678` and `=A1+1` stay the text the file holds, and `KeptAsText` says so by column and reason.
+  `CsvOpenOptions.TextColumns` keeps a whole column as text, and `Culture` says which country's numbers the file holds.
+- **One Sheet is saved**, its Values in full and its dates as `2026-09-30`, so the numbers and dates come back as they were. The
+  Formulas, the formats and the other Sheets are not in a CSV.
 
 ## Opening and saving in an ExSheet
 

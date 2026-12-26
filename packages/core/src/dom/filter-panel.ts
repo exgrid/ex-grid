@@ -10,7 +10,8 @@
 
 import type { FilterOperator, FilterSpec } from '../query/filter';
 import type { FilterPanelCondition, FilterPanelModel, FilterPanelValueList } from '../chrome/filter-panel-model';
-import { filterPanelLabelIds, operatorLabelId } from '../chrome/filter-panel-words';
+import { filterPanelLabelIds, operatorLabelId, periodLabelId } from '../chrome/filter-panel-words';
+import { isImeKey } from './ime-key';
 
 export type { FilterPanelColumn, FilterUi } from '../chrome/filter-panel-model';
 
@@ -184,7 +185,7 @@ export class FilterPanel implements FilterPlace {
         // Excel's letters act on the list as on the commands (ADR-0044): S, O and C run their command, E goes
         // back to the search box. Every other key is the list's own.
         entries.addEventListener('keydown', event => {
-            if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+            if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || isImeKey(event)) return;
             this.#answers.answered();
             if (this.#answers.letter(event.key)) event.preventDefault();
         });
@@ -265,7 +266,25 @@ export class FilterPanel implements FilterPlace {
         };
         const view = model.view;
         if (view.kind !== 'conditions') throw new Error('Internal: the condition form was drawn over the value list.');
-        const { allowed } = view;
+        const { allowed, periods, period } = view;
+        // A period is the whole condition (ADR-0854), so its choice draws the form again, with the operators or without.
+        if (periods.length > 0) {
+            const chosen = doc.createElement('select');
+            chosen.className = 'ex-popover-period';
+            chosen.setAttribute('aria-label', model.label(filterPanelLabelIds.period));
+            chosen.append(option(doc, '', `${model.label(filterPanelLabelIds.period)}: ${model.label(filterPanelLabelIds.none)}`),
+                ...periods.map(each => option(doc, each, model.label(periodLabelId(each)))));
+            chosen.value = period === undefined ? '' : period;
+            chosen.addEventListener('change', () => {
+                this.#answers.answered();
+                model.setPeriod(periods.find(each => each === chosen.value));
+                this.#build();
+                this.focusFirst();
+            });
+            this.#form.append(chosen);
+            this.#first = chosen;
+            if (period !== undefined) return;
+        }
         const first = operatorSelect(doc, allowed, false, view.first.operator, model.label);
         first.addEventListener('change', () => {
             this.#answers.answered();
@@ -328,7 +347,7 @@ export class FilterPanel implements FilterPlace {
         this.#form.append(first, operand, join, second);
         showRefusal(refusal, operand, view.first);
         showSecond();
-        this.#first = first;
+        if (periods.length === 0) this.#first = first;
         this.#operandField = operand;
     }
 
@@ -403,7 +422,7 @@ function refusalLine(doc: Document): HTMLElement {
 }
 
 // An operator's select: the operators the core offers the column, and "(none)" first for the second
-// condition. Each option shows the operator's name in `words`, the C# core's enum's names in the built-in English.
+// condition. Each option shows the operator's name in `words`, Excel's in the built-in English.
 function operatorSelect(doc: Document, allowed: readonly FilterOperator[], none: boolean, chosen: FilterOperator | undefined,
     words: (id: string) => string): HTMLSelectElement {
     const select = doc.createElement('select');

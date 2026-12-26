@@ -102,39 +102,102 @@
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: Table1[Amount]",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: Table1[Amount]",
       "call": "storedFormula",
       "argument": "Table1[Amount]",
       "expect": {
         "read": "=Table1[Amount]",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: SUM(Table1[[#Totals],[Amount]])",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: SUM(Table1[[#Totals],[Amount]])",
       "call": "storedFormula",
       "argument": "SUM(Table1[[#Totals],[Amount]])",
       "expect": {
         "read": "=SUM(Table1[[#Totals],[Amount]])",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: [@Amount]*2",
+      "name": "ADR-0833: a structured reference is the engine's to read, whatever its brackets hold: [@Amount]*2",
       "call": "storedFormula",
       "argument": "[@Amount]*2",
       "expect": {
         "read": "=[@Amount]*2",
-        "problem": "excelTable"
+        "problem": "none"
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: _xlfn.SINGLE(A:A)",
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(A:A)",
       "call": "storedFormula",
       "argument": "_xlfn.SINGLE(A:A)",
       "expect": {
-        "read": "=_xlfn.SINGLE(A:A)",
-        "problem": "implicitIntersection"
+        "read": "=@A:A",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(A1:A3)*2",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(A1:A3)*2",
+      "expect": {
+        "read": "=@A1:A3*2",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: SUM(_xlfn.SINGLE(A1:A3+B1:B3),1)",
+      "call": "storedFormula",
+      "argument": "SUM(_xlfn.SINGLE(A1:A3+B1:B3),1)",
+      "expect": {
+        "read": "=SUM(@(A1:A3+B1:B3),1)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(_xlfn.SINGLE('a (b'!A1:A3):C3)",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(_xlfn.SINGLE('a (b'!A1:A3):C3)",
+      "expect": {
+        "read": "=@@'a (b'!A1:A3:C3",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(INDEX(A:A,1+1):B3)",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(INDEX(A:A,1+1):B3)",
+      "expect": {
+        "read": "=@INDEX(A:A,1+1):B3",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(_xlfn.ANCHORARRAY(A1))",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(_xlfn.ANCHORARRAY(A1))",
+      "expect": {
+        "read": "=@A1#",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: \"_xlfn.SINGLE(A1)\"",
+      "call": "storedFormula",
+      "argument": "\"_xlfn.SINGLE(A1)\"",
+      "expect": {
+        "read": "=\"_xlfn.SINGLE(A1)\"",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE({\"a)\",\"b\"})",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE({\"a)\",\"b\"})",
+      "expect": {
+        "read": "=@{\"a)\",\"b\"}",
+        "problem": "none"
       }
     },
     {
@@ -1084,14 +1147,14 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a LAMBDA called where it is written never reaches the writer: the engine refuses it as it is typed",
+      "name": "ADR-0330 §4: a LAMBDA called where it is written is written with its parameters' prefix (ADR-0845)",
       "call": "writtenFormula",
       "argument": {
         "formula": "=LAMBDA(x,y,x+y)(1,2)"
       },
       "expect": {
-        "refused": "formulaSyntax",
-        "beyondLimit": false
+        "stored": "_xlfn.LAMBDA(_xlpm.x,_xlpm.y,_xlpm.x+_xlpm.y)(1,2)",
+        "problem": "none"
       }
     },
     {
@@ -1732,10 +1795,32 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a bound name called is a call of an unknown function to the engine and of the binding to Excel: refused: =LET(f,LAMBDA(x,x+1),f(2))",
+      "name": "ADR-0330 §4: a bound name called is a call of the binding, written with the name's prefix (ADR-0845): =LET(f,LAMBDA(x,x+1),f(2))",
       "call": "writtenFormula",
       "argument": {
         "formula": "=LET(f,LAMBDA(x,x+1),f(2))"
+      },
+      "expect": {
+        "stored": "_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(2))",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a bound name called is a call of the binding, written with the name's prefix (ADR-0845): =MAP(A1:A3,LAMBDA(g,g(1)))",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=MAP(A1:A3,LAMBDA(g,g(1)))"
+      },
+      "expect": {
+        "stored": "_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.g,_xlpm.g(1)))",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a name called inside its own value, before it is bound, is refused: =LET(f,LAMBDA(n,f(n)),f(1))",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=LET(f,LAMBDA(n,f(n)),f(1))"
       },
       "expect": {
         "stored": null,
@@ -1743,14 +1828,58 @@
       }
     },
     {
-      "name": "ADR-0330 §4: a bound name called is a call of an unknown function to the engine and of the binding to Excel: refused: =MAP(A1:A3,LAMBDA(g,g(1)))",
+      "name": "ADR-0330 §4: a parameter a call may leave out is written with _xlop., its uses with _xlpm. (ADR-0845)",
       "call": "writtenFormula",
       "argument": {
-        "formula": "=MAP(A1:A3,LAMBDA(g,g(1)))"
+        "formula": "=LAMBDA(x,[y],IF(ISOMITTED(y),x,x*y))(5)"
       },
       "expect": {
-        "stored": null,
-        "problem": "boundCall"
+        "stored": "_xlfn.LAMBDA(_xlpm.x,_xlop.y,IF(_xlfn.ISOMITTED(_xlpm.y),_xlpm.x,_xlpm.x*_xlpm.y))(5)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a function named where a LAMBDA is asked for is written with _xleta. (ADR-0845)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=BYROW(A1:C2,SUM)"
+      },
+      "expect": {
+        "stored": "_xlfn.BYROW(A1:C2,_xleta.SUM)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: the functions HSTACK gives GROUPBY are written with _xleta. (ADR-0846)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=GROUPBY(A1:A3,B1:B3,HSTACK(SUM,PERCENTOF),,0)"
+      },
+      "expect": {
+        "stored": "_xlfn.GROUPBY(A1:A3,B1:B3,_xlfn.HSTACK(_xleta.SUM,_xleta.PERCENTOF),,0)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a function named in PIVOTBY's place is written with _xleta. (ADR-0846)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=PIVOTBY(A1:A3,C1:C3,B1:B3,SUM)"
+      },
+      "expect": {
+        "stored": "_xlfn.PIVOTBY(A1:A3,C1:C3,B1:B3,_xleta.SUM)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0330 §4: a bound name where a LAMBDA is asked for is the name, though a function has it (ADR-0845)",
+      "call": "writtenFormula",
+      "argument": {
+        "formula": "=LET(sum,LAMBDA(r,MAX(r)),BYROW(A1:C2,sum))"
+      },
+      "expect": {
+        "stored": "_xlfn.LET(_xlpm.sum,_xlfn.LAMBDA(_xlpm.r,MAX(_xlpm.r)),_xlfn.BYROW(A1:C2,_xlpm.sum))",
+        "problem": "none"
       }
     },
     {
@@ -1812,7 +1941,7 @@
       "name": "ADR-0330 §6: a call of more than the 255 arguments Excel takes is refused",
       "call": "writtenFormula",
       "argument": {
-        "formula": "=HSTACK(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1)"
+        "formula": "=CUBEVALUE(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1)"
       },
       "expect": {
         "stored": null,

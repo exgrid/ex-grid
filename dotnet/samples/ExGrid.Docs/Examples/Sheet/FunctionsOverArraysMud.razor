@@ -1,0 +1,13 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @bind-Workbook="_workbook" Chrome="MudSheetChrome.Default"
+             ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private WorkbookDocument? _workbook = RegionUnits.Workbook();
+}

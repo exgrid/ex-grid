@@ -48,7 +48,7 @@ test('ADR-0274, ADR-0370 section 1: a click on the surface reaches .NET as the a
     await expect(box.locator('circle.ex-chart-surface-point')).toHaveCount(20);
     await circuitQuiet();
     await box.scrollIntoViewIfNeeded();
-    const point = box.locator('circle.ex-chart-surface-point').first();
+    const point = box.locator('circle.ex-chart-surface-point[data-ex-node="0"]');
     const frame = await box.boundingBox();
     await page.mouse.click(frame.x + Number(await point.getAttribute('cx')), frame.y + Number(await point.getAttribute('cy')));
 
@@ -57,6 +57,24 @@ test('ADR-0274, ADR-0370 section 1: a click on the surface reaches .NET as the a
     const slice = surface(page).locator('.ex-chart-surface-slice-chart .ex-chart');
     await expect(slice.locator('.ex-chart-toolbar')).toHaveAttribute('aria-label', /^Volatility at (0\.90|1M)$/);
     await expect(slice.locator('g.ex-chart-series')).toHaveCount(1);
+});
+
+test('CH-163, ADR-0969: a slice laid over another reaches .NET with the one that was there, as the axis\' own values, and both are drawn as it hands them back @blazor', async ({ page }) => {
+    await page.goto('/script-chart');
+    const slices = page.locator('#script-slices .ex-chart-surface');
+    const box = slices.locator('.ex-chart-surface-box');
+    await expect(box.locator('circle.ex-chart-surface-point')).toHaveCount(20);
+    await circuitQuiet();
+    await box.focus();
+    // The first point, sliced along its strikes; then the next tenor, laid over it.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#script-slices-events')).toHaveText(/^Slices: \S+$/);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Control+Enter');
+    await expect(page.locator('#script-slices-events')).toHaveText(/^Slices: \S+, \S+$/);
+    await expect(slices.locator('.ex-chart-surface-slice-chart .ex-chart g.ex-chart-series')).toHaveCount(2);
+    await expect(box.locator('.ex-chart-surface-slice')).toHaveCount(2);
 });
 
 test('ADR-0420 section 3: a chart is written and sampled by the page\'s own module, imported from where the application serves it @blazor', async ({ page }) => {

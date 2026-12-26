@@ -12,6 +12,11 @@ internal enum TokenKind
     Reference,
     Name,
     StructuredReference,
+
+    /// <summary><c>[y]</c>: a <c>LAMBDA</c>'s parameter a call may leave out (ADR-0845). Its text is the name.</summary>
+    OptionalName,
+
+    Array,
     Operator,
     LeftParenthesis,
     RightParenthesis,
@@ -30,10 +35,13 @@ internal sealed record Token(TokenKind Kind, int Position, string Text, bool Aft
 
     public ErrorValue Error { get; init; }
 
-    /// <summary>For a structured reference: the table's name; <see cref="Text"/> is the column's.</summary>
-    public string? TableName { get; init; }
+    /// <summary>For an array constant: its Values (ADR-0834).</summary>
+    public ValueArray? Array { get; init; }
 
-    /// <summary>For <c>#REF!</c> written after a Sheet qualifier (<c>Sheet1!#REF!</c>): the Sheet's name, unquoted.</summary>
+    /// <summary>For a structured reference: what it names (ADR-0049, ADR-0833).</summary>
+    public StructuredReference? Structured { get; init; }
+
+    /// <summary>For <c>#REF!</c> written after a Sheet qualifier (<c>Sheet1!#REF!</c>), and for a name after one (<c>Sheet1!Rate</c>): the Sheet's name, unquoted.</summary>
     public string? SheetName { get; init; }
 }
 
@@ -43,6 +51,10 @@ internal sealed record Token(TokenKind Kind, int Position, string Text, bool Aft
 /// </summary>
 internal static partial class Lexer
 {
+    /// <summary>What stands after the name of a <c>LAMBDA</c>'s parameter in brackets: what the function computes comes last, so a comma does.</summary>
+    [GeneratedRegex(@"\G\][ \n\r]*,", RegexOptions.CultureInvariant)]
+    private static partial Regex OptionalEndPattern();
+
     [GeneratedRegex(
         """
         \G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?
@@ -51,10 +63,23 @@ internal static partial class Lexer
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![\p{L}0-9_.(\[!:$])
+        (?![\p{L}0-9_.?\\(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
+
+    /// <summary>A cell before a range operator whose other side is no address: <c>A1</c> in <c>A1:INDEX(A:A,5)</c> (ADR-0834).</summary>
+    [GeneratedRegex(
+        @"\G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex RangeStartPattern();
+
+    /// <summary>The Reference's match at <paramref name="at"/>: whole, or the start of a range the range operator computes.</summary>
+    private static Match MatchAt(string formula, int at)
+    {
+        var whole = ReferencePattern().Match(formula, at);
+        return whole.Success ? whole : RangeStartPattern().Match(formula, at);
+    }
 
     /// <summary>
     /// A 3D Reference's span before its <c>!</c> (ADR-0331 §7): <c>Sheet1:Sheet3!</c>, or quoted whole,
@@ -73,26 +98,17 @@ internal static partial class Lexer
     [GeneratedRegex(@"\G(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", RegexOptions.CultureInvariant)]
     private static partial Regex NumberPattern();
 
-    [GeneratedRegex(@"\G[A-Za-z_\\][A-Za-z0-9_.]*", RegexOptions.CultureInvariant)]
-    private static partial Regex NamePattern();
-
     /// <summary>
     /// A name, which may hold a letter of any script (<c>名前</c>, <c>é</c>; ADR-0181, ADR-0831).
     /// </summary>
-    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.]*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.?\\]*", RegexOptions.CultureInvariant)]
     private static partial Regex WideNamePattern();
 
-    /// <summary>Where the first character outside ASCII stands in <paramref name="text"/>, or −1.</summary>
-    private static int FirstWide(string text)
-    {
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (!char.IsAscii(text[i])) return i;
-        }
-        return -1;
-    }
+    /// <summary><c>Sheet1!Rate</c>: a Sheet's own Defined Name, or the Workbook's read through a Sheet (ADR-0832).</summary>
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!(?<name>[\p{L}_\\][\p{L}0-9_.?\\]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex QualifiedNamePattern();
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", ":", "@"];
 
     /// <summary>The largest number constant a Formula may hold: 9.99999999999999E+307, as Microsoft documents Excel's.</summary>
     private const double LargestConstant = 9.99999999999999E+307;
@@ -108,6 +124,8 @@ internal static partial class Lexer
     public static List<Token> Tokenize(string formula, int start)
     {
         var tokens = new List<Token>();
+        // For each parenthesis open here, whether a LAMBDA's arguments stand in it.
+        var lambdas = new Stack<bool>();
         var i = start;
         while (true)
         {
@@ -171,10 +189,30 @@ internal static partial class Lexer
                 continue;
             }
 
+            if (c == '{')
+            {
+                var (array, after) = ReadArray(formula, i);
+                tokens.Add(new Token(TokenKind.Array, i, formula[i..after], afterSpace) { Array = array, Length = after - i });
+                i = after;
+                continue;
+            }
+
             if (c == '(' || c == ')' || c == ',')
             {
+                if (c == '(') lambdas.Push(!afterSpace && tokens is [.., { Kind: TokenKind.Name, SheetName: null } before] && before.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase));
+                else if (c == ')') lambdas.TryPop(out _);
                 tokens.Add(new Token(c == '(' ? TokenKind.LeftParenthesis : c == ')' ? TokenKind.RightParenthesis : TokenKind.Comma, i, c.ToString(), afterSpace) { Length = 1 });
                 i++;
+                continue;
+            }
+
+            // [y]: a LAMBDA's parameter a call may leave out (ADR-0845), which more arguments follow. Anywhere else it is a column of
+            // the table the Formula stands in (ADR-0833).
+            if (c == '[' && lambdas.TryPeek(out var inLambda) && inLambda && WideNamePattern().Match(formula, i + 1) is { Success: true } optional
+                && OptionalEndPattern().IsMatch(formula, i + 1 + optional.Length))
+            {
+                tokens.Add(new Token(TokenKind.OptionalName, i, optional.Value, afterSpace) { Length = optional.Length + 2 });
+                i += optional.Length + 2;
                 continue;
             }
 
@@ -202,7 +240,7 @@ internal static partial class Lexer
                 continue;
             }
 
-            var reference = ReferencePattern().Match(formula, i);
+            var reference = MatchAt(formula, i);
             if (reference.Success && TryReadReference(reference) is { } parsed)
             {
                 // A1#: the Spill Range of the Formula in A1, written after one cell only (ADR-0125).
@@ -231,21 +269,39 @@ internal static partial class Lexer
                 continue;
             }
 
+            var qualified = QualifiedNamePattern().Match(formula, i);
+            // Neither a function nor a table is a Sheet's.
+            if (qualified.Success && !(i + qualified.Length < formula.Length && formula[i + qualified.Length] is '(' or '['))
+            {
+                var raw = qualified.Groups["sheet"].Value;
+                var sheet = raw[0] == '\'' ? raw[1..^1].Replace("''", "'", StringComparison.Ordinal) : raw;
+                tokens.Add(new Token(TokenKind.Name, i, qualified.Groups["name"].Value, afterSpace) { SheetName = sheet, Length = qualified.Length });
+                i += qualified.Length;
+                continue;
+            }
+
             var name = WideNamePattern().Match(formula, i);
             if (name.Success)
             {
                 var end = i + name.Length;
                 if (end < formula.Length && formula[end] == '[')
                 {
-                    // A Linked Table's name is ASCII (ADR-0049): a wider one is no structured reference.
-                    if (FirstWide(name.Value) is var wide and >= 0) throw new FormulaSyntaxException(formula, i + wide, $"'{formula[i + wide]}' is not part of the formula syntax ExSheet reads.");
-                    var column = ReadStructuredColumn(formula, end, out var after);
-                    tokens.Add(new Token(TokenKind.StructuredReference, i, column, afterSpace) { TableName = name.Value, Length = after - i });
+                    var structured = StructuredReference.Read(formula, end, name.Value, out var after);
+                    tokens.Add(new Token(TokenKind.StructuredReference, i, formula[i..after], afterSpace) { Structured = structured, Length = after - i });
                     i = after;
                     continue;
                 }
                 tokens.Add(new Token(TokenKind.Name, i, name.Value, afterSpace) { Length = name.Length });
                 i = end;
+                continue;
+            }
+
+            // The table a Formula stands in, unnamed: [@Revenue] (ADR-0833).
+            if (c == '[')
+            {
+                var unnamed = StructuredReference.Read(formula, i, "", out var after);
+                tokens.Add(new Token(TokenKind.StructuredReference, i, formula[i..after], afterSpace) { Structured = unnamed, Length = after - i });
+                i = after;
                 continue;
             }
 
@@ -262,38 +318,85 @@ internal static partial class Lexer
     }
 
     /// <summary>
-    /// Reads <c>[Column]</c> or <c>[[Column]]</c>, with <c>'</c> escaping the next character, as
-    /// Excel's structured references do. Other structured forms (<c>#All</c>, <c>@</c>, column
-    /// ranges) are not read.
+    /// Reads the array constant that opens at <paramref name="at"/> (ADR-0834): numbers, text, booleans and Error
+    /// Values, <c>,</c> between columns and <c>;</c> between rows, every row as long as the first. Excel takes nothing
+    /// else in one: no Reference, name, sum or <c>%</c>.
     /// </summary>
-    private static string ReadStructuredColumn(string formula, int open, out int after)
+    private static (ValueArray Array, int After) ReadArray(string formula, int at)
     {
-        var doubled = open + 1 < formula.Length && formula[open + 1] == '[';
-        var i = open + (doubled ? 2 : 1);
-        var column = new StringBuilder();
+        var rows = new List<List<Value>> { new() };
+        var i = at + 1;
         while (true)
         {
-            if (i >= formula.Length) throw new FormulaSyntaxException(formula, open, "the structured reference has no closing bracket.");
+            Skip();
+            rows[^1].Add(Element());
+            Skip();
+            if (i >= formula.Length) throw Refuse("the array constant has no closing brace.");
             var c = formula[i];
-            if (c == '\'' && i + 1 < formula.Length)
+            if (c is not (',' or ';' or '}')) throw Refuse($"'{c}' is not expected in an array constant.");
+            i++;
+            if (c == ',') continue;
+            var width = rows[0].Count;
+            if (rows[^1].Count != width) throw Refuse("every row of an array constant holds as many values.");
+            if (c == ';')
             {
-                column.Append(formula[i + 1]);
-                i += 2;
+                rows.Add([]);
                 continue;
             }
-            if (c == '[' || c == '#' || c == '@') throw new FormulaSyntaxException(formula, i, "only a Table[Column] structured reference is read.");
-            if (c == ']') break;
-            column.Append(c);
-            i++;
+            if (rows.Count > Sheet.RowCount || width > Sheet.ColumnCount) throw Refuse("the array constant is larger than a Sheet.");
+            var array = new ValueArray(rows.Count, width);
+            for (var r = 0; r < rows.Count; r++)
+            {
+                for (var column = 0; column < width; column++) array[r, column] = rows[r][column];
+            }
+            return (array, i);
         }
-        if (doubled)
+
+        FormulaSyntaxException Refuse(string reason) => new(formula, i, reason);
+
+        void Skip()
         {
-            if (i + 1 >= formula.Length || formula[i + 1] != ']') throw new FormulaSyntaxException(formula, i, "only a Table[Column] structured reference is read.");
-            i++;
+            while (i < formula.Length && IsFormulaWhitespace(formula[i])) i++;
         }
-        if (column.Length == 0) throw new FormulaSyntaxException(formula, open, "the structured reference names no column.");
-        after = i + 1;
-        return column.ToString();
+
+        bool Spells(string word) => string.Compare(formula, i, word, 0, word.Length, StringComparison.OrdinalIgnoreCase) == 0;
+
+        Value Element()
+        {
+            var c = i < formula.Length ? formula[i] : '\0';
+            if (c == '"')
+            {
+                var close = i + 1;
+                while (close < formula.Length && (formula[close] != '"' || (close + 1 < formula.Length && formula[close + 1] == '"')))
+                {
+                    close += formula[close] == '"' ? 2 : 1;
+                }
+                if (close >= formula.Length) throw Refuse("the text has no closing quotation mark.");
+                var text = formula[(i + 1)..close].Replace("\"\"", "\"", StringComparison.Ordinal);
+                i = close + 1;
+                return Value.FromText(text);
+            }
+            for (var e = ErrorValue.Null; c == '#' && e <= ErrorValue.NA; e++)
+            {
+                if (!Spells(e.ToText())) continue;
+                i += e.ToText().Length;
+                return Value.FromError(e);
+            }
+            foreach (var truth in (bool[])[true, false])
+            {
+                var word = truth ? "TRUE" : "FALSE";
+                if (!Spells(word) || WideNamePattern().Match(formula, i).Length != word.Length) continue;
+                i += word.Length;
+                return Value.FromBoolean(truth);
+            }
+            var negative = c == '-';
+            var number = NumberPattern().Match(formula, Math.Min(negative ? i + 1 : i, formula.Length));
+            if (!number.Success) throw Refuse("an array constant holds only numbers, text, TRUE, FALSE and Error Values.");
+            var value = ConstantParser.ParseFormulaNumber(number.Value);
+            if (!double.IsFinite(value) || value > LargestConstant) throw Refuse("the number is too large.");
+            i += number.Length + (negative ? 1 : 0);
+            return Value.FromNumber(negative ? -value : value);
+        }
     }
 
     /// <summary>
@@ -306,7 +409,7 @@ internal static partial class Lexer
     /// </summary>
     public static Match? MatchReference(string formula, int at)
     {
-        var match = ReferencePattern().Match(formula, at);
+        var match = MatchAt(formula, at);
         return match.Success && TryReadReference(match) is not null ? match : null;
     }
 
@@ -323,20 +426,19 @@ internal static partial class Lexer
     }
 
     /// <summary>
-    /// The structured reference written at <paramref name="at"/> — <c>Table[Column]</c> or
-    /// <c>Table[[Column]]</c> — as <see cref="Tokenize"/> reads one there: the table's name as
-    /// written, the column's with its <c>'</c> escapes read, and how many characters it spans.
-    /// <see langword="null"/> where it reads none, or reads a form it refuses (<c>#All</c>, <c>@</c>).
+    /// The structured reference written at <paramref name="at"/> as <see cref="Tokenize"/> reads one there, and how many
+    /// characters it spans; <see langword="null"/> where it reads none. One that names no table is read where its
+    /// <c>[</c> stands.
     /// </summary>
-    public static (string Table, string Column, int Length)? ReadStructuredReference(string formula, int at)
+    public static (StructuredReference Reference, int Length)? ReadStructuredReference(string formula, int at)
     {
-        var name = NamePattern().Match(formula, at);
-        var open = at + name.Length;
-        if (!name.Success || open >= formula.Length || formula[open] != '[') return null;
+        var name = WideNamePattern().Match(formula, at);
+        var open = at + (name.Success ? name.Length : 0);
+        if (open >= formula.Length || formula[open] != '[') return null;
         try
         {
-            var column = ReadStructuredColumn(formula, open, out var after);
-            return (name.Value, column, after - at);
+            var read = StructuredReference.Read(formula, open, formula[at..open], out var after);
+            return (read, after - at);
         }
         catch (FormulaSyntaxException)
         {
@@ -354,7 +456,7 @@ internal static partial class Lexer
     {
         var span = SheetSpanPattern().Match(formula, at);
         if (!span.Success) return null;
-        var place = ReferencePattern().Match(formula, at + span.Length);
+        var place = MatchAt(formula, at + span.Length);
         if (!place.Success || place.Groups["sheet"].Success || TryReadReference(place) is not { } reference) return null;
         static string Unquoted(string name) => name.Replace("''", "'", StringComparison.Ordinal);
         return (reference with { SheetName = Unquoted(span.Groups["first"].Value), LastSheetName = Unquoted(span.Groups["last"].Value) }, span.Length + place.Length);

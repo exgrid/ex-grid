@@ -16,6 +16,15 @@ public static class GridLabelIds
     /// <summary>The Formula Bar's Name Box, as its accessible name (ADR-0051).</summary>
     public const string NameBox = "name-box";
 
+    /// <summary>The Search Box's field, and its placeholder (ADR-0852).</summary>
+    public const string SearchBox = "search-box";
+
+    /// <summary>The Search Box's button that empties it (ADR-0852).</summary>
+    public const string SearchBoxClear = "search-box-clear";
+
+    /// <summary>A field of the Filter Row: <c>{label}</c> is its column's header (ADR-0853).</summary>
+    public const string FilterRowField = "filter-row-field";
+
     /// <summary>The Formula Bar's text field, as its accessible name (ADR-0051).</summary>
     public const string FormulaBar = "formula-bar";
 
@@ -39,6 +48,15 @@ public static class GridLabelIds
 
     /// <summary>The Cell Editor's accessible description, and F2's announcement, in Enter mode (ADR-0580).</summary>
     public const string EditorModeEnter = "editor-mode-enter";
+
+    /// <summary>The Group Panel, the band that holds the columns the rows are grouped by (ADR-0862).</summary>
+    public const string GroupPanel = "group-panel";
+
+    /// <summary>What the Group Panel says while it holds none (ADR-0862).</summary>
+    public const string GroupPanelEmpty = "group-panel-empty";
+
+    /// <summary>A Group Panel's button that takes a column out; <c>{label}</c> is the column's header (ADR-0862).</summary>
+    public const string GroupPanelRemove = "group-panel-remove";
 
     /// <summary>The Cell Editor's accessible description, and F2's announcement, in Edit mode (ADR-0580).</summary>
     public const string EditorModeEdit = "editor-mode-edit";

@@ -6,22 +6,27 @@
 // both cores' bars.
 
 import { isA } from './any-window';
+import { defined } from '../must';
+import { handOver, writeField, type EditorField } from './editor-lines';
 import { writeStyle } from './own-styles';
 import { GridMetrics, type GridDensity } from '../grid-metrics';
 import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import {
-    BarField, ViewListeners, type EditorField, type FormulaBarTextView, type GridChromeSlot, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
+    BarField, ViewListeners, type FormulaBarTextView, type GridChromeSlot, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
 } from './grid-chrome';
 import type { GridColumn } from './grid-column';
+import { isImeKey } from './ime-key';
 
 /** The Formula Bar's declarations of a grid's options. */
 export interface FormulaBarOptions<Row> {
     /** Shows the Formula Bar (ADR-0051): a band above the header with the Name Box and the Focus cell's text,
      * which is also where an edit can be typed. The band's height comes off `viewportHeight`. Off unless given. */
     readonly showFormulaBar?: boolean;
-    /** The Name Box's words for the Focus (ADR-0051): `D200` on a Sheet. The box is empty unless given. */
-    readonly nameBoxLabel?: (cell: CellPosition) => string;
+    /** The Name Box's words for the Focus (ADR-0051): `D200` on a Sheet. `range` is the whole Selection where it is one
+     * range, for a Consumer that names one, as a Sheet names a range by its Defined Name (ADR-0832); undefined where the
+     * Selection is several, and while the words are of a pointed cell. The box is empty unless given. */
+    readonly nameBoxLabel?: (cell: CellPosition, range?: SelectionRange) => string;
     /** The Name Box's words for the size of a range while a drag selects it (ADR-0052): `4R x 3C` on a Sheet, as
      * Excel shows while the button is down. Asked for the range holding the Focus on each pass of a selecting drag
      * once it covers more than one cell; when the button comes up the Name Box names the Focus again through
@@ -46,7 +51,7 @@ export function formulaBarHeight(density: GridDensity, rowHeight?: number): numb
 /** The Formula Bar's declarations, taken and checked. */
 export interface FormulaBarDeclarations<Row> {
     readonly shown: boolean;
-    readonly nameBoxLabel: ((cell: CellPosition) => string) | undefined;
+    readonly nameBoxLabel: ((cell: CellPosition, range?: SelectionRange) => string) | undefined;
     readonly nameBoxSizeLabel: ((range: SelectionRange) => string | undefined) | undefined;
     readonly onNameBoxEntered: ((typed: string) => void) | undefined;
     readonly borrowedText: ((row: Row, column: GridColumn<Row>) => string | undefined) | undefined;
@@ -98,6 +103,8 @@ export interface FormulaBarPaint {
     readonly text: string;
     readonly borrowed: boolean;
     readonly editable: boolean;
+    /** Whether the text stands on lines (ADR-0879). */
+    readonly lines: boolean;
     readonly nameBoxLabel: string;
     readonly textLabel: string;
 }
@@ -189,7 +196,7 @@ export class FormulaBar {
             if (left.value !== this.#label) left.value = this.#label;
         });
         this.#form.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.isComposing || !this.#nameBox.is(event.target)) return;
+            if (event.key !== 'Escape' || isImeKey(event) || !this.#nameBox.is(event.target)) return;
             event.preventDefault();
             this.#typed = undefined;
             hooks.nameBoxLeft();
@@ -215,9 +222,8 @@ export class FormulaBar {
 
     /** The core's own text field, where no Chrome's slot draws it: the field the coloured text is measured against
      * (ADR-0057). */
-    get builtInText(): HTMLInputElement | undefined {
-        const text = this.#text.field();
-        return this.#text.mount === undefined && isA(text, 'HTMLInputElement') ? text : undefined;
+    get builtInText(): EditorField | undefined {
+        return this.#text.mount === undefined ? this.#text.field() : undefined;
     }
 
     /** The text field's box: the built-in field itself, or the box a Chrome's slot draws in. */
@@ -233,11 +239,6 @@ export class FormulaBar {
     /** Whether the text field takes typing, as the last pass showed. */
     get editable(): boolean {
         return !this.#view.readOnly;
-    }
-
-    /** Whether the Name Box holds text the user typed and has not entered. */
-    get nameBoxTyped(): boolean {
-        return this.#typed !== undefined;
     }
 
     /**
@@ -265,7 +266,7 @@ export class FormulaBar {
     showText(text: string): void {
         this.#shownText = text;
         const shown = this.#text.field();
-        if (shown !== undefined && shown.value !== text) shown.value = text;
+        if (shown !== undefined) writeField(shown, text);
     }
 
     paint(paint: FormulaBarPaint): void {
@@ -282,6 +283,7 @@ export class FormulaBar {
             this.#view = Object.freeze({ readOnly: !paint.editable, borrowed: paint.borrowed });
             this.#listeners.tell();
         }
+        this.#fitBuiltIn(paint.lines);
         const text = this.#text.field();
         if (text !== undefined) this.#showText(text);
         // Mounted once the bar has painted: contents that cannot be drawn are thrown with the bar laid out.
@@ -313,9 +315,13 @@ export class FormulaBar {
         });
     }
 
-    #makeText(mount: GridChromeSlot<GridFormulaBarTextSlotContext> | undefined): BarField<GridFormulaBarTextSlotContext> {
+    #makeText(mount: GridChromeSlot<GridFormulaBarTextSlotContext> | undefined, lines = false): BarField<GridFormulaBarTextSlotContext> {
         // The text field wears the Cell Editor's class: it is the editor's second surface (ADR-0051).
-        if (mount === undefined) return BarField.builtIn(field(this.#doc, 'ex-editor ex-formula-bar-text'));
+        if (mount === undefined) {
+            const text = field(this.#doc, 'ex-editor ex-formula-bar-text', lines);
+            text.classList.toggle('ex-formula-bar-borrowed', this.#view.borrowed);
+            return BarField.builtIn(text);
+        }
         const box = this.#doc.createElement('div');
         box.className = 'ex-editor ex-formula-bar-text';
         box.classList.toggle('ex-formula-bar-borrowed', this.#view.borrowed);
@@ -327,6 +333,33 @@ export class FormulaBar {
             fieldTraits(handed);
             this.#showText(handed);
         });
+    }
+
+    /** Makes the core's own text field one of lines, in place, for an edit whose text takes a line break (ADR-0873): the
+     * keyboard, where the field held it, and the selection go to the field that takes its place. */
+    takeLines(): void {
+        const old = this.#text;
+        const was = old.field();
+        if (old.mount !== undefined || was === undefined || isA(was, 'HTMLTextAreaElement')) return;
+        this.#text = this.#makeText(undefined, true);
+        // Beside the old one first, so that the keyboard goes from field to field and never leaves the band.
+        old.box.after(this.#text.box);
+        const made = defined(this.#text.field(), 'the built-in text field, which stands in the band');
+        made.readOnly = was.readOnly;
+        this.#showText(made);
+        handOver(was, made);
+        old.box.remove();
+        old.dispose();
+    }
+
+    // The core's own text field is a text area while the text stands on lines, and an input otherwise (ADR-0879). One that
+    // holds the keyboard is left as it is: the pass after it has let go makes it anew.
+    #fitBuiltIn(lines: boolean): void {
+        const old = this.#text;
+        if (old.mount !== undefined || isA(old.box, 'HTMLTextAreaElement') === lines || this.#doc.activeElement === old.box) return;
+        this.#text = this.#makeText(undefined, lines);
+        old.box.replaceWith(this.#text.box);
+        old.dispose();
     }
 
     #showName(name: EditorField): void {
@@ -345,7 +378,7 @@ export class FormulaBar {
         if (paint === undefined) return;
         setAttr(text, 'aria-label', paint.textLabel);
         // Written only when it differs: a write moves the caret, and the text the user is typing is already there.
-        if (text.value !== this.#shownText) text.value = this.#shownText;
+        writeField(text, this.#shownText);
         text.readOnly = !paint.editable;
     }
 }
@@ -356,8 +389,8 @@ function fieldTraits(handed: EditorField): void {
     for (const [name, value] of Object.entries({ tabindex: '-1', autocomplete: 'off', spellcheck: 'false' })) setAttr(handed, name, value);
 }
 
-function field(doc: Document, className: string): HTMLInputElement {
-    const input = doc.createElement('input');
+function field(doc: Document, className: string, lines = false): EditorField {
+    const input = doc.createElement(lines ? 'textarea' : 'input');
     input.className = className;
     for (const [name, value] of Object.entries({ tabindex: '-1', autocomplete: 'off', spellcheck: 'false' })) input.setAttribute(name, value);
     return input;
@@ -365,4 +398,11 @@ function field(doc: Document, className: string): HTMLInputElement {
 
 function setAttr(element: HTMLElement, name: string, value: string): void {
     if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+// The Name Box's text as the Consumer's `from` answered it: empty where it names nothing.
+export function nameBoxWords(words: unknown, from: string): string {
+    if (words === undefined) return '';
+    if (typeof words !== 'string') throw new TypeError(`${from} answers the Name Box's text, not ${typeof words} (ADR-0051).`);
+    return words;
 }

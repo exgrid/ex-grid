@@ -1,7 +1,7 @@
 {
   "name": "@ex-grid/sheet-xlsx",
   "version": "0.0.0-dev",
-  "description": "An ExSheet Workbook opened from and saved to .xlsx, as ExSheet.Xlsx opens and saves it, over @ex-grid/data-xlsx: constants, Formulas, Cell Formats and column widths carried, everything that would change a Value refused by name, and what else the file held listed in an Open Report.",
+  "description": "An ExSheet Workbook opened from and saved to .xlsx, as ExSheet.Xlsx opens and saves it, over @ex-grid/data-xlsx: constants, Formulas, Cell Formats and column widths carried, a cell that cannot be read marked and shown with the Value the file saved, and what else the file held listed in an Open Report. A CSV is opened and saved too, a code such as 00123 kept as it is written.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -23,6 +23,7 @@
     "dist/index.d.ts"
   ],
   "dependencies": {
+    "@ex-grid/data": "0.0.0-dev",
     "@ex-grid/data-xlsx": "0.0.0-dev",
     "@ex-grid/sheet-engine": "0.0.0-dev"
   },

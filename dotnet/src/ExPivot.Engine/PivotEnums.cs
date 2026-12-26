@@ -84,6 +84,14 @@ public enum PivotAggregation
 
     /// <summary>The population variance.</summary>
     Varp,
+
+    /// <summary>How many different values there are, Blanks not counted: Excel's Distinct Count
+    /// (ADR-0880). Text is told apart ignoring case and a number by its value, as Items are.</summary>
+    DistinctCount,
+
+    /// <summary>The middle number, or the average of the two in the middle (ADR-0880); <c>#NUM!</c>
+    /// where there are values but none is a number, as Excel's <c>MEDIAN</c> answers.</summary>
+    Median,
 }
 
 /// <summary>How a Label Filter compares an Item's label with its operand: Excel's fourteen (ADR-0641).
@@ -133,6 +141,131 @@ public enum PivotLabelComparison
     NotBetween,
 }
 
+/// <summary>How a Date Filter reads an Item's day (ADR-0882): against a day or two, in a period told
+/// from today, or in one quarter or month of any year. Excel's Date Filters.</summary>
+public enum PivotDateComparison
+{
+    /// <summary>The day is the operand.</summary>
+    Equals = 0,
+
+    /// <summary>The day is not the operand.</summary>
+    DoesNotEqual,
+
+    /// <summary>The day is before the operand.</summary>
+    Before,
+
+    /// <summary>The day is the operand or before it.</summary>
+    BeforeOrEqual,
+
+    /// <summary>The day is after the operand.</summary>
+    After,
+
+    /// <summary>The day is the operand or after it.</summary>
+    AfterOrEqual,
+
+    /// <summary>The day is from the first operand to the second, both included.</summary>
+    Between,
+
+    /// <summary>The day is outside the two operands.</summary>
+    NotBetween,
+
+    /// <summary>The day after today.</summary>
+    Tomorrow,
+
+    /// <summary>Today.</summary>
+    Today,
+
+    /// <summary>The day before today.</summary>
+    Yesterday,
+
+    /// <summary>The week after today's, Sunday to Saturday.</summary>
+    NextWeek,
+
+    /// <summary>Today's week, Sunday to Saturday.</summary>
+    ThisWeek,
+
+    /// <summary>The week before today's, Sunday to Saturday.</summary>
+    LastWeek,
+
+    /// <summary>The month after today's.</summary>
+    NextMonth,
+
+    /// <summary>Today's month.</summary>
+    ThisMonth,
+
+    /// <summary>The month before today's.</summary>
+    LastMonth,
+
+    /// <summary>The quarter after today's.</summary>
+    NextQuarter,
+
+    /// <summary>Today's quarter.</summary>
+    ThisQuarter,
+
+    /// <summary>The quarter before today's.</summary>
+    LastQuarter,
+
+    /// <summary>The year after today's.</summary>
+    NextYear,
+
+    /// <summary>Today's year.</summary>
+    ThisYear,
+
+    /// <summary>The year before today's.</summary>
+    LastYear,
+
+    /// <summary>From 1 January of today's year to today.</summary>
+    YearToDate,
+
+    /// <summary>January to March of any year.</summary>
+    Quarter1,
+
+    /// <summary>April to June of any year.</summary>
+    Quarter2,
+
+    /// <summary>July to September of any year.</summary>
+    Quarter3,
+
+    /// <summary>October to December of any year.</summary>
+    Quarter4,
+
+    /// <summary>January of any year.</summary>
+    January,
+
+    /// <summary>February of any year.</summary>
+    February,
+
+    /// <summary>March of any year.</summary>
+    March,
+
+    /// <summary>April of any year.</summary>
+    April,
+
+    /// <summary>May of any year.</summary>
+    May,
+
+    /// <summary>June of any year.</summary>
+    June,
+
+    /// <summary>July of any year.</summary>
+    July,
+
+    /// <summary>August of any year.</summary>
+    August,
+
+    /// <summary>September of any year.</summary>
+    September,
+
+    /// <summary>October of any year.</summary>
+    October,
+
+    /// <summary>November of any year.</summary>
+    November,
+
+    /// <summary>December of any year.</summary>
+    December,
+}
+
 /// <summary>How a Value Filter compares a Value Field's figure at an Item with its operands, or
 /// which end Top 10 keeps (ADR-0641).</summary>
 public enum PivotValueComparison
@@ -168,6 +301,25 @@ public enum PivotValueComparison
     Bottom,
 }
 
+/// <summary>The kind of slicer a placed field has: buttons (ADR-0881), or, for a field of dates, a timeline (ADR-0883).</summary>
+public enum PivotSlicer
+{
+    /// <summary>A button for each Item.</summary>
+    Buttons = 0,
+
+    /// <summary>A timeline of years.</summary>
+    Years = 1,
+
+    /// <summary>A timeline of quarters.</summary>
+    Quarters = 2,
+
+    /// <summary>A timeline of months.</summary>
+    Months = 3,
+
+    /// <summary>A timeline of days.</summary>
+    Days = 4,
+}
+
 /// <summary>What Top 10's operand counts (ADR-0641).</summary>
 public enum PivotTopBasis
 {
@@ -181,8 +333,10 @@ public enum PivotTopBasis
     Sum,
 }
 
-/// <summary>How a Value Field's values are shown, after aggregation (ADR-0060). The first
-/// version holds the three percentages of a total.</summary>
+/// <summary>How a Value Field's values are shown, after aggregation: Excel's fifteen, in the order it
+/// lists them (ADR-0060, ADR-0780). One calculated in a Base Field takes
+/// <see cref="PivotValueField.BaseField"/>, and one calculated against a Base Item
+/// <see cref="PivotValueField.BaseItem"/> too.</summary>
 public enum PivotShowValuesAs
 {
     /// <summary>The aggregated value itself.</summary>
@@ -196,6 +350,65 @@ public enum PivotShowValuesAs
 
     /// <summary>The value divided by its row's total.</summary>
     PercentOfRowTotal,
+
+    /// <summary>The value divided by the Base Item's.</summary>
+    PercentOf,
+
+    /// <summary>The value divided by its parent row Item's.</summary>
+    PercentOfParentRowTotal,
+
+    /// <summary>The value divided by its parent column Item's.</summary>
+    PercentOfParentColumnTotal,
+
+    /// <summary>The value divided by that of the Base Field's Item it stands under.</summary>
+    PercentOfParentTotal,
+
+    /// <summary>The value less the Base Item's.</summary>
+    DifferenceFrom,
+
+    /// <summary>The value less the Base Item's, divided by the Base Item's.</summary>
+    PercentDifferenceFrom,
+
+    /// <summary>The sum of the values along the Base Field's Items, as far as this one.</summary>
+    RunningTotalIn,
+
+    /// <summary>The running total divided by the last one.</summary>
+    PercentRunningTotalIn,
+
+    /// <summary>The value's place among the Base Field's Items', the smallest first.</summary>
+    RankSmallestToLargest,
+
+    /// <summary>The value's place among the Base Field's Items', the largest first.</summary>
+    RankLargestToSmallest,
+
+    /// <summary>The value times the grand total, divided by its row's total times its column's.</summary>
+    Index,
+}
+
+/// <summary>What a Show Values As takes, and what it shows (ADR-0780).</summary>
+public static class PivotShowValuesAsExtensions
+{
+    /// <summary>Whether it is calculated in a Base Field, which its Value Field then names
+    /// (<see cref="PivotValueField.BaseField"/>).</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool TakesBaseField(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.PercentOfParentTotal or PivotShowValuesAs.DifferenceFrom or PivotShowValuesAs.PercentDifferenceFrom
+        or PivotShowValuesAs.RunningTotalIn or PivotShowValuesAs.PercentRunningTotalIn or PivotShowValuesAs.RankSmallestToLargest
+        or PivotShowValuesAs.RankLargestToSmallest;
+
+    /// <summary>Whether it is calculated against a Base Item, which its Value Field then names
+    /// (<see cref="PivotValueField.BaseItem"/>).</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool TakesBaseItem(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.DifferenceFrom or PivotShowValuesAs.PercentDifferenceFrom;
+
+    /// <summary>Whether it shows a percentage, in <c>0.00%</c> where its Value Field has no number
+    /// format of its own.</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool IsPercentage(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOfGrandTotal
+        or PivotShowValuesAs.PercentOfColumnTotal or PivotShowValuesAs.PercentOfRowTotal or PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.PercentOfParentRowTotal or PivotShowValuesAs.PercentOfParentColumnTotal
+        or PivotShowValuesAs.PercentOfParentTotal or PivotShowValuesAs.PercentDifferenceFrom or PivotShowValuesAs.PercentRunningTotalIn;
 }
 
 /// <summary>How a Pivot Report sets out its row labels — Excel's "Report Layout" (ADR-0060).</summary>

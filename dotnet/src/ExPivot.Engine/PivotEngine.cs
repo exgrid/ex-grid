@@ -1,4 +1,5 @@
 using System.Globalization;
+using ExGrid.Data;
 
 namespace ExPivot.Engine;
 
@@ -27,24 +28,84 @@ public static class PivotEngine
         var filtered = PivotEffectiveLayout.Filtered(layout);
         if (filtered.Length == 0 && !PivotValueFilters.Any(layout))
             return Report(Aggregate(records, fields, layout), layout, options);
-        // A layout with Label or Value Filters is computed as its effective layout (ADR-0641): the
-        // Items that fail each Label Filter, judged over all the records under the report's culture,
-        // are its Hidden Items; then each Value Filter, outermost first, from a cube of its own over
-        // what the filters before it left.
         var meta = FieldMeta.Of(fields);
         Validate(layout, meta);
         var source = new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default);
-        var resolved = options ?? PivotOptions.Default;
-        var hidden = filtered.ToDictionary(p => p.Field,
-            p => (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, source.AllItems(p.Field).Select(key => key.ToPublic()), meta[p.Field], resolved),
+        var effective = Judged(layout, meta, options ?? PivotOptions.Default, field => source.AllItems(field, layout.Groups), asked => Aggregate(records, fields, asked));
+        return Report(Aggregate(records, fields, effective), effective, options);
+    }
+
+    // A layout with filters as its effective layout (ADR-0641): the Items that fail each Label or Date Filter, judged
+    // over all the data under the options' culture and day, are its Hidden Items; then each Value Filter's, outermost
+    // first, from a cube of its own over what the filters before it left.
+    private static PivotLayout Judged(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> meta, PivotOptions options,
+        Func<string, FieldItems> itemsOf, Func<PivotLayout, PivotCube> cubeOf)
+    {
+        var today = PivotDateFilters.TodayOf(options);
+        var hidden = PivotEffectiveLayout.Filtered(layout).ToDictionary(p => p.Field,
+            p =>
+            {
+                var (keys, wholeNumbers, refusal) = itemsOf(p.Field);
+                if (refusal is not null)
+                    throw new InvalidOperationException(refusal.Message);
+                var ofField = FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field];
+                IReadOnlyList<PivotItemKey> items = keys.Select(key => key.ToPublic()).ToArray();
+                // The Items with no data are judged with the rest: a filter that leaves out Q3 leaves it out
+                // with or without records.
+                if (p.ShowItemsWithNoData)
+                    items = PivotNoDataItems.Every(ofField, items, PivotQuery.DefaultMaxLeaves) ?? throw TooManyItems();
+                return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, items, ofField, options, today);
+            },
             StringComparer.Ordinal);
         var effective = PivotEffectiveLayout.Of(layout, hidden);
         foreach (var step in PivotValueFilters.Steps(effective))
         {
             var question = PivotValueFilters.Question(effective, step, PivotQuery.DefaultMaxLeaves);
-            effective = PivotValueFilters.WithJudged(effective, step, PivotValueFilters.Failing(effective, step, Aggregate(records, fields, question.Layout)));
+            effective = PivotValueFilters.WithJudged(effective, step, PivotValueFilters.Failing(effective, step, cubeOf(question.Layout)));
         }
-        return Report(Aggregate(records, fields, effective), effective, options);
+        return effective;
+    }
+
+    /// <summary>
+    /// The rows of <paramref name="data"/> a pivot under <paramref name="layout"/> shows, by their positions in
+    /// <see cref="Snapshot.Rows"/>, ascending (ADR-0884): those no Hidden Item leaves out and every Label, Date and Value
+    /// Filter lets through, as a report over the Snapshot judges them. Every row where the layout hides nothing. What a
+    /// host narrows another view of the same data by, or a server answers a dashboard's question with.
+    /// </summary>
+    /// <param name="data">The Snapshot, a field per column.</param>
+    /// <param name="layout">The layout.</param>
+    /// <param name="options">The culture labels are judged in and the day periods are told from; <see cref="PivotOptions.Default"/>
+    /// when left out.</param>
+    /// <exception cref="InvalidOperationException">The Snapshot does not hold a field the layout names, or a filter does not
+    /// fit its field.</exception>
+    public static IReadOnlyList<int> RowsShown(Snapshot data, PivotLayout layout, PivotOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(layout);
+        var (fields, bindings) = FieldBinding.Of(data, null);
+        var meta = FieldMeta.Of(fields);
+        Validate(layout, meta);
+        FieldItems ItemsOf(string field)
+        {
+            var pass = new ItemsPass(data, FieldBinding.Under(bindings, layout.Groups.Named(field) is { } group ? [group] : [])[field], null);
+            return pass.Step(0, pass.RowCount) ? new(pass.Keys(), pass.WholeNumbers, null) : new([], false, pass.Refusal);
+        }
+        PivotCube CubeOf(PivotLayout asked)
+        {
+            var query = PivotQuery.For(asked, int.MaxValue);
+            var pass = new AggregationPass(data, bindings, query, keepRows: false, null);
+            pass.Step(0, pass.RowCount);
+            pass.Complete();
+            var answer = pass.Answer("");
+            if (answer.IsRefused)
+                throw new InvalidOperationException(answer.Refusal!.Message);
+            return PivotCube.Build(query, answer, meta);
+        }
+        var shown = PivotQuery.For(Judged(layout, meta, options ?? PivotOptions.Default, ItemsOf, CubeOf));
+        var (hidden, paths) = PivotValueFilters.DetailsHiding(shown);
+        var rows = new DetailsPass(data, bindings, new PivotDetailsQuery("", hiddenItems: hidden) { HiddenPaths = paths, Groups = shown.Groups }, null);
+        rows.Step(0, rows.RowCount);
+        return [.. rows.Matches.Select(match => match.Position)];
     }
 
     /// <summary>
@@ -124,14 +185,56 @@ public static class PivotEngine
     /// layout the cube does not hold (<see cref="PivotCube.Holds"/>).
     /// </summary>
     internal static PivotReport Report(PivotCube cube, PivotLayout layout, PivotOptions? options = null)
-        => Builder(cube, layout, options).Build();
+        => Builder(cube, layout, options, Slicer.Run(LaidOutAsync(cube, layout, Slicer.Unsliced))).Build();
 
-    /// <summary>The builder that lays <paramref name="cube"/> out under <paramref name="layout"/>,
-    /// once the layout is checked: what <see cref="Report"/> refuses, it refuses.</summary>
-    internal static ReportBuilder Builder(PivotCube cube, PivotLayout layout, PivotOptions? options)
+    // The cube a layout is laid out from: with every Item of each field that shows those with no data
+    // (ADR-0885), which a cube made from records reads from them.
+    private static async ValueTask<PivotCube> LaidOutAsync(PivotCube cube, PivotLayout layout, Slicer slicer)
     {
         ArgumentNullException.ThrowIfNull(cube);
         ArgumentNullException.ThrowIfNull(layout);
+        var held = cube.Unfilled ?? cube;
+        var shown = PivotNoDataItems.Placements(layout);
+        if (shown.Length == 0)
+            return held;
+        // What the layout itself is refused for is said first.
+        Check(held, layout);
+        if (held.AllItems is not { } allItems)
+        {
+            throw new InvalidOperationException(
+                "The layout shows Items with no data, and this cube was built from a Pivot Source's answer, which carries only " +
+                "the Items its leaves have; a report source (PivotReportSource) asks for the others (ADR-0885).");
+        }
+        var items = shown.ToDictionary(p => p.Field, p =>
+        {
+            var (keys, wholeNumbers, refusal) = allItems(p.Field, layout.Groups);
+            if (refusal is not null)
+                throw new InvalidOperationException(refusal.Message);
+            return PivotNoDataItems.Every(FieldMeta.Under(held.Meta, layout.Groups, _ => wholeNumbers)[p.Field],
+                keys.Select(key => key.ToPublic()).ToArray(), PivotQuery.DefaultMaxLeaves) ?? throw TooManyItems();
+        }, StringComparer.Ordinal);
+        return await PivotNoDataItems.FillAsync(held, layout, items, PivotQuery.DefaultMaxLeaves, slicer).ConfigureAwait(false) ?? throw TooManyItems();
+    }
+
+    private static InvalidOperationException TooManyItems() => new(PivotSourceRefusal.TooManyLeaves(PivotQuery.DefaultMaxLeaves).Message);
+
+    /// <summary>The builder that lays <paramref name="cube"/> out under <paramref name="layout"/>,
+    /// once the layout is checked: what <see cref="Report"/> refuses, it refuses.</summary>
+    /// <param name="cube">The cube, which must hold the layout.</param>
+    /// <param name="layout">The layout.</param>
+    /// <param name="options">The culture and the words.</param>
+    /// <param name="laidOut">The cube with the Items with no data the layout shows (ADR-0885), or null for
+    /// <paramref name="cube"/> without any.</param>
+    internal static ReportBuilder Builder(PivotCube cube, PivotLayout layout, PivotOptions? options, PivotCube? laidOut = null)
+    {
+        ArgumentNullException.ThrowIfNull(cube);
+        ArgumentNullException.ThrowIfNull(layout);
+        Check(cube, layout);
+        return new ReportBuilder(laidOut ?? cube.Unfilled ?? cube, layout, options ?? PivotOptions.Default);
+    }
+
+    private static void Check(PivotCube cube, PivotLayout layout)
+    {
         Validate(layout, cube.Meta);
         if (!cube.Holds(layout))
         {
@@ -140,7 +243,6 @@ public static class PivotEngine
                 "has, or without the parts one of its Aggregations reads; ask again (PivotEngine.Aggregate, or the " +
                 "source with PivotQuery.For) before laying it out (ADR-0060/0066).");
         }
-        return new ReportBuilder(cube, layout, options ?? PivotOptions.Default);
     }
 
     /// <summary>
@@ -156,15 +258,16 @@ public static class PivotEngine
     /// <param name="options">The culture and the words; <see cref="PivotOptions.Default"/> when left out.</param>
     /// <param name="slicing">How the work shares the thread; <see cref="PivotSlicing.Default"/> when left out.</param>
     /// <param name="cancellationToken">Stops the work at the next yield.</param>
-    internal static ValueTask<PivotReport> ReportAsync(
+    internal static async ValueTask<PivotReport> ReportAsync(
         PivotCube cube,
         PivotLayout layout,
         PivotOptions? options = null,
         PivotSlicing? slicing = null,
         CancellationToken cancellationToken = default)
     {
-        var builder = Builder(cube, layout, options);
-        return builder.BuildAsync(Slicer.Of(slicing ?? PivotSlicing.Default, cancellationToken));
+        var slicer = Slicer.Of(slicing ?? PivotSlicing.Default, cancellationToken);
+        var builder = Builder(cube, layout, options, await LaidOutAsync(cube, layout, slicer).ConfigureAwait(false));
+        return await builder.BuildAsync(slicer).ConfigureAwait(false);
     }
 
     /// <summary>Whether <paramref name="cube"/> was aggregated from exactly these records and
@@ -199,14 +302,18 @@ public static class PivotEngine
                 "This cube was built from a Pivot Source's answer, which carries only the Items its leaves have; ask the " +
                 "source for the field's Items (PivotSource.ItemsAsync) under the cube's Source Version (ADR-0066).");
         }
-        return ItemInfos(allItems(field).Select(key => ItemRef.Of(key)), cube.Meta[field], layout, field, options);
+        var (keys, wholeNumbers, refusal) = allItems(field, layout.Groups);
+        if (refusal is not null)
+            throw new InvalidOperationException(refusal.Message);
+        return ItemInfos(keys.Select(key => ItemRef.Of(key)), FieldMeta.Under(cube.Meta, layout.Groups, _ => wholeNumbers)[field], layout, field, options);
     }
 
     /// <summary>
     /// A page of a field's Items (<see cref="PivotSource.ItemsAsync"/>) as Filter… and the report
     /// filter band list them (ADR-0061): in the field's order under <paramref name="layout"/> —
     /// its declared Items first, then by kind and label under the report's culture, descending when
-    /// the field is — each with its label and whether the layout hides it now.
+    /// the field is — each with its label and whether the layout hides it now. A field the layout groups is
+    /// given as the source has it, or as <see cref="PivotLayout.FieldsOf"/> lists it (ADR-0783).
     /// </summary>
     public static IReadOnlyList<PivotItemInfo> ItemsOf(
         PivotItemPage page, PivotLayout layout, PivotField field, PivotOptions? options = null)
@@ -214,7 +321,8 @@ public static class PivotEngine
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(field);
-        return ItemInfos(page.Items.Select(ItemRef.Of), new FieldMeta(field), layout, field.Name, options);
+        var grouped = field.Group is null && layout.Groups.Named(field.Name) is { } group ? field.In(group) : field;
+        return ItemInfos(page.Items.Select(ItemRef.Of), new FieldMeta(grouped, page.WholeNumbers), layout, field.Name, options);
     }
 
     private static IReadOnlyList<PivotItemInfo> ItemInfos(
@@ -257,8 +365,20 @@ public static class PivotEngine
         return new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default).RecordsBehind(query);
     }
 
+    // Whether a placed field's Items are dates: a field of dates, not a part of one, and in no groups.
+    private static bool HoldsDates(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared, string field)
+        => layout.Groups.Named(field) is null && declared.TryGetValue(field, out var meta) && meta.Field is { Type: PivotFieldType.Date, DatePart: null };
+
     private static void Validate(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared)
     {
+        foreach (var group in layout.Groups)
+        {
+            if (!declared.ContainsKey(group.Field))
+                throw new InvalidOperationException($"The layout groups '{group.Field}', and no Pivot Field of that name is declared (ADR-0783).");
+            if (group.Name != group.Field && declared.ContainsKey(group.Name))
+                throw new InvalidOperationException($"The layout groups '{group.Field}' as '{group.Name}', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783).");
+        }
+        bool Placeable(string field) => declared.ContainsKey(field) || layout.Groups.Named(field) is not null;
         var standing = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (area, placements) in new[]
                  {
@@ -268,7 +388,7 @@ public static class PivotEngine
             foreach (var placement in placements)
             {
                 ArgumentNullException.ThrowIfNull(placement, nameof(layout));
-                if (!declared.ContainsKey(placement.Field))
+                if (!Placeable(placement.Field))
                     throw new InvalidOperationException($"The layout places '{placement.Field}' in {area}, and no Pivot Field of that name is declared (ADR-0060).");
                 if (!standing.Add(placement.Field))
                     throw new InvalidOperationException($"The layout places '{placement.Field}' twice among Filters, Rows and Columns; a field stands in one of them at most (ADR-0061).");
@@ -280,15 +400,17 @@ public static class PivotEngine
                 {
                     if (area == PivotArea.Filters)
                         throw new InvalidOperationException($"'{placement.Field}' stands in Filters with a Label Filter; only a row or column field carries one (ADR-0641).");
-                    if (placement.HiddenItems.Count > 0)
-                        throw new InvalidOperationException($"'{placement.Field}' carries Hidden Items and a Label Filter; a field carries one filter at a time (ADR-0641).");
                 }
+                if (!layout.MultipleFilters && placement.FiltersCarried > 1)
+                    throw new InvalidOperationException($"'{placement.Field}' carries several filters, and the layout lets a field carry one at a time: say multipleFilters, or keep one (ADR-0641, ADR-0882).");
+                if (placement.DateFilter is not null && !HoldsDates(layout, declared, placement.Field))
+                    throw new InvalidOperationException($"'{placement.Field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).");
+                if (placement.IsTimeline && !HoldsDates(layout, declared, placement.Field))
+                    throw new InvalidOperationException($"'{placement.Field}' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883).");
                 if (placement.ValueFilter is { } valueFilter)
                 {
                     if (area == PivotArea.Filters)
                         throw new InvalidOperationException($"'{placement.Field}' stands in Filters with a Value Filter; only a row or column field carries one (ADR-0641).");
-                    if (placement.HiddenItems.Count > 0 || placement.LabelFilter is not null)
-                        throw new InvalidOperationException($"'{placement.Field}' carries a Value Filter and another filter; a field carries one filter at a time (ADR-0641).");
                     if (valueFilter.Value >= layout.Values.Count)
                         throw new InvalidOperationException($"'{placement.Field}' is filtered by Value Field {valueFilter.Value}, and the layout has {layout.Values.Count} (ADR-0641).");
                 }
@@ -297,17 +419,27 @@ public static class PivotEngine
         foreach (var value in layout.Values)
         {
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
+            if (!declared.ContainsKey(value.Field) && layout.Groups.Named(value.Field) is not null)
+                throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783).");
             if (!declared.ContainsKey(value.Field))
                 throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and no Pivot Field of that name is declared (ADR-0060).");
             if (!Enum.IsDefined(value.Aggregation))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Aggregation ({value.Aggregation}).");
+            if (value.CustomAggregation is { } custom && custom.Expression.Reads(value.Field).FirstOrDefault(read => !declared.ContainsKey(read.Field)).Field is { } unknown)
+                throw new InvalidOperationException($"The Custom Aggregation '{custom.Name}' of '{value.Field}' reads '{unknown}', and no Pivot Field of that name is declared (ADR-0888).");
             if (!Enum.IsDefined(value.ShowValuesAs))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Show Values As ({value.ShowValuesAs}).");
+            if (value.BaseProblem is { } wrongBase)
+                throw new InvalidOperationException(wrongBase);
+            if (value.TakenBaseField is { } baseField && !Placeable(baseField))
+                throw new InvalidOperationException($"The Value Field of '{value.Field}' names the Base Field '{baseField}', and no Pivot Field of that name is declared (ADR-0060).");
             if (value.NumberFormat is { } format && PivotNumberFormat.Check(format) is { } problem)
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has the number format '{format}', which {problem} (ADR-0060).");
         }
         if (!Enum.IsDefined(layout.ValuesAxis))
             throw new InvalidOperationException($"Unknown ValuesAxis ({layout.ValuesAxis}).");
+        if (layout.ValuesPosition is < 0)
+            throw new InvalidOperationException($"Σ Values stands after a whole number of fields from 0, not {layout.ValuesPosition} (ADR-0782).");
         if (!Enum.IsDefined(layout.Form))
             throw new InvalidOperationException($"Unknown report form ({layout.Form}).");
     }
@@ -328,6 +460,10 @@ public sealed record PivotOptions
     /// <summary>The Consumer's word for an id of <see cref="PivotWords"/>, or null to keep the
     /// English.</summary>
     public Func<string, string?>? Label { get; init; }
+
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882): last month is the month
+    /// before this day's. Null for the day on the machine's clock.</summary>
+    public DateOnly? Today { get; init; }
 
     internal string Word(string id) => PivotWords.Resolve(id, Label);
 }

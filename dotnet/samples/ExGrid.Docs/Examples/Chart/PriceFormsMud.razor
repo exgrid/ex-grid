@@ -1,0 +1,34 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudToggleGroup T="string" Value="_name" ValueChanged="name => Show(name, _box)" Size="Size.Small" Style="width: fit-content">
+            @foreach (var name in IndexForms.Names)
+            {
+                <MudToggleItem Value="name" Text="@name" />
+            }
+        </MudToggleGroup>
+        <MudSelect T="decimal?" Label="Box" Value="_box" ValueChanged="box => Show(_name, box)" Disabled="@(!IndexForms.TakesABox(_name))" ToStringFunc="Said"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="width: 13rem">
+            @foreach (var box in IndexForms.Boxes)
+            {
+                <MudSelectItem T="decimal?" Value="box">@Said(box)</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+    <ExChart Definition="_definition" Title="Equity index" Width="720" Height="380" Range="_range" OnRangeChanged="r => _range = r" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private string _name = "Renko";
+    private decimal? _box = 500;
+    private ChartDefinition _definition = IndexForms.Chart("Renko", 500);
+    private ChartRange? _range;
+
+    private static string Said(decimal? box) => box is { } size ? $"{size:#,##0}" : "Chosen from the data";
+
+    private void Show(string name, decimal? box) => (_name, _box, _definition, _range) = (name, box, IndexForms.Chart(name, box), IndexForms.Range(name));
+}

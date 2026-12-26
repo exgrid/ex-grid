@@ -10,7 +10,7 @@ import { defined } from '../src/must';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import { actionColumn, type GridColumn } from '../src/dom/grid-column';
 import type { GridRefusal } from '../src/dom/grid-refusal';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { notFound, type GridFindRequest, type GridFindResult } from '../src/finding/find';
 import { refusedCells, replacedCells, type GridReplaceRequest, type GridReplaceResult } from '../src/finding/replace';
 import type { GridSelection } from '../src/selection/selection';

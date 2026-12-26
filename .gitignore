@@ -25,6 +25,9 @@ docs/agent-runs/
 .nuget-packages/
 .publish/
 
+# The half of the solution a CI job takes (tools/scripts/solution-half.mjs)
+/dotnet/half.slnf
+
 # The npm workspace at the repository's root (ADR-0350, ADR-0370 section 9): every member's dependencies, and what
 # a build writes. A package's report of its public surface, etc/<name>.api.md, is kept; dist/ is built when the
 # package is published.
@@ -44,6 +47,9 @@ packages/*/*.min.css.map
 # The React DemoHost (ADR-0350 section 13): what `vite build` writes for layer 3
 samples/ExGrid.DemoHost.React/dist/
 
+# The hosts published for layer 3 (tests/browser/publish-hosts.sh)
+/hosts/
+
 # The Script Core's module for Blazor ExGrid, bundled from packages/ as ExGrid builds (ADR-0350 section 7)
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js.map
@@ -60,6 +66,8 @@ dotnet/src/ExChart/wwwroot/ex-chart-core.min.js.map
 # ExBoard's, bundled from packages/ as ExBoard builds (ADR-0370 section 1)
 dotnet/src/ExBoard/wwwroot/ex-board.min.js
 dotnet/src/ExBoard/wwwroot/ex-board.min.js.map
+dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js
+dotnet/src/ExBoard/wwwroot/ex-board-sheet.min.js.map
 
 # The Docs Site's React Examples (ADR-0350 section 12): the frame the Docs project's build writes into the site's
 # static files

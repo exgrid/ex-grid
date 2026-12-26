@@ -45,12 +45,10 @@
     {
       "id": "REF-006",
       "source": "observed",
-      "description": "A function outside the declared set is #NAME? (IRR is not declared)",
+      "description": "IRR over blank cells holds no payment (undeclared, #NAME?, until ADR-0844)",
       "cells": {"ZZ1000": "=IRR(A1:A2)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#NAME?"},
-      "engineDiffersByDecision": "ADR-0047: a function outside the declared set is #NAME?; IRR is not admitted yet",
-      "excelExpect": {"value2": "#NUM!"}
+      "expect": {"value2": "#NUM!"}
     },
     {
       "id": "REF-007",

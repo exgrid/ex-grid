@@ -1,0 +1,14 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="ByDesk" Title="P&L by desk, USD m" Width="720" Height="280" />
+<ExChart Definition="Explained" Title="What the P&L came from, USD m" Width="720" Height="300" />
+
+@code {
+    // An amount belongs whole to one position, a desk here: a bar from zero. Two amounts stand side by side.
+    private static readonly ChartDefinition ByDesk = new(ChartAxis.Categories(ChartData.Desks), ChartData.ActualAndBudget());
+
+    // Amounts that name the same Stack stand on top of one another. Where both signs meet in a stack, a line
+    // marks its total; a stack that lacks a value has no total, and the chart says so.
+    private static readonly ChartDefinition Explained = new(ChartAxis.Categories(ChartData.Desks), ChartData.Explained());
+}

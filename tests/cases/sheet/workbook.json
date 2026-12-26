@@ -27,8 +27,8 @@
       "steps": [
         {"enter": {"A1": "3", "B2": "4"}, "on": "Übersicht"},
         {"enter": {"A1": "5"}, "on": "売上.2026"},
-        {"enter": {"A1": "=Übersicht!A1+売上.2026!A1", "A2": "=SUM(Übersicht!A1:B2)", "A3": "=übersicht!$B:$B", "A4": "=SUM(Übersicht:売上.2026!A1)", "A5": "=INDIRECT(\"Übersicht!B2\")", "A6": "=INDIRECT(\"売上.2026!R1C1\",FALSE)"}, "on": "集計",
-          "expect": {"values": {"A1": 8, "A2": 7, "A4": 8, "A5": 4, "A6": 5}, "entryTexts": {"A1": "='Übersicht'!A1+'売上.2026'!A1", "A2": "=SUM('Übersicht'!A1:B2)", "A4": "=SUM('Übersicht:売上.2026'!A1)"}}},
+        {"enter": {"A1": "=Übersicht!A1+売上.2026!A1", "A2": "=SUM(Übersicht!A1:B2)", "A3": "=übersicht!$B:$B", "A4": "=SUM(Übersicht:売上.2026!A1)", "A5": "=INDIRECT(\"Übersicht!B2\")", "A6": "=INDIRECT(\"売上.2026!R1C1\",FALSE)", "A7": "=Übersicht!#REF!"}, "on": "集計",
+          "expect": {"values": {"A1": 8, "A2": 7, "A4": 8, "A5": 4, "A6": 5, "A7": {"error": "#REF!"}}, "entryTexts": {"A1": "='Übersicht'!A1+'売上.2026'!A1", "A2": "=SUM('Übersicht'!A1:B2)", "A4": "=SUM('Übersicht:売上.2026'!A1)"}}},
         {"enter": {"A1": "30"}, "on": "Übersicht"},
         {"read": true, "on": "集計", "expect": {"values": {"A1": 35, "A2": 34, "A4": 35}}}
       ]

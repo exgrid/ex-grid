@@ -19,7 +19,7 @@ export default function ShapedColumns(): ReactElement {
                 <span role="status" style={{ marginLeft: 8 }}>{'refusal' in result ? result.refusal : ''}</span>
             </div>
             {'grid' in result && (
-                <ExGrid key={drawn} source={result.grid.source} columns={result.grid.columns} pinnedColumnCount={result.grid.pinnedColumnCount}
+                <ExGrid key={drawn} source={result.grid.source} columns={result.grid.columns} pinnedColumnCount={result.grid.pinnedColumnCount} {...result.rows}
                     temporal={Temporal} viewportHeight={180} viewportWidth="stretch" />
             )}
         </>

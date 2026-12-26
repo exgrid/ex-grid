@@ -1,0 +1,107 @@
+@page "/undo-server"
+@using System.Globalization
+@using ExGrid.Undo
+@implements IDisposable
+
+<DemoNav />
+
+<h1>Undo over a server</h1>
+
+<p>
+    Twenty thousand lines a server holds in the order of their quantities, one Window at a time (ADR-0790 section 8).
+    A quantity typed in moves its line to where it belongs. Ctrl+Z and Ctrl+Y ask the server, which says
+    where the line went, and the grid goes there.
+</p>
+
+<p class="demo-status">
+    <span id="written">Written: @_written</span>
+</p>
+
+<ExGrid TRow="ServerLine"
+        Source="_source"
+        Columns="Columns"
+        History="_history"
+        OnEdit="OnEdit"
+        CellChangedAt="_source.CellChangedAt"
+        RowHeight="28"
+        ViewportHeight="340"
+        ViewportWidth="420" />
+
+@code {
+    public sealed record ServerLine(int Id, int Quantity);
+
+    private const int Total = 20_000;
+
+    // Held once, never rebuilt per render (ADR-0003).
+    private static readonly GridColumn<ServerLine>[] Columns =
+    [
+        new("Id", ColumnType.Number, l => l.Id, width: Fixed(90)),
+        new("Quantity", ColumnType.Number, l => l.Quantity, width: Fixed(130), editable: true),
+    ];
+
+    private readonly LineServer _server = new();
+    private readonly GridUndoStack _history = new();
+    private FetchingGridSource<ServerLine> _source = null!;
+    private string _written = "—";
+
+    protected override void OnInitialized() => _source = GridSource.Fetch<ServerLine>(_server.PageAsync, rowKey: line => line.Id);
+
+    public void Dispose() => _source.Dispose();
+
+    private async Task OnEdit(GridEditIntent<ServerLine> edit)
+    {
+        if (!int.TryParse(edit.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var to))
+        {
+            edit.Refuse($"'{edit.Value}' is not a quantity.");
+            return;
+        }
+        var (id, from) = edit.Row;
+        await _server.WriteAsync(id, to);
+        _history.Record(() => StepAsync(GridStepDirection.Undo, id, from), () => StepAsync(GridStepDirection.Redo, id, to));
+        _written = $"line {id} from {from} to {to}";
+        await _source.ReadAgainAsync([id]);
+    }
+
+    private async Task<GridStepOutcome> StepAsync(GridStepDirection direction, int id, int quantity)
+    {
+        await _server.WriteAsync(id, quantity);
+        await _source.ReadRestoredAsync(direction, (query, cancellation) => _server.PageAfterAsync(id, query, cancellation));
+        return GridStepOutcome.Done;
+    }
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+
+    /// <summary>20,000 lines in the order of their quantities, line n of 10n, as undo-server.tsx's: a line written in moves to
+    /// where its quantity belongs, and only this class knows where that is.</summary>
+    private sealed class LineServer
+    {
+        private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(100);
+        private List<ServerLine> _lines = [.. Enumerable.Range(1, Total).Select(id => new ServerLine(id, 10 * id))];
+        private int _writes;
+
+        public async ValueTask<GridPage<ServerLine>> PageAsync(GridQuery query, CancellationToken cancellation)
+        {
+            await Task.Delay(Delay, cancellation);
+            var rows = Result(query);
+            var start = Math.Min(query.Range.Start, rows.Count);
+            return new GridPage<ServerLine>([.. rows.Skip(start).Take(query.Range.Count)], start, rows.Count) { OrderToken = $"{_writes}" };
+        }
+
+        public async ValueTask<GridRestoredPage<ServerLine>> PageAfterAsync(int id, GridQuery query, CancellationToken cancellation)
+        {
+            var page = await PageAsync(query, cancellation);
+            var at = Result(query).ToList().FindIndex(line => line.Id == id);
+            return new(page, new GridRestoredCells(at < 0 ? [] : [new GridRestoredRun(at, 1, ["Quantity"])], hidden: at < 0));
+        }
+
+        public async Task WriteAsync(int id, int quantity)
+        {
+            await Task.Delay(Delay);
+            _lines = [.. _lines.Select(line => line.Id == id ? line with { Quantity = quantity } : line).OrderBy(line => line.Quantity).ThenBy(line => line.Id)];
+            _writes++;
+        }
+
+        private IReadOnlyList<ServerLine> Result(GridQuery query)
+            => GridQueryEngine.Apply(_lines, [.. Columns.Select(column => column.Info)], query.Filter, query.Sorts);
+    }
+}

@@ -10,15 +10,16 @@ import { partsOf } from '../aggregates/parts';
 import { PivotAnswer, PivotRefusals, type PivotSourceRefusal } from '../cube/answer';
 import { partBits, placedFields, queriesEqual, type PivotDetailsQuery, type PivotItemsQuery, type PivotQuery } from '../cube/query';
 import { declaredFields, type PivotField, type PivotRecordField } from '../fields/pivot-field';
-import { compareInvariant, fromPublicKey, keyIdOf, toPublicKey, type ItemKey, type PivotItemKey } from '../items/item-key';
+import { compareInvariant, fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from '../items/item-key';
 import { readRecordValue } from '../items/record-value';
+import { groupNamed, type PivotFieldGroup } from '../layout/field-group';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
 import { defined, elementAt, unreachable } from '../must';
 import { foldedText } from '../text/casing';
-import { AggregationPass, chunkRows, itemsOfField, itemsOfFieldSteps } from './aggregation-pass';
+import { AggregationPass, chunkRows, itemsOfField, itemsOfFieldSteps, type FieldItems } from './aggregation-pass';
 import { Slicer, checkedSlicing, runWhole, type CheckedSlicing, type PivotSlicing } from './slicing';
 import { levelAnswerSteps } from '../levels/level-answers';
-import { bindSnapshot, detailAt, itemKeyAt, recordSnapshot, type FieldBinding } from './binding';
+import { bindSnapshot, bindingsUnder, detailAt, itemKeyAt, recordSnapshot, type FieldBinding } from './binding';
 import { checkBatchRecords, foldServerBatches, type ServerBatch } from './server-batches';
 
 // ---- What a source offers -----------------------------------------------------------------------
@@ -26,7 +27,7 @@ import { checkBatchRecords, foldServerBatches, type ServerBatch } from './server
 /** The Aggregations a source answers, whether it can be refreshed, and whether it counts its fields' Items. */
 export class PivotSourceFeatures {
     /** Every Aggregation, in the declared order. */
-    static readonly all: PivotSourceFeatures = new PivotSourceFeatures(pivotAggregations, false, false, false, true);
+    static readonly all: PivotSourceFeatures = new PivotSourceFeatures(pivotAggregations, false, false, false, true, true);
 
     /** The Aggregations offered, in the declared order. */
     readonly aggregations: readonly PivotAggregation[];
@@ -44,9 +45,13 @@ export class PivotSourceFeatures {
      * Value Filter on a field that is not the outermost of its axis asks. A question that carries them is refused
      * by a source that does not. */
     readonly excludesPaths: boolean;
+    /** Whether the source sorts its records into the Field Groups a question carries (`groups`, ADR-0783). A question that
+     * carries any is refused by a source that does not, and Group… is offered disabled over it. */
+    readonly groupsFields: boolean;
 
     /** The features of the Aggregations given, refusing one the engine does not know. */
-    constructor(aggregations: Iterable<PivotAggregation>, canRefresh = false, countsItems = false, answersLevels = false, excludesPaths = false) {
+    constructor(aggregations: Iterable<PivotAggregation>, canRefresh = false, countsItems = false, answersLevels = false, excludesPaths = false,
+        groupsFields = false) {
         const offered = new Set<PivotAggregation>();
         for (const aggregation of aggregations) {
             if (!pivotAggregations.includes(aggregation)) throw new RangeError(`Unknown PivotAggregation (${aggregation}).`);
@@ -57,6 +62,7 @@ export class PivotSourceFeatures {
         this.countsItems = countsItems;
         this.answersLevels = answersLevels;
         this.excludesPaths = excludesPaths;
+        this.groupsFields = groupsFields;
         Object.freeze(this);
     }
 
@@ -85,8 +91,12 @@ export class PivotItemPage {
     readonly #sourceVersion: string | undefined;
     readonly #items: readonly PivotItemKey[];
     readonly #total: number;
+    /** Whether every number of the field is whole over all the data, for Items that are its groups in ranges: they are
+     * then labelled `0-9` and not `0-10` (ADR-0783). */
+    readonly wholeNumbers: boolean;
 
-    private constructor(sourceVersion: string | undefined, items: readonly PivotItemKey[], total: number, refusal: PivotSourceRefusal | undefined) {
+    private constructor(sourceVersion: string | undefined, items: readonly PivotItemKey[], total: number, refusal: PivotSourceRefusal | undefined, wholeNumbers: boolean) {
+        this.wholeNumbers = wholeNumbers;
         this.#sourceVersion = sourceVersion;
         this.#items = items;
         this.#total = total;
@@ -94,17 +104,18 @@ export class PivotItemPage {
         Object.freeze(this);
     }
 
-    /** A page: the Items listed, and how many match in all. */
-    static of(sourceVersion: string, items: readonly PivotItemKey[], total: number): PivotItemPage {
+    /** A page: the Items listed, how many match in all, and, for Items that are a field's groups in ranges, whether
+     * its numbers are all whole. */
+    static of(sourceVersion: string, items: readonly PivotItemKey[], total: number, wholeNumbers = false): PivotItemPage {
         if (typeof sourceVersion !== 'string') throw new TypeError('A page names its Source Version.');
         if (!Number.isSafeInteger(total)) throw new TypeError(`A page counts its Items in a whole number, not ${total}.`);
         if (total < items.length) throw new RangeError(`A page of ${items.length} Items has at least that many in total.`);
-        return new PivotItemPage(sourceVersion, Object.freeze([...items]), total, undefined);
+        return new PivotItemPage(sourceVersion, Object.freeze([...items]), total, undefined, wholeNumbers);
     }
 
     /** The source's refusal to list the Items. */
     static refused(refusal: PivotSourceRefusal): PivotItemPage {
-        return new PivotItemPage(undefined, [], 0, refusal);
+        return new PivotItemPage(undefined, [], 0, refusal, false);
     }
 
     /** Whether the source refused. */
@@ -289,11 +300,27 @@ function knows(fields: readonly PivotField[], name: string): boolean {
     return fields.some(field => field.name === name);
 }
 
-/** What every source refuses of a question, the same way: a field it does not have, and a part that only
- * Aggregations it does not offer read. */
+// What a source refuses of a field a question names, which is one of its own or a group of one (ADR-0783).
+function nameRefusal(fields: readonly PivotField[], features: PivotSourceFeatures, groups: readonly PivotFieldGroup[] | undefined, name: string): PivotSourceRefusal | undefined {
+    const group = groupNamed(groups, name);
+    if (group === undefined) return knows(fields, name) ? undefined : PivotRefusals.unknownField(name);
+    const field = fields.find(candidate => candidate.name === group.field);
+    if (field === undefined) return PivotRefusals.unknownField(group.field);
+    if (!features.groupsFields) return PivotRefusals.groupsNotOffered(group.field);
+    if (field.datePart !== undefined) {
+        return PivotRefusals.fieldNotGroupable(field.name, `'${field.name}' is a part of a date already, and is in no other groups; group the date (ADR-0783).`);
+    }
+    return group.name !== group.field && knows(fields, group.name)
+        ? PivotRefusals.fieldNotGroupable(field.name, `The groups of '${field.name}' are named '${group.name}', as a field of the source is (ADR-0783).`)
+        : undefined;
+}
+
+/** What every source refuses of a question, the same way: a field it does not have, a group where it groups none, and a
+ * part that only Aggregations it does not offer read. */
 export function queryRefusal(fields: readonly PivotField[], features: PivotSourceFeatures, query: PivotQuery): PivotSourceRefusal | undefined {
     for (const field of placedFields(query)) {
-        if (!knows(fields, field.field)) return PivotRefusals.unknownField(field.field);
+        const refusal = nameRefusal(fields, features, query.groups, field.field);
+        if (refusal !== undefined) return refusal;
     }
     if (!features.excludesPaths) {
         const pathed = placedFields(query).find(field => field.hiddenPaths !== undefined && field.hiddenPaths.length > 0);
@@ -301,9 +328,7 @@ export function queryRefusal(fields: readonly PivotField[], features: PivotSourc
     }
     for (const value of query.values) {
         if (!knows(fields, value.field)) return PivotRefusals.unknownField(value.field);
-        const parts = partBits(value.parts);
-        for (const part of [1, 2, 4, 8]) {
-            if ((parts & part) === 0) continue;
+        for (const part of value.parts.map(asked => partBits([asked]))) {
             const missing = features.missingFor(part);
             if (missing.length > 0) return PivotRefusals.aggregationNotOffered(value.field, missing);
         }
@@ -311,15 +336,16 @@ export function queryRefusal(fields: readonly PivotField[], features: PivotSourc
     return undefined;
 }
 
-/** What every source refuses of a question for Items: a field it does not have. */
-export function itemsRefusal(fields: readonly PivotField[], query: PivotItemsQuery): PivotSourceRefusal | undefined {
-    return knows(fields, query.field) ? undefined : PivotRefusals.unknownField(query.field);
+/** What every source refuses of a question for Items: a field it does not have, and a group where it groups none. */
+export function itemsRefusal(fields: readonly PivotField[], features: PivotSourceFeatures, query: PivotItemsQuery): PivotSourceRefusal | undefined {
+    return nameRefusal(fields, features, query.group === undefined ? undefined : [query.group], query.field);
 }
 
-/** What every source refuses of a question for records: a field it does not have. */
-export function detailsRefusal(fields: readonly PivotField[], query: PivotDetailsQuery): PivotSourceRefusal | undefined {
+/** What every source refuses of a question for records: a field it does not have, and a group where it groups none. */
+export function detailsRefusal(fields: readonly PivotField[], features: PivotSourceFeatures, query: PivotDetailsQuery): PivotSourceRefusal | undefined {
     for (const field of [...query.rowItems.map(i => i.field), ...query.columnItems.map(i => i.field), ...query.hiddenItems.map(h => h.field), ...query.hiddenPaths.flatMap(path => path.map(step => step.field))]) {
-        if (!knows(fields, field)) return PivotRefusals.unknownField(field);
+        const refusal = nameRefusal(fields, features, query.groups, field);
+        if (refusal !== undefined) return refusal;
     }
     return undefined;
 }
@@ -334,20 +360,22 @@ function newIdentity(): string {
 
 // A page of a field's Items: those whose text holds the search under OrdinalIgnoreCase, as C#'s Contains
 // finds it (the long s is not an s), in the invariant order, the first `max` of them.
-function itemPage(keys: readonly ItemKey[], query: PivotItemsQuery, sourceVersion: string): PivotItemPage {
+function itemPage({ keys, wholeNumbers, refusal }: FieldItems, query: PivotItemsQuery, sourceVersion: string): PivotItemPage {
+    if (refusal !== undefined) return PivotItemPage.refused(refusal);
     const search = query.search === undefined ? undefined : foldedText(query.search);
     const matches = search === undefined ? keys : keys.filter(key => {
         const value = toPublicKey(key).value;
         return value !== undefined && foldedText(value).includes(search);
     });
     const sorted = matches.toSorted(compareInvariant);
-    return PivotItemPage.of(sourceVersion, sorted.slice(0, query.max).map(toPublicKey), sorted.length);
+    return PivotItemPage.of(sourceVersion, sorted.slice(0, query.max).map(toPublicKey), sorted.length, wholeNumbers);
 }
 
 // The rows behind a cell, in the Snapshot's order: those carrying every Item of the paths and no Hidden
 // Item; the page's positions, and how many there are in all. It yields after each chunk of rows.
 function* rowsBehindSteps(snapshot: Snapshot, bindings: ReadonlyMap<string, FieldBinding>, query: PivotDetailsQuery): Generator<void, { readonly rows: readonly number[]; readonly total: number }> {
-    const bound = (field: string): FieldBinding => defined(bindings.get(field), `the field '${field}' is bound`);
+    const placed = bindingsUnder(bindings, query.groups);
+    const bound = (field: string): FieldBinding => defined(placed.get(field), `the field '${field}' is bound`);
     const conditions = [...query.rowItems, ...query.columnItems].map(step => ({ binding: bound(step.field), id: keyIdOf(fromPublicKey(step.item)) }));
     const hidden = query.hiddenItems.filter(h => h.hiddenItems.length > 0)
         .map(h => ({ binding: bound(h.field), ids: new Set(h.hiddenItems.map(key => keyIdOf(fromPublicKey(key)))) }));
@@ -388,14 +416,6 @@ interface HeldPass {
     readonly pass: AggregationPass;
     assembling: number;
     readonly deferred: { readonly change: SnapshotChange; readonly bindings: ReadonlyMap<string, FieldBinding> }[];
-}
-
-let aggregateOn: (source: SnapshotPivotSource, query: PivotQuery, slicer: Slicer) => Promise<PivotAnswer>;
-
-/** A source over a Snapshot asked a question on another's slices: a report source's pass, cube and report
- * share one Slicer, so the work yields only where a slice is spent, as the C# engine's does. */
-export function aggregateSliced(source: SnapshotPivotSource, query: PivotQuery, slicer: Slicer): Promise<PivotAnswer> {
-    return aggregateOn(source, query, slicer);
 }
 
 /** A Snapshot the source answers from, its fields' bindings, and the Source Version it answers under. */
@@ -569,10 +589,6 @@ export class SnapshotPivotSource implements PivotSource {
             };
             return Object.freeze(link);
         };
-        aggregateOn = (source, query, slicer) => {
-            const refusal = queryRefusal(source.fields, source.features, query);
-            return refusal === undefined ? source.#aggregate(query, slicer) : Promise.resolve(PivotAnswer.refused(refusal));
-        };
     }
 
     async #aggregate(query: PivotQuery, slicer: Slicer): Promise<PivotAnswer> {
@@ -645,14 +661,14 @@ export class SnapshotPivotSource implements PivotSource {
      * version the source no longer holds. */
     async items(query: PivotItemsQuery, signal?: AbortSignal): Promise<PivotItemPage> {
         aborted(signal);
-        const refusal = itemsRefusal(this.fields, query);
+        const refusal = itemsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotItemPage.refused(refusal);
         const bound = this.#heldVersion(query.sourceVersion);
         if (bound === undefined) return PivotItemPage.refused(PivotRefusals.sourceVersionNotHeld(query.sourceVersion));
         const { snapshot, bindings } = bound;
-        const binding = defined(bindings.get(query.field), `the field '${query.field}' is bound`);
-        const keys = await new Slicer(this.#slicing, signal).run(itemsOfFieldSteps(snapshot, binding));
-        return itemPage(keys, query, query.sourceVersion);
+        const binding = defined(bindingsUnder(bindings, query.group === undefined ? undefined : [query.group]).get(query.field), `the field '${query.field}' is bound`);
+        const items = await new Slicer(this.#slicing, signal).run(itemsOfFieldSteps(snapshot, binding));
+        return itemPage(items, query, query.sourceVersion);
     }
 
     /** Each field's count of Items in the current Snapshot, read in slices, field after field (ADR-0370
@@ -665,7 +681,7 @@ export class SnapshotPivotSource implements PivotSource {
         const slicer = new Slicer(this.#slicing, signal);
         const counts: [string, number][] = [];
         for (const field of this.fields) {
-            const keys = await slicer.run(itemsOfFieldSteps(snapshot, defined(bindings.get(field.name), `the field '${field.name}' is bound`)));
+            const { keys } = await slicer.run(itemsOfFieldSteps(snapshot, defined(bindings.get(field.name), `the field '${field.name}' is bound`)));
             counts.push([field.name, keys.length]);
         }
         return new PivotItemCounts(this.#versionOf(snapshot), counts);
@@ -675,7 +691,7 @@ export class SnapshotPivotSource implements PivotSource {
      * refused under a version the source no longer holds. */
     async details(query: PivotDetailsQuery, signal?: AbortSignal): Promise<PivotDetailPage> {
         aborted(signal);
-        const refusal = detailsRefusal(this.fields, query);
+        const refusal = detailsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotDetailPage.refused(refusal);
         const held = this.#heldVersion(query.sourceVersion);
         if (held === undefined) return PivotDetailPage.refused(PivotRefusals.sourceVersionNotHeld(query.sourceVersion));
@@ -717,11 +733,67 @@ function detailOfValue(raw: unknown): PivotDetailValue {
     }
 }
 
-let allItemsOfRecords: <TRecord>(source: RecordPivotSource<TRecord>, field: string) => readonly ItemKey[];
+// A question answered in one go on the calling thread; past the cap, one with levels is answered with the cells it
+// shows (ADR-0370 section 3).
+function answerNow(snapshot: Snapshot, bindings: ReadonlyMap<string, FieldBinding>, query: PivotQuery, sourceVersion: string): PivotAnswer {
+    const pass = new AggregationPass(snapshot, bindings, query);
+    pass.step(pass.rowCount);
+    const answer = pass.answer(sourceVersion);
+    if (pass.refusal?.kind === 'tooManyLeaves' && query.levels !== undefined) {
+        return runWhole(levelAnswerSteps(snapshot, bindings, query, sourceVersion));
+    }
+    return answer;
+}
 
-/** Every Item of a field over all of a record source's records, in the order they were met. */
-export function allItemsOf<TRecord>(source: RecordPivotSource<TRecord>, field: string): readonly ItemKey[] {
-    return allItemsOfRecords(source, field);
+/** @internal What a whole report is computed from on the calling thread: its fields, its Leaf Aggregates, and every
+ * Item of a field over all its data. */
+export interface PresentSource {
+    /** The fields. */
+    readonly fields: readonly PivotField[];
+    /** The Leaf Aggregates of a question, or a refusal. */
+    aggregateNow(query: PivotQuery): PivotAnswer;
+    /** Every Item of a field, in the order they were met: its groups, where a group is given, whose name the field is. */
+    itemsNow(field: string, group: PivotFieldGroup | undefined): FieldItems;
+}
+
+/** @internal A Snapshot as a {@link PresentSource}, which also says the rows a question's filters let through. */
+export interface PresentSnapshot extends PresentSource {
+    /** The rows no Hidden Item and no hidden path of a question leaves out, ascending; a field the Snapshot does not hold is
+     * refused by name. */
+    rowsNow(query: PivotDetailsQuery): readonly number[];
+}
+
+/** @internal Records in memory as a {@link PresentSource}. */
+export function presentRecords<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[]): PresentSource {
+    const source = new RecordPivotSource(records, fields);
+    return { fields, aggregateNow: query => source.aggregateNow(query), itemsNow: (field, group) => allItemsOf(source, field, group) };
+}
+
+/** @internal A Snapshot as a {@link PresentSource}, one field per column. */
+export function presentSnapshot(snapshot: Snapshot): PresentSnapshot {
+    const { fields, bindings } = bindSnapshot(snapshot, undefined);
+    const version = newIdentity();
+    return {
+        fields,
+        aggregateNow: query => {
+            const refusal = queryRefusal(fields, PivotSourceFeatures.all, query);
+            return refusal === undefined ? answerNow(snapshot, bindings, query, version) : PivotAnswer.refused(refusal);
+        },
+        itemsNow: (field, group) => itemsOfField(snapshot, defined(bindingsUnder(bindings, group === undefined ? undefined : [group]).get(field), `the field '${field}' is bound`)),
+        rowsNow: query => {
+            const refusal = detailsRefusal(fields, PivotSourceFeatures.all, query);
+            if (refusal !== undefined) throw new Error(refusal.message);
+            return rowsBehind(snapshot, bindings, query).rows;
+        },
+    };
+}
+
+let allItemsOfRecords: <TRecord>(source: RecordPivotSource<TRecord>, field: string, group: PivotFieldGroup | undefined) => FieldItems;
+
+/** Every Item of a field over all of a record source's records, in the order they were met: its groups, where a group is
+ * given, whose name the field is (ADR-0783). */
+export function allItemsOf<TRecord>(source: RecordPivotSource<TRecord>, field: string, group?: PivotFieldGroup): FieldItems {
+    return allItemsOfRecords(source, field, group);
 }
 
 /** The bundled source over records in memory (ADR-0066): read into a Snapshot on the first question, each
@@ -762,45 +834,38 @@ export class RecordPivotSource<TRecord> implements PivotSource {
         const refusal = queryRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotAnswer.refused(refusal);
         const { snapshot, bindings } = this.#read();
-        const pass = new AggregationPass(snapshot, bindings, query);
-        pass.step(pass.rowCount);
-        const answer = pass.answer(this.sourceVersion);
-        // Past the cap, a question with levels is answered with the cells it shows (ADR-0370 section 3).
-        if (pass.refusal?.kind === 'tooManyLeaves' && query.levels !== undefined) {
-            return runWhole(levelAnswerSteps(snapshot, bindings, query, this.sourceVersion));
-        }
-        return answer;
+        return answerNow(snapshot, bindings, query, this.sourceVersion);
     }
 
     // Every Item of a field over all the records, in the order they were met.
-    #allItems(field: string): readonly ItemKey[] {
+    #allItems(field: string, group: PivotFieldGroup | undefined): FieldItems {
         const { snapshot, bindings } = this.#read();
-        return itemsOfField(snapshot, defined(bindings.get(field), `the field '${field}' is bound`));
+        return itemsOfField(snapshot, defined(bindingsUnder(bindings, group === undefined ? undefined : [group]).get(field), `the field '${field}' is bound`));
     }
 
     static {
-        allItemsOfRecords = (source, field) => source.#allItems(field);
+        allItemsOfRecords = (source, field, group) => source.#allItems(field, group);
     }
 
     /** A page of a field's Items. */
     items(query: PivotItemsQuery, signal?: AbortSignal): Promise<PivotItemPage> {
         aborted(signal);
-        const refusal = itemsRefusal(this.fields, query);
+        const refusal = itemsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return Promise.resolve(PivotItemPage.refused(refusal));
         if (query.sourceVersion !== this.sourceVersion) return Promise.resolve(PivotItemPage.refused(PivotRefusals.sourceVersionNotHeld(query.sourceVersion)));
-        return Promise.resolve(itemPage(this.#allItems(query.field), query, this.sourceVersion));
+        return Promise.resolve(itemPage(this.#allItems(query.field, query.group), query, this.sourceVersion));
     }
 
     /** Each field's count of Items over the records (ADR-0370 section 3). */
     itemCounts(signal?: AbortSignal): Promise<PivotItemCounts> {
         aborted(signal);
-        return Promise.resolve(new PivotItemCounts(this.sourceVersion, this.fields.map(field => [field.name, this.#allItems(field.name).length] as const)));
+        return Promise.resolve(new PivotItemCounts(this.sourceVersion, this.fields.map(field => [field.name, this.#allItems(field.name, undefined).keys.length] as const)));
     }
 
     /** A page of the records behind a cell, each carrying its record. */
     details(query: PivotDetailsQuery, signal?: AbortSignal): Promise<PivotDetailPage> {
         aborted(signal);
-        const refusal = detailsRefusal(this.fields, query);
+        const refusal = detailsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return Promise.resolve(PivotDetailPage.refused(refusal));
         if (query.sourceVersion !== this.sourceVersion) return Promise.resolve(PivotDetailPage.refused(PivotRefusals.sourceVersionNotHeld(query.sourceVersion)));
         const { snapshot, bindings } = this.#read();
@@ -811,7 +876,7 @@ export class RecordPivotSource<TRecord> implements PivotSource {
 
     /** The records behind a cell, in their order, refusing by name a field the source does not have. */
     recordsBehind(query: PivotDetailsQuery): readonly TRecord[] {
-        const refusal = detailsRefusal(this.fields, query);
+        const refusal = detailsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) throw new Error(refusal.message);
         const { snapshot, bindings } = this.#read();
         return recordsAt(this.records, rowsBehind(snapshot, bindings, query).rows);
@@ -1038,7 +1103,7 @@ export class FetchingPivotSource implements PivotSource {
 
     /** The server's page of Items, held to the most asked for. */
     async items(query: PivotItemsQuery, signal?: AbortSignal): Promise<PivotItemPage> {
-        const refusal = itemsRefusal(this.fields, query);
+        const refusal = itemsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotItemPage.refused(refusal);
         const page = await this.#fetch.items(query, signal);
         if (!page.isRefused && page.items.length > query.max) {
@@ -1061,7 +1126,7 @@ export class FetchingPivotSource implements PivotSource {
 
     /** The server's page of records, held to the fields and the page asked for. */
     async details(query: PivotDetailsQuery, signal?: AbortSignal): Promise<PivotDetailPage> {
-        const refusal = detailsRefusal(this.fields, query);
+        const refusal = detailsRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotDetailPage.refused(refusal);
         const page = await this.#fetch.details(query, signal);
         if (page.isRefused) return page;

@@ -1,11 +1,12 @@
 import { CellAddress, DeclaredFunction, Sheet, type Entry } from '@ex-grid/sheet-engine';
 import { elementAt } from './must';
-import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
+import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from '../../shared/src/text-casing';
 
 // A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an .xlsx stores it (ADR-0330 §4), as
 // ExSheet.Xlsx's WrittenFormula writes it, the reverse of stored-formula.ts: `_xlfn.` put back before each function newer
-// than Excel 2007, `_xlfn._xlws.` before `FILTER` and `SORT`, `_xlpm.` before each name a `LET` binds or a `LAMBDA` takes, and
-// the Spill Range reference `A1#` written `_xlfn.ANCHORARRAY(A1)`. Without its prefix, Excel reads a newer function as a name
+// than Excel 2007, `_xlfn._xlws.` before `FILTER` and `SORT`, `_xlpm.` before each name a `LET` binds or a `LAMBDA` takes,
+// `_xlop.` before a parameter written `[y]`, `_xleta.` before a function named where a `LAMBDA` is asked for (ADR-0845), the
+// Spill Range reference `A1#` written `_xlfn.ANCHORARRAY(A1)`, and `@A1:A9` `_xlfn.SINGLE(A1:A9)` (ADR-0834). Without its prefix, Excel reads a newer function as a name
 // it does not know, and shows `#NAME?`. Text in quotes, a Sheet's name, a Reference and a number are never touched. A
 // structured reference to a Linked Table, which is written as an Excel Table of its name (ADR-0330 §6), is written as the
 // engine stores it, which is Excel's own form: single brackets whatever the column's name holds, with `'` before each of
@@ -33,8 +34,7 @@ export type WrittenFormulaProblem =
     | 'unreadable'
     /** A Reference names a Sheet the Workbook does not have: Excel would read it as another workbook's. */
     | 'missingSheet'
-    /** A name a `LET` binds or a `LAMBDA` takes is called, and the engine declares no function of that name: the engine reads
-     * the call as one of an unknown function (`#NAME?`), and Excel calls what the name is bound to. */
+    /** A name a `LET` binds is called inside its own value, before it is bound: how Excel stores such a call has not been seen. */
     | 'boundCall'
     /** A text constant in the Formula is longer than the 255 characters Excel takes in one. */
     | 'longText'
@@ -53,21 +53,21 @@ export const newerFunctions: readonly string[] = Object.freeze([
     'BINOM.DIST.RANGE', 'BINOM.INV', 'BITAND', 'BITLSHIFT', 'BITOR', 'BITRSHIFT', 'BITXOR', 'BYCOL', 'BYROW',
     'CEILING.MATH', 'CEILING.PRECISE', 'CHISQ.DIST', 'CHISQ.DIST.RT', 'CHISQ.INV', 'CHISQ.INV.RT', 'CHISQ.TEST',
     'CHOOSECOLS', 'CHOOSEROWS', 'COMBINA', 'CONCAT', 'CONFIDENCE.NORM', 'CONFIDENCE.T', 'COPILOT', 'COT', 'COTH',
-    'COVARIANCE.P', 'COVARIANCE.S', 'CSC', 'CSCH', 'DAYS', 'DECIMAL', 'DETECTLANGUAGE', 'DROP', 'ECMA.CEILING',
+    'COVARIANCE.P', 'COVARIANCE.S', 'CSC', 'CSCH', 'DAYS', 'DECIMAL', 'DETECTLANGUAGE', 'DROP',
     'ENCODEURL', 'ERF.PRECISE', 'ERFC.PRECISE', 'EXPAND', 'EXPON.DIST', 'F.DIST', 'F.DIST.RT', 'F.INV', 'F.INV.RT',
     'F.TEST', 'FIELDVALUE', 'FILTER', 'FILTERXML', 'FLOOR.MATH', 'FLOOR.PRECISE', 'FORECAST.ETS',
     'FORECAST.ETS.CONFINT', 'FORECAST.ETS.SEASONALITY', 'FORECAST.ETS.STAT', 'FORECAST.LINEAR', 'FORMULATEXT',
     'GAMMA', 'GAMMA.DIST', 'GAMMA.INV', 'GAMMALN.PRECISE', 'GAUSS', 'GROUPBY', 'HSTACK', 'HYPGEOM.DIST', 'IFNA', 'IFS',
     'IMAGE', 'IMCOSH', 'IMCOT', 'IMCSC', 'IMCSCH', 'IMSEC', 'IMSECH', 'IMSINH', 'IMTAN', 'ISFORMULA', 'ISOMITTED',
     'ISOWEEKNUM', 'LAMBDA', 'LET', 'LOGNORM.DIST', 'LOGNORM.INV', 'MAKEARRAY', 'MAP', 'MAXIFS', 'MINIFS', 'MODE.MULT',
-    'MODE.SNGL', 'MUNIT', 'NEGBINOM.DIST', 'NETWORKDAYS.INTL', 'NORM.DIST', 'NORM.INV', 'NORM.S.DIST', 'NORM.S.INV',
+    'MODE.SNGL', 'MUNIT', 'NEGBINOM.DIST', 'NORM.DIST', 'NORM.INV', 'NORM.S.DIST', 'NORM.S.INV',
     'NUMBERVALUE', 'PDURATION', 'PERCENTILE.EXC', 'PERCENTILE.INC', 'PERCENTOF', 'PERCENTRANK.EXC', 'PERCENTRANK.INC',
     'PERMUTATIONA', 'PHI', 'PIVOTBY', 'POISSON.DIST', 'QUARTILE.EXC', 'QUARTILE.INC', 'RANDARRAY', 'RANK.AVG',
     'RANK.EQ', 'REDUCE', 'REGEXEXTRACT', 'REGEXREPLACE', 'REGEXTEST', 'RRI', 'SCAN', 'SEC', 'SECH', 'SEQUENCE',
-    'SHEET', 'SHEETS', 'SKEW.P', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S', 'STOCKHISTORY', 'SWITCH', 'T.DIST',
+    'SHEET', 'SHEETS', 'SINGLE', 'SKEW.P', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S', 'STOCKHISTORY', 'SWITCH', 'T.DIST',
     'T.DIST.2T', 'T.DIST.RT', 'T.INV', 'T.INV.2T', 'T.TEST', 'TAKE', 'TEXTAFTER', 'TEXTBEFORE', 'TEXTJOIN',
     'TEXTSPLIT', 'TOCOL', 'TOROW', 'TRANSLATE', 'TRIMRANGE', 'UNICHAR', 'UNICODE', 'UNIQUE', 'VALUETOTEXT', 'VAR.P',
-    'VAR.S', 'VSTACK', 'WEBSERVICE', 'WEIBULL.DIST', 'WORKDAY.INTL', 'WRAPCOLS', 'WRAPROWS', 'XLOOKUP', 'XMATCH',
+    'VAR.S', 'VSTACK', 'WEBSERVICE', 'WEIBULL.DIST', 'WRAPCOLS', 'WRAPROWS', 'XLOOKUP', 'XMATCH',
     'XOR', 'Z.TEST',
 ]);
 
@@ -99,7 +99,7 @@ export const maxArguments = 255;
  */
 const unseenInColumns = /[@,:."{}$^&*+=\-<>/\t\n\r]/;
 
-type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'structuredReference';
+type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'optionalName' | 'array' | 'structuredReference';
 
 class Token {
     readonly kind: Kind;
@@ -115,6 +115,8 @@ class Token {
     readonly called: boolean;
     /** A name a `LET` binds or a `LAMBDA` takes, or a use of one where it is bound. */
     bound = false;
+    /** A function's name that stands for the function, where a `LAMBDA` is asked for (ADR-0845). */
+    function = false;
 
     constructor(kind: Kind, text: string, more: { spilled?: boolean; sheet?: string | undefined; lastSheet?: string; called?: boolean } = {}) {
         this.kind = kind;
@@ -126,6 +128,16 @@ class Token {
     }
 }
 
+/** A Formula as the file stores it. */
+export interface WrittenFormula {
+    /** The text, without its `=`. */
+    readonly text: string;
+    /** Why it cannot be written, `none` when it can. */
+    readonly problem: WrittenFormulaProblem;
+    /** Whether a Reference of it names a Sheet. */
+    readonly namesSheet: boolean;
+}
+
 /**
  * The Formula's text as the file stores it, without its `=`, and the problem that refuses it, `none` when it can be written.
  * @param entry - A Formula Entry.
@@ -133,16 +145,18 @@ class Token {
  * `undefined` to take every name.
  * @param columnsOf - The columns of the Linked Table of a name, without regard to case, as declared, or `undefined` where none
  * is; `undefined` itself to declare none, so that every structured reference is refused.
+ * @param sheetTableOf - The name of the Sheet Table a name names, without regard to case, as it is defined, or `undefined` for none.
  */
 export function writeFormula(
     entry: Entry,
     hasSheet: ((name: string) => boolean) | undefined,
     columnsOf?: (name: string) => readonly string[] | undefined,
-): { readonly text: string; readonly problem: WrittenFormulaProblem } {
-    const formula = entry.formula;
+    sheetTableOf: (name: string) => string | undefined = () => undefined,
+): WrittenFormula {
+    const formula = entry.formulaInFull;
     if (formula === undefined) throw new Error('Internal: only a Formula Entry is written as a Formula.');
-    const refused = (problem: WrittenFormulaProblem): { readonly text: string; readonly problem: WrittenFormulaProblem } => ({ text: formula.slice(1), problem });
-    const split = splitFormula(formula, columnsOf);
+    const refused = (problem: WrittenFormulaProblem): WrittenFormula => ({ text: formula.slice(1), problem, namesSheet: false });
+    const split = splitFormula(formula, columnsOf, sheetTableOf);
     if (split.problem !== 'none') return refused(split.problem);
     const tokens = split.tokens;
     if (hasSheet !== undefined && tokens.some(t => (t.sheet !== undefined && !hasSheet(t.sheet)) || (t.lastSheet !== undefined && !hasSheet(t.lastSheet)))) {
@@ -150,17 +164,21 @@ export function writeFormula(
     }
     const bound = bind(tokens);
     if (bound !== 'none') return refused(bound);
-    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && !t.called && !t.bound && columnsOf(t.text) !== undefined)) return refused('tableName');
-    if (tokens.some(t => t.kind === 'text' && t.text.length - 2 - count(t.text, '""') > maxText)) return refused('longText');
+    if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && t.sheet === undefined && !t.called && !t.bound && !t.function && columnsOf(t.text) !== undefined)) return refused('tableName');
+    if (tokens.some(t => textsOf(t).some(text => text.length - 2 - count(text, '""') > maxText))) return refused('longText');
     if (!sameUnbound(tokens, entry.unboundNames)) return refused('unreadable');
     let text = '';
     for (const token of tokens) {
         if (token.kind === 'reference' && token.spilled) text += `_xlfn.ANCHORARRAY(${token.text})`;
         else if (token.kind === 'name' && token.bound) text += `_xlpm.${token.text}`;
+        else if (token.kind === 'name' && token.function) text += `_xleta.${token.text}`;
+        else if (token.kind === 'optionalName') text += `_xlop.${token.text}`;
         else if (token.kind === 'name' && token.called && isNewerFunction(token.text)) text += (worksheetOnly.has(foldCase(token.text)) ? '_xlfn._xlws.' : '_xlfn.') + token.text;
+        // A Sheet Table's name alone is its data, which Excel stores with empty brackets (ADR-0833).
+        else if (token.kind === 'name' && token.sheet === undefined && !token.called && sheetTableOf(token.text) !== undefined) text += `${token.text}[]`;
         else text += token.text;
     }
-    return { text, problem: 'none' };
+    return { text, problem: 'none', namesSheet: tokens.some(t => t.sheet !== undefined) };
 }
 
 function count(text: string, of: string): number {
@@ -181,8 +199,17 @@ const referencePattern = new RegExp(
     + String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
     + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})`
     + String.raw`|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))`
-    + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`,
+    + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.?\\(\[!:$])`,
     'uy');
+
+/** A cell before a range operator whose other side is no address: `A1` in `A1:INDEX(A:A,5)` (ADR-0834). */
+const rangeStartPattern = new RegExp(
+    String.raw`(?:(?<sheet>'(?:[^']|'')+'|${bareSheet})!)?(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)`,
+    'uy');
+
+function referenceAt(formula: string, at: number): RegExpExecArray | null {
+    return matchAt(referencePattern, formula, at) ?? matchAt(rangeStartPattern, formula, at);
+}
 
 const qualifiedRefError = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!#REF!`, 'iuy');
 
@@ -191,17 +218,20 @@ const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+)
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
-const namePattern = /(?=[\0-￿])[\p{L}_\\](?:(?=[\0-￿])[\p{L}0-9_.])*/uy;
+/** `Sheet1!Rate`: a Defined Name read through a Sheet (ADR-0832). */
+const qualifiedNamePattern = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!(?<name>(?=[\0-\uFFFF])[\p{L}_\\](?:(?=[\0-\uFFFF])[\p{L}0-9_.?\\])*)`, 'uy');
+
+const namePattern = new RegExp(String.raw`(?=[\0-\uFFFF])[\p{L}_\\](?:(?=[\0-\uFFFF])[\p{L}0-9_.?\\])*`, 'uy');
 
 function matchAt(pattern: RegExp, text: string, at: number): RegExpExecArray | null {
     pattern.lastIndex = at;
     return pattern.exec(text);
 }
 
-const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
+const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', ':'];
 
 /** The Formula's tokens after its `=`, split as the engine's lexer splits them. */
-function splitFormula(formula: string, columnsOf: ((name: string) => readonly string[] | undefined) | undefined): { readonly tokens: readonly Token[]; readonly problem: WrittenFormulaProblem } {
+function splitFormula(formula: string, columnsOf: ((name: string) => readonly string[] | undefined) | undefined, sheetTableOf: (name: string) => string | undefined): { readonly tokens: readonly Token[]; readonly problem: WrittenFormulaProblem } {
     const tokens: Token[] = [];
     const unreadable = { tokens: [], problem: 'unreadable' } as const;
     let i = 1;
@@ -228,9 +258,22 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
             i += error.length;
             continue;
         }
+        if (c === '{') {
+            const end = arrayEnd(formula, i);
+            if (end === undefined) return unreadable;
+            tokens.push(new Token('array', formula.slice(i, end)));
+            i = end;
+            continue;
+        }
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(new Token(c === '(' ? 'open' : c === ')' ? 'close' : 'comma', c));
             i++;
+            continue;
+        }
+        const optional = c === '[' ? matchAt(namePattern, formula, i + 1) : null;
+        if (optional !== null && formula.charAt(i + 1 + optional[0].length) === ']') {
+            tokens.push(new Token('optionalName', optional[0]));
+            i += optional[0].length + 2;
             continue;
         }
         const qualifiedError = matchAt(qualifiedRefError, formula, i);
@@ -241,7 +284,7 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         }
         const span = matchAt(sheetSpanPattern, formula, i);
         if (span !== null) {
-            const place = matchAt(referencePattern, formula, i + span[0].length);
+            const place = referenceAt(formula, i + span[0].length);
             if (place?.groups !== undefined && place.groups['sheet'] === undefined && isReference(place)) {
                 // Sheet1:Sheet3!B2#, which the engine reads as #REF!, is stored as Excel stored it: SUM(_xlfn.ANCHORARRAY(Sheet2:Sheet4!B2))
                 // (verification/2026-10-24-windows-workbook-12/records/spill-xml.txt).
@@ -256,7 +299,7 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
                 continue;
             }
         }
-        const reference = matchAt(referencePattern, formula, i);
+        const reference = referenceAt(formula, i);
         if (reference?.groups !== undefined && isReference(reference)) {
             const end = i + reference[0].length;
             const spilled = reference.groups['c1'] !== undefined && reference.groups['c2'] === undefined && end < formula.length && formula.charAt(end) === '#';
@@ -271,10 +314,28 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
             i += number[0].length;
             continue;
         }
+        const qualified = matchAt(qualifiedNamePattern, formula, i);
+        if (qualified !== null) {
+            const end = i + qualified[0].length;
+            // Neither a function nor a table is a Sheet's.
+            if (formula.charAt(end) !== '(' && formula.charAt(end) !== '[') {
+                tokens.push(new Token('name', qualified[0], { sheet: sheetOf(qualified) }));
+                i = end;
+                continue;
+            }
+        }
         const name = matchAt(namePattern, formula, i);
         if (name !== null) {
             const end = i + name[0].length;
             if (end < formula.length && formula.charAt(end) === '[') {
+                const sheetTable = sheetTableOf(name[0]);
+                if (sheetTable !== undefined) {
+                    const after = bracketsEnd(formula, end);
+                    if (after === undefined) return unreadable;
+                    tokens.push(new Token('structuredReference', sheetTable + sheetTableColumns(formula.slice(end, after))));
+                    i = after;
+                    continue;
+                }
                 const column = structuredColumn(formula, end);
                 if (column.name === undefined) {
                     if (!column.at) return unreadable;
@@ -303,6 +364,45 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         return unreadable;
     }
     return { tokens, problem: 'none' };
+}
+
+/** Where the array constant that opens at `open` ends, past its `}`; `undefined` where it does not. */
+function arrayEnd(formula: string, open: number): number | undefined {
+    let quoted = false;
+    for (let i = open + 1; i < formula.length; i++) {
+        if (formula.charAt(i) === '"') quoted = !quoted;
+        else if (formula.charAt(i) === '}' && !quoted) return i + 1;
+    }
+    return undefined;
+}
+
+/** The text constants a token holds, in their quotes: an array constant's too. */
+function textsOf(token: Token): readonly string[] {
+    if (token.kind === 'text') return [token.text];
+    return token.kind === 'array' ? [...token.text.matchAll(/"(?:[^"]|"")*"/gu)].map(m => m[0]) : [];
+}
+
+/** Where the brackets that open at `open` end, past the `]` that closes them, `'` taking the next character as it is; `undefined` where none does. */
+function bracketsEnd(formula: string, open: number): number | undefined {
+    let depth = 0;
+    for (let i = open; i < formula.length; i++) {
+        const c = formula.charAt(i);
+        if (c === "'") i++;
+        else if (c === '[') depth++;
+        else if (c === ']' && --depth === 0) return i + 1;
+    }
+    return undefined;
+}
+
+/**
+ * A Sheet Table's brackets as a file holds them (ADR-0833): as the engine spells them in full, but that one column whose name
+ * holds a space at either end, or a character Microsoft lists as needing it, stands in brackets of its own, the form its
+ * documentation gives (Excel has not been seen to write one).
+ */
+function sheetTableColumns(brackets: string): string {
+    const inside = brackets.slice(1, -1);
+    if (inside === '' || inside.startsWith('[') || inside.startsWith('#')) return brackets;
+    return inside.startsWith(' ') || inside.endsWith(' ') || unseenInColumns.test(inside) ? `[${brackets}]` : brackets;
 }
 
 /**
@@ -360,11 +460,24 @@ interface Frame {
     readonly arguments: number[][];
 }
 
-interface Binding { readonly name: string; readonly first: number; readonly last: number }
+/** A name bound over the tokens from `first` to `last`; a call of it is one of what it is bound to from `called` on. */
+interface Binding { readonly name: string; readonly first: number; readonly last: number; readonly called: number }
+
+/** Where a `LAMBDA` is asked for, by function, from 0; -1 is the last argument (ADR-0845). */
+const lambdaPlaces: ReadonlyMap<string, number> = new Map([
+    [foldCase('BYROW'), 1], [foldCase('BYCOL'), 1], [foldCase('REDUCE'), 2], [foldCase('SCAN'), 2], [foldCase('MAKEARRAY'), 2], [foldCase('GROUPBY'), 2],
+    [foldCase('PIVOTBY'), 3], [foldCase('MAP'), -1],
+]);
+
+/** The functions the engine takes by name there, as Excel does. */
+const namedFunctions: ReadonlySet<string> = new Set([
+    'SUM', 'PERCENTOF', 'AVERAGE', 'MEDIAN', 'COUNT', 'COUNTA', 'MAX', 'MIN', 'PRODUCT', 'ARRAYTOTEXT', 'CONCAT',
+    'STDEV.S', 'STDEV.P', 'VAR.S', 'VAR.P', 'MODE.SNGL',
+].map(foldCase));
 
 /**
  * Marks every name a `LET` binds or a `LAMBDA` takes, and each use of one where it is bound; or the problem that refuses the
- * Formula: calls nested or argued beyond Excel's limits, or a bound name called.
+ * Formula: calls nested or argued beyond Excel's limits, or a name called before it is bound.
  */
 function bind(tokens: readonly Token[]): WrittenFormulaProblem {
     const bindings: Binding[] = [];
@@ -404,12 +517,14 @@ function bind(tokens: readonly Token[]): WrittenFormulaProblem {
                 break;
             case 'space':
                 break;
+            case 'array':
             case 'text':
             case 'error':
             case 'reference':
             case 'number':
             case 'name':
             case 'operator':
+            case 'optionalName':
             case 'structuredReference':
                 lastArgument(top()).push(i);
                 break;
@@ -419,11 +534,11 @@ function bind(tokens: readonly Token[]): WrittenFormulaProblem {
     }
     for (let i = 0; i < tokens.length; i++) {
         const name = elementAt(tokens, i);
-        if (name.kind !== 'name' || !bindings.some(b => b.first <= i && i <= b.last && equalsIgnoreCase(b.name, name.text))) continue;
-        // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it;
-        // a bound name called otherwise is a call the engine and Excel read differently.
-        if (!name.called) name.bound = true;
-        else if (DeclaredFunction.find(name.text) === undefined) return 'boundCall';
+        const over = name.kind === 'name' ? bindings.filter(b => b.first <= i && i <= b.last && equalsIgnoreCase(b.name, name.text)) : [];
+        // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it.
+        if (over.length === 0 || (name.called && DeclaredFunction.find(name.text) !== undefined)) continue;
+        if (name.called && !over.some(b => b.called <= i)) return 'boundCall';
+        name.bound = true;
     }
     return 'none';
 }
@@ -433,7 +548,7 @@ function unreachableKind(kind: never): never {
 }
 
 /** What a closed `LET` or `LAMBDA` call binds: a `LET`'s names over what follows each in the call, and a `LAMBDA`'s parameters
- * over its last argument. */
+ * over its last argument. A function named where a `LAMBDA` is asked for is marked as one. */
 function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: Binding[]): void {
     const fn = frame.function;
     if (fn === undefined) return;
@@ -442,43 +557,39 @@ function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: 
         if (argument.length !== 1) return undefined;
         const at = elementAt(argument, 0);
         const token = elementAt(tokens, at);
-        return token.kind === 'name' && !token.called ? [at, token] : undefined;
+        return (token.kind === 'name' && !token.called) || token.kind === 'optionalName' ? [at, token] : undefined;
     };
+    // HSTACK gives GROUPBY several (ADR-0846).
+    const place = lambdaPlaces.get(foldCase(fn.text));
+    const asked = equalsIgnoreCase(fn.text, 'HSTACK') ? args : place === undefined ? [] : args.slice(place).slice(0, 1);
+    for (const argument of asked) {
+        const standing = loneName(argument);
+        if (standing !== undefined && namedFunctions.has(foldCase(standing[1].text))) standing[1].function = true;
+    }
     if (equalsIgnoreCase(fn.text, 'LET')) {
         for (let k = 0; k + 1 < args.length; k += 2) {
             const named = loneName(elementAt(args, k));
-            if (named !== undefined) bindings.push({ name: named[1].text, first: named[0], last: close });
+            if (named !== undefined) bindings.push({ name: named[1].text, first: named[0], last: close, called: elementAt(args, k + 2)[0] ?? close });
         }
     } else if (equalsIgnoreCase(fn.text, 'LAMBDA') && args.length > 0 && elementAt(args, args.length - 1).length > 0) {
         const body = elementAt(args, args.length - 1);
         for (let k = 0; k + 1 < args.length; k++) {
             const named = loneName(elementAt(args, k));
             if (named !== undefined) {
-                bindings.push({ name: named[1].text, first: named[0], last: named[0] });
-                bindings.push({ name: named[1].text, first: elementAt(body, 0), last: elementAt(body, body.length - 1) });
+                bindings.push({ name: named[1].text, first: named[0], last: named[0], called: named[0] });
+                bindings.push({ name: named[1].text, first: elementAt(body, 0), last: elementAt(body, body.length - 1), called: elementAt(body, 0) });
             }
         }
     }
 }
 
-/**
- * Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. A name of
- * another script is one the engine takes only where a `LET` binds it, and lists in neither.
- */
+/** Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. */
 function sameUnbound(tokens: readonly Token[], engine: readonly string[]): boolean {
     const unbound = new Set(tokens
-        .filter(t => t.kind === 'name' && !t.called && !t.bound && !isBoolean(t.text) && isAscii(t.text))
-        .map(t => foldCase(t.text)));
+        .filter(t => t.kind === 'name' && !t.called && !t.bound && !t.function && !isBoolean(t.text))
+        .map(t => foldCase(t.sheet === undefined ? t.text : t.text.slice(t.text.lastIndexOf('!') + 1))));
     const found = new Set(engine.map(foldCase));
     return unbound.size === found.size && [...found].every(name => unbound.has(name));
-}
-
-/** Whether every UTF-16 code unit of `text` is ASCII. */
-function isAscii(text: string): boolean {
-    for (let i = 0; i < text.length; i++) {
-        if (text.charCodeAt(i) >= 0x80) return false;
-    }
-    return true;
 }
 
 function isBoolean(name: string): boolean {

@@ -4,7 +4,7 @@
 // a fixed value (data.ts); the only one the page computes is a missing quote, filled by the page's own
 // interpolation and named as such, as FxVolSurface.cs fills it.
 import { useState, type ReactElement } from 'react';
-import { GridSource, type GridColumn, type GridHeaderGroup } from '@ex-grid/core';
+import { cellColourScale, GridSource, type CellAppearance, type GridColumn, type GridHeaderGroup } from '@ex-grid/core';
 import {
     ChartDefinition, interpolateNaturalCubicSpline, SurfaceDefinition, type AppearanceKeys, type ChartValue, type SurfaceSlice,
     type SurfaceSliceAxis, type SurfaceView,
@@ -96,34 +96,47 @@ function sliceOf(slice: SurfaceSlice, name: string): ChartDefinition {
 }
 
 const quoteColumns: readonly GridColumn<FxVolRow>[] = Object.freeze([
-    { name: 'Tenor', type: 'text', value: (r: FxVolRow) => r.tenor, header: 'Tenor' },
-    { name: 'Expiry', type: 'date', dateType: 'dateOnly', value: (r: FxVolRow) => r.expiry, header: 'Expiry' },
-    ...fxVolDataDeltas.map((d, i): GridColumn<FxVolRow> => ({ name: d, type: 'number', value: (r: FxVolRow) => at(r.vols, i, 'vol'), header: d, format: percent })),
+    { name: 'Tenor', type: 'text', value: (r: FxVolRow) => r.tenor, header: 'Tenor', width: 90 },
+    ...fxVolDataDeltas.map((d, i): GridColumn<FxVolRow> => ({
+        name: d, type: 'number', value: (r: FxVolRow) => at(r.vols, i, 'vol'), header: d, format: percent, width: 84,
+    })),
+    { name: 'Expiry', type: 'date', dateType: 'dateOnly', value: (r: FxVolRow) => r.expiry, header: 'Expiry', width: 120 },
 ]);
 const quoteGroups: readonly GridHeaderGroup[] = Object.freeze([{ label: 'Implied volatility (%)', columns: fxVolDataDeltas }]);
 const quoteSource = GridSource.from(fxVolDataQuotes, { rowKey: (r: FxVolRow) => r.tenor });
 
+// The surface's colours in a paler tone behind the quotes, low to high (ADR-0957), so a corner is found in either.
+const quoted = fxVolDataQuotes.flatMap(r => r.vols.filter(v => v !== null));
+const [lowest, highest] = [Math.min(...quoted), Math.max(...quoted)];
+const heat = cellColourScale([
+    { at: lowest, colour: 0xcdeccf }, { at: (lowest + highest) / 2, colour: 0xfdf1c4 }, { at: highest, colour: 0xf7bfa8 },
+]);
+const coloured = (row: FxVolRow, column: GridColumn<FxVolRow>): CellAppearance => {
+    const i = fxVolDataDeltas.indexOf(column.name);
+    return i < 0 ? {} : heat(at(row.vols, i, 'vol'));
+};
+
 /** Surface: the quotes as the market sends them beside the surface made from them. */
 function SurfaceView(): ReactElement {
     const title = `${pair} volatility`;
-    // The surface holds no View State: the angle it was turned to and the slice clicked come back as events, for
+    // The surface holds no View State: the angle it was turned to and the slices clicked come back as events, for
     // the page to keep.
     const [view, setView] = useState<SurfaceView | null>(null);
-    const [slice, setSlice] = useState<SurfaceSlice | null>(null);
+    const [slices, setSlices] = useState<readonly SurfaceSlice[] | null>(null);
     return (
         <>
             <p className="xs-note">
                 Implied volatilities in %, by delta and expiry, as of {asOf}. A blank cell has no quote. Click a
-                delta or a tenor on the surface to slice it; drag or use the arrow keys to turn it.
+                delta or a tenor on the surface to slice it, with Ctrl held to compare it with those drawn; drag or use the arrow keys to turn it.
             </p>
             <div className="xs-fx-row">
                 <div className="xs-panel xs-fx-quotes">
-                    <ExGrid hideColumnMenu columns={quoteColumns} source={quoteSource} headerGroups={quoteGroups} pinnedColumnCount={1}
-                        viewportHeight={344} viewportWidth="stretch" temporal={Temporal} />
+                    <ExGrid hideColumnMenu columns={quoteColumns} source={quoteSource} headerGroups={quoteGroups} pinnedColumnCount={1} cellAppearance={coloured}
+                        viewportHeight={400} viewportWidth="stretch" temporal={Temporal} />
                 </div>
                 <div className="xs-panel">
                     <ExSurface definition={surface} title={title} fileName={title} width={480} height={360} sliceWidth={320}
-                        view={view} onViewChanged={setView} slice={slice} onSliceChanged={setSlice} />
+                        view={view} onViewChanged={setView} slices={slices} onSlicesChanged={setSlices} />
                 </div>
             </div>
         </>

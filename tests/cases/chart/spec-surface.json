@@ -145,6 +145,101 @@
         2.2,
         3.3
       ]
+    },
+    "traded": {
+      "strike": [
+        90.0,
+        110.0,
+        90.0,
+        110.0
+      ],
+      "tenor": [
+        "1M",
+        "1M",
+        "1Y",
+        "1Y"
+      ],
+      "vol": [
+        8.1,
+        7.9,
+        8.4,
+        8.7
+      ],
+      "volume": [
+        120.0,
+        null,
+        40.0,
+        300.0
+      ],
+      "change": [
+        -0.02,
+        0.01,
+        0.0,
+        0.03
+      ]
+    },
+    "before": {
+      "strike": [
+        90.0,
+        110.0,
+        90.0,
+        100.0
+      ],
+      "tenor": [
+        "1M",
+        "1M",
+        "1Y",
+        "1Y"
+      ],
+      "vol": [
+        8.0,
+        8.0,
+        8.0,
+        8.0
+      ],
+      "node": [
+        "p",
+        "q",
+        "r",
+        "z"
+      ]
+    },
+    "quoted": {
+      "strike": [
+        95.0,
+        110.0,
+        90.0
+      ],
+      "tenor": [
+        "1M",
+        "1Y",
+        "1Y"
+      ],
+      "mid": [
+        8.05,
+        null,
+        8.5
+      ],
+      "id": [
+        "A",
+        "B",
+        null
+      ],
+      "expiry": [
+        0.6,
+        0.7,
+        0.8
+      ]
+    },
+    "limits": {
+      "what": [
+        "vol",
+        "delta"
+      ],
+      "limit": [
+        8.5,
+        3.0
+      ]
     }
   },
   "cases": [
@@ -259,6 +354,10 @@
         {
           "at": "answer.text",
           "has": "with 1 hole"
+        },
+        {
+          "at": "answer.text",
+          "has": "Lowest 7.9 at Tenor 1W, delta 50; highest 9 at Tenor 1Y, delta 25."
         }
       ]
     },
@@ -1194,17 +1293,17 @@
           "x": "tenor",
           "y": "delta",
           "z": "vol",
-          "colour": "red",
           "xTitle": "Tenor",
-          "zTitle": "Volatility"
+          "zTitle": "Volatility",
+          "lighting": "glossy"
         },
         "notes": [
           "Mid quotes."
         ]
       },
       "refused": {
-        "path": "surface.colour",
-        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, method, interpolated, key, triangles."
+        "path": "surface.lighting",
+        "message": "surface.lighting is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat, colour, wireframe, floorContours, compared, difference, quotes, levels, slices, seenFrom."
       }
     },
     {
@@ -1268,6 +1367,1190 @@
       "refused": {
         "path": "surface.centre",
         "message": "surface.centre is a finite number."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface spec asks for the contour map, and the answer says its lines and how they are read",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": true
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.flat",
+          "is": true
+        },
+        {
+          "at": "surface.contours",
+          "is": null
+        },
+        {
+          "at": "answer.text",
+          "startsWith": "EURUSD volatility, a contour map of Volatility over Tenor from 1W to 1Y"
+        },
+        {
+          "at": "answer.text",
+          "has": "Its lines are at 8, 8.2, 8.4, 8.6 and 8.8."
+        },
+        {
+          "at": "answer.text",
+          "has": "Between the points the lines and the colours are linear in each cell."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: a surface spec names the values its contour lines are drawn at",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": true,
+          "contours": [
+            8,
+            8.5
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.contours",
+          "is": [
+            8,
+            8.5
+          ]
+        },
+        {
+          "at": "answer.text",
+          "has": "Its lines are at 8 and 8.5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: contours without the contour map wait for the viewer who turns to it, and the answer is a surface's",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            8
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.flat",
+          "is": false
+        },
+        {
+          "at": "surface.contours",
+          "is": [
+            8
+          ]
+        },
+        {
+          "at": "answer.text",
+          "startsWith": "EURUSD volatility, a 3D surface of"
+        },
+        {
+          "at": "answer.text",
+          "lacks": "Its line"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: whether a surface is a contour map is true or false",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": "yes"
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.flat",
+        "message": "surface.flat is true or false."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are a list, not one number",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": 8
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are one at least",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": []
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are numbers",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            8,
+            "9"
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are rising",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            9,
+            8
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface spec colours the faces by another column, in the surface's own shape",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "title": "Volume",
+            "format": "#,##0"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.title",
+          "is": "Volume"
+        },
+        {
+          "at": "surface.colour.values",
+          "is": [
+            [
+              120,
+              null
+            ],
+            [
+              40,
+              300
+            ]
+          ]
+        },
+        {
+          "at": "surface.colour.formatCode",
+          "is": "#,##0"
+        },
+        {
+          "at": "surface.centre",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface's colour is named by its column where it has no title, and may diverge from a value of its own",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "change",
+            "centre": 0
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.title",
+          "is": "change"
+        },
+        {
+          "at": "surface.colour.centre",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a mesh's colour is read a value per node",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "colour": {
+            "column": "strike"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.values",
+          "is": [
+            [
+              90,
+              110,
+              90,
+              110
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface spec draws the lines alone, and its contour lines on the floor",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "wireframe": true,
+          "floorContours": true
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.wireframe",
+          "is": true
+        },
+        {
+          "at": "surface.floorContours",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface's colour is an object",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": "volume"
+        }
+      },
+      "refused": {
+        "path": "surface.colour",
+        "message": "surface.colour is a JSON object naming the column a surface is coloured by."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface's colour names a column its table has",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "traded"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.column",
+        "message": "surface.colour.column: \"traded\" has no column \"traded\"; its columns are strike, tenor, vol, volume, change."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface's colour takes no scale: its centre says whether it diverges",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "scale": "diverging"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.scale",
+        "message": "surface.colour.scale is not part of a Chart Spec: surface.colour takes column, title, format, centre."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface coloured by another column takes the centre there, not beside it",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "change"
+          },
+          "centre": 8
+        }
+      },
+      "refused": {
+        "path": "surface",
+        "message": "surface: The surface is coloured by change: the value its colours diverge from stands in the colour, not beside it."
+      }
+    },
+    {
+      "name": "ADR-0967, ADR-0420: a date's code is refused for a surface's colour, by its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "format": "yyyy"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.format",
+        "startsWith": "surface.colour.format:"
+      }
+    },
+    {
+      "name": "ADR-0968: a surface spec is compared with another column of its rows, named by the column",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "compared": {
+            "column": "volume"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.compared.title",
+          "is": "volume"
+        },
+        {
+          "at": "surface.compared.values",
+          "is": [
+            [
+              120,
+              null
+            ],
+            [
+              40,
+              300
+            ]
+          ]
+        },
+        {
+          "at": "surface.difference",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface spec is compared with another table's rows, where they stand; one that stands elsewhere is left out, and said",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "compared": {
+            "data": "before",
+            "column": "vol",
+            "title": "Yesterday"
+          },
+          "difference": true
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.compared.values",
+          "is": [
+            [
+              8,
+              8
+            ],
+            [
+              8,
+              null
+            ]
+          ]
+        },
+        {
+          "at": "surface.difference",
+          "is": true
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Yesterday: 1 row stands at no point of the surface, and is left out."
+          ]
+        },
+        {
+          "at": "surface.notes",
+          "is": [
+            "Yesterday: 1 row stands at no point of the surface, and is left out."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a mesh is compared with another table's rows by their keys",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "compared": {
+            "data": "before",
+            "column": "vol",
+            "title": "Yesterday"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.compared.values",
+          "is": [
+            [
+              8,
+              8,
+              8,
+              null
+            ]
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Yesterday: 1 row stands at no point of the surface, and is left out."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface spec's quoted points are the rows of a table of their own, one without a value being none",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "quotes": {
+            "data": "quoted",
+            "x": "strike",
+            "y": "tenor",
+            "z": "mid",
+            "name": "id"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.quotes",
+          "map": "x",
+          "is": [
+            95,
+            90
+          ]
+        },
+        {
+          "at": "surface.quotes",
+          "map": "y",
+          "is": [
+            "1M",
+            "1Y"
+          ]
+        },
+        {
+          "at": "surface.quotes",
+          "map": "z",
+          "is": [
+            8.05,
+            8.5
+          ]
+        },
+        {
+          "at": "surface.quotes.0.name",
+          "is": "A"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a mesh's quoted points are placed by number",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "quotes": {
+            "data": "quoted",
+            "x": "strike",
+            "y": "expiry",
+            "z": "mid"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.quotes",
+          "map": "y",
+          "is": [
+            0.6,
+            0.8
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface spec's level is written, which is said, or read from a table as a reference line's is",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "levels": [
+            {
+              "value": 8.6,
+              "name": "Watch"
+            },
+            {
+              "value": {
+                "data": "limits",
+                "column": "limit",
+                "where": {
+                  "column": "what",
+                  "equals": "vol"
+                }
+              },
+              "name": "Limit",
+              "tone": "negative"
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.levels",
+          "map": "name",
+          "is": [
+            "Watch",
+            "Limit"
+          ]
+        },
+        {
+          "at": "surface.levels",
+          "map": "value",
+          "is": [
+            8.6,
+            8.5
+          ]
+        },
+        {
+          "at": "surface.levels.1.tone",
+          "is": "negative"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Watch: 8.6 is written in the Chart Spec, not read from the data."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface spec seen as its difference names the other surface",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "difference": true
+        }
+      },
+      "refused": {
+        "path": "surface.difference",
+        "message": "surface.difference shows how far the surface lies from another: name that one in surface.compared."
+      }
+    },
+    {
+      "name": "ADR-0968: another table's rows say where they stand",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "compared": {
+            "data": "limits",
+            "column": "limit"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.compared.data",
+        "message": "surface.compared.data: \"limits\" has no column \"strike\", by which its rows stand where the surface's do; its columns are what, limit."
+      }
+    },
+    {
+      "name": "ADR-0968: a surface compared is an object",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "compared": "vol"
+        }
+      },
+      "refused": {
+        "path": "surface.compared",
+        "message": "surface.compared is a JSON object naming the column of the surface it is compared with."
+      }
+    },
+    {
+      "name": "ADR-0968: quoted points are an object naming a table",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "quotes": []
+        }
+      },
+      "refused": {
+        "path": "surface.quotes",
+        "message": "surface.quotes is a JSON object naming the table of the points the surface is held against."
+      }
+    },
+    {
+      "name": "ADR-0968: a quoted point stands on the axes' own kind of value",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "quotes": {
+            "data": "quoted",
+            "x": "tenor",
+            "y": "tenor",
+            "z": "mid"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.quotes.x",
+        "message": "surface.quotes.x: \"tenor\" of \"quoted\" holds labels, but the surface's strike holds numbers."
+      }
+    },
+    {
+      "name": "ADR-0968: levels are a list",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "levels": {
+            "value": 1
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.levels",
+        "message": "surface.levels is a list of the values the surface is read against, each with its name, such as {\"value\": 500, \"name\": \"Limit\"}."
+      }
+    },
+    {
+      "name": "ADR-0968: a level says its value",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "levels": [
+            {
+              "name": "Limit"
+            }
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.levels[0].value",
+        "message": "surface.levels[0].value is missing: the number the surface is read against, or the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0968: a key a level does not take is refused",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "levels": [
+            {
+              "name": "Limit",
+              "value": 1,
+              "axis": "left"
+            }
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.levels[0].axis",
+        "message": "surface.levels[0].axis is not part of a Chart Spec: surface.levels[0] takes value, name, tone."
+      }
+    },
+    {
+      "name": "ADR-0969: a surface spec opens slices at values as its data writes them, and says where it is first looked at from",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": [
+              "1Y",
+              "1M"
+            ]
+          },
+          "seenFrom": "front"
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "y",
+              "value": "1Y"
+            },
+            {
+              "axis": "y",
+              "value": "1M"
+            }
+          ]
+        },
+        {
+          "at": "surface.seenFrom",
+          "is": "front"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface spec's slice at a number is one the axis holds; another is left out, and said to be",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "x",
+            "values": [
+              90,
+              100
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "x",
+              "value": 90
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "strike 100: the surface holds no such value, so no slice is drawn there."
+          ]
+        },
+        {
+          "at": "surface.notes",
+          "is": [
+            "strike 100: the surface holds no such value, so no slice is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0311: a mesh spec's slice is any number between its nodes",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "slices": {
+            "axis": "x",
+            "values": [
+              95.5,
+              120,
+              "p"
+            ]
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "is": [
+            {
+              "axis": "x",
+              "value": 95.5
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "strike 120: the surface holds no such value, so no slice is drawn there.",
+            "strike p: the surface holds no such value, so no slice is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface spec's slice at a day is found by the day as the data writes it",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "curves",
+          "x": "day",
+          "y": "tenor",
+          "z": "rate",
+          "slices": {
+            "axis": "x",
+            "values": [
+              "2026-06-30"
+            ]
+          }
+        }
+      },
+      "tables": {
+        "curves": {
+          "day": [
+            {
+              "date": "2026-03-31"
+            },
+            {
+              "date": "2026-06-30"
+            },
+            {
+              "date": "2026-03-31"
+            },
+            {
+              "date": "2026-06-30"
+            }
+          ],
+          "tenor": [
+            "2Y",
+            "2Y",
+            "10Y",
+            "10Y"
+          ],
+          "rate": [
+            3.9,
+            3.7,
+            4.1,
+            4.0
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.slices",
+          "map": "axis",
+          "is": [
+            "x"
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a spec's slices are an object of an axis and its values",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": [
+            "1M"
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.slices",
+        "message": "surface.slices is a JSON object of the axis its slices hold fixed and the values they are at, such as {\"axis\": \"y\", \"values\": [\"1M\", \"1Y\"]}."
+      }
+    },
+    {
+      "name": "ADR-0969: a spec's slices name their axis",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "z",
+            "values": [
+              "1M"
+            ]
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.axis",
+        "message": "surface.slices.axis \"z\" is not known: it is one of x, y."
+      }
+    },
+    {
+      "name": "ADR-0969: a spec's slices are at one value at least",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": []
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.values",
+        "message": "surface.slices.values is a list of the y values the surface is cut at, one at least, each a number, a text or a date as the data writes it."
+      }
+    },
+    {
+      "name": "ADR-0969: a slice's value is a number or a text",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "slices": {
+            "axis": "y",
+            "values": [
+              "1M",
+              null
+            ]
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.slices.values",
+        "message": "surface.slices.values is a list of the y values the surface is cut at, one at least, each a number, a text or a date as the data writes it."
+      }
+    },
+    {
+      "name": "ADR-0969: a surface is first looked at from one of three sides",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "seenFrom": "below"
+        }
+      },
+      "refused": {
+        "path": "surface.seenFrom",
+        "message": "surface.seenFrom \"below\" is not known: it is one of front, side, above."
       }
     },
     {

@@ -6,7 +6,7 @@
 import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { GridSource, type GridColumn } from '@ex-grid/core';
 import {
-    ChartDefinition, fitLeastSquares, fitTheilSen, GridChartBridge, type AxisScale, type ChartPointClick, type ChartRange, type ChartValue,
+    ChartDefinition, fitLeastSquares, fitTheilSen, GridChartBridge, type AxisScale, type ChartPointClick, type ChartRange,
 } from '@ex-grid/chart';
 import { ExChart } from '@ex-grid/chart-react';
 import { ExGrid, type ExGridApi } from '@ex-grid/react';
@@ -20,7 +20,10 @@ const asOf = creditDataAsOf.toString();
 
 /** `ToString("0.00") + "x"` and `ToString("#,##0") + "bp"`. */
 const times = (v: number): string => `${fixed(v, 2)}x`;
-const bp = (v: ChartValue): string => `${grouped(Number(v), 0)}bp`;
+const bp = (v: number): string => `${grouped(v, 0)}bp`;
+
+/** The same as a Format Code, which the vertical axis writes its ticks with too (ADR-0810). */
+const basisPoints = '#,##0"bp"';
 
 const columns: readonly GridColumn<CreditName>[] = Object.freeze([
     { name: 'Ticker', type: 'text', value: (n: CreditName) => n.ticker, header: 'Name' },
@@ -40,11 +43,11 @@ const definition = ((): ChartDefinition => {
         axis: { values: 'numbers', title: 'Leverage', format: times },
         series: [
             {
-                id: 'names', name: 'Names', kind: 'observation', format: bp,
+                id: 'names', name: 'Names', kind: 'observation', formatCode: basisPoints,
                 points: creditDataNames.map(n => ({ x: n.leverage, y: n.spreadBp, name: n.ticker, row: n.ticker })),
             },
-            { ...fitLeastSquares(xs, ys).series('ols', 'Least squares'), format: bp },
-            { ...fitTheilSen(xs, ys).series('theil-sen', 'Theil–Sen'), format: bp },
+            { ...fitLeastSquares(xs, ys).series('ols', 'Least squares'), formatCode: basisPoints },
+            { ...fitTheilSen(xs, ys).series('theil-sen', 'Theil–Sen'), formatCode: basisPoints },
         ],
         notes: ['Synthetic names; DSTR is distressed.'],
     });
@@ -102,7 +105,7 @@ export function CdsSpreadShowcase(): ReactElement {
                 {refusal === undefined ? null : <p className="xs-refusal" role="alert">{refusal}</p>}
                 <div className="xs-side">
                     <div className="xs-panel xs-side-grid">
-                        <ExGrid ref={grid} hideColumnMenu columns={columns} source={source} viewportHeight={470} viewportWidth="stretch" />
+                        <ExGrid ref={grid} hideColumnMenu columns={columns} source={source} viewportHeight={536} viewportWidth="stretch" />
                     </div>
                     <div className="xs-panel">
                         <ExChart definition={definition} title={title} fileName={title} width={680} height={440}

@@ -182,10 +182,10 @@ for (const [chrome, mode] of CHROMES) {
         for (const heading of [c, label]) {
             expect(paints(await headingPaint(page, heading), ordinary)).toBe(true);
             const letters = await resolvedColour(page, await heading.evaluate(el => getComputedStyle(el).color));
-            // The Sheet's letters are its line's green; a Wrapper's are its primary held to a shade that reads as
-            // text, 4.5:1 on the shade where the line needs 3:1 (ADR-0029's note of 2026-11-09).
-            if (mode === 'builtin') expect(letters).toEqual(ink);
-            else expect(contrast(letters, ordinary), JSON.stringify({ letters, ordinary })).toBeGreaterThanOrEqual(4.5);
+            // The Sheet's letters are its line's green a little darker, and a Wrapper's its primary: each held to a shade
+            // that reads as text, 4.5:1 where the line needs 3:1 (ADR-1010; ADR-0029's note of 2026-11-09).
+            if (mode === 'builtin') expect(letters).toEqual([30, 107, 65]);
+            expect(contrast(letters, ordinary), JSON.stringify({ letters, ordinary })).toBeGreaterThanOrEqual(4.5);
         }
         await expect(grid.locator('.ex-headings-corner-marked')).toHaveCount(0);
         await expect(grid.locator('.ex-header-cell.ex-heading-whole')).toHaveCount(0);
@@ -428,7 +428,8 @@ for (const [chrome, mode] of CHROMES) {
         const rows = report.locator('.ex-viewport .ex-row');
         await expect(rows.first()).toBeVisible({ timeout: 30_000 });
         await expect.poll(() => page.locator('.ex-pivot').evaluate((p) => getComputedStyle(p).display)).toBe('flex');
-        const header = (column) => report.locator(`.ex-header > .ex-header-cell[aria-colindex="${column + 1}"]`);
+        // Under the spacer beside the column fields' caption (ADR-0912) the leaf headers stand in a row of their own.
+        const header = (column) => report.locator(`.ex-header .ex-header-cell[aria-colindex="${column + 1}"]`);
 
         // Row 1's first value: column 1, beside the pinned labels in column 0.
         await pressAt(rows.nth(1).locator('[role=gridcell]').nth(1));

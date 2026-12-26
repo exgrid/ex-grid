@@ -17,11 +17,14 @@ import type { PivotArea } from '@ex-grid/pivot-engine';
 import { PivotDetailPage } from '@ex-grid/pivot-engine';
 import { PivotDetailsQuery } from '@ex-grid/pivot-engine';
 import type { PivotEntry } from '@ex-grid/pivot-engine';
+import { PivotExpression } from '@ex-grid/pivot-engine';
 import { PivotField } from '@ex-grid/pivot-engine';
 import { PivotFieldItem } from '@ex-grid/pivot-engine';
+import { PivotHtmlOptions } from '@ex-grid/pivot-engine';
 import type { PivotItemKey } from '@ex-grid/pivot-engine';
 import { PivotLabel } from '@ex-grid/pivot-engine';
 import { PivotLayout } from '@ex-grid/pivot-engine';
+import { PivotReportTable } from '@ex-grid/pivot-engine';
 import type { PivotShowValuesAs } from '@ex-grid/pivot-engine';
 import { PivotSlicing } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
@@ -34,6 +37,9 @@ export function browserPivotLocale(languages: readonly string[]): string;
 
 // @public
 export function createPivot(element: HTMLElement, options: PivotViewOptions): PivotHandle;
+
+// @public
+export type PivotAggregationChoice = PivotAggregation | `custom:${string}` | 'held';
 
 // @public
 export interface PivotCellItems {
@@ -51,15 +57,19 @@ export interface PivotChoice<T> {
 
 // @public
 export interface PivotChrome {
+    readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
     readonly detailsTabs?: PivotChromeSlot<PivotDetailsTabsSlotContext>;
+    readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
     readonly fieldList?: PivotChromeSlot<PivotFieldListSlotContext>;
     readonly fieldSettings?: PivotChromeSlot<PivotFieldSettingsSlotContext>;
     readonly grid?: GridChrome<unknown>;
+    readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
     readonly itemFilter?: PivotChromeSlot<PivotItemFilterSlotContext>;
     readonly labelFilter?: PivotChromeSlot<PivotLabelFilterSlotContext>;
     readonly menu?: PivotChromeSlot<PivotMenuSlotContext>;
     readonly reportFilters?: PivotChromeSlot<PivotReportFiltersSlotContext>;
+    readonly saveReport?: PivotChromeSlot<PivotSaveReportSlotContext>;
     readonly staleReport?: PivotChromeSlot<PivotStaleReportSlotContext>;
     readonly stylesheets?: readonly PivotChromeStylesheet[];
     readonly toolbar?: PivotChromeSlot<PivotToolbarSlotContext>;
@@ -74,6 +84,30 @@ export type PivotChromeSlot<Context> = (slot: HTMLElement, context: Context) => 
 export interface PivotChromeStylesheet {
     readonly name: string;
     readonly stamp: string;
+}
+
+// @public
+export interface PivotConditionalFormatsSlotContext extends PivotPanelSlotContext {
+    readonly press: (command: PivotFormatCommandId) => void;
+    readonly select: (key: string) => void;
+    readonly set: (id: string, value: string | boolean) => void;
+    readonly view: () => PivotConditionalFormatsView;
+}
+
+// @public
+export interface PivotConditionalFormatsView {
+    readonly commands: readonly PivotFormatCommand[];
+    readonly none: string;
+    readonly refusal?: string;
+    readonly rows: readonly PivotFormatRow[];
+    readonly rules: readonly PivotFormatRule[];
+    readonly rulesLabel: string;
+    readonly title: string;
+}
+
+// @public
+export interface PivotDeleteReportEvent {
+    readonly name: string;
 }
 
 // @public
@@ -128,9 +162,31 @@ export type PivotDragSubject = {
 };
 
 // @public
+export interface PivotEmptyCellsSlotContext extends PivotPanelSlotContext {
+    readonly setText: (text: string) => void;
+    readonly view: () => PivotEmptyCellsView;
+}
+
+// @public
+export interface PivotEmptyCellsView {
+    readonly refusal?: string;
+    readonly text: string;
+    readonly textLabel: string;
+    readonly title: string;
+}
+
+// @public
 export interface PivotFailedEvent {
     readonly error: unknown;
     readonly stale: boolean;
+}
+
+// @public
+export interface PivotFieldFolder {
+    readonly fields?: readonly string[];
+    readonly folders?: readonly PivotFieldFolder[];
+    readonly name: string;
+    readonly open?: boolean;
 }
 
 // @public
@@ -170,6 +226,28 @@ export interface PivotFieldListFieldView {
 }
 
 // @public
+export interface PivotFieldListFolderView {
+    readonly inUse: boolean;
+    readonly key: string;
+    readonly name: string;
+    readonly open: boolean;
+    readonly toggles: boolean;
+    readonly used: string;
+    readonly usedLabel: string;
+}
+
+// @public
+export type PivotFieldListRowView = {
+    readonly level?: number;
+} & ({
+    readonly field: PivotFieldListFieldView;
+    readonly folder?: undefined;
+} | {
+    readonly folder: PivotFieldListFolderView;
+    readonly field?: undefined;
+});
+
+// @public
 export interface PivotFieldListShownEvent {
     readonly shown: boolean;
 }
@@ -190,6 +268,7 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setSearch: (text: string) => void;
     readonly startDrag: (event: DragEvent, subject: PivotDragSubject) => void;
     readonly toggle: (field: string) => void;
+    readonly toggleFolder: (key: string) => void;
     readonly update: () => void;
 }
 
@@ -205,6 +284,7 @@ export interface PivotFieldListView {
     readonly dropRemoves: boolean;
     readonly fields: readonly PivotFieldListFieldView[];
     readonly hideLabel: string;
+    readonly rows: readonly PivotFieldListRowView[];
     readonly search: string;
     readonly searchLabel: string;
     readonly title: string;
@@ -230,7 +310,88 @@ export interface PivotFieldSettingsView {
 }
 
 // @public
+export interface PivotFormatChoice {
+    readonly label: string;
+    readonly value: string;
+}
+
+// @public
+export interface PivotFormatCommand {
+    readonly enabled: boolean;
+    readonly id: PivotFormatCommandId;
+    readonly label: string;
+}
+
+// @public
+export type PivotFormatCommandId = 'new' | 'delete' | 'up' | 'down';
+
+// @public
+export type PivotFormatControl = {
+    readonly id: string;
+    readonly label: string;
+} & ({
+    readonly kind: 'choice';
+    readonly value: string;
+    readonly choices: readonly PivotFormatChoice[];
+} | {
+    readonly kind: 'number' | 'colour';
+    readonly value: string;
+} | {
+    readonly kind: 'check';
+    readonly value: boolean;
+});
+
+// @public
+export interface PivotFormatRow {
+    readonly controls: readonly PivotFormatControl[];
+    readonly id: string;
+    readonly label: string;
+}
+
+// @public
+export interface PivotFormatRule {
+    readonly key: string;
+    readonly label: string;
+    readonly selected: boolean;
+}
+
+// @public
 export const pivotGripClass = "ex-pivot-grip";
+
+// @public
+export interface PivotGroupSlotContext extends PivotPanelSlotContext {
+    readonly setDays: (text: string) => void;
+    readonly setEnd: (text: string) => void;
+    readonly setStart: (text: string) => void;
+    readonly setUnit: (index: number, chosen: boolean) => void;
+    readonly setWidth: (text: string) => void;
+    readonly view: () => PivotGroupView;
+}
+
+// @public
+export interface PivotGroupUnitView {
+    readonly chosen: boolean;
+    readonly label: string;
+}
+
+// @public
+export interface PivotGroupView {
+    readonly boundType: 'text' | 'date' | 'datetime-local';
+    readonly byLabel: string;
+    readonly dates: boolean;
+    readonly days: string;
+    readonly daysEnabled: boolean;
+    readonly daysLabel: string;
+    readonly end: string;
+    readonly endLabel: string;
+    readonly note?: string;
+    readonly refusal?: string;
+    readonly start: string;
+    readonly startLabel: string;
+    readonly title: string;
+    readonly units: readonly PivotGroupUnitView[];
+    readonly width: string;
+}
 
 // @public
 export interface PivotHandle {
@@ -238,6 +399,7 @@ export interface PivotHandle {
     gridAround(element: Element): GridHandle<unknown> | undefined;
     holdSettled(element: Element): () => void;
     openDetails(event: PivotShowDetailsEvent): void;
+    returnKeyboard(element: Element): void;
     update(options: PivotViewOptions): void;
 }
 
@@ -285,6 +447,9 @@ export interface PivotLabelFilterView {
     readonly comparison: number;
     readonly comparisons: readonly string[];
     readonly hints: readonly string[];
+    readonly operand: boolean;
+    readonly operandType: 'text' | 'date';
+    readonly refusal?: string;
     readonly show: string;
     readonly title: string;
     readonly value: string;
@@ -320,6 +485,14 @@ export interface PivotMenuView {
 }
 
 // @public
+export interface PivotOfferedAggregation {
+    readonly expression: PivotExpression;
+    readonly fields?: readonly string[];
+    readonly name: string;
+    readonly numberFormat?: string;
+}
+
+// @public
 export interface PivotPanelSlotContext extends PivotPartSlotContext {
     readonly apply: () => void;
     readonly cancel: () => void;
@@ -335,6 +508,18 @@ export interface PivotPartSlotContext {
     readonly focusRequest: number;
     readonly label: (id: string) => string;
     readonly takeFocus: (control: HTMLElement) => void;
+}
+
+// @public
+export class PivotPictureError extends Error {
+    constructor(message: string);
+}
+
+// @public
+export interface PivotPictureOptions {
+    readonly look?: Element;
+    readonly scale?: number;
+    readonly title?: string;
 }
 
 // @public
@@ -364,6 +549,30 @@ export interface PivotReportFilterView {
     readonly filtered: boolean;
     readonly open: boolean;
     readonly summary: string;
+}
+
+// @public
+export function pivotReportPicture(table: PivotReportTable, options?: PivotPictureOptions): Promise<Blob>;
+
+// @public
+export interface PivotSavedReport {
+    readonly layout: PivotLayout;
+    readonly name: string;
+}
+
+// @public
+export interface PivotSaveReportSlotContext extends PivotPanelSlotContext {
+    readonly setName: (name: string) => void;
+    readonly view: () => PivotSaveReportView;
+}
+
+// @public
+export interface PivotSaveReportView {
+    readonly name: string;
+    readonly nameLabel: string;
+    readonly note?: string;
+    readonly refusal?: string;
+    readonly title: string;
 }
 
 // @public
@@ -410,11 +619,12 @@ export interface PivotStandingSlotContext<View> {
 
 // @public
 export interface PivotToolbarSlotContext extends PivotStandingSlotContext<PivotToolbarView> {
-    readonly anchor: (name: 'layout' | 'report-filters') => PivotPartRef;
-    readonly control: (name: 'layout' | 'refresh' | 'field-list') => PivotPartRef;
+    readonly anchor: (name: 'reports' | 'layout' | 'report-filters') => PivotPartRef;
+    readonly control: (name: 'reports' | 'layout' | 'refresh' | 'field-list') => PivotPartRef;
     readonly refresh: () => void;
     readonly toggleFieldList: () => void;
     readonly toggleLayoutMenu: () => void;
+    readonly toggleReportsMenu: () => void;
 }
 
 // @public
@@ -432,11 +642,17 @@ export interface PivotToolbarView {
     };
     readonly refusal?: string;
     readonly reportFilters: boolean;
+    readonly reports?: {
+        readonly label: string;
+        readonly open: boolean;
+    };
 }
 
 // @public
 export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContext {
-    readonly setAggregation: (aggregation: PivotAggregation) => void;
+    readonly setAggregation: (aggregation: PivotAggregationChoice) => void;
+    readonly setBaseField: (field: string) => void;
+    readonly setBaseItem: (item: string) => void;
     readonly setCaption: (text: string) => void;
     readonly setNumberFormat: (text: string) => void;
     readonly setShowValuesAs: (showValuesAs: PivotShowValuesAs) => void;
@@ -445,8 +661,13 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
 
 // @public
 export interface PivotValueFieldSettingsView {
-    readonly aggregation: PivotAggregation;
-    readonly aggregations: readonly PivotChoice<PivotAggregation>[];
+    readonly aggregation: PivotAggregationChoice;
+    readonly aggregations: readonly PivotChoice<PivotAggregationChoice>[];
+    readonly baseField?: string;
+    readonly baseFields?: readonly PivotChoice<string>[];
+    readonly baseItem?: string;
+    readonly baseItemNote?: string;
+    readonly baseItems?: readonly PivotChoice<string>[];
     readonly caption: string;
     readonly numberFormat: string;
     readonly numberFormatPlaceholder: string;
@@ -492,8 +713,11 @@ export interface PivotViewOptions {
     readonly cellMetrics?: CellTextMetrics;
     readonly changeHighlightDuration?: number;
     readonly chrome?: PivotChrome;
+    readonly customAggregations?: readonly PivotOfferedAggregation[];
     readonly density?: GridDensity;
     readonly detailsView?: PivotDetailsView;
+    readonly fieldFolders?: readonly PivotFieldFolder[];
+    readonly fieldListPlace?: HTMLElement | null;
     readonly fieldListWidth?: number;
     readonly font?: GridFont;
     readonly label?: PivotLabel;
@@ -502,10 +726,12 @@ export interface PivotViewOptions {
     readonly maxColumns?: number;
     readonly maxLeaves?: number;
     readonly maxRows?: number;
+    readonly onDeleteReport?: (event: PivotDeleteReportEvent) => void;
     readonly onFailed?: (event: PivotFailedEvent) => void;
     readonly onFontProblem?: (problem: FontProblem) => void;
     readonly onLayoutChanged?: (event: PivotLayoutChangedEvent) => void;
     readonly onRefused?: (event: PivotRefusedEvent) => void;
+    readonly onSaveReport?: (report: PivotSavedReport) => void;
     readonly onSelectionChanged?: (event: PivotSelectionChangedEvent) => void;
     readonly onSelectionSummaryChanged?: (summary: SelectionSummary) => void;
     readonly onShowDetails?: (event: PivotShowDetailsEvent) => void;
@@ -514,13 +740,19 @@ export interface PivotViewOptions {
     readonly presentationDefaults?: GridPresentationDefaults;
     readonly redrawInterval?: number;
     readonly rowHeight?: number;
+    readonly savedReports?: readonly PivotSavedReport[];
     readonly showFieldList?: boolean;
+    readonly showHeaderDropdowns?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly slicing?: PivotSlicing;
     readonly source: PivotSource;
     readonly summaryFigures?: readonly SummaryFigure[];
+    readonly today?: string;
     readonly viewportHeight?: ViewportSize;
     readonly viewportWidth?: ViewportSize;
 }
+
+// @public
+export function printPivotReport(table: PivotReportTable, options?: PivotHtmlOptions): Promise<void>;
 
 ```

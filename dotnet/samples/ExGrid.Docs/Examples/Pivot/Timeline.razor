@@ -1,0 +1,24 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="400" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        // A tile for each month the data runs over. The second quarter of 2026 to start with.
+        Filters =
+        [
+            new PivotFieldPlacement("Date")
+            {
+                Slicer = PivotSlicer.Months,
+                DateFilter = new PivotDateFilter(PivotDateComparison.Between, new DateOnly(2026, 4, 1), new DateOnly(2026, 6, 30)),
+            },
+        ],
+        Rows = [new PivotFieldPlacement("Category")],
+        Columns = [new PivotFieldPlacement("Region")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

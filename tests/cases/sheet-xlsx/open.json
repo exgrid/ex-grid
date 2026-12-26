@@ -203,7 +203,7 @@
                     },
                     {
                       "at": "I1",
-                      "number": 1E+300
+                      "number": 1e+300
                     },
                     {
                       "at": "J1",
@@ -253,7 +253,7 @@
                 "constant": -0.000125
               },
               "I1": {
-                "constant": 1e+300
+                "constant": 1E+300
               },
               "J1": {
                 "constant": "=not a formula"
@@ -1609,7 +1609,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,2,3})",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,A1})",
       "steps": [
         {
           "open": {
@@ -1627,20 +1627,23 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "SUM({1,2,3})"
+                      "text": "SUM({1,A1})"
                     }
                   }
                 ]
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=SUM({1,2,3})",
-              "message": "Sheet 'Trades', cell B7 (=SUM({1,2,3})): The engine cannot read the Formula: The Formula '=SUM({1,2,3})' cannot be read at position 5: '{' is not part of the formula syntax ExSheet reads.",
+              "held": "=SUM({1,A1})",
+              "message": "Sheet 'Trades', cell B7 (=SUM({1,A1})): The engine cannot read the Formula: The Formula '=SUM({1,A1})' cannot be read at position 8: an array constant holds only numbers, text, TRUE, FALSE and Error Values.",
               "fileRefusal": null
             }
           }
@@ -1648,7 +1651,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM((A1,A1))",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM((A1,A1)",
       "steps": [
         {
           "open": {
@@ -1666,20 +1669,23 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "SUM((A1,A1))"
+                      "text": "SUM((A1,A1)"
                     }
                   }
                 ]
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=SUM((A1,A1))",
-              "message": "Sheet 'Trades', cell B7 (=SUM((A1,A1))): The engine cannot read the Formula: The Formula '=SUM((A1,A1))' cannot be read at position 8: ',' is not expected here.",
+              "held": "=SUM((A1,A1)",
+              "message": "Sheet 'Trades', cell B7 (=SUM((A1,A1)): The engine cannot read the Formula: The Formula '=SUM((A1,A1)' cannot be read at position 12: the Formula ends too early.",
               "fileRefusal": null
             }
           }
@@ -1687,7 +1693,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: A1:A2 A1:B1",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,2;3})",
       "steps": [
         {
           "open": {
@@ -1705,59 +1711,23 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "A1:A2 A1:B1"
+                      "text": "SUM({1,2;3})"
                     }
                   }
                 ]
               }
             ]
           },
-          "expect": {
-            "refused": {
-              "reason": "unreadableFormula",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "=A1:A2 A1:B1",
-              "message": "Sheet 'Trades', cell B7 (=A1:A2 A1:B1): The engine cannot read the Formula: The Formula '=A1:A2 A1:B1' cannot be read at position 7: the intersection operator (a space between two References) is not implemented.",
-              "fileRefusal": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: the implicit intersection operator (_xlfn.SINGLE, shown as @) is refused, not read as an unknown function",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "B7",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "_xlfn.SINGLE(A1:A3)*2"
-                    }
-                  }
-                ]
-              }
-            ]
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=_xlfn.SINGLE(A1:A3)*2",
-              "message": "Sheet 'Trades', cell B7 (=_xlfn.SINGLE(A1:A3)*2): The Formula uses the implicit intersection operator (@), which the engine does not read.",
+              "held": "=SUM({1,2;3})",
+              "message": "Sheet 'Trades', cell B7 (=SUM({1,2;3})): The engine cannot read the Formula: The Formula '=SUM({1,2;3})' cannot be read at position 12: every row of an array constant holds as many values.",
               "fileRefusal": null
             }
           }
@@ -1787,6 +1757,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
@@ -1801,7 +1774,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a reference to a defined name is refused: ExSheet defines none, and would show #NAME?",
+      "name": "ADR-0330 §4, ADR-0832 (SH-139): a Formula that reads a defined name not carried is refused, saying why it is not",
       "steps": [
         {
           "open": {
@@ -1829,10 +1802,13 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1"
+                  "text": "Trades!A1"
                 }
               ]
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1840,7 +1816,7 @@
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Rate*A1",
-              "message": "Sheet 'Trades', cell B7 (=Rate*A1): The Formula reads the defined name 'Rate', which ExSheet does not define.",
+              "message": "Sheet 'Trades', cell B7 (=Rate*A1): The Formula reads the defined name 'Rate', which is not carried: it stands for a relative Reference, which names other cells in each cell that reads it.",
               "fileRefusal": null
             }
           }
@@ -1848,7 +1824,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a defined name called as a function (a LAMBDA kept in Name Manager) is refused as a defined name",
+      "name": "ADR-0832 (SH-139): a defined name called as a function (a LAMBDA kept in Name Manager) is carried and called",
       "steps": [
         {
           "open": {
@@ -1881,13 +1857,89 @@
               ]
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Double",
+                  "refersTo": "=LAMBDA(x,x*2)"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B7",
+                      "formula": "=@Double(A1)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a Formula that calls a defined name left out is refused with the name's reason",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "999",
+                    "formula": {
+                      "text": "Double(A1)"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Double",
+                  "text": "_xlfn.LAMBDA(_xlpm.x,_xlpm.x*[1]Sheet1!A1)"
+                }
+              ]
+            }
+          },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "definedName",
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Double(A1)",
-              "message": "Sheet 'Trades', cell B7 (=Double(A1)): The Formula calls the defined name 'Double', which ExSheet does not define.",
+              "message": "Sheet 'Trades', cell B7 (=Double(A1)): The Formula reads the defined name 'Double', which is not carried: it stands for a place in another workbook, which ExSheet cannot reach.",
               "fileRefusal": null
             }
           }
@@ -1919,6 +1971,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1959,6 +2014,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "otherWorkbook",
@@ -1998,6 +2056,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "otherWorkbook",
@@ -2012,7 +2073,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: SUM(Positions[PV])",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: SUM(Positions[PV])",
       "steps": [
         {
           "open": {
@@ -2037,13 +2098,16 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
               "sheet": "Trades",
               "cell": "B7",
               "held": "=SUM(Positions[PV])",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[PV])): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[PV])): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2051,7 +2115,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: Positions[[#This Row],[PV]]*2",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: Positions[[#This Row],[PV]]*2",
       "steps": [
         {
           "open": {
@@ -2076,13 +2140,16 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Positions[[#This Row],[PV]]*2",
-              "message": "Sheet 'Trades', cell B7 (=Positions[[#This Row],[PV]]*2): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=Positions[[#This Row],[PV]]*2): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2090,7 +2157,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, §6: a reference to an Excel Table is refused, in every structured form: SUM(Positions[[PV]:[Delta]])",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a reference to an Excel Table the file does not hold is refused, in every structured form: SUM(Positions[[PV]:[Delta]])",
       "steps": [
         {
           "open": {
@@ -2115,13 +2182,16 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
               "sheet": "Trades",
               "cell": "B7",
               "held": "=SUM(Positions[[PV]:[Delta]])",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[[PV]:[Delta]])): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell B7 (=SUM(Positions[[PV]:[Delta]])): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -2129,7 +2199,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a name the workbook does not define is refused where it holds Excel Tables, which a bare name can read",
+      "name": "ADR-0330 §4, ADR-0833 (SH-151): a name neither the workbook nor an Excel Table of it defines is #NAME? in Excel too, and is carried",
       "steps": [
         {
           "open": {
@@ -2157,61 +2227,32 @@
                     "formula": {
                       "text": "SUM(Positions)"
                     }
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "Rate"
+                  },
+                  {
+                    "at": "D2",
+                    "type": "number",
+                    "value": "1.5"
                   }
-                ]
-              }
-            ],
-            "edits": [
-              {
-                "add": "xl/tables/table1.xml",
-                "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"1\" name=\"Positions\" displayName=\"Positions\" ref=\"A1:A2\"/>"
-              }
-            ]
-          },
-          "note": "A2's LET binds its own names, which are no table's: only B7 is refused.",
-          "expect": {
-            "refused": {
-              "reason": "excelTable",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "=SUM(Positions)",
-              "message": "Sheet 'Trades', cell B7 (=SUM(Positions)): The Formula reads the name 'Positions', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.",
-              "fileRefusal": null
-            }
-          }
-        },
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
+                ],
+                "tables": [
                   {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "A2",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "_xlfn.LET(_xlpm.x,A1,_xlpm.x*2)"
-                    }
-                  },
-                  {
-                    "at": "B7",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "SUM(Positions)"
-                    }
+                    "name": "Rates",
+                    "at": "D1",
+                    "columns": [
+                      "Rate"
+                    ],
+                    "dataRows": 1,
+                    "style": null
                   }
                 ]
               }
             ]
           },
-          "note": "With no Excel Table and no defined name, the name is #NAME? in Excel too, and is carried.",
           "expect": {
             "document": {
               "workbookVersion": 1,
@@ -2220,14 +2261,34 @@
               "sheets": [
                 {
                   "name": "Trades",
+                  "autoFilter": {
+                    "range": "D1:D2"
+                  },
+                  "tables": [
+                    {
+                      "name": "Rates",
+                      "range": "D1:D2",
+                      "columns": [
+                        "Rate"
+                      ]
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
                       "number": 1
                     },
                     {
+                      "at": "D1",
+                      "text": "Rate"
+                    },
+                    {
                       "at": "A2",
                       "formula": "=LET(x,A1,x*2)"
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1.5
                     },
                     {
                       "at": "B7",
@@ -2247,8 +2308,11 @@
         {
           "read": true,
           "expect": {
-            "formulas": {
-              "B7": "=SUM(Positions)"
+            "values": {
+              "B7": {
+                "error": "#NAME?"
+              },
+              "A2": 2
             }
           }
         }
@@ -2306,7 +2370,7 @@
                     },
                     {
                       "at": "B1",
-                      "formula": "=MAP(A1:A2,LAMBDA(v,v*2))"
+                      "formula": "=@MAP(A1:A2,LAMBDA(v,v*2))"
                     },
                     {
                       "at": "A2",
@@ -2317,18 +2381,9 @@
               ]
             },
             "report": {
-              "isEmpty": false,
+              "isEmpty": true,
               "notCarried": [],
-              "unsupportedFunctions": [
-                {
-                  "sheet": "Trades",
-                  "cell": "B1",
-                  "functions": [
-                    "MAP",
-                    "LAMBDA"
-                  ]
-                }
-              ]
+              "unsupportedFunctions": []
             }
           }
         },
@@ -2336,94 +2391,7 @@
           "read": true,
           "expect": {
             "formulas": {
-              "B1": "=MAP(A1:A2,LAMBDA(v,v*2))"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: a legacy array formula (Ctrl+Shift+Enter) is refused, its braces shown",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "A2",
-                    "type": "number",
-                    "value": "2"
-                  },
-                  {
-                    "at": "B1",
-                    "type": "number",
-                    "value": "2",
-                    "formula": {
-                      "text": "A1:A2*2",
-                      "kind": "array",
-                      "ref": "B1:B2"
-                    }
-                  },
-                  {
-                    "at": "B2",
-                    "type": "number",
-                    "value": "4"
-                  }
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "refused": {
-              "reason": "legacyArrayFormula",
-              "sheet": "Trades",
-              "cell": "B1",
-              "held": "{=A1:A2*2}",
-              "message": "Sheet 'Trades', cell B1 ({=A1:A2*2}): The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-              "fileRefusal": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: a one-cell legacy array formula is refused too: Excel shows its first value, ExSheet would spill",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "B1",
-                    "type": "number",
-                    "value": "2",
-                    "formula": {
-                      "text": "SUM(A1:A2*2)",
-                      "kind": "array",
-                      "ref": "B1"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "refused": {
-              "reason": "legacyArrayFormula",
-              "sheet": "Trades",
-              "cell": "B1",
-              "held": "{=SUM(A1:A2*2)}",
-              "message": "Sheet 'Trades', cell B1 ({=SUM(A1:A2*2)}): The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-              "fileRefusal": null
+              "B1": "=@MAP(A1:A2,LAMBDA(v,v*2))"
             }
           }
         }
@@ -2463,13 +2431,16 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
               "sheet": "Trades",
               "cell": "C2",
               "held": "=Positions[PV]",
-              "message": "Sheet 'Trades', cell C2 (=Positions[PV]): The Formula reads an Excel Table, which ExSheet does not read.",
+              "message": "Sheet 'Trades', cell C2 (=Positions[PV]): The Formula reads the Excel Table 'Positions', which is not carried: the file holds no such Table.",
               "fileRefusal": null
             }
           }
@@ -3508,13 +3479,27 @@
           },
           "note": "Cell formats: 0 General, 1 built-in date (14), 2 built-in time (21), 3 a custom date, 4 minutes and seconds, 5 a custom time, 6 a number, 7 [h]:mm, 8 [mm]:ss.",
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Sheet1",
-              "cell": "A1",
-              "held": "[h]:mm",
-              "message": "Sheet 'Sheet1', cell A1 ([h]:mm): The Number Format '[h]:mm' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1.5,
+                      "format": "[h]:mm"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -3581,13 +3566,27 @@
           },
           "note": "Cell formats: 0 General, 1 built-in date (14), 2 built-in time (21), 3 a custom date, 4 minutes and seconds, 5 a custom time, 6 a number, 7 [h]:mm, 8 [mm]:ss.",
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Sheet1",
-              "cell": "A1",
-              "held": "[mm]:ss",
-              "message": "Sheet 'Sheet1', cell A1 ([mm]:ss): The Number Format '[mm]:ss' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1.5,
+                      "format": "[mm]:ss"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }

@@ -4,10 +4,16 @@
 // anyone but this grid, Escape, another copy landing — are the grid's to hear.
 
 import { textFor } from '../cells/display-text';
+import { cellsAStep } from '../clipboard/clipboard-data';
 import type { CopyPlan } from '../clipboard/clipboard-rules';
+import { atOnce } from '../../../shared/src/in-slices';
 import { itemAt } from '../must';
 import { bottomRow, type SelectionRange } from '../selection/range';
+import type { GridSourceState } from '../source/grid-source';
 import type { ResolvedColumn } from './grid-column';
+
+/** The Window a copy's rows were read from. */
+type ReadFrom<Row> = Pick<GridSourceState<Row>, 'window' | 'windowStart'>;
 
 /**
  * A copy as the clipboard holds it: its rectangles, the Row Sequence Version and the column names they were
@@ -29,7 +35,7 @@ export class CopiedRange<Row> {
 
     private constructor(
         rectangles: readonly SelectionRange[], version: number, columns: readonly ResolvedColumn<Row>[],
-        fingerprints: readonly Int32Array[], copiedFrom: ReadonlyMap<number, Row>,
+        fingerprints: readonly Int32Array[], copiedFrom: ReadonlyMap<number, Row>, from: ReadFrom<Row> | undefined,
     ) {
         this.rectangles = rectangles;
         this.version = version;
@@ -37,26 +43,47 @@ export class CopiedRange<Row> {
         this.#fingerprints = fingerprints;
         this.#checked = copiedFrom;
         this.#checkedColumns = columns;
+        if (from !== undefined) {
+            this.#checkedWindow = from.window;
+            this.#checkedStart = from.windowStart;
+        }
     }
 
     /** A copy of `plan`, made as it is written: `rowAt` answers the rows the grid has, `undefined` for one it
-     * does not. */
+     * does not. `from` is the Window they were read from, where it is one: it holds what was copied, without being read
+     * again as the copy lands, half a second for a million rows (ADR-0980). */
     static of<Row>(
-        plan: CopyPlan, version: number, columns: readonly ResolvedColumn<Row>[], rowAt: (row: number) => Row | undefined,
+        plan: CopyPlan, version: number, columns: readonly ResolvedColumn<Row>[], rowAt: (row: number) => Row | undefined, from: ReadFrom<Row> | undefined,
     ): CopiedRange<Row> {
+        return atOnce(CopiedRange.making(plan, version, columns, rowAt, from));
+    }
+
+    /** `of` as steps, each answering how many cells are read so far: a Large Copy's is made a part at a time (ADR-0980). */
+    static* making<Row>(
+        plan: CopyPlan, version: number, columns: readonly ResolvedColumn<Row>[], rowAt: (row: number) => Row | undefined, from: ReadFrom<Row> | undefined,
+    ): Generator<number, CopiedRange<Row>> {
         const rectangles = Object.freeze([...plan.segments]);
         const copiedFrom = new Map<number, Row>();
-        const fingerprints = rectangles.map(rectangle => {
+        const fingerprints: Int32Array[] = [];
+        let read = 0;
+        let stepped = 0;
+        for (const rectangle of rectangles) {
             const prints = new Int32Array(rectangle.rowCount);
             for (let i = 0; i < prints.length; i++) {
                 const row = rowAt(rectangle.topRow + i);
-                if (row === undefined) continue;
-                prints[i] = fingerprint(columns, row, rectangle);
-                copiedFrom.set(rectangle.topRow + i, row);
+                if (row !== undefined) {
+                    prints[i] = fingerprint(columns, row, rectangle);
+                    copiedFrom.set(rectangle.topRow + i, row);
+                }
+                read += rectangle.columnCount;
+                if (read - stepped >= cellsAStep) {
+                    stepped = read;
+                    yield read;
+                }
             }
-            return prints;
-        });
-        return new CopiedRange(rectangles, version, columns, fingerprints, copiedFrom);
+            fingerprints.push(prints);
+        }
+        return new CopiedRange(rectangles, version, columns, fingerprints, copiedFrom, from);
     }
 
     /**

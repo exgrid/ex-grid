@@ -1,0 +1,3029 @@
+{
+  "kind": "sheetXlsx",
+  "note": "Cells ExSheet does not read, through a file (ADR-0835): how each opens and is listed, and how it is saved. The files are written by the file layer's writer in the forms Excel writes.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0835 §1 (SH-237): a Formula that reads another workbook opens marked with the Value the file saved, listed, and a Formula that reads it is computed from it; the rest of the file opens as it does",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "VLOOKUP(A1,[1]Rates!$A:$B,2,FALSE)"
+                    },
+                    "value": "1.5"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "formula": {
+                      "text": "E1*B1"
+                    },
+                    "value": "15"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "formula": {
+                      "text": "B1+B2"
+                    },
+                    "value": "30"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=VLOOKUP(A1,[1]Rates!$A:$B,2,FALSE)",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "number": 1.5
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=E1*B1"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=B1+B2"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "otherWorkbook",
+                  "formula": "=VLOOKUP(A1,[1]Rates!$A:$B,2,FALSE)",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "values": {
+              "E1": 1.5,
+              "E2": 15,
+              "E3": 30
+            },
+            "entryTexts": {
+              "E1": "=VLOOKUP(A1,[1]Rates!$A:$B,2,FALSE)"
+            },
+            "unreadMarks": {
+              "E1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "E1"
+              },
+              "E2": {
+                "kind": "dependent"
+              },
+              "E3": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): each saved Value is the kind the file wrote it, and one it saved none for, or none a cell holds, is refused",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "formulaString",
+                    "formula": {
+                      "text": "[1]R!A1"
+                    },
+                    "value": "text"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "boolean",
+                    "formula": {
+                      "text": "[1]R!A2"
+                    },
+                    "value": "1"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "error",
+                    "formula": {
+                      "text": "[1]R!A3"
+                    },
+                    "value": "#N/A"
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "formula": {
+                      "text": "[1]R!A4"
+                    }
+                  },
+                  {
+                    "at": "E5",
+                    "type": "error",
+                    "formula": {
+                      "text": "[1]R!A5"
+                    },
+                    "value": "#ODD!"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=[1]R!A1",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "text": "text"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=[1]R!A2",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "boolean": true
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=[1]R!A3",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "error": "#N/A"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=[1]R!A4",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {}
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "E5",
+                      "formula": "=[1]R!A5",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {}
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A1",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E2",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A2",
+                  "description": "E2 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E3",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A3",
+                  "description": "E3 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E4",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A4",
+                  "description": "E4 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E5",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A5",
+                  "description": "E5 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "values": {
+              "E1": "text",
+              "E2": true,
+              "E3": {
+                "error": "#N/A"
+              },
+              "E4": {
+                "error": "#VALUE!",
+                "refused": true
+              },
+              "E5": {
+                "error": "#VALUE!",
+                "refused": true
+              }
+            },
+            "unreadMarks": {
+              "E4": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "E4"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): why each is not computed: a text the engine cannot read, a name not carried, an Excel Table the file does not hold, and an array formula ExSheet would answer otherwise",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "SUM((A1,A1)"
+                    },
+                    "value": "2"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "formula": {
+                      "text": "Gone*2"
+                    },
+                    "value": "20"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "formula": {
+                      "text": "SUM(Nowhere[PV])"
+                    },
+                    "value": "7"
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "formula": {
+                      "text": "B1:B3",
+                      "kind": "array",
+                      "ref": "E4:E5"
+                    },
+                    "value": "10"
+                  },
+                  {
+                    "at": "E5",
+                    "type": "number",
+                    "value": "20"
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Gone",
+                  "text": "[1]R!$A$1"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=SUM((A1,A1)",
+                      "unread": {
+                        "reason": "formula",
+                        "values": [
+                          [
+                            {
+                              "number": 2
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=Gone*2",
+                      "unread": {
+                        "reason": "definedName",
+                        "values": [
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=SUM(Nowhere[PV])",
+                      "unread": {
+                        "reason": "excelTable",
+                        "values": [
+                          [
+                            {
+                              "number": 7
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=B1:B3",
+                      "unread": {
+                        "reason": "arrayFormula",
+                        "entered": "array",
+                        "values": [
+                          [
+                            {
+                              "number": 10
+                            }
+                          ],
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Gone",
+                  "description": "The defined name 'Gone' ([1]R!$A$1) is not carried: it stands for a place in another workbook, which ExSheet cannot reach. No Formula carried reads it."
+                }
+              ],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "formula",
+                  "formula": "=SUM((A1,A1)",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=SUM((A1,A1)' cannot be read at position 12: the Formula ends too early."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E2",
+                  "reason": "definedName",
+                  "formula": "=Gone*2",
+                  "description": "E2 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads the defined name 'Gone', which is not carried: it stands for a place in another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E3",
+                  "reason": "excelTable",
+                  "formula": "=SUM(Nowhere[PV])",
+                  "description": "E3 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads the Excel Table 'Nowhere', which is not carried: the file holds no such Table."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E4",
+                  "reason": "arrayFormula",
+                  "formula": "=B1:B3",
+                  "description": "E4 of 'Data' shows the Value the file saved, and does not follow a change. The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "values": {
+              "E1": 2,
+              "E2": 20,
+              "E3": 7,
+              "E4": 10,
+              "E5": 20
+            },
+            "unreadMarks": {
+              "E1": {
+                "kind": "formula",
+                "reason": "formula",
+                "anchor": "E1"
+              },
+              "E2": {
+                "kind": "formula",
+                "reason": "definedName",
+                "anchor": "E2"
+              },
+              "E3": {
+                "kind": "formula",
+                "reason": "excelTable",
+                "anchor": "E3"
+              },
+              "E4": {
+                "kind": "formula",
+                "reason": "arrayFormula",
+                "anchor": "E4"
+              },
+              "E5": {
+                "kind": "formula",
+                "reason": "arrayFormula",
+                "anchor": "E4"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §3 (SH-239): a shared Formula's cells each keep their own saved Value, and the text moved to each as Excel moves it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "[1]R!A1*$B$1+B1",
+                      "kind": "shared",
+                      "ref": "E1:E3",
+                      "si": 0
+                    },
+                    "value": "1"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "formula": {
+                      "text": "",
+                      "kind": "shared",
+                      "si": 0
+                    },
+                    "value": "2"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "formula": {
+                      "text": "",
+                      "kind": "shared",
+                      "si": 0
+                    },
+                    "value": "3"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=[1]R!A1*$B$1+B1",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "number": 1
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=[1]R!A2*$B$1+B2",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "number": 2
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=[1]R!A3*$B$1+B3",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "number": 3
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A1*$B$1+B1",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E2",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A2*$B$1+B2",
+                  "description": "E2 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E3",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]R!A3*$B$1+B3",
+                  "description": "E3 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "values": {
+              "E1": 1,
+              "E2": 2,
+              "E3": 3
+            },
+            "entryTexts": {
+              "E2": "=[1]R!A2*$B$1+B2",
+              "E3": "=[1]R!A3*$B$1+B3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §3 (SH-239): a What-If data table's cells show what it filled them with",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "",
+                      "kind": "dataTable",
+                      "ref": "E1:F2"
+                    },
+                    "value": "1"
+                  },
+                  {
+                    "at": "F1",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "F2",
+                    "type": "number",
+                    "value": "4"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=TABLE()",
+                      "unread": {
+                        "reason": "dataTable",
+                        "entered": "array",
+                        "values": [
+                          [
+                            {
+                              "number": 1
+                            },
+                            {
+                              "number": 2
+                            }
+                          ],
+                          [
+                            {
+                              "number": 3
+                            },
+                            {
+                              "number": 4
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "dataTable",
+                  "formula": "=TABLE()",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The cell is part of a What-If data table, which the engine does not compute."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "values": {
+              "E1": 1,
+              "F1": 2,
+              "E2": 3,
+              "F2": 4
+            },
+            "unreadMarks": {
+              "F2": {
+                "kind": "formula",
+                "reason": "dataTable",
+                "anchor": "E1"
+              }
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E1",
+              "held": "=TABLE()",
+              "message": "Sheet 'Data', cell E1 (=TABLE()): The Formula, which ExSheet keeps and does not compute, is part of a What-If data table, whose input cells ExSheet does not keep. Asked to save unread Formulas as Values, the save writes the Value it shows in its place."
+            }
+          }
+        },
+        {
+          "save": {
+            "unreadFormulas": "values"
+          },
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>10</v></c><c r=\"C1\"><v>100</v></c><c r=\"E1\"><v>1</v></c><c r=\"F1\"><v>2</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\"><v>20</v></c><c r=\"C2\"><v>200</v></c><c r=\"E2\"><v>3</v></c><c r=\"F2\"><v>4</v></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>300</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): asked to refuse, the same file is refused by name, and nothing opens",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "[1]Rates!A1"
+                    },
+                    "value": "1.5"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "unreadCells": "refuse"
+          },
+          "expect": {
+            "refused": {
+              "reason": "otherWorkbook",
+              "sheet": "Data",
+              "cell": "E1",
+              "held": "=[1]Rates!A1",
+              "message": "Sheet 'Data', cell E1 (=[1]Rates!A1): The Formula reads another workbook, which ExSheet cannot reach.",
+              "fileRefusal": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): saved, a Formula this file can hold is written as its own spelled it, entered as it was, with its Value, and read back the same",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "SUM((A1,A1)"
+                    },
+                    "value": "2"
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "formula": {
+                      "text": "B1:B3",
+                      "kind": "array",
+                      "ref": "E4:E5"
+                    },
+                    "value": "10"
+                  },
+                  {
+                    "at": "E5",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "G1",
+                    "type": "formulaString",
+                    "formula": {
+                      "text": "_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))",
+                      "kind": "array",
+                      "ref": "G1",
+                      "dynamic": true
+                    },
+                    "value": "x"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=SUM((A1,A1)",
+                      "unread": {
+                        "reason": "formula",
+                        "values": [
+                          [
+                            {
+                              "number": 2
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "G1",
+                      "formula": "=_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))",
+                      "unread": {
+                        "reason": "formula",
+                        "entered": "dynamicArray",
+                        "values": [
+                          [
+                            {
+                              "text": "x"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=B1:B3",
+                      "unread": {
+                        "reason": "arrayFormula",
+                        "entered": "array",
+                        "values": [
+                          [
+                            {
+                              "number": 10
+                            }
+                          ],
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "formula",
+                  "formula": "=SUM((A1,A1)",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=SUM((A1,A1)' cannot be read at position 12: the Formula ends too early."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "G1",
+                  "reason": "formula",
+                  "formula": "=_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))",
+                  "description": "G1 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=LAMBDA(x,x(1)))' cannot be read at position 15: ')' is not expected here."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E4",
+                  "reason": "arrayFormula",
+                  "formula": "=B1:B3",
+                  "description": "E4 of 'Data' shows the Value the file saved, and does not follow a change. The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>10</v></c><c r=\"C1\"><v>100</v></c><c r=\"E1\"><f>SUM((A1,A1)</f><v>2</v></c><c r=\"G1\" t=\"str\" cm=\"1\"><f t=\"array\" ref=\"G1\">_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))</f><v>x</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\"><v>20</v></c><c r=\"C2\"><v>200</v></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>300</v></c></row><row r=\"4\"><c r=\"E4\"><f t=\"array\" ref=\"E4:E5\">B1:B3</f><v>10</v></c></row><row r=\"5\"><c r=\"E5\"><v>20</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=SUM((A1,A1)",
+                      "unread": {
+                        "reason": "formula",
+                        "values": [
+                          [
+                            {
+                              "number": 2
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "G1",
+                      "formula": "=_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))",
+                      "unread": {
+                        "reason": "formula",
+                        "entered": "dynamicArray",
+                        "values": [
+                          [
+                            {
+                              "text": "x"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=B1:B3",
+                      "unread": {
+                        "reason": "arrayFormula",
+                        "entered": "array",
+                        "values": [
+                          [
+                            {
+                              "number": 10
+                            }
+                          ],
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "formula",
+                  "formula": "=SUM((A1,A1)",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=SUM((A1,A1)' cannot be read at position 12: the Formula ends too early."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "G1",
+                  "reason": "formula",
+                  "formula": "=_xlfn.LAMBDA(_xlpm.x,_xlpm.x(1)))",
+                  "description": "G1 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=LAMBDA(x,x(1)))' cannot be read at position 15: ')' is not expected here."
+                },
+                {
+                  "sheet": "Data",
+                  "cell": "E4",
+                  "reason": "arrayFormula",
+                  "formula": "=B1:B3",
+                  "description": "E4 of 'Data' shows the Value the file saved, and does not follow a change. The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others."
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): saved after a row is inserted, its References are moved",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "formula": {
+                      "text": "SUM((A2,Data!B2)"
+                    },
+                    "value": "2"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=SUM((A2,Data!B2)",
+                      "unread": {
+                        "reason": "formula",
+                        "values": [
+                          [
+                            {
+                              "number": 2
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E2",
+                  "reason": "formula",
+                  "formula": "=SUM((A2,Data!B2)",
+                  "description": "E2 of 'Data' shows the Value the file saved, and does not follow a change. The engine cannot read the Formula: The Formula '=SUM((A2,Data!B2)' cannot be read at position 17: the Formula ends too early."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "do": {
+            "insertRows": [
+              0
+            ]
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\"><v>10</v></c><c r=\"C2\"><v>100</v></c></row><row r=\"3\"><c r=\"A3\"><v>2</v></c><c r=\"B3\"><v>20</v></c><c r=\"C3\"><v>200</v></c><c r=\"E3\"><f>SUM((A3,Data!B3)</f><v>2</v></c></row><row r=\"4\"><c r=\"A4\"><v>3</v></c><c r=\"B4\"><v>30</v></c><c r=\"C4\"><v>300</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): one that reads another workbook, a name or a table the file would not hold refuses the save, naming the cell; asked for, the Value it shows is written in its place",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "[1]Rates!A1"
+                    },
+                    "value": "1.5"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=[1]Rates!A1",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {
+                              "number": 1.5
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]Rates!A1",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E1",
+              "held": "=[1]Rates!A1",
+              "message": "Sheet 'Data', cell E1 (=[1]Rates!A1): The Formula, which ExSheet keeps and does not compute, reads another workbook, and the file would hold no link to it. Asked to save unread Formulas as Values, the save writes the Value it shows in its place."
+            }
+          }
+        },
+        {
+          "save": {
+            "unreadFormulas": "values"
+          },
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>10</v></c><c r=\"C1\"><v>100</v></c><c r=\"E1\"><v>1.5</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\"><v>20</v></c><c r=\"C2\"><v>200</v></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>300</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "number": 1.5
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): a name it reads that the Workbook does not have refuses the save",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "formula": {
+                      "text": "Gone*2"
+                    },
+                    "value": "20"
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Gone",
+                  "text": "[1]R!$A$1"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=Gone*2",
+                      "unread": {
+                        "reason": "definedName",
+                        "values": [
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Gone",
+                  "description": "The defined name 'Gone' ([1]R!$A$1) is not carried: it stands for a place in another workbook, which ExSheet cannot reach. No Formula carried reads it."
+                }
+              ],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E2",
+                  "reason": "definedName",
+                  "formula": "=Gone*2",
+                  "description": "E2 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads the defined name 'Gone', which is not carried: it stands for a place in another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E2",
+              "held": "=Gone*2",
+              "message": "Sheet 'Data', cell E2 (=Gone*2): The Formula, which ExSheet keeps and does not compute, reads 'Gone', a defined name the Workbook does not have. Asked to save unread Formulas as Values, the save writes the Value it shows in its place."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): a table it reads that the Workbook does not have refuses the save",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "formula": {
+                      "text": "SUM(Nowhere[PV])"
+                    },
+                    "value": "7"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=SUM(Nowhere[PV])",
+                      "unread": {
+                        "reason": "excelTable",
+                        "values": [
+                          [
+                            {
+                              "number": 7
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E3",
+                  "reason": "excelTable",
+                  "formula": "=SUM(Nowhere[PV])",
+                  "description": "E3 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads the Excel Table 'Nowhere', which is not carried: the file holds no such Table."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E3",
+              "held": "=SUM(Nowhere[PV])",
+              "message": "Sheet 'Data', cell E3 (=SUM(Nowhere[PV])): The Formula, which ExSheet keeps and does not compute, reads 'Nowhere', an Excel Table the Workbook does not have. Asked to save unread Formulas as Values, the save writes the Value it shows in its place."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): one with no Value to write refuses the save even so",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "formula": {
+                      "text": "[1]Rates!A1"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=[1]Rates!A1",
+                      "unread": {
+                        "reason": "otherWorkbook",
+                        "values": [
+                          [
+                            {}
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E1",
+                  "reason": "otherWorkbook",
+                  "formula": "=[1]Rates!A1",
+                  "description": "E1 of 'Data' shows the Value the file saved, and does not follow a change. The Formula reads another workbook, which ExSheet cannot reach."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "save": {
+            "unreadFormulas": "values"
+          },
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E1",
+              "held": "=[1]Rates!A1",
+              "message": "Sheet 'Data', cell E1 (=[1]Rates!A1): The Formula, which ExSheet keeps and does not compute, reads another workbook, and the file would hold no link to it. The file saved no Value for it either."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §7 (SH-243): an array formula whose cells now hold something else refuses the save",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "formula": {
+                      "text": "B1:B3",
+                      "kind": "array",
+                      "ref": "E4:E5"
+                    },
+                    "value": "10"
+                  },
+                  {
+                    "at": "E5",
+                    "type": "number",
+                    "value": "20"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=B1:B3",
+                      "unread": {
+                        "reason": "arrayFormula",
+                        "entered": "array",
+                        "values": [
+                          [
+                            {
+                              "number": 10
+                            }
+                          ],
+                          [
+                            {
+                              "number": 20
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [],
+              "unreadCells": [
+                {
+                  "sheet": "Data",
+                  "cell": "E4",
+                  "reason": "arrayFormula",
+                  "formula": "=B1:B3",
+                  "description": "E4 of 'Data' shows the Value the file saved, and does not follow a change. The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "E5": "1"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "refused": {
+              "reason": "unreadFormula",
+              "sheet": "Data",
+              "cell": "E4",
+              "held": "=B1:B3",
+              "message": "Sheet 'Data', cell E4 (=B1:B3): The Formula, which ExSheet keeps and does not compute, fills cells that now hold something else. Asked to save unread Formulas as Values, the save writes the Value it shows in its place."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §5 (SH-241): a cell in a Number Format the engine does not read opens in General, marked, the format listed once, and is saved in the format it had",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1234.5",
+                    "style": 1
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "2",
+                    "style": 2
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "3",
+                    "style": 1
+                  },
+                  {
+                    "at": "D1",
+                    "type": "sharedString",
+                    "text": "x",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {
+                  "164": "[Color10]0.0"
+                },
+                "cellFormats": [
+                  {},
+                  {
+                    "numberFormat": 164
+                  },
+                  {
+                    "numberFormat": 44
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1234.5,
+                      "unreadFormat": "[Color10]0.0"
+                    },
+                    {
+                      "at": "B1",
+                      "number": 2,
+                      "unreadFormat": "Number Format 44"
+                    },
+                    {
+                      "at": "C1",
+                      "number": 3,
+                      "unreadFormat": "[Color10]0.0"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "x",
+                      "unreadFormat": "[Color10]0.0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "numberFormat",
+                  "sheet": "Data",
+                  "detail": "[Color10]0.0",
+                  "description": "'Data' has cells in the Number Format '[Color10]0.0', which ExSheet does not read; they open in General, marked."
+                },
+                {
+                  "kind": "numberFormat",
+                  "sheet": "Data",
+                  "detail": "Number Format 44",
+                  "description": "'Data' has cells in the Number Format 'Number Format 44', which ExSheet does not read; they open in General, marked."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "texts": {
+              "A1": "1234.5",
+              "B1": "2"
+            },
+            "unreadMarks": {
+              "A1": {
+                "kind": "numberFormat",
+                "code": "[Color10]0.0"
+              },
+              "B1": {
+                "kind": "numberFormat",
+                "code": "Number Format 44"
+              },
+              "D1": null
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/styles.xml",
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"[Color10]0.0\" /></numFmts><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"44\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\"><v>1234.5</v></c><c r=\"B1\" s=\"2\"><v>2</v></c><c r=\"C1\" s=\"1\"><v>3</v></c><c r=\"D1\" s=\"1\" t=\"s\"><v>0</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1234.5,
+                      "unreadFormat": "[Color10]0.0"
+                    },
+                    {
+                      "at": "B1",
+                      "number": 2,
+                      "unreadFormat": "Number Format 44"
+                    },
+                    {
+                      "at": "C1",
+                      "number": 3,
+                      "unreadFormat": "[Color10]0.0"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "x",
+                      "unreadFormat": "[Color10]0.0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "numberFormat",
+                  "sheet": "Data",
+                  "detail": "[Color10]0.0",
+                  "description": "'Data' has cells in the Number Format '[Color10]0.0', which ExSheet does not read; they open in General, marked."
+                },
+                {
+                  "kind": "numberFormat",
+                  "sheet": "Data",
+                  "detail": "Number Format 44",
+                  "description": "'Data' has cells in the Number Format 'Number Format 44', which ExSheet does not read; they open in General, marked."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

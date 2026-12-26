@@ -180,6 +180,12 @@ in `packages/sheet-react/src/toolbar-item.ts` and `packages/sheet-blazor/src/raz
 only while the list is open, and ExPivot's keyboard hand-off in `packages/pivot/src/parts.ts`, which listened for the
 pivot's whole life and now listens only while a control is owed the keyboard.)*
 
+*(2026-12-26: a copy the grid writes on an event of its own making
+([ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 2) listens on the document for `copy` for the length of that one synchronous call, because where the browser
+aims the event depends on what holds the keyboard. It answers the event the call made and no other, and is gone before
+the call returns, so no other instance and no copy of the user's meets it.)*
+
 ### 7. Blazor's ExGrid moves onto the Script Core in 0.3.0, once React's holds
 
 Blazor's ExGrid becomes a Framework Adapter over the Script Core in the same version. The order inside
@@ -261,6 +267,14 @@ with each other product's adapter (`ExSheet.Components.ExSheet`, `ExPivot.Compon
 moving to `src/<Package>/Components/`. The `Script` namespace never shipped, and 0.1.0 shipped the `Components` one,
 so a page written against 0.1.0 keeps its `@using`. The notes above name the adapter as it was named when they
 were written.)*
+
+*(2026-12-25, the rest of step 3: the pure logic that component had read stayed behind in `ExGrid.dll`, reached by
+nothing but its own tests: the gestures and keys that make a Selection, the column and viewport geometry, a Header
+Group's resolution, the Auto width and what a value becomes when it does not fit. It is removed. What a Consumer reads
+stays: `GridSelection` as the grid reports it, `GridMetrics`, and the declarations with their refusals. Of what only
+the C# tests held, everything the Script Core does went into the shared cases or its own tests first; two facts were
+about the removed code itself: how much it allocated, and that a cell's `Auto` alignment fell back to its column's,
+where the Script Core's `cellAlign` stands in place of the column's as it has since 0.2.0.)*
 
 ### 8. The engines stay in C#
 
@@ -370,6 +384,38 @@ repository's root, `packages/` holds only what npm publishes, and every C# proje
 Docs Site included, moves to `dotnet/` with `ExGrid.slnx` and `global.json`; layer 3 moves to
 `tests/browser/`.)*
 
+*(2026-12-26, the grid and its parts: `GridView`, the class that drew the grid and answered every input, had come
+to 19,389 lines. What it did stands in parts now, each a class in a file of its own in `packages/core/src/dom/`
+that holds the state it alone writes: the scroll, the painters, the keys, the presses, the open edit, the
+clipboard, the Input Order. `GridView` keeps the options and the source it takes, the order of the rows, the
+pass, and the methods its handle calls.*
+
+- *A part is made with the grid and sees it as `GridHost` (`grid-host.ts`), of which it names the members it takes
+  (`Pick<GridHost<Row>, …>`), so what a part depends on is read in one place. What another part knows is asked of
+  that part by its name there: `grid.scroll.topPx`, `grid.kept.selection`.*
+- *A part never writes a field of the grid's or of another part's. What it brings about elsewhere is a call the
+  other answers.*
+- *The grid a part is handed is `GridView` itself, with nothing between. The split first put an object of getters
+  there, made for each grid, and a scroll by one row took a third longer in script, because a pass reads the grid
+  hundreds of times. Without it the times are those of the code before: 0.39 ms a row in both (Chromium 159, 100,000
+  rows of 25 columns, the medians of eight rounds).*
+
+*Nothing a Consumer sees changed: 1,859 scenes driven through the code before and after gave the same markup, calls
+and refusals.)*
+
+*(2026-12-26, the Sheet and its parts: `SheetView`, the class that drew a Sheet, had come to 4,822 lines, and is split
+by the same rules. It stands with its parts in `packages/sheet/src/view/`, and what a part may ask of it is `SheetHost`
+(`sheet-host.ts`). It keeps the Workbook, the Sheet shown, the grid and the Selection, and what a change of any of them
+brings about.*
+
+- *One thing differs from the grid. Most commands of a Sheet's handle are about one feature, a filter, a frozen pane or a
+  file, so such a command is a method of that feature's part, and the handle `createSheet` makes calls it there. Only a
+  command of no one feature is a method of `SheetView`. Passed through `SheetView`, each would be written three times: in
+  the handle, in the view and in the part.*
+
+*Nothing a Consumer sees changed here either: 940 sessions of random gestures and commands, 79,064 steps, gave the
+same markup, callbacks, notice, keyboard and document after every step in the code before and after.)*
+
 ### 14. Blazor's surface is designed afresh, from the Script Core's
 
 No Consumer depends on the current surface yet (the user, 2026-10-24), so Blazor's ExGrid does not
@@ -443,6 +489,13 @@ than its spelling, Blazor's surface follows it under section 14.
   cancelled with an `AbortSignal`. A `rows` option is sugar for `GridSource.from(rows)`. C#'s second
   route, a Window, its start and a total count passed straight to the grid, is not carried over: two
   routes to one thing are two sets of rules to keep in step.
+  *(2026-12-25: a list a source holds or hands out is frozen up to 1,000 items and not beyond
+  (`packages/core/src/frozen-list.ts`). JavaScriptCore, Safari's engine, freezes a list item by item, 64 to 70 ms for
+  100,000 on the machine it was measured on, and reads it about ten times slower from then on. A source of a million
+  rows froze several such lists at every Change Batch, and the grid stood still for 2.6 s each time; without it the
+  batch takes about a millisecond, as it did in Chrome all along. A longer list is `readonly` to the type checker, and
+  whoever writes to one all the same is not told. Rejected: freezing in Chrome alone, since a Consumer would then be
+  told in one browser of what another lets pass.)*
 - **A Number is `number | bigint`.** A `bigint` is held exactly, as C# holds a long, and a `number` is
   read as C# reads a double into a decimal (ADR-0023), so the two cores order and match the same values
   alike. A Summary's Sum is computed exactly, by counting decimal places, as C#'s decimal sums: never

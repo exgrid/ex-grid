@@ -14,6 +14,10 @@ import { resolvedColour } from './pixels.mjs';
 // Tall enough that the Sheet, toolbar to scrollbar, is inside the window.
 test.use({ viewport: { width: 1280, height: 1000 } });
 
+// Late in the run's order and the longest file there, it would hold one lane while the others stand idle: its
+// tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 /** The Sheet Toolbar's band. */
 function toolbar(page) {
     return page.locator('.ex-sheet-toolbar').first();

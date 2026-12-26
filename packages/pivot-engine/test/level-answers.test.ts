@@ -66,8 +66,9 @@ function trades(seed: number, count: number, exact: boolean): Trade[] {
 
 // One cell's parts as a server answers them, which the check reads.
 function partsAt(values: PivotAnswerValues, cell: number): LevelParts {
-    const counts = { values: values.valuesAt(cell), numbers: values.numbersAt(cell), nonFinite: values.nonFiniteAt(cell) };
+    const counts = { values: values.valuesAt(cell), numbers: values.numbersAt(cell), nonFinite: values.nonFiniteAt(cell), distinctCount: values.distinctCountAt(cell) };
     if (counts.numbers === 0 || counts.nonFinite) return counts;
+    const median = values.medianAt(cell);
     const absoluteSum = values.absoluteSumAt(cell);
     return {
         ...counts,
@@ -78,6 +79,7 @@ function partsAt(values: PivotAnswerValues, cell: number): LevelParts {
         product: values.productAt(cell),
         mean: values.meanAt(cell),
         m2: values.m2At(cell),
+        ...(median === undefined ? {} : { median }),
     };
 }
 
@@ -129,7 +131,7 @@ describe('ADR-0370: the bundled sources\' Level Aggregates are what a server is 
                     const source = new RecordPivotSource(trades(seed, 2000, exact), fields);
                     const asked = {
                         rows: ['Region', 'Desk', 'Book'], columns: ['Live'],
-                        values: [{ field: 'Amount', parts: ['sum', 'extremes', 'product', 'variance'] as const }],
+                        values: [{ field: 'Amount', parts: ['sum', 'extremes', 'product', 'variance', 'itemTally', 'numberTally'] as const }],
                     };
                     const leaves = await source.aggregate(pivotQuery({ ...asked, maxLeaves: 1000 }));
                     // A cap the leaves pass and the cells do not: four regions by four desks by five books by two.
@@ -146,6 +148,7 @@ describe('ADR-0370: the bundled sources\' Level Aggregates are what a server is 
                         values: [
                             { field: 'Amount', aggregation: 'sum' }, { field: 'Amount', aggregation: 'max' },
                             { field: 'Amount', aggregation: 'product' }, { field: 'Amount', aggregation: 'stdDev' },
+                            { field: 'Amount', customAggregation: { name: 'Skew', expression: { subtract: ['average', 'median'] } } },
                         ],
                     });
                     const leafQuery = queryForLayout(layout, 1000);

@@ -1,10 +1,12 @@
-import { useCallback, useState, type ReactElement } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Button, Group, Text } from '@mantine/core';
-import { GridSource, type GridColumn, type GridEditIntent, type GridReplacedRow, type GridReplaceRequest, type GridReplaceResult, type GridReplaceWrite } from '@ex-grid/core';
+import { GridSource, GridUndoStack, type GridColumn, type GridEditIntent, type GridReplaceRequest, type GridReplaceResult, type GridReplaceWrite } from '@ex-grid/core';
 import { MantineExGrid } from '@ex-grid/mantine';
 import { sampleTrades, type Trade } from './Trades';
 
-const source = GridSource.from(sampleTrades(2_000));
+// The source records in it what it writes: an edit, or a whole Replace All, is one step, so one Ctrl+Z undoes it.
+const history = new GridUndoStack();
+const source = GridSource.from(sampleTrades(2_000), { history });
 
 // Trader and Price are Editable: Replace writes there, and a match anywhere else refuses Replace All.
 const columns: readonly GridColumn<Trade>[] = [
@@ -32,11 +34,10 @@ function said(request: GridReplaceRequest, result: GridReplaceResult): string {
         : `Nothing replaced: ${String(result.cells.length)} cells could not be written.`;
 }
 
-// One step per gesture, an edit or a whole Replace All, so one Ctrl+Z undoes it. Kept beside the source it undoes.
-const undo: (readonly GridReplacedRow<Trade>[])[] = [];
-
 export default function FindReplaceMantine(): ReactElement {
-    const [steps, setSteps] = useState(undo.length);
+    const canUndo = useSyncExternalStore(history.subscribe, () => history.canUndo);
+    // There is a step to redo exactly while the last thing done was an undo.
+    const canRedo = useSyncExternalStore(history.subscribe, () => history.canRedo);
     const [message, setMessage] = useState('Press Ctrl+H in the grid: replace Novak with Rossi, one at a time or all at once.');
     // Made once: a handler made again on every render would be handed to the grid again each time.
     // Replace (one) is an ordinary edit of the current match.
@@ -47,32 +48,20 @@ export default function FindReplaceMantine(): ReactElement {
             return;
         }
         source.replaceRow(edit.row, written.row);
-        undo.push([{ before: edit.row, after: written.row }]);
-        setSteps(undo.length);
     }, []);
     // Replace All: GridSource.from finds every match and writes them all, or none, through your write.
     const onReplace = useCallback((request: GridReplaceRequest) => {
         const answer = source.replace(request, write);
-        if (answer.changes.length > 0) undo.push(answer.changes);
-        setSteps(undo.length);
         setMessage(said(request, answer.result));
         return answer.result;
-    }, []);
-    const onUndo = useCallback(() => {
-        const step = undo.at(-1);
-        if (step === undefined) return;
-        for (const change of [...step].reverse()) source.replaceRow(change.after, change.before);
-        undo.pop();
-        setSteps(undo.length);
-        setMessage(`Undone: ${String(step.length)} rows.`);
     }, []);
     return (
         <>
             <Group gap="sm" mb="sm">
-                <Button size="xs" variant="outline" disabled={steps === 0} onClick={onUndo}>Undo</Button>
-                <Text size="sm">{message}</Text>
+                <Button size="xs" variant="outline" disabled={!canUndo} onClick={() => { void history.undo(); }}>Undo</Button>
+                <Text size="sm">{canRedo ? 'Undone: the cells put back are selected. Ctrl+Y replaces them again.' : message}</Text>
             </Group>
-            <MantineExGrid withBorder source={source} columns={columns} onEdit={onEdit} onReplace={onReplace} onUndo={onUndo}
+            <MantineExGrid withBorder source={source} columns={columns} onEdit={onEdit} onReplace={onReplace} history={history}
                 viewportHeight={320} viewportWidth="stretch" />
         </>
     );

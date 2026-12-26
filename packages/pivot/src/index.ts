@@ -8,9 +8,10 @@
 export { browserPivotLocale } from './browser-locale';
 export { createPivot } from './create-pivot';
 export type {
-    PivotChoice, PivotChrome, PivotChromeSlot, PivotChromeStylesheet, PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView,
-    PivotDetailsTabView, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView,
-    PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotItemChoice, PivotItemFilterSlotContext, PivotLabelFilterSlotContext,
+    PivotAggregationChoice, PivotChoice, PivotChrome, PivotChromeSlot, PivotChromeStylesheet, PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView,
+    PivotDetailsTabView, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView, PivotFieldListFolderView, PivotFieldListRowView,
+    PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotFormatChoice, PivotFormatCommand, PivotFormatCommandId,
+    PivotFormatControl, PivotFormatRow, PivotFormatRule, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupUnitView, PivotGroupView, PivotItemChoice, PivotItemFilterSlotContext, PivotLabelFilterSlotContext,
     PivotLabelFilterView, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotItemFilterView, PivotMenuCommand, PivotMenuSlotContext, PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotPartSlotContext, PivotReportFilterView,
     PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext, PivotStaleReportView, PivotStandingSlotContext, PivotToolbarSlotContext,
@@ -22,4 +23,10 @@ export type {
     PivotFailedEvent, PivotFieldListShownEvent, PivotLayoutChangedEvent, PivotRefusedEvent, PivotSelectionChangedEvent, PivotViewOptions,
 } from './pivot-view';
 export type { PivotCellItems } from './report-grid';
+export type { PivotOfferedAggregation } from './custom-aggregations';
+export type { PivotFieldFolder } from './field-folders';
+export type { PivotDeleteReportEvent, PivotSavedReport } from './saved-reports';
 export { pivotGripClass } from './touch-field-drag';
+export type { PivotPictureOptions } from './report-picture';
+export { PivotPictureError, pivotReportPicture } from './report-picture';
+export { printPivotReport } from './report-print';

@@ -1,0 +1,99 @@
+{
+  "about": "A question's Field Groups and what is answered with them, as they cross to a server (ADR-0783): each document read and written again, or what refuses it.",
+  "kind": "pivotJson",
+  "cases": [
+    {
+      "name": "ADR-0783: a question crosses with its groups, after everything a question had",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10,\"start\":0,\"end\":100}]}",
+      "expect": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10,\"start\":0,\"end\":100}]}"
+    },
+    {
+      "name": "ADR-0783: a question crosses with a field in two units of dates",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Years (Placed)\"},{\"field\":\"Placed\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Years (Placed)\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"2026-01-01\"}]}",
+      "expect": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Years (Placed)\"},{\"field\":\"Placed\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Years (Placed)\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"2026-01-01\"}]}"
+    },
+    {
+      "name": "ADR-0783: a question that groups a field it does not place is refused",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Weight\",\"field\":\"Weight\",\"kind\":\"range\",\"width\":10}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "The document holds a value that cannot be: The question groups 'Weight' as 'Weight', and places no field of that name (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a question with a group that cannot be is refused",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":-1}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "A Field Group that cannot be: The ranges of 'Age' are wider than 0, not -1 (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a question's groups that are not a list are refused",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"filters\":[],\"values\":[],\"maxLeaves\":200000,\"groups\":{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}}",
+      "expect": {"refusal": "format", "saying": "'groups' is an array."}
+    },
+    {
+      "name": "ADR-0783: a question for Items crosses with its group",
+      "document": "itemsQuery",
+      "read": "{\"version\":1,\"type\":\"itemsQuery\",\"field\":\"Age\",\"sourceVersion\":\"1\",\"max\":10,\"group\":{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0.5}}",
+      "expect": "{\"version\":1,\"type\":\"itemsQuery\",\"field\":\"Age\",\"sourceVersion\":\"1\",\"max\":10,\"group\":{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0.5}}"
+    },
+    {
+      "name": "ADR-0783: a question for Items with another field's group is refused",
+      "document": "itemsQuery",
+      "read": "{\"version\":1,\"type\":\"itemsQuery\",\"field\":\"Weight\",\"sourceVersion\":\"1\",\"max\":10,\"group\":{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}}",
+      "expect": {
+        "refusal": "format",
+        "saying": "The document holds a value that cannot be: The Items of 'Weight' are asked for with the group 'Age' (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a question for the records behind a cell crosses with its groups",
+      "document": "detailsQuery",
+      "read": "{\"version\":1,\"type\":\"detailsQuery\",\"sourceVersion\":\"1\",\"rowItems\":[{\"field\":\"Age\",\"item\":{\"kind\":\"number\",\"value\":\"20\"}}],\"columnItems\":[],\"hiddenItems\":[],\"start\":0,\"count\":10,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}]}",
+      "expect": "{\"version\":1,\"type\":\"detailsQuery\",\"sourceVersion\":\"1\",\"rowItems\":[{\"field\":\"Age\",\"item\":{\"kind\":\"number\",\"value\":\"20\"}}],\"columnItems\":[],\"hiddenItems\":[],\"start\":0,\"count\":10,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}]}"
+    },
+    {
+      "name": "ADR-0783: an answer says a grouped field's numbers are all whole",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"1\",\"rows\":[{\"field\":\"Age\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"leaves\":[0],\"wholeNumbers\":true}],\"columns\":[],\"records\":[2],\"values\":[]}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"1\",\"rows\":[{\"field\":\"Age\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"leaves\":[0],\"wholeNumbers\":true}],\"columns\":[],\"records\":[2],\"values\":[]}"
+    },
+    {
+      "name": "ADR-0783: an answer that says they are not is written without it",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"1\",\"rows\":[{\"field\":\"Age\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"leaves\":[0],\"wholeNumbers\":false}],\"columns\":[],\"records\":[2],\"values\":[]}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"1\",\"rows\":[{\"field\":\"Age\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"leaves\":[0]}],\"columns\":[],\"records\":[2],\"values\":[]}"
+    },
+    {
+      "name": "ADR-0783: an answer that says it in another way is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"1\",\"rows\":[{\"field\":\"Age\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"leaves\":[0],\"wholeNumbers\":1}],\"columns\":[],\"records\":[2],\"values\":[]}",
+      "expect": {"refusal": "format", "saying": "'wholeNumbers' is true or false."}
+    },
+    {
+      "name": "ADR-0783: a page of Items says a grouped field's numbers are all whole",
+      "document": "itemPage",
+      "read": "{\"version\":1,\"type\":\"itemPage\",\"sourceVersion\":\"1\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"total\":1,\"wholeNumbers\":true}",
+      "expect": "{\"version\":1,\"type\":\"itemPage\",\"sourceVersion\":\"1\",\"items\":[{\"kind\":\"number\",\"value\":\"20\"}],\"total\":1,\"wholeNumbers\":true}"
+    },
+    {
+      "name": "ADR-0783: a refused answer crosses: a source that groups no field",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"refusal\":{\"kind\":\"groupsNotOffered\",\"message\":\"The source groups no field, which the layout asks of 'Age'; ungroup it, or use a source that can.\",\"field\":\"Age\"}}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"refusal\":{\"kind\":\"groupsNotOffered\",\"message\":\"The source groups no field, which the layout asks of \\u0027Age\\u0027; ungroup it, or use a source that can.\",\"field\":\"Age\"}}"
+    },
+    {
+      "name": "ADR-0783: a refused answer crosses: a field in no such groups",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"refusal\":{\"kind\":\"fieldNotGroupable\",\"message\":\"'Desk' holds 'a', which is not a number, and only numbers are grouped into ranges (ADR-0783).\",\"field\":\"Desk\"}}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"refusal\":{\"kind\":\"fieldNotGroupable\",\"message\":\"\\u0027Desk\\u0027 holds \\u0027a\\u0027, which is not a number, and only numbers are grouped into ranges (ADR-0783).\",\"field\":\"Desk\"}}"
+    }
+  ]
+}

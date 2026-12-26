@@ -4,12 +4,57 @@
 
 ```ts
 
+import { CsvEncoding } from '@ex-grid/data';
+import { CsvRecordOptions } from '@ex-grid/data';
+import { CsvSeparator } from '@ex-grid/data';
 import { Culture } from '@ex-grid/sheet-engine';
+import { ExportProgress } from '@ex-grid/data';
+import { KeptAsText } from '@ex-grid/sheet-engine';
+import type { NumberFormat } from '@ex-grid/sheet-engine';
+import type { UnreadReason } from '@ex-grid/sheet-engine';
 import { Workbook } from '@ex-grid/sheet-engine';
-import type { WorkbookDocument } from '@ex-grid/sheet-engine';
+import { WorkbookDocument } from '@ex-grid/sheet-engine';
 import { XlsxError } from '@ex-grid/data-xlsx';
 import { XlsxReadOptions } from '@ex-grid/data-xlsx';
 import { XlsxRefusal } from '@ex-grid/data-xlsx';
+
+// @public
+export interface CsvKeptAsText {
+    readonly column: number;
+    readonly count: number;
+    readonly firstCell: string;
+    readonly firstText: string;
+    readonly reason: KeptAsText;
+}
+
+// @public
+export interface CsvOpenOptions extends CsvRecordOptions {
+    readonly allText?: boolean;
+    readonly culture?: string;
+    readonly maxCells?: number;
+    readonly sheetName?: string;
+    readonly textColumns?: readonly number[];
+}
+
+// @public
+export interface CsvOpenResult {
+    readonly document: WorkbookDocument;
+    readonly encoding: CsvEncoding;
+    readonly keptAsText: readonly CsvKeptAsText[];
+    readonly separator: CsvSeparator;
+}
+
+// @public
+export interface CsvSaveOptions {
+    readonly byteOrderMark?: boolean;
+    readonly culture?: string;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sanitizeFormulas?: boolean;
+    readonly separator?: CsvSeparator;
+    readonly sheet?: string;
+    readonly signal?: AbortSignal;
+    readonly values?: 'value' | 'text';
+}
 
 // @public
 export const maxFormulaLength = 8192;
@@ -36,10 +81,11 @@ export type NotCarriedKind =
 'hiddenSheet'
 /** A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells. */
 | 'chartSheet'
-/** A defined name, which no Formula carried reads; `detail` is its name, and `sheet` the sheet it is local to, or `null`
+/** A defined name that is not carried (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
 * for a name of the whole workbook. */
 | 'definedName'
-/** Rows given heights of their own. */
+/** A row's height outside what Excel gives one, more than 0 and at most 409.5 points: the row opens as tall as a row can be,
+* or fitted to its text. Row heights themselves are carried (ADR-0873). `detail` is the first of them, as `5:5`. */
 | 'rowHeights'
 /** Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731). */
 | 'hiddenRows'
@@ -48,13 +94,24 @@ export type NotCarriedKind =
 /** Panes not carried as they were: split and not frozen (`split`), or frozen from below row 1 or right of column A
 * (`scrolled`). Frozen panes themselves are carried (ADR-0730). */
 | 'frozenPanes'
-/** Merged cells: each cell is carried on its own. */
+/** Merged cells ExSheet does not open merged; the rest are carried (ADR-0877). `detail` says why: the range of the first that holds
+* values under the one shown, as `A2:A4` (each opens in its own cell), `shared` (two share a cell: none opens merged) or
+* `unread` (one is named by no range of the Sheet's cells). */
 | 'mergedCells'
-/** Conditional formatting. */
+/** What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770). `detail` says which:
+* `dataBar`, `iconSet`, `stdDev` (a rule about standard deviations from the average), `formula` (a rule whose Formula
+* ExSheet cannot read, or that names what it does not have), `rule` (any other rule it has no place for), or `look` (a
+* part of a rule's look, as a pattern fill: the rule is carried without it). */
 | 'conditionalFormatting'
-/** Data validation. */
+/** What of the Sheet's data validation is not carried; its rules themselves are (ADR-0773). `detail` says which: `formula` (a rule
+* whose Formula ExSheet cannot read, or that names what it does not have), `rule` (any other rule it has no place for),
+* `message` (a title or a text longer than Excel allows: the rule is carried without it), or `imeMode` (the input method
+* a rule turns on or off, which no browser lets a page set: the rule is carried without it). */
 | 'dataValidation'
-/** Notes and comments. */
+/** What of the Sheet's Notes and Comments is not carried; they themselves are (ADR-0776). `detail` says which: `look` (a Note's
+* text with a colour, a slant or the like, which opens plain), `shown` (a Note kept open over the Sheet, which opens shown
+* when rested on), `mention` (whom an `@` names; the name stays in the text), `author` (a Comment whose writer the file
+* does not name, who opens as "Author"), or `unread` (one that could not be read, which is left out). */
 | 'notesAndComments'
 /** Hyperlinks: the cells' text is carried. */
 | 'hyperlinks'
@@ -75,7 +132,7 @@ export type NotCarriedKind =
 * listed by year, month or day), `customFilters` (conditions of another kind) or `filterColumn` (a column outside the
 * range, or named twice). */
 | 'autoFilterCriterion'
-/** The structure of an Excel Table that no Formula reads: its cells are carried. */
+/** An Excel Table left out, with why: its cells are carried. `detail` names it (ADR-0833). */
 | 'excelTable'
 /** A tab colour that names no colour the file holds (`auto`, or a theme slot or palette index it does not have): the tab
 * opens with none. A tab colour itself is carried (ADR-0735). */
@@ -84,7 +141,7 @@ export type NotCarriedKind =
 | 'richText'
 /** A PivotTable: the cells it shows are carried as constants, the PivotTable is not. */
 | 'pivotTables'
-/** Links to other workbooks that no Formula carried reads. */
+/** Links to other workbooks; a Formula that reads one is an Unread Cell (ADR-0835). */
 | 'externalLinks'
 /** Connections to outside data, and the queries that read through them. */
 | 'dataConnections'
@@ -98,13 +155,15 @@ export type NotCarriedKind =
 /** Colours that name the workbook's theme: each is carried as the RGB value the file's theme gives it, and the link to the
 * theme is not, so another theme does not recolour them (ADR-0330 §8). Said once, of the whole workbook. */
 | 'themeColours'
-/** A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071). */
+/** A size outside 1 to 409 points, which opens at the nearest of the two, or a typeface's name that is blank or longer than 31
+* characters, which opens in the Workbook's Normal Font. Typefaces and sizes themselves are carried (ADR-0875). */
 | 'fontNamesAndSizes'
-/** Vertical alignment other than bottom. */
+/** Text justified or distributed over its row's height: the cells open wrapped, at the bottom. Top, centre and bottom are
+* carried (ADR-0873). */
 | 'verticalAlignment'
-/** Wrapped, indented, rotated or shrunk text. */
+/** Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873). */
 | 'textLayout'
-/** A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open
+/** A horizontal alignment a Sheet does not have — fill, justify, distributed: the cells open
 * aligned as General. */
 | 'horizontalAlignment'
 /** A double or accounting underline: the cells open with a single underline. */
@@ -116,22 +175,48 @@ export type NotCarriedKind =
 /** A default column width of the Sheet's own: its columns without a width of their own open at the default width. */
 | 'defaultColumnWidth'
 /** Formulas hidden while the Sheet is protected: the cells open showing them (ADR-0650). */
-| 'hiddenFormulas';
+| 'hiddenFormulas'
+/** The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells are
+* formatted (ADR-0833). */
+| 'tableStyles'
+/** A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back (ADR-0835).
+* `detail` is its code as the file spells it, or `Number Format N`, naming the id of a built-in whose code the file does not
+* spell out. */
+| 'numberFormat'
+/** The workbook's macros (ADR-1005): the file opens without them, and saving writes none. The buttons that ran them are
+* `picturesAndCharts`, and a Formula that calls a function written in VBA is among `OpenReport.unsupportedFunctions`. */
+| 'macros';
+
+// @public
+export function openCsvWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: CsvOpenOptions): Promise<CsvOpenResult>;
 
 // @public
 export class OpenReport {
     // @internal
-    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[]);
+    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[], unreadCells: readonly UnreadCellRead[]);
     get isEmpty(): boolean;
     readonly notCarried: readonly NotCarried[];
+    readonly unreadCells: readonly UnreadCellRead[];
     readonly unsupportedFunctions: readonly UnsupportedFunctionCell[];
 }
 
 // @public
-export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxReadOptions): Promise<XlsxOpenResult>;
+export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxOpenOptions): Promise<XlsxOpenResult>;
+
+// @public
+export function saveCsvWorkbook(workbook: Workbook, options?: CsvSaveOptions): Promise<Blob>;
 
 // @public
 export function saveXlsxWorkbook(workbook: Workbook, options?: XlsxSaveOptions): Promise<Blob>;
+
+// @public
+export interface UnreadCellRead {
+    readonly cell: string;
+    readonly description: string;
+    readonly formula: string;
+    readonly reason: UnreadReason;
+    readonly sheet: string;
+}
 
 // @public
 export interface UnsupportedFunctionCell {
@@ -150,6 +235,14 @@ export class XlsxOpenError extends Error {
     readonly held: string | undefined;
     readonly reason: XlsxOpenRefusal;
     readonly sheet: string | undefined;
+    // @internal
+    readonly why: string;
+}
+
+// @public
+export interface XlsxOpenOptions extends XlsxReadOptions {
+    readonly customFunctions?: readonly string[];
+    readonly unreadCells?: 'mark' | 'refuse';
 }
 
 // @public
@@ -163,16 +256,16 @@ export interface XlsxOpenPlace {
 export type XlsxOpenRefusal =
 /** The file layer refused the file: not a plain .xlsx, damaged, or past a limit. `XlsxOpenError.fileRefusal` says why. */
 'file'
-/** A Formula the engine cannot read: a syntax it does not implement (an array constant, the union operator, `@`), or a
+/** A Formula the engine cannot read: a syntax it does not implement, or a
 * What-If data table. */
 | 'unreadableFormula'
-/** A Formula reads a defined name, which ExSheet does not define, so it would show `#NAME?` where Excel shows a Value. */
+/** A Formula reads a defined name that is not carried (ADR-0832), so it would show `#NAME?` where Excel shows a Value. */
 | 'definedName'
 /** A Formula reads another workbook, which ExSheet cannot reach. */
 | 'otherWorkbook'
-/** A Formula reads an Excel Table, which ExSheet does not read yet (ADR-0330 §6). */
+/** A Formula reads an Excel Table the file does not hold, or one that is not carried, and the refusal says why (ADR-0833). */
 | 'excelTable'
-/** A legacy array formula (Ctrl+Shift+Enter), whose cells Excel computes as one, and ExSheet would spill otherwise. */
+/** An array formula (Ctrl+Shift+Enter) whose text does not show that ExSheet's spilling Formula fills just its cells (ADR-0834). */
 | 'legacyArrayFormula'
 /** A constant a cell cannot hold in ExSheet, such as an Error Value the engine does not read. */
 | 'unreadableConstant'
@@ -203,11 +296,13 @@ export class XlsxSaveError extends Error {
 
 // @public
 export interface XlsxSaveOptions {
+    readonly linkedTableFormat?: (table: string, column: string) => NumberFormat | undefined;
     readonly maxCells?: number;
     readonly maxUncompressedBytes?: number;
     readonly onProgress?: (progress: XlsxSaveProgress) => void;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;
+    readonly unreadFormulas?: 'refuse' | 'values';
     readonly yield?: () => Promise<void>;
 }
 
@@ -238,6 +333,12 @@ export type XlsxSaveRefusal =
 */
 'linkedTable'
 /**
+* A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+* longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+* Excel's own cannot be. The refusal names the Sheet and the table.
+*/
+| 'sheetTable'
+/**
 * A cell shows `#CIRC!`: it is part of a circular reference, or depends on one. A file holds only Excel's Error Values, and
 * Excel shows 0 there, which ExSheet refuses to show (ADR-0047); no Value the file can hold is the one the user saw.
 */
@@ -246,14 +347,20 @@ export type XlsxSaveRefusal =
 * A Formula that cannot be written as Excel stores it, or as Excel takes it: its text is longer than Excel's 8,192
 * characters, holds a text constant longer than 255, nests its calls deeper than 64 levels or makes one with more than 255
 * arguments; it holds half of a surrogate pair, which a file cannot carry; it reads a Sheet the Workbook does not have
-* (Excel would read another workbook's); it calls a name a `LET` binds or a `LAMBDA` takes, which ExSheet reads as an
-* unknown function and Excel would call; it reads, by a structured reference, a Linked Table or a column the Workbook does
+* (Excel would read another workbook's); it calls a name a `LET` binds inside that name's own value, whose
+* stored form has not been seen; it reads, by a structured reference, a Linked Table or a column the Workbook does
 * not declare, or a column whose name begins or ends with a space or holds `@`, a tab, a line break or one of
 * `, : . " { } $ ^ & * + = - < > /`, whose form Excel has not been seen to write; it reads a Linked Table's name as a name
 * of its own (`=SUM(Positions)`), which ExSheet shows as `#NAME?` and Excel would read as the table; or it does not read
 * back as the Formula it is.
 */
 | 'formula'
+/**
+* An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+* the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells. `unreadFormulas`
+* can have the Value the cell shows written in its place.
+*/
+| 'unreadFormula'
 /**
 * A cell's text is longer than the 32,767 characters a cell of Excel holds, or holds half of a surrogate pair, which a file
 * cannot carry; or a Sheet's name holds a character a worksheet's name cannot carry in a file: a control character below

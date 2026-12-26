@@ -3,21 +3,21 @@
 // Outline or Tabular form, each Item in its field's order; and the value at each row and column, as the
 // Value Field shows it. The C# engine's ReportBuilder, CellReader, ValueCaptions, PivotReport and PivotRowKey.
 
-import type { AggregateValue } from '../aggregates/parts';
-import { divideByZeroValue, doubleValue, numberErrorValue } from '../aggregates/parts';
+import { readsOwnField } from '../aggregates/expression';
 import type { PivotCube } from '../cube/cube';
-import { cubeParts, readCell, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
+import { cubeParts, placedMetas, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
 import { detailsHidingOf, everyRecord, pivotDetailsQuery, type PivotDetailsQuery, type PivotFieldItem } from '../cube/query';
 import type { FieldMeta } from '../fields/pivot-field';
 import { fromPublicKey, itemKeysEqual, itemKeyText, keyIdOf, publicKeyId, sameItem, type PivotItemKey } from '../items/item-key';
-import type { PivotAggregation, PivotColumnRole, PivotRowRole, PivotShowValuesAs } from '../layout/pivot-enums';
-import { itemKindOrder } from '../layout/pivot-enums';
-import type { PivotFieldPlacement, PivotLayout, PivotValueField } from '../layout/pivot-layout';
+import type { PivotAxis, PivotColumnRole, PivotRowRole } from '../layout/pivot-enums';
+import { isPivotPercentage, itemKindOrder } from '../layout/pivot-enums';
+import { takenBaseItem, valuesPlace, type PivotFieldPlacement, type PivotLayout, type PivotValueField } from '../layout/pivot-layout';
 import { defined, elementAt } from '../must';
 import { Slicer, checkedSlicing, inPieces, pieceUnits, runWhole, sortedSteps, type PivotSlicing } from '../source/slicing';
 import { escapeDataString, foldedText, upperInvariant } from '../text/casing';
 import { captionId, fillWord, pivotWordIds } from '../words/pivot-words';
 import { ItemLabels, ItemOrder, type ResolvedOptions } from './labels';
+import { basePlaceOf, CellReader, type ValueFieldPlan } from './shown-values';
 import { pivotValueOf, type PivotValue } from './value';
 
 // ---- Value Field captions -----------------------------------------------------------------------
@@ -47,7 +47,9 @@ export function valueCaptions(values: readonly PivotValueField[], fields: Readon
         if (captions[i] !== undefined) return;
         const meta = fields.get(value.field);
         const fieldCaption = meta === undefined ? value.field : meta.field.caption;
-        const basis = fillWord(options.word(captionId(value.aggregation)), fieldCaption);
+        const custom = value.customAggregation;
+        const basis = custom === undefined ? fillWord(options.word(captionId(value.aggregation)), fieldCaption)
+            : readsOwnField(custom.expression) ? fillWord(options.word('caption-custom'), fieldCaption, custom.name) : custom.name;
         let caption = basis;
         for (let n = 2; taken.has(foldedText(caption)) || fieldCaptions.has(foldedText(caption)); n++) caption = basis + String(n);
         taken.add(foldedText(caption));
@@ -57,47 +59,6 @@ export function valueCaptions(values: readonly PivotValueField[], fields: Readon
         if (caption === undefined) throw new Error('Internal: a Value Field was left without a caption.');
         return caption;
     }));
-}
-
-// ---- Cells --------------------------------------------------------------------------------------
-
-interface ValueFieldPlan {
-    readonly source: number;
-    readonly aggregation: PivotAggregation;
-    readonly caption: string;
-    readonly showValuesAs: PivotShowValuesAs;
-    readonly numberFormat: string | undefined;
-}
-
-/** Reads a Value Field at a row and a column, and shows it as its Show Values As says. */
-class CellReader {
-    readonly #cube: PivotCube;
-    readonly values: readonly ValueFieldPlan[];
-
-    constructor(cube: PivotCube, values: readonly ValueFieldPlan[]) {
-        this.#cube = cube;
-        this.values = values;
-    }
-
-    read(row: AxisNode, column: AxisNode, vf: number): AggregateValue {
-        const plan = elementAt(this.values, vf);
-        return readCell(cubeParts(this.#cube), row, column, plan.source, plan.aggregation);
-    }
-
-    shown(row: AxisNode, column: AxisNode, vf: number): AggregateValue {
-        const value = this.read(row, column, vf);
-        const plan = elementAt(this.values, vf);
-        if (plan.showValuesAs === 'noCalculation' || value.kind !== 'number') return value;
-        let divisor: AggregateValue;
-        switch (plan.showValuesAs) {
-            case 'percentOfGrandTotal': divisor = this.read(cubeParts(this.#cube).rows.root, cubeParts(this.#cube).columns.root, vf); break;
-            case 'percentOfColumnTotal': divisor = this.read(cubeParts(this.#cube).rows.root, column, vf); break;
-            case 'percentOfRowTotal': divisor = this.read(row, cubeParts(this.#cube).columns.root, vf); break;
-        }
-        if (divisor.kind !== 'number' || divisor.number === 0) return divideByZeroValue;
-        const shown = value.number / divisor.number;
-        return Number.isFinite(shown) ? doubleValue(shown) : numberErrorValue;
-    }
 }
 
 // ---- What a report is made of -------------------------------------------------------------------
@@ -463,7 +424,16 @@ export class PivotReport {
         const value = this.#reader.shown(rowNode(row), columnNode(elementAt(this.valueColumns, valueColumn)), vf);
         if (value.kind === 'empty') return undefined;
         const plan = elementAt(this.#reader.values, vf);
-        return pivotValueOf(value, plan.numberFormat, plan.showValuesAs !== 'noCalculation', this.#options.culture);
+        return pivotValueOf(value, plan.numberFormat, isPivotPercentage(plan.showValuesAs), this.#options.culture);
+    }
+
+    /** The figure at a row and a value column as `valueAt` answers its number, without writing its text; `undefined` for an
+     * empty cell and an Error Value. @internal */
+    figureAt(row: PivotReportRow, valueColumn: number): number | undefined {
+        const vf = this.valueFieldAt(row, valueColumn);
+        if (!row.carriesValues || vf < 0) return undefined;
+        const value = this.#reader.shown(rowNode(row), columnNode(elementAt(this.valueColumns, valueColumn)), vf);
+        return value.kind === 'empty' || value.kind === 'error' ? undefined : value.number;
     }
 
     // A row of this report's lineage, or the refusal that names it.
@@ -617,7 +587,7 @@ function path(node: AxisNode, placements: readonly PivotFieldPlacement[], axis: 
 // ---- Laying it out ------------------------------------------------------------------------------
 
 /** Whether a placement's Item is collapsed, its Items compared as the engine tells them apart. */
-class CollapseState {
+export class CollapseState {
     readonly #collapsed: boolean;
     readonly #toggled: ReadonlySet<string>;
 
@@ -647,11 +617,17 @@ export function buildReportSteps(cube: PivotCube, layout: PivotLayout, options: 
 // Which side of a Sibling Window's shown siblings Pending Rows stand on, and a node's Pending Rows there, made a
 // piece at a time; undefined where it has none.
 type PendingSide = 'before' | 'after';
-type PendingSteps = (node: AxisNode, side: PendingSide) => Generator<void, void> | undefined;
+type PendingSteps = (node: AxisNode, block: number, side: PendingSide) => Generator<void, void> | undefined;
 
 // The steps of a node's Pending Rows, none where it has none.
 function* allSteps(steps: Generator<void, void> | undefined): Generator<void, void> {
     if (steps !== undefined) yield* steps;
+}
+
+// How deep a place of the rows stands, Σ Values counted as a level where it divides them into blocks (ADR-0782): a
+// node's level, one more inside a block, and a block's own just below the node it is of.
+export function rowDepth(node: AxisNode, block: number): number {
+    return block < 0 ? node.level : node.level + 1;
 }
 
 // What a step of the walk is worth, in the units a piece counts: a node entered or left, each row it emits,
@@ -676,6 +652,11 @@ export class ReportBuilder {
     readonly #columnCollapse: readonly CollapseState[];
     readonly #valuesOnRows: boolean;
     readonly #valuesOnColumns: boolean;
+    // How many fields stand above the Value Fields' blocks on each axis, where Σ Values stands there above its innermost
+    // field (ADR-0782); undefined where there are no blocks. A node of a level below it is laid out once in each block,
+    // so the walks name a place by its node and its block: the Value Field, or −1 above the blocks.
+    readonly #rowBlocksAt: number | undefined;
+    readonly #columnBlocksAt: number | undefined;
     readonly #labelColumnCount: number;
     readonly #pending: (AxisNode | undefined)[];
     readonly #lineage: object;
@@ -698,8 +679,9 @@ export class ReportBuilder {
         this.#labels = new ItemLabels(options);
         this.#rowPlacements = layout.rows;
         this.#columnPlacements = layout.columns;
+        const metas = placedMetas(cubeParts(cube), layout);
         const metaOf = (field: string): FieldMeta => {
-            const meta = cubeParts(cube).meta.get(field);
+            const meta = metas.get(field);
             if (meta === undefined) throw new Error(`Internal: '${field}' has no meta.`);
             return meta;
         };
@@ -709,17 +691,24 @@ export class ReportBuilder {
         this.#columnCollapse = layout.columns.map(p => new CollapseState(p));
         const captions = valueCaptions(layout.values, cubeParts(cube).meta, options);
         this.#values = layout.values.map((value, i) => Object.freeze({
-            source: cubeParts(cube).sources.indexOf(value.field),
-            aggregation: value.aggregation,
+            value,
             caption: elementAt(captions, i),
             showValuesAs: value.showValuesAs,
             numberFormat: value.numberFormat,
+            base: basePlaceOf(layout, value),
+            baseItem: takenBaseItem(value),
         }));
-        this.#reader = new CellReader(cube, this.#values);
+        this.#reader = new CellReader(cube, this.#values, (parent, rows) => this.#sortAtOnce(parent, rows));
         this.#valuesOnRows = this.#values.length >= 2 && layout.valuesAxis === 'rows';
         this.#valuesOnColumns = this.#values.length >= 2 && layout.valuesAxis === 'columns';
+        const blocksAt = (axis: PivotAxis, fields: number): number | undefined => {
+            const place = valuesPlace(layout, axis);
+            return place !== undefined && place < fields ? place : undefined;
+        };
+        this.#rowBlocksAt = blocksAt('rows', layout.rows.length);
+        this.#columnBlocksAt = blocksAt('columns', layout.columns.length);
         this.#labelColumnCount = this.#countLabelColumns();
-        this.#pending = layout.rows.map(() => undefined);
+        this.#pending = Array.from({ length: layout.rows.length + 1 }, () => undefined);
     }
 
     get #rowLevels(): number {
@@ -791,50 +780,83 @@ export class ReportBuilder {
             this.#lineage, this.#ranks);
     }
 
+    /** How many blocks a row node below Σ Values is laid out in, one a Value Field; 0 where Σ Values stands in Columns,
+     * or innermost, and each node is laid out once (ADR-0782). */
+    get rowBlocks(): number {
+        return this.#rowBlocksAt === undefined ? 0 : this.#valueCount;
+    }
+
+    /** The first level whose nodes stand in the blocks of {@link rowBlocks}; none where there are none. */
+    get rowBlocksAt(): number | undefined {
+        return this.#rowBlocksAt;
+    }
+
+    /** Whether what stands under a place of the rows is the blocks of its node, one a Value Field, and not its Items. */
+    hasRowBlocks(node: AxisNode, block: number): boolean {
+        return this.#divides(node, block, true);
+    }
+
     /**
-     * One node's own rows, as the walk lays the node out (ADR-0153): those before its children's, those after, and
-     * whether its children are laid out. In the Tabular form an outer Item's label stands on the first row of its
-     * block: `pendingFrom` is the first level whose ancestor's label is still to be shown — the node's own level
-     * for a node that is not its parent's first child, its parent's for one that is.
+     * One place's own rows, as the walk lays it out (ADR-0153): those before its children's, those after, and whether its
+     * children are laid out. A place is a node and the block it stands in, −1 above the blocks; a node just above
+     * Σ Values with a block is that block (ADR-0782). In the Tabular form an outer Item's label stands on the first row
+     * of what it heads: `pendingFrom` is the first depth whose label is still to be shown — the place's own for one that
+     * is not its parent's first child, its parent's for one that is.
      */
-    *rowsOf(node: AxisNode, pendingFrom: number): Generator<void, { readonly before: PivotReportRow[]; readonly after: PivotReportRow[]; readonly descend: boolean }> {
+    *rowsOf(node: AxisNode, block: number, pendingFrom: number): Generator<void, { readonly before: PivotReportRow[]; readonly after: PivotReportRow[]; readonly descend: boolean }> {
         const before: PivotReportRow[] = [];
         const after: PivotReportRow[] = [];
         if (this.#empty) return { before, after, descend: false };
-        if (node.item === undefined) {
+        if (node.item === undefined && block < 0) {
             if (this.#rowLevels === 0) {
                 runWhole(this.#emitRows(before));
                 return { before, after, descend: false };
             }
-            yield* allSteps(this.#pendingRows(node, 'before', before));
-            yield* allSteps(this.#pendingRows(node, 'after', after));
+            yield* allSteps(this.#pendingRows(node, block, 'before', before));
+            yield* allSteps(this.#pendingRows(node, block, 'after', after));
             this.#grandTotalRows(after);
             return { before, after, descend: true };
         }
         this.#pending.fill(undefined);
-        for (let level = pendingFrom; level < node.level; level++) this.#pending[level] = this.#ancestorAt(node, level);
+        const own = rowDepth(node, block);
+        for (let depth = pendingFrom; depth < own; depth++) this.#pending[depth] = this.#ancestorAt(node, this.#levelAt(depth));
         const tabular = this.#layout.form === 'tabular';
-        const descend = (tabular ? this.#enterTabular(node, before) : this.#enterGrouped(node, before)) >= 0;
-        if (descend) yield* allSteps(this.#pendingRows(node, 'before', before));
+        const descend = (tabular ? this.#enterTabular(node, block, before) : this.#enterGrouped(node, block, before)) >= 0;
+        if (descend) yield* allSteps(this.#pendingRows(node, block, 'before', before));
         this.#pending.fill(undefined);
         if (descend) {
-            yield* allSteps(this.#pendingRows(node, 'after', after));
-            if (tabular) this.#leaveTabular(node, after);
-            else this.#leaveGrouped(node, after);
+            yield* allSteps(this.#pendingRows(node, block, 'after', after));
+            if (tabular) this.#leaveTabular(node, block, after);
+            else this.#leaveGrouped(node, block, after);
         }
         return { before, after, descend };
     }
 
-    /** Where a node's child's block starts to show labels, as {@link rowsOf} takes it: the node's for its first
-     * child, unless Pending Rows stand before that child and took them; its child's level for any other. */
-    childPendingFrom(node: AxisNode, index: number, pendingFrom: number): number {
-        const window = cubeParts(this.#cube).windows.get(node.id);
-        return index === 0 && (window === undefined || window.before === 0) ? pendingFrom : node.level + 1;
+    /** Where a place's child starts to show labels, as {@link rowsOf} takes it: where the place does for its first
+     * child, unless Pending Rows stand before that child and took them; at its child's depth for any other. */
+    childPendingFrom(node: AxisNode, block: number, index: number, pendingFrom: number): number {
+        const window = this.hasRowBlocks(node, block) ? undefined : cubeParts(this.#cube).windows.get(node.id);
+        return index === 0 && (window === undefined || window.before === 0) ? pendingFrom : rowDepth(node, block) + 1;
     }
 
     /** A row node's children in their field's order, ordered a piece at a time. */
     orderedChildren(node: AxisNode): Generator<void, readonly AxisNode[]> {
         return this.#order(node, true);
+    }
+
+    // Whether what stands under a place is the blocks of its node: a node just above Σ Values, not yet in a block.
+    #divides(node: AxisNode, block: number, rows: boolean): boolean {
+        return block < 0 && node.level + 1 === (rows ? this.#rowBlocksAt : this.#columnBlocksAt);
+    }
+
+    // Whether a place is a Value Field's block itself: the node just above Σ Values, with the Value Field.
+    #isBlock(node: AxisNode, block: number, rows: boolean): boolean {
+        return block >= 0 && node.level + 1 === (rows ? this.#rowBlocksAt : this.#columnBlocksAt);
+    }
+
+    // The level of the Items at a depth of the rows, Σ Values' depth being the level just above it: the node a block is of.
+    #levelAt(depth: number): number {
+        return this.#rowBlocksAt === undefined || depth < this.#rowBlocksAt ? depth : depth - 1;
     }
 
     #tiers(): number {
@@ -870,7 +892,7 @@ export class ReportBuilder {
         if (this.#layout.form === 'compact') return [Object.freeze({ name: 'row-labels', header: this.#word(pivotWordIds.rowLabels), field: undefined })];
         const columns: PivotLabelColumn[] = this.#rowPlacements.map((placement, i) =>
             Object.freeze({ name: `row:${placement.field}`, header: elementAt(this.#rowMeta, i).field.caption, field: placement.field }));
-        if (this.#valuesOnRows) columns.push(Object.freeze({ name: 'row:#values', header: this.#word(pivotWordIds.values), field: undefined }));
+        if (this.#valuesOnRows) columns.splice(this.#captionColumn, 0, Object.freeze({ name: 'row:#values', header: this.#word(pivotWordIds.values), field: undefined }));
         return columns;
     }
 
@@ -879,45 +901,48 @@ export class ReportBuilder {
     // Depth first, in the Items' order: each node entered, its children ordered and walked, then left. A
     // step — a node entered or left, or a piece of its children ordered — is worth a unit and each row or
     // column it emits more; once a piece's worth is done, the walk yields. A node's Pending Rows, made just
-    // after it is entered and just before it is left, are steps of their own, made a piece at a time.
-    *#walk(root: AxisNode, rows: boolean, enter: (node: AxisNode) => number, leave: (node: AxisNode, mark: number) => void,
+    // after it is entered and just before it is left, are steps of their own, made a piece at a time. A node just
+    // above Σ Values has its blocks for children, each the same node with its Value Field, and each block the
+    // node's children (ADR-0782).
+    *#walk(root: AxisNode, rows: boolean, enter: (node: AxisNode, block: number) => number, leave: (node: AxisNode, mark: number, block: number) => void,
         emitted: () => number, unitsEach: number, pending?: PendingSteps): Generator<void, void> {
         if (!this.#sliced) {
-            this.#walkAtOnce(root, rows, enter, leave, pending);
+            this.#walkAtOnce(root, -1, rows, enter, leave, pending);
             return;
         }
         const frames: WalkFrame[] = [];
         let units = 0;
-        const entered = (node: AxisNode): number => {
+        const entered = (node: AxisNode, block: number): number => {
             const before = emitted();
-            const mark = enter(node);
+            const mark = enter(node, block);
             units += 1 + ((emitted() - before) * unitsEach);
             return mark;
         };
         // A node's Pending Rows: every piece but the last a step of its own, the last counted toward the step it ends.
-        const pendingRows = function* (node: AxisNode, side: PendingSide): Generator<void, void> {
+        const pendingRows = function* (node: AxisNode, block: number, side: PendingSide): Generator<void, void> {
             const before = emitted();
-            yield* allSteps(pending?.(node, side));
+            yield* allSteps(pending?.(node, block, side));
             units += (emitted() - before) * unitsEach;
         };
-        const rootMark = entered(root);
+        const rootMark = entered(root, -1);
         if (rootMark < 0) return;
-        yield* pendingRows(root, 'before');
-        frames.push({ node: root, mark: rootMark, children: this.#atOnce(root, rows) ? this.#orderAtOnce(root, rows) : yield* this.#order(root, rows), next: 0 });
+        yield* pendingRows(root, -1, 'before');
+        frames.push({ node: root, block: -1, mark: rootMark, children: yield* this.#under(root, -1, rows), next: 0 });
         for (let top = frames.at(-1); top !== undefined; top = frames.at(-1)) {
             const child = top.children[top.next];
             if (child === undefined) {
-                yield* pendingRows(top.node, 'after');
+                yield* pendingRows(top.node, top.block, 'after');
                 const before = emitted();
-                leave(top.node, top.mark);
+                leave(top.node, top.mark, top.block);
                 units += 1 + ((emitted() - before) * unitsEach);
                 frames.pop();
             } else {
+                const block = this.#divides(top.node, top.block, rows) ? top.next : top.block;
                 top.next++;
-                const mark = entered(child);
+                const mark = entered(child, block);
                 if (mark >= 0) {
-                    yield* pendingRows(child, 'before');
-                    frames.push({ node: child, mark, children: this.#atOnce(child, rows) ? this.#orderAtOnce(child, rows) : yield* this.#order(child, rows), next: 0 });
+                    yield* pendingRows(child, block, 'before');
+                    frames.push({ node: child, block, mark, children: yield* this.#under(child, block, rows), next: 0 });
                 }
             }
             if (units >= pieceUnits) {
@@ -927,21 +952,39 @@ export class ReportBuilder {
         }
     }
 
+    // The nodes of the places under one: its node once for each of its blocks, or its node's children in their order.
+    *#under(node: AxisNode, block: number, rows: boolean): Generator<void, readonly AxisNode[]> {
+        if (this.#divides(node, block, rows)) return this.#values.map(() => node);
+        return this.#atOnce(node, rows) ? this.#orderAtOnce(node, rows) : yield* this.#order(node, rows);
+    }
+
     // The same walk at once, for a report laid out at once.
-    #walkAtOnce(node: AxisNode, rows: boolean, enter: (node: AxisNode) => number, leave: (node: AxisNode, mark: number) => void,
-        pending: PendingSteps | undefined): void {
-        const mark = enter(node);
+    #walkAtOnce(node: AxisNode, block: number, rows: boolean, enter: (node: AxisNode, block: number) => number,
+        leave: (node: AxisNode, mark: number, block: number) => void, pending: PendingSteps | undefined): void {
+        const mark = enter(node, block);
         if (mark < 0) return;
-        runWhole(allSteps(pending?.(node, 'before')));
-        for (const child of this.#orderAtOnce(node, rows)) this.#walkAtOnce(child, rows, enter, leave, pending);
-        runWhole(allSteps(pending?.(node, 'after')));
-        leave(node, mark);
+        runWhole(allSteps(pending?.(node, block, 'before')));
+        if (this.#divides(node, block, rows)) this.#values.forEach((_, vf) => this.#walkAtOnce(node, vf, rows, enter, leave, pending));
+        else for (const child of this.#orderAtOnce(node, rows)) this.#walkAtOnce(child, block, rows, enter, leave, pending);
+        runWhole(allSteps(pending?.(node, block, 'after')));
+        leave(node, mark, block);
     }
 
     // ---- Columns ----
 
+    // The tier of a level of Items: one is taken by Σ Values, above the levels it stands above.
     #tierOf(level: number): number {
-        return this.#valuesOnColumns ? this.#columnLevels - level : this.#columnLevels - 1 - level;
+        const below = this.#columnLevels - 1 - level;
+        return this.#valuesOnColumns && level < this.#valuesLevel ? below + 1 : below;
+    }
+
+    // How many column fields stand above Σ Values, and the tier it takes: 0, the leaf, where it is innermost.
+    get #valuesLevel(): number {
+        return this.#columnBlocksAt ?? this.#columnLevels;
+    }
+
+    get #valuesTier(): number {
+        return this.#columnLevels - this.#valuesLevel;
     }
 
     *#emitColumns(columns: PivotReportColumn[], spans: PivotHeaderSpan[]): Generator<void, void> {
@@ -956,43 +999,50 @@ export class ReportBuilder {
             }
             return;
         }
-        yield* this.#walk(root, false, node => this.#enterColumn(node, columns, spans), (node, start) => this.#leaveColumn(node, start, columns, spans),
-            () => columns.length + spans.length, columnUnits);
+        yield* this.#walk(root, false, (node, block) => this.#enterColumn(node, block, columns, spans),
+            (node, start, block) => this.#leaveColumn(node, block, start, columns, spans), () => columns.length + spans.length, columnUnits);
         if (this.#layout.grandTotalColumn && this.#valueCount > 0) {
             const label = this.#word(pivotWordIds.grandTotal);
-            if (this.#valuesOnColumns) {
-                const first = columns.length;
-                this.#values.forEach((plan, vf) => columns.push(this.#column('grandTotal', root, vf, plan.caption)));
-                const top = this.#tierOf(0);
-                spans.push(span(label, first, this.#valueCount, top, top));
+            if (this.#valuesOnColumns && this.#valuesLevel === 0) {
+                // Σ Values is outermost: no tier is left for a rectangle over the captions, and each says its total.
+                this.#values.forEach((plan, vf) => columns.push(this.#column('grandTotal', root, vf, fillWord(this.#word(pivotWordIds.totalOf), plan.caption))));
+            } else if (this.#valuesOnColumns) {
+                this.#eachValueField('grandTotal', root, label, this.#tierOf(0), columns, spans);
             } else {
                 columns.push(this.#column('grandTotal', root, -1, label));
             }
         }
     }
 
+    // One column a Value Field under a rectangle with `label`, which reaches from `tier` down to the captions at
+    // Σ Values' own tier.
+    #eachValueField(role: PivotColumnRole, node: AxisNode, label: string, tier: number, columns: PivotReportColumn[], spans: PivotHeaderSpan[]): void {
+        const first = columns.length;
+        this.#values.forEach((plan, vf) => columns.push(this.#column(role, node, vf, plan.caption)));
+        spans.push(span(label, first, this.#valueCount, tier, tier - this.#valuesTier));
+    }
+
     // An innermost or collapsed column Item emits its columns, and its children are not walked; any other is
-    // left with the first column under it.
-    #enterColumn(node: AxisNode, columns: PivotReportColumn[], spans: PivotHeaderSpan[]): number {
+    // left with the first column under it, and so is a Value Field's block.
+    #enterColumn(node: AxisNode, block: number, columns: PivotReportColumn[], spans: PivotHeaderSpan[]): number {
+        if (this.#isBlock(node, block, false)) return columns.length;
         if (node.item === undefined) return 0;
         const level = node.level;
         const innermost = level === this.#columnLevels - 1;
-        const collapsed = !innermost && elementAt(this.#columnCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#columnAxis.isBare(node) || elementAt(this.#columnCollapse, level).isCollapsed(node.item));
         if (!innermost && !collapsed) return columns.length;
         const meta = elementAt(this.#columnMeta, level);
         const label = this.#label(node, meta);
-        const tier = this.#tierOf(level);
-        if (this.#valuesOnColumns) {
-            const first = columns.length;
-            this.#values.forEach((plan, vf) => columns.push(this.#column('item', node, vf, plan.caption)));
-            spans.push(span(label, first, this.#valueCount, tier, tier));
-        } else {
-            columns.push(makeColumn(this.#columnName('item', node, -1), label, 'item', -1, node, ItemLabels.numberOf(node.item, meta)));
-        }
+        if (this.#valuesOnColumns && block < 0) this.#eachValueField('item', node, label, this.#tierOf(level), columns, spans);
+        else columns.push(makeColumn(this.#columnName('item', node, block), label, 'item', block, node, ItemLabels.numberOf(node.item, meta)));
         return -1;
     }
 
-    #leaveColumn(node: AxisNode, start: number, columns: PivotReportColumn[], spans: PivotHeaderSpan[]): void {
+    #leaveColumn(node: AxisNode, block: number, start: number, columns: PivotReportColumn[], spans: PivotHeaderSpan[]): void {
+        if (this.#isBlock(node, block, false)) {
+            spans.push(span(this.#caption(block), start, columns.length - start, this.#valuesTier, 1));
+            return;
+        }
         if (node.item === undefined) return;
         const level = node.level;
         const label = this.#label(node, elementAt(this.#columnMeta, level));
@@ -1000,13 +1050,8 @@ export class ReportBuilder {
         spans.push(span(label, start, columns.length - start, tier, 1));
         if (elementAt(this.#columnPlacements, level).subtotals && this.#valueCount > 0) {
             const total = fillWord(this.#word(pivotWordIds.itemTotal), label);
-            if (this.#valuesOnColumns) {
-                const first = columns.length;
-                this.#values.forEach((plan, vf) => columns.push(this.#column('subtotal', node, vf, plan.caption)));
-                spans.push(span(total, first, this.#valueCount, tier, tier));
-            } else {
-                columns.push(this.#column('subtotal', node, -1, total));
-            }
+            if (this.#valuesOnColumns && block < 0) this.#eachValueField('subtotal', node, total, tier, columns, spans);
+            else columns.push(this.#column('subtotal', node, block, total));
         }
     }
 
@@ -1051,12 +1096,12 @@ export class ReportBuilder {
             return;
         }
         const tabular = this.#layout.form === 'tabular';
-        const enter = (node: AxisNode): number => tabular ? this.#enterTabular(node, rows) : this.#enterGrouped(node, rows);
-        const leave = (node: AxisNode): void => {
-            if (tabular) this.#leaveTabular(node, rows);
-            else this.#leaveGrouped(node, rows);
+        const enter = (node: AxisNode, block: number): number => tabular ? this.#enterTabular(node, block, rows) : this.#enterGrouped(node, block, rows);
+        const leave = (node: AxisNode, _mark: number, block: number): void => {
+            if (tabular) this.#leaveTabular(node, block, rows);
+            else this.#leaveGrouped(node, block, rows);
         };
-        yield* this.#walk(root, true, enter, leave, () => rows.length, rowUnits, (node, side) => this.#pendingRows(node, side, rows));
+        yield* this.#walk(root, true, enter, leave, () => rows.length, rowUnits, (node, block, side) => this.#pendingRows(node, block, side, rows));
         this.#grandTotalRows(rows);
     }
 
@@ -1064,14 +1109,15 @@ export class ReportBuilder {
     // the rows it would have, as its siblings shown have them, with no label and no value. In the Tabular form the
     // first of them, which stands first in its parent's block, takes the labels that block's first row shows.
     // Undefined where there are none; otherwise made a piece at a time, since a window may stand over millions
-    // of siblings (PV-40).
-    #pendingRows(node: AxisNode, side: PendingSide, rows: PivotReportRow[]): Generator<void, void> | undefined {
+    // of siblings (PV-40). Siblings inside a block are never asked as a window (ADR-0782), so none stand there.
+    #pendingRows(node: AxisNode, block: number, side: PendingSide, rows: PivotReportRow[]): Generator<void, void> | undefined {
         const window = cubeParts(this.#cube).windows.get(node.id);
         if (window === undefined) return undefined;
+        if (block >= 0 || this.#divides(node, block, true)) throw new Error('Internal: a Sibling Window stands inside a Value Field\'s block (ADR-0782).');
         const count = side === 'before' ? window.before : window.after;
         if (count === 0) return undefined;
         const tabular = this.#layout.form === 'tabular';
-        if (side === 'before' && tabular && node.item !== undefined) this.#tabularLabels(node, node.level);
+        if (side === 'before' && tabular && node.item !== undefined) this.#tabularLabels(node, block, node.level);
         const first = side === 'before' ? 0 : window.before + shownCount(this.#rowAxis.childrenOf(node).length, window);
         const each = this.#valuesOnRows ? (tabular ? this.#valueCount : 1 + this.#valueCount) : 1;
         const labels = Object.freeze(this.#newLabels());
@@ -1104,14 +1150,24 @@ export class ReportBuilder {
             labels[0] = rowLabel(vf < 0 ? this.#word(pivotWordIds.grandTotal) : fillWord(this.#word(pivotWordIds.totalOf), this.#caption(vf)));
             return labels;
         }
+        if (vf >= 0 && this.#captionColumn === 0) {
+            // Σ Values is outermost: its column is the first, and says both.
+            labels[0] = rowLabel(fillWord(this.#word(pivotWordIds.totalOf), this.#caption(vf)));
+            return labels;
+        }
         labels[0] = rowLabel(this.#word(pivotWordIds.grandTotal));
-        if (vf >= 0) labels[this.#labelColumnCount - 1] = rowLabel(this.#caption(vf));
+        if (vf >= 0) labels[this.#captionColumn] = rowLabel(this.#caption(vf));
         return labels;
+    }
+
+    // The label column of the Value Fields' captions in the Outline and Tabular forms: where Σ Values stands among them.
+    get #captionColumn(): number {
+        return this.#rowBlocksAt ?? this.#rowLevels;
     }
 
     #toggleOf(node: AxisNode): PivotToggle | undefined {
         const level = node.level;
-        if (level >= this.#rowLevels - 1) return undefined;
+        if (level >= this.#rowLevels - 1 || this.#rowAxis.isBare(node)) return undefined;
         const item = itemOf(node);
         return Object.freeze({
             field: elementAt(this.#rowPlacements, level).field,
@@ -1129,52 +1185,59 @@ export class ReportBuilder {
     }
 
     // The Compact and Outline forms: a group row heads each outer Item's block. An innermost or collapsed
-    // Item is its rows, and its children are not walked; an outer one is its group row, then its children,
+    // Item, or one with no data and nothing under it (ADR-0885), is its rows, and its children are not walked; an outer one is its group row, then its children,
     // then — when they stand at the bottom — its subtotals.
-    #enterGrouped(node: AxisNode, rows: PivotReportRow[]): number {
+    // A Value Field's block is headed by its caption's row.
+    #enterGrouped(node: AxisNode, block: number, rows: PivotReportRow[]): number {
+        if (this.#isBlock(node, block, true)) {
+            rows.push(this.#row('group', node, block, false, this.#captionLabels(node, block)));
+            return 0;
+        }
         if (node.item === undefined) return 0;
         const level = node.level;
         const innermost = level === this.#rowLevels - 1;
-        const collapsed = !innermost && elementAt(this.#rowCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#rowAxis.isBare(node) || elementAt(this.#rowCollapse, level).isCollapsed(node.item));
         if (innermost || collapsed) {
-            if (this.#valuesOnRows) {
-                rows.push(this.#row('group', node, -1, false, this.#itemLabels(node)));
+            if (this.#valuesOnRows && block < 0) {
+                rows.push(this.#row('group', node, -1, false, this.#itemLabels(node, block)));
                 for (let vf = 0; vf < this.#valueCount; vf++) rows.push(this.#row('item', node, vf, true, this.#captionLabels(node, vf)));
             } else {
-                rows.push(this.#row(innermost ? 'item' : 'group', node, -1, true, this.#itemLabels(node)));
+                rows.push(this.#row(innermost ? 'item' : 'group', node, block, true, this.#itemLabels(node, block)));
             }
             return -1;
         }
-        const { atTop } = this.#subtotalsOf(level);
-        rows.push(this.#row('group', node, -1, atTop, this.#itemLabels(node)));
+        const { atTop } = this.#subtotalsOf(level, block);
+        rows.push(this.#row('group', node, block, atTop, this.#itemLabels(node, block)));
         return 0;
     }
 
-    #leaveGrouped(node: AxisNode, rows: PivotReportRow[]): void {
-        if (node.item === undefined) return;
-        const { subtotals, atTop } = this.#subtotalsOf(node.level);
+    #leaveGrouped(node: AxisNode, block: number, rows: PivotReportRow[]): void {
+        if (node.item === undefined || this.#isBlock(node, block, true)) return;
+        const { subtotals, atTop } = this.#subtotalsOf(node.level, block);
         if (!subtotals || atTop) return;
-        if (this.#valuesOnRows) {
-            for (let vf = 0; vf < this.#valueCount; vf++) rows.push(this.#row('subtotal', node, vf, true, this.#subtotalLabels(node, vf)));
+        if (this.#valuesOnRows && block < 0) {
+            for (let vf = 0; vf < this.#valueCount; vf++) rows.push(this.#row('subtotal', node, vf, true, this.#subtotalLabels(node, block, vf)));
         } else {
-            rows.push(this.#row('subtotal', node, -1, true, this.#subtotalLabels(node, -1)));
+            rows.push(this.#row('subtotal', node, block, true, this.#subtotalLabels(node, block, -1)));
         }
     }
 
-    #subtotalsOf(level: number): { readonly subtotals: boolean; readonly atTop: boolean } {
+    // One group row cannot carry a subtotal for each Value Field, so one that splits stands at the bottom.
+    #subtotalsOf(level: number, block: number): { readonly subtotals: boolean; readonly atTop: boolean } {
         const subtotals = elementAt(this.#rowPlacements, level).subtotals && this.#valueCount > 0;
-        return { subtotals, atTop: subtotals && this.#layout.subtotalsAtTop && !this.#valuesOnRows };
+        return { subtotals, atTop: subtotals && this.#layout.subtotalsAtTop && (!this.#valuesOnRows || block >= 0) };
     }
 
-    #itemLabels(node: AxisNode): PivotRowLabel[] {
+    #itemLabels(node: AxisNode, block: number): PivotRowLabel[] {
         const labels = this.#newLabels();
         const level = node.level;
+        const depth = rowDepth(node, block);
         if (this.#layout.form === 'compact') {
-            labels[0] = this.#itemLabel(node, level, level, this.#toggleOf(node));
+            labels[0] = this.#itemLabel(node, level, depth, this.#toggleOf(node));
             return labels;
         }
-        labels[level] = this.#itemLabel(node, level, 0, this.#toggleOf(node));
-        this.#repeatOuter(labels, node, level - 1);
+        labels[depth] = this.#itemLabel(node, level, 0, this.#toggleOf(node));
+        this.#repeatOuter(labels, node, block, depth - 1);
         return labels;
     }
 
@@ -1184,76 +1247,90 @@ export class ReportBuilder {
             labels[0] = rowLabel(this.#caption(vf), node.level + 1);
             return labels;
         }
-        labels[this.#labelColumnCount - 1] = rowLabel(this.#caption(vf));
-        this.#repeatOuter(labels, node, node.level);
+        labels[this.#captionColumn] = rowLabel(this.#caption(vf));
+        this.#repeatOuter(labels, node, -1, node.level);
         return labels;
     }
 
-    #subtotalLabels(node: AxisNode, vf: number): PivotRowLabel[] {
+    #subtotalLabels(node: AxisNode, block: number, vf: number): PivotRowLabel[] {
         const labels = this.#newLabels();
-        const level = node.level;
-        const label = this.#label(node, elementAt(this.#rowMeta, level));
+        const depth = rowDepth(node, block);
+        const label = this.#label(node, elementAt(this.#rowMeta, node.level));
         if (this.#layout.form === 'compact') {
             labels[0] = rowLabel(vf < 0
                 ? fillWord(this.#word(pivotWordIds.itemTotal), label)
-                : fillWord(this.#word(pivotWordIds.itemValue), label, this.#caption(vf)), level);
+                : fillWord(this.#word(pivotWordIds.itemValue), label, this.#caption(vf)), depth);
             return labels;
         }
-        labels[level] = rowLabel(fillWord(this.#word(pivotWordIds.itemTotal), label));
-        if (vf >= 0) labels[this.#labelColumnCount - 1] = rowLabel(this.#caption(vf));
-        this.#repeatOuter(labels, node, level - 1);
+        labels[depth] = rowLabel(fillWord(this.#word(pivotWordIds.itemTotal), label));
+        if (vf >= 0) labels[this.#captionColumn] = rowLabel(this.#caption(vf));
+        this.#repeatOuter(labels, node, block, depth - 1);
         return labels;
     }
 
-    #repeatOuter(labels: PivotRowLabel[], node: AxisNode, upToLevel: number): void {
+    #repeatOuter(labels: PivotRowLabel[], node: AxisNode, block: number, upToDepth: number): void {
         if (!this.#layout.repeatItemLabels) return;
-        for (let level = 0; level <= upToLevel; level++) labels[level] = this.#itemLabel(this.#ancestorAt(node, level), level);
+        for (let depth = 0; depth <= upToDepth; depth++) labels[depth] = this.#outerLabel(node, block, depth, false);
+    }
+
+    // The label at a depth above a place: its ancestor's, or its block's caption at Σ Values' depth.
+    #outerLabel(node: AxisNode, block: number, depth: number, toggles: boolean): PivotRowLabel {
+        if (block >= 0 && depth === this.#rowBlocksAt) return rowLabel(this.#caption(block));
+        const level = this.#levelAt(depth);
+        const ancestor = this.#ancestorAt(node, level);
+        return this.#itemLabel(ancestor, level, 0, toggles ? this.#toggleOf(ancestor) : undefined);
     }
 
     // The Tabular form: no group rows — an outer Item's label stands on the first row of its block, and its
     // subtotal at the bottom.
-    #enterTabular(node: AxisNode, rows: PivotReportRow[]): number {
+    #enterTabular(node: AxisNode, block: number, rows: PivotReportRow[]): number {
+        const depth = rowDepth(node, block);
+        if (this.#isBlock(node, block, true)) {
+            this.#pending[depth] = this.#rowAxis.nodeOf(node);
+            return 0;
+        }
         if (node.item === undefined) return 0;
         const level = node.level;
-        this.#pending[level] = node;
+        this.#pending[depth] = node;
         const innermost = level === this.#rowLevels - 1;
-        const collapsed = !innermost && elementAt(this.#rowCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#rowAxis.isBare(node) || elementAt(this.#rowCollapse, level).isCollapsed(node.item));
         if (!innermost && !collapsed) return 0;
         const role: PivotRowRole = innermost ? 'item' : 'group';
-        if (this.#valuesOnRows) {
+        if (this.#valuesOnRows && block < 0) {
             for (let vf = 0; vf < this.#valueCount; vf++) {
-                const labels = this.#tabularLabels(node, level);
-                labels[this.#labelColumnCount - 1] = rowLabel(this.#caption(vf));
+                const labels = this.#tabularLabels(node, block, depth);
+                labels[this.#captionColumn] = rowLabel(this.#caption(vf));
                 rows.push(this.#row(role, node, vf, true, labels));
             }
         } else {
-            rows.push(this.#row(role, node, -1, true, this.#tabularLabels(node, level)));
+            rows.push(this.#row(role, node, block, true, this.#tabularLabels(node, block, depth)));
         }
         return -1;
     }
 
-    #leaveTabular(node: AxisNode, rows: PivotReportRow[]): void {
-        if (node.item === undefined) return;
+    #leaveTabular(node: AxisNode, block: number, rows: PivotReportRow[]): void {
+        if (node.item === undefined || this.#isBlock(node, block, true)) return;
         const level = node.level;
+        const depth = rowDepth(node, block);
         if (!elementAt(this.#rowPlacements, level).subtotals || this.#valueCount === 0) return;
         const total = fillWord(this.#word(pivotWordIds.itemTotal), this.#label(node, elementAt(this.#rowMeta, level)));
-        for (let vf = this.#valuesOnRows ? 0 : -1; vf < (this.#valuesOnRows ? this.#valueCount : 0); vf++) {
-            const labels = this.#tabularLabels(node, level - 1);
-            labels[level] = rowLabel(total);
-            if (vf >= 0) labels[this.#labelColumnCount - 1] = rowLabel(this.#caption(vf));
+        const splits = this.#valuesOnRows && block < 0;
+        for (let vf = splits ? 0 : block; vf < (splits ? this.#valueCount : block + 1); vf++) {
+            const labels = this.#tabularLabels(node, block, depth - 1);
+            labels[depth] = rowLabel(total);
+            if (splits) labels[this.#captionColumn] = rowLabel(this.#caption(vf));
             rows.push(this.#row('subtotal', node, vf, true, labels));
         }
     }
 
-    #tabularLabels(node: AxisNode, upToLevel: number): PivotRowLabel[] {
+    #tabularLabels(node: AxisNode, block: number, upToDepth: number): PivotRowLabel[] {
         const labels = this.#newLabels();
-        for (let level = 0; level <= upToLevel; level++) {
-            const ancestor = this.#ancestorAt(node, level);
-            if (this.#pending[level] === ancestor) {
-                labels[level] = this.#itemLabel(ancestor, level, 0, this.#toggleOf(ancestor));
-                this.#pending[level] = undefined;
+        for (let depth = 0; depth <= upToDepth; depth++) {
+            if (this.#pending[depth] === this.#ancestorAt(node, this.#levelAt(depth))) {
+                labels[depth] = this.#outerLabel(node, block, depth, true);
+                this.#pending[depth] = undefined;
             } else if (this.#layout.repeatItemLabels) {
-                labels[level] = this.#itemLabel(ancestor, level);
+                labels[depth] = this.#outerLabel(node, block, depth, false);
             }
         }
         return labels;
@@ -1332,7 +1409,7 @@ export class ReportBuilder {
                 prepare: (from, to) => {
                     for (let i = from; i < to; i++) {
                         const child = elementAt(children, i);
-                        const value = rows ? this.#reader.shown(child, other, byValue) : this.#reader.shown(other, child, byValue);
+                        const value = rows ? this.#reader.orderValue(child, other, byValue) : this.#reader.orderValue(other, child, byValue);
                         keys.push(value.kind === 'number' ? value.number : undefined);
                     }
                 },
@@ -1368,6 +1445,7 @@ interface ChildOrdering {
 
 interface WalkFrame {
     readonly node: AxisNode;
+    readonly block: number;
     readonly mark: number;
     readonly children: readonly AxisNode[];
     next: number;

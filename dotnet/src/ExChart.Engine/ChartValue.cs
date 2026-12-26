@@ -26,6 +26,9 @@ public readonly record struct ChartValue
     /// <summary>The value as a <see cref="double"/>, for geometry only.</summary>
     public double ToDouble() => IsDecimal ? (double)_decimal : _double;
 
+    /// <summary>The value with its sign turned; a zero has none.</summary>
+    internal ChartValue Negated => IsDecimal ? new(-_decimal) : new(0 - _double);
+
     /// <summary>The value as handed in, boxed.</summary>
     public object Value => IsDecimal ? _decimal : _double;
 
@@ -41,6 +44,9 @@ public readonly record struct ChartValue
 
     /// <summary>A value handed in as a <see cref="double"/>.</summary>
     public static implicit operator ChartValue(double value) => Of(value);
+
+    /// <summary>A whole number, such as a limit of 5 or a <see cref="DateOnly.DayNumber"/>, kept exactly.</summary>
+    public static implicit operator ChartValue(int value) => Of((decimal)value);
 
     /// <summary>The value written invariantly, with every digit it was handed in with.</summary>
     public string ToInvariantString() =>

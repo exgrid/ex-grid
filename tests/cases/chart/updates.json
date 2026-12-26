@@ -1,0 +1,1855 @@
+{
+  "about": "A Chart Update (ADR-0938): the points and rows that came put in their places in a definition, what is let go of, and what an update cannot bring.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0938: a point after the last is added to its series, and the others stand as they were",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          },
+          {
+            "id": "a",
+            "name": "Ask",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                20
+              ],
+              [
+                2,
+                21
+              ],
+              [
+                3,
+                22
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "at": "series.1.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a point at a position with a value stands in its place",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  3,
+                  12.5
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12.5
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: one that comes late takes the place its position gives it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  2.5,
+                  11.5
+                ],
+                [
+                  0,
+                  9
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            0,
+            1,
+            2,
+            2.5,
+            3
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            9,
+            10,
+            11,
+            11.5,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: two at one position are taken as they came, and the last stands",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ],
+                [
+                  4,
+                  14
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: one after another comes to what both would at once",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          },
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  14
+                ],
+                [
+                  5,
+                  15
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12,
+            14,
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a gap may come, and be filled",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  null
+                ]
+              ]
+            }
+          },
+          {
+            "points": {
+              "b": [
+                [
+                  5,
+                  15
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12,
+            null,
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a point keeps its name",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13,
+                  "Fixing"
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points.3.name",
+          "is": "Fixing"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a chart that held nothing takes its first points",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": []
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  1,
+                  10
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: every series lets go of what stands before `from`, and what came with it stays",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          },
+          {
+            "id": "a",
+            "name": "Ask",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                20
+              ],
+              [
+                2,
+                21
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            },
+            "from": 3
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            3,
+            4
+          ]
+        },
+        {
+          "at": "series.1.points",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: what came before `from` is let go of with the rest",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  4,
+                  13
+                ]
+              ]
+            },
+            "from": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a label's value is replaced, and its place is its own",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                2,
+                3
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "p": [
+                [
+                  0,
+                  1.5
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            1.5,
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a change in a walk stays what it was said to be",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "points": [
+              {
+                "x": 0,
+                "y": 10,
+                "part": "total"
+              },
+              {
+                "x": 1,
+                "y": -2
+              },
+              {
+                "x": 2,
+                "y": null,
+                "part": "sum"
+              }
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "p": [
+                {
+                  "x": 1,
+                  "y": -3
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            -3,
+            null
+          ]
+        },
+        {
+          "at": "series.0.points.2.part",
+          "is": "sum"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: an Observation's points are all added, two at one position too",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "t",
+            "name": "Trades",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                1,
+                11
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "t": [
+                [
+                  1,
+                  12
+                ],
+                [
+                  0,
+                  9
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            1,
+            1,
+            0
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10,
+            11,
+            12,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: an Observation lets go of its points with what it says of each",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "t",
+            "name": "Trades",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                3,
+                11
+              ],
+              [
+                0,
+                12
+              ],
+              [
+                4,
+                13
+              ]
+            ],
+            "colourBy": {
+              "title": "Size",
+              "values": [
+                5,
+                6,
+                7,
+                8
+              ]
+            },
+            "details": [
+              {
+                "title": "Desk",
+                "values": [
+                  "R",
+                  "C",
+                  "F",
+                  "E"
+                ]
+              }
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "from": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            3,
+            4
+          ]
+        },
+        {
+          "at": "series.0.colourBy.values",
+          "is": [
+            6,
+            8
+          ]
+        },
+        {
+          "at": "series.0.details.0.values",
+          "is": [
+            "C",
+            "E"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a Price Range takes the period under way again, and the next",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "bars": [
+              [
+                1,
+                100,
+                105,
+                99,
+                103
+              ],
+              [
+                2,
+                103,
+                104,
+                101,
+                102
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "bars": {
+              "i": [
+                [
+                  2,
+                  103,
+                  106,
+                  101,
+                  105.5
+                ]
+              ]
+            }
+          },
+          {
+            "bars": {
+              "i": [
+                [
+                  3,
+                  105.5,
+                  107,
+                  105,
+                  106
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            103,
+            105.5,
+            106
+          ]
+        },
+        {
+          "at": "series.0.bars",
+          "map": "high",
+          "is": [
+            105,
+            106,
+            107
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a Price Range lets go of its rows",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "bars": [
+              [
+                1,
+                100,
+                105,
+                99,
+                103
+              ],
+              [
+                2,
+                103,
+                104,
+                101,
+                102
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "from": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            2
+          ]
+        },
+        {
+          "at": "series.0.bars",
+          "map": "x",
+          "is": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: the first amount per period left only bounds the next: what it was earned over is gone",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "CVA",
+            "kind": "amountPerPeriod",
+            "points": [
+              [
+                0,
+                null
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                40
+              ],
+              [
+                3,
+                50
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "from": 1,
+            "points": {
+              "c": [
+                [
+                  4,
+                  60
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            null,
+            40,
+            50,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: an amount for the period after its point is let go of whole",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "CVA",
+            "kind": "amountPerPeriod",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                40
+              ],
+              [
+                2,
+                null
+              ]
+            ],
+            "step": "following"
+          }
+        ],
+        "updates": [
+          {
+            "from": 1,
+            "points": {
+              "c": [
+                [
+                  2,
+                  50
+                ],
+                [
+                  3,
+                  null
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            40,
+            50,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: a Level's Interval goes with its points",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ],
+            "interval": {
+              "meaning": "Bid–Ask",
+              "bounds": [
+                [
+                  1,
+                  9,
+                  11
+                ],
+                [
+                  2,
+                  10,
+                  12
+                ],
+                [
+                  3,
+                  11,
+                  13
+                ]
+              ]
+            }
+          }
+        ],
+        "updates": [
+          {
+            "from": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            2,
+            3
+          ]
+        },
+        {
+          "at": "series.0.interval.bounds",
+          "map": "x",
+          "is": [
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: the lines, the marks and the Notes that come stand in place of those there were",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Last",
+            "at": 12
+          },
+          {
+            "name": "Limit",
+            "at": 20
+          }
+        ],
+        "notes": [
+          "Live"
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            },
+            "referenceLines": [
+              {
+                "name": "Last",
+                "at": 13
+              }
+            ],
+            "eventMarks": [
+              {
+                "name": "Halt",
+                "at": 4
+              }
+            ],
+            "notes": [
+              "Delayed 15 minutes"
+            ]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "referenceLines",
+          "map": "name",
+          "is": [
+            "Last"
+          ]
+        },
+        {
+          "at": "eventMarks",
+          "map": "name",
+          "is": [
+            "Halt"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Delayed 15 minutes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: those not sent stand",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 20
+          }
+        ],
+        "notes": [
+          "Live"
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "referenceLines",
+          "map": "name",
+          "is": [
+            "Limit"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Live"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0938: an update names a series the chart has",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "c": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The update is for the series 'c', which the chart does not have."
+    },
+    {
+      "name": "ADR-0938: a Price Range is sent its rows",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "bars": [
+              [
+                1,
+                100,
+                105,
+                99,
+                103
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "i": [
+                [
+                  2,
+                  103
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Index' is a Price Range, which is sent its rows (open, high, low, close), not points."
+    },
+    {
+      "name": "ADR-0938: no other series is sent rows",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "bars": {
+              "b": [
+                [
+                  4,
+                  100,
+                  105,
+                  99,
+                  103
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Bid' is sent rows of open, high, low and close, but is not a Price Range."
+    },
+    {
+      "name": "ADR-0938: a function has no points",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "f",
+            "name": "Curve",
+            "kind": "level",
+            "sampler": {
+              "from": 0,
+              "to": 10,
+              "value": {
+                "line": [
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "f": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Curve' is a function, which has no points to add to."
+    },
+    {
+      "name": "ADR-0938: what says more of each point than its value takes a new definition",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ],
+            "interval": {
+              "meaning": "Bid–Ask",
+              "bounds": [
+                [
+                  1,
+                  9,
+                  11
+                ]
+              ]
+            }
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Bid' says more of each point than its value (an Interval), which an update does not bring: hand in a new definition."
+    },
+    {
+      "name": "ADR-0938: so does an Observation coloured by a column",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "t",
+            "name": "Trades",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                10
+              ]
+            ],
+            "colourBy": {
+              "title": "Size",
+              "values": [
+                5
+              ]
+            },
+            "details": [
+              {
+                "title": "Desk",
+                "values": [
+                  "R"
+                ]
+              }
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "t": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "(a colour, details)"
+    },
+    {
+      "name": "ADR-0938: labels stand at their places in the list, which none leaves",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "from": 1
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The axis places labels, whose positions are their places among them: an update lets go of none."
+    },
+    {
+      "name": "ADR-0938: a value stands somewhere",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                1,
+                10
+              ],
+              [
+                2,
+                11
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  "NaN",
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Bid' is sent a value at NaN, which is no position."
+    },
+    {
+      "name": "ADR-0938: a chart with an update is checked as any other is",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "bars": [
+              [
+                1,
+                100,
+                105,
+                99,
+                103
+              ]
+            ]
+          }
+        ],
+        "updates": [
+          {
+            "bars": {
+              "i": [
+                [
+                  2,
+                  103,
+                  101,
+                  99,
+                  100
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "high 101 is below open 103"
+    },
+    {
+      "name": "ADR-0938: an update goes to a chart handed everything",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bid",
+            "kind": "level",
+            "points": [
+              [
+                2,
+                11
+              ]
+            ]
+          }
+        ],
+        "whole": {
+          "axis": {
+            "values": "numbers"
+          },
+          "series": [
+            {
+              "id": "b",
+              "name": "Bid",
+              "kind": "level",
+              "points": [
+                [
+                  1,
+                  10
+                ],
+                [
+                  2,
+                  11
+                ],
+                [
+                  3,
+                  12
+                ]
+              ]
+            }
+          ]
+        },
+        "updates": [
+          {
+            "points": {
+              "b": [
+                [
+                  4,
+                  13
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The chart holds a part of a whole"
+    }
+  ]
+}

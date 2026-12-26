@@ -3,9 +3,52 @@
 @using ExChart.Engine
 @using ExChart.MudBlazor
 
-<MudStack Row="true" Class="mb-3">
+<MudStack Row="true" Wrap="Wrap.Wrap" Class="mb-3">
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.LatticeSpec)">The lattice</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.SurfaceSpec)">A 3D surface</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ContourSpec)">A contour map</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ComparedSpec)">A surface against yesterday's</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.LimitSpec)">A limit in percent</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.DesksSpec)">A line a desk</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ForecastSpec)">A forecast</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.LabelsSpec)">Values on the lines</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.StackSpec)">Stacks and their totals</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.AreasSpec)">Stacked areas</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.SharesSpec)">Shares</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.PieSpec)">A pie</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.DonutsSpec)">A donut a currency</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.TreemapSpec)">A treemap</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.SankeySpec)">A Sankey diagram</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ChordSpec)">A chord diagram</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.FunnelSpec)">A funnel</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.OrganizationSpec)">An organization chart</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.NetworkSpec)">A network</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.SidesSpec)">Puts and calls</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BinsSpec)">A histogram</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ParetoSpec)">A Pareto chart</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.NoRowSpec)">No row means zero</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.HeatSpec)">A heat map</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BoxSpec)">A box plot</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.ViolinSpec)">A violin plot</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BookSpec)">A row on many columns</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.PairsSpec)">A dumbbell chart</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BulletSpec)">Each desk against its limit</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.GaugeSpec)">A dial a desk</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.RadarSpec)">A radar chart</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.MapSpec)">A map</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.TaskSpec)">A plan of work</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.RegionsSpec)">Countries in their regions</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.DrillSpec)">Regions that open</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.TargetSpec)">A target and a floor</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.EventsSpec)">What happened that year</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.MorningSpec)">A morning's fills</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.IndicatorsSpec)">Prices with indicators</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BricksSpec)">Prices as bricks</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.DepthSpec)">An order book</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.FarSpec)">One value far from the others</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.MonthsSpec)">Months over their year</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.RatiosSpec)">Forty years by their ratios</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.MarkedSpec)">What to look at</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.NumbersSpec)">A spec with numbers in it</MudButton>
 </MudStack>
 <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
@@ -17,13 +60,14 @@
     @if (_answer.Reading is { Surface: { } surface } read)
     {
         <MudExGridPaper Elevation="0" Outlined="true">
-            <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" />
+            <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" Chrome="MudChartChrome.Default" />
         </MudExGridPaper>
     }
-    else if (_answer.Reading is { } reading)
+    else if (Shown is { } reading)
     {
         <MudExGridPaper Elevation="0" Outlined="true">
-            <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380" Chrome="MudChartChrome.Default" />
+            <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380" Chrome="MudChartChrome.Default"
+                         Opened="_opened" OnOpenedChanged="Open" Range="_range" OnRangeChanged="Narrow" Sketches="reading.Sketches" />
         </MudExGridPaper>
     }
 </div>
@@ -32,6 +76,18 @@
     private string _spec = LatticeTables.LatticeSpec;
     private ChartSpecAnswer _answer = ChartSpec.Answer(LatticeTables.LatticeSpec, LatticeTables.Lookup, new ChartMetrics(560, 380));
 
+    private IReadOnlyList<string> _opened = [];
+    // Where the chart stands: the period its spec opens it at, if it names one, until the user narrows it (ADR-0939).
+    private ChartRange? _range;
+
+    // The chart that stands where the user has gone into a bar, of a spec whose axis names a drill (ADR-0937).
+    private ChartSpecReading? Shown =>
+        _opened.Count == 0 ? _answer.Reading : ChartSpec.Read(_spec, LatticeTables.Lookup, _opened);
+
+    private void Open(IReadOnlyList<string> opened) => _opened = opened;
+
+    private void Narrow(ChartRange? range) => _range = range;
+
     private void Load(string spec)
     {
         _spec = spec;
@@ -39,5 +95,10 @@
     }
 
     // What the tool answers the AI: the refusal, or the chart said in words. A refused spec leaves no chart.
-    private void Draw() => _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+    private void Draw()
+    {
+        _opened = [];
+        _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+        _range = _answer.Reading?.Shows is { } period ? ChartRange.Last(period) : null;
+    }
 }

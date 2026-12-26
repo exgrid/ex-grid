@@ -7,16 +7,18 @@
 // NativeSelect, whose list is the browser's and opens no popup of the page's own.
 
 import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
+import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, UnstyledButton, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
 import { pivotGripClass } from '@ex-grid/pivot';
 import { usePivotMenu, usePivotPanel, usePivotPart, type ExPivotChrome } from '@ex-grid/pivot-react';
 
+/** Quiet text: the grid Wrapper's, which reads at 4.5:1 where Mantine's own dimmed reads 3.3:1 on a light body (ADR-1010). */
+const QUIET = 'var(--mantine-ex-quiet, var(--mantine-color-dimmed))';
 /** A press the pivot takes in its Input Order, as its own buttons claim theirs (ADR-0240). */
 const claimsClick = { 'data-ex-claims': 'click' } as const;
 /** A field typed in claims nothing: its keys are the field's (ADR-0240). */
@@ -32,7 +34,7 @@ function MantinePivotMenu({ context }: { readonly context: PivotMenuSlotContext 
     const size = useContext(MantineSizeContext);
     return createElement('div', { role: 'none', className: 'mantine-ex-pivot-menu' }, ...view.commands.flatMap((command, index) => [
         command.heading === undefined ? null : createElement(Text<'div'>, {
-            key: `${command.id}-heading`, size, c: 'dimmed', fw: 600, className: 'mantine-ex-pivot-menu-heading', 'aria-hidden': true,
+            key: `${command.id}-heading`, size, c: QUIET, fw: 600, className: 'mantine-ex-pivot-menu-heading', 'aria-hidden': true,
         }, command.heading),
         createElement(Button<'button'>, {
             ...item(index), key: command.id, type: 'button', variant: 'subtle', color: 'gray', size, fullWidth: true, justify: 'flex-start',
@@ -79,12 +81,13 @@ function MantineFieldSettings({ context }: { readonly context: PivotFieldSetting
         panelActions(context, size));
 }
 
-/** Label Filters…: the comparison, which takes the keyboard, its operand or two, and the wildcards' hints. */
+/** Label Filters… and Date Filters…: the comparison, which takes the keyboard, its operand or two, the wildcards' hints,
+ * and the pivot's refusal. */
 function MantineLabelFilter({ context }: { readonly context: PivotLabelFilterSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const size = useContext(MantineSizeContext);
     const operand = (value: string, change: (text: string) => void, key: string): ReactElement => createElement(TextInput, {
-        key, size, 'aria-label': view.show, value, ...claimsNothing, onChange: event => { change(event.currentTarget.value); },
+        key, size, type: view.operandType, 'aria-label': view.show, value, ...claimsNothing, onChange: event => { change(event.currentTarget.value); },
     });
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(Text<'div'>, { size, fw: 600 }, view.title),
@@ -93,10 +96,11 @@ function MantineLabelFilter({ context }: { readonly context: PivotLabelFilterSlo
             data: view.comparisons.map((comparison, index) => ({ value: String(index), label: comparison })),
             onChange: event => { context.setComparison(Number(event.currentTarget.value)); },
         }),
-        operand(view.value, context.setValue, 'value'),
+        view.operand ? operand(view.value, context.setValue, 'value') : null,
         view.between ? createElement(Text<'div'>, { size }, view.and) : null,
         view.between ? operand(view.value2, context.setValue2, 'value2') : null,
-        ...view.hints.map((hint, at) => createElement(Text<'div'>, { key: `hint-${at}`, size: 'xs', c: 'dimmed' }, hint)),
+        ...view.hints.map((hint, at) => createElement(Text<'div'>, { key: `hint-${at}`, size: 'xs', c: QUIET }, hint)),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
 
@@ -130,13 +134,99 @@ function MantineValueFilter({ context }: { readonly context: PivotValueFilterSlo
         panelActions(context, size));
 }
 
-/** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As and the number
- * format, its sample, and the pivot's refusal. */
+/** Group…: the start, which takes the keyboard, the end, the width of a field of numbers, or the units of a field of
+ * dates and their number of days; what the pivot says of the boxes, and its refusal. */
+function MantineGroup({ context }: { readonly context: PivotGroupSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    const box = (key: string, label: string, type: string, value: string, change: (text: string) => void, more: { readonly disabled?: boolean; readonly ref?: typeof first } = {}): ReactElement =>
+        createElement(TextInput, {
+            key, size, label, type, value, ...claimsNothing, ...(type === 'text' ? { inputMode: 'decimal' } : {}), ...more, onChange: event => { change(event.currentTarget.value); },
+        });
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        box('start', view.startLabel, view.boundType, view.start, context.setStart, { ref: first }),
+        box('end', view.endLabel, view.boundType, view.end, context.setEnd),
+        ...(view.dates
+            ? [
+                createElement('div', { key: 'units', role: 'group', 'aria-label': view.byLabel, className: 'mantine-ex-pivot-units' }, ...view.units.map((unit, at) => createElement(Checkbox, {
+                    key: at, size, label: unit.label, checked: unit.chosen, ...claimsNothing,
+                    onChange: event => { context.setUnit(at, event.currentTarget.checked); },
+                }))),
+                box('days', view.daysLabel, 'text', view.days, context.setDays, { disabled: !view.daysEnabled }),
+            ]
+            : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
+        view.note === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Empty Cells… (ADR-0885): the text an empty value cell shows, which takes the keyboard, and the pivot's refusal. */
+function MantineEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement(TextInput, {
+            size, ref: first, label: view.textLabel, value: view.text, ...claimsNothing, onChange: event => { context.setText(event.currentTarget.value); },
+        }),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** A control of a rule's (ADR-0913), whichever it is: a list, a number, a colour or a checkbox. */
+function formatControl(control: PivotFormatControl, set: PivotConditionalFormatsSlotContext['set'], size: MantineSize): ReactElement {
+    const { id, label } = control;
+    switch (control.kind) {
+        case 'choice': return createElement(NativeSelect, {
+            key: id, size, 'aria-label': label, value: control.value, data: control.choices.map(choice => ({ value: choice.value, label: choice.label })), ...claimsNothing,
+            className: 'mantine-ex-pivot-format-choice', onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'number': return createElement(TextInput, {
+            key: id, size, 'aria-label': label, value: control.value, inputMode: 'decimal', ...claimsNothing, className: 'mantine-ex-pivot-format-number',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        // The browser's own colour input, which holds a colour in small letters: Mantine's opens a popover of its own.
+        case 'colour': return createElement('input', {
+            key: id, type: 'color', 'aria-label': label, value: control.value.toLowerCase(), ...claimsNothing, className: 'mantine-ex-pivot-format-colour',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'check': return createElement(Checkbox, { key: id, size, label, checked: control.value, ...claimsNothing, onChange: event => { set(id, event.currentTarget.checked); } });
+        default: throw new Error(`Internal: '${String(control satisfies never)}' is no kind of control.`);
+    }
+}
+
+/** Conditional Formatting… (ADR-0913): the rules, the selected one taking the keyboard, or New Rule where there is none; the
+ * buttons that change the list; the selected rule's controls, a line at a time; and the pivot's refusal. */
+function MantineConditionalFormats({ context }: { readonly context: PivotConditionalFormatsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement('div', { role: 'group', 'aria-label': view.rulesLabel, className: 'mantine-ex-pivot-format-rules' },
+            view.rules.length === 0 ? createElement(Text<'div'>, { size, c: QUIET }, view.none) : null,
+            ...view.rules.map(rule => createElement(Button<'button'>, {
+                key: rule.key, type: 'button', size, variant: rule.selected ? 'light' : 'subtle', 'aria-pressed': rule.selected, ...(rule.selected ? { ref: first } : {}),
+                className: 'mantine-ex-pivot-format-rule', onClick: () => { context.select(rule.key); }, ...claimsClick,
+            }, rule.label))),
+        createElement('div', { className: 'mantine-ex-pivot-format-commands' }, ...view.commands.map(command => createElement(Button<'button'>, {
+            key: command.id, type: 'button', size, variant: 'default', disabled: !command.enabled, ...(command.id === 'new' && view.rules.length === 0 ? { ref: first } : {}),
+            onClick: () => { context.press(command.id); }, ...claimsClick,
+        }, command.label))),
+        ...view.rows.map(row => createElement('div', { key: row.id },
+            row.label === '' ? null : createElement(Text<'div'>, { size, fw: 500 }, row.label),
+            createElement('div', { className: 'mantine-ex-pivot-format-controls' }, ...row.controls.map(control => formatControl(control, context.set, size))))),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As with its Base Field
+ * and Base Item where it takes them, the number format, its sample, and the pivot's refusal. */
 function MantineValueFieldSettings({ context }: { readonly context: PivotValueFieldSettingsSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const size = useContext(MantineSizeContext);
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
-        createElement(Text<'div'>, { size, c: 'dimmed' }, view.sourceCaption),
+        createElement(Text<'div'>, { size, c: QUIET }, view.sourceCaption),
         createElement(TextInput, {
             size, ref: first, label: context.label('custom-name'), value: view.caption, ...claimsNothing,
             onChange: event => { context.setCaption(event.currentTarget.value); },
@@ -151,6 +241,17 @@ function MantineValueFieldSettings({ context }: { readonly context: PivotValueFi
             data: view.showValuesAsChoices.map(choice => ({ value: choice.value, label: choice.label })),
             onChange: event => { context.setShowValuesAs(offered(event.currentTarget.value, view.showValuesAsChoices, 'a Show Values As')); },
         }),
+        view.baseField === undefined || view.baseFields === undefined ? null : createElement(NativeSelect, {
+            size, label: context.label('base-field'), value: view.baseField, ...claimsNothing,
+            data: view.baseFields.map(choice => ({ value: choice.value, label: choice.label })),
+            onChange: event => { context.setBaseField(event.currentTarget.value); },
+        }),
+        view.baseItem === undefined || view.baseItems === undefined ? null : createElement(NativeSelect, {
+            size, label: context.label('base-item'), value: view.baseItem, ...claimsNothing,
+            data: view.baseItems.map(choice => ({ value: choice.value, label: choice.label })),
+            onChange: event => { context.setBaseItem(event.currentTarget.value); },
+        }),
+        view.baseItemNote === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.baseItemNote),
         createElement(TextInput, {
             size, label: context.label('number-format'), value: view.numberFormat, placeholder: view.numberFormatPlaceholder, ...claimsNothing,
             onChange: event => { context.setNumberFormat(event.currentTarget.value); },
@@ -179,7 +280,7 @@ function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotC
                     key: at, size, label: item.label, checked: item.ticked, ...claimsNothing,
                     onChange: event => { context.setTicked(item.key, event.currentTarget.checked); },
                 })),
-                view.note === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.note));
+                view.note === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.note));
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(TextInput, {
             size, ref: first, type: 'search', 'aria-label': context.label('search-items'), placeholder: context.label('search-items'), value: view.search,
@@ -190,7 +291,21 @@ function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotC
         panelActions(context, size, view.canApply));
 }
 
-/** The Pivot Toolbar: the report filter band's anchor on its left; Layout ▾ in the anchor its menu opens in, Refresh
+/** Save Report As… (ADR-0887): the name, which takes the keyboard, whether it replaces a report, and the pivot's refusal. */
+function MantineSaveReport({ context }: { readonly context: PivotSaveReportSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement(TextInput, {
+            size, ref: first, label: view.nameLabel, value: view.name, ...claimsNothing, onChange: event => { context.setName(event.currentTarget.value); },
+        }),
+        createElement(Text<'div'>, { size, c: QUIET, role: 'status' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** The Pivot Toolbar: the report filter band's anchor on its left; Reports ▾ where there are Saved Reports, Layout ▾ in the anchor its menu opens in, Refresh
  * where the source can be refreshed, and the Field List's toggle on its right; and the refusal of the user's last
  * change beneath. */
 function MantinePivotToolbar({ context }: { readonly context: PivotToolbarSlotContext }): ReactElement {
@@ -200,6 +315,10 @@ function MantinePivotToolbar({ context }: { readonly context: PivotToolbarSlotCo
         createElement('div', { role: 'toolbar', className: 'mantine-ex-pivot-toolbar' },
             createElement('div', { ref: context.anchor('report-filters'), className: 'mantine-ex-pivot-toolbar-start' }),
             createElement('div', { className: 'mantine-ex-pivot-toolbar-end' },
+                view.reports === undefined ? null : createElement('span', { ref: context.anchor('reports'), className: 'mantine-ex-pivot-anchor' }, createElement(Button<'button'>, {
+                    ref: context.control('reports'), type: 'button', size, variant: view.reports.open ? 'light' : 'subtle',
+                    'aria-haspopup': 'menu', 'aria-expanded': view.reports.open, onClick: context.toggleReportsMenu, ...claimsClick,
+                }, `${view.reports.label} ▾`)),
                 createElement('span', { ref: context.anchor('layout'), className: 'mantine-ex-pivot-anchor' }, createElement(Button<'button'>, {
                     ref: context.control('layout'), type: 'button', size, variant: view.layoutMenu.open ? 'light' : 'subtle',
                     'aria-haspopup': 'menu', 'aria-expanded': view.layoutMenu.open, onClick: context.toggleLayoutMenu, ...claimsClick,
@@ -266,8 +385,16 @@ function grip(): ReactElement {
 function MantineFieldList({ context }: { readonly context: PivotFieldListSlotContext }): ReactElement {
     const view = usePivotPart(context);
     const size = useContext(MantineSizeContext);
-    const fields = view.fields.map(field => createElement('div', {
-        key: field.name, role: 'listitem', draggable: true,
+    const rows = view.rows.map(({ level, field, folder }) => folder !== undefined ? createElement('div', {
+        key: folder.key, role: 'listitem', 'aria-level': level, className: 'mantine-ex-pivot-folder',
+    }, createElement(UnstyledButton<'button'>, {
+        type: 'button', className: 'mantine-ex-pivot-folder-button', 'aria-expanded': folder.open, 'aria-disabled': folder.toggles ? undefined : true,
+        onClick: () => { context.toggleFolder(folder.key); }, ...claimsClick,
+    },
+    createElement('span', { 'aria-hidden': true, className: 'mantine-ex-pivot-folder-arrow' }, '▸'),
+    createElement(Text<'span'>, { size, fw: folder.inUse ? 600 : undefined, title: folder.name, className: 'mantine-ex-pivot-folder-name' }, folder.name),
+    createElement(Text<'span'>, { size, c: QUIET, role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
+        key: field.key, role: 'listitem', 'aria-level': level, draggable: true,
         className: field.dragging ? 'mantine-ex-pivot-field mantine-ex-pivot-dragging' : 'mantine-ex-pivot-field',
         onDragStart: (event: DragEvent<HTMLElement>) => { context.startDrag(event.nativeEvent, { field: field.name }); },
         onDragEnd: context.endDrag,
@@ -276,8 +403,8 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
         ref: context.control(field.key), size, label: field.caption, checked: field.placed, className: 'mantine-ex-pivot-field-check', ...claimsClick,
         onChange: () => { context.toggle(field.name); },
     }),
-    field.filtered ? createElement(Text<'span'>, { size, c: 'dimmed', 'aria-hidden': true }, '⏷') : null,
-    field.count === undefined ? null : createElement(Text<'span'>, { size, c: 'dimmed', title: field.countLabel, 'aria-label': field.countLabel }, field.count),
+    field.filtered ? createElement(Text<'span'>, { size, c: QUIET, 'aria-hidden': true }, '⏷') : null,
+    field.count === undefined ? null : createElement(Text<'span'>, { size, c: QUIET, title: field.countLabel, 'aria-label': field.countLabel }, field.count),
     grip()));
     const areas = view.areas.map(area => createElement(Paper<'div'>, {
         key: area.area, ref: context.area(area.area), withBorder: true, ...dropTarget(context, area.area, area.end),
@@ -306,7 +433,7 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
             createElement(Text<'span'>, { size, fw: 600, className: 'mantine-ex-pivot-pane-title' }, view.title),
             createElement(CloseButton<'button'>, { size, 'aria-label': view.hideLabel, title: view.hideLabel, onClick: context.close, ...claimsClick })),
         createElement('div', { className: 'mantine-ex-pivot-pane-body' },
-            createElement(Text<'div'>, { size, c: 'dimmed' }, view.chooseCaption),
+            createElement(Text<'div'>, { size, c: QUIET }, view.chooseCaption),
             createElement(TextInput, {
                 ref: context.control('search'), size, type: 'search', 'aria-label': view.searchLabel, placeholder: view.searchLabel, value: view.search,
                 ...claimsNothing, onChange: event => { context.setSearch(event.currentTarget.value); },
@@ -316,8 +443,8 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
                 className: view.dropRemoves ? 'mantine-ex-pivot-fields mantine-ex-pivot-drop-remove' : 'mantine-ex-pivot-fields',
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
-            }, ...fields),
-            createElement(Text<'div'>, { size, c: 'dimmed' }, view.dragCaption),
+            }, ...rows),
+            createElement(Text<'div'>, { size, c: QUIET }, view.dragCaption),
             createElement('div', { className: 'mantine-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mantine-ex-pivot-defer' },
             createElement(Checkbox, {
@@ -377,6 +504,10 @@ export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     fieldSettings: (context: PivotFieldSettingsSlotContext) => createElement(MantineFieldSettings, { context }),
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MantineLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MantineValueFilter, { context }),
+    group: (context: PivotGroupSlotContext) => createElement(MantineGroup, { context }),
+    emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MantineEmptyCells, { context }),
+    conditionalFormats: (context: PivotConditionalFormatsSlotContext) => createElement(MantineConditionalFormats, { context }),
+    saveReport: (context: PivotSaveReportSlotContext) => createElement(MantineSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MantineValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MantinePivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MantineReportFilters, { context }),

@@ -31,7 +31,8 @@
             signs, <code>%</code>, functions and an operation on the right of another each count a level, and a
             <code>LET</code> name one more than the value it is bound to. The Sheet says why, as for any Formula it
             cannot read; such text typed after a sign without <code>=</code> is refused the same way, not kept as
-            text. A Sheet Document or an <code>.xlsx</code> workbook holding such a Formula is refused on open, whole.
+            text. A Sheet Document holding such a Formula is refused on open, whole; an <code>.xlsx</code> workbook opens with
+            <a href="exsheet/xlsx#cells-exsheet-cannot-read">that cell marked</a>, showing the Value the file saved.
             Should the host's stack run short all the same, the Formula is refused: as it is typed, saying the
             stack cannot hold it, or, while it is computed, with <code>#VALUE!</code>. The server is never stopped.
         </p>
@@ -54,6 +55,7 @@
             <code>SORTBY</code>, <code>SEQUENCE</code> and <code>TRANSPOSE</code>, an <code>INDEX</code> with a row or
             a column of 0, and an <code>XLOOKUP</code> whose return array is several columns wide. A function that
             reduces an array takes one and returns one Value: <code>=SUMPRODUCT((A2:A4="North")*F2:F4)</code>.
+            One that wants one Value is <a href="exsheet/formulas#functions-over-arrays">applied to each</a>.
             <code>INDEX</code> over several rows and columns with <code>column_num</code> left out is
             <code>#REF!</code>, as in Excel, over a Spill Range such as <code>A1#</code> too; write
             <code>=INDEX(G1:H5,2,0)</code> for the row.
@@ -65,9 +67,65 @@
             Range follows it as it is blocked and freed, through a Reference that <code>INDIRECT</code> or
             <code>OFFSET</code> computes as well as a typed one. <code>A1#</code> names the Spill Range of
             the Formula in A1. Selecting a spilled cell shows its Anchor's Formula in the Formula Bar, dimmed, because
-            it is edited at the Anchor. The <code>@@</code> operator is refused when a Formula is typed: no Formula
-            silently takes one Value of a range.
+            it is edited at the Anchor. No Formula
+            silently takes one Value of a range: <code>@@</code>, below, says so where one should.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Array constants and reference operators">
+        <p>
+            <code>{1,2;3,4}</code> is an array written in the Formula, <code>,</code> between columns and <code>;</code>
+            between rows in every culture. It holds numbers, text in quotes, <code>TRUE</code>, <code>FALSE</code> and
+            Error Values, and spills by itself.
+        </p>
+        <ul>
+            <li>
+                <b><code>:</code> joins computed cells too.</b> <code>=SUM(B2:INDEX(B2:B7,3))</code> sums the first three.
+                Such a Formula is recalculated at every change, because its text does not say which cells it reads.
+            </li>
+            <li>
+                <b>A space takes the cells two ranges share</b>: <code>=B4:D4 C2:C7</code> is C4, and
+                <code>#NULL!</code> where they share none.
+            </li>
+            <li>
+                <b>A comma inside parentheses joins ranges</b>, for the functions that read many of them:
+                <code>=LARGE((B2:B7,D2:D7),1)</code>. Any other function given one is refused with <code>#VALUE!</code>.
+            </li>
+            <li>
+                <b><code>@@</code> takes one Value</b>: of a range, the cell on the Formula's own row or in its own column,
+                and <code>#VALUE!</code> where there is none; of a computed array, the first.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(ReferenceOperators)" Mud="typeof(ReferenceOperatorsMud)" Files="@(["Examples/Sheet/HalfYear.cs"])">
+            Change the month in G1 and the total to date follows. Select the Formulas in column G to read them, or press F2 on one
+            to see the cells it reads outlined.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Functions over arrays">
+        <p>
+            A function that wants one Value, given a range or an array there, is applied to each and spills the answers:
+            <code>=ROUND(B2:E2, -3)</code> gives four. Around it, a function that reduces makes one figure of them:
+            <code>=SUM(SUMIF(A2:A7, {"East","West"}, C2:C7))</code> is the total of two regions, and
+            <code>=MAX(IF(B2:B7="Tea", C2:C7))</code> the largest of one product. No Ctrl+Shift+Enter is needed.
+        </p>
+        <ul>
+            <li>
+                <b>Several arrays are paired as an operator pairs them.</b> One Value, one row or one column is repeated
+                along the other, and past an array's end the answer is <code>#N/A</code>.
+            </li>
+            <li>
+                <b>An empty cell that <code>IF</code> hands on counts as 0</b>, as in Excel. Where a smallest or an average
+                should pass over it, ask for it: <code>=MIN(IF(C2:C7&lt;&gt;"", C2:C7))</code>.
+            </li>
+            <li>
+                <b>An Error Value stays in its place.</b> <code>IFERROR</code> over a range answers for each cell, and the
+                others stand.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FunctionsOverArrays)" Mud="typeof(FunctionsOverArraysMud)" Files="@(["Examples/Sheet/RegionUnits.cs"])">
+            Column E is one Formula, in E2. Change a region, a product or a number of units, and every figure follows.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Supported functions">
@@ -101,10 +159,12 @@
                 one, where Excel shows 0. <code>IFERROR</code> does not catch it.
             </li>
             <li>
-                <b>A function given a range where it takes one Value.</b> Excel 365 applies such a function to each
-                Value and spills the results, so <code>=ROUND(B2:E2, -3)</code> gives four. ExSheet does not yet: the
-                Formula is <code>#VALUE!</code>, and nothing around the call turns that into an answer, so
-                <code>=IFERROR(ROUND(B2:E2, -3), 0)</code> is <code>#VALUE!</code> too.
+                <b>An array a function is not applied to each Value of.</b> An <code>XLOOKUP</code> with several keys and
+                several columns to return, <code>SEQUENCE</code>, <code>OFFSET</code> or <code>INDIRECT</code> given an
+                array, several delimiters of <code>TEXTJOIN</code>, and <code>RANDBETWEEN</code> given an array.
+                <code>EOMONTH</code>, <code>EDATE</code>, <code>NETWORKDAYS</code>, <code>WORKDAY</code>,
+                <code>YEARFRAC</code> and <code>MROUND</code> refuse a range, as Excel's do, and take
+                <code>=EOMONTH(+A2:A4, 0)</code>.
             </li>
             <li>
                 <b>An array too large to hold.</b> An array of more than 2<sup>24</sup> Values, sixteen whole columns,
@@ -156,7 +216,7 @@
                 <code>=AVERAGE(FILTER(A2:A9, B2:B9="North"))</code> over a blank averages the numbers alone, and
                 <code>COUNT</code> does not count it. <code>COUNTA</code> counts it even taken out on its own,
                 <code>IF</code> hands it on as it is, and <code>SORT</code> sorts it last as a blank key. A function
-                whose readings of it part, such as <code>LEN</code> or <code>MATCH</code> over the array, makes the
+                whose readings of it part, such as <code>MATCH</code> searching the array, makes the
                 Formula <code>#VALUE!</code>, which <code>IFERROR</code> does not catch.
             </li>
             <li>
@@ -179,9 +239,8 @@
                 leaves out</a>, and filtering computes them again. A cell
                 whose Formula calls either anywhere — inside a larger expression, under <code>IF</code>, or in the
                 Anchor of the Spill Range it belongs to — is nested, as Excel counts one: <code>SUBTOTAL</code> and
-                <code>AGGREGATE</code>'s options 0 to 3 pass over it, and options 4 to 7 count its value. An
-                <code>AGGREGATE</code> function number for a function the Sheet does not have, such as 13,
-                <code>MODE.SNGL</code>, is <code>#VALUE!</code>. Given text or a boolean in place of its array,
+                <code>AGGREGATE</code>'s options 0 to 3 pass over it, and options 4 to 7 count its value.
+                <code>AGGREGATE</code> takes all nineteen of Excel's function numbers. Given text or a boolean in place of its array,
                 <code>AGGREGATE</code>'s <code>LARGE</code> and <code>SMALL</code> find no number, as Excel's do:
                 <code>=AGGREGATE(14,6,"5",1)</code> is <code>#NUM!</code>.
             </li>
@@ -245,13 +304,42 @@
                 <code>_</code>, then letters, digits and <code>_</code>, at most 249 characters, and at most 126
                 of them. The name of a function is a name too, whether this engine has the function or not
                 (<code>sum</code>, <code>irr</code>, <code>n</code>), and so are <code>R1C1</code> and <code>RC</code>;
-                a name followed by <code>(</code> is still the function's call. A value may be left empty:
+                a name followed by <code>(</code> is still the function's call, and calls the <code>LAMBDA</code> the name
+                is bound to where ExSheet has no function of that name. A value may be left empty:
                 <code>=LET(x,,x)</code> shows 0, as it does in Excel. A name that reads as a cell, such as
                 <code>A1</code> or <code>R2</code>, and <code>TRUE</code> are refused as the Formula is typed, as a
                 Formula that cannot be read is, because Excel's keyboard refuses them; so are a name bound twice and
                 a missing calculation. A binding is computed only when its name is read,
                 but the <code>LET</code> still depends on everything its text names, so an unused binding over
                 a cycle shows <code>#CIRC!</code> and one over a Linked Table still on its way waits.
+            </li>
+            <li>
+                <b><code>LAMBDA</code></b> is called where it stands, <code>=LAMBDA(x,x+1)(2)</code>, by the name a
+                <code>LET</code> gives it, or by <code>MAP</code>, <code>REDUCE</code>, <code>SCAN</code>,
+                <code>BYROW</code>, <code>BYCOL</code> and <code>MAKEARRAY</code>. One that a cell does not call is
+                <code>#CALC!</code>, and a call with the wrong count of arguments <code>#VALUE!</code>. A parameter
+                written <code>[y]</code> may be left out, and <code>ISOMITTED(y)</code> tells that it was. The functions
+                that take a <code>LAMBDA</code> also take the name of one of 16 functions, such as <code>SUM</code> or
+                <code>AVERAGE</code>, and hand a <code>LAMBDA</code> over a range the cells themselves, so
+                <code>ROW</code> and <code>SUBTOTAL</code> read them. A <a href="exsheet/workbook#defined-names">Defined Name</a>
+                that stands for a <code>LAMBDA</code> is called too, <code>=WithTax(B2)</code>.
+                Refused with <code>#VALUE!</code>, because Microsoft's pages do not say what Excel answers: a call by
+                <code>MAP</code>, <code>SCAN</code>, <code>BYROW</code>, <code>BYCOL</code> or
+                <code>MAKEARRAY</code> that gives more than one Value, <code>MAP</code> over arrays of different sizes,
+                a <code>LAMBDA</code> given to a function that takes none, calls more than 256 deep and more than
+                1,048,576 calls in one Formula.
+            </li>
+            <li>
+                <b><code>GROUPBY</code> and <code>PIVOTBY</code></b> group a table in one Formula. The first row counts as
+                a header where its value is text and the next is a number; <code>field_headers</code> says it outright.
+                <code>GROUPBY</code> takes several functions side by side, <code>HSTACK(SUM,COUNT)</code>, over one column
+                of values. Refused with <code>#VALUE!</code>, because Microsoft's pages do not say what Excel answers or
+                do not agree with what Excel is reported to do: two row fields with no <code>total_depth</code> (give 1
+                for the grand total alone, 2 for each group's too); <code>field_headers</code> 2; ordering two fields by
+                their totals; labels that are blank, are errors or differ only in capitals; and in <code>PIVOTBY</code>,
+                headers shown, more than one column field or column of values, and <code>relative_to</code> 3 and 4.
+                Neither has been compared with Excel itself yet, so where a total or a label stands may still change:
+                think twice before another Formula reads one cell of the report.
             </li>
             <li>
                 <b><code>RAND</code> and <code>RANDBETWEEN</code></b> draw from the Sheet Seed. Each draw is made from
@@ -265,6 +353,7 @@
                 when its rows are the ones the table already held, as Excel's Refresh All does with the file
                 unchanged. <code>RANDBETWEEN</code>
                 refuses a fractional bound, and one past 2<sup>53</sup>, with <code>#VALUE!</code>.
+                <code>RANDARRAY</code> draws once as <code>RAND</code> does, and its numbers follow from that draw.
             </li>
             <li>
                 <b><code>TODAY</code> and <code>NOW</code></b> read the day and the time in the browser's time zone, as
@@ -308,17 +397,48 @@
                 start of each period. A rate of -1 or below, and no periods at the start of each period, are
                 <code>#NUM!</code>, as Excel answers, and <code>=PMT(1,1020,1000)</code> is -1000, as Excel's is,
                 though a number it works with passes a double's range.
-                <b><code>NPV</code></b> is <code>#NAME?</code>, which no Formula catches, as <code>IRR</code>'s is: its last digits differ from
-                Excel's, and no evaluation found gives every result Excel was seen to give.
+            </li>
+            <li>
+                <b><code>IRR</code>, <code>XIRR</code>, <code>RATE</code> and <code>NPV</code></b> give the exact value,
+                rounded once. Excel searches for a rate and stops when it is near enough, so its figure is the one that
+                is off: its <code>IRR</code> differs from about the 13th significant digit, its <code>RATE</code> from
+                the 12th, and its <code>XIRR</code> from the 8th, which a cell shown to two decimals of a percent does
+                not reveal and a comparison with <code>=</code> does. <code>NPV</code> differs from the 14th at the earliest.
+                The guess changes nothing: ExSheet finds the rate whichever guess is typed, where Excel can give
+                <code>#NUM!</code>. Cash flows with no change of sign have no rate and are <code>#NUM!</code>.
+            </li>
+            <li>
+                <b>Cash flows that may have more than one rate are refused</b> with <code>#VALUE!</code>, which no Formula
+                catches. Money paid, received, and paid again, as a project with a clean-up cost at its end, can be worth
+                nothing at two rates, and Excel shows one of them without saying that there is another. Where the signs
+                change three times or more and ExSheet can prove that only one rate fits, it gives it.
+                <code>MIRR</code>, which asks what the money costs and earns, answers such flows, and so does
+                <code>NPV</code> at a rate you choose.
+            </li>
+            <li>
+                <b>Loans and depreciation</b> (<code>NPER</code>, <code>IPMT</code>, <code>CUMPRINC</code>,
+                <code>DB</code>, <code>VDB</code> and the rest) give the exact value of the formula on Microsoft's page.
+                What a page leaves open is <code>#VALUE!</code> until Excel has been asked: a <code>VDB</code> whose
+                start or life is not a whole number, or whose salvage is above the cost, and the last periods of
+                <code>AMORDEGRC</code>.
+            </li>
+            <li>
+                <b>Bonds and bills</b> (<code>PRICE</code>, <code>YIELD</code>, <code>COUPNUM</code>,
+                <code>ACCRINT</code>, <code>TBILLYIELD</code> and the rest) give the exact value of Microsoft's
+                formula, with <code>basis</code> counting days as <code>YEARFRAC</code> does. A bond that matures on a
+                month's last day pays its coupons on last days. A price, a yield or a duration is <code>#VALUE!</code>
+                until Excel has been asked where the days before the settlement and those after it do not make up the
+                coupon's period: nearly always under <code>basis</code> 2 and 3, and at some month ends under 0 and 4.
+                So are <code>ACCRINT</code> past the first interest date and <code>TBILLEQ</code> past 182 days.
             </li>
             <li>
                 <b><code>TEXT</code></b> reads its code in the invariant spelling and shows what a cell in that format
                 would show, under the Sheet's culture. <code>General</code>, and <code>@@</code> alone, fit a number to 11
                 characters, as a wide column's General does, and a minus sign is not one of them:
-                <code>TEXT(-1/3,"General")</code> is <code>-0.333333333</code>. A code a cell format does not have is
-                <code>#VALUE!</code>,
-                though Excel answers it: a fraction such as <code># ?/?</code>, or a condition such as
-                <code>[&lt;=9]</code>.
+                <code>TEXT(-1/3,"General")</code> is <code>-0.333333333</code>. Fractions, conditions,
+                elapsed time and the other codes <a href="exsheet/formatting#number-formats">a cell format reads</a>
+                are read here too; a <code>*</code> fills nothing in a text, as in Excel's. A code a cell format does
+                not have, such as <code>[Color10]</code>, is <code>#VALUE!</code>, though Excel answers it.
             </li>
             <li>
                 <b>A serial below 0</b> under <code>DATEDIF</code>, <code>YEARFRAC</code>, <code>HOUR</code>,
@@ -333,8 +453,8 @@
                 <b>A refused Formula that would spill.</b> Where its text settles the shape of its array, as
                 <code>=B1:B3*2</code> over a refused B2 does, every cell the array covers is refused with it, so a
                 Formula that reads one is refused too; where something stands in the way, it is <code>#SPILL!</code>. Where the shape could depend on a Value, as with <code>FILTER</code>,
-                <code>UNIQUE</code>, <code>SORT</code>, <code>SEQUENCE</code>, <code>LET</code> or
-                <code>=LEN(A1:A3)</code>, nothing spills, and the cells its array would cover read as blank: a known
+                <code>UNIQUE</code>, <code>SORT</code>, <code>SEQUENCE</code> or
+                <code>LET</code>, nothing spills, and the cells its array would cover read as blank: a known
                 limitation of 0.1.0.
             </li>
         </ul>
@@ -448,7 +568,8 @@
             (<code>SheetEdit.Paste(block, targets)</code>), and pasted text some of whose fields carry an exact
             number (<code>SheetEdit.PasteText(fields, entries)</code>). Each is one step, and one change, so
             <code>RAND</code> draws once for it. <code>Workbook.Check(sheet, edit)</code> says whether an edit would be refused,
-            without doing it. <code>GetDisplay(address, width)</code> gives what the cell shows in a column so many characters wide:
+            without doing it. A paste, a fill or a text entered into ranges that would write more cells than one whole column holds,
+            1,048,576, is refused (<code>TooManyCells</code>), as it is <a href="exsheet#a-first-sheet">in the component</a>. <code>GetDisplay(address, width)</code> gives what the cell shows in a column so many characters wide:
             General rounds to fit, and any other format that does not fit is <code>####</code>.
         </p>
         <p>

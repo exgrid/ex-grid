@@ -3,7 +3,7 @@
 // last changed; the grid paints `ex-changed` until that time plus the duration, then takes it away in one step,
 // with one timer for the earliest end and only the rows whose marks ended painted again.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { columns, mount, painted, q, rowsOf, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(() => { unmountAll(); });

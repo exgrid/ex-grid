@@ -28,14 +28,14 @@ public sealed record LinkedTable(string Name, IReadOnlyList<string> Columns, boo
 public sealed partial class Sheet
 {
     /// <summary>The Linked Tables declared, held by the Workbook so that every one of its Sheets reads them (ADR-0331).</summary>
-    private Dictionary<string, TableState> Tables => Workbook.Tables;
+    private Dictionary<string, TableState> LinkedStates => Workbook.LinkedStates;
 
     /// <summary>For each table name, declared or not, the Formula cells that name it in a structured reference.</summary>
     private readonly Dictionary<string, HashSet<CellAddress>> _tableReaders = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The Linked Tables declared on the Sheet's Workbook, which any of its Sheets reads (ADR-0331), in the order they were declared.</summary>
     internal IReadOnlyList<LinkedTable> LinkedTables =>
-        [.. Tables.Values.OrderBy(t => t.Order).Select(t => new LinkedTable(t.Name, t.Columns, t.Data is null, t.RowCount, t.Key.Count == 1 ? t.Key[0] : null) { KeyColumns = t.Key })];
+        [.. LinkedStates.Values.OrderBy(t => t.Order).Select(t => new LinkedTable(t.Name, t.Columns, t.Data is null, t.RowCount, t.Key.Count == 1 ? t.Key[0] : null) { KeyColumns = t.Key })];
 
     /// <summary>Declares a Linked Table (<see cref="Workbook.DeclareLinkedTable(string, IReadOnlyList{string}, string?)"/>), with one key column or none: what it changed on this Sheet.</summary>
     internal SheetChange DeclareLinkedTable(string name, IReadOnlyList<string> columns, string? key = null) =>
@@ -48,12 +48,14 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(key);
         if (WhyNotALinkedTable(name, columns) is { } why) throw new ArgumentException(why, IsTableName(name) ? nameof(columns) : nameof(name));
+        if (Workbook.TableNamed(name) is not null) throw new ArgumentException($"'{name}' is a table of the Workbook.", nameof(name));
+        if (Workbook.Held.Names.Any(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException($"'{name}' is a Defined Name of the Workbook.", nameof(name));
         if (WhyNotAKey(name, columns, key) is { } whyNotKey) throw new ArgumentException(whyNotKey, nameof(key));
-        if (Tables.TryGetValue(name, out var held))
+        if (LinkedStates.TryGetValue(name, out var held))
         {
             // The same declaration again changes nothing; other columns or another key replace it (ADR-0049).
             if (held.Columns.SequenceEqual(columns, StringComparer.Ordinal) && held.Key.SequenceEqual(KeyAsDeclared(columns, key), StringComparer.Ordinal)) return SheetChange.None;
-            Tables.Remove(name);
+            LinkedStates.Remove(name);
             Declare(name, columns, key, held.Order);
         }
         else
@@ -70,14 +72,14 @@ public sealed partial class Sheet
     {
         var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < columns.Count; i++) index[columns[i]] = i;
-        Tables[name] = new TableState(name, [.. columns], index, KeyAsDeclared(columns, key), order ?? NextOrder());
+        LinkedStates[name] = new TableState(name, [.. columns], index, KeyAsDeclared(columns, key), order ?? NextOrder());
     }
 
     /// <summary>The key's columns as the columns spell them, so that <c>id</c> and <c>Id</c> declare the same key.</summary>
     private static string[] KeyAsDeclared(IReadOnlyList<string> columns, IReadOnlyList<string> key) =>
         [.. key.Select(k => columns.First(column => string.Equals(column, k, StringComparison.OrdinalIgnoreCase)))];
 
-    private int NextOrder() => Tables.Count == 0 ? 0 : Tables.Values.Max(t => t.Order) + 1;
+    private int NextOrder() => Tables.Count == 0 ? 0 : LinkedStates.Values.Max(t => t.Order) + 1;
 
     /// <summary>Why a name and columns cannot be declared as a Linked Table, or <see langword="null"/> when they can.</summary>
     internal static string? WhyNotALinkedTable(string name, IReadOnlyList<string> columns)
@@ -107,14 +109,14 @@ public sealed partial class Sheet
 
     /// <summary>The declarations, as a Sheet Document records them (ADR-0049).</summary>
     internal IReadOnlyList<SheetDocumentTable> TableDeclarations =>
-        [.. Tables.Values.OrderBy(t => t.Order).Select(t => new SheetDocumentTable(t.Name, t.Columns, t.Key.Count == 1 ? t.Key[0] : null) { KeyColumns = t.Key })];
+        [.. LinkedStates.Values.OrderBy(t => t.Order).Select(t => new SheetDocumentTable(t.Name, t.Columns, t.Key.Count == 1 ? t.Key[0] : null) { KeyColumns = t.Key })];
 
     /// <summary>Takes a Linked Table's snapshot (<see cref="Workbook.PushLinkedTable"/>): what it changed on this Sheet.</summary>
     internal SheetChange PushLinkedTable(string name, IEnumerable<IReadOnlyList<Value?>> rows)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(rows);
-        if (!Tables.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
+        if (!LinkedStates.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
         var width = table.Columns.Count;
         var columns = new List<Value?>[width];
         for (var c = 0; c < width; c++) columns[c] = [];
@@ -219,7 +221,7 @@ public sealed partial class Sheet
     /// <summary>What a structured reference reads (ADR-0049).</summary>
     private Operand TableColumn(string name, string column)
     {
-        if (!Tables.TryGetValue(name, out var table)) return Operand.Of(ErrorValue.Name);
+        if (!LinkedStates.TryGetValue(name, out var table)) return Operand.Of(ErrorValue.Name);
         if (table.Data is null) return Operand.Of(ErrorValue.GettingData);
         return table.ColumnIndex.TryGetValue(column, out var index) ? Operand.Of(table.Data[index]) : Operand.Of(ErrorValue.Ref);
     }
@@ -230,8 +232,8 @@ public sealed partial class Sheet
     /// column is refused, as one that reads the cell is (ADR-0047; 2026-10-12, decided with the user: a
     /// refusal is never caught, anywhere).
     /// </summary>
-    private bool ColumnHoldsRefusal(string name, string column) =>
-        Tables.TryGetValue(name, out var table) && table.Data is not null
+    private bool ColumnHoldsRefusal(string name, string? column) =>
+        column is not null && LinkedStates.TryGetValue(name, out var table) && table.Data is not null
         && table.ColumnIndex.TryGetValue(column, out var index) && table.Refusing[index];
 
     /// <summary>Whether a Formula's text names a Linked Table's column that holds a refusal (<see cref="ColumnHoldsRefusal"/>).</summary>
@@ -239,7 +241,7 @@ public sealed partial class Sheet
     {
         foreach (var reference in node.StructuredReferences)
         {
-            if (ColumnHoldsRefusal(reference.Table, reference.Column)) return true;
+            if (ColumnHoldsRefusal(reference.Structured.Table, reference.Structured.ColumnAlone)) return true;
         }
         return false;
     }
@@ -249,7 +251,7 @@ public sealed partial class Sheet
     {
         foreach (var reference in node.StructuredReferences)
         {
-            if (Tables.TryGetValue(reference.Table, out var table) && table.Data is null) return true;
+            if (LinkedStates.TryGetValue(reference.Structured.Table, out var table) && table.Data is null) return true;
         }
         return false;
     }
@@ -260,21 +262,14 @@ public sealed partial class Sheet
     /// so that the declaration recalculates it.
     /// </summary>
     private static IEnumerable<string> TablesRead(Node formula) =>
-        formula.StructuredReferences.Select(r => r.Table).Concat(BareNames(formula)).Distinct(StringComparer.OrdinalIgnoreCase);
+        formula.StructuredReferences.Select(r => r.Structured.Table).Concat(BareNames(formula)).Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The names a Formula holds that no <c>LET</c> binds, which a Linked Table's name could be.</summary>
+    /// <summary>The names a Formula holds that no <c>LET</c> or <c>LAMBDA</c> binds, which a Linked Table's name could be.</summary>
     private static IEnumerable<string> BareNames(Node node) => node switch
     {
         NameNode { Binding: null } name => [name.Name],
         NameNode => [],
-        IntersectionNode i => BareNames(i.Left).Concat(BareNames(i.Right)),
-        ParenthesesNode p => BareNames(p.Inner),
-        UnaryNode u => BareNames(u.Operand),
-        PercentNode p => BareNames(p.Operand),
-        BinaryNode b => b.Operands.SelectMany(BareNames),
-        FunctionNode f => f.Arguments.SelectMany(BareNames),
-        LetNode l => l.Bindings.SelectMany(b => BareNames(b.Value)).Concat(BareNames(l.Calculation)),
-        _ => [],
+        _ => node.Children.SelectMany(BareNames),
     };
 
     private void RegisterTableReaders(CellAddress formulaCell, Node formula)

@@ -137,6 +137,12 @@ first, and `popovers.spec.mjs` pins it under both Chromes.
   belong to the whole process. Running more at once is done across machines instead:
   [ADR-0041](./0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s shards. A shard
   boundary is a file boundary, so each shard boots each of its files once.
+  *(Replaced on 2026-12-24 by
+  [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md). What was shared, the
+  display, the proxy, the host and its log, is now given to each worker alone, a **lane**. That the boot leaves no
+  core free was a prediction, and wrong: one worker keeps 0.7 to 0.9 of a runner's four cores busy, and four lanes
+  do 3.3 to 3.7 times the work. A spec file still boots once, in one lane, but for the longest, whose tests are dealt
+  out one by one.)*
 
 ## Consequences
 
@@ -168,7 +174,8 @@ first, and `popovers.spec.mjs` pins it under both Chromes.
 - **The suite stays on one worker, for the reasons that hold.** The OS clipboard, the records'
   read-modify-write and the Server host's proxy and log are all shared. The configuration used
   to give "the tests change each other's zoom" as the reason, and that was never one. The device
-  scale is emulated per page, and each worker has a browser of its own.
+  scale is emulated per page, and each worker has a browser of its own. *(Since 2026-12-24 one worker a lane,
+  ADR-0920; one lane where nothing started more.)*
 
 ## How a test waits, and where it reads pixels *(2026-10-02, decided with the user)*
 
@@ -209,15 +216,27 @@ where a test reads, never what it accepts. No requirement and no threshold is re
    - Where the question is position, both pictures are drawn in black on white. A comparison is
      only as strong as its contrast.
 4. **A spec file written or changed runs repeatedly before it goes in.** Locally that is
-   `--repeat-each` on both hosts. In CI, the spec files a push to a pull request changes run
-   three times on each host and browser (`browser-repeat`); the push that opens the pull
-   request takes all of the pull request's. `retries` stays 0.
+   `--repeat-each` on both hosts. In CI, the spec files a pull request changes run three times on
+   each host and browser (`browser-repeat`), until each has passed that as it stands. `retries`
+   stays 0.
    - *Changed the same day, with the user.* The job first took every spec file the pull request
      changes, on every push. On #42 that was 17 files and 1158 tests (run 36952902974): longer
      than the full run, and 60 minutes were not enough on WebAssembly. Two shards would still
      have taken about 40, and the user judged that to slow development too much. Taking only
      what each push changed keeps the job inside the full run's time. A spec file is still
      repeated in the push that changes it.
+   - *Changed on 2026-12-25; merging it is the user's decision.* It was not always repeated: a push
+     calls off the run before it, and what that run was to repeat was asked for by no later one. A
+     rebase is such a push. And a stack pushed as a whole is judged at its top alone (ADR-0920
+     section 8), which repeated what the top itself changes: one file of the five that the stack
+     under #787 changed (run 51731536811). Of the 28 changes to a spec file that went into `main` on
+     2026-12-24 and 25, eleven had never been repeated as they were. What is repeated now is what
+     differs from the newest commit whose repeats passed, on the pull request's branch or on the
+     nearest one it stands on (`tools/scripts/judged-by.mjs repeated`). Once they have passed, a
+     push that changes no spec file still repeats none. Repeats that failed are run again, where a
+     push that mended the product alone went in without them. A run from before this rule is not
+     believed, since it had repeated only what one push changed: the next run of each pull request
+     open that day repeats all that it changes.
 
 5. **A wait's bound tells a hang, never a speed** *(2026-10-08, decided with the user)*.
    Performance never gates (CLAUDE.md), so a test fails on what the app did, never on how long it

@@ -9,6 +9,7 @@ using ExGrid.Columns;
 using ExGrid.Components;
 using ExGrid.Rows;
 using ExGrid.Selection;
+using ExGrid.Undo;
 using ScriptFunction = global::ExGrid.Data.ScriptFunction;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -73,6 +74,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     /// <summary>How many leading columns stay in place while the rest scroll (ADR-0007).</summary>
     [Parameter] public int PinnedColumnCount { get; set; }
+
+    /// <summary>How many of the last columns stay at the right edge while the rest scroll (ADR-0857); none unless set. In a
+    /// Viewport too narrow to leave the scrolling columns 40 pixels between the two pinned blocks, neither is held until it
+    /// widens. A <c>GridViewState</c> does not carry it: keep it beside one.</summary>
+    [Parameter] public int PinnedTrailingColumnCount { get; set; }
 
     /// <summary>How many of the result's first rows stay under the header while the rest scroll (ADR-0600): rows of
     /// the result, which a press, a drag, a copy and the keys reach as any other. The source must hand them wherever
@@ -203,6 +209,61 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool ShowFormulaBar { get; set; }
 
+    /// <summary>Shows the Group Panel (ADR-0862): a band above the header that holds the columns in <see cref="GroupedBy"/>, to
+    /// drop headers on. Its height is the header row's and comes off the Viewport's. Off unless set; the column menu carries
+    /// the grouping's commands either way.</summary>
+    [Parameter] public bool ShowGroupPanel { get; set; }
+
+    /// <summary>The names of the columns the rows are grouped by, outermost first, as your source groups them: none for an
+    /// empty list. The grid groups nothing by it (ADR-0001). A name the grid has no column of is shown as it is. Given
+    /// together with <see cref="OnGroupedByChanged"/>.</summary>
+    [Parameter] public IReadOnlyList<string>? GroupedBy { get; set; }
+
+    /// <summary>Hears the columns the user asked to group by, outermost first (ADR-0862): group your source by them
+    /// (<see cref="Rows.RowGroups{TRow}.SetBy"/>) and set <see cref="GroupedBy"/> to them.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnGroupedByChanged { get; set; }
+
+    /// <summary>
+    /// Shows the Search Box (ADR-0852): a band above the header with one field, whose words the rows are narrowed to.
+    /// A row stays while every word is in some column the grid shows, as that column is displayed, and it meets the
+    /// columns' own conditions; the source is handed them as one <see cref="GridFilter"/>, its
+    /// <see cref="GridFilter.Search"/>. Its height is the header row's and comes off <see cref="ViewportHeight"/>.
+    /// Off unless given; <see cref="SearchAsync"/> searches either way, for a box of your own.
+    /// </summary>
+    [Parameter] public bool ShowSearchBox { get; set; }
+
+    /// <summary>
+    /// Shows the Filter Row (ADR-0853): a field under each header, whose text is the column's condition. A bare text is
+    /// looked for inside a text column and is the value of any other; <c>=</c>, <c>&lt;&gt;</c>, <c>&gt;</c>, <c>&gt;=</c>,
+    /// <c>&lt;</c> and <c>&lt;=</c> compare. Its height is the header row's and comes off <see cref="ViewportHeight"/>.
+    /// Off unless given, and with <see cref="HideHeader"/> there is none.
+    /// </summary>
+    [Parameter] public bool ShowFilterRow { get; set; }
+
+    /// <summary>Shows nothing where the pointer rests on a cell or a header that is cut (ADR-0859): its whole text is shown
+    /// there unless set, below it, and <see cref="CellMessageOf"/>'s sentence stands in its place where it has one.</summary>
+    [Parameter] public bool HideFullText { get; set; }
+
+    /// <summary>Says that there is nothing to show where the grid has no rows, and offers to clear a filter that left none
+    /// (ADR-0859). Off unless set, because a grid handed no rows cannot tell whether they are still on their way: say so with
+    /// <see cref="IGridSource{TRow}.IsLoading"/>, as a source that fetches does, and nothing is said until they are there.</summary>
+    [Parameter] public bool ShowEmptyMessage { get; set; }
+
+    /// <summary>
+    /// Shows the Filter Builder (ADR-0855): a band above the header that says the conditions across columns, and whose
+    /// button opens a panel to put them together with And, Or and groups. The source is handed them as its
+    /// <see cref="GridFilter"/>'s <see cref="GridFilter.Where"/>. Its height is the header row's and comes off
+    /// <see cref="ViewportHeight"/>; beside the Search Box the two share one band. Off unless given.
+    /// </summary>
+    [Parameter] public bool ShowFilterBuilder { get; set; }
+
+    /// <summary>
+    /// Every column the user can show, those shown now and those hidden (ADR-0856): the column menu then offers
+    /// <em>Columns…</em>, which opens the Column Panel, where the user shows, hides and orders them in one place. Each of
+    /// <see cref="Columns"/> is one of them. Set together with <see cref="OnColumnsChosen"/>.
+    /// </summary>
+    [Parameter] public IReadOnlyList<ColumnChoice>? ColumnChoices { get; set; }
+
     /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
@@ -221,11 +282,37 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Hears Delete over editable cells (ADR-0035): the Consumer clears them.</summary>
     [Parameter] public EventCallback<GridClearIntent> OnClear { get; set; }
 
+    /// <summary>
+    /// Hears the user ask for new rows (ADR-0858): Ctrl+Shift+Plus, and <i>Insert rows above</i> and <i>Insert rows
+    /// below</i> on the Context Menu, which are there only while this is set. The Consumer makes the rows, puts them in its
+    /// data and says so with <see cref="GridInsertRowsIntent{TRow}.Added"/>, and the grid goes to the first of them. The
+    /// inputs made until the handler completes wait, so what is typed next goes into the new row.
+    /// </summary>
+    [Parameter] public EventCallback<GridInsertRowsIntent<TRow>> OnInsertRows { get; set; }
+
+    /// <summary>
+    /// Hears the user ask for the selected rows to go (ADR-0858): Ctrl+Minus, and <i>Delete rows</i> on the Context Menu,
+    /// which is there only while this is set. The grid asks nobody whether it is meant; a Consumer that wants the user
+    /// asked asks before it writes. It says so with <see cref="GridDeleteRowsIntent.Deleted"/>, and the Focus goes to the
+    /// row that took the first one's place.
+    /// </summary>
+    [Parameter] public EventCallback<GridDeleteRowsIntent> OnDeleteRows { get; set; }
+
     /// <summary>Hears Ctrl+Z (ADR-0012): undo is the Consumer's.</summary>
     [Parameter] public EventCallback OnUndo { get; set; }
 
     /// <summary>Hears Ctrl+Y (ADR-0012): redo is the Consumer's.</summary>
     [Parameter] public EventCallback OnRedo { get; set; }
+
+    /// <summary>
+    /// The history Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z ask (ADR-0790): the <see cref="GridUndoStack"/> the source records in, or
+    /// a store's own. Given one, the grid takes those keys always, save in an open Cell Editor, where they undo the typing,
+    /// and says when there is nothing to undo; runs the handler of each gesture that writes as one step of it; and holds the
+    /// inputs made while an answer is out. The cells a step put back are selected and brought into view where the source is
+    /// an <see cref="IRestoringSource{TRow}"/>, whoever asked for the step. Not given beside <see cref="OnUndo"/> or
+    /// <see cref="OnRedo"/>, whose keys these are.
+    /// </summary>
+    [Parameter] public IGridHistory? History { get; set; }
 
     /// <summary>Hears every gesture the grid refused, by kind and reason (ADR-0005, ADR-0350 section 16).</summary>
     [Parameter] public EventCallback<GridRefusal<TRow>> OnRefused { get; set; }
@@ -233,8 +320,27 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Hears a column's width set by a drag or by Size to fit (ADR-0016): the Consumer declares it.</summary>
     [Parameter] public EventCallback<ColumnWidthChange> OnColumnWidthChanged { get; set; }
 
+    /// <summary>
+    /// Hears a Computed Column the user added, changed or removed (ADR-0894). A column's menu offers a new one while this is
+    /// heard, in a form of the grid's own, and changing or removing on one there is. The grid changes nothing: hold the
+    /// definitions, apply the change with <see cref="ComputedColumns.After"/>, and hand back the columns
+    /// <see cref="ComputedColumns.With{TRow}"/> makes.
+    /// </summary>
+    [Parameter] public EventCallback<ComputedColumnChange> OnComputedColumnChanged { get; set; }
+
+    /// <summary>Hears a row's height set by the user (ADR-0871), once per gesture: a drag on its Row Heading's lower edge,
+    /// applied on release and never live, a double click there, which asks for the height the row needs, and the Context
+    /// Menu's Row height… and Fit row height. On a row wholly selected it acts on every whole row selected, as in Excel.
+    /// The grid changes nothing: the Consumer keeps the height, and its source names it (ADR-0870). Without it no Row
+    /// Heading has a grip and the Context Menu has neither command.</summary>
+    [Parameter] public EventCallback<RowHeightChange> OnRowHeightChanged { get; set; }
+
     /// <summary>Hears the columns' order after a header drag (ADR-0032): the Consumer reorders them.</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> OnColumnOrderChanged { get; set; }
+
+    /// <summary>Hears the columns chosen in the Column Panel, once, when it is accepted (ADR-0856): the Consumer sets
+    /// <see cref="Columns"/> and <see cref="PinnedColumnCount"/> by them. Set together with <see cref="ColumnChoices"/>.</summary>
+    [Parameter] public EventCallback<ColumnsChosen> OnColumnsChosen { get; set; }
 
     /// <summary>Hears Hide from the column menu: the Consumer leaves the column out.</summary>
     [Parameter] public EventCallback<string> OnColumnHidden { get; set; }
@@ -247,6 +353,10 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     /// <summary>Hears Pin or Unpin from the column menu: the Consumer sets <see cref="PinnedColumnCount"/>.</summary>
     [Parameter] public EventCallback<int> OnPinnedCountChanged { get; set; }
+
+    /// <summary>Hears how many of the last columns the column menu asks to pin at the right edge (ADR-0857): the Consumer sets
+    /// <see cref="PinnedTrailingColumnCount"/>. The command is left out of the menu without it.</summary>
+    [Parameter] public EventCallback<int> OnPinnedTrailingCountChanged { get; set; }
 
     /// <summary>Hears the Cell Editor open and close.</summary>
     [Parameter] public EventCallback<bool> OnEditingChanged { get; set; }
@@ -436,6 +546,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     {
         TemplateCellSlot.Name => TemplateCellSlot.Of(context),
         PopoverSlot.Name => PopoverSlot.Of(context),
+        RowPanelSlot.Name => RowPanelSlot.Of(context),
         _ => RazorSlot.ViewOf(name, context),
     });
     private IGridChrome? _renderedChrome;
@@ -448,6 +559,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// its own among them (ADR-0005, as amended 2026-10-20).</summary>
     internal HeldCalls Calls { get; } = new();
     private readonly Dictionary<long, CancellationTokenSource> _asked = [];
+    // The rows a question was answered with that the browser has yet to ask for, by the question's id (ADR-0980).
+    private readonly Dictionary<long, RowsOwed<TRow>> _rowsOwed = [];
     private readonly Queue<Heard> _heard = new();
     private readonly Dictionary<long, CancellationTokenSource> _answers = [];
     // The highest answer registered yet, and the answers cancelled before their call was taken in: a held call's
@@ -536,11 +649,17 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             throw new InvalidOperationException("OnCountErrors is set beside OnFindError: the Error Count counts the cells the error step visits, and "
                 + "pressing it is that step (ADR-0381).");
         }
+        if (History is not null && (OnUndo.HasDelegate || OnRedo.HasDelegate))
+        {
+            throw new InvalidOperationException("A grid given History takes no OnUndo or OnRedo: Ctrl+Z and Ctrl+Y ask the history, and one key "
+                + "has one owner (ADR-0790).");
+        }
         ScriptColumns.Check(Columns);
         TakeScripts();
         TakePointedAt();
         // The Consumer's popover is drawn from the page's state, which this render of the page may have changed.
         RedrawPopover();
+        RedrawRowPanels();
         if (!ReferenceEquals(Chrome, _renderedChrome))
         {
             // Another Chrome draws the slots standing, and the script wires what it drew.
@@ -587,6 +706,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             if (_source is not null)
             {
                 _source.StateChanged -= OnSourceChanged;
+                LetGoOfRowFit(_source);
                 (_source as IBindsToOneCircuit)?.Binding.Detach(this);
                 _sourceReplaced = true;
             }
@@ -595,6 +715,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             _queryAsked = 0;
             _toldColumns = null;
             source.StateChanged += OnSourceChanged;
+            // What it already says a step put back is an earlier step's, and is not shown (ADR-0790 section 3).
+            _restoredSent = (source as IRestoringSource<TRow>)?.Restored;
             // A Template cell standing is drawn again under the new source, as under new columns (ADR-0020).
             _renderOwed |= _slots.Any;
         }
@@ -630,6 +752,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 _renderOwed |= _slots.Any;
             }
         }
+        TellRowFit(source);
     }
 
     // The Consumer's functions of Formula entry, taken as the grid is made: their modules load before the grid is
@@ -735,6 +858,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         {
             TemplateCellSlot cell => TemplateFragment(cell),
             PopoverSlot popover => PopoverFragment(popover),
+            RowPanelSlot panel => RowPanelFragment(panel),
             _ => RazorSlot.Fragment(Chrome, name, view),
         });
     }
@@ -881,6 +1005,34 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return await grid.InvokeAsync<bool>("placeSelection", placed, ScriptJson.Cell(focus), rowSequenceVersion);
     }
 
+    /// <summary>
+    /// Searches the rows for <paramref name="text"/> (ADR-0852), as the Search Box does, for a box of the Consumer's own:
+    /// every word of it must be in some column the grid shows, as it is displayed. The source is handed its Filter with
+    /// the Search beside the columns' own conditions; a text of no word takes the Search away. It throws where no column
+    /// can be searched.
+    /// </summary>
+    public async Task SearchAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var grid = _grid ?? throw new InvalidOperationException("This ExGrid is not attached: a grid not drawn searches nothing.");
+        await SendStateAsync();
+        await grid.InvokeVoidAsync("search", text);
+    }
+
+    /// <summary>
+    /// Commits the open edit, as Enter would without moving the Focus, for a press of the Consumer's own outside the grid
+    /// that reads the rows: a Save (ADR-0858). It completes once the commit has landed, behind every input made before it,
+    /// so <see cref="OnEdit"/> has been heard. Await it from a handler of the page's, never from one of the grid's own
+    /// events, which the commit would wait behind.
+    /// </summary>
+    /// <returns>True with no edit open any more; false where a refusal or a Reject keeps the editor open.</returns>
+    /// <exception cref="InvalidOperationException">The grid is not attached yet.</exception>
+    public async Task<bool> CommitEditAsync()
+    {
+        var grid = _grid ?? throw new InvalidOperationException("This ExGrid is not attached: a grid not drawn commits nothing.");
+        return await grid.InvokeAsync<bool>("commitEdit");
+    }
+
     /// <summary>Hands the keyboard to the grid (ADR-0080).</summary>
     public async Task FocusAsync()
     {
@@ -1013,6 +1165,53 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return null;
     }
 
+    // The Row Panels open in the browser (ADR-0876), which read the page's state and are drawn again with it.
+    private readonly HashSet<RowPanelContents<TRow>> _rowPanels = [];
+    private Action<RowPanelContents<TRow>, bool>? _rowPanelStanding;
+
+    private void RowPanelStanding(RowPanelContents<TRow> contents, bool standing)
+    {
+        if (standing)
+            _rowPanels.Add(contents);
+        else
+            _rowPanels.Remove(contents);
+    }
+
+    // A panel whose RowPanel the page took away goes with the slot the core takes away.
+    private void RedrawRowPanels()
+    {
+        if (RowPanel is not { } draw)
+            return;
+        foreach (var contents in _rowPanels)
+            contents.Redraw(draw);
+    }
+
+    private RenderFragment? RowPanelFragment(RowPanelSlot panel)
+    {
+        if (RowPanel is not { } draw)
+            return null;
+        return builder =>
+        {
+            builder.OpenComponent<RowPanelContents<TRow>>(0);
+            builder.AddComponentParameter(1, nameof(RowPanelContents<TRow>.Row), _rows.RowOf(panel.Row));
+            builder.AddComponentParameter(2, nameof(RowPanelContents<TRow>.Draw), draw);
+            builder.AddComponentParameter(3, nameof(RowPanelContents<TRow>.Standing), _rowPanelStanding ??= RowPanelStanding);
+            builder.CloseComponent();
+        };
+    }
+
+    // The panels the source has open, refused by name where nothing fills them: the reader would meet an empty room.
+    private RowHeights? RowPanelHeightsOf(IGridSource<TRow> source)
+    {
+        var heights = (source as IRowPanelsSource)?.RowPanelHeights;
+        if (heights is { End: > 0 } && RowPanel is null)
+        {
+            throw new InvalidOperationException($"{source.GetType().Name} has a Row Panel open under row {heights.Runs().First().Row}, and this grid was given no "
+                + "RowPanel to fill it (ADR-0876).");
+        }
+        return heights;
+    }
+
     private void RenderSlots()
     {
         _renderOwed = true;
@@ -1134,6 +1333,9 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     private string AttachJson(string options) => Json(json =>
     {
+        // A grid attached has been sent no heights, whatever one before it was.
+        _heightsSent = default;
+        _panelHeightsSent = default;
         json.WriteStartObject();
         json.WritePropertyName("options");
         json.WriteRawValue(options);
@@ -1158,6 +1360,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         // Over Rows, OnSummarize answers in place of the source the grid made (ADR-0440).
         json.WriteBoolean("summarizes", source.CanSummarize && !(Rows is not null && OnSummarize is not null));
         json.WriteBoolean("pinsRows", source is IPinnedRowsSource<TRow>);
+        json.WriteBoolean("fitsRows", source is IRowFitSource<TRow>);
         json.WriteEndObject();
     }
 
@@ -1176,18 +1379,23 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             for (var at = from; at < to; at++)
                 _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
             json.WriteEndArray();
-            WriteBeyond(json, source, window, from, to);
+            WriteBeyond(json, source, window);
             WritePinned(json, source, window, from, to);
             WriteGroupSpans(json, source, window, from, to);
+            WriteRowHeights(json, (source as IRowHeightsSource)?.RowHeights, ref _heightsSent, "heights", "rowHeights");
+            WriteRowHeights(json, RowPanelHeightsOf(source), ref _panelHeightsSent, "panels", "panelHeights");
             json.WriteNumber("windowStart", to > from ? from : source.WindowStart);
             if (source.TotalCount is { } total)
                 json.WriteNumber("totalCount", total);
             else
                 json.WriteNull("totalCount");
             json.WriteBoolean("loading", source.IsLoading);
+            if (source.AnswerFailed)
+                json.WriteBoolean("failed", true);
             json.WriteNumber("rowSequenceVersion", source.RowSequenceVersion);
             json.WriteString("query", GridViewStateJson.WriteQuery(new GridQuery(new RowRange(0, 1), source.Sorts, source.Filter)));
             json.WriteNumber("asked", _queryAsked);
+            WriteRestored(json, source, window);
             WriteSurfaceState(json);
             json.WriteEndObject();
         }), new RowsRead(_columnsVersion, source.RowKey));
@@ -1213,6 +1421,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (ViewportWidth is { } width)
             WriteSize(json, "viewportWidth", width);
         json.WriteNumber("pinnedColumnCount", PinnedColumnCount);
+        json.WriteNumber("pinnedTrailingColumnCount", PinnedTrailingColumnCount);
         json.WriteNumber("pinnedRowCount", PinnedRowCount);
         json.WriteNumber("pinnedTrailingRowCount", PinnedTrailingRowCount);
         json.WriteBoolean("virtualiseColumns", VirtualiseColumns);
@@ -1229,6 +1438,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             ScriptMetricsJson.WritePresentationDefaults(json, "presentationDefaults", presentation);
         if (Font is { } font)
             ScriptMetricsJson.WriteFont(json, "font", font);
+        if (History is not null)
+            json.WriteBoolean("history", true);
         json.WriteBoolean("hideColumnMenu", HideColumnMenu);
         json.WriteString("headerDisplay", ScriptJson.Camel(HeaderDisplay));
         json.WriteBoolean("hideCopyWithHeaders", HideCopyWithHeaders);
@@ -1238,12 +1449,49 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         json.WriteBoolean("pasteMaySpill", PasteMaySpill);
         json.WriteBoolean("showFillHandle", ShowFillHandle);
         json.WriteBoolean("showFormulaBar", ShowFormulaBar);
+        if (GroupedBy is not null != OnGroupedByChanged.HasDelegate || (ShowGroupPanel && GroupedBy is null))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(GroupedBy)} and {nameof(OnGroupedByChanged)} are given together, and {nameof(ShowGroupPanel)} only with them: a grouping nobody " +
+                "hears could not be changed (ADR-0862).");
+        }
+        if (GroupedBy is { } groupedBy)
+        {
+            json.WriteBoolean("showGroupPanel", ShowGroupPanel);
+            json.WriteStartArray("groupedBy");
+            foreach (var name in groupedBy)
+                json.WriteStringValue(name);
+            json.WriteEndArray();
+        }
+        json.WriteBoolean("showSearchBox", ShowSearchBox);
+        json.WriteBoolean("showFilterRow", ShowFilterRow);
+        json.WriteBoolean("hideFullText", HideFullText);
+        json.WriteBoolean("showEmptyMessage", ShowEmptyMessage);
+        json.WriteBoolean("showFilterBuilder", ShowFilterBuilder);
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);
         if (CopyCellCap is { } copyCap)
             json.WriteNumber("copyCellCap", copyCap);
         if (PasteByteCap is { } pasteCap)
             json.WriteNumber("pasteByteCap", pasteCap);
+        if (ColumnChoices is { } choices)
+        {
+            json.WriteStartArray("columnChoices");
+            foreach (var choice in choices)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", choice.Name);
+                if (choice.Header is { } header)
+                    json.WriteString("header", header);
+                json.WriteStartArray("groups");
+                foreach (var label in choice.Groups)
+                    json.WriteStringValue(label);
+                json.WriteEndArray();
+                json.WriteBoolean("required", choice.Required);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         if (HeaderGroups is { } groups)
         {
             json.WriteStartArray("headerGroups");
@@ -1374,13 +1622,20 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("paste", OnPaste.HasDelegate);
         yield return ("fill", OnFill.HasDelegate);
         yield return ("clear", OnClear.HasDelegate);
+        yield return ("insertRows", OnInsertRows.HasDelegate);
+        yield return ("deleteRows", OnDeleteRows.HasDelegate);
         yield return ("undo", OnUndo.HasDelegate);
         yield return ("redo", OnRedo.HasDelegate);
         yield return ("refused", OnRefused.HasDelegate);
         yield return ("columnWidthChanged", OnColumnWidthChanged.HasDelegate);
+        yield return ("computedColumnChanged", OnComputedColumnChanged.HasDelegate);
+        yield return ("rowHeightChanged", OnRowHeightChanged.HasDelegate);
         yield return ("columnOrderChanged", OnColumnOrderChanged.HasDelegate);
+        yield return ("groupedByChanged", OnGroupedByChanged.HasDelegate);
+        yield return ("columnsChosen", OnColumnsChosen.HasDelegate);
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
         yield return ("pinnedCountChanged", OnPinnedCountChanged.HasDelegate);
+        yield return ("pinnedTrailingCountChanged", OnPinnedTrailingCountChanged.HasDelegate);
         yield return ("headerGroupToggled", OnHeaderGroupToggled.HasDelegate);
         yield return ("rowToggled", OnRowToggled.HasDelegate);
         yield return ("editingChanged", OnEditingChanged.HasDelegate);
@@ -1488,19 +1743,53 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return at >= from && at < to;
     }
 
-    // The held row, where the source's Window holds it once and outside the rows sent: the browser follows the edit's
-    // row there, and the commit lands on it (ADR-0440 section 5, LV-20). A key the Window holds twice, or not at all,
-    // sends nothing, and the browser refuses the commit as RowLeftTheWindow.
-    private void WriteBeyond(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window, int from, int to)
+    // The Focus's position in the result while it stands outside the rows the browser asked for, of the source numbered
+    // _focusGeneration, or null.
+    private int? _focusAt;
+    private int _focusGeneration;
+
+    /// <summary>The browser names the Focus's position once its row is no longer among the rows it asked for, or none
+    /// (ADR-0051's section of 2026-12-25): while one is held, the state names the row there past the rows sent wherever the
+    /// source's Window holds it, so the Formula Bar goes on showing the cell and an edit of it is entered.</summary>
+    internal Task HoldPositionAsync(int generation, int? position)
     {
-        if (HeldPosition(source) is not { } at || (at >= from && at < to))
+        if (SourceOf(generation) is not { } source)
+            return Task.CompletedTask;
+        _focusAt = position;
+        _focusGeneration = generation;
+        // Told ahead of the range that leaves the row out, the state that answers the range names it. A row already out
+        // of the rows sent goes now.
+        if (!_attached || FocusBeyond(source) is null)
+            return Task.CompletedTask;
+        _stateOwed = true;
+        return SendStateAsync();
+    }
+
+    // The Focus's position where the source's Window holds its row outside the rows sent, or null.
+    private int? FocusBeyond(IGridSource<TRow> source) =>
+        _focusAt is { } at && _focusGeneration == _generation && at >= source.WindowStart
+        && at < source.WindowStart + source.Window.Count && !InSlice(source, at) ? at : null;
+
+    // The rows the browser holds outside the rows sent, wherever the source's Window has them: the Focus's, and the one an
+    // edit follows by its key, held once, where the commit lands (ADR-0440 section 5, LV-20). A key the Window holds twice,
+    // or not at all, sends nothing, and the browser refuses the commit as RowLeftTheWindow.
+    private void WriteBeyond(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window)
+    {
+        var focus = FocusBeyond(source);
+        var held = HeldPosition(source) is { } followed && followed != focus && !InSlice(source, followed) ? followed : (int?)null;
+        if (focus is null && held is null)
             return;
         json.WriteStartArray("beyond");
-        json.WriteStartObject();
-        json.WriteNumber("at", at);
-        json.WritePropertyName("row");
-        _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
-        json.WriteEndObject();
+        foreach (var position in new[] { focus, held })
+        {
+            if (position is not { } at)
+                continue;
+            json.WriteStartObject();
+            json.WriteNumber("at", at);
+            json.WritePropertyName("row");
+            _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
+            json.WriteEndObject();
+        }
         json.WriteEndArray();
     }
 
@@ -1521,6 +1810,47 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         _stateOwed = true;
         if (_attached)
             await SendStateAsync();
+    }
+
+    // What the browser's wrapped columns are counted by, and the source it was told to (ADR-0872): null while none wraps.
+    private GridRowFitTerms? _rowFitTerms;
+    private GridRowFit<TRow>? _rowFit;
+
+    /// <summary>The browser laid out its wrapped columns, or has none (ADR-0872): the source is told, and names the heights
+    /// its rows then have in its state.</summary>
+    internal async Task SetRowFitAsync(int generation, JsonElement terms)
+    {
+        if (SourceOf(generation) is not IRowFitSource<TRow> source)
+            return;
+        _rowFitTerms = terms.ValueKind == JsonValueKind.Null ? null : ScriptRowFit.Read(terms);
+        await Telling(() => TellRowFit((IGridSource<TRow>)source));
+    }
+
+    // Counted by the columns and the cells' marks as they stand: one declared again with another value, format or bold is
+    // another fit, though the browser laid out nothing anew.
+    private void TellRowFit(IGridSource<TRow> source)
+    {
+        // Columns declared since the browser laid them out are laid out by it again, which says so: what it said of one no
+        // longer declared, or that no longer wraps, is not counted by meanwhile.
+        if (source is not IRowFitSource<TRow> fitting
+            || (_rowFitTerms is { } terms && !terms.Columns.All(fit => TakenColumns.Any(column => column.Name == fit.Column && column.Wrap is not null))))
+        {
+            return;
+        }
+        if (_rowFitTerms is null ? _rowFit is null : _rowFit?.CountsAs(_rowFitTerms, TakenColumns, CellAppearance) == true)
+            return;
+        _rowFit = _rowFitTerms is null ? null : new GridRowFit<TRow>(_rowFitTerms, TakenColumns, CellAppearance);
+        fitting.OnRowFitChanged(_rowFit);
+    }
+
+    // The source may outlive the grid, or be shown by one whose columns do not wrap.
+    private void LetGoOfRowFit(IGridSource<TRow> source)
+    {
+        _rowFitTerms = null;
+        if (_rowFit is null)
+            return;
+        _rowFit = null;
+        (source as IRowFitSource<TRow>)?.OnRowFitChanged(null);
     }
 
     // The Pinned Rows outside the rows sent, from the Window where it holds them and otherwise from the source's own
@@ -1595,6 +1925,154 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         json.WriteEndObject();
     }
 
+    // What the source last said a step put back, as the browser was last told it (ADR-0790 section 3).
+    private GridRestored<TRow>? _restoredSent;
+
+    // The cells the last undo or redo put back, once for each: found here, where every row of the Window is, unless the source
+    // knows them itself, and said with the Window they stand in. The columns are said by name.
+    private void WriteRestored(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window)
+    {
+        if ((source as IRestoringSource<TRow>)?.Restored is not { } restored || ReferenceEquals(restored, _restoredSent))
+            return;
+        _restoredSent = restored;
+        var cells = restored.Cells ?? RestoredCellFinder.Find(restored.Rows,
+            [.. TakenColumns.Select(column => new RestorableColumn<TRow>(column.Name, column.Info.IsQueryable ? column.Info.Value : null, column.Editable))],
+            source is InMemoryGridSource<TRow> { Tree: not null } held ? [.. window.Select(held.OwnOf)] : window, source.WindowStart);
+        json.WriteStartObject("restored");
+        json.WriteString("direction", ScriptJson.Camel(restored.Direction));
+        json.WriteStartArray("runs");
+        foreach (var run in cells.Runs)
+        {
+            json.WriteStartObject();
+            json.WriteNumber("start", run.Start);
+            json.WriteNumber("count", run.Count);
+            if (run.Columns is { } names)
+            {
+                json.WriteStartArray("columns");
+                foreach (var name in names)
+                    json.WriteStringValue(name);
+                json.WriteEndArray();
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+        json.WriteBoolean("hidden", cells.Hidden);
+        if (restored.WentFrom is { } wentFrom)
+            json.WriteNumber("wentFrom", wentFrom);
+        json.WriteEndObject();
+    }
+
+    // Everything the handler of one gesture writes is one step of the history (ADR-0790 section 2). What a Consumer's own
+    // history does with it is its own; that the handler ran, and ran once, is not.
+    private async Task AsOneStepAsync(Func<Task> write)
+    {
+        if (History is not { } history)
+        {
+            await write();
+            return;
+        }
+        var runs = 0;
+        await history.AsOneStepAsync(() => ++runs == 1
+            ? write()
+            : throw new InvalidOperationException("The grid's History ran a write twice: AsOneStepAsync runs it once (ADR-0790)."));
+        if (runs == 0)
+            throw new InvalidOperationException("The grid's History did not run a write it was handed: AsOneStepAsync runs it (ADR-0790).");
+    }
+
+    // Ctrl+Z or Ctrl+Y asked of the history, and what became of the step as the browser says it: a refusal in the grid's
+    // words, or the history's own.
+    private Func<Task<string?>> PrepareStep(JsonElement payload)
+    {
+        var direction = ScriptJson.Member<GridStepDirection>(payload);
+        return async () =>
+        {
+            var history = History ?? throw new InvalidOperationException("Internal: the browser asked for a step of History, which the Consumer took away.");
+            var source = _source ?? throw new InvalidOperationException("Internal: the grid has no source.");
+            // What a live source gathered is in the Window first, as before a commit (ADR-0142 D5): a cell a step is refused
+            // over is one the user can see.
+            source.PublishGathered();
+            var undo = direction == GridStepDirection.Undo;
+            var outcome = !(undo ? history.CanUndo : history.CanRedo) ? GridStepOutcome.Nothing
+                : await (undo ? history.UndoAsync() : history.RedoAsync());
+            string? words = null;
+            if (outcome.Result == GridStepResult.Refused)
+            {
+                var (row, at) = Standing(source, outcome.Row);
+                words = outcome.Message ?? RefusedWords(direction, at, outcome.Column);
+                await OnRefused.InvokeAsync(new GridRefusal<TRow>.History(HistoryRefusalReason.StepRefused, direction, row, outcome.Column, outcome.Message));
+            }
+            return Json(json =>
+            {
+                json.WriteStartObject();
+                json.WriteString("kind", ScriptJson.Camel(outcome.Result));
+                if (words is not null)
+                    json.WriteString("message", words);
+                json.WriteEndObject();
+            });
+        };
+    }
+
+    // The row a history named, where the Window holds it, and its place in the result.
+    private static (TRow? Row, int At) Standing(IGridSource<TRow> source, object? row)
+    {
+        var window = source.Window;
+        for (var i = 0; row is not null && i < window.Count; i++)
+        {
+            if (ReferenceEquals(window[i], row))
+                return (window[i], source.WindowStart + i);
+        }
+        return (null, -1);
+    }
+
+    private string RefusedWords(GridStepDirection direction, int at, string? column)
+    {
+        var undo = direction == GridStepDirection.Undo;
+        if (column is null || Declared(column) is not { } declared)
+            return WordsOf(undo ? HistoryLabelIds.UndoRefused : HistoryLabelIds.RedoRefused);
+        var words = at < 0
+            ? WordsOf(undo ? HistoryLabelIds.UndoRefusedColumn : HistoryLabelIds.RedoRefusedColumn)
+            : WordsOf(undo ? HistoryLabelIds.UndoRefusedCell : HistoryLabelIds.RedoRefusedCell);
+        return words
+            .Replace(HistoryLabelIds.RowPlaceholder, (at + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(HistoryLabelIds.ColumnPlaceholder, declared.Header, StringComparison.Ordinal);
+    }
+
+    private string WordsOf(string id) => CommandLabel?.Invoke(id) ?? BuiltInCommandLabels.For(id);
+
+    // The heights the browser was last sent, of rows and of Row Panels, and the source numbered so that they are of; the
+    // version names them to it.
+    private (int Generation, RowHeights? Heights, int Version) _heightsSent;
+    private (int Generation, RowHeights? Heights, int Version) _panelHeightsSent;
+    private int _heightsVersion;
+
+    // The heights of the result's rows (ADR-0870), or of the panels under them (ADR-0876). They are the whole result's, so
+    // they cross once: a state says which it was read under by their version, and carries them only where the browser has not
+    // been sent those.
+    private void WriteRowHeights(
+        Utf8JsonWriter json, RowHeights? named, ref (int Generation, RowHeights? Heights, int Version) sent, string version, string runs)
+    {
+        if (named is not { } heights)
+            return;
+        if (sent.Generation == _generation && ReferenceEquals(sent.Heights, heights))
+        {
+            json.WriteNumber(version, sent.Version);
+            return;
+        }
+        sent = (_generation, heights, ++_heightsVersion);
+        json.WriteNumber(version, _heightsVersion);
+        json.WriteStartArray(runs);
+        // Three numbers a run: the rows between it and the one before, its rows, and their height.
+        var end = 0;
+        foreach (var run in heights.Runs())
+        {
+            json.WriteNumberValue(run.Row - end);
+            json.WriteNumberValue(run.Count);
+            json.WriteNumberValue(run.HeightPx);
+            end = run.Row + run.Count;
+        }
+        json.WriteEndArray();
+    }
+
     // What the grid tells its source is the Consumer's code running: what it throws fails the component as a
     // handler of Blazor's own does, so the error UI or an error boundary says so, rather than a promise the
     // browser was left with.
@@ -1663,25 +2141,27 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
     }
 
-    internal async Task<string> RowsAsync(int generation, long id, int start, int count)
+    /// <summary>The rows the source answers for a range, a part of them now and the rest as the browser asks for more
+    /// (<see cref="MoreRowsAsync"/>, ADR-0980). <paramref name="columns"/> are the only columns a copy reads, by their places
+    /// in the columns numbered <paramref name="columnsVersion"/>; without them a row crosses whole and may be handed back.</summary>
+    internal async Task<string> RowsAsync(int generation, long id, int start, int count, int[]? columns, int columnsVersion)
     {
         var source = SourceOf(generation) ?? throw new OperationCanceledException("The source asked was replaced.");
         using var asked = Ask(id);
         try
         {
             var rows = await source.GetRowsAsync(new RowRange(start, count), asked.Token);
-            return _rows.Sending(sequence => Json(json =>
-            {
-                json.WriteStartObject();
-                json.WriteNumber("seq", sequence);
-                json.WriteNumber("cv", _columnsVersion);
-                json.WriteStartArray("rows");
-                foreach (var row in rows)
-                    // Read for a copy or a find, never painted: what a row paints is not asked.
-                    _rows.Write(json, row, TakenColumns, source.RowKey, paint: null, _pointedAt?.TableRow);
-                json.WriteEndArray();
-                json.WriteEndObject();
-            }));
+            // Called off while a source that hears no cancel answered: nobody asks for the rest of these.
+            asked.Token.ThrowIfCancellationRequested();
+            // Places among columns replaced meanwhile name others: the browser asks again once it has the columns of now.
+            if (columns is not null && columnsVersion != _columnsVersion)
+                return new RowsOwed<TRow>([], TakenColumns, _columnsVersion, columns, source.RowKey).Moved();
+            // Held as the source answered it, whatever the list it answered with comes to hold.
+            var owed = new RowsOwed<TRow>([.. rows], TakenColumns, _columnsVersion, columns, source.RowKey);
+            var part = owed.Next(_rows, _pointedAt?.TableRow);
+            if (!owed.Sent)
+                _rowsOwed[id] = owed;
+            return part;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1693,6 +2173,27 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         finally
         {
             _asked.Remove(id);
+        }
+    }
+
+    /// <summary>The next part of the rows question <paramref name="id"/> was answered with (ADR-0980).</summary>
+    internal async Task<string> MoreRowsAsync(long id)
+    {
+        if (!_rowsOwed.TryGetValue(id, out var owed))
+            throw new OperationCanceledException("The rows asked for were called off.");
+        try
+        {
+            var part = owed.Next(_rows, _pointedAt?.TableRow);
+            if (owed.Sent)
+                _rowsOwed.Remove(id);
+            return part;
+        }
+        catch (Exception ex)
+        {
+            // As RowsAsync: a value refused as it crossed fails the component, and the browser's question too.
+            _rowsOwed.Remove(id);
+            await DispatchExceptionAsync(ex);
+            throw;
         }
     }
 
@@ -1776,6 +2277,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     internal void Cancel(long id)
     {
+        _rowsOwed.Remove(id);
         if (_asked.TryGetValue(id, out var asked))
             asked.Cancel();
     }
@@ -1802,7 +2304,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     internal Task<string?> HeardAsync(string kind, JsonElement payload)
     {
         Func<Task<string?>> hand;
-        var answers = kind is "edit" or "paste" or "fill" or "replace";
+        var answers = kind is "edit" or "paste" or "fill" or "replace" or "insertRows" or "deleteRows" or "step";
         try
         {
             hand = kind switch
@@ -1810,6 +2312,9 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 "edit" => PrepareEdit(payload),
                 "paste" => PreparePaste(payload),
                 "fill" => PrepareFill(payload),
+                "insertRows" => PrepareInsertRows(payload),
+                "deleteRows" => PrepareDeleteRows(payload),
+                "step" => PrepareStep(payload),
                 _ => PrepareSurface(kind, payload) ?? Unanswered(Prepare(kind, payload)),
             };
         }
@@ -1850,6 +2355,29 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 json.WriteEndObject();
             });
         }), Answers: true, SendsState: false));
+    }
+
+    /// <summary>The choices a column's <see cref="GridColumn{TRow}.Editor"/> answers for a row (ADR-0850), asked as an edit
+    /// opens on it, of the column as the browser held it, in its turn among the events, and written as a list of
+    /// texts.</summary>
+    internal Task<string?> ChoicesAsync(int columnsVersion, long row, string column)
+    {
+        var edited = _rows.RowOf(row);
+        if (!_declared.TryGetValue(columnsVersion, out var declared))
+            throw new InvalidOperationException(FormattableString.Invariant($"Internal: the browser asked for choices by columns numbered {columnsVersion}, which .NET no longer holds."));
+        var asked = declared.FirstOrDefault(each => each.Name == column)?.Editor?.ChoicesOf
+            ?? throw new InvalidOperationException($"Internal: the browser asked column '{column}' for a row's choices, which it does not answer.");
+        return InTurnAsync(new Heard(async () =>
+        {
+            var choices = ColumnEditor<TRow>.Checked(await asked(edited));
+            return Json(json =>
+            {
+                json.WriteStartArray();
+                foreach (var choice in choices)
+                    json.WriteStringValue(choice);
+                json.WriteEndArray();
+            });
+        }, Answers: true, SendsState: false));
     }
 
     /// <summary>The Consumer's completion for the editor's <paramref name="text"/> and <paramref name="caret"/>
@@ -2153,7 +2681,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     // browser ends what waits on them and tells the user, in the grid's words (KeyRefusalLabelIds.LostOnTheWay).
     private void InputsLost(long first, long last)
     {
-        var words = CommandLabel?.Invoke(KeyRefusalLabelIds.LostOnTheWay) ?? BuiltInCommandLabels.For(KeyRefusalLabelIds.LostOnTheWay);
+        var words = WordsOf(KeyRefusalLabelIds.LostOnTheWay);
         _ = TellInputsLostAsync(first, last, words);
     }
 
@@ -2311,10 +2839,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         var value = Text(payload, "value");
         var seen = Text(payload, "seenText");
         var replaced = Text(payload, "replacedText");
+        var isRead = ScriptJson.EntryRead(payload, out var read);
         return Answered(payload.GetProperty("answer").GetInt64(), async cancelled =>
         {
-            var intent = new GridEditIntent<TRow>(row, column, value) { SeenText = seen, ReplacedText = replaced, CancellationToken = cancelled };
-            await OnEdit.InvokeAsync(intent);
+            var intent = new GridEditIntent<TRow>(row, column, value)
+            {
+                SeenText = seen, ReplacedText = replaced, IsRead = isRead, Read = read, CancellationToken = cancelled,
+            };
+            await AsOneStepAsync(() => OnEdit.InvokeAsync(intent));
             return WriteAnswer(intent.RefusalMessage);
         }, WriteCancelled);
     }
@@ -2323,18 +2855,19 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     {
         var source = payload.GetProperty("source");
         var plan = new PastePlan(ScriptJson.Ranges(payload.GetProperty("targets")),
-            new PasteShape(source.GetProperty("rows").GetInt32(), source.GetProperty("columns").GetInt32()),
-            payload.GetProperty("collapsesSelection").GetBoolean());
+            new PasteShape(source.GetProperty("rows").GetInt32(), source.GetProperty("columns").GetInt32()));
         IReadOnlyList<IReadOnlyList<string>> values = [.. payload.GetProperty("values").EnumerateArray().Select(ScriptJson.Texts)];
         var version = payload.GetProperty("rowSequenceVersion").GetInt32();
         IReadOnlyList<IReadOnlyList<PasteFieldOrigin>> origins = [.. payload.GetProperty("origins").EnumerateArray()
             .Select(row => (IReadOnlyList<PasteFieldOrigin>)[.. row.EnumerateArray().Select(ScriptJson.Member<PasteFieldOrigin>)])];
         var fillSource = ScriptJson.Present(payload, "fillSource", out var fill) ? ScriptJson.Range(fill) : (SelectionRange?)null;
         var enteredAt = ScriptJson.Present(payload, "enteredAt", out var entered) ? ScriptJson.Cell(entered) : (CellPosition?)null;
+        IReadOnlyList<IReadOnlyList<string?>>? marks = ScriptJson.Present(payload, "marks", out var marked)
+            ? [.. marked.EnumerateArray().Select(ScriptJson.TextsOrNulls)] : null;
         return Answered(payload.GetProperty("answer").GetInt64(), async cancelled =>
         {
-            var intent = new GridPasteIntent(plan, values, version, origins, fillSource, enteredAt) { CancellationToken = cancelled };
-            await OnPaste.InvokeAsync(intent);
+            var intent = new GridPasteIntent(plan, values, version, origins, fillSource, enteredAt, marks) { CancellationToken = cancelled };
+            await AsOneStepAsync(() => OnPaste.InvokeAsync(intent));
             return WriteAnswer(intent.IsRefused ? "" : null);
         }, WriteCancelled);
     }
@@ -2347,9 +2880,73 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return Answered(payload.GetProperty("answer").GetInt64(), async cancelled =>
         {
             var intent = new GridFillIntent(source, extension, version) { CancellationToken = cancelled };
-            await OnFill.InvokeAsync(intent);
+            await AsOneStepAsync(() => OnFill.InvokeAsync(intent));
             return WriteAnswer(intent.IsRefused ? "" : null);
         }, WriteCancelled);
+    }
+
+    // What the Consumer said it added is answered by position, read in the source as the handler leaves it: the browser
+    // holds a slice of the rows, and the state that holds them crosses before this answer (ADR-0858).
+    private Func<Task<string?>> PrepareInsertRows(JsonElement payload)
+    {
+        var beside = ScriptJson.Present(payload, "beside", out var id) ? _rows.RowOf(id.GetInt64()) : null;
+        var intent = new GridInsertRowsIntent<TRow>(ScriptJson.Member<RowSide>(payload.GetProperty("side")), beside,
+            payload.GetProperty("position").GetInt32(), payload.GetProperty("count").GetInt32(), payload.GetProperty("rowSequenceVersion").GetInt32());
+        return async () =>
+        {
+            await AsOneStepAsync(() => OnInsertRows.InvokeAsync(intent));
+            if (intent.AddedPlace is { } place)
+                return RowsAnswer(place.Position, place.Count, place.Hidden);
+            if (intent.AddedRows is not { } added)
+                return null;
+            var rows = new HashSet<object>(added, ReferenceEqualityComparer.Instance);
+            int? first = null;
+            var shown = 0;
+            if (_source is { } source)
+            {
+                for (var i = 0; i < source.Window.Count; i++)
+                {
+                    if (!rows.Contains(source.Window[i]))
+                        continue;
+                    first ??= source.WindowStart + i;
+                    shown++;
+                }
+                // A source that fetches may hold a row outside its Window: only one that has every row can say one is hidden.
+                return first is null && source is not InMemoryGridSource<TRow>
+                    ? RowsAnswer(intent.Position, rows.Count, hidden: false)
+                    : RowsAnswer(first, rows.Count, source is InMemoryGridSource<TRow> && shown < rows.Count);
+            }
+            return null;
+        };
+
+        static string RowsAnswer(int? position, int count, bool hidden) => Json(json =>
+        {
+            json.WriteStartObject();
+            if (position is { } at)
+                json.WriteNumber("position", at);
+            else
+                json.WriteNull("position");
+            json.WriteNumber("count", count);
+            json.WriteBoolean("hidden", hidden);
+            json.WriteEndObject();
+        });
+    }
+
+    private Func<Task<string?>> PrepareDeleteRows(JsonElement payload)
+    {
+        IReadOnlyList<RowRange> ranges = [.. payload.GetProperty("ranges").EnumerateArray()
+            .Select(range => new RowRange(range.GetProperty("start").GetInt32(), range.GetProperty("count").GetInt32()))];
+        var intent = new GridDeleteRowsIntent(ranges, payload.GetProperty("rowSequenceVersion").GetInt32());
+        return async () =>
+        {
+            await AsOneStepAsync(() => OnDeleteRows.InvokeAsync(intent));
+            return intent.DeletedCount is not { } count ? null : Json(json =>
+            {
+                json.WriteStartObject();
+                json.WriteNumber("count", count);
+                json.WriteEndObject();
+            });
+        };
     }
 
     /// <summary>A write the user cancelled that was not handed to the Consumer, or whose handler gave up on the token:
@@ -2392,7 +2989,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             case "clear":
             {
                 var intent = new GridClearIntent(ScriptJson.Ranges(payload.GetProperty("targets")), payload.GetProperty("rowSequenceVersion").GetInt32());
-                return () => OnClear.InvokeAsync(intent);
+                return () => AsOneStepAsync(() => OnClear.InvokeAsync(intent));
             }
             case "undo":
                 return () => OnUndo.InvokeAsync();
@@ -2408,10 +3005,42 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 var change = new ColumnWidthChange(Text(payload, "column"), payload.GetProperty("widthPx").GetDouble());
                 return () => OnColumnWidthChanged.InvokeAsync(change);
             }
+            case "computedColumnChanged":
+            {
+                string? format = payload.TryGetProperty("format", out var code) ? code.GetString() : null;
+                ComputedColumnChange change = Text(payload, "kind") switch
+                {
+                    "add" => new ComputedColumnAdded(Text(payload, "header"), Text(payload, "formula"), format, Text(payload, "after")),
+                    "change" => new ComputedColumnEdited(Text(payload, "name"), Text(payload, "header"), Text(payload, "formula"), format),
+                    "remove" => new ComputedColumnRemoved(Text(payload, "name")),
+                    var other => throw new InvalidOperationException($"Internal: the Script Core sent '{other}', which is no change to a Computed Column."),
+                };
+                return () => OnComputedColumnChanged.InvokeAsync(change);
+            }
+            case "rowHeightChanged":
+            {
+                var rows = payload.GetProperty("rows").EnumerateArray()
+                    .Select(run => new RowRange(run.GetProperty("start").GetInt32(), run.GetProperty("count").GetInt32())).ToArray();
+                double? heightPx = payload.TryGetProperty("heightPx", out var px) ? px.GetDouble() : null;
+                var change = new RowHeightChange(rows, heightPx, payload.GetProperty("rowSequenceVersion").GetInt32());
+                return () => OnRowHeightChanged.InvokeAsync(change);
+            }
             case "columnOrderChanged":
             {
                 var order = ScriptJson.Texts(payload);
                 return () => OnColumnOrderChanged.InvokeAsync(order);
+            }
+            case "groupedByChanged":
+            {
+                var groupedBy = ScriptJson.Texts(payload);
+                return () => OnGroupedByChanged.InvokeAsync(groupedBy);
+            }
+            case "columnsChosen":
+            {
+                var chosen = new ColumnsChosen(
+                    ScriptJson.Texts(payload.GetProperty("columns")), ScriptJson.Texts(payload.GetProperty("order")), payload.GetProperty("pinnedCount").GetInt32(),
+                    payload.TryGetProperty("pinnedTrailingCount", out var trailing) ? trailing.GetInt32() : 0);
+                return () => OnColumnsChosen.InvokeAsync(chosen);
             }
             case "columnHidden":
             {
@@ -2422,6 +3051,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             {
                 var count = payload.GetInt32();
                 return () => OnPinnedCountChanged.InvokeAsync(count);
+            }
+            case "pinnedTrailingCountChanged":
+            {
+                var count = payload.GetInt32();
+                return () => OnPinnedTrailingCountChanged.InvokeAsync(count);
             }
             case "headerGroupToggled":
             {
@@ -2483,7 +3117,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                     var refusal = new GridRefusal<TRow>.Action(ActionRefusalReason.ActionWithheld, action.Row, action.ColumnName, action.ActionName);
                     return () => OnRefused.InvokeAsync(refusal);
                 }
-                return () => OnAction.InvokeAsync(action);
+                return () => AsOneStepAsync(() => OnAction.InvokeAsync(action));
             }
             case "nameBoxEntered":
             {
@@ -2511,6 +3145,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             "commit" => new GridRefusal<TRow>.Commit(ScriptJson.Member<CommitRefusalReason>(reason), ScriptJson.Cell(payload.GetProperty("cell")), Text(payload, "column")),
             "find" => new GridRefusal<TRow>.Find(ScriptJson.Member<Finding.FindRefusalReason>(reason)),
             "mark" => new GridRefusal<TRow>.Mark(ScriptJson.Member<Rows.MarkRefusalReason>(reason)),
+            "rows" => new GridRefusal<TRow>.Rows(ScriptJson.Member<RowsRefusalReason>(reason)),
             "placement" => new GridRefusal<TRow>.Placement(ScriptJson.Member<PlacementRefusalReason>(reason)),
             "action" => new GridRefusal<TRow>.Action(ScriptJson.Member<ActionRefusalReason>(reason),
                 ScriptJson.Present(payload, "row", out var row) ? _rows.RowOf(row.GetInt64()) : null,
@@ -2533,12 +3168,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         if (_source is not null)
         {
             _source.StateChanged -= OnSourceChanged;
+            LetGoOfRowFit(_source);
             (_source as IBindsToOneCircuit)?.Binding.Detach(this);
         }
         LetGoOfSurface();
         // A question's continuation may run inside Cancel and take itself off the list.
         foreach (var asked in _asked.Values.ToArray())
             asked.Cancel();
+        _rowsOwed.Clear();
         foreach (var answering in _answers.Values.ToArray())
             answering.Cancel();
         CancelWorks();

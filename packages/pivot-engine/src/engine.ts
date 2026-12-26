@@ -2,20 +2,26 @@
 // builds from them the row and column trees and every total, and lays them out into a Pivot Report. Pure,
 // with no UI. The C# engine's PivotEngine.
 
-import type { PivotAnswer } from './cube/answer';
-import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, type PivotCube } from './cube/cube';
-import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from './cube/query';
+import { expressionReads } from './aggregates/expression';
+import type { Snapshot } from '@ex-grid/data';
+import { PivotRefusals, type PivotAnswer } from './cube/answer';
+import { groupedField, groupedMeta, metasUnder } from './fields/grouped-fields';
+import { groupNamed, pivotFieldGroups, type PivotFieldGroup } from './layout/field-group';
+import type { FieldItems } from './source/aggregation-pass';
+import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, unfilledCube, type PivotCube } from './cube/cube';
+import { defaultMaxLeaves, detailsHidingOf, pivotDetailsQuery, placedFields, queryForLayout, type PivotQuery } from './cube/query';
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
-import { pivotAggregations, type PivotArea } from './layout/pivot-enums';
-import { createPivotFieldPlacement, placementOf, placementsIn, type PivotLayout } from './layout/pivot-layout';
+import { isPivotTimeline, pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
+import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, filtersCarried, takenBaseField, type PivotLayout } from './layout/pivot-layout';
 import { defined, elementAt } from './must';
-import { effectiveLayout, failingItems, labelFilteredPlacements } from './report/effective-layout';
+import { effectiveLayout, failingItems, itemFilteredPlacements, todayOf } from './report/effective-layout';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from './report/value-filter';
+import { everyItem, noDataPlacements, withNoDataItems } from './report/no-data-items';
 import { ItemLabels, ItemOrder, resolveOptions, type PivotOptions } from './report/labels';
 import { buildReport, buildReportSteps, type PivotReport, type PivotReportRow } from './report/report';
-import { allItemsOf, RecordPivotSource, type PivotItemPage } from './source/pivot-source';
-import { Slicer, checkedSlicing, type PivotSlicing } from './source/slicing';
+import { presentRecords, presentSnapshot, RecordPivotSource, type PivotItemPage, type PresentSource } from './source/pivot-source';
+import { Slicer, checkedSlicing, runWhole, type PivotSlicing } from './source/slicing';
 
 /** One Item as Filter… lists it (ADR-0061): its key as a layout writes it, what it is painted as, and
  * whether the layout hides it now. */
@@ -30,17 +36,34 @@ export interface PivotItemInfo {
 
 const areaTitles: Readonly<Record<PivotArea, string>> = Object.freeze({ filters: 'Filters', columns: 'Columns', rows: 'Rows', values: 'Values' });
 const directions: readonly string[] = ['ascending', 'descending'];
-const showValuesAs: readonly string[] = ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'];
 const axes: readonly string[] = ['columns', 'rows'];
 const forms: readonly string[] = ['compact', 'outline', 'tabular'];
 
+// Whether a declared field's Items are dates, not a part of one and not groups. The declaration is a field, or the meta
+// that holds one.
+function holdsDates(declared: PivotField | { readonly field: PivotField } | undefined, grouped: boolean): boolean {
+    if (declared === undefined || grouped) return false;
+    const field = 'field' in declared ? declared.field : declared;
+    return field.type === 'date' && field.datePart === undefined;
+}
+
 /** Refuses by name a layout that names an undeclared field, stands a field in two of Filters, Rows and
  * Columns, orders by a Value Field it does not have, or carries a setting the engine does not know. */
-export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): void {
+export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, PivotField | { readonly field: PivotField }>): void {
+    const groups = pivotFieldGroups(layout.groups ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups groups nothing
+    for (const group of groups) {
+        if (!declared.has(group.field)) {
+            throw new Error(`The layout groups '${group.field}', and no Pivot Field of that name is declared (ADR-0783).`);
+        }
+        if (group.name !== group.field && declared.has(group.name)) {
+            throw new Error(`The layout groups '${group.field}' as '${group.name}', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783).`);
+        }
+    }
+    const placeable = (field: string): boolean => declared.has(field) || groupNamed(groups, field) !== undefined;
     const standing = new Set<string>();
     for (const area of ['filters', 'columns', 'rows'] as const) {
         for (const placement of placementsIn(layout, area)) {
-            if (!declared.has(placement.field)) {
+            if (!placeable(placement.field)) {
                 throw new Error(`The layout places '${placement.field}' in ${areaTitles[area]}, and no Pivot Field of that name is declared (ADR-0060).`);
             }
             if (standing.has(placement.field)) {
@@ -58,17 +81,20 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
                 if (area === 'filters') {
                     throw new Error(`'${placement.field}' stands in Filters with a Label Filter; only a row or column field carries one (ADR-0641).`);
                 }
-                if (placement.hiddenItems.length > 0) {
-                    throw new Error(`'${placement.field}' carries Hidden Items and a Label Filter; a field carries one filter at a time (ADR-0641).`);
-                }
+            }
+            if (layout.multipleFilters !== true && filtersCarried(placement) > 1) {
+                throw new Error(`'${placement.field}' carries several filters, and the layout lets a field carry one at a time: say multipleFilters, or keep one (ADR-0641, ADR-0882).`);
+            }
+            if (placement.dateFilter !== undefined && !holdsDates(declared.get(placement.field), groupNamed(groups, placement.field) !== undefined)) {
+                throw new Error(`'${placement.field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).`);
+            }
+            if (isPivotTimeline(placement.slicer) && !holdsDates(declared.get(placement.field), groupNamed(groups, placement.field) !== undefined)) {
+                throw new Error(`'${placement.field}' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883).`);
             }
             const valueFilter = placement.valueFilter;
             if (valueFilter !== undefined) {
                 if (area === 'filters') {
                     throw new Error(`'${placement.field}' stands in Filters with a Value Filter; only a row or column field carries one (ADR-0641).`);
-                }
-                if (placement.hiddenItems.length > 0 || placement.labelFilter !== undefined) {
-                    throw new Error(`'${placement.field}' carries a Value Filter and another filter; a field carries one filter at a time (ADR-0641).`);
                 }
                 if (valueFilter.value >= layout.values.length) {
                     throw new Error(`'${placement.field}' is filtered by Value Field ${valueFilter.value}, and the layout has ${layout.values.length} (ADR-0641).`);
@@ -77,14 +103,28 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         }
     }
     for (const value of layout.values) {
+        if (!declared.has(value.field) && groupNamed(groups, value.field) !== undefined) {
+            throw new Error(`The layout places '${value.field}' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783).`);
+        }
         if (!declared.has(value.field)) {
             throw new Error(`The layout places '${value.field}' in Values, and no Pivot Field of that name is declared (ADR-0060).`);
         }
         if (!pivotAggregations.includes(value.aggregation)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Aggregation (${value.aggregation}).`);
         }
-        if (!showValuesAs.includes(value.showValuesAs)) {
+        for (const { field } of value.customAggregation === undefined ? [] : expressionReads(value.customAggregation.expression, value.field)) {
+            if (!declared.has(field)) {
+                throw new Error(`The Custom Aggregation '${value.customAggregation?.name}' of '${value.field}' reads '${field}', and no Pivot Field of that name is declared (ADR-0888).`);
+            }
+        }
+        if (!pivotShowValuesAsList.includes(value.showValuesAs)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Show Values As (${value.showValuesAs}).`);
+        }
+        const base = baseProblem(value);
+        if (base !== undefined) throw new Error(base);
+        const baseField = takenBaseField(value);
+        if (baseField !== undefined && !placeable(baseField)) {
+            throw new Error(`The Value Field of '${value.field}' names the Base Field '${baseField}', and no Pivot Field of that name is declared (ADR-0060).`);
         }
         const format = value.numberFormat;
         const problem = format === undefined ? undefined : numberFormatProblem(format);
@@ -93,6 +133,9 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         }
     }
     if (!axes.includes(layout.valuesAxis)) throw new Error(`Unknown ValuesAxis (${layout.valuesAxis}).`);
+    if (layout.valuesPosition !== undefined && (!Number.isInteger(layout.valuesPosition) || layout.valuesPosition < 0)) {
+        throw new Error(`Σ Values stands after a whole number of fields from 0, not ${layout.valuesPosition} (ADR-0782).`);
+    }
     if (!forms.includes(layout.form)) throw new Error(`Unknown report form (${layout.form}).`);
 }
 
@@ -102,13 +145,16 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
  * {@link validateLayout} refuses, and a field list that declares a name twice.
  */
 export function aggregatePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout): PivotCube {
-    const source = new RecordPivotSource(records, fields);
-    const meta = fieldMetas(fields);
+    return aggregatePresent(presentRecords(records, fields), layout);
+}
+
+function aggregatePresent(source: PresentSource, layout: PivotLayout): PivotCube {
+    const meta = fieldMetas(source.fields);
     validateLayout(layout, meta);
     const query = queryForLayout(layout, Number.MAX_SAFE_INTEGER);
     const answer = source.aggregateNow(query);
     if (answer.refusal !== undefined) throw new Error(answer.refusal.message);
-    return buildCube(query, answer, meta, field => allItemsOf(source, field));
+    return buildCube(query, answer, meta, (field, groups) => groupItemsOf(source, field, groups));
 }
 
 /**
@@ -141,7 +187,7 @@ export async function pivotCubeAsync(query: PivotQuery, answer: PivotAnswer, fie
  */
 export function pivotReport(cube: PivotCube, layout: PivotLayout, options?: PivotOptions): PivotReport {
     checkCubeHolds(cube, layout);
-    return buildReport(cube, layout, resolveOptions(options));
+    return buildReport(runWhole(laidOutCube(cube, layout)), layout, resolveOptions(options));
 }
 
 /**
@@ -154,7 +200,34 @@ export async function pivotReportAsync(cube: PivotCube, layout: PivotLayout, opt
     slicing?: PivotSlicing, signal?: AbortSignal): Promise<PivotReport> {
     const slicer = new Slicer(checkedSlicing(slicing), signal);
     checkCubeHolds(cube, layout);
-    return slicer.run(buildReportSteps(cube, layout, resolveOptions(options)));
+    return slicer.run(buildReportSteps(await slicer.run(laidOutCube(cube, layout)), layout, resolveOptions(options)));
+}
+
+// The cube a layout is laid out from: with every Item of each field that shows those with no data (ADR-0885), which a cube
+// made from records reads from them.
+function* laidOutCube(cube: PivotCube, layout: PivotLayout): Generator<void, PivotCube> {
+    const base = unfilledCube(cube);
+    const shown = noDataPlacements(layout);
+    if (shown.length === 0) return base;
+    const { allItems, meta } = cubeParts(base);
+    if (allItems === undefined) {
+        throw new Error("The layout shows Items with no data, and this cube was built from a Pivot Source's answer, which carries only the Items its leaves "
+            + 'have; a report source (LocalPivotReportSource) asks for the others (ADR-0885).');
+    }
+    const items = new Map(shown.map(({ field }) => {
+        const { keys, wholeNumbers } = allItems(field, layout.groups);
+        return [field, everyItemOf(field, keys.map(toPublicKey), wholeNumbers, layout, meta)] as const;
+    }));
+    const filled = yield* withNoDataItems(base, layout, items, defaultMaxLeaves);
+    if (filled === undefined) throw new Error(PivotRefusals.tooManyLeaves(defaultMaxLeaves).message);
+    return filled;
+}
+
+function everyItemOf(field: string, keys: readonly PivotItemKey[], wholeNumbers: boolean, layout: PivotLayout, metas: ReadonlyMap<string, FieldMeta>): readonly PivotItemKey[] {
+    const meta = defined(metasUnder(metas, layout.groups, new Set(wholeNumbers ? [field] : [])).get(field), `the field '${field}' has its meta`);
+    const every = everyItem(meta, keys, defaultMaxLeaves);
+    if (every === undefined) throw new Error(PivotRefusals.tooManyLeaves(defaultMaxLeaves).message);
+    return every;
 }
 
 /** Refuses a layout the cube cannot lay out: one {@link validateLayout} refuses, or one it was not aggregated
@@ -179,26 +252,56 @@ export function checkCubeHolds(cube: PivotCube, layout: PivotLayout): void {
 /** Aggregates and lays out in one step: {@link aggregatePivot} then {@link pivotReport}. */
 export function computePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout,
     options?: PivotOptions): PivotReport {
-    const filtered = labelFilteredPlacements(layout);
-    if (filtered.length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePivot(records, fields, layout), layout, options);
-    validateLayout(layout, fieldMetas(fields));
-    // A layout with Label Filters is computed as its effective layout (ADR-0641): the Items that fail each filter,
-    // judged over all the records under the report's locale, are its Hidden Items.
-    const source = new RecordPivotSource(records, fields);
-    const meta = fieldMetas(fields);
+    return computePresent(presentRecords(records, fields), layout, options);
+}
+
+/** The whole report of a layout over a Snapshot, one field per column, on the calling thread: what {@link computePivot}
+ * computes over records, for a caller that says a report's figures rather than paints them. */
+export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): PivotReport {
+    return computePresent(presentSnapshot(snapshot), layout, options);
+}
+
+function computePresent(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotReport {
+    if (itemFilteredPlacements(layout).length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePresent(source, layout), layout, options);
+    const effective = judgedLayout(source, layout, options);
+    return pivotReport(aggregatePresent(source, effective), effective, options);
+}
+
+// A layout with filters as its effective layout (ADR-0641): the Items that fail each Label or Date Filter, judged over all
+// the data under the options' locale and day, are its Hidden Items; then each Value Filter's, outermost first, from a cube
+// of its own over what the filters before it left.
+function judgedLayout(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotLayout {
+    const meta = fieldMetas(source.fields);
+    validateLayout(layout, meta);
     const resolved = resolveOptions(options);
-    const hidden = new Map(filtered.map(placement => {
-        const ofField = meta.get(placement.field);
+    const today = todayOf(resolved);
+    const hidden = new Map(itemFilteredPlacements(layout).map(placement => {
+        const { keys, wholeNumbers } = groupItemsOf(source, placement.field, layout.groups);
+        const ofField = metasUnder(meta, layout.groups, new Set(wholeNumbers ? [placement.field] : [])).get(placement.field);
         if (ofField === undefined) throw new Error(`The layout filters '${placement.field}', which is not declared.`);
-        return [placement.field, failingItems(placement, allItemsOf(source, placement.field).map(toPublicKey), ofField, resolved)] as const;
+        const items = keys.map(toPublicKey);
+        // The Items with no data are judged with the rest: a filter that leaves out Q3 leaves it out with or without records.
+        const judged = placement.showItemsWithNoData === true ? everyItemOf(placement.field, items, wholeNumbers, layout, meta) : items;
+        return [placement.field, failingItems(placement, judged, ofField, resolved, today)] as const;
     }));
-    // Then each Value Filter, outermost first, from a cube of its own over what the filters before it left.
     let effective = effectiveLayout(layout, hidden);
     for (const step of valueFilterSteps(effective)) {
         const question = valueFilterQuestion(effective, step, defaultMaxLeaves);
-        effective = withJudged(effective, step, failingPaths(effective, step, aggregatePivot(records, fields, question.layout)));
+        effective = withJudged(effective, step, failingPaths(effective, step, aggregatePresent(source, question.layout)));
     }
-    return pivotReport(aggregatePivot(records, fields, effective), effective, options);
+    return effective;
+}
+
+/**
+ * The rows of a Snapshot a pivot under `layout` shows, by position, ascending (ADR-0884): those no Hidden Item leaves out and
+ * every Label, Date and Value Filter lets through, as a report over the Snapshot judges them under `options`' locale and
+ * day. Every row where the layout hides nothing. What a host narrows another view of the same data by, or a server answers
+ * a dashboard's question with. Refuses by name a layout {@link validateLayout} refuses over the Snapshot's columns.
+ */
+export function rowsShown(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): readonly number[] {
+    const source = presentSnapshot(snapshot);
+    const effective = judgedLayout(source, layout, options);
+    return source.rowsNow(pivotDetailsQuery({ sourceVersion: '', ...detailsHidingOf(queryForLayout(effective)) }));
 }
 
 /**
@@ -215,17 +318,28 @@ export function itemsOfCube(cube: PivotCube, layout: PivotLayout, field: string,
         throw new Error("This cube was built from a Pivot Source's answer, which carries only the Items its leaves have; ask the "
             + "source for the field's Items (PivotSource.items) under the cube's Source Version (ADR-0066).");
     }
-    const meta = defined(cubeParts(cube).meta.get(field), `the field '${field}' has its meta`);
-    return itemInfos(allItems(field).map(key => new ItemRef(key, toPublicKey(key))), meta, layout, field, options);
+    const { keys, wholeNumbers } = allItems(field, layout.groups);
+    const meta = defined(metasUnder(cubeParts(cube).meta, layout.groups, new Set(wholeNumbers ? [field] : [])).get(field), `the field '${field}' has its meta`);
+    return itemInfos(keys.map(key => new ItemRef(key, toPublicKey(key))), meta, layout, field, options);
 }
 
 /**
  * A page of a field's Items as Filter… and the report filter band list them (ADR-0061): in the field's
  * order under the layout — its declared Items first, then by kind and label under the report's locale,
- * descending when the field is — each with its label and whether the layout hides it now.
+ * descending when the field is — each with its label and whether the layout hides it now. A field the layout
+ * groups is given as the source has it, or as {@link pivotFieldsUnder} lists it (ADR-0783).
  */
 export function itemsOfPage(page: PivotItemPage, layout: PivotLayout, field: PivotField, options?: PivotOptions): readonly PivotItemInfo[] {
-    return itemInfos(page.items.map(key => ItemRef.of(key)), fieldMeta(field), layout, field.name, options);
+    const group = field.group ?? groupNamed(layout.groups, field.name);
+    const meta = group === undefined ? fieldMeta(field) : groupedMeta(field.group === undefined ? groupedField(field, group) : field, group, page.wholeNumbers);
+    return itemInfos(page.items.map(key => ItemRef.of(key)), meta, layout, field.name, options);
+}
+
+// Every Item of a field a layout places, in its groups where it has any. One whose values are in none is refused by name.
+function groupItemsOf(source: PresentSource, field: string, groups: readonly PivotFieldGroup[] | undefined): FieldItems {
+    const items = source.itemsNow(field, groupNamed(groups, field));
+    if (items.refusal !== undefined) throw new Error(items.refusal.message);
+    return items;
 }
 
 function itemInfos(items: readonly ItemRef[], meta: FieldMeta, layout: PivotLayout, field: string, options: PivotOptions | undefined): readonly PivotItemInfo[] {

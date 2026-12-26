@@ -1,6 +1,7 @@
 import { cell, cellText, sameCell, type CellPosition, type CycleOrder, type GridDirection, type GridExtent } from './cell';
+import { firstCell, spanWithin, type MergedRanges } from './merged-ranges';
 import {
-    bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, sameRange, selectionRange, spansEveryRow,
+    bottomRow, boundingRange, rangeCellCount, rangeContains, rightColumn, sameRange, selectionRange, spansEveryColumn, spansEveryRow,
     subtractArea, type SelectionRange,
 } from './range';
 import { elementAt, unreachable } from '../must';
@@ -27,15 +28,18 @@ export interface GridSelection {
      * Excel's active cell (ADR-0052): the one cell typing enters, the Cell Editor opens on, the Name Box
      * names and `aria-activedescendant` points at. It stays where it is while a range is extended, and
      * Enter and Tab move it inside the selection without changing the selection. Always inside the
-     * Focus range; undefined when nothing is selected.
+     * Focus range; undefined when nothing is selected. On a Merged Cell it is the merge's first cell (ADR-0877).
      */
     readonly focus: CellPosition | undefined;
+    /** The cells the Focus takes: its own, or every cell of the Merged Cell it is on (ADR-0877). Undefined when nothing is
+     * selected. */
+    readonly focusSpan: SelectionRange | undefined;
     /**
      * The end of the Focus range that moves when it is extended, by Shift+arrow, Shift+click,
      * Ctrl+Shift+arrow or a drag, and that the grid keeps in view while it is (ADR-0052). On each axis it
      * is the edge opposite the Focus; where the Focus is on neither edge of an axis, it is the Focus's
-     * own row or column, and an extension along that axis changes nothing. Undefined when nothing is
-     * selected.
+     * own row or column, and an extension along that axis changes nothing. In a range that grew to hold whole
+     * Merged Cells it is where the gesture had come to (ADR-0877). Undefined when nothing is selected.
      */
     readonly extent: CellPosition | undefined;
     /** The range holding the Focus, the one an extension, Ctrl+Space, Shift+Space and Ctrl+. act on
@@ -78,6 +82,9 @@ export interface GridSelection {
  *
  * A drag is not a transition of its own: the press is a click and each move a Shift+click, and a drag
  * across Headings maps the same way onto the whole-column and whole-row transitions (ADR-0050, item 1).
+ *
+ * Under Merged Cells (ADR-0877) a range a transition makes of cells grows until it cuts none, while one made of
+ * whole columns or whole rows stays what was pressed; and the Focus stands on a merge's first cell and takes all of it.
  */
 export class Selection implements GridSelection {
     /** Nothing selected: no range, and no Focus or Extent. */
@@ -93,9 +100,17 @@ export class Selection implements GridSelection {
      * range made last" means after a take-out (ADR-0052, "What the third run settled").
      */
     readonly #origins: readonly number[];
+    /** The cells the Focus takes (ADR-0877). */
+    readonly #span: SelectionRange;
+    /** The cell of the span the Focus came by, whose row or column a move goes on along. */
+    readonly #cameBy: CellPosition;
+    /** The Focus range as the gesture drew it, before it grew to cut no Merged Cell: what the next extension draws on from. */
+    readonly #drawn: SelectionRange;
 
     private constructor(
-        ranges: readonly SelectionRange[], focus: CellPosition, focusRangeIndex: number, origins?: readonly number[]) {
+        ranges: readonly SelectionRange[], focus: CellPosition, focusRangeIndex: number, origins?: readonly number[],
+        merged: { readonly span?: SelectionRange; readonly cameBy?: CellPosition; readonly drawn?: SelectionRange } = {}) {
+        const { span = selectionRange(focus.row, focus.column, 1, 1), cameBy = focus, drawn = ranges[focusRangeIndex] ?? span } = merged;
         if (ranges.length > 0) {
             const holder = ranges[focusRangeIndex];
             if (holder === undefined || !rangeContains(holder, focus)) {
@@ -113,6 +128,9 @@ export class Selection implements GridSelection {
         this.#focus = focus;
         this.#focusRangeIndex = focusRangeIndex;
         this.#origins = Object.freeze([...made]);
+        this.#span = span;
+        this.#cameBy = cameBy;
+        this.#drawn = drawn;
     }
 
     get isEmpty(): boolean {
@@ -124,7 +142,22 @@ export class Selection implements GridSelection {
     }
 
     get extent(): CellPosition | undefined {
-        return this.isEmpty ? undefined : extentOf(this.#heldRange, this.#focus);
+        return this.isEmpty ? undefined : extentOf(this.#drawn, this.#focus, this.#span);
+    }
+
+    /** The cell of {@link focusSpan} the Focus came by, which a move goes on from: on a Merged Cell not always its first. Undefined when
+     * nothing is selected. */
+    get cameBy(): CellPosition | undefined {
+        return this.isEmpty ? undefined : this.#cameBy;
+    }
+
+    get focusSpan(): SelectionRange | undefined {
+        return this.isEmpty ? undefined : this.#span;
+    }
+
+    /** Whether what is selected is one cell, a Merged Cell being one (ADR-0877). */
+    get isOneCell(): boolean {
+        return this.ranges.length === 1 && (sameRange(this.#heldRange, this.#span) || rangeCellCount(this.#heldRange) === 1);
     }
 
     get focusRange(): SelectionRange | undefined {
@@ -240,16 +273,17 @@ export class Selection implements GridSelection {
         }
         return sameCell(this.#focus, other.#focus)
             && this.#focusRangeIndex === other.#focusRangeIndex
+            && sameRange(this.#span, other.#span) && sameCell(this.#cameBy, other.#cameBy) && sameRange(this.#drawn, other.#drawn)
             && this.#origins.every((origin, i) => origin === other.#origins[i]);
     }
 
-    /** Click: the Focus is the cell and the selection collapses to it (ADR-0012). */
+    /** Click: the Focus is the cell and the selection collapses to it (ADR-0012), or to the Merged Cell it is part of (ADR-0877). */
     click(position: CellPosition, extent: GridExtent): Selection {
         if (isDegenerate(extent)) {
             return Selection.empty;
         }
         requireInside(position, extent);
-        return Selection.#collapse(position);
+        return Selection.#collapse(position, extent);
     }
 
     /**
@@ -264,19 +298,18 @@ export class Selection implements GridSelection {
         }
         requireInside(position, extent);
         if (this.isEmpty) {
-            return Selection.#collapse(position);
+            return Selection.#collapse(position, extent);
         }
         this.#requireFits(extent);
-        return new Selection(
-            replaceAt(this.ranges, this.#focusRangeIndex, fromCorners(this.#focus, position)),
-            this.#focus, this.#focusRangeIndex, this.#origins);
+        return this.#redrawn(boundingRange(this.#span, selectionRange(position.row, position.column, 1, 1)), extent);
     }
 
     /**
      * Ctrl+click (ADR-0012, ADR-0052). On a cell not selected: adds a 1×1 range holding the Focus, the
      * range made last. On a selected cell: takes it out of every range containing it, each giving way in
      * place to its fragments, and the Focus goes to the first remaining cell, by rows, of the range made
-     * last. The only selected cell cannot be taken out: the selection is returned as it was.
+     * last. The only selected cell cannot be taken out: the selection is returned as it was. A Merged Cell is
+     * added and taken out whole (ADR-0877).
      */
     toggleRange(position: CellPosition, extent: GridExtent): Selection {
         if (isDegenerate(extent)) {
@@ -284,11 +317,11 @@ export class Selection implements GridSelection {
         }
         requireInside(position, extent);
         if (this.isEmpty) {
-            return Selection.#collapse(position);
+            return Selection.#collapse(position, extent);
         }
         this.#requireFits(extent);
-        const single = selectionRange(position.row, position.column, 1, 1);
-        return this.contains(position) ? this.#takeOut(single) : this.#add(single, position);
+        const single = spanOf(position, extent);
+        return this.contains(position) ? this.#takeOut(single, extent) : this.#add(single, firstCell(single), extent);
     }
 
     /**
@@ -309,8 +342,8 @@ export class Selection implements GridSelection {
         this.#requireFits(extent);
         const whole = selectionRange(0, column, extent.rowCount, 1);
         return this.coversColumn(column, extent)
-            ? this.#takeOut(whole)
-            : this.#add(whole, cell(clamp(wholeNumber(focusRow, 'focusRow'), 0, extent.rowCount - 1), column));
+            ? this.#takeOut(whole, extent)
+            : this.#add(whole, headingFocus(whole, cell(clamp(wholeNumber(focusRow, 'focusRow'), 0, extent.rowCount - 1), column), extent, 'row'), extent);
     }
 
     /** Ctrl+click on a Row Heading (ADR-0050, item 1): toggleColumn on the other axis, with the Focus on
@@ -326,24 +359,26 @@ export class Selection implements GridSelection {
         this.#requireFits(extent);
         const whole = selectionRange(row, 0, 1, extent.columnCount);
         return this.coversRow(row, extent)
-            ? this.#takeOut(whole)
-            : this.#add(whole, cell(row, clamp(wholeNumber(focusColumn, 'focusColumn'), 0, extent.columnCount - 1)));
+            ? this.#takeOut(whole, extent)
+            : this.#add(whole, headingFocus(whole, cell(row, clamp(wholeNumber(focusColumn, 'focusColumn'), 0, extent.columnCount - 1)), extent, 'column'), extent);
     }
 
     /** Arrow: collapses the selection to one cell and moves it from the Focus, clamped at the grid's edge
-     * (ADR-0012). Nothing selected stays so: there is no Focus to start from. */
+     * (ADR-0012). Nothing selected stays so: there is no Focus to start from. From a Merged Cell it leaves by the edge it
+     * points to, along the row or column the Focus came by (ADR-0877). */
     move(direction: GridDirection, extent: GridExtent): Selection {
-        return this.#moveFocusTo(extent, focus => step(focus, direction, extent));
+        return this.#moveFocusTo(extent, () => step(this.#leaving(direction), direction, extent));
     }
 
     /**
      * Shift+arrow: the Extent moves one step and the Focus stays, so the range holding the Focus grows or
      * shrinks, and shrinking back through the Focus flips it (ADR-0052). Where the Focus is on neither
      * edge of the axis, the key changes nothing. The other axis keeps its span, so whole columns stay
-     * whole under ← and → and whole rows under ↑ and ↓ (ADR-0012).
+     * whole under ← and → and whole rows under ↑ and ↓ (ADR-0012). Under Merged Cells the Extent goes on until the
+     * range changes (ADR-0877).
      */
     extend(direction: GridDirection, extent: GridExtent): Selection {
-        return this.#extendAlong(extent, isHorizontal(direction), from => step(from, direction, extent));
+        return this.#extendAlong(extent, direction, from => step(from, direction, extent));
     }
 
     /**
@@ -354,9 +389,9 @@ export class Selection implements GridSelection {
      * followed.
      */
     moveToEdge(direction: GridDirection, extent: GridExtent, edge?: EdgeAnswer): Selection {
-        return this.#moveFocusTo(extent, focus => edge === undefined
-            ? edgeOf(focus, direction, extent)
-            : answered(edge, focus, direction, extent));
+        return this.#moveFocusTo(extent, () => edge === undefined
+            ? edgeOf(this.#leaving(direction), direction, extent)
+            : answered(edge, this.#leaving(direction), direction, extent));
     }
 
     /**
@@ -365,7 +400,7 @@ export class Selection implements GridSelection {
      * ADR-0050, ADR-0052). Whole columns and whole rows stay whole, as under Shift+arrow.
      */
     extendToEdge(direction: GridDirection, extent: GridExtent, edge?: EdgeAnswer): Selection {
-        return this.#extendAlong(extent, isHorizontal(direction), from => edge === undefined
+        return this.#extendAlong(extent, direction, from => edge === undefined
             ? edgeOf(from, direction, extent)
             : answered(edge, from, direction, extent));
     }
@@ -375,14 +410,18 @@ export class Selection implements GridSelection {
      * grid's edge clamps it. */
     moveByViewport(rowDelta: number, extent: GridExtent): Selection {
         wholeNumber(rowDelta, 'rowDelta');
-        return this.#moveFocusTo(extent, focus => stepRows(focus, rowDelta, extent));
+        return this.#moveFocusTo(extent, () => {
+            const moved = stepRows(this.#cameBy, rowDelta, extent);
+            // A Merged Cell taller than the Viewport is left all the same.
+            return rangeContains(this.#span, moved) ? stepRows(this.#leaving(rowDelta < 0 ? 'up' : 'down'), rowDelta, extent) : moved;
+        });
     }
 
     /** Shift+PageUp and Shift+PageDown (ADR-0012, ADR-0052): the Extent moves by a Viewport of rows and
      * the Focus stays. */
     extendByViewport(rowDelta: number, extent: GridExtent): Selection {
         wholeNumber(rowDelta, 'rowDelta');
-        return this.#extendAlong(extent, false, from => stepRows(from, rowDelta, extent));
+        return this.#extendAlong(extent, rowDelta < 0 ? 'up' : 'down', from => stepRows(from, rowDelta, extent));
     }
 
     /**
@@ -401,19 +440,19 @@ export class Selection implements GridSelection {
         if (context === undefined) {
             const all = selectionRange(0, 0, extent.rowCount, extent.columnCount);
             if (this.isEmpty) {
-                return new Selection([all], cell(0, 0), 0);
+                return Selection.#withFocus([all], cell(0, 0), 0, undefined, extent);
             }
             this.#requireFits(extent);
-            return new Selection([all], this.#focus, 0);
+            return Selection.#withFocus([all], this.#focus, 0, undefined, extent);
         }
         const start = clamp(wholeNumber(context.firstRow, 'context.firstRow'), 0, extent.rowCount - 1);
         const count = clamp(wholeNumber(context.rowCount, 'context.rowCount'), 1, extent.rowCount - start);
         const page = selectionRange(start, 0, count, extent.columnCount);
         if (this.isEmpty || !rangeContains(page, this.#focus)) {
-            return new Selection([page], cell(start, 0), 0);
+            return Selection.#withFocus([page], cell(start, 0), 0, undefined, extent);
         }
         this.#requireFits(extent);
-        return new Selection([page], this.#focus, 0);
+        return Selection.#withFocus([page], this.#focus, 0, undefined, extent);
     }
 
     /** Ctrl+Space: the range holding the Focus grows to every row, keeping its column span (ADR-0012,
@@ -433,21 +472,17 @@ export class Selection implements GridSelection {
      * row-major, wrapping past the last cell into the next range in the order they were made, and from
      * the last range back to the first; `backward` (Shift) walks the other way. With a single cell, Enter
      * moves down and Tab right, the selection follows, and the grid's edge clamps. The Extent follows the
-     * Focus to its new place in its range (ADR-0052).
+     * Focus to its new place in its range (ADR-0052). A Merged Cell is visited once (ADR-0877).
      */
     cycleFocus(order: CycleOrder, backward: boolean, extent: GridExtent): Selection {
         if (isDegenerate(extent) || this.isEmpty) {
             return Selection.empty;
         }
         this.#requireFits(extent);
-        const only = this.ranges.length === 1 ? elementAt(this.ranges, 0) : undefined;
-        if (only !== undefined && rangeCellCount(only) === 1) {
-            const direction: GridDirection = order === 'columnMajor'
-                ? (backward ? 'up' : 'down')
-                : (backward ? 'left' : 'right');
-            return Selection.#collapse(step(this.#focus, direction, extent));
+        if (this.isOneCell) {
+            return this.move(order === 'columnMajor' ? (backward ? 'up' : 'down') : (backward ? 'left' : 'right'), extent);
         }
-        return this.#stepInside(order, backward);
+        return this.#stepInside(order, backward, extent);
     }
 
     /**
@@ -468,21 +503,21 @@ export class Selection implements GridSelection {
             cell(range.topRow, rightColumn(range)),
             cell(bottomRow(range), rightColumn(range)),
             cell(bottomRow(range), range.leftColumn),
-        ] as const;
+        ].map(corner => firstCell(spanWithin(corner, range, extent.mergedCells)));
         const at = corners.findIndex(corner => sameCell(corner, this.#focus));
         if (at < 0) {
             // Not at a corner: the corner that ends the edge the Focus is on, walking clockwise; from
             // inside the range, the first corner.
-            const next = this.#focus.row === range.topRow ? corners[1]
-                : this.#focus.column === rightColumn(range) ? corners[2]
-                    : this.#focus.row === bottomRow(range) ? corners[3]
-                        : corners[0];
-            return new Selection(this.ranges, next, this.#focusRangeIndex, this.#origins);
+            const next = elementAt(corners, this.#focus.row === range.topRow ? 1
+                : rightColumn(this.#span) === rightColumn(range) ? 2
+                    : bottomRow(this.#span) === bottomRow(range) ? 3
+                        : 0);
+            return Selection.#withFocus(this.ranges, next, this.#focusRangeIndex, this.#origins, extent);
         }
         for (let offset = 1; offset < corners.length; offset++) {
             const candidate = elementAt(corners, (at + offset) % corners.length);
             if (!sameCell(candidate, this.#focus)) {
-                return new Selection(this.ranges, candidate, this.#focusRangeIndex, this.#origins);
+                return Selection.#withFocus(this.ranges, candidate, this.#focusRangeIndex, this.#origins, extent);
             }
         }
         return this;
@@ -495,7 +530,7 @@ export class Selection implements GridSelection {
             return Selection.empty;
         }
         this.#requireFits(extent);
-        return Selection.#collapse(this.#focus);
+        return Selection.#collapse(this.#focus, extent, this.#cameBy);
     }
 
     /**
@@ -504,11 +539,11 @@ export class Selection implements GridSelection {
      * range; with the cell in several, the one made latest. Throws a RangeError when the cell is selected
      * nowhere: moving the Focus out of the selection is a click.
      */
-    focusOn(position: CellPosition): Selection {
+    focusOn(position: CellPosition, extent: GridExtent): Selection {
         requireWholeCell(position);
         for (let i = this.ranges.length - 1; i >= 0; i--) {
             if (rangeContains(elementAt(this.ranges, i), position)) {
-                return new Selection(this.ranges, position, i, this.#origins);
+                return Selection.#withFocus(this.ranges, position, i, this.#origins, extent);
             }
         }
         throw new RangeError(`The cell ${cellText(position)} is not in the selection; moving the Focus out of it is a click (ADR-0055).`);
@@ -530,7 +565,7 @@ export class Selection implements GridSelection {
         }
         this.#requireFits(extent);
         const whole = selectionRange(0, Math.min(this.#focus.column, column), extent.rowCount, Math.abs(column - this.#focus.column) + 1);
-        return new Selection(replaceAt(this.ranges, this.#focusRangeIndex, whole), this.#focus, this.#focusRangeIndex, this.#origins);
+        return Selection.#withFocus(replaceAt(this.ranges, this.#focusRangeIndex, whole), this.#focus, this.#focusRangeIndex, this.#origins, extent);
     }
 
     /** Shift+click on a Row Heading (ADR-0050, ADR-0052): extendToColumn on the other axis. */
@@ -544,14 +579,14 @@ export class Selection implements GridSelection {
         }
         this.#requireFits(extent);
         const whole = selectionRange(Math.min(this.#focus.row, row), 0, Math.abs(row - this.#focus.row) + 1, extent.columnCount);
-        return new Selection(replaceAt(this.ranges, this.#focusRangeIndex, whole), this.#focus, this.#focusRangeIndex, this.#origins);
+        return Selection.#withFocus(replaceAt(this.ranges, this.#focusRangeIndex, whole), this.#focus, this.#focusRangeIndex, this.#origins, extent);
     }
 
     /**
      * A Consumer's placement (ADR-0050, item 4): the range becomes the one range, with the Focus on
      * `focus`, as a click leaves it, only over a range the Consumer named. A range reaching outside the
      * grid, or a Focus outside the range, is refused with a RangeError rather than clamped: the Consumer
-     * named cells that are not there.
+     * named cells that are not there. A range of cells grows to hold whole Merged Cells (ADR-0877).
      */
     place(range: SelectionRange, focus: CellPosition, extent: GridExtent): Selection {
         if (isDegenerate(extent)) {
@@ -565,7 +600,7 @@ export class Selection implements GridSelection {
         if (!rangeContains(checked, focus)) {
             throw new RangeError('The Focus is placed inside the range it belongs to (ADR-0050, ADR-0052).');
         }
-        return new Selection([checked], cell(focus.row, focus.column), 0);
+        return Selection.#withFocus([placedRange(checked, extent)], focus, 0, undefined, extent);
     }
 
     /**
@@ -596,7 +631,7 @@ export class Selection implements GridSelection {
         if (holder < 0) {
             throw new RangeError('The Focus is placed inside one of the ranges placed (ADR-0050, ADR-0052).');
         }
-        return new Selection(checked, cell(focus.row, focus.column), holder, checked.map((_, i) => i));
+        return Selection.#withFocus(checked.map(range => placedRange(range, extent)), focus, holder, checked.map((_, i) => i), extent);
     }
 
     /**
@@ -609,8 +644,9 @@ export class Selection implements GridSelection {
             return Selection.empty;
         }
         requireColumn(column, extent);
-        return new Selection(
-            [selectionRange(0, column, extent.rowCount, 1)], cell(clamp(wholeNumber(focusRow, 'focusRow'), 0, extent.rowCount - 1), column), 0);
+        const whole = selectionRange(0, column, extent.rowCount, 1);
+        const focus = headingFocus(whole, cell(clamp(wholeNumber(focusRow, 'focusRow'), 0, extent.rowCount - 1), column), extent, 'row');
+        return Selection.#withFocus([whole], focus, 0, undefined, extent);
     }
 
     /** A plain click on a Row Heading (ADR-0050, item 1): the whole row as one range, with the Focus on
@@ -620,19 +656,63 @@ export class Selection implements GridSelection {
             return Selection.empty;
         }
         requireRow(row, extent);
-        return new Selection(
-            [selectionRange(row, 0, 1, extent.columnCount)], cell(row, clamp(wholeNumber(focusColumn, 'focusColumn'), 0, extent.columnCount - 1)), 0);
+        const whole = selectionRange(row, 0, 1, extent.columnCount);
+        const focus = headingFocus(whole, cell(row, clamp(wholeNumber(focusColumn, 'focusColumn'), 0, extent.columnCount - 1)), extent, 'column');
+        return Selection.#withFocus([whole], focus, 0, undefined, extent);
     }
 
-    /** One cell selected, holding the Focus. */
-    static #collapse(position: CellPosition): Selection {
-        return new Selection([selectionRange(position.row, position.column, 1, 1)], cell(position.row, position.column), 0);
+    /**
+     * The same selection where the cells merged have changed and the order stands (ADR-0877): each range of cells grown to
+     * cut none, whole columns and whole rows as they are, and the Focus on the Merged Cell it is now part of. Itself where
+     * that changes nothing.
+     */
+    refitted(extent: GridExtent): Selection {
+        if (isDegenerate(extent) || this.isEmpty) {
+            return this;
+        }
+        this.#requireFits(extent);
+        const next = Selection.#withFocus(this.ranges.map(range => placedRange(range, extent)), this.#focus, this.#focusRangeIndex, this.#origins, extent);
+        const same = sameRange(next.#span, this.#span) && next.ranges.every((range, i) => sameRange(range, elementAt(this.ranges, i)));
+        return same ? this : next;
+    }
+
+    /** One cell selected, or the Merged Cell it is part of, holding the Focus; `cameBy` is the cell of it a move arrived at. */
+    static #collapse(position: CellPosition, extent: GridExtent, cameBy?: CellPosition): Selection {
+        const span = spanOf(position, extent);
+        const focus = firstCell(span);
+        return new Selection([span], focus, 0, undefined, cameBy === undefined ? { span } : { span, cameBy });
+    }
+
+    /** The ranges as they are, with the Focus on `focus`, or on the first cell of the Merged Cell it is part of where its
+     * range holds that. */
+    static #withFocus(
+        ranges: readonly SelectionRange[], focus: CellPosition, index: number, origins: readonly number[] | undefined, extent: GridExtent): Selection {
+        const span = spanWithin(focus, elementAt(ranges, index), extent.mergedCells);
+        return new Selection(ranges, firstCell(span), index, origins, { span });
+    }
+
+    /** The Focus range drawn as `drawn`, grown to cut no Merged Cell (ADR-0877); the Focus stays. */
+    #redrawn(drawn: SelectionRange, extent: GridExtent): Selection {
+        return new Selection(
+            replaceAt(this.ranges, this.#focusRangeIndex, grown(drawn, extent)), this.#focus, this.#focusRangeIndex, this.#origins,
+            { span: this.#span, cameBy: this.#cameBy, drawn });
+    }
+
+    /** The cell a move in `direction` leaves the Focus from: the edge of its Merged Cell there, on the row or column it came by. */
+    #leaving(direction: GridDirection): CellPosition {
+        switch (direction) {
+            case 'up': return cell(this.#span.topRow, this.#cameBy.column);
+            case 'down': return cell(bottomRow(this.#span), this.#cameBy.column);
+            case 'left': return cell(this.#cameBy.row, this.#span.leftColumn);
+            case 'right': return cell(this.#cameBy.row, rightColumn(this.#span));
+            default: return unreachable(direction);
+        }
     }
 
     /** Adds the range as the range made last, holding the Focus (ADR-0012). */
-    #add(range: SelectionRange, focus: CellPosition): Selection {
+    #add(range: SelectionRange, focus: CellPosition, extent: GridExtent): Selection {
         const origins = [...this.#origins, elementAt(this.#origins, this.#origins.length - 1) + 1];
-        return new Selection([...this.ranges, range], focus, this.ranges.length, origins);
+        return Selection.#withFocus([...this.ranges, range], focus, this.ranges.length, origins, extent);
     }
 
     /**
@@ -640,11 +720,11 @@ export class Selection implements GridSelection {
      * the first remaining cell, by rows, of the range made last (ADR-0052). Nothing left means nothing
      * changes: the selection is never taken out whole.
      */
-    #takeOut(area: SelectionRange): Selection {
+    #takeOut(area: SelectionRange, extent: GridExtent): Selection {
         const remaining: SelectionRange[] = [];
         const cameFrom: number[] = [];
         this.ranges.forEach((range, i) => {
-            for (const piece of subtractArea(range, area)) {
+            for (const piece of withoutArea(range, area, extent.mergedCells)) {
                 remaining.push(piece);
                 cameFrom.push(elementAt(this.#origins, i));
             }
@@ -667,41 +747,60 @@ export class Selection implements GridSelection {
             }
         });
         const focusRange = elementAt(remaining, focusIndex);
-        return new Selection(remaining, cell(focusRange.topRow, focusRange.leftColumn), focusIndex, cameFrom);
+        return Selection.#withFocus(remaining, firstCell(focusRange), focusIndex, cameFrom, extent);
     }
 
-    #moveFocusTo(extent: GridExtent, destination: (focus: CellPosition) => CellPosition): Selection {
+    #moveFocusTo(extent: GridExtent, destination: () => CellPosition): Selection {
         if (isDegenerate(extent) || this.isEmpty) {
             return Selection.empty;
         }
         this.#requireFits(extent);
-        return Selection.#collapse(destination(this.#focus));
+        const moved = destination();
+        // Stopped by the grid's edge, it keeps the row and the column it came by.
+        return Selection.#collapse(moved, extent, rangeContains(this.#span, moved) ? this.#cameBy : moved);
     }
 
     /**
      * A keyboard extension along one axis (ADR-0052): the Extent moves to the destination of itself, and
      * the range holding the Focus spans from the Focus to it on that axis, keeping its span on the other,
      * which keeps whole columns whole under ← and → (ADR-0012). Where the Focus is on neither edge of the
-     * axis, the key changes nothing (case 3).
+     * axis, the key changes nothing (case 3). Where the range grows to hold whole Merged Cells, the Extent goes on
+     * until it is another range (ADR-0877).
      */
-    #extendAlong(extent: GridExtent, horizontal: boolean, destination: (from: CellPosition) => CellPosition): Selection {
+    #extendAlong(extent: GridExtent, direction: GridDirection, destination: (from: CellPosition) => CellPosition): Selection {
         if (isDegenerate(extent) || this.isEmpty) {
             return Selection.empty;
         }
         this.#requireFits(extent);
-        const range = this.#heldRange;
-        const focus = this.#focus;
-        const interior = horizontal
-            ? focus.column > range.leftColumn && focus.column < rightColumn(range)
-            : focus.row > range.topRow && focus.row < bottomRow(range);
-        if (interior) {
+        const horizontal = isHorizontal(direction);
+        const drawn = this.#drawn;
+        const [low, high] = horizontal ? [drawn.leftColumn, rightColumn(drawn)] : [drawn.topRow, bottomRow(drawn)];
+        // The cells the Focus takes along the axis, of those that are in the range: whole columns may hold a part of a merge.
+        const first = Math.max(low, horizontal ? this.#span.leftColumn : this.#span.topRow);
+        const last = Math.min(high, horizontal ? rightColumn(this.#span) : bottomRow(this.#span));
+        if (first > low && last < high) {
             return this;
         }
-        const moved = destination(extentOf(range, focus));
-        const redrawn = horizontal
-            ? selectionRange(range.topRow, Math.min(focus.column, moved.column), range.rowCount, Math.abs(moved.column - focus.column) + 1)
-            : selectionRange(Math.min(focus.row, moved.row), range.leftColumn, Math.abs(moved.row - focus.row) + 1, range.columnCount);
-        return new Selection(replaceAt(this.ranges, this.#focusRangeIndex, redrawn), focus, this.#focusRangeIndex, this.#origins);
+        const backward = direction === 'up' || direction === 'left';
+        const across = extentOf(drawn, this.#focus, this.#span);
+        const on = (at: number): CellPosition => (horizontal ? cell(across.row, at) : cell(at, across.column));
+        let from = on(first > low ? low : last < high ? high : backward ? first : last);
+        for (;;) {
+            const moved = destination(from);
+            if (sameCell(moved, from)) {
+                return this;
+            }
+            const to = horizontal ? moved.column : moved.row;
+            const start = Math.min(first, to);
+            const count = Math.max(last, to) - start + 1;
+            const next = horizontal ? selectionRange(drawn.topRow, start, drawn.rowCount, count) : selectionRange(start, drawn.leftColumn, count, drawn.columnCount);
+            if (!sameRange(grown(next, extent), this.#heldRange)) {
+                return this.#redrawn(next, extent);
+            }
+            // On past the Merged Cells that hold the range where it is.
+            const line = horizontal ? selectionRange(drawn.topRow, to, drawn.rowCount, 1) : selectionRange(to, drawn.leftColumn, 1, drawn.columnCount);
+            from = on(farEdge(line, to, direction, extent.mergedCells));
+        }
     }
 
     #growFocusRange(extent: GridExtent, grow: (range: SelectionRange) => SelectionRange): Selection {
@@ -709,25 +808,34 @@ export class Selection implements GridSelection {
             return Selection.empty;
         }
         this.#requireFits(extent);
-        return new Selection(
-            replaceAt(this.ranges, this.#focusRangeIndex, grow(this.#heldRange)), this.#focus, this.#focusRangeIndex, this.#origins);
+        return this.#redrawn(grow(this.#heldRange), extent);
     }
 
     /** One step of Enter or Tab inside the selection: the next cell of the Focus's range in the order, or
-     * on into the next range in the order they were made, wrapping (ADR-0012). */
-    #stepInside(order: CycleOrder, backward: boolean): Selection {
-        const range = this.#heldRange;
-        const next = ordinalOf(this.#focus, range, order) + (backward ? -1 : 1);
-        if (next >= rangeCellCount(range)) {
-            const following = (this.#focusRangeIndex + 1) % this.ranges.length;
-            return new Selection(this.ranges, cellAt(elementAt(this.ranges, following), 0, order), following, this.#origins);
+     * on into the next range in the order they were made, wrapping (ADR-0012). The covered cells of a Merged Cell are
+     * passed over (ADR-0877). */
+    #stepInside(order: CycleOrder, backward: boolean, extent: GridExtent): Selection {
+        const { length } = this.ranges;
+        const by = backward ? -1 : 1;
+        let index = this.#focusRangeIndex;
+        let range = this.#heldRange;
+        let next = ordinalOf(this.#focus, range, order) + by;
+        // Every range once more at the most: whole columns may hold nothing but parts of merges that begin elsewhere.
+        for (let entered = 0; entered <= length;) {
+            if (next < 0 || next >= rangeCellCount(range)) {
+                index = (index + by + length) % length;
+                range = elementAt(this.ranges, index);
+                next = backward ? rangeCellCount(range) - 1 : 0;
+                entered += 1;
+            }
+            const at = cellAt(range, next, order);
+            const merged = extent.mergedCells?.at(at);
+            if (merged === undefined || sameCell(firstCell(merged), at)) {
+                return Selection.#withFocus(this.ranges, at, index, this.#origins, extent);
+            }
+            next = pastCovered(at, merged, range, order, backward);
         }
-        if (next < 0) {
-            const preceding = (this.#focusRangeIndex - 1 + this.ranges.length) % this.ranges.length;
-            const entered = elementAt(this.ranges, preceding);
-            return new Selection(this.ranges, cellAt(entered, rangeCellCount(entered) - 1, order), preceding, this.#origins);
-        }
-        return new Selection(this.ranges, cellAt(range, next, order), this.#focusRangeIndex, this.#origins);
+        return this;
     }
 
     #requireFits(extent: GridExtent): void {
@@ -767,14 +875,88 @@ function answered(edge: EdgeAnswer, from: CellPosition, direction: GridDirection
 
 /**
  * The Extent of a range for a Focus inside it (ADR-0052): on each axis the edge opposite the Focus's
- * edge, and the Focus's own coordinate where the range is one cell deep or the Focus is on neither edge.
+ * edge, and the Focus's own coordinate where the range is one cell deep or the Focus is on neither edge. A Focus on a
+ * Merged Cell is on every edge `span` reaches (ADR-0877).
  */
-function extentOf(range: SelectionRange, focus: CellPosition): CellPosition {
+function extentOf(range: SelectionRange, focus: CellPosition, span: SelectionRange): CellPosition {
     return cell(
-        focus.row === range.topRow ? bottomRow(range) : focus.row === bottomRow(range) ? range.topRow : focus.row,
-        focus.column === range.leftColumn ? rightColumn(range) : focus.column === rightColumn(range) ? range.leftColumn : focus.column);
+        span.topRow <= range.topRow ? bottomRow(range) : bottomRow(span) >= bottomRow(range) ? range.topRow : focus.row,
+        span.leftColumn <= range.leftColumn ? rightColumn(range) : rightColumn(span) >= rightColumn(range) ? range.leftColumn : focus.column);
 }
 
+/** The Merged Cell the cell is part of, or the cell itself. */
+export function spanOf(position: CellPosition, extent: GridExtent): SelectionRange {
+    return extent.mergedCells?.at(position) ?? selectionRange(position.row, position.column, 1, 1);
+}
+
+/** The range, grown until it cuts no Merged Cell (ADR-0877). */
+function grown(range: SelectionRange, extent: GridExtent): SelectionRange {
+    return extent.mergedCells?.grown(range) ?? range;
+}
+
+/** A range as it is placed: of cells, grown until it cuts no Merged Cell; of whole columns or rows, as named, which a press on
+ * a Heading leaves too (ADR-0877 section 3). */
+function placedRange(range: SelectionRange, extent: GridExtent): SelectionRange {
+    return spansEveryRow(range, extent) || spansEveryColumn(range, extent) ? range : grown(range, extent);
+}
+
+/**
+ * Where the Focus stands in a whole column or row pressed at `at`: there, or, where that cell is covered by a Merged Cell that
+ * begins in another column or row, at the next cell along the pressed one that is not, on from it and then back; `at` itself
+ * where every cell is covered.
+ */
+function headingFocus(whole: SelectionRange, at: CellPosition, extent: GridExtent, along: 'row' | 'column'): CellPosition {
+    const { mergedCells } = extent;
+    if (mergedCells === undefined) {
+        return at;
+    }
+    for (const by of [1, -1]) {
+        for (let here = at; rangeContains(whole, here);) {
+            const merged = mergedCells.at(here);
+            if (merged === undefined || rangeContains(whole, firstCell(merged))) {
+                return here;
+            }
+            here = along === 'row' ? { row: by === 1 ? bottomRow(merged) + 1 : merged.topRow - 1, column: here.column }
+                : { row: here.row, column: by === 1 ? rightColumn(merged) + 1 : merged.leftColumn - 1 };
+        }
+    }
+    return at;
+}
+
+/** What is left of `range` without `area`, in the order subtractArea gives it, and no Merged Cell the range held whole cut by it
+ * (ADR-0877): one that a piece would cut is a piece of its own. */
+function withoutArea(range: SelectionRange, area: SelectionRange, merged: MergedRanges | undefined): readonly SelectionRange[] {
+    let pieces = subtractArea(range, area);
+    if (merged === undefined || pieces.length < 2) {
+        return pieces;
+    }
+    const inside = merged.touching(range).filter(each => holds(range, each) && subtractArea(each, area)[0] === each);
+    const apart: SelectionRange[] = [];
+    for (;;) {
+        const cut = inside.filter(each => !apart.includes(each) && !pieces.some(piece => holds(piece, each)));
+        if (cut.length === 0) {
+            return [...pieces, ...apart];
+        }
+        for (const each of cut) {
+            apart.push(each);
+            pieces = pieces.flatMap(piece => subtractArea(piece, each));
+        }
+    }
+}
+
+function holds(outer: SelectionRange, inner: SelectionRange): boolean {
+    return rangeContains(outer, firstCell(inner)) && rangeContains(outer, { row: bottomRow(inner), column: rightColumn(inner) });
+}
+
+/** The last row or column on from `at` in `direction` that a Merged Cell crossing `line` reaches; `at` where none does. */
+function farEdge(line: SelectionRange, at: number, direction: GridDirection, merged: MergedRanges | undefined): number {
+    let far = at;
+    for (const each of merged === undefined ? [] : merged.touching(line)) {
+        far = direction === 'up' ? Math.min(far, each.topRow) : direction === 'down' ? Math.max(far, bottomRow(each))
+            : direction === 'left' ? Math.min(far, each.leftColumn) : Math.max(far, rightColumn(each));
+    }
+    return far;
+}
 
 function replaceAt(ranges: readonly SelectionRange[], index: number, replacement: SelectionRange): SelectionRange[] {
     return ranges.map((range, i) => (i === index ? replacement : range));
@@ -862,6 +1044,23 @@ function ordinalOf(position: CellPosition, range: SelectionRange, order: CycleOr
     const row = position.row - range.topRow;
     const column = position.column - range.leftColumn;
     return order === 'columnMajor' ? column * range.rowCount + row : row * range.columnCount + column;
+}
+
+/**
+ * Past the covered cell `at` of `merged`, met by Enter or Tab inside `range`: the ordinal of the next cell to look at. Going
+ * back, a merge is met at its last cell and visited at its first, where that is on the line walked.
+ */
+function pastCovered(at: CellPosition, merged: SelectionRange, range: SelectionRange, order: CycleOrder, backward: boolean): number {
+    const down = order === 'columnMajor';
+    const first = firstCell(merged);
+    if (!backward) {
+        const last = down ? cell(Math.min(bottomRow(merged), bottomRow(range)), at.column) : cell(at.row, Math.min(rightColumn(merged), rightColumn(range)));
+        return ordinalOf(last, range, order) + 1;
+    }
+    if ((down ? first.column === at.column : first.row === at.row) && rangeContains(range, first)) {
+        return ordinalOf(first, range, order);
+    }
+    return ordinalOf(down ? cell(Math.max(first.row, range.topRow), at.column) : cell(at.row, Math.max(first.column, range.leftColumn)), range, order) - 1;
 }
 
 function cellAt(range: SelectionRange, ordinal: number, order: CycleOrder): CellPosition {

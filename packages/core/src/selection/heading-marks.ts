@@ -44,6 +44,21 @@ export function wholeRowRuns(selection: Selection, extent: GridExtent): readonly
     return wholeAxis(selection, extent.rowCount, extent.columnCount, false);
 }
 
+/** Whether one of `runs`, disjoint and in order, holds `index`: a binary search, so a heading's mark
+ * costs nothing per heading in the runs (ADR-0008's economy). */
+export function runsHold(runs: readonly Run[], index: number): boolean {
+    let low = 0;
+    let high = runs.length - 1;
+    while (low <= high) {
+        const middle = low + Math.floor((high - low) / 2);
+        const run = elementAt(runs, middle);
+        if (index < run.start) high = middle - 1;
+        else if (index >= run.start + run.count) low = middle + 1;
+        else return true;
+    }
+    return false;
+}
+
 /** The union of inclusive spans, as the fewest disjoint runs in order: two spans that overlap, or that
  * touch with no index between them, are one. */
 function union(spans: readonly (readonly [number, number])[]): readonly Run[] {

@@ -18,6 +18,7 @@ import { editingKeysByMode } from '../src/keys/editing-keys';
 import {
     canonicalKey, clipboardKeys, copiesWithHeaders, declareKeys, headerGroupKeyOf, headerGroupKeys, keysTakenFor, resolveKey, takenOnEveryGrid,
 } from '../src/keys/grid-keys';
+import { lineCount, paintedLines } from '../src/columns/wrapped-text';
 import { decideOverflow, hashesWhenOverflowing } from '../src/columns/overflow-rules';
 import { GridMetrics } from '../src/grid-metrics';
 import { findMatches } from '../src/finding/find';
@@ -28,10 +29,11 @@ import { nextSort } from '../src/query/sort';
 import { cellClasses } from '../src/paint/cell-classes';
 import { rowClasses } from '../src/paint/row-classes';
 import { columnMark, rowMark } from '../src/paint/heading-mark-styles';
-import { box, cellRange, copied, focusStyle, handle, handleCell, handleCentrePx, pinned, reaches, scrollable, tint, tinted, whole } from '../src/paint/selection-styles';
+import { box, cellRange, copied, focusStyle, handle, handleCell, handleCentrePx, reaches, tint, tinted, whole, part } from '../src/paint/selection-styles';
 import { fillExtensionFor, fillHandleCorner } from '../src/selection/fill-rules';
 import { lineUpMarks, rowMarkHeaderPress, rowMarkHeaderState, RowMarkCounts } from '../src/rows/row-marks';
 import { GridPresentationDefaults } from '../src/grid-presentation-defaults';
+import { EvenRows, RowHeights, type RowHeightRun } from '../src/viewport/row-heights';
 import { rowRange } from '../src/viewport/row-range';
 import { ViewportBox } from '../src/viewport/viewport-box';
 import { ViewportGeometry } from '../src/viewport/viewport-geometry';
@@ -47,6 +49,13 @@ interface Subject {
 
 function noFactory(subject: string, via: string | undefined): never {
     throw new Error(`${subject} is made by no factory "${String(via)}" in this runner.`);
+}
+
+/** A painted rectangle's function as a case calls it: a case written over rows of one height says that height where the
+ * function takes how far apart the rows stand, at `at` or just after the columns (ADR-0870). */
+function overRows<Answer>(paint: (...args: never[]) => Answer, at?: number): (...args: readonly unknown[]) => Answer {
+    return (...args) => Reflect.apply(paint, undefined, args.map((arg, i) =>
+        (typeof arg === 'number' && (at === undefined ? args[i - 1] instanceof ColumnGeometry : i === at) ? new EvenRows(arg) : arg))) as Answer;
 }
 
 const subjects: Readonly<Record<string, Subject>> = {
@@ -209,7 +218,10 @@ const subjects: Readonly<Record<string, Subject>> = {
     // focusStyle.
     SelectionStyles: {
         create: (_, via) => noFactory('SelectionStyles', via),
-        statics: { box, tint, tinted, reaches, whole, copied, focus: focusStyle, scrollable, pinned, cellRange, handle, handleCell, handleCentrePx },
+        statics: {
+            box: overRows(box), tint: overRows(tint), tinted, reaches, whole: overRows(whole), copied: overRows(copied), focus: overRows(focusStyle),
+            part: overRows(part), cellRange, handle: overRows(handle), handleCell, handleCentrePx: overRows(handleCentrePx),
+        },
     },
     // C#'s FillRules is a static class: its members are the module's functions here, under fill's name.
     FillRules: {
@@ -220,7 +232,7 @@ const subjects: Readonly<Record<string, Subject>> = {
     // columnMark and Row's as rowMark.
     HeadingMarkStyles: {
         create: (_, via) => noFactory('HeadingMarkStyles', via),
-        statics: { column: columnMark, row: rowMark },
+        statics: { column: columnMark, row: overRows(rowMark, 2) },
     },
     RowMarkCounts: {
         create: (args, via) => via === undefined ? new RowMarkCounts(args as never) : noFactory('RowMarkCounts', via),
@@ -230,6 +242,10 @@ const subjects: Readonly<Record<string, Subject>> = {
     RowMarkRules: {
         create: (_, via) => noFactory('RowMarkRules', via),
         statics: { lineUp: lineUpMarks, headerState: rowMarkHeaderState, headerPress: rowMarkHeaderPress },
+    },
+    RowHeights: {
+        create: (args, via) => via === 'of' ? RowHeights.of(args['runs'] as readonly RowHeightRun[]) : noFactory('RowHeights', via),
+        statics: { of: (runs: readonly RowHeightRun[]) => RowHeights.of(runs) },
     },
     RowRange: {
         create: (args, via) => via === undefined ? rowRange(args['start'] as number, args['count'] as number) : noFactory('RowRange', via),
@@ -252,6 +268,11 @@ const subjects: Readonly<Record<string, Subject>> = {
     ViewportGeometry: {
         create: (args, via) => via === undefined ? new ViewportGeometry(args as never) : noFactory('ViewportGeometry', via),
         statics: ViewportGeometry,
+    },
+    // C#'s WrappedText is a static class that counts and paints nothing.
+    WrappedText: {
+        create: (_, via) => noFactory('WrappedText', via),
+        statics: { count: lineCount, painted: paintedLines },
     },
 };
 

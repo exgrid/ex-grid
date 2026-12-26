@@ -3,7 +3,7 @@
 // tools' definitions, the Data Handles, describe_data's description of each, and the tools' answers.
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaContentBlock, BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { BoardDiff, answerBoardSpec, answerDescribeData, boardSpecTool, describeDataTool } from '@ex-grid/board';
+import { BoardDiff, answerBoardSpec, answerDescribeData, answerReadSheet, boardSpecTool, describeDataTool, readSheetTool } from '@ex-grid/board';
 import { handles, tables } from '../src/tables';
 import type { ChatRequest, ChatResponse, ChatStep } from '../src/wire';
 import { recordedTurns } from './recorded';
@@ -18,7 +18,7 @@ const effort = 'medium';
 const mostCalls = 8;
 
 const system = `You are the assistant in a chat inside a trading desk's application. You answer by drawing: the application
-draws a Board, of grids, pivots and charts, from the draw_board call you make, and the user sees it beside your reply.
+draws a Board, of grids, pivots, charts, spreadsheets and single figures, from the draw_board call you make, and the user sees it beside your reply.
 
 The application's capabilities have already computed these tables and returned their Data Handles:
 ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).join('\n')}
@@ -26,9 +26,10 @@ ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).
 Call describe_data on a handle before you draw it, unless you have already described it in this conversation. Bind each
 input to its handle; never write a handle's rows. When a draw_board call is refused, read the path and the reason, and
 send the call again corrected. When it is accepted, read the Board said in words against what the user asked. Then reply
-in one or two short sentences: what the Board shows, and anything you could not draw as asked.`;
+in one or two short sentences: the answer, in the figures the draw_board answer gives, and anything you could not draw as
+asked. When the user asks why a cell of a sheet shows what it shows, or whether a sheet is right, call read_sheet first.`;
 
-const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
+const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool, readSheetTool].map(tool => ({
     name: tool.name,
     description: tool.description,
     input_schema: JSON.parse(tool.inputSchema) as { type: 'object' },
@@ -37,19 +38,27 @@ const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
     eager_input_streaming: true,
 }));
 
-/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them. */
-function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
+/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them, with the key
+ * figures of what it drew (ADR-0761), and read_sheet over the Board drawn, with what the user has changed on it (ADR-0805). */
+function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew?: BoardDiff } {
     if (name === describeDataTool.name) {
         const answer = answerDescribeData(input, tables);
-        return { text: answer.text, accepted: answer.accepted, drew: false };
+        return { text: answer.text, accepted: answer.accepted };
     }
     if (name === boardSpecTool.name) {
         // A Board sent again keeps what the user changed on the one drawn, where the call sets nothing anew (ADR-0722).
         const again = drawn === undefined ? {} : againOf(drawn);
         const answer = answerBoardSpec(input, tables, again);
-        return { text: answer.text, accepted: answer.accepted, drew: answer.accepted };
+        return { text: answer.text, accepted: answer.accepted, ...(answer.accepted ? { drew: answer.bound.diff } : {}) };
     }
-    return { text: `There is no tool named '${name}'.`, accepted: false, drew: false };
+    if (name === readSheetTool.name) {
+        if (drawn === undefined) return { text: 'No Board is drawn yet.', accepted: false };
+        const { diff } = againOf(drawn);
+        const now = answerBoardSpec(drawn.call, tables, { diff });
+        if (!now.accepted) throw new Error(`The Board drawn before is refused now: ${now.text}`);
+        return answerReadSheet(input, now.bound);
+    }
+    return { text: `There is no tool named '${name}'.`, accepted: false };
 }
 
 function againOf(drawn: NonNullable<ChatRequest['drawn']>): { readonly diff: BoardDiff; readonly drawn: NonNullable<Parameters<typeof answerBoardSpec>[2]>['drawn'] } {
@@ -102,10 +111,10 @@ async function live(request: ChatRequest): Promise<ChatResponse> {
             steps.push({ kind: 'call', name: block.name, input });
             const answer = answerCall(block.name, input, held);
             steps.push({ kind: 'result', name: block.name, accepted: answer.accepted, text: answer.text });
-            if (answer.drew) {
+            if (answer.drew !== undefined) {
                 drawn = input;
-                // A second draw in the same turn replaces the first; the user has changed nothing on it yet.
-                held = { call: input, diff: BoardDiff.empty.toJson() };
+                // A second draw in the same turn replaces the first, which holds what it kept of the user's changes.
+                held = { call: input, diff: answer.drew.toJson() };
             }
             results.push({ type: 'tool_result', tool_use_id: block.id, content: answer.text, ...(answer.accepted ? {} : { is_error: true }) });
         }
@@ -151,9 +160,9 @@ function replayed(request: ChatRequest): ChatResponse {
         steps.push({ kind: 'call', name, input });
         const answer = answerCall(name, input, held);
         steps.push({ kind: 'result', name, accepted: answer.accepted, text: answer.text });
-        if (answer.drew) {
+        if (answer.drew !== undefined) {
             drawn = input;
-            held = { call: input, diff: BoardDiff.empty.toJson() };
+            held = { call: input, diff: answer.drew.toJson() };
         }
     }
     steps.push({ kind: 'text', text: turn.reply });

@@ -32,6 +32,10 @@
     <!-- The shared Change Batch cases (ADR-0370 section 5): written once as data, run here against
          ExGrid.Data and by Vitest against @ex-grid/data. tests/cases/README.md says what a file holds. -->
     <None Include="..\..\..\tests\cases\data\**\*" Link="cases\data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The shared cases of a Parquet file read into a Snapshot (ADR-1008), with their files. -->
+    <None Include="..\..\..\tests\cases\parquet\**\*" Link="cases\parquet\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The shared cases of an Export Table written to a file (ADR-1004), its CSV held here. -->
+    <None Include="..\..\..\tests\cases\export\**\*" Link="cases\export\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

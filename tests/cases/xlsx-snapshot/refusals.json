@@ -1,0 +1,1657 @@
+{
+  "about": "What a read of a worksheet refuses (ADR-1002), worded alike on both sides: the record, the column and the cell of a value that is not of its column's kind, and the cells, the worksheet or the table that cannot be told.",
+  "kind": "xlsxSnapshot",
+  "cases": [
+    {
+      "name": "ADR-1002: a number held as text is no number: the refusal names the record, the column and the cell",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>1,234</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': '1,234' is text, not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a text column of numbers a Double does not read",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "double"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>5</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': '5' is text, not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a long text is shown cut short",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…' is text, not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a boolean is no number",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"b\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': TRUE is not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a date is no number",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>46295</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 46295 is a date by its number format, not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a date in ISO 8601 is no number",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"d\"><v>2026-09-30</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': '2026-09-30' is a date, not a number (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a fraction is no integer",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>1.5</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 1.5 is not an integer (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number past an Integer",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>9223372036854775808</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 9223372036854775808 is a number no Integer holds (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number past an Integer, past a Decimal too",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>1E+40</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 1E+40 is a number no Integer holds (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number past a Decimal",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>7.9228162514264339E+28</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 7.9228162514264339E+28 is a number no Decimal holds (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number so small that a Decimal would read it as 0",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>-1E-40</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': -1E-40 is a number no Decimal holds (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an Error Value that no blank text names",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"e\"><v>#DIV/0!</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': #DIV/0! is an Error Value, which none of its blank texts names (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a Formula with no saved Value is no Blank",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><f>A2*2</f></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': its Formula has no saved Value; open the workbook in Excel and save it (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number is no date where its number format shows none, so a year typed as 2026 is not a day of 1905",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>2026</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 2026 is a number, and its number format does not show it as a date (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a time of day has no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>0.5</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          22
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 0.5 is a time of day with no date (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a time format shows no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>0.5</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          "h:mm"
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 0.5 is a number, and its number format does not show it as a date (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: the 29 February 1900 Excel counts is no day",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>60</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 60 is 29 February 1900 in Excel's calendar, a day there never was (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a serial before the calendar",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>-1</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': -1 counts no day of Excel's calendar (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a serial past the calendar",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>2958466</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 2958466 counts no day of Excel's calendar (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a day text is no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>2026-09-30</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': '2026-09-30' is text, not a date (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a boolean is no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"b\"><v>0</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': FALSE is not a date (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an ISO 8601 date there never was",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"d\"><v>2026-02-30</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': '2026-02-30' is not a date written as ISO 8601 writes one (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number whose format shows more than the number is no text: 000000 shows 004417 for 4417",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>4417</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          "000000"
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 4417 is a number, and its number format does not show it as '4417' (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a fraction the format 0 hides is no text",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>4417.5</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          1
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 4417.5 is a number, and its number format does not show it as '4417.5' (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a date is no text",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" s=\"1\"><v>46295</v></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 46295 is a date by its number format, not text (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a text is no boolean",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>TRUE</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 'TRUE' is text, not a boolean (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a number is no boolean",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "X",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>X</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'X': 1 is a number, not a boolean (cell B3 of 'Trades').",
+          "row": 2,
+          "column": "X"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: of one record, the column declared first is refused, and of two records the first",
+      "schema": {
+        "columns": [
+          {
+            "name": "B",
+            "kind": "decimal"
+          },
+          {
+            "name": "A",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>B</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>y</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>z</t></is></c><c r=\"B3\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'B': 'y' is text, not a number (cell B2 of 'Trades').",
+          "row": 1,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a declared column missing from the header, the header’s own spelling of it named",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t xml:space=\"preserve\"> notional </t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Notional': it is missing from the header; the header has ' notional ' (row 1 of 'Trades').",
+          "row": null,
+          "column": "Notional"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: every declared column missing from the header is named",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Ccy",
+            "kind": "text",
+            "header": "Currency"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Ccy': its header, 'Currency', is missing from the header row, and so are 'Notional' and 'Rate' (row 3 of 'Trades').",
+          "row": null,
+          "column": "Ccy"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a header the row holds twice is refused where a column matches it",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c><c r=\"C2\"><v>2</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Notional': the header holds 'Notional' twice, so which column it is cannot be told; declare its Position (row 1 of 'Trades').",
+          "row": null,
+          "column": "Notional"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a header missing from a table",
+      "schema": {
+        "table": "Trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "A1:A2",
+                "columns": [
+                  "Desk"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Notional': it is missing from the header (the table 'Trades').",
+          "row": null,
+          "column": "Notional"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a position past the columns of a table",
+      "schema": {
+        "table": "Trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text",
+            "position": 1
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "A1:A2",
+                "columns": [
+                  "Desk"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Desk': it is declared at position 1, but the table 'Trades' has 1 column.",
+          "row": null,
+          "column": "Desk"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a position past every value there is",
+      "schema": {
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Rates</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Column 'Notional': it is declared at position 1, but the cells read have 1 column.",
+          "row": null,
+          "column": "Notional"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an empty row with records below it: where the records end cannot be told",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"4\"><c r=\"A4\"/><c r=\"B4\"/></row><row r=\"5\"><c r=\"A5\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B5\"><v>2</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 3 of 'Trades' is empty and row 5 below it is not, so where the records end cannot be told; delete the empty rows, or declare a Range that ends above them.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an empty row between the header row and the records",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B3\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2 of 'Trades' is empty and row 3 below it is not, so where the records end cannot be told; delete the empty rows, or declare a Range that ends above them.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an empty row inside a table",
+      "schema": {
+        "table": "Trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B4\"><v>2</v></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "A1:B4",
+                "columns": [
+                  "Desk",
+                  "Notional"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 3 of 'Data' is empty and row 4 below it is not, so where the records end cannot be told; delete the empty rows, or declare a Range that ends above them.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a table’s totals row among the records of a worksheet",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Total</t></is></c><c r=\"B3\"><v>1</v></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "A1:B3",
+                "columns": [
+                  "Desk",
+                  "Notional"
+                ],
+                "totals": true
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 3 of 'Data' is the totals row of the table 'Trades', which is no record; read the Table by its name, or declare a Range that ends above the row.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a Range whose first row, the header row, is empty",
+      "schema": {
+        "range": "A2:B9",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Title</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B4\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The header row, row 2 of 'Trades', is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a Range with nothing in it",
+      "schema": {
+        "range": "F1:G9",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The cells declared of 'Trades' are empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: an empty worksheet",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": ""
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The worksheet 'Trades' is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: several worksheets shown and none declared are named, rather than the first taken",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "Old",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>",
+            "state": "hidden"
+          },
+          {
+            "name": "Rates",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook shows 2 worksheets, 'Trades' and 'Rates'; declare the Sheet to read.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: many worksheets are named only as far as ten",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "S1",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S2",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S3",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S4",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S5",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S6",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S7",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S8",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S9",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S10",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S11",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "S12",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook shows 12 worksheets, 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10' and 2 more; declare the Sheet to read.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a workbook that shows no worksheet",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Old",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>",
+            "state": "hidden"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook shows no worksheet; declare the Sheet to read.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a worksheet the workbook does not have",
+      "schema": {
+        "sheet": "trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "Rates",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook has no worksheet 'trades'; it has 'Trades' and 'Rates'.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a table the workbook does not have",
+      "schema": {
+        "table": "Trade",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "A1:A2",
+                "columns": [
+                  "Desk"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook has no table 'Trade'; it has 'Trades'.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a table where the workbook has none",
+      "schema": {
+        "table": "Trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "The workbook has no table 'Trades'; it has none.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a Record Key carried twice",
+      "schema": {
+        "recordKey": "Id",
+        "columns": [
+          {
+            "name": "Id",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Id</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>7</v></c></row><row r=\"3\"><c r=\"A3\"><v>8</v></c></row><row r=\"4\"><c r=\"A4\"><v>7</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 3, column 'Id': the Record Key 7 is already carried by row 1.",
+          "row": 3,
+          "column": "Id"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a Record Key that is Blank",
+      "schema": {
+        "recordKey": "Id",
+        "columns": [
+          {
+            "name": "Id",
+            "kind": "text"
+          },
+          {
+            "name": "N",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Id</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>N</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>a</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"3\"><c r=\"B3\"><v>2</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'Id': the Record Key is Blank.",
+          "row": 2,
+          "column": "Id"
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a file past a limit is refused as any workbook is",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "integer"
+          }
+        ]
+      },
+      "options": {
+        "maxCells": 2
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\"><v>2</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "file": {
+          "reason": "tooManyCells",
+          "message": "Sheet 'Trades', cell A3: The workbook holds more than the 2 cells a read is allowed (XlsxReadOptions.MaxCells)."
+        }
+      }
+    },
+    {
+      "name": "ADR-1002: a file that is no workbook is refused as such",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": {
+        "bytes": [
+          "A,B\n1,2\n"
+        ]
+      },
+      "expect": {
+        "file": {
+          "reason": "notAZip",
+          "message": "The file is not a zip package, so it is not an .xlsx."
+        }
+      }
+    }
+  ]
+}

@@ -38,6 +38,44 @@ public sealed class XlsxWriteOptions
     public long MaxUncompressedBytes { get; init; } = XlsxReadOptions.DefaultMaxUncompressedBytes;
 }
 
+/// <summary>What a worksheet begins with, beside its name (<see cref="XlsxWriter.AddSheet(string, XlsxSheetOptions)"/>).</summary>
+public sealed class XlsxSheetOptions
+{
+    /// <summary>The column widths, or null: ranges that do not overlap, each naming a cell format the styles hold.</summary>
+    public IReadOnlyList<XlsxColumn>? Columns { get; init; }
+
+    /// <summary>Whether the sheet is shown.</summary>
+    public XlsxSheetVisibility Visibility { get; init; }
+
+    /// <summary>The rows and columns the sheet's view freezes, or null for none.</summary>
+    public XlsxFrozenPanes? Frozen { get; init; }
+
+    /// <summary>
+    /// The rows the sheet hides, as runs in order that do not overlap, or null for none. A hidden row is written whether or
+    /// not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default (<c>zeroHeight</c>) and
+    /// lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
+    /// </summary>
+    public IReadOnlyList<XlsxRowRun>? HiddenRows { get; init; }
+
+    /// <summary>
+    /// The rows whose height is set by hand, as runs in order that do not overlap, each with its height in points, more than
+    /// 0 and at most 409.5, or null for none. Each of them is written whether or not it holds a cell; where they are more than
+    /// the rest, the height most of them have is written as every row's (<c>sheetFormatPr</c>'s <c>customHeight</c>), as Excel
+    /// writes a sheet whose rows are all given one, and a row given none is listed at 15 points without <c>customHeight</c>, one
+    /// Excel fits to its text again.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun>? RowHeights { get; init; }
+
+    /// <summary>The colour of the sheet's tab (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>), or null for none.</summary>
+    public XlsxColor? TabColor { get; init; }
+
+    /// <summary>
+    /// The groups of the sheet's rows, and on which side of a group its summary stands, or null for none; the columns' groups
+    /// are <see cref="Columns"/>'s. A grouped row is written whether or not it holds a cell.
+    /// </summary>
+    public XlsxOutline? Outline { get; init; }
+}
+
 /// <summary>
 /// Writes an <c>.xlsx</c> workbook as a stream (ADR-0330 §1): each worksheet's cells go into the package as they are
 /// written, row by row, and the parts that need every sheet — the shared strings, the styles, the workbook part, the
@@ -62,7 +100,14 @@ public sealed class XlsxWriter : IAsyncDisposable
     private readonly Dictionary<string, int> sharedIndex = new(StringComparer.Ordinal);
     private readonly List<string> shared = [];
     private readonly List<(int Sheet, XlsxTable Table)> tables = [];
+    private readonly List<SheetComments> comments = [];
+    private readonly HashSet<string> commentIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(int Sheet, XlsxPivotTable Table)> pivots = [];
     private readonly SortedDictionary<int, XlsxAutoFilter> autoFilters = [];
+    private readonly List<XlsxDifferentialFormat> differential = [];
+    private readonly Dictionary<string, int> differentialAt = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> numberFormatIds = new(StringComparer.Ordinal);
+    private int nextNumberFormat = StylesReader.FirstCustomNumberFormat;
 
     /// <summary>The defined name Excel gives an AutoFilter's range, local to its sheet and hidden.</summary>
     internal const string FilterDatabase = "_xlnm._FilterDatabase";
@@ -80,6 +125,12 @@ public sealed class XlsxWriter : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxUncompressedBytes, $"MaxUncompressedBytes is 1 to {XlsxReadOptions.DefaultMaxUncompressedBytes:N0}.");
         Validate(styles);
         Validate(options.DefinedNames);
+        foreach (var (id, code) in styles.NumberFormats.OrderBy(p => p.Key))
+        {
+            nextNumberFormat = Math.Max(nextNumberFormat, id + 1);
+            // Of two ids the styles give one code, the lower.
+            numberFormatIds.TryAdd(code, id);
+        }
         zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true);
     }
 
@@ -102,7 +153,7 @@ public sealed class XlsxWriter : IAsyncDisposable
     /// hold.</param>
     /// <param name="visibility">Whether the sheet is shown.</param>
     public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
-        AddSheet(name, columns, visibility, null);
+        AddSheet(name, columns, visibility, null, [], [], null, null);
 
     /// <summary>
     /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/> does, its
@@ -116,65 +167,23 @@ public sealed class XlsxWriter : IAsyncDisposable
         XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
     {
         ArgumentNullException.ThrowIfNull(frozen);
-        return AddSheet(name, columns, visibility, frozen, [], null);
+        return AddSheet(name, columns, visibility, frozen, [], [], null, null);
     }
 
     /// <summary>
     /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/> does,
-    /// hiding rows. A hidden row is written whether or not it holds a cell; where more rows are hidden than shown, the
-    /// sheet hides its rows by default (<c>zeroHeight</c>) and lists those shown instead, as Excel writes a sheet whose
-    /// unused rows are hidden.
+    /// with everything else a sheet can begin with: the rows it hides, groups and gives a height, and its tab's colour.
     /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxRowRun> hiddenRows, XlsxFrozenPanes? frozen = null,
-        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
+    /// <param name="name">The sheet's name, as the other overloads take it.</param>
+    /// <param name="options">What the sheet begins with.</param>
+    public XlsxSheetWriter AddSheet(string name, XlsxSheetOptions options)
     {
-        ArgumentNullException.ThrowIfNull(hiddenRows);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows, null);
+        ArgumentNullException.ThrowIfNull(options);
+        return AddSheet(name, options.Columns, options.Visibility, options.Frozen, options.HiddenRows ?? [], options.RowHeights ?? [], options.TabColor, options.Outline);
     }
-
-    /// <summary>
-    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
-    /// does, its tab wearing a colour (<c>&lt;sheetPr&gt;&lt;tabColor&gt;</c>).
-    /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="tabColor">The colour of the sheet's tab.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, XlsxColor tabColor, IReadOnlyList<XlsxRowRun>? hiddenRows = null, XlsxFrozenPanes? frozen = null,
-        IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible) =>
-        AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor);
-
-    /// <summary>
-    /// Begins the next worksheet as <see cref="AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>
-    /// does, its rows in the groups of an outline. A grouped row is written whether or not it holds a cell.
-    /// </summary>
-    /// <param name="name">The sheet's name, as the other overload takes it.</param>
-    /// <param name="outline">The groups of the sheet's rows, and on which side of a group its summary stands; the columns' groups are
-    /// <paramref name="columns"/>'s.</param>
-    /// <param name="tabColor">The colour of the sheet's tab, or null for none.</param>
-    /// <param name="hiddenRows">The rows the sheet hides, as runs in order that do not overlap, or null for none.</param>
-    /// <param name="frozen">The rows and columns the sheet's view freezes, or null for none.</param>
-    /// <param name="columns">The column widths, or null.</param>
-    /// <param name="visibility">Whether the sheet is shown.</param>
-    public XlsxSheetWriter AddSheet(string name, XlsxOutline outline, XlsxColor? tabColor = null, IReadOnlyList<XlsxRowRun>? hiddenRows = null,
-        XlsxFrozenPanes? frozen = null, IReadOnlyList<XlsxColumn>? columns = null, XlsxSheetVisibility visibility = XlsxSheetVisibility.Visible)
-    {
-        ArgumentNullException.ThrowIfNull(outline);
-        return AddSheet(name, columns, visibility, frozen, hiddenRows ?? [], tabColor, outline);
-    }
-
-    private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen)
-        => AddSheet(name, columns, visibility, frozen, [], null);
 
     private XlsxSheetWriter AddSheet(string name, IReadOnlyList<XlsxColumn>? columns, XlsxSheetVisibility visibility, XlsxFrozenPanes? frozen,
-        IReadOnlyList<XlsxRowRun> hiddenRows, XlsxColor? tabColor, XlsxOutline? outline = null)
+        IReadOnlyList<XlsxRowRun> hiddenRows, IReadOnlyList<XlsxRowHeightRun> rowHeights, XlsxColor? tabColor, XlsxOutline? outline)
     {
         ObjectDisposedException.ThrowIf(completed, this);
         CheckName(name);
@@ -201,6 +210,24 @@ public sealed class XlsxWriter : IAsyncDisposable
             CheckLevel(run.Level, $"The grouped rows {run.First} to {run.Last} are", nameof(outline));
             groupedLast = run.Last;
         }
+        var givenLast = -1;
+        foreach (var run in rowHeights)
+        {
+            ArgumentNullException.ThrowIfNull(run, nameof(rowHeights));
+            if (run.First < 0 || run.Last < run.First || run.Last >= XlsxCellReference.MaxRows)
+                throw new ArgumentException($"The rows given a height {run.First} to {run.Last} lie outside the sheet's rows.", nameof(rowHeights));
+            if (run.First <= givenLast)
+                throw new ArgumentException($"The rows given a height {run.First} to {run.Last} come before or overlap others, which end at {givenLast}.", nameof(rowHeights));
+            givenLast = run.Last;
+        }
+        foreach (var run in rowHeights)
+        {
+            if (!(run.Height > 0 && run.Height <= XlsxSheetWriter.MaxRowHeight))
+            {
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                    $"The rows {run.First} to {run.Last} are given the height {run.Height}; a row's is more than 0 and at most {XlsxSheetWriter.MaxRowHeight} points."), nameof(rowHeights));
+            }
+        }
         if (frozen is not null)
         {
             if (frozen.Rows < 0 || frozen.Columns < 0 || frozen.Rows >= XlsxCellReference.MaxRows || frozen.Columns >= XlsxCellReference.MaxColumns)
@@ -226,7 +253,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         sheets.Add((name, visibility));
         var entry = zip.CreateEntry($"xl/worksheets/sheet{index + 1}.xml", CompressionLevel.Optimal);
         current = new XlsxSheetWriter(this, index, name, XmlWriter.Create(new CountedPart(this, entry.Open(), entry.FullName, name), Settings), columns,
-            index == options.ActiveSheet, frozen, [.. hiddenRows], tabColor, new XlsxOutline(grouped, outline is { SummaryAbove: true }, outline is { SummaryLeft: true }));
+            index == options.ActiveSheet, frozen, [.. hiddenRows], [.. rowHeights], tabColor, new XlsxOutline(grouped, outline is { SummaryAbove: true }, outline is { SummaryLeft: true }));
         return current;
     }
 
@@ -256,7 +283,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         var dynamic = HasDynamicArrays;
         if (shared.Count > 0)
             Part("xl/sharedStrings.xml", WriteSharedStrings);
-        Part("xl/styles.xml", w => StylesWriter.Write(w, styles));
+        Part("xl/styles.xml", w => StylesWriter.Write(w, styles, differential, NumberFormatId));
         if (dynamic)
             Part("xl/metadata.xml", WriteMetadata);
         for (var i = 0; i < tables.Count; i++)
@@ -265,7 +292,16 @@ public sealed class XlsxWriter : IAsyncDisposable
             var id = i + 1;
             Part($"xl/tables/table{id}.xml", w => WriteTable(w, table, id));
         }
-        foreach (var sheet in tables.Select(t => t.Sheet).Distinct())
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            var (_, table) = pivots[i];
+            var id = i + 1;
+            Part($"xl/pivotCache/pivotCacheDefinition{id}.xml", table.Cache);
+            Part($"xl/pivotTables/pivotTable{id}.xml", table.Definition);
+            Part($"xl/pivotTables/_rels/pivotTable{id}.xml.rels", w => WriteRelationships(w, [(Names.PivotCacheType, $"../pivotCache/pivotCacheDefinition{id}.xml")]));
+        }
+        WriteComments();
+        foreach (var sheet in tables.Select(t => t.Sheet).Concat(comments.Select(c => c.Sheet)).Concat(pivots.Select(p => p.Sheet)).Distinct())
             Part($"xl/worksheets/_rels/sheet{sheet + 1}.xml.rels", w => WriteSheetRelationships(w, sheet));
         Part("xl/workbook.xml", WriteWorkbook);
         Part("xl/_rels/workbook.xml.rels", w => WriteWorkbookRelationships(w, dynamic));
@@ -335,6 +371,42 @@ public sealed class XlsxWriter : IAsyncDisposable
         return "rId" + (own.Count + 1).ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Keeps the ids of a thread's comments, or refuses one that another comment of the workbook has, keeping none.</summary>
+    internal void TakeCommentIds(IReadOnlyList<string> ids, string at)
+    {
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (commentIds.Contains(ids[i]) || ids.Take(i).Contains(ids[i], StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"A comment on {at} has the id {ids[i]}, which another comment of the workbook has.", nameof(ids));
+        }
+        commentIds.UnionWith(ids);
+    }
+
+    /// <summary>Records what a sheet says about its cells, once it ends: the id of the relationship its <c>legacyDrawing</c> names.</summary>
+    internal string AddComments(SheetComments said)
+    {
+        comments.Add(said);
+        return "rId" + (tables.Count(t => t.Sheet == said.Sheet) + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Records a PivotTable on the sheet <paramref name="sheet"/>. The caller makes its parts' text; one that is
+    /// plainly another element's, or that XML cannot carry, is refused.</summary>
+    internal void AddPivotTable(int sheet, XlsxPivotTable table)
+    {
+        CheckPivotPart(table.Definition, "pivotTableDefinition", nameof(table));
+        CheckPivotPart(table.Cache, "pivotCacheDefinition", nameof(table));
+        pivots.Add((sheet, table));
+    }
+
+    private static void CheckPivotPart(string text, string element, string name)
+    {
+        ArgumentNullException.ThrowIfNull(text, name);
+        if (!text.StartsWith($"<{element} ", StringComparison.Ordinal) || !text.EndsWith($"</{element}>", StringComparison.Ordinal))
+            throw new ArgumentException($"A PivotTable's part is one {element} element.", name);
+        if (!XString.Carries(text, encoded: false))
+            throw new ArgumentException($"The PivotTable's {element} holds a character XML cannot carry.", name);
+    }
+
     /// <summary>Records the AutoFilter of the sheet <paramref name="sheet"/>, whose <c>_xlnm._FilterDatabase</c> the workbook part names.</summary>
     internal void AddAutoFilter(int sheet, XlsxAutoFilter filter)
     {
@@ -346,11 +418,42 @@ public sealed class XlsxWriter : IAsyncDisposable
         autoFilters[sheet] = filter;
     }
 
+    /// <summary>The index <paramref name="format"/> has among the styles' differential formats, added where it is new.</summary>
+    internal int Differential(XlsxDifferentialFormat format)
+    {
+        // Two formats written as the same text are one.
+        var text = new StringBuilder();
+        using (var w = XmlWriter.Create(text, new XmlWriterSettings { ConformanceLevel = ConformanceLevel.Fragment }))
+        {
+            w.WriteStartElement("dxf", Names.Main);
+            ConditionalFormatWrite.WriteDifferentialParts(w, format, NumberFormatId);
+            w.WriteEndElement();
+        }
+        if (!differentialAt.TryGetValue(text.ToString(), out var at))
+        {
+            at = differential.Count;
+            differential.Add(format);
+            differentialAt.Add(text.ToString(), at);
+        }
+        return at;
+    }
+
+    /// <summary>The id a differential format's Number Format is written under: the styles' own, or one after theirs.</summary>
+    internal int NumberFormatId(string code)
+    {
+        if (!numberFormatIds.TryGetValue(code, out var id))
+        {
+            id = nextNumberFormat++;
+            numberFormatIds.Add(code, id);
+        }
+        return id;
+    }
+
     private static string Absolute(int row, int column) =>
         "$" + XlsxCellReference.ColumnName(column) + "$" + (row + 1).ToString(CultureInfo.InvariantCulture);
 
     private static bool Overlaps(XlsxTable a, XlsxTable b) =>
-        a.HeaderRow <= b.HeaderRow + b.DataRows && b.HeaderRow <= a.HeaderRow + a.DataRows
+        a.HeaderRow <= b.LastRow && b.HeaderRow <= a.LastRow
         && a.FirstColumn < b.FirstColumn + b.Columns.Count && b.FirstColumn < a.FirstColumn + a.Columns.Count;
 
     /// <summary>The uncompressed bytes the parts hold so far.</summary>
@@ -375,13 +478,52 @@ public sealed class XlsxWriter : IAsyncDisposable
 
     // ---- the parts -----------------------------------------------------------------------------
 
-    private void Part(string name, Action<XmlWriter> write)
+    /// <summary>The parts of the sheets' Notes and threads, numbered in the order of the sheets that have any.</summary>
+    private void WriteComments()
+    {
+        if (comments.Count == 0)
+            return;
+        var parts = new CommentsWrite(comments);
+        var block = 1;
+        var threads = 0;
+        for (var i = 0; i < comments.Count; i++)
+        {
+            var said = comments[i];
+            var first = block;
+            block += CommentsWrite.ShapeBlocks(said.Placed.Count);
+            Part($"xl/comments{i + 1}.xml", w => parts.WriteComments(w, said));
+            // The drawing is the one part Excel writes with no declaration, as it is no part of the format's own.
+            Part($"xl/drawings/vmlDrawing{i + 1}.vml", w => parts.WriteDrawing(w, said, first), declared: false);
+            if (said.HasThreads)
+                Part($"xl/threadedComments/threadedComment{++threads}.xml", w => parts.WriteThreads(w, said));
+        }
+        if (threads > 0)
+            Part("xl/persons/person.xml", parts.WritePersons);
+    }
+
+    private static readonly XmlWriterSettings Undeclared = new()
+    {
+        Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+        CloseOutput = true,
+        OmitXmlDeclaration = true,
+    };
+
+    private void Part(string name, Action<XmlWriter> write, bool declared = true)
     {
         var entry = zip.CreateEntry(name, CompressionLevel.Optimal);
-        using var writer = XmlWriter.Create(new CountedPart(this, entry.Open(), name, null), Settings);
+        using var writer = XmlWriter.Create(new CountedPart(this, entry.Open(), name, null), declared ? Settings : Undeclared);
         writer.WriteStartDocument(standalone: true);
         write(writer);
         writer.WriteEndDocument();
+    }
+
+    // A part whose one element is given as text. An XmlWriter does not know that text for a root, so it cannot end
+    // the document it wrote it into.
+    private void Part(string name, string element)
+    {
+        using var writer = new StreamWriter(new CountedPart(this, zip.CreateEntry(name, CompressionLevel.Optimal).Open(), name, null), new UTF8Encoding(false));
+        writer.Write("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>");
+        writer.Write(element);
     }
 
     private void WriteSharedStrings(XmlWriter w)
@@ -453,7 +595,7 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteEndElement();
     }
 
-    /// <summary>A table part (CT_Table): its range, an AutoFilter over it, its columns and Excel's default style.</summary>
+    /// <summary>A table part (CT_Table): its range, its AutoFilter, its columns with what each is calculated and totalled by, and its style.</summary>
     private static void WriteTable(XmlWriter w, XlsxTable table, int id)
     {
         w.WriteStartElement("table", Names.Main);
@@ -461,13 +603,10 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteAttributeString("name", table.Name);
         w.WriteAttributeString("displayName", table.Name);
         w.WriteAttributeString("ref", table.Reference);
-        w.WriteAttributeString("totalsRowShown", "0");
-        if (table.AutoFilter)
-        {
-            w.WriteStartElement("autoFilter");
-            w.WriteAttributeString("ref", table.Reference);
-            w.WriteEndElement();
-        }
+        if (!table.HasHeaders) w.WriteAttributeString("headerRowCount", "0");
+        w.WriteAttributeString(table.Totals is null ? "totalsRowShown" : "totalsRowCount", table.Totals is null ? "0" : "1");
+        if (table.AutoFilter && table.HasHeaders)
+            XlsxSheetWriter.WriteAutoFilter(w, FilterOf(table));
         w.WriteStartElement("tableColumns");
         w.WriteAttributeString("count", table.Columns.Count.ToString(CultureInfo.InvariantCulture));
         for (var i = 0; i < table.Columns.Count; i++)
@@ -475,32 +614,88 @@ public sealed class XlsxWriter : IAsyncDisposable
             w.WriteStartElement("tableColumn");
             w.WriteAttributeString("id", (i + 1).ToString(CultureInfo.InvariantCulture));
             w.WriteAttributeString("name", XString.Encode(table.Columns[i]));
+            var total = table.Totals?[i];
+            if (total is XlsxTableTotal.Label label) w.WriteAttributeString("totalsRowLabel", XString.Encode(label.Text));
+            else if (total is not null) w.WriteAttributeString("totalsRowFunction", total is XlsxTableTotal.Function { Name: var function } ? FunctionName(function) : "custom");
+            if (table.Calculated?[i] is { } calculated)
+            {
+                w.WriteStartElement("calculatedColumnFormula");
+                if (calculated.IsArray) w.WriteAttributeString("array", "1");
+                w.WriteString(XString.Encode(calculated.Text));
+                w.WriteEndElement();
+            }
+            if (total is XlsxTableTotal.Formula formula) w.WriteElementString("totalsRowFormula", XString.Encode(formula.Text));
             w.WriteEndElement();
         }
         w.WriteEndElement();
-        w.WriteStartElement("tableStyleInfo");
-        w.WriteAttributeString("name", "TableStyleMedium2");
-        w.WriteAttributeString("showFirstColumn", "0");
-        w.WriteAttributeString("showLastColumn", "0");
-        w.WriteAttributeString("showRowStripes", "1");
-        w.WriteAttributeString("showColumnStripes", "0");
-        w.WriteEndElement();
+        if (table.Style is { } style)
+        {
+            w.WriteStartElement("tableStyleInfo");
+            if (style.Name is not null) w.WriteAttributeString("name", style.Name);
+            w.WriteAttributeString("showFirstColumn", style.FirstColumn ? "1" : "0");
+            w.WriteAttributeString("showLastColumn", style.LastColumn ? "1" : "0");
+            w.WriteAttributeString("showRowStripes", style.RowStripes ? "1" : "0");
+            w.WriteAttributeString("showColumnStripes", style.ColumnStripes ? "1" : "0");
+            w.WriteEndElement();
+        }
         w.WriteEndElement();
     }
 
-    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added.</summary>
+    /// <summary>A totals row's function as a file names it (ST_TotalsRowFunction).</summary>
+    private static string FunctionName(XlsxTotalFunction function) => function switch
+    {
+        XlsxTotalFunction.Sum => "sum",
+        XlsxTotalFunction.Min => "min",
+        XlsxTotalFunction.Max => "max",
+        XlsxTotalFunction.Average => "average",
+        XlsxTotalFunction.Count => "count",
+        XlsxTotalFunction.CountNums => "countNums",
+        XlsxTotalFunction.StdDev => "stdDev",
+        XlsxTotalFunction.Var => "var",
+        _ => throw new ArgumentOutOfRangeException(nameof(function), function, "This is no function of a totals row."),
+    };
+
+    /// <summary>The table's own AutoFilter: its header and its rows of data, never its totals row.</summary>
+    private static XlsxAutoFilter FilterOf(XlsxTable table) =>
+        new(table.HeaderRow, table.FirstColumn, table.LastDataRow, table.FirstColumn + table.Columns.Count - 1, table.FilterColumns);
+
+    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added, then to the parts of its Notes
+    /// and threads, the drawing first, which the worksheet names by the id after its tables', and then one to each of its
+    /// PivotTables.</summary>
     private void WriteSheetRelationships(XmlWriter w, int sheet)
     {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        var id = 1;
+        var targets = new List<(string Type, string Target)>();
         for (var i = 0; i < tables.Count; i++)
         {
-            if (tables[i].Sheet != sheet)
-                continue;
+            if (tables[i].Sheet == sheet)
+                targets.Add((Names.TableType, $"../tables/table{i + 1}.xml"));
+        }
+        var at = comments.FindIndex(said => said.Sheet == sheet);
+        if (at >= 0)
+        {
+            targets.Add((Names.VmlDrawingType, $"../drawings/vmlDrawing{at + 1}.vml"));
+            targets.Add((Names.CommentsType, $"../comments{at + 1}.xml"));
+            if (comments[at].HasThreads)
+                targets.Add((Names.ThreadedCommentType, $"../threadedComments/threadedComment{comments.Take(at + 1).Count(said => said.HasThreads)}.xml"));
+        }
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            if (pivots[i].Sheet == sheet)
+                targets.Add((Names.PivotTableType, $"../pivotTables/pivotTable{i + 1}.xml"));
+        }
+        WriteRelationships(w, targets);
+    }
+
+    /// <summary>A part's relationships, in order: <c>rId1</c> the first.</summary>
+    private static void WriteRelationships(XmlWriter w, IReadOnlyList<(string Type, string Target)> targets)
+    {
+        w.WriteStartElement("Relationships", Names.PackageRelationships);
+        for (var i = 0; i < targets.Count; i++)
+        {
             w.WriteStartElement("Relationship");
-            w.WriteAttributeString("Id", "rId" + id++.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("Type", Names.TableType);
-            w.WriteAttributeString("Target", $"../tables/table{i + 1}.xml");
+            w.WriteAttributeString("Id", "rId" + (i + 1).ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("Type", targets[i].Type);
+            w.WriteAttributeString("Target", targets[i].Target);
             w.WriteEndElement();
         }
         w.WriteEndElement();
@@ -561,41 +756,42 @@ public sealed class XlsxWriter : IAsyncDisposable
         if (options.FullCalculationOnLoad)
             w.WriteAttributeString("fullCalcOnLoad", "1");
         w.WriteEndElement();
+        if (pivots.Count > 0)
+        {
+            // The caches' relationships follow every other the workbook part has.
+            var first = sheets.Count + 2 + (shared.Count > 0 ? 1 : 0) + (HasDynamicArrays ? 1 : 0);
+            w.WriteStartElement("pivotCaches");
+            for (var i = 0; i < pivots.Count; i++)
+            {
+                w.WriteStartElement("pivotCache");
+                w.WriteAttributeString("cacheId", (i + 1).ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("id", Names.Relationships, "rId" + (first + i).ToString(CultureInfo.InvariantCulture));
+                w.WriteEndElement();
+            }
+            w.WriteEndElement();
+        }
         w.WriteEndElement();
     }
 
     private void WriteWorkbookRelationships(XmlWriter w, bool dynamic)
     {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        var id = 1;
-        void Relationship(string type, string target)
-        {
-            w.WriteStartElement("Relationship");
-            w.WriteAttributeString("Id", "rId" + id++.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("Type", type);
-            w.WriteAttributeString("Target", target);
-            w.WriteEndElement();
-        }
+        var targets = new List<(string Type, string Target)>();
         for (var i = 0; i < sheets.Count; i++)
-            Relationship(Names.WorksheetType, $"worksheets/sheet{i + 1}.xml");
-        Relationship(Names.StylesType, "styles.xml");
+            targets.Add((Names.WorksheetType, $"worksheets/sheet{i + 1}.xml"));
+        targets.Add((Names.StylesType, "styles.xml"));
         if (shared.Count > 0)
-            Relationship(Names.SharedStringsType, "sharedStrings.xml");
+            targets.Add((Names.SharedStringsType, "sharedStrings.xml"));
         if (dynamic)
-            Relationship(Names.SheetMetadataType, "metadata.xml");
-        w.WriteEndElement();
+            targets.Add((Names.SheetMetadataType, "metadata.xml"));
+        if (comments.Exists(said => said.HasThreads))
+            targets.Add((Names.PersonType, "persons/person.xml"));
+        for (var i = 0; i < pivots.Count; i++)
+            targets.Add((Names.PivotCacheType, $"pivotCache/pivotCacheDefinition{i + 1}.xml"));
+        WriteRelationships(w, targets);
     }
 
     private static void WriteRootRelationships(XmlWriter w)
-    {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        w.WriteStartElement("Relationship");
-        w.WriteAttributeString("Id", "rId1");
-        w.WriteAttributeString("Type", Names.OfficeDocumentType);
-        w.WriteAttributeString("Target", "xl/workbook.xml");
-        w.WriteEndElement();
-        w.WriteEndElement();
-    }
+        => WriteRelationships(w, [(Names.OfficeDocumentType, "xl/workbook.xml")]);
 
     private void WriteContentTypes(XmlWriter w, bool dynamic)
     {
@@ -616,6 +812,8 @@ public sealed class XlsxWriter : IAsyncDisposable
         }
         Default("rels", Names.RelationshipsContent);
         Default("xml", "application/xml");
+        if (comments.Count > 0)
+            Default("vml", Names.VmlDrawingContent);
         Override("/xl/workbook.xml", Names.WorkbookContent);
         for (var i = 0; i < sheets.Count; i++)
             Override($"/xl/worksheets/sheet{i + 1}.xml", Names.WorksheetContent);
@@ -626,6 +824,18 @@ public sealed class XlsxWriter : IAsyncDisposable
             Override("/xl/metadata.xml", Names.SheetMetadataContent);
         for (var i = 0; i < tables.Count; i++)
             Override($"/xl/tables/table{i + 1}.xml", Names.TableContent);
+        for (var i = 0; i < comments.Count; i++)
+            Override($"/xl/comments{i + 1}.xml", Names.CommentsContent);
+        var threads = comments.Count(said => said.HasThreads);
+        for (var i = 0; i < threads; i++)
+            Override($"/xl/threadedComments/threadedComment{i + 1}.xml", Names.ThreadedCommentsContent);
+        if (threads > 0)
+            Override("/xl/persons/person.xml", Names.PersonContent);
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            Override($"/xl/pivotCache/pivotCacheDefinition{i + 1}.xml", Names.PivotCacheContent);
+            Override($"/xl/pivotTables/pivotTable{i + 1}.xml", Names.PivotTableContent);
+        }
         w.WriteEndElement();
     }
 
@@ -672,9 +882,21 @@ public sealed class XlsxWriter : IAsyncDisposable
         if (table.DataRows < 1)
             throw new ArgumentException($"The table '{name}' has at least one row of data; Excel holds a table of none as one empty row.", nameof(table));
         if (table.HeaderRow < 0 || table.FirstColumn < 0
-            || (long)table.HeaderRow + table.DataRows >= XlsxCellReference.MaxRows
+            || (long)table.HeaderRow + table.DataRows + (table.Totals is null ? 0 : 1) - (table.HasHeaders ? 0 : 1) >= XlsxCellReference.MaxRows
             || (long)table.FirstColumn + columns.Count > XlsxCellReference.MaxColumns)
             throw new ArgumentException($"The table '{name}' lies outside the sheet.", nameof(table));
+        if ((table.Totals?.Count ?? columns.Count) != columns.Count || (table.Calculated?.Count ?? columns.Count) != columns.Count)
+            throw new ArgumentException($"The table '{name}' says what its totals row, or its columns, are calculated by once for each column.", nameof(table));
+        var texts = (table.Totals ?? []).Select(t => t switch { XlsxTableTotal.Label l => l.Text, XlsxTableTotal.Formula f => f.Text, _ => null })
+            .Concat((table.Calculated ?? []).Select(c => c?.Text));
+        if (!texts.All(text => text is null || XString.Carries(text, encoded: true)) || (table.Style?.Name is { } look && !XString.Carries(look, encoded: false)))
+            throw new ArgumentException($"The table '{name}' holds text XML cannot carry.", nameof(table));
+        if (table.FilterColumns.Count > 0)
+        {
+            if (!table.HasHeaders || !table.AutoFilter)
+                throw new ArgumentException($"The table '{name}' filters a column and has no AutoFilter: it has no header row, or shows no buttons.", nameof(table));
+            XlsxSheetWriter.CheckAutoFilter(FilterOf(table));
+        }
     }
 
     private static void Validate(XlsxStyles styles)
@@ -732,6 +954,12 @@ public sealed class XlsxSheetWriter
     private readonly List<(XlsxTable Table, string RelationshipId, int[] Header)> tables = [];
     private bool isProtected;
     private XlsxAutoFilter? autoFilter;
+    private readonly List<(XlsxConditionalFormat Format, int? Differential)> conditional = [];
+    private readonly List<XlsxDataValidation> validations = [];
+    private readonly IReadOnlyList<XlsxColumn> columns;
+    private readonly List<object> comments = [];
+    private readonly HashSet<(int Row, int Column)> commented = [];
+    private XlsxMergedCell[]? merged;
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -739,21 +967,36 @@ public sealed class XlsxSheetWriter
     /// <summary>The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest.</summary>
     private readonly XlsxRowRun[] hidden;
     private readonly bool zeroHeight;
-    /// <summary>The first run that does not end before the row being begun: rows are begun in order, so it only moves on.</summary>
+    /// <summary>The most points a row's height takes, as Excel's.</summary>
+    internal const double MaxRowHeight = 409.5;
+    /// <summary>The height written of a row fitted to its text, which the application that opens the file fits again: Calibri 11's line.</summary>
+    private const string FittedHeight = "15";
+    /// <summary>The rows whose height is set by hand, as runs in order.</summary>
+    private readonly XlsxRowHeightRun[] heights;
+    /// <summary>The height written as every row's, where more rows are given one than not; null for none.</summary>
+    private readonly double? defaultHeight;
+    /// <summary>The first run of each that does not end before the row being begun: rows are begun in order, so they only move on.</summary>
     private int runAt;
+    private int heightAt;
     /// <summary>The rows grouped, or that mark a group collapsed, as runs in order.</summary>
     private readonly IReadOnlyList<XlsxOutlineRun> grouped;
     /// <summary>The first of them that does not end before the row being begun.</summary>
     private int groupedAt;
 
     internal XlsxSheetWriter(XlsxWriter owner, int index, string name, XmlWriter xml, IReadOnlyList<XlsxColumn>? columns, bool active,
-        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxColor? tabColor, XlsxOutline outline)
+        XlsxFrozenPanes? frozen, XlsxRowRun[] hidden, XlsxRowHeightRun[] heights, XlsxColor? tabColor, XlsxOutline outline)
     {
         this.owner = owner;
+        this.columns = columns ?? [];
         this.hidden = hidden;
         grouped = outline.Rows;
         var hiddenCount = hidden.Sum(run => (long)run.Last - run.First + 1);
         zeroHeight = hiddenCount > XlsxCellReference.MaxRows - hiddenCount;
+        this.heights = heights;
+        var heightCount = heights.Sum(run => (long)run.Last - run.First + 1);
+        // The height the most rows have; the first met of several alike.
+        if (heightCount > XlsxCellReference.MaxRows - heightCount)
+            defaultHeight = heights.GroupBy(run => run.Height).MaxBy(rows => rows.Sum(run => (long)run.Last - run.First + 1))!.Key;
         this.xml = xml;
         this.index = index;
         Name = name;
@@ -803,7 +1046,9 @@ public sealed class XlsxSheetWriter
         xml.WriteEndElement();
         xml.WriteEndElement();
         xml.WriteStartElement("sheetFormatPr");
-        xml.WriteAttributeString("defaultRowHeight", "15");
+        xml.WriteAttributeString("defaultRowHeight", defaultHeight is { } every ? every.ToString("R", CultureInfo.InvariantCulture) : FittedHeight);
+        if (defaultHeight is not null)
+            xml.WriteAttributeString("customHeight", "1");
         if (zeroHeight)
             xml.WriteAttributeString("zeroHeight", "1");
         // The deepest levels, which size the margins Excel draws the outline in.
@@ -875,7 +1120,11 @@ public sealed class XlsxSheetWriter
         ArgumentNullException.ThrowIfNull(table.Columns, nameof(table));
         // A copy of the columns, so that a list the caller changes afterwards cannot make the table part's names differ from
         // the header written.
-        table = table with { Columns = [.. table.Columns] };
+        table = table with
+        {
+            Columns = [.. table.Columns], Totals = table.Totals is { } totals ? [.. totals] : null, Calculated = table.Calculated is { } calculated ? [.. calculated] : null,
+            FilterColumns = [.. table.FilterColumns],
+        };
         if (table.HeaderRow <= row)
         {
             throw new ArgumentException(
@@ -887,9 +1136,25 @@ public sealed class XlsxSheetWriter
     }
 
     /// <summary>
+    /// Adds a PivotTable to this sheet, at any time before it ends: its definition's part, its cache's, and what names them in
+    /// the sheet and the workbook. The cells under it are written as any others: a reader that does not compute it shows them.
+    /// </summary>
+    /// <param name="table">The PivotTable.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A part's text is not one element of the kind it is given as, or holds a character
+    /// XML cannot carry.</exception>
+    public void AddPivotTable(XlsxPivotTable table)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        ArgumentNullException.ThrowIfNull(table);
+        owner.AddPivotTable(index, table);
+    }
+
+    /// <summary>
     /// Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an <c>autoFilter</c> element
     /// after the cells, and the hidden <c>_xlnm._FilterDatabase</c> Excel names its range by. The rows it filters out are the
-    /// caller's to write hidden (<see cref="XlsxWriter.AddSheet(string, IReadOnlyList{XlsxRowRun}, XlsxFrozenPanes?, IReadOnlyList{XlsxColumn}?, XlsxSheetVisibility)"/>),
+    /// caller's to write hidden (<see cref="XlsxSheetOptions.HiddenRows"/>),
     /// as Excel writes them.
     /// </summary>
     /// <param name="filter">The AutoFilter.</param>
@@ -920,7 +1185,108 @@ public sealed class XlsxSheetWriter
         autoFilter = copy;
     }
 
-    private static void CheckAutoFilter(XlsxAutoFilter filter)
+    /// <summary>
+    /// Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are written
+    /// after the cells in the order they are added, each judged by its own <see cref="XlsxConditionalFormat.Priority"/>, and one
+    /// that is an extension (<see cref="XlsxConditionalFormat.IsExtension"/>, as a rule whose Formula reads another sheet is) into
+    /// the worksheet's extension list. What a rule paints with is written among the styles' differential formats.
+    /// </summary>
+    /// <param name="format">The rule.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">Ranges outside the sheet, a rule without what its type needs, or text the file cannot
+    /// carry.</exception>
+    public void AddConditionalFormat(XlsxConditionalFormat format)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        var copy = ConditionalFormatWrite.Checked(format, Name);
+        // An extension's rule holds its differential format itself.
+        conditional.Add((copy, copy.Format is null || copy.IsExtension ? null : owner.Differential(copy.Format)));
+    }
+
+    /// <summary>
+    /// Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+    /// cells in the order they are added, and one that is an extension (<see cref="XlsxDataValidation.IsExtension"/>, as one whose
+    /// Formula reads another sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the
+    /// caller's to keep.
+    /// </summary>
+    /// <param name="validation">The data validation.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">Ranges outside the sheet, operands its type and operator do not take, or text the file
+    /// cannot carry.</exception>
+    public void AddDataValidation(XlsxDataValidation validation)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        validations.Add(DataValidationWrite.Checked(validation, Name));
+    }
+
+    /// <summary>
+    /// Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3): a comment in the sheet's comments part, and in
+    /// its drawing a box beside the cell, as high as the text needs, hidden unless <see cref="XlsxNote.IsOpen"/>. Where the text begins
+    /// with the author's name and a colon on a line of their own, that line is in bold, as Excel begins one. A cell has one Note or one
+    /// thread.
+    /// </summary>
+    /// <param name="note">The Note.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A second on its cell, a cell outside the sheet, or text the file cannot carry.</exception>
+    public void AddNote(XlsxNote note)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        Place(CommentsWrite.Checked(note, Name), [], nameof(note));
+    }
+
+    /// <summary>
+    /// Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204): in a part of its own, its authors in the
+    /// workbook's list of persons, and in the comments part what Excel leaves there for versions that know no threads. A comment with no
+    /// <see cref="XlsxComment.Id"/> is given one made from its place.
+    /// </summary>
+    /// <param name="thread">The thread.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A thread with no comment, a comment with no author or no moment, an id that is no GUID in braces or
+    /// is another comment's in the workbook, or what <see cref="AddNote"/> refuses.</exception>
+    public void AddCommentThread(XlsxCommentThread thread)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        var copy = CommentsWrite.Checked(thread, Name);
+        Place(copy, [.. copy.Comments.Select(comment => comment.Id).OfType<string>()], nameof(thread));
+    }
+
+    /// <summary>Puts a Note or a thread on its cell, which has one at most, and keeps the ids it was given.</summary>
+    private void Place(object placed, string[] ids, string parameter)
+    {
+        var place = CommentsWrite.PlaceOf(placed);
+        var at = XlsxCellReference.Format(place.Row, place.Column);
+        if (commented.Contains(place))
+            throw new ArgumentException($"The cell {at} of the sheet '{Name}' already has a Note or a thread; a cell has one.", parameter);
+        owner.TakeCommentIds(ids, $"{at} of the sheet '{Name}'");
+        commented.Add(place);
+        comments.Add(placed);
+    }
+
+    /// <summary>
+    /// Gives the sheet its Merged Cells, all of them, at any time before it ends (ECMA-376 Part 1, §18.3.1.55): a
+    /// <c>mergeCells</c> element after the cells. What the cells beneath one hold is written as any cell's, and Excel hides it.
+    /// </summary>
+    /// <param name="cells">The Merged Cells.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended, or already has its Merged Cells.</exception>
+    /// <exception cref="ArgumentException">A Merged Cell of one cell or outside the sheet, or two that share a cell: Excel repairs such
+    /// a file by dropping them. One over an Excel Table of the sheet is refused as the sheet ends.</exception>
+    public void MergeCells(IReadOnlyList<XlsxMergedCell> cells)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        ArgumentNullException.ThrowIfNull(cells);
+        if (merged is not null)
+            throw new InvalidOperationException($"The sheet '{Name}' already has its Merged Cells; they are given at once.");
+        XlsxMergedCell[] copy = [.. cells.Select(cell => cell ?? throw new ArgumentNullException(nameof(cells)))];
+        MergedCellsPart.Check(copy, nameof(cells));
+        merged = copy;
+    }
+
+    internal static void CheckAutoFilter(XlsxAutoFilter filter)
     {
         if (filter.HeaderRow < 0 || filter.FirstColumn < 0 || filter.LastRow >= XlsxCellReference.MaxRows || filter.LastColumn >= XlsxCellReference.MaxColumns
             || filter.LastRow <= filter.HeaderRow || filter.LastColumn < filter.FirstColumn)
@@ -952,7 +1318,7 @@ public sealed class XlsxSheetWriter
     }
 
     /// <summary>An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter.</summary>
-    private static void WriteAutoFilter(XmlWriter xml, XlsxAutoFilter filter)
+    internal static void WriteAutoFilter(XmlWriter xml, XlsxAutoFilter filter)
     {
         xml.WriteStartElement("autoFilter");
         xml.WriteAttributeString("ref", filter.Reference);
@@ -1189,7 +1555,7 @@ public sealed class XlsxSheetWriter
     {
         foreach (var (table, _, written) in tables)
         {
-            if (cell.Row != table.HeaderRow || cell.Column < table.FirstColumn || cell.Column >= table.FirstColumn + table.Columns.Count)
+            if (!table.HasHeaders || cell.Row != table.HeaderRow || cell.Column < table.FirstColumn || cell.Column >= table.FirstColumn + table.Columns.Count)
                 continue;
             var name = table.Columns[cell.Column - table.FirstColumn];
             if (cell.Type is not (XlsxCellType.SharedString or XlsxCellType.InlineString) || cell.Formula is not null
@@ -1220,11 +1586,31 @@ public sealed class XlsxSheetWriter
         return groupedAt < grouped.Count ? grouped[groupedAt] : null;
     }
 
-    /// <summary>Writes on the row element open what of <paramref name="row"/> is the sheet's and no cell's: whether it is hidden, and how it is grouped.</summary>
+    /// <summary>The first run of rows of a height set by hand that does not end before <paramref name="row"/>, which is not before any row asked of it before.</summary>
+    private XlsxRowHeightRun? HeightFrom(int row)
+    {
+        while (heightAt < heights.Length && heights[heightAt].Last < row)
+            heightAt++;
+        return heightAt < heights.Length ? heights[heightAt] : null;
+    }
+
+    /// <summary>
+    /// Writes on the row element open what of <paramref name="row"/> is the sheet's and no cell's: whether it is hidden, its height,
+    /// one set by hand or, where the sheet gives every row one, that this row's is fitted, and how it is grouped.
+    /// </summary>
     private void RowState(int row)
     {
         if (RunFrom(row) is { } run && run.First <= row)
             xml.WriteAttributeString("hidden", "1");
+        if (HeightFrom(row) is { } given && given.First <= row)
+        {
+            xml.WriteAttributeString("ht", given.Height.ToString("R", CultureInfo.InvariantCulture));
+            xml.WriteAttributeString("customHeight", "1");
+        }
+        else if (defaultHeight is not null)
+        {
+            xml.WriteAttributeString("ht", FittedHeight);
+        }
         if (OutlineFrom(row) is not { } outline || outline.First > row)
             return;
         if (outline.Level > 0)
@@ -1235,7 +1621,9 @@ public sealed class XlsxSheetWriter
 
     /// <summary>
     /// Ends the row open, and writes the rows after the last one begun and before <paramref name="end"/> that hold no cell
-    /// but must be listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
+    /// but must be listed, each being other than what the sheet says of every row: the hidden ones, or, where the sheet
+    /// hides rows by default, the shown ones; those of a height set by hand, or, where the sheet gives every row one,
+    /// those of another or of none; and those grouped.
     /// </summary>
     private void FillTo(int end)
     {
@@ -1247,13 +1635,15 @@ public sealed class XlsxSheetWriter
         {
             // The rows from here to where a run begins or ends are all listed, or none of them is.
             var run = RunFrom(next);
+            var heightRun = HeightFrom(next);
             var outline = OutlineFrom(next);
             var inHidden = run is not null && run.First <= next;
+            var height = heightRun is not null && heightRun.First <= next ? heightRun.Height : (double?)null;
             var inGrouped = outline is not null && outline.First <= next;
-            var until = Math.Min(end, Math.Min(
-                run is null ? XlsxCellReference.MaxRows : inHidden ? run.Last + 1 : run.First,
+            var until = Math.Min(Math.Min(end, run is null ? XlsxCellReference.MaxRows : inHidden ? run.Last + 1 : run.First), Math.Min(
+                heightRun is null ? XlsxCellReference.MaxRows : height is null ? heightRun.First : heightRun.Last + 1,
                 outline is null ? XlsxCellReference.MaxRows : inGrouped ? outline.Last + 1 : outline.First));
-            if (inHidden != zeroHeight || inGrouped)
+            if (inHidden != zeroHeight || height != defaultHeight || inGrouped)
             {
                 for (; next < until; next++)
                     ListRow(next);
@@ -1279,17 +1669,25 @@ public sealed class XlsxSheetWriter
         // abandons the workbook (DisposeAsync).
         foreach (var (table, _, written) in tables)
         {
-            if (written[0] != table.Columns.Count)
+            if (table.HasHeaders && written[0] != table.Columns.Count)
             {
                 throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
                     $"The sheet '{Name}' ends with {written[0]} of the {table.Columns.Count} cells of the header of the table '{table.Name}' written; each holds its column's name."));
             }
         }
-        if (autoFilter is { } filter && tables.FirstOrDefault(each => filter.HeaderRow <= each.Table.HeaderRow + each.Table.DataRows
+        if (autoFilter is { } filter && tables.FirstOrDefault(each => filter.HeaderRow <= each.Table.LastRow
             && each.Table.HeaderRow <= filter.LastRow && filter.FirstColumn < each.Table.FirstColumn + each.Table.Columns.Count
             && each.Table.FirstColumn <= filter.LastColumn).Table is { } covered)
         {
             throw new InvalidOperationException($"The AutoFilter of the sheet '{Name}' ({filter.Reference}) covers the table '{covered.Name}' ({covered.Reference}), which has its own.");
+        }
+        foreach (var (table, _, _) in tables)
+        {
+            if (merged?.FirstOrDefault(cell => cell.FirstRow <= table.HeaderRow + table.DataRows && table.HeaderRow <= cell.LastRow
+                && cell.FirstColumn < table.FirstColumn + table.Columns.Count && table.FirstColumn <= cell.LastColumn) is { } over)
+            {
+                throw new InvalidOperationException($"The Merged Cell {over.Reference} of the sheet '{Name}' covers cells of the table '{table.Name}' ({table.Reference}), which holds none.");
+            }
         }
         ended = true;
         FillTo(XlsxCellReference.MaxRows);
@@ -1305,6 +1703,16 @@ public sealed class XlsxSheetWriter
         }
         if (autoFilter is not null)
             WriteAutoFilter(xml, autoFilter);
+        ConditionalFormatWrite.Write(xml, index, conditional);
+        DataValidationWrite.Write(xml, validations);
+        if (comments.Count > 0)
+        {
+            xml.WriteStartElement("legacyDrawing");
+            xml.WriteAttributeString("id", Names.Relationships, owner.AddComments(new SheetComments(index, comments, columns, hidden)));
+            xml.WriteEndElement();
+        }
+        if (merged is { Length: > 0 })
+            MergedCellsPart.Write(xml, merged);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");
@@ -1315,6 +1723,14 @@ public sealed class XlsxSheetWriter
                 xml.WriteAttributeString("id", Names.Relationships, id);
                 xml.WriteEndElement();
             }
+            xml.WriteEndElement();
+        }
+        // The extension list is left out where nothing stands in it.
+        if (ConditionalFormatWrite.HasExtensions(conditional) || validations.Exists(v => v.IsExtension))
+        {
+            xml.WriteStartElement("extLst");
+            ConditionalFormatWrite.WriteExtension(xml, index, conditional, owner.NumberFormatId);
+            DataValidationWrite.WriteExtension(xml, validations);
             xml.WriteEndElement();
         }
         xml.WriteEndElement();

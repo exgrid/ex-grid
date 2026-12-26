@@ -1,0 +1,164 @@
+{
+  "about": "The form a Chart Spec asks for its price in (ADR-0943): averaged candles, bricks, and columns of X and O, what they say of themselves, what stands beside them, and what is refused, each saying what to write instead.",
+  "kind": "chart",
+  "near": 1e-09,
+  "tables": {
+    "px": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-07"}, {"date": "2026-10-08"}, {"date": "2026-10-09"}, {"date": "2026-10-12"}], "n": [1, 2, 3, 4, 5, 6, 7, 8], "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"], "open": [9.5, 10, 11, 13, 12, 15, 14, 18], "high": [10.5, 11.5, 13.5, 13, 15.5, 15.5, 18.5, 18], "low": [9, 10, 11, 11.5, 12, 13.5, 14, 16.5], "close": [10, 11, 13, 12, 15, 14, 18, 17], "volume": [100, 200, 150, 300, 250, 100, 400, 200], "blank": [null, null, null, null, null, null, null, null]},
+    "two": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}], "ticker": ["AAPL", "AAPL", "AAPL", "AAPL", "MSFT", "MSFT", "MSFT", "MSFT"], "close": [10, 11, 13, 12, 20, 22, null, 24]},
+    "none": {"on": [], "close": []},
+    "desks": {"desk": ["Rates", "Credit"], "region": ["EU", "US"], "usd": [5, 3]},
+    "month": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-07"}, {"date": "2026-10-08"}, {"date": "2026-10-09"}, {"date": "2026-10-12"}], "open": [100, 101, 103, 102, 99, 97, 98, 103], "high": [101.4, 103.6, 104, 102.5, 99.2, 99, 103.8, 106], "low": [99.5, 100.8, 101.7, 98.4, 96.1, 96.6, 97.9, 102.5], "close": [101, 103, 102, 99, 97, 98, 103, 105.5]},
+    "still": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-07"}, {"date": "2026-10-08"}, {"date": "2026-10-09"}, {"date": "2026-10-12"}], "close": [5, 5, 5, 5, 5, 5, 5, 5]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0943: bricks stand in the place of the series, under its identity, on an axis they pack by themselves",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "box": 2}, "open": "open", "high": "high", "low": "low"}]},
+      "expect": [
+        {"at": "definition.axis.packed", "is": true},
+        {"at": "definition.series", "count": true, "is": 1},
+        {"at": "definition.series.0.id", "is": "p"},
+        {"at": "definition.series.0.name", "is": "Index (Renko 2)"},
+        {"at": "definition.series.0.inBoxes.size", "is": 2},
+        {"at": "definition.series.0.inBoxes.as", "is": "bricks"},
+        {"at": "definition.series.0.bars", "map": "open", "is": [102, 100, 100, 102]},
+        {"at": "definition.series.0.bars", "map": "close", "is": [100, 98, 102, 104]},
+        {"at": "remarks", "is": ["Index (Renko 2): a brick is a move of the closes from one multiple of 2 to the next, and a turn takes a whole brick past the last brick's other end."]},
+        {"at": "definition.notes", "is": ["Index (Renko 2): a brick is a move of the closes from one multiple of 2 to the next, and a turn takes a whole brick past the last brick's other end."]}
+      ]
+    },
+    {
+      "name": "ADR-0943: columns of X and O take a turn and what they read, and the data's own notes stand before",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "pointAndFigure", "box": 1, "reversal": 2, "read": "close"}, "open": "open", "high": "high", "low": "low"}], "notes": ["Closes of the exchange."]},
+      "expect": [
+        {"at": "definition.series.0.name", "is": "Index (Point and Figure 1 × 2)"},
+        {"at": "definition.series.0.inBoxes.as", "is": "columns"},
+        {"at": "definition.notes.0", "is": "Closes of the exchange."},
+        {"at": "remarks.0", "has": "read from closes, and a new column takes a turn of 2 boxes"}
+      ]
+    },
+    {
+      "name": "ADR-0943: a box left out is chosen, and the answer says which",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko"}, "open": "open", "high": "high", "low": "low"}]},
+      "expect": [
+        {"at": "remarks.0", "has": "was chosen from the data"}
+      ]
+    },
+    {
+      "name": "ADR-0943: a level of closes makes bricks too",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "month", "x": "on", "form": {"kind": "renko", "box": 2}, "y": "close"}]},
+      "expect": [
+        {"at": "definition.series.0.kind", "is": "priceRange"},
+        {"at": "remarks.0", "has": "a move of the values from one multiple of 2"}
+      ]
+    },
+    {
+      "name": "ADR-0943: averaged candles leave the axis as it is, and indicators beside them are of the prices themselves",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "heikinAshi"}, "open": "open", "high": "high", "low": "low", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.axis.packed", "is": false},
+        {"at": "definition.series", "map": "name", "is": ["Index (Heikin-Ashi)", "SMA 3"]},
+        {"at": "definition.series.1.points.0.y", "is": 102},
+        {"at": "remarks", "count": true, "is": 3},
+        {"at": "remarks.1", "is": "What is computed along Index is of its own prices, not of the averaged candles."}
+      ]
+    },
+    {
+      "name": "ADR-0943: an averaged candle is written and drawn as its series is",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "heikinAshi"}, "open": "open", "high": "high", "low": "low", "format": "0.0", "panel": "Price", "fromZero": true}]},
+      "expect": [
+        {"at": "definition.series.0.formatCode", "is": "0.0"},
+        {"at": "definition.series.0.panel", "is": "Price"},
+        {"at": "definition.series.0.reachesZero", "is": true}
+      ]
+    },
+    {
+      "name": "ADR-0943: a chart checked over no rows holds a form with a box named all the same",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "none", "x": "on", "form": {"kind": "renko", "box": 2}, "y": "close"}]},
+      "expect": [
+        {"at": "definition.series.0.bars", "empty": true},
+        {"at": "definition.axis.packed", "is": true}
+      ]
+    },
+    {
+      "name": "ADR-0943: a form is an object",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": "renko", "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form is a JSON object: the form the price is drawn in, such as {\"kind\": \"renko\", \"box\": 500}."}
+    },
+    {
+      "name": "ADR-0943: a kind there is not is refused with those there are",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "kagi"}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form.kind", "message": "series[0].form.kind \"kagi\" is not known: it is one of heikinAshi, renko, pointAndFigure."}
+    },
+    {
+      "name": "ADR-0943: a key there is not is refused, and numbers are not what is wrong with it",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "size": 3}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form.size", "message": "series[0].form.size is not part of a Chart Spec: series[0].form takes kind, box, reversal, read."}
+    },
+    {
+      "name": "ADR-0943: a number of another kind is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "reversal": 3}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form.reversal", "message": "series[0].form.reversal is not read by kind \"renko\", which takes box."}
+    },
+    {
+      "name": "ADR-0943: averaged candles take no number",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "heikinAshi", "box": 3}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form.box", "message": "series[0].form.box is not read by kind \"heikinAshi\", which takes its kind alone."}
+    },
+    {
+      "name": "ADR-0943: a box is a number",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "box": "2"}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form.box", "message": "series[0].form.box is a number, such as 500."}
+    },
+    {
+      "name": "ADR-0943: a box of nothing is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "box": 0}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form: 0 is no box of 'renko': it is a number above 0."}
+    },
+    {
+      "name": "ADR-0943: half a turn is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "pointAndFigure", "reversal": 2.5}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form: 2.5 is no turn of 'pointAndFigure': it is a whole number of boxes from 2 to 20."}
+    },
+    {
+      "name": "ADR-0943: opens a level does not have are refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "month", "x": "on", "form": {"kind": "heikinAshi"}, "y": "close"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form: 'heikinAshi' averages opens, highs, lows and closes, and 'Index' has one value at a position."}
+    },
+    {
+      "name": "ADR-0943: prices that do not move name their box",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "still", "x": "on", "form": {"kind": "renko"}, "y": "close"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form: 'Index' does not move, so no box can be chosen from it: name one."}
+    },
+    {
+      "name": "ADR-0943: an amount is no price",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "amount", "data": "month", "x": "on", "form": {"kind": "renko", "box": 2}, "y": "close"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form is another form of a price, which a priceRange or a level holds, and kind \"amount\" is none."}
+    },
+    {
+      "name": "ADR-0943: a form stands on dates",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "px", "x": "n", "form": {"kind": "renko", "box": 2}, "y": "close"}]},
+      "refused": {"path": "series[0].form", "message": "series[0].form is of a price over time, and axis.values is \"numbers\": it stands on dates."}
+    },
+    {
+      "name": "ADR-0943: bricks have no place for a value a row",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "box": 2}, "open": "open", "high": "high", "low": "low", "indicators": [{"kind": "rsi"}]}]},
+      "refused": {"path": "series[0].indicators", "message": "series[0].indicators have a value for each row, and bricks have no place for each: draw them beside the price's own rows, in a chart without form."}
+    },
+    {
+      "name": "ADR-0943: a line's pattern is no form's",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "month", "x": "on", "form": {"kind": "renko", "box": 2}, "y": "close", "line": "dashed"}]},
+      "refused": {"path": "series[0].line", "message": "series[0].line is how a line is drawn, and a price in another form draws none."}
+    },
+    {
+      "name": "ADR-0943: an axis told not to be packed holds no bricks",
+      "spec": {"version": 1, "axis": {"values": "dates", "packed": false}, "series": [{"id": "p", "name": "Index", "kind": "priceRange", "data": "month", "x": "on", "close": "close", "form": {"kind": "renko", "box": 2}, "open": "open", "high": "high", "low": "low"}]},
+      "refused": {"path": "series[0]", "message": "series[0]: 'Index (Renko 2)' is drawn in boxes, which are no stretches of time: they stand on a packed axis."}
+    },
+    {
+      "name": "ADR-0943: a heat map has none",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "Index", "kind": "level", "data": "month", "x": "on", "form": {"kind": "renko", "box": 2}, "y": "close"}], "heatMap": {}},
+      "refused": {"path": "series[0].form", "message": "series[0].form is not said beside heatMap: a cell draws no candle and no brick."}
+    }
+  ]
+}

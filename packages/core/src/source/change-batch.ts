@@ -18,3 +18,16 @@ export interface GridChangeBatch<Row> {
     /** The keys of the rows the batch removes. */
     readonly removedKeys?: readonly RowKey[];
 }
+
+/** Whose a change handed to a live source is (ADR-0790 section 4): the user's own write, or the undo or redo of one. */
+export type GridChangeBy = 'user' | 'undo' | 'redo';
+
+/** How a live source takes a change. */
+export interface GridChangeOptions {
+    /**
+     * Whose the change is, where the application's own store made it for the user (ADR-0790). Such a change reaches the
+     * grid at once and wears no Change Highlight, as a row given to `replaceRow` does, and for an undo or a redo the
+     * grid selects the cells it put back. Left out, the change is live data: gathered, and highlighted.
+     */
+    readonly by?: GridChangeBy;
+}

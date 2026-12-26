@@ -1,0 +1,5241 @@
+{
+  "about": "Stages (ADR-0952): bars in the middle of a lane, each as wide as its value, with the shape between two and the share of the one before; what is written where and what is left out, what the tooltip, the summary and the files say, and what such a chart refuses.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0952: a bar is as wide as its value along its whole height, and the largest fills its lane",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "stage"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            1200,
+            900,
+            300,
+            240
+          ],
+          "map": "value"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            {
+              "x": 138.575,
+              "y": 109.416667,
+              "width": 388.65,
+              "height": 47.666667
+            },
+            {
+              "x": 268.125,
+              "y": 180.916667,
+              "width": 129.55,
+              "height": 47.666667
+            },
+            {
+              "x": 281.08,
+              "y": 252.416667,
+              "width": 103.64,
+              "height": 47.666667
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.as",
+          "is": "funnel"
+        },
+        {
+          "at": "stages.down",
+          "is": true
+        },
+        {
+          "at": "stages.title",
+          "is": "Value"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the shape between two bars runs from the end of the one to the beginning of the next",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            [],
+            [
+              {
+                "x": 73.8,
+                "y": 85.583333
+              },
+              {
+                "x": 592,
+                "y": 85.583333
+              },
+              {
+                "x": 527.225,
+                "y": 109.416667
+              },
+              {
+                "x": 138.575,
+                "y": 109.416667
+              }
+            ],
+            [
+              {
+                "x": 138.575,
+                "y": 157.083333
+              },
+              {
+                "x": 527.225,
+                "y": 157.083333
+              },
+              {
+                "x": 397.675,
+                "y": 180.916667
+              },
+              {
+                "x": 268.125,
+                "y": 180.916667
+              }
+            ],
+            [
+              {
+                "x": 268.125,
+                "y": 228.583333
+              },
+              {
+                "x": 397.675,
+                "y": 228.583333
+              },
+              {
+                "x": 384.72,
+                "y": 252.416667
+              },
+              {
+                "x": 281.08,
+                "y": 252.416667
+              }
+            ]
+          ],
+          "map": "join",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a value is written in its bar, and the share of the stage before between the two",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1200",
+                "x": 332.9,
+                "y": 61.75,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "900",
+                "x": 332.9,
+                "y": 133.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "75%",
+                "x": 332.9,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "300",
+                "x": 332.9,
+                "y": 204.75,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "33.3%",
+                "x": 332.9,
+                "y": 169,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "240",
+                "x": 332.9,
+                "y": 276.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "80%",
+                "x": 332.9,
+                "y": 240.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            0.75,
+            0.333333,
+            0.8
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            0.75,
+            0.25,
+            0.2
+          ],
+          "map": "ofFirst",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.names",
+          "is": [
+            {
+              "text": "Asked",
+              "x": 66.8,
+              "y": 61.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Quoted",
+              "x": 66.8,
+              "y": 133.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Traded",
+              "x": 66.8,
+              "y": 204.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Settled",
+              "x": 66.8,
+              "y": 276.25,
+              "anchor": "end",
+              "says": "name"
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a pyramid stands its first stage at the foot, and changes nothing else",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "as": "pyramid",
+          "title": "Requests"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "stage"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 252.416667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            {
+              "x": 138.575,
+              "y": 180.916667,
+              "width": 388.65,
+              "height": 47.666667
+            },
+            {
+              "x": 268.125,
+              "y": 109.416667,
+              "width": 129.55,
+              "height": 47.666667
+            },
+            {
+              "x": 281.08,
+              "y": 37.916667,
+              "width": 103.64,
+              "height": 47.666667
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [],
+            [
+              {
+                "x": 138.575,
+                "y": 228.583333
+              },
+              {
+                "x": 527.225,
+                "y": 228.583333
+              },
+              {
+                "x": 592,
+                "y": 252.416667
+              },
+              {
+                "x": 73.8,
+                "y": 252.416667
+              }
+            ],
+            [
+              {
+                "x": 268.125,
+                "y": 157.083333
+              },
+              {
+                "x": 397.675,
+                "y": 157.083333
+              },
+              {
+                "x": 527.225,
+                "y": 180.916667
+              },
+              {
+                "x": 138.575,
+                "y": 180.916667
+              }
+            ],
+            [
+              {
+                "x": 281.08,
+                "y": 85.583333
+              },
+              {
+                "x": 384.72,
+                "y": 85.583333
+              },
+              {
+                "x": 397.675,
+                "y": 109.416667
+              },
+              {
+                "x": 268.125,
+                "y": 109.416667
+              }
+            ]
+          ],
+          "map": "join",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1200",
+                "x": 332.9,
+                "y": 276.25,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "900",
+                "x": 332.9,
+                "y": 204.75,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "75%",
+                "x": 332.9,
+                "y": 240.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "300",
+                "x": 332.9,
+                "y": 133.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "33.3%",
+                "x": 332.9,
+                "y": 169,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "240",
+                "x": 332.9,
+                "y": 61.75,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "80%",
+                "x": 332.9,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.names",
+          "is": [
+            {
+              "text": "Asked",
+              "x": 66.8,
+              "y": 276.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Quoted",
+              "x": 66.8,
+              "y": 204.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Traded",
+              "x": 66.8,
+              "y": 133.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Settled",
+              "x": 66.8,
+              "y": 61.75,
+              "anchor": "end",
+              "says": "name"
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "stages.title",
+          "is": "Requests"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: an axis that runs across has its stages from left to right, and a bar is as high as its value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 32.5,
+              "y": 26,
+              "width": 97,
+              "height": 268.5
+            },
+            {
+              "x": 178.5,
+              "y": 59.5625,
+              "width": 97,
+              "height": 201.375
+            },
+            {
+              "x": 324.5,
+              "y": 126.6875,
+              "width": 97,
+              "height": 67.125
+            },
+            {
+              "x": 470.5,
+              "y": 133.4,
+              "width": 97,
+              "height": 53.7
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [],
+            [
+              {
+                "x": 129.5,
+                "y": 26
+              },
+              {
+                "x": 129.5,
+                "y": 294.5
+              },
+              {
+                "x": 178.5,
+                "y": 260.9375
+              },
+              {
+                "x": 178.5,
+                "y": 59.5625
+              }
+            ],
+            [
+              {
+                "x": 275.5,
+                "y": 59.5625
+              },
+              {
+                "x": 275.5,
+                "y": 260.9375
+              },
+              {
+                "x": 324.5,
+                "y": 193.8125
+              },
+              {
+                "x": 324.5,
+                "y": 126.6875
+              }
+            ],
+            [
+              {
+                "x": 421.5,
+                "y": 126.6875
+              },
+              {
+                "x": 421.5,
+                "y": 193.8125
+              },
+              {
+                "x": 470.5,
+                "y": 187.1
+              },
+              {
+                "x": 470.5,
+                "y": 133.4
+              }
+            ]
+          ],
+          "map": "join",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1200",
+                "x": 81,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "900",
+                "x": 227,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "75%",
+                "x": 154,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "300",
+                "x": 373,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "33.3%",
+                "x": 300,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "240",
+                "x": 519,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "80%",
+                "x": 446,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.names",
+          "is": [
+            {
+              "text": "Asked",
+              "x": 81,
+              "y": 305,
+              "anchor": "middle",
+              "says": "name"
+            },
+            {
+              "text": "Quoted",
+              "x": 227,
+              "y": 305,
+              "anchor": "middle",
+              "says": "name"
+            },
+            {
+              "text": "Traded",
+              "x": 373,
+              "y": 305,
+              "anchor": "middle",
+              "says": "name"
+            },
+            {
+              "text": "Settled",
+              "x": 519,
+              "y": 305,
+              "anchor": "middle",
+              "says": "name"
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "stages.down",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: and a pyramid's first at the right",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "as": "pyramid"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 470.5,
+              "y": 26,
+              "width": 97,
+              "height": 268.5
+            },
+            {
+              "x": 324.5,
+              "y": 59.5625,
+              "width": 97,
+              "height": 201.375
+            },
+            {
+              "x": 178.5,
+              "y": 126.6875,
+              "width": 97,
+              "height": 67.125
+            },
+            {
+              "x": 32.5,
+              "y": 133.4,
+              "width": 97,
+              "height": 53.7
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: several series stand side by side on one scale, each in a lane of its own",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            "bank",
+            "bank",
+            "bank",
+            "bank",
+            "fund",
+            "fund",
+            "fund",
+            "fund"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 252.1,
+              "height": 47.666667
+            },
+            {
+              "x": 99.01,
+              "y": 109.416667,
+              "width": 201.68,
+              "height": 47.666667
+            },
+            {
+              "x": 149.43,
+              "y": 180.916667,
+              "width": 100.84,
+              "height": 47.666667
+            },
+            {
+              "x": 149.43,
+              "y": 252.416667,
+              "width": 100.84,
+              "height": 47.666667
+            },
+            {
+              "x": 402.925,
+              "y": 37.916667,
+              "width": 126.05,
+              "height": 47.666667
+            },
+            {
+              "x": 440.74,
+              "y": 109.416667,
+              "width": 50.42,
+              "height": 47.666667
+            },
+            {
+              "x": 465.45,
+              "y": 180.916667,
+              "width": 1,
+              "height": 47.666667
+            },
+            null
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1000",
+                "x": 199.85,
+                "y": 61.75,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "800",
+                "x": 199.85,
+                "y": 133.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "80%",
+                "x": 199.85,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "400",
+                "x": 199.85,
+                "y": 204.75,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "50%",
+                "x": 199.85,
+                "y": 169,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "400",
+                "x": 199.85,
+                "y": 276.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "100%",
+                "x": 199.85,
+                "y": 240.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "500",
+                "x": 465.95,
+                "y": 61.75,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "200",
+                "x": 465.95,
+                "y": 133.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "40%",
+                "x": 465.95,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 469.95,
+                "y": 204.75,
+                "anchor": "start",
+                "says": "value"
+              },
+              {
+                "text": "0%",
+                "x": 465.95,
+                "y": 169,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "Funds has no value at Settled: nothing is drawn there, and no share is known that needs it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: hiding one gives its room to the other, whose own largest value then fills it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "hidden": [
+            "bank"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            "fund",
+            "fund",
+            "fund",
+            "fund"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            {
+              "x": 229.26,
+              "y": 109.416667,
+              "width": 207.28,
+              "height": 47.666667
+            },
+            {
+              "x": 332.4,
+              "y": 180.916667,
+              "width": 1,
+              "height": 47.666667
+            },
+            null
+          ],
+          "map": "bar",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a stage without a value has no bar and neither shape beside it, and no share that needs it is known",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            null,
+            {
+              "x": 268.125,
+              "y": 180.916667,
+              "width": 129.55,
+              "height": 47.666667
+            },
+            {
+              "x": 281.08,
+              "y": 252.416667,
+              "width": 103.64,
+              "height": 47.666667
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [],
+            [],
+            [],
+            [
+              {
+                "x": 268.125,
+                "y": 228.583333
+              },
+              {
+                "x": 397.675,
+                "y": 228.583333
+              },
+              {
+                "x": 384.72,
+                "y": 252.416667
+              },
+              {
+                "x": 281.08,
+                "y": 252.416667
+              }
+            ]
+          ],
+          "map": "join",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            null,
+            null,
+            0.8
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            null,
+            0.25,
+            0.2
+          ],
+          "map": "ofFirst",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 332.9,
+              "y": 61.75
+            },
+            {
+              "x": 332.9,
+              "y": 133.25
+            },
+            {
+              "x": 332.9,
+              "y": 204.75
+            },
+            {
+              "x": 332.9,
+              "y": 276.25
+            }
+          ],
+          "map": "middle",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "RFQs has no value at Quoted: nothing is drawn there, and no share is known that needs it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: nor has a name of the axis the series has no point at, which is no stage of it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            0,
+            2,
+            3
+          ],
+          "map": "stage"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            null,
+            0.8
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "RFQs has no value at Quoted: nothing is drawn there, and no share is known that needs it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a value below zero is no count of what got that far, and is not drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                -300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            1200,
+            900,
+            null,
+            240
+          ],
+          "map": "value"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            0.75,
+            null,
+            null
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "RFQs is below zero at Traded, which is no count of what got that far: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a stage larger than the one before it is as wide as it is, and the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                1000
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            {
+              "x": 138.575,
+              "y": 109.416667,
+              "width": 388.65,
+              "height": 47.666667
+            },
+            {
+              "x": 116.983333,
+              "y": 180.916667,
+              "width": 431.833333,
+              "height": 47.666667
+            },
+            {
+              "x": 281.08,
+              "y": 252.416667,
+              "width": 103.64,
+              "height": 47.666667
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            0.75,
+            1.111111,
+            0.24
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "RFQs has more at Traded than at the stage before."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: zero is a line with its value beside it, and nothing has a share of it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 73.8,
+              "y": 37.916667,
+              "width": 518.2,
+              "height": 47.666667
+            },
+            {
+              "x": 332.4,
+              "y": 109.416667,
+              "width": 1,
+              "height": 47.666667
+            },
+            {
+              "x": 332.4,
+              "y": 180.916667,
+              "width": 1,
+              "height": 47.666667
+            },
+            {
+              "x": 281.08,
+              "y": 252.416667,
+              "width": 103.64,
+              "height": 47.666667
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            null,
+            0,
+            null,
+            null
+          ],
+          "map": "ofBefore",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1200",
+                "x": 332.9,
+                "y": 61.75,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 336.9,
+                "y": 133.25,
+                "anchor": "start",
+                "says": "value"
+              },
+              {
+                "text": "0%",
+                "x": 332.9,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 336.9,
+                "y": 204.75,
+                "anchor": "start",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "240",
+                "x": 332.9,
+                "y": 276.25,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: where every stage is zero each is a line",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 328.2,
+              "y": 43.875,
+              "width": 1,
+              "height": 107.25
+            },
+            {
+              "x": 328.2,
+              "y": 186.875,
+              "width": 1,
+              "height": 107.25
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "0",
+                "x": 332.7,
+                "y": 97.5,
+                "anchor": "start",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 332.7,
+                "y": 240.5,
+                "anchor": "start",
+                "says": "value"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the points stand at their names, in whatever order they come",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                3,
+                240
+              ],
+              [
+                0,
+                1200
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                1,
+                900
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "stage"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            1,
+            3,
+            2,
+            0
+          ],
+          "map": "point"
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            1200,
+            900,
+            300,
+            240
+          ],
+          "map": "value"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a name is written over as many lines as its words need",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked for by the client",
+            "Quoted",
+            "Traded",
+            "Settled at the custodian"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.names",
+          "is": [
+            "Asked for",
+            "by the",
+            "client",
+            "Quoted",
+            "Traded",
+            "Settled at",
+            "the",
+            "custodian"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "stages.names",
+          "is": [
+            {
+              "text": "Asked for",
+              "x": 92,
+              "y": 47.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "by the",
+              "x": 92,
+              "y": 61.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "client",
+              "x": 92,
+              "y": 75.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Quoted",
+              "x": 92,
+              "y": 133.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Traded",
+              "x": 92,
+              "y": 204.75,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "Settled at",
+              "x": 92,
+              "y": 262.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "the",
+              "x": 92,
+              "y": 276.25,
+              "anchor": "end",
+              "says": "name"
+            },
+            {
+              "text": "custodian",
+              "x": 92,
+              "y": 290.25,
+              "anchor": "end",
+              "says": "name"
+            }
+          ],
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: and left out where there is no room for all of it, which the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Reconfirmationsandallocations",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.names",
+          "is": [
+            "Asked",
+            "Traded",
+            "Settled"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later.",
+            "1 stage has no room for its name: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: values and shares without room are left out and counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 190,
+          "height": 110
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1000",
+                "x": 91.05,
+                "y": 35.5,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "800",
+                "x": 91.05,
+                "y": 54.5,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [],
+            [],
+            [],
+            [],
+            [
+              {
+                "text": "0",
+                "x": 160.35,
+                "y": 73.5,
+                "anchor": "start",
+                "says": "value"
+              }
+            ],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Funds has no value at Settled: nothing is drawn there, and no share is known that needs it.",
+            "1 stage has no room for its name: point at one to read it.",
+            "4 values have no room beside their bars: point at one to read it.",
+            "5 shares of the stage before have no room: point at a stage to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: across, a value is written above a bar that is too low for it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                30
+              ],
+              [
+                3,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1200",
+                "x": 81,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "900",
+                "x": 227,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "75%",
+                "x": 154,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "30",
+                "x": 373,
+                "y": 148.84375,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "3.3%",
+                "x": 300,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 519,
+                "y": 151.7,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "0%",
+                "x": 446,
+                "y": 160.25,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "A percentage between two stages is the share of the earlier that got as far as the later."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a value is written as its series writes it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200.5
+              ],
+              [
+                1,
+                900
+              ]
+            ],
+            "formatCode": "#,##0.0"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "1,200.5",
+                "x": 328.7,
+                "y": 97.5,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ],
+            [
+              {
+                "text": "900.0",
+                "x": 328.7,
+                "y": 240.5,
+                "anchor": "middle",
+                "says": "value"
+              },
+              {
+                "text": "75%",
+                "x": 328.7,
+                "y": 169,
+                "anchor": "middle",
+                "says": "share"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: one stage alone has no share",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [
+            {
+              "x": 57,
+              "y": 61.75,
+              "width": 535,
+              "height": 214.5
+            }
+          ],
+          "map": "bar",
+          "near": 1e-06
+        },
+        {
+          "at": "stages.stages",
+          "is": [
+            [
+              {
+                "text": "12",
+                "x": 324.5,
+                "y": 169,
+                "anchor": "middle",
+                "says": "value"
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: no stages draw nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": []
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": []
+        },
+        {
+          "at": "stages.names",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: with every series hidden nothing is drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "hidden": [
+            "bank",
+            "fund"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "stages.stages",
+          "is": [],
+          "map": "value"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a Stage says its value, its share of the stage before and its share of the first, each with what it is a share of",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "title": "Requests"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Traded"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "300"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Requests"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            204.75
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Quoted (900)",
+              "value": "33.3%",
+              "read": false
+            },
+            {
+              "name": "Share of Asked (1200)",
+              "value": "25%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the first has no share of anything",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Asked"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "1200"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            61.75
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the second's stage before is the first, and is said once",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Quoted"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "900"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            133.25
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Asked (1200)",
+              "value": "75%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a share that is not known is said to have no value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Traded"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "300"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            204.75
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Quoted",
+              "value": null,
+              "read": false
+            },
+            {
+              "name": "Share of Asked (1200)",
+              "value": "25%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a value below zero is written, though nothing is drawn of it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                -300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Traded"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "-300"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            204.75
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Quoted (900)",
+              "value": null,
+              "read": false
+            },
+            {
+              "name": "Share of Asked (1200)",
+              "value": null,
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a series beside another is read on its own",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "stage": 5
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Quoted"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Funds"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "200"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            133.25
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Asked (500)",
+              "value": "40%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the summary says where each series begins and ends, and which stage let the least through",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "title": "Requests"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "title": "A month"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A month. Funnel. Requests at 4 stages, Asked to Settled. Banks: 1000 at Asked, 400 at Settled, 40% of it. The least got through from Quoted to Traded, 50%. Funds: 500 at Asked, no value at Settled. The least got through from Quoted to Traded, 0%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a pyramid is called one",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "as": "pyramid"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Pyramid. Value at 4 stages, Asked to Settled. RFQs: 1200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the figures an AI is told are the same",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "title": "Requests"
+        }
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Funnel.",
+            "Requests at 4 stages, Asked to Settled.",
+            "Banks: 1000 at Asked, 400 at Settled, 40% of it. The least got through from Quoted to Traded, 50%.",
+            "Funds: 500 at Asked, no value at Settled. The least got through from Quoted to Traded, 0%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a stage larger than the one before it is not the one that let the least through",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                1000
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Funnel.",
+            "Value at 4 stages, Asked to Settled.",
+            "RFQs: 1200 at Asked, 240 at Settled, 20% of it. The least got through from Traded to Settled, 24%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a series that is hidden is not told of",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "hidden": [
+            "fund"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Funnel. Value at 4 stages, Asked to Settled. Banks: 1000 at Asked, 400 at Settled, 40% of it. The least got through from Quoted to Traded, 50%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: one stage",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Funnel. Value at 1 stage, Asked. RFQs: 12 at Asked."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: no stages",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": []
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Funnel. Value: no stages."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the table has a stage a row and a series a column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "X",
+            "Banks",
+            "Funds"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Asked",
+              "1000",
+              "500"
+            ],
+            [
+              "Quoted",
+              "800",
+              "200"
+            ],
+            [
+              "Traded",
+              "400",
+              "0"
+            ],
+            [
+              "Settled",
+              "400",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: and the rows for a program are an Amount's",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "bank",
+            "name": "Banks",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1000
+              ],
+              [
+                1,
+                800
+              ],
+              [
+                2,
+                400
+              ],
+              [
+                3,
+                400
+              ]
+            ]
+          },
+          {
+            "id": "fund",
+            "name": "Funds",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                500
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,X,Value,Kind,Method\r\nBanks,Asked,1000,quoted,\r\nBanks,Quoted,800,quoted,\r\nBanks,Traded,400,quoted,\r\nBanks,Settled,400,quoted,\r\nFunds,Asked,500,quoted,\r\nFunds,Quoted,200,quoted,\r\nFunds,Traded,0,quoted,\r\nFunds,Settled,,quoted,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: another kind of series beside a Stage",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          },
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, and 'Level' beside it is none: only what goes through the same stages is drawn together."
+    },
+    {
+      "name": "ADR-0952: how Stages are drawn, on a chart that has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "stages": {
+          "as": "funnel"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Stages are drawn, and 'Level' is none."
+    },
+    {
+      "name": "ADR-0952: a Stage on an axis of numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, whose stages are the names of a labels axis, and this chart's positions are numbers."
+    },
+    {
+      "name": "ADR-0952: a stage without a name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            " ",
+            "Traded",
+            "Settled"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Stage 2 of the axis has no name, and nothing else says what it is."
+    },
+    {
+      "name": "ADR-0952: names that stand in groups",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "groups": [
+            [
+              "Before"
+            ],
+            [
+              "Before"
+            ],
+            [
+              "After"
+            ],
+            [
+              "After"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Stages come one after another, and stand in no groups."
+    },
+    {
+      "name": "ADR-0952: names that open",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "opens": [
+            0
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Stages do not open: what is in one went on into the next."
+    },
+    {
+      "name": "ADR-0952: a Navigator",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A Navigator narrows an axis, and Stages are read all together."
+    },
+    {
+      "name": "ADR-0952: a Crosshair",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "crosshair": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A Crosshair is read against an axis up and one across, and Stages have no axis of values."
+    },
+    {
+      "name": "ADR-0952: a second panel",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "panel": "Other"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Stages are read side by side in one panel, and 'B' is in another than 'RFQs'."
+    },
+    {
+      "name": "ADR-0952: the right axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, which is read by how wide it is and on no right axis."
+    },
+    {
+      "name": "ADR-0952: a Stack",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "stack": "x"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is in the stack 'x', but is not an Amount or a Level: a rate or a price added to another is no quantity."
+    },
+    {
+      "name": "ADR-0952: a held value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "held": "following"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' holds its value between its points, which only a Level does."
+    },
+    {
+      "name": "ADR-0952: a value from nothing it does not start at",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "fromZero": false
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, which is always as wide as its value, from nothing."
+    },
+    {
+      "name": "ADR-0952: two values at one stage",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                0,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' has two values at Asked, and only one can be what got that far: add them up, or make two series of them."
+    },
+    {
+      "name": "ADR-0952: a value at a stage the axis does not name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                4,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' has a value at position 4, and the axis names 4 stages, from 0."
+    },
+    {
+      "name": "ADR-0952: a marker",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "keys": {
+              "colour": "a",
+              "marker": "b"
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, which is drawn as bars: a marker key has no marker to choose."
+    },
+    {
+      "name": "ADR-0952: a Reference Line",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Goal",
+            "at": 100
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Goal' stands at one value of an axis, and Stages have no axis of values."
+    },
+    {
+      "name": "ADR-0952: an event",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "eventMarks": [
+          {
+            "name": "Launch",
+            "at": 1
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Launch' happened somewhere along an axis, and a chart of Stages has no place to mark it."
+    },
+    {
+      "name": "ADR-0952: a form of circles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, which is drawn as a funnel or a pyramid and not as a pie."
+    },
+    {
+      "name": "ADR-0952: a heat map",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' is a Stage, which is drawn as a funnel or a pyramid and not as a heat map."
+    },
+    {
+      "name": "ADR-0952: a form of Parts",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "parts": {}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Parts are drawn, and 'RFQs' is none."
+    },
+    {
+      "name": "ADR-0952: a form of Flows",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "flows": {}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says what its Flows are, and 'RFQs' is none."
+    },
+    {
+      "name": "ADR-0952: a form of Profiles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "profiles": {}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Profiles are drawn, and 'RFQs' is none."
+    },
+    {
+      "name": "ADR-0952: Point Labels",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "last"
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' asks for Point Labels, but a Stage's value is written in its bar or beside it wherever it fits."
+    },
+    {
+      "name": "ADR-0952: a colour from a column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "colourBy": {
+              "title": "Risk",
+              "values": [
+                1,
+                2,
+                3,
+                4
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'."
+    },
+    {
+      "name": "ADR-0952: a size from a column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "sizeBy": {
+              "title": "Risk",
+              "values": [
+                1,
+                2,
+                3,
+                4
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'."
+    },
+    {
+      "name": "ADR-0952: a target",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "target": {
+              "name": "Plan",
+              "values": [
+                [
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' has a target, Plan, which belongs to an Amount: a bar is read against it."
+    },
+    {
+      "name": "ADR-0952: an axis break",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of an axis, and a bar of a Stage is as wide as its value."
+    },
+    {
+      "name": "ADR-0952: a Forecast Part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "points": [
+              [
+                0,
+                1200
+              ],
+              [
+                1,
+                900
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                240
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 2,
+                "meaning": "Plan"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'RFQs' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change."
+    }
+  ]
+}

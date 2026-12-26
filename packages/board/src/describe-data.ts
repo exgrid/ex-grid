@@ -8,6 +8,8 @@ import {
 } from '@ex-grid/data';
 import { members } from './json-members';
 import { unreachable } from './must';
+import describeData from './tools/describe-data.json';
+import { labelLength } from './words';
 
 /** A tool a host hands its model: its name, what it does, and the JSON Schema of its input. */
 export interface DescribeDataTool {
@@ -29,21 +31,8 @@ export interface DataDescriptionAnswer {
 
 /** The tool an AI calls to learn what a Data Handle holds before it draws it: the counterpart of C#'s
  * `BoardSpec.DescribeTool`. */
-export const describeDataTool: DescribeDataTool = Object.freeze({
-    name: 'describe_data',
-    description: 'Says what a Data Handle holds without its rows: how many rows, and each column\'s name and type as a Board '
-        + 'declares an input, with its Blanks and its least and greatest value, or for text its count of distinct values and '
-        + 'the three most frequent. Its length grows with the columns, never with the rows: read it instead of the data.',
-    inputSchema: String.raw`{
-  "type": "object",
-  "required": ["data"],
-  "additionalProperties": false,
-  "properties": { "data": { "type": "string", "description": "A Data Handle a capability returned." } }
-}`,
-});
+export const describeDataTool: DescribeDataTool = Object.freeze({ ...describeData, inputSchema: JSON.stringify(describeData.inputSchema) });
 
-/** The longest a text value is told in full; a longer one is cut there and ends in "...". */
-const told = 40;
 
 /** How many of a text column's most frequent values are told. */
 const frequent = 3;
@@ -123,7 +112,7 @@ function profile(column: SnapshotColumn, rows: number): string[] {
             const top = [...counts].map(([value, count], order) => ({ value, count, order }))
                 .toSorted((a, b) => (b.count === a.count ? a.order - b.order : b.count - a.count))
                 .slice(0, frequent)
-                .map(({ value, count }) => `[${jsonStringText(value.length > told ? `${value.slice(0, told)}...` : value)},${String(count)}]`);
+                .map(({ value, count }) => `[${jsonStringText(value.length > labelLength ? `${value.slice(0, labelLength)}...` : value)},${String(count)}]`);
             return [`"distinct":${String(counts.size)}`, `"top":[${top.join(',')}]`];
         }
         default:
@@ -141,7 +130,7 @@ function held<V>(column: { valueAt(row: number): V | null }, rows: number): V[] 
 }
 
 /** A date as a Board's data writes it, its time left out at midnight: `2026-10-14`, or `2026-10-14T09:30:00`. */
-function dayText(ticks: bigint): string {
+export function dayText(ticks: bigint): string {
     const text = ticksText(ticks);
     return text.endsWith('T00:00:00') ? text.slice(0, -'T00:00:00'.length) : text;
 }

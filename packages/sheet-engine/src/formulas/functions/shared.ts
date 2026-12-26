@@ -8,20 +8,17 @@ import type { Evaluator } from '../evaluator';
 import type { FunctionCall } from '../function-definition';
 import { Operand } from '../operand';
 
-/** A function of the declared set, as a declaration names it. */
-export type FunctionBody = (call: FunctionCall) => Operand;
-
 /**
  * Whether an argument where one Value is wanted holds several: a range of several cells, a Linked Table's
  * column of several, an array, or a 3D Reference that reached a function reading it across its span
- * (`TEXTJOIN`'s delimiter, which Excel cycles through, as through a range's). Excel 365 applies the function
- * to each Value and spills the results; the engine does not yet (ADR-0125, "Not yet: functions lifted over
- * arrays"), so the function refuses the Formula (`unlifted`).
+ * (`TEXTJOIN`'s delimiter, which Excel cycles through, as through a range's). The evaluator applies a function to each
+ * Value before it is asked (ADR-0836), so one that still arrives here is one it does not apply it over
+ * (`liftedAs`), and the function refuses the Formula (`unlifted`).
  */
 export function isArray(operand: Operand): boolean {
     return (operand.kind === 'area' && !operand.area.isSingleCell)
         || (operand.kind === 'column' && operand.columnOf().length !== 1)
-        || operand.kind === 'array' || operand.kind === 'threeD';
+        || (operand.kind === 'array' && (operand.isSpillRange || !operand.arrayOf().isSingle)) || operand.kind === 'threeD' || operand.kind === 'union';
 }
 
 /**
@@ -135,6 +132,7 @@ export function addNumbers(evaluator: Evaluator, operand: Operand, numbers: numb
         case 'area':
         case 'column':
         case 'threeD':
+        case 'union':
             return addRange(evaluator, operand, numbers);
         case 'missing':
             numbers.push(0);
@@ -150,6 +148,8 @@ export function addNumbers(evaluator: Evaluator, operand: Operand, numbers: numb
             numbers.push(number);
             return undefined;
         }
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
 }
@@ -178,9 +178,4 @@ export function arrayOrValue(operand: Operand): Operand {
 /** The numbers sorted ascending, as C#'s `List<double>.Sort` sorts finite doubles. */
 export function sortNumbers(numbers: number[]): void {
     numbers.sort((a, b) => a - b);
-}
-
-/** The Value of an Error Value. */
-export function errorResult(error: ErrorValue): Operand {
-    return Operand.ofError(error);
 }

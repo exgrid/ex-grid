@@ -37,7 +37,7 @@ internal static partial class FunctionLibrary
             if (operand.IsError) return operand;
             if (CriteriaRange.From(operand) is not { } range) return Operand.Of(ErrorValue.Value);
             var criterionOperand = call.Operand(i + 1);
-            if (Evaluator.IsMulti(criterionOperand)) return Unlifted(call);
+            if (IsArray(criterionOperand)) return Unlifted(call);
             var criterion = Criterion.Parse(call.Evaluator.ScalarOf(criterionOperand), call.Evaluator.Culture);
             // A criterion outside the domain the runs settled is refused (ADR-0047): the Formula's.
             if (criterion is null) return call.Evaluator.Refuse();
@@ -148,8 +148,9 @@ internal static partial class FunctionLibrary
         var a = criteria.Area;
         var b = result.Area;
         if ((long)b.Row1 + a.Rows > Sheet.RowCount || (long)b.Column1 + a.Columns > Sheet.ColumnCount) yield break;
-        yield return Reference.Rectangle(result.SheetName, b.Row1, b.Column1,
-            b.Row1 + a.Rows - 1, b.Column1 + a.Columns - 1, true, true, true, true) with { LastSheetName = result.LastSheetName };
+        // Its corners stay and move as the written range's first corner does, which a Conditional Format's Formula moves (ADR-0770).
+        yield return Reference.Rectangle(result.SheetName, b.Row1, b.Column1, b.Row1 + a.Rows - 1, b.Column1 + a.Columns - 1,
+            result.Row1Absolute, result.Column1Absolute, result.Row1Absolute, result.Column1Absolute) with { LastSheetName = result.LastSheetName };
     }
 
     private static Reference? LiteralReference(Node node) => node switch

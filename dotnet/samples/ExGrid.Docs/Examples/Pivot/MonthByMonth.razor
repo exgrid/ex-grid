@@ -1,0 +1,37 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="640" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // The same revenue five times: as it is, against the month before, added up through the year, and ranked in it.
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Year"), new PivotFieldPlacement("Month")],
+        Values =
+        [
+            new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" },
+            new PivotValueField("Revenue", PivotAggregation.Sum)
+            {
+                Caption = "Change", ShowValuesAs = PivotShowValuesAs.DifferenceFrom, NumberFormat = "#,##0",
+                BaseField = "Month", BaseItem = PivotBaseItem.Previous,
+            },
+            new PivotValueField("Revenue", PivotAggregation.Sum)
+            {
+                Caption = "Change %", ShowValuesAs = PivotShowValuesAs.PercentDifferenceFrom, NumberFormat = "0.0%",
+                BaseField = "Month", BaseItem = PivotBaseItem.Previous,
+            },
+            new PivotValueField("Revenue", PivotAggregation.Sum)
+            {
+                Caption = "Year to date", ShowValuesAs = PivotShowValuesAs.RunningTotalIn, NumberFormat = "#,##0",
+                BaseField = "Month",
+            },
+            new PivotValueField("Revenue", PivotAggregation.Sum)
+            {
+                Caption = "Rank", ShowValuesAs = PivotShowValuesAs.RankLargestToSmallest, BaseField = "Month",
+            },
+        ],
+    };
+}

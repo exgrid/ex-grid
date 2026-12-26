@@ -54,8 +54,8 @@ can build and test, which "loads as-is" never was. What it is not for: it does n
 compute. The target is no `#if` on a number or a date, and ADR-0560's readings are the same code under both. The
 floor rule holds per target: each target's `Components.Web` is the lowest of its own major, 10.0.0 and 11.0.0.
 What it costs, all of it paid in the same pull request: the SDK that builds is 11's (`global.json` names
-`11.0.100-rc.1` with prereleases allowed, so a release SDK of 11.0 satisfies it, and the flake carries SDK 11
-with SDK 10 for the runtime the `net10.0` tests execute on); CI installs the 10.0 runtime beside the SDK; every
+`11.0.100-rc.1`, by its build since 2026-12-25 (ADR-0530), with prereleases allowed, so a release SDK of 11.0
+satisfies it, and the flake carries SDK 11 with SDK 10 for the runtime the `net10.0` tests execute on); CI installs the 10.0 runtime beside the SDK; every
 test project targets both and each assembly runs on its own runtime, with no roll-forward; the package check
 reads each target's dependency group and publishes an application for each target; the language stays what each
 target defaults to, C# 14 on `net10.0`, and the same source builds under both. Components.Web 11's analyzer

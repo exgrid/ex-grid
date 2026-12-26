@@ -7,6 +7,10 @@ million rows — `verification/2026-09-27-windows-2/results.md`,
 [ADR-0013](./0013-fixed-row-height.md) and adds a sixth entry to
 [ADR-0021](./0021-javascript-is-allowlisted-not-minimised.md).)*
 
+*(2026-12-24: a result some of whose rows have a height of their own may be four times 33,554,428 px tall, compressed as below at every
+scale; one of rows of one height keeps this ADR's guard
+([ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md) section 5).)*
+
 ## What was found
 
 ADR-0013 sets the scrollable height to rows × `RowHeight` and refuses a result whose height would
@@ -208,3 +212,58 @@ line in it blurred: a Sheet's thin borders became two half-dark rows.
     23.5 ms on `/sheet` at 100%, and 24.4 against 24.6 ms at 150%. These were headless runs with a
     scratch frame-interval script, alternated, so only the comparison counts.
   - A test moves the Sheet 0.33 px across and down, and reads the lines at 100% and 150%.
+
+## The rows in view stay in view *(2026-12-25)*
+
+"A change of the ceiling keeps the first visible row" was settled on 2026-09-28, and the TypeScript core (ADR-0350) did
+not do it. Over 1,000,000 rows of 28 px, a zoom from 100% to 150% cut the offset of row 900,000 to
+the furthest one laid out and showed row 999,979 at the top; back at 100% it showed row 798,893. Nothing on screen said so.
+
+- **The top edge is kept.** When a ceiling is told, the row at the top edge and how far into it the edge stood are kept,
+  and the pass works the offset out again over the new geometry, as it does under other row heights (ADR-0870).
+- **It is heard inside the browser's observation** and painted from the task after it (CON-4). The browser cuts an
+  offset short in the same layout and says so by a scroll event in the next frame; where something on the page read a
+  layout first, as a listener of `resize` does, in the same frame and before the ceiling is heard. Both orders end at the
+  same rows: a scroll to the new ceiling's very end, from an offset it cannot hold, is the browser's cut. The grid's own
+  offsets stop a margin of 256 px short of it.
+- **A scroll the grid has not heard yet still wins**, as settled on 2026-09-28: the browser's offset is compared with the
+  grid's. An offset the new ceiling cannot hold is the browser's own cut. Two offsets within 2 px are one, because this
+  far down a browser keeps an offset in single precision, in pixels of the zoom that changed.
+- **The first ceiling told still anchors nobody else's scroll. A place the grid went to by itself before it, it goes to
+  again**: a selection placed as the grid is mounted was worked out over the true height, and at 150% the browser put it
+  at the end of the result. Where the browser put the grid's own offset is read once as it is written, so that its scroll
+  event is not taken for the user's.
+
+## Firefox has a limit of its own *(2026-12-25)*
+
+Firefox keeps a length as a whole number of sixtieths of a pixel. **An element declared taller than 2^30 of them,
+17,895,697 px, is laid out at nothing**, where Chrome and Safari lay it out at their tallest. So the probe declared at
+2^25 px told Firefox's grid no ceiling at all, its Spacer went over the limit, and a grid of more than about 640,000 rows of
+28 px had nothing to scroll.
+
+- **A sticky element goes half as far.** Firefox holds one in place to 2^29 of them, 8,947,848 px, and leaves it behind
+  past that, so the header and the Pinned Rows are gone from the view of a grid scrolled further, with nothing in any
+  layout to say so. Measured at a CSS `zoom` of 1, 1.5 and 2: the limit is the same length on the screen each time.
+- **Three more probes stand beside the first, declared at 2^24, 2^23 and 2^22 px. Where the browser lays the first out
+  at nothing, the ceiling is half of the tallest of the three it lays out**: 8,388,608 px at a zoom of 1. Chrome and
+  Safari lay the first out at every scale, and their ceiling is its height as before; both hold a sticky element all the
+  way. An observation names the probes whose size moved, so what each was laid out at is kept.
+- **Half of a power of two is also as far as a rect says half a pixel**: a browser hands one out in single precision, and
+  below 2^23 px a row's edge at a half pixel reads as it is.
+- **Firefox counts where the scroller stands on the page towards the longer limit.** The first form of this, a ceiling of
+  17,000,000 px, was 900,000 short of it for that reason, and lost the header instead: its picture showed the last rows of
+  a Sheet with no column letters above them, and nobody read that until the rows of differing heights were tested there.
+- **Firefox's own zoom moves no ceiling.** It lays out in CSS pixels whatever the zoom, so the rows in view stay by
+  themselves. A page that sets a CSS `zoom` does move it: above 1.06 the second probe is laid out at nothing, and
+  the third and the fourth answer up to a zoom of 4. The rows in view may move there: Firefox does not
+  scale the offset of a scroller with the page's zoom, any scroller's, and the grid shows the rows at the offset it finds.
+
+A Sheet's 1,048,576 rows are compressed there at every zoom, 3.5 times at its own 28 px a row and 2.5 at 20,
+at the costs accepted above.
+
+**One of those costs is larger there.** "A reveal can be off by under one CSS pixel" held while k stayed near 1. The rounding
+is to a whole pixel of scrolling, which is k px of rows, so in Firefox it is under 3.5 px of a Sheet. The row the grid
+brings to an edge is whole, and a strip that thin of the row beside it may show there: a jump to B2 from further down leaves
+3 px of row 1 under the header. Weighed and not taken now: a k that makes a row's height a whole number of pixels of
+scrolling. It would put a row brought to the top exactly there, at a coarser wheel, and would change what Chrome shows at
+150%.

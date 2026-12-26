@@ -2,23 +2,37 @@ import { CellAddress } from '../cell-address';
 import { parseNumber } from '../constant-parser';
 import type { Culture } from '../culture';
 import { writtenText } from '../number-text';
+import { elementAt } from '../must';
 import { Value, type ErrorValue } from '../value';
 import { approximatelyEqual, finalAdd, power } from './arithmetic';
 import type { CellReader } from './cell-reader';
+import { namesRead } from './defined-name';
+import { nthOf } from './draws';
 import { isUndeclaredExcelFunction } from './excel-function-names';
-import { FunctionCall } from './function-definition';
-import type { FunctionNode, LetBinding, LetNode, Node } from './nodes';
+import { FunctionCall, type ComputedArguments, type FunctionDefinition, type ThreeDArgument } from './function-definition';
+import { callCustom } from './functions/custom';
+import { paired, type Shape } from './known-shape';
+import { namedFunction, type BindingSlot, type Lambda } from './lambda';
+import { isSurelyOne, liftedAs, type Lifted } from './lifting';
+import { ErrorNode, FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, sharedArea, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
+import { Area } from './reference';
+import { wrapReference } from './reference-shift';
 import { compareText } from './text-order';
 import { ValueArray } from './value-array';
 
 /** A number, or the Error Value met where one was wanted (C#'s `out ErrorValue? error`). */
 export type NumberOrError = number | ErrorValue;
 
-/** A binding's one Value, once it has been read. */
-interface BindingSlot {
-    value: Operand | undefined;
-}
+/**
+ * How deep calls go inside a `LAMBDA`'s own (ADR-0845): each function, `LET` and `LAMBDA` read inside another. Excel's page
+ * says too deep a recursion fails and gives no depth; deeper than this, one of a function given itself could exhaust the
+ * stack, so the Formula is refused.
+ */
+export const mostLambdaLevels = 256;
+
+/** The most calls of its `LAMBDA`s one Formula makes, past which it is refused rather than run on (ADR-0845): a call for each cell of a whole column. */
+export const mostLambdaCalls = 2 ** 20;
 
 /** A node to compute, or (`operands`) one whose operands are computed and stand on the stack of results. */
 interface Step {
@@ -36,6 +50,10 @@ export class Evaluator {
     /** The cell whose Formula is being evaluated, which `ROW()` and `COLUMN()` read; `undefined` for a Formula evaluated in no cell. */
     self: CellAddress | undefined;
 
+    /** How far every relative Reference is read from where it is written, wrapping at the Sheet's edges: a Conditional
+     * Format's Formula is written for one cell and judged for every cell it covers (ADR-0770). */
+    offset = { rows: 0, columns: 0 };
+
     /**
      * The refusal of the Formula being evaluated, or `undefined`: `Value.refusal` once a function or an operator
      * has refused it, else `Value.refusedName` once it has called a function Excel has and ExSheet does not
@@ -43,11 +61,23 @@ export class Evaluator {
      */
     #refusal: Value | undefined;
 
-    /** The `LET` bindings in scope while their `LET` is evaluated, each computed when first read (ADR-0181). */
-    readonly #bindings = new Map<LetBinding, BindingSlot>();
+    /**
+     * The `LET` bindings in scope while their `LET` is evaluated, each computed when first read (ADR-0181), and the
+     * parameters of the `LAMBDA` being called: a call's own scope, while it lasts (ADR-0845).
+     */
+    #bindings = new Map<LetBinding, BindingSlot>();
 
     /** The slots of the bindings `#operator` has taken out of scope while their value is computed. */
-    readonly #bindingsOutOfScope = new Map<LetBinding, BindingSlot>();
+    #bindingsOutOfScope = new Map<LetBinding, BindingSlot>();
+
+    /** How many calls of a `LAMBDA` the Formula being evaluated has made (`mostLambdaCalls`). */
+    #lambdaCalls = 0;
+
+    /** Which of them is being computed, from 1; 0 outside every one. A draw in it is its own (`drawInCall`). */
+    #lambdaCall = 0;
+
+    /** How deep the calls go inside it (`mostLambdaLevels`). */
+    #levels = 0;
 
     constructor(cells: CellReader, culture: Culture) {
         this.cells = cells;
@@ -71,13 +101,18 @@ export class Evaluator {
     evaluateResult(node: Node): Operand {
         // A Formula computed on demand while another is evaluated has its own refusal; the outer Formula's is put back after it.
         const outerRefusal = this.#refusal;
+        const [outerCalls, outerCall] = [this.#lambdaCalls, this.#lambdaCall];
         this.#refusal = undefined;
+        this.#lambdaCalls = 0;
+        this.#lambdaCall = 0;
         try {
             const result = this.#result(node);
             const refusal = this.#refusalSoFar();
             return refusal === undefined ? result : Operand.of(refusal);
         } finally {
             this.#refusal = outerRefusal;
+            this.#lambdaCalls = outerCalls;
+            this.#lambdaCall = outerCall;
         }
     }
 
@@ -113,6 +148,8 @@ export class Evaluator {
     }
 
     #result(node: Node): Operand {
+        // The names a Formula reads stand around it: its last operation is still its own (ADR-0832).
+        if (node.kind === 'let' && node.definesNames) return this.#let(node, calculation => this.#result(calculation));
         if (node.kind === 'binary' && (node.operator === '+' || node.operator === '-')) {
             const left = this.operand(node.left);
             const right = this.operand(node.right);
@@ -120,7 +157,10 @@ export class Evaluator {
             return Operand.of(this.#binaryValues(node.operator, this.scalarOf(left), this.scalarOf(right), true));
         }
         const result = this.operand(node);
-        if (isMulti(result)) return result;
+        // One Value in braces is that Value.
+        if (isMulti(result) && !(result.kind === 'array' && result.arrayOf().isSingle)) return result;
+        // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
+        if (result.kind === 'lambda') return Operand.ofError('#CALC!');
         const value = this.scalarOf(result);
         return Operand.of(value === undefined ? Value.fromNumber(0) : value);
     }
@@ -148,6 +188,8 @@ export class Evaluator {
             case 'scalar':
             case 'missing':
             case 'threeD':
+            case 'lambda':
+            case 'union':
                 return ValueArray.single(this.scalarOf(operand));
             default:
                 throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
@@ -194,9 +236,11 @@ export class Evaluator {
             case 'name':
                 return node.binding === undefined ? this.#leaf(node) : this.#operator(node);
             case 'let':
-                return this.#let(node);
             case 'function':
-                return this.#call(node);
+            case 'invoke':
+                return this.#deeper(node);
+            case 'lambda':
+                return Operand.ofLambda({ node, scope: new Map(this.#bindings) });
             case 'number':
             case 'text':
             case 'boolean':
@@ -205,18 +249,181 @@ export class Evaluator {
             case 'reference':
             case 'structuredReference':
             case 'intersection':
+            case 'range':
+            case 'union':
+            case 'single':
+            case 'array':
                 return this.#leaf(node);
             default:
                 return unreachableNode(node);
         }
     }
 
-    /** A call: `#NAME?` for a name outside the declared set, refused where Excel has the function and ExSheet does not. */
+    /** A `LET` or a call; inside a `LAMBDA`'s own call one level deeper, and refused past `mostLambdaLevels` (ADR-0845). */
+    #deeper(node: LetNode | FunctionNode | InvokeNode): Operand {
+        if (this.#levels === 0) return this.#within(node);
+        if (this.#levels >= mostLambdaLevels) return this.refuse();
+        this.#levels++;
+        try {
+            return this.#within(node);
+        } finally {
+            this.#levels--;
+        }
+    }
+
+    #within(node: LetNode | FunctionNode | InvokeNode): Operand {
+        return node.kind === 'let' ? this.#let(node) : node.kind === 'function' ? this.#call(node) : this.#invoke(node);
+    }
+
+    /**
+     * A `LAMBDA` called (ADR-0845). Refused, as no page says: what is no `LAMBDA` called, a name of a function Excel has
+     * and ExSheet does not declare, a 3D Reference given, and `()` after one that must be given one.
+     */
+    #invoke(node: InvokeNode): Operand {
+        if (node.callee.kind === 'name' && isUndeclaredExcelFunction(node.callee.name)) return this.refuseName();
+        const callee = this.operand(node.callee).lambda;
+        if (callee === undefined) return this.refuse();
+        if (node.arguments.length === 0 && callee.node.required === 1) return this.refuse();
+        const args = node.arguments.map(argument => this.operand(argument));
+        return args.some(argument => argument.kind === 'threeD') ? this.refuse() : this.apply(callee, args);
+    }
+
+    /**
+     * What `lambda` answers for the arguments, a parameter left out left empty: more of them than its parameters, or
+     * fewer than it asks for, is `#VALUE!`, as its page says. Its calculation reads the names in scope where the `LAMBDA` stands, and its parameters. Once the Formula
+     * is refused no call is made: nothing it could answer would show.
+     */
+    apply(lambda: Lambda, args: readonly Operand[]): Operand {
+        const { parameters, required, calculation } = lambda.node;
+        if (args.length < required || args.length > parameters.length) return Operand.ofError('#VALUE!');
+        if (this.#refusal?.error === '#VALUE!') return Operand.of(this.#refusal);
+        if (++this.#lambdaCalls > mostLambdaCalls || this.#levels >= mostLambdaLevels) return this.refuse();
+        const outer = { bindings: this.#bindings, outOfScope: this.#bindingsOutOfScope, call: this.#lambdaCall };
+        this.#bindings = new Map(lambda.scope);
+        parameters.forEach((parameter, i) => this.#bindings.set(parameter, { value: i < args.length ? elementAt(args, i) : Operand.missing }));
+        this.#bindingsOutOfScope = new Map();
+        this.#lambdaCall = this.#lambdaCalls;
+        this.#levels++;
+        try {
+            return this.operand(calculation);
+        } finally {
+            this.#levels--;
+            this.#bindings = outer.bindings;
+            this.#bindingsOutOfScope = outer.outOfScope;
+            this.#lambdaCall = outer.call;
+        }
+    }
+
+    /**
+     * An argument that asks for a function of `count` arguments (ADR-0845): a `LAMBDA`, of any count, or the name of one
+     * of those `namedFunction` finds, which is the `LAMBDA` that calls it. Anything else is refused, one left empty included.
+     */
+    functionOf(argument: Node, count: number): Lambda | Operand {
+        if (argument.kind === 'name' && argument.binding === undefined) {
+            const definition = namedFunction(argument.name);
+            if (definition === undefined) return this.refuse();
+            if (count < definition.minimumArguments || count > definition.maximumArguments) return Operand.ofError('#VALUE!');
+            const parameters = Array.from({ length: count }, (_, i) => new LetBinding(`_${String(i)}`, true));
+            const call = new FunctionNode(definition.name, parameters.map(p => new NameNode(p.name, argument.position, p)), definition);
+            return { node: new LambdaNode(parameters, count, call), scope: new Map() };
+        }
+        const { lambda } = this.operand(argument);
+        return lambda === undefined ? this.refuse() : lambda;
+    }
+
+    /** Whether an argument is left empty where it is read, a `LAMBDA`'s parameter as its call left it (`MissingNode.isEmpty`). */
+    isLeftEmpty(argument: Node): boolean {
+        return MissingNode.isEmpty(argument, parameter => this.#bindings.get(parameter)?.value?.kind === 'missing');
+    }
+
+    /** A draw as a call of a `LAMBDA` reads it: each call draws its own, the next after the last's (ADR-0845). */
+    drawInCall(draw: bigint): bigint {
+        return this.#lambdaCall === 0 ? draw : nthOf(draw, this.#lambdaCall);
+    }
+
+    /** A call: the application's code for a Custom Function (ADR-0843), `#NAME?` for any other name outside the declared set, refused where Excel has the function and ExSheet does not. */
     #call(f: FunctionNode): Operand {
         const definition = f.function;
-        if (definition === undefined) return isUndeclaredExcelFunction(f.name) ? this.refuseName() : Operand.ofError('#NAME?');
+        if (definition === undefined) {
+            const custom = this.cells.customFunction(f.name);
+            if (custom !== undefined) return callCustom(new FunctionCall(this, f.arguments, f.place, unaskedThreeD), custom);
+            return isUndeclaredExcelFunction(f.name) ? this.refuseName() : Operand.ofError('#NAME?');
+        }
         if (spanWhereOneSheetIsAsked(f)) return Operand.ofError('#VALUE!');
-        return definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD));
+        // Only an argument that may hold several Values is computed before the function asks for it.
+        const count = f.arguments.length;
+        const lifting = f.arguments.map((_, i) => liftedAs(definition, i, count));
+        if (f.arguments.every((a, i) => !isApplied(lifting[i]) || isSurelyOne(a))) return definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD));
+        const computed = new CallArguments(this, f.arguments);
+        const over = f.arguments.some((a, i) => {
+            if (!isApplied(lifting[i]) || isSurelyOne(a)) return false;
+            const given = computed.compute(i);
+            return holdsSeveral(given) && (lifting[i] === 'each' || (given.kind === 'array' && !given.isSpillRange));
+        });
+        return over ? this.#lifted(f, definition, lifting, computed)
+            : definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD, computed));
+    }
+
+    /**
+     * A call given an array where it wants one Value (ADR-0836): the function applied to each Value, the arrays paired as an
+     * operator pairs them, and its answers an array. An element is an ordinary call: a range's Value is given as its cell, so
+     * a blank or a number in it is read as it would be alone. An empty cell handed on is 0 in the array, as in Excel's
+     * `MIN(IF(…))`. Refused where an element would itself be several Values, which Excel's arrays do not hold either.
+     */
+    #lifted(f: FunctionNode, definition: FunctionDefinition, lifting: readonly Lifted[], computed: CallArguments): Operand {
+        let shape: Shape = { rows: 1, columns: 1 };
+        const over = new Map<number, Operand>();
+        for (const [i, as] of lifting.entries()) {
+            if (as === 'whole') continue;
+            const given = computed.read(i);
+            // Not computed for one element and left for another: a refusal in it is the Formula's.
+            if (this.#refusalSoFar() !== undefined) return this.#refusalAgain();
+            if (as === 'eachOfArray' && (given.kind === 'area' || given.isSpillRange)) continue;
+            if (!holdsSeveral(given)) continue;
+            const extent = extentOf(given);
+            const both = paired(shape, extent);
+            if (extent === undefined || both === undefined || both.rows * both.columns > ValueArray.mostCells) return Operand.ofError('#NUM!');
+            shape = both;
+            over.set(i, given);
+        }
+        const result = new ValueArray(shape.rows, shape.columns);
+        for (let r = 0; r < shape.rows; r++) {
+            for (let c = 0; c < shape.columns; c++) {
+                const element = new Map<number, Operand>();
+                for (const [i, given] of over) element.set(i, elementOf(given, r, c));
+                const answer = definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD, computed.at(element)));
+                if (holdsSeveral(answer) || answer.keptBlank) return this.refuse();
+                const value = this.scalarOf(answer);
+                if (this.#refusalSoFar() !== undefined) return this.#refusalAgain();
+                result.set(r, c, value === undefined ? Value.fromNumber(0) : value);
+            }
+        }
+        return Operand.ofArray(result);
+    }
+
+    #refusalAgain(): Operand {
+        const refusal = this.#refusal;
+        if (refusal === undefined) throw new Error('Internal: nothing refused the Formula.');
+        return Operand.of(refusal);
+    }
+
+    /** A node evaluated before anything asks for it, and the refusal that computing it was: the Formula's only once it is read. */
+    ahead(node: Node): Ahead {
+        const before = this.#refusal;
+        this.#refusal = undefined;
+        try {
+            const operand = this.operand(node);
+            return { operand, refusal: this.#refusalSoFar() };
+        } finally {
+            this.#refusal = before;
+        }
+    }
+
+    /** What `ahead` computed, now read: its refusal is the Formula's. */
+    readAhead(ahead: Ahead): Operand {
+        if (ahead.refusal === Value.refusal) this.#refusal = ahead.refusal;
+        else if (ahead.refusal !== undefined) this.#refusal ??= ahead.refusal;
+        return ahead.operand;
     }
 
     /** A node that holds no other to compute: a constant, a Reference, a Linked Table's column, or a name nothing binds. */
@@ -225,10 +432,10 @@ export class Evaluator {
             case 'number': return Operand.of(Value.fromNumber(node.number));
             case 'text': return Operand.of(Value.fromText(node.text));
             case 'boolean': return Operand.of(Value.fromBoolean(node.value));
-            case 'error': return Operand.ofError(node.error);
+            case 'error': return node === ErrorNode.refusal ? this.refuse() : Operand.ofError(node.error);
             case 'missing': return Operand.missing;
             case 'reference': {
-                const reference = node.reference;
+                const reference = wrapReference(node.reference, this.offset.rows, this.offset.columns);
                 if (reference.lastSheetName !== undefined) {
                     // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the
                     // Workbook lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).
@@ -243,11 +450,28 @@ export class Evaluator {
                 if (reference.spilled) return sheet.spill(new CellAddress(reference.row1, reference.column1));
                 return Operand.ofArea(reference.area, sheet);
             }
-            case 'structuredReference': return this.cells.tableColumn(node.table, node.column);
+            case 'structuredReference': {
+                // A Linked Table is read by its columns alone (ADR-0049); a Sheet Table's cells stand in a structured reference's place (ADR-0833).
+                const { table, columnAlone } = node.structured;
+                if (columnAlone !== undefined) return this.cells.tableColumn(table, columnAlone);
+                return this.cells.isLinkedTable(table) ? this.refuseName() : Operand.ofError('#NAME?');
+            }
             case 'name':
-            case 'intersection':
                 return this.#namesLinkedTable(node) ? this.refuseName() : Operand.ofError('#NAME?');
+            case 'intersection':
+                if (this.#namesLinkedTable(node)) return this.refuseName();
+                return namesRead(node).length === 0 ? this.#joined(node.left, node.right, sharedArea) : Operand.ofError('#NAME?');
+            case 'range':
+                return this.#joined(node.left, node.right, boundingArea);
+            case 'union':
+                return this.#union(node.parts);
+            case 'single':
+                return this.#single(this.operand(node.operand));
+            case 'array':
+                return Operand.ofConstant(node.array);
             case 'let':
+            case 'lambda':
+            case 'invoke':
             case 'function':
             case 'parentheses':
             case 'unary':
@@ -256,6 +480,67 @@ export class Evaluator {
                 throw new Error(`Internal: no evaluation for ${node.kind} as a leaf.`);
             default:
                 return unreachableNode(node);
+        }
+    }
+
+    /**
+     * The rectangle `join` makes of two operands' (ADR-0834): the cells they share, `#NULL!` for none, or those from one to the
+     * other. The first Error Value of the two is the answer; on two Sheets, or of what is no one rectangle, it is refused.
+     */
+    #joined(leftNode: Node, rightNode: Node, join: (a: Area, b: Area) => Area | undefined): Operand {
+        const left = this.operand(leftNode);
+        if (left.isError) return left;
+        const right = this.operand(rightNode);
+        if (right.isError) return right;
+        // Excel answers so for a 3D Reference on either side (ADR-0331 §7).
+        if (left.kind === 'threeD' || right.kind === 'threeD') return Operand.ofError('#VALUE!');
+        if (left.kind !== 'area' || right.kind !== 'area' || left.cells !== right.cells) return this.refuse();
+        const area = join(left.area, right.area);
+        return area === undefined ? Operand.ofError('#NULL!') : left.sameSheet(area);
+    }
+
+    #union(nodes: readonly Node[]): Operand {
+        const parts: Operand[] = [];
+        for (const node of nodes) {
+            const part = this.operand(node);
+            if (part.isError) return part;
+            if (part.kind === 'union') parts.push(...part.partsOf());
+            else if (part.kind === 'area') parts.push(part);
+            else return this.refuse();
+        }
+        return Operand.ofUnion(parts);
+    }
+
+    /**
+     * `@` (ADR-0834): a range's cell on the Formula's row, or column for a range of one row, `#VALUE!` where it has none there;
+     * an array's first Value; one Value as it is.
+     */
+    #single(operand: Operand): Operand {
+        switch (operand.kind) {
+            case 'scalar':
+            case 'missing':
+                return operand;
+            case 'area': {
+                const { row1, column1, row2, column2, isSingleCell } = operand.area;
+                if (isSingleCell) return operand;
+                if (this.self === undefined) return this.refuse();
+                const { row, column } = this.self;
+                if (column1 === column2 && row >= row1 && row <= row2) return operand.sameSheet(new Area(row, column1, row, column1));
+                if (row1 === row2 && column >= column1 && column <= column2) return operand.sameSheet(new Area(row1, column, row1, column));
+                return Operand.ofError('#VALUE!');
+            }
+            case 'array':
+                // A Spill Range's cells have a place, which its Values do not say.
+                return operand.isSpillRange ? this.refuse() : Operand.ofScalar(operand.arrayOf().at(0, 0)).withKeptBlank();
+            case 'column':
+                return operand.columnOf().length === 1 ? operand : this.refuse();
+            case 'threeD':
+            case 'union':
+            // No page says what a LAMBDA read as a Value is (ADR-0845).
+            case 'lambda':
+                return this.refuse();
+            default:
+                throw new Error('Internal: no kind of operand.');
         }
     }
 
@@ -269,8 +554,8 @@ export class Evaluator {
 
     /**
      * An operand used as one Value: a single cell is read; a rectangle of more than one cell refuses the Formula
-     * (`refused`), because Excel 365 applies what wants one Value to each Value of it, which ExSheet does not yet
-     * (ADR-0125). An empty argument is blank. A 3D Reference is `#REF!` where it is written, and `#VALUE!` where a
+     * (`refused`): what wants one Value is applied to each Value of it before this (ADR-0836), and where it is not,
+     * ExSheet will not pick one cell of it silently. An empty argument is blank. A 3D Reference is `#REF!` where it is written, and `#VALUE!` where a
      * function handed it on, as Excel answered (ADR-0331 §7).
      */
     scalarOf(operand: Operand): Value | undefined {
@@ -289,8 +574,13 @@ export class Evaluator {
             }
             case 'threeD':
                 return Value.fromError(operand.handedOn ? '#VALUE!' : '#REF!');
+            case 'union':
+                return this.refused();
             case 'missing':
                 return undefined;
+            case 'lambda':
+                // No page says what a LAMBDA read as a Value is (ADR-0845).
+                return this.refused();
             default:
                 throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
@@ -318,8 +608,12 @@ export class Evaluator {
                     for (const address of sheet.nonBlankIn(range.area)) yield readNonBlank(sheet, address);
                 }
                 return;
+            case 'union':
+                for (const part of range.partsOf()) yield* this.rangeValues(part);
+                return;
             case 'scalar':
             case 'missing':
+            case 'lambda':
                 throw new RangeError('Not a range.');
             default:
                 throw new Error(`Internal: ${String(range.kind)} is no kind of operand.`);
@@ -334,14 +628,14 @@ export class Evaluator {
      * `LET` (ADR-0181): its calculation, with its names in scope. A binding is computed when its name is first
      * read and at most once, every read giving that one Value; one never read is never computed.
      */
-    #let(let_: LetNode): Operand {
+    #let(let_: LetNode, compute: (calculation: Node) => Operand = calculation => this.operand(calculation)): Operand {
         const outer = let_.bindings.map(binding => {
             const slot = this.#bindings.get(binding);
             this.#bindings.set(binding, { value: undefined });
             return slot;
         });
         try {
-            return this.operand(let_.calculation);
+            return compute(let_.calculation);
         } finally {
             outer.forEach((slot, i) => {
                 const binding = let_.bindings[i];
@@ -443,7 +737,13 @@ export class Evaluator {
             case 'reference':
             case 'structuredReference':
             case 'let':
+            case 'lambda':
+            case 'invoke':
             case 'intersection':
+            case 'range':
+            case 'union':
+            case 'single':
+            case 'array':
             case 'function':
                 done.push(this.operand(node));
                 return;
@@ -485,10 +785,16 @@ export class Evaluator {
                 done.push(value);
                 return;
             }
+            case 'array':
             case 'boolean':
             case 'error':
             case 'function':
             case 'intersection':
+            case 'invoke':
+            case 'lambda':
+            case 'range':
+            case 'union':
+            case 'single':
             case 'let':
             case 'missing':
             case 'number':
@@ -580,6 +886,105 @@ export class Evaluator {
     }
 }
 
+/** An argument computed before the function asks for it (`Evaluator.ahead`). */
+interface Ahead { readonly operand: Operand; readonly refusal: Value | undefined }
+
+/** The arguments of one call, each computed at most once, for every element the call is applied to (ADR-0836). */
+class CallArguments implements ComputedArguments {
+    readonly #evaluator: Evaluator;
+    readonly #nodes: readonly Node[];
+    readonly #ahead: (Ahead | undefined)[] = [];
+
+    constructor(evaluator: Evaluator, nodes: readonly Node[]) {
+        this.#evaluator = evaluator;
+        this.#nodes = nodes;
+    }
+
+    /** Argument `index`, computed and not yet read. */
+    compute(index: number): Operand {
+        return this.#computed(index).operand;
+    }
+
+    read(index: number): Operand {
+        return this.#evaluator.readAhead(this.#computed(index));
+    }
+
+    /** These arguments with `element` in place of the arrays the call is applied over. */
+    at(element: ReadonlyMap<number, Operand>): ComputedArguments {
+        return { read: index => element.get(index) ?? this.read(index) };
+    }
+
+    #computed(index: number): Ahead {
+        const known = this.#ahead[index];
+        if (known !== undefined) return known;
+        const node = this.#nodes[index];
+        if (node === undefined) throw new Error(`Internal: argument ${String(index)} of ${String(this.#nodes.length)} is read.`);
+        const ahead = this.#evaluator.ahead(node);
+        this.#ahead[index] = ahead;
+        return ahead;
+    }
+}
+
+function isApplied(lifted: Lifted | undefined): boolean {
+    return lifted === 'each' || lifted === 'eachOfArray';
+}
+
+/** Whether an operand is more than one Value, or a Spill Range or a Linked Table's column, whatever its size; one Value in braces is that Value. */
+function holdsSeveral(operand: Operand): boolean {
+    return isMulti(operand) && (operand.kind !== 'array' || operand.isSpillRange || !operand.arrayOf().isSingle);
+}
+
+function extentOf(operand: Operand): Shape | undefined {
+    switch (operand.kind) {
+        case 'area': return { rows: operand.area.rows, columns: operand.area.columns };
+        case 'column': return { rows: Math.max(1, operand.columnOf().length), columns: 1 };
+        case 'array': return { rows: operand.arrayOf().rows, columns: operand.arrayOf().columns };
+        case 'scalar':
+        case 'missing':
+        case 'threeD':
+        case 'union':
+        case 'lambda':
+            return undefined;
+        default: throw new Error('Internal: no kind of operand.');
+    }
+}
+
+/** The element at `row`, `column` of what a call is applied over, paired as `ValueArray.broadcast` pairs: a range's is its cell. */
+function elementOf(operand: Operand, row: number, column: number): Operand {
+    switch (operand.kind) {
+        case 'area': {
+            const area = operand.area;
+            const r = area.rows === 1 ? 0 : row;
+            const c = area.columns === 1 ? 0 : column;
+            if (r >= area.rows || c >= area.columns) return Operand.ofError('#N/A');
+            return operand.sameSheet(new Area(area.row1 + r, area.column1 + c, area.row1 + r, area.column1 + c));
+        }
+        case 'column': {
+            const values = operand.columnOf();
+            // A column of no rows is #VALUE!, as an operator reads it.
+            if (values.length === 0) return Operand.ofError('#VALUE!');
+            const r = values.length === 1 ? 0 : row;
+            return r < values.length ? Operand.ofScalar(values[r]) : Operand.ofError('#N/A');
+        }
+        case 'array': {
+            const value = Operand.ofScalar(operand.arrayOf().broadcast(row, column));
+            return operand.keptBlank ? value.withKeptBlank() : value;
+        }
+        case 'scalar':
+        case 'missing':
+        case 'threeD':
+        case 'union':
+        case 'lambda':
+            throw new Error(`Internal: a ${operand.kind} holds no elements.`);
+        default: throw new Error('Internal: no kind of operand.');
+    }
+}
+
+/** The smallest rectangle that holds both. */
+function boundingArea(a: Area, b: Area): Area {
+    return new Area(Math.min(a.row1, b.row1), Math.min(a.column1, b.column1), Math.max(a.row2, b.row2), Math.max(a.column2, b.column2));
+}
+
 /** Whether an operand holds more than one Value: a range of several cells, a Linked Table's column of several, or an array. */
 export function isMulti(operand: Operand): boolean {
     switch (operand.kind) {
@@ -589,6 +994,8 @@ export function isMulti(operand: Operand): boolean {
         case 'scalar':
         case 'missing':
         case 'threeD':
+        case 'lambda':
+        case 'union':
             return false;
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
@@ -644,6 +1051,11 @@ function pop<T>(stack: T[]): T {
     const top = stack.pop();
     if (top === undefined) throw new Error('Internal: the evaluator popped an empty stack.');
     return top;
+}
+
+/** Excel has no Custom Function of ExSheet's to say what a 3D Reference is to it: the Formula is refused (ADR-0843). */
+function unaskedThreeD(): ThreeDArgument {
+    return 'unasked';
 }
 
 /**

@@ -1,6 +1,6 @@
 import {
-    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, NumberFormat,
-    type BorderLineStyle, type HorizontalAlignment,
+    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, isFontName, isFontSize, maxIndent, NormalFont, NumberFormat, TextPlacement,
+    type BorderLineStyle, type HorizontalAlignment, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import {
     defaultAlignment,
@@ -9,14 +9,18 @@ import {
 import { elementAt } from './must';
 import { readNumberFormat } from './number-formats';
 import type { NotCarriedKind } from './open-report';
-import { equalsIgnoreCase } from './text-casing';
+import { equalsIgnoreCase } from '../../shared/src/text-casing';
 
 // Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once, as
-// ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right),
+// ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right, centred
+// across the selection),
 // the Font's colour, bold, italic, underline and strikethrough, a solid Fill, and the four sides' borders in Excel's thirteen
-// line styles, and whether the cell is Locked (ADR-0650). A colour is the RGB the file's theme or palette gives it; the default font's own colour, where it is black,
-// is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said: another typeface or size than the
-// workbook's own, vertical alignment, wrapping, indent, rotation and shrinking, the other horizontal alignments, double and
+// line styles, whether the cell is Locked (ADR-0650), its Text Placement: top, centre or bottom, wrapping and the indent
+// (ADR-0873), and the Font's typeface and size where they are not the workbook's own, which are the Workbook's Normal Font
+// (ADR-0875). A colour is the RGB the file's theme or palette gives it; the default font's own colour, where it is black,
+// is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said: a typeface's name or a size a Font
+// cannot have, rotation and shrinking, the other horizontal and vertical alignments (a justified or distributed text
+// opens wrapped, as those show it), double and
 // accounting underlines (a single one is carried), pattern and gradient fills, diagonal borders, and a Formula hidden on a
 // protected sheet.
 
@@ -40,10 +44,20 @@ export class StyleReading {
     readonly #read = new Map<number, ReadFormat>();
     readonly #workbookFont: XlsxFont;
 
+    /**
+     * The Workbook's Normal Font: the file's first font, which is its Normal style's as Excel writes it. A part it does not
+     * name, or names as no Font can, is Excel's own default (ADR-0875 §6).
+     */
+    readonly normalFont: NormalFont;
+
     constructor(styles: XlsxStyles, theme: XlsxTheme) {
         this.#styles = styles;
         this.#theme = theme;
         this.#workbookFont = elementAt(styles.fonts, 0);
+        const { name, size } = this.#workbookFont;
+        this.normalFont = new NormalFont(
+            name !== null && isFontName(name) ? name : NormalFont.default.name,
+            size === null ? NormalFont.default.size : nearestFontSize(size));
     }
 
     /**
@@ -52,9 +66,14 @@ export class StyleReading {
      * does not have).
      */
     tabColour(color: XlsxColor): { readonly colour: string; readonly namesTheme: boolean } | undefined {
-        const argb = this.#theme.resolve(color, this.#styles.indexedColors);
+        const argb = this.rgb(color);
         if (argb === undefined) return undefined;
         return { colour: `#${(argb & 0xFFFFFF).toString(16).toUpperCase().padStart(6, '0')}`, namesTheme: color.kind === 'theme' };
+    }
+
+    /** The ARGB the file's theme and palette give a colour, or `undefined` for one that names none. */
+    rgb(color: XlsxColor): number | undefined {
+        return this.#theme.resolve(color, this.#styles.indexedColors);
     }
 
     /** The cell format at `index` of the styles' cell formats, read once. */
@@ -89,6 +108,7 @@ export class StyleReading {
         if (read.format !== undefined) {
             numberFormat = read.format;
         } else {
+            numberFormat = NumberFormat.unread(read.held);
             refusal = read.reason;
             held = read.held;
         }
@@ -102,22 +122,30 @@ export class StyleReading {
             case 'right':
                 alignment = a.horizontal;
                 break;
+            case 'centerContinuous':
+                alignment = 'centerAcross';
+                break;
             case 'fill':
             case 'justify':
-            case 'centerContinuous':
             case 'distributed':
                 note('horizontalAlignment');
                 break;
             default:
                 return unreachableAlignment(a.horizontal);
         }
-        if (a.vertical !== 'bottom') note('verticalAlignment');
-        if (a.wrapText || a.indent !== 0 || a.textRotation !== 0 || a.shrinkToFit) note('textLayout');
+        let vertical: VerticalAlignment = 'bottom';
+        if (a.vertical === 'justify' || a.vertical === 'distributed') note('verticalAlignment');
+        else vertical = a.vertical;
+        // Justified and distributed text goes on over lines whether or not wrapText says so.
+        const wrap = a.wrapText || a.vertical !== vertical || a.horizontal === 'justify' || a.horizontal === 'distributed';
+        const indent = Math.min(Math.max(a.indent, 0), maxIndent);
+        if (a.textRotation !== 0 || a.shrinkToFit || indent !== a.indent) note('textLayout');
+        const placement = new TextPlacement({ verticalAlignment: vertical, wrap, indent });
 
         const f = elementAt(styles.fonts, xf.fontId);
-        if (!sameFace(f, this.#workbookFont)) note('fontNamesAndSizes');
+        if ((f.name !== null && !isFontName(f.name)) || (f.size !== null && !isFontSize(f.size))) note('fontNamesAndSizes');
         if (f.underline !== 'none' && f.underline !== 'single') note('underline');
-        const font = new CellFont({ colour: this.#fontColour(f.color, colour), bold: f.bold, italic: f.italic, underline: f.underline !== 'none', strikethrough: f.strike });
+        const font = new CellFont({ colour: this.#fontColour(f.color, colour), bold: f.bold, italic: f.italic, underline: f.underline !== 'none', strikethrough: f.strike, ...this.#faceOf(f) });
 
         let fill = CellFill.none;
         const x = elementAt(styles.fills, xf.fillId);
@@ -140,8 +168,18 @@ export class StyleReading {
         if (xf.protection !== null && xf.protection.hidden) note('hiddenFormulas');
 
         return {
-            format: new CellFormat(numberFormat, alignment === undefined ? 'general' : alignment, font, fill, borders, locked),
+            format: new CellFormat(numberFormat, alignment === undefined ? 'general' : alignment, font, fill, borders, locked, placement),
             refusal, held, notCarried, namesTheme,
+        };
+    }
+
+    /** The typeface and the size a font names that are not the Normal Font's; one that names none takes the Normal Font's. */
+    #faceOf(font: XlsxFont): { readonly name?: string; readonly size?: number } {
+        const { name } = font;
+        const size = font.size === null ? this.normalFont.size : nearestFontSize(font.size);
+        return {
+            ...(name !== null && isFontName(name) && !equalsIgnoreCase(name, this.normalFont.name) ? { name } : {}),
+            ...(size === this.normalFont.size ? {} : { size }),
         };
     }
 
@@ -168,10 +206,10 @@ function sameColor(a: XlsxColor, b: XlsxColor): boolean {
     return a.kind === b.kind && a.value === b.value && a.tint === b.tint;
 }
 
-/** Whether a font has the workbook font's typeface and size; one that names none takes the workbook's. */
-function sameFace(font: XlsxFont, workbook: XlsxFont): boolean {
-    return (font.name === null || (workbook.name !== null && equalsIgnoreCase(font.name, workbook.name)))
-        && (font.size === null || font.size === workbook.size);
+/** The size a Font can have that is nearest to `size` (ADR-0875 §6). */
+function nearestFontSize(size: number): number {
+    if (isFontSize(size)) return size;
+    return size < 1 ? 1 : 409;
 }
 
 const fromFile: ReadonlyMap<XlsxBorderStyle, BorderLineStyle> = new Map<XlsxBorderStyle, BorderLineStyle>([

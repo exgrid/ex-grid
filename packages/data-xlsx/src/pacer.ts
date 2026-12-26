@@ -4,20 +4,28 @@
 
 /** How far a read has come. */
 export interface XlsxProgress {
-    /** The index of the worksheet being read, or -1 while the shared strings are. */
+    /** The index of the worksheet being read, or -1 while a protected file is decrypted and while the shared strings are read. */
     readonly sheet: number;
-    /** The sheets the workbook lists. */
+    /** The sheets the workbook lists; 0 while a protected file is decrypted. */
     readonly sheets: number;
     /** The cells read so far, every worksheet counted. */
     readonly cells: number;
-    /** The worksheets' bytes inflated so far; while the shared strings are read, theirs. */
+    /** The worksheets' bytes inflated so far; while the shared strings are read, theirs; while a protected file is decrypted,
+     * the bytes decrypted, 0 until its password is checked. */
     readonly bytes: number;
-    /** The worksheets' uncompressed bytes, as the zip declares them; while the shared strings are read, theirs. */
+    /** The worksheets' uncompressed bytes, as the zip declares them; while the shared strings are read, theirs; while a
+     * protected file is decrypted, the encrypted ones. */
     readonly totalBytes: number;
 }
 
 /** The limits, progress and pacing of a read. A key left out takes the default its comment names. */
 export interface XlsxReadOptions {
+    /**
+     * The password a protected file is opened with (ADR-1006). A file protected with one is refused as `encrypted` when it is
+     * left out, and as `wrongPassword` when it is another; a file that is not protected is read as it is. It is kept nowhere:
+     * a file saved from what was read has none.
+     */
+    readonly password?: string;
     /**
      * The uncompressed bytes the package may hold, every part counted, as the zip declares them, and that a part may
      * inflate to: past it the file is refused as `tooLarge`. 1 GiB when left out.

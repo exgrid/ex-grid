@@ -32,6 +32,7 @@
         </ul>
         <p>
             <code>dotnet add package ExGrid.Data --prerelease</code>. ExPivot brings it in already.
+            <a href="data/files">File formats</a> lists every kind of file the family reads and writes.
         </p>
     </DocsSection>
 
@@ -63,7 +64,14 @@
         <ul>
             <li>A value its kind cannot read, a record of the wrong length, an open quote or invalid text fails the load, naming the row, the column and the line.</li>
             <li>A declared column missing from the header is refused by name; a column the Schema does not declare is skipped.</li>
-            <li>UTF-8 is read with or without its byte-order mark; Shift-JIS when the Schema says <code>Encoding = CsvEncoding.ShiftJis</code>.</li>
+            <li>
+                Fields are separated by a comma, or by a tab, a semicolon or a pipe when the Schema says so (<code>Separator</code>; <code>separator: 'pipe'</code>
+                in TypeScript). In Shift-JIS the second byte of <code>ポ</code> is a pipe's: it is read as part of its character.
+            </li>
+            <li>
+                UTF-8 is read with or without its byte-order mark; Shift-JIS when the Schema says <code>Encoding = CsvEncoding.ShiftJis</code>.
+                UTF-16, Windows-1252 and files packed with gzip are <a href="data#csv-files-as-other-tools-write-them">below</a>.
+            </li>
             <li>
                 For a file nobody has described, <code>CsvSchema.SuggestAsync</code> proposes a Schema from its first rows and
                 marks every column whose reading is not clear: digits with leading zeros, mixed date formats, a comma that could
@@ -100,6 +108,11 @@ const snapshot = await readCsvSnapshot({
             way.
         </p>
         <p>
+            A large file is read in the page itself. A million rows of twelve columns, 94 MB, took 1.2 to 1.6 seconds in
+            Chromium on the machine it was measured on. The read is cut into slices: the page
+            paints what <code>onProgress</code> says meanwhile, and the <code>signal</code> you pass cancels it.
+        </p>
+        <p>
             <code>suggestCsvSchema</code> proposes a Schema for a file nobody has described, as <code>CsvSchema.SuggestAsync</code>
             does, with the same marks in the same words; a <code>Blob</code> is read only as far as the rows sampled. Its
             <code>culture</code> settles what the sample cannot (the decimal point, whether a date has its day first, and the list
@@ -114,6 +127,136 @@ for (const column of suggestion.columns) {
 }
 // Show the marks to the user, let them change the Schema, then read the file under it.
 const snapshot = await readCsvSnapshot(suggestion.schema, file);</code></pre>
+    </DocsSection>
+
+    <DocsSection Title="CSV files as other tools write them">
+        <p>
+            Few files begin with their header and end with their last record. The Schema says what else there is:
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The file has</th><th>C#</th><th>TypeScript</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>A title above the table</td><td><code>SkipLines = 3</code></td><td><code>skipLines: 3</code></td></tr>
+                <tr><td>Lines that are comments</td><td><code>Comment = '#'</code></td><td><code>comment: '#'</code></td></tr>
+                <tr><td>Empty lines between records</td><td><code>SkipEmptyLines = true</code></td><td><code>skipEmptyLines: true</code></td></tr>
+                <tr><td>Fields in single quotes, or quotes that are text</td><td><code>Quote = CsvQuote.Single</code>, <code>CsvQuote.None</code></td><td><code>quote: 'single'</code>, <code>'none'</code></td></tr>
+                <tr><td>Windows-1252, as Excel saves a CSV in Western Europe</td><td><code>Encoding = CsvEncoding.Windows1252</code></td><td><code>encoding: 'windows-1252'</code></td></tr>
+                <tr><td>UTF-16, as Excel saves Unicode Text</td><td>Nothing: its byte-order mark says so</td><td>The same</td></tr>
+                <tr><td>gzip around it, as <code>trades.csv.gz</code></td><td>Nothing: its first bytes say so</td><td>The same</td></tr>
+                <tr><td>Empty lines after its last record</td><td>Nothing: they are no records</td><td>The same</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>A refusal still names the line your editor shows, the lines skipped counted.</li>
+            <li>
+                In a file of one column an empty line is a Blank, at the end too, because nothing there tells a missing value
+                from a line too many. <code>SkipEmptyLines</code> says they are no records.
+            </li>
+            <li>
+                A record with too few fields is still refused, not filled: a field missing from its middle would put every
+                later value in the wrong column.
+            </li>
+            <li>
+                A packed file that is damaged, or cut short on its way, is refused. It unpacks to at most 2 GiB, or what
+                <code>MaxUnpackedBytes</code> says (<code>maxUnpackedBytes</code> in TypeScript).
+            </li>
+            <li>
+                A suggested Schema finds the title above a table and the empty lines in it by itself, and marks both for the user
+                to confirm. What a comment begins with, the quote and Windows-1252 are for you to say in the suggestion's options:
+                nothing in a file tells them.
+            </li>
+        </ul>
+        <p>
+            <a href="data/files">File formats</a> opens two such files, and yours.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="From an .xlsx worksheet, under a Schema">
+        <p>
+            <code>ExGrid.Data.Xlsx</code>, and <code>@@ex-grid/data-xlsx</code> in TypeScript, read one worksheet of a workbook into a
+            Snapshot, for a pivot, a Board or a grid of your own. An <code>XlsxSchema</code> declares the columns as a
+            <code>CsvSchema</code> does, under the same names (<code>Header</code>, <code>Position</code>, <code>Caption</code>,
+            <code>BlankText</code>, <code>RecordKey</code>, <code>HasHeader</code>), and says which cells hold the records:
+        </p>
+        <pre class="docs-code"><code>using ExGrid.Data.Xlsx;
+
+var schema = new XlsxSchema(
+[
+    new XlsxSchemaColumn("Account", SnapshotKind.Text),
+    new XlsxSchemaColumn("Balance", SnapshotKind.Decimal),
+    new XlsxSchemaColumn("Opened", SnapshotKind.Date) { Header = "Opened on" },
+])
+{
+    Table = "Accounts",          // or Sheet = "2026", Range = "B3:F200"
+    BlankText = ["n/a", "#N/A"],
+    RecordKey = "Account",
+};
+Snapshot snapshot = await schema.ReadAsync(file, new XlsxReadOptions { Password = password });</code></pre>
+        <pre class="docs-code"><code>import { readXlsxSnapshot } from '@@ex-grid/data-xlsx';
+
+const snapshot = await readXlsxSnapshot({
+    table: 'Accounts',
+    columns: [
+        { name: 'Account', kind: 'text' },
+        { name: 'Balance', kind: 'decimal' },
+        { name: 'Opened', kind: 'date', header: 'Opened on' },
+    ],
+    blankText: ['n/a', '#N/A'],
+    recordKey: 'Account',
+}, file, { password });   // an &lt;input type="file"&gt;'s File</code></pre>
+        <ul>
+            <li><strong><code>Table</code></strong> is the surest way: Excel moves an Excel Table's bounds as rows are added, and its
+                totals row is no record.</li>
+            <li><strong><code>Sheet</code></strong> names the worksheet. Left out, the only one the workbook shows is read, and a
+                workbook that shows several is refused, naming them.</li>
+            <li><strong><code>Range</code></strong> gives the cells, header row included: <code>B3:F200</code>, or <code>B3</code> for
+                that cell and everything right of it and below. Left out, the records begin at column A and the first row that shows
+                a value, and end at the last one that does.</li>
+        </ul>
+        <p>
+            Each cell is read as what it is, and one of another kind than its column's is refused rather than turned into it:
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-reference-table">
+            <thead><tr><th>Kind</th><th>Takes</th><th>Refuses</th></tr></thead>
+            <tbody>
+                <tr><td>Decimal, Double, Integer</td>
+                    <td>A number, whatever format shows it. Decimal holds the 15 significant digits Excel does</td>
+                    <td>A number held as text, a date, and a fraction in an Integer column</td></tr>
+                <tr><td>Date</td>
+                    <td>A number that a date format shows, in either of Excel's date systems</td>
+                    <td>A text such as <code>2026-09-30</code>, a number with no date format, a time of day alone</td></tr>
+                <tr><td>Text</td>
+                    <td>Text, <code>TRUE</code> and <code>FALSE</code>, and a number whose format shows the number itself</td>
+                    <td>A number a format changes: <code>4417</code> shown as <code>004417</code>. Store such a column as text in
+                        Excel</td></tr>
+                <tr><td>Boolean</td><td><code>TRUE</code> and <code>FALSE</code></td><td>Anything else</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li><strong>A Formula gives the Value the file saved for it.</strong> One with no saved Value, as some programs write them,
+                is refused: open the workbook in Excel and save it.</li>
+            <li><strong>An Error Value is refused</strong> unless <code>BlankText</code> names it, as <code>#N/A</code> above.</li>
+            <li><strong>An empty row among the records is refused</strong>, because what stands below it may be another table. So is
+                an Excel Table's totals row, where the sheet is read without naming the Table. A total row that is no part of an
+                Excel Table looks like any record, so declare a <code>Range</code> that ends above it.</li>
+            <li><strong>A row a filter hides is a record</strong>, and of merged cells only the first holds the value, as in Excel's own
+                PivotTables.</li>
+        </ul>
+        <p>
+            A refusal is a <code>SnapshotException</code> (<code>SnapshotError</code>) that names the cell to look at:
+            <em>Row 1,234, column 'Revenue': 'O823.04' is text, not a number (cell I1235 of 'Sales').</em> The file itself is read
+            under the same limits, password and refusals as <a href="exsheet/xlsx">a workbook ExSheet opens</a>, and a workbook with
+            macros is read without them. To let the user choose the sheet, open the workbook first (<code>XlsxReader.OpenAsync</code>,
+            <code>openXlsx</code>), list its <code>Sheets</code>, and hand it to the read in place of the file.
+        </p>
+        <p>
+            A million records of five columns, 39 MB, took about 3 seconds on .NET and 13 in Node on the machine it was measured on.
+            The page paints meanwhile, but for the last half second, in which the columns are built. Blazor WebAssembly reads more
+            slowly: 50,000 records of eight columns took 4 seconds there.
+            <a href="expivot/sources#from-an--xlsx-worksheet">ExPivot's Example</a> reads a workbook and pivots it.
+        </p>
     </DocsSection>
 
     <DocsSection Title="From columns, in slices">
@@ -163,6 +306,134 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
         </p>
     </DocsSection>
 
+    <DocsSection Title="From a JSON file of rows">
+        <p>
+            A <code>JsonTableSchema</code> says how the file lays its rows out, and which member each column is read from and
+            as what. JSON tells no decimal from a double, no integer and no date, so the kinds are declared here, and nothing
+            guesses them.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The file is</th><th>C#</th><th>TypeScript</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>A list of objects<br /><code>[{"desk": "FX"}, {"desk": "Rates"}]</code></td><td>Nothing, or <code>Layout = JsonTableLayout.Rows</code></td><td>Nothing, or <code>layout: 'rows'</code></td></tr>
+                <tr><td>An object on each line: NDJSON, JSON Lines<br /><code>{"desk": "FX"}</code></td><td><code>Layout = JsonTableLayout.Lines</code></td><td><code>layout: 'lines'</code></td></tr>
+                <tr><td>A list for each column<br /><code>{"desk": ["FX", "Rates"]}</code></td><td><code>Layout = JsonTableLayout.Columns</code></td><td><code>layout: 'columns'</code></td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <pre class="docs-code"><code>var schema = new JsonTableSchema(
+[
+    new("Desk", SnapshotKind.Text) { Member = "desk_name" },
+    new("Notional", SnapshotKind.Decimal),
+    new("Updated", SnapshotKind.Date) { Epoch = JsonEpoch.Milliseconds },
+])
+{
+    Layout = JsonTableLayout.Lines,
+};
+var snapshot = await schema.ReadAsync(stream);</code></pre>
+        <pre class="docs-code"><code>import { readJsonSnapshot } from '@@ex-grid/data';
+
+const snapshot = await readJsonSnapshot({
+    layout: 'lines',
+    columns: [
+        { name: 'Desk', kind: 'text', member: 'desk_name' },
+        { name: 'Notional', kind: 'decimal' },
+        { name: 'Updated', kind: 'date', epoch: 'milliseconds' },
+    ],
+}, file);</code></pre>
+        <ul>
+            <li>
+                A decimal is read exactly from its digits, as a number or in a string, as BigQuery writes it. A <code>null</code>
+                and a missing member are Blanks; an empty string is a text.
+            </li>
+            <li>
+                A date is <code>2026-12-01</code>, or with a time after a <code>T</code> or a space. For what JavaScript writes of
+                a <code>Date</code>, which ends in <code>Z</code>, declare <code>DateFormats = ["yyyy-MM-ddTHH:mm:ss.FFFK"]</code>
+                (<code>dateFormats</code>); for a number counted from 1970, <code>Epoch</code> (<code>epoch</code>).
+            </li>
+            <li>
+                A member no column reads is passed over. A declared one that no row has is refused by name, because a column left
+                Blank by a misspelt name looks like data; where a writer leaves nulls out, declare the column
+                <code>Optional</code> (<code>optional</code>).
+            </li>
+            <li>
+                A value that does not convert is refused by row and column, and a file that is not JSON by its line. Bare
+                <code>NaN</code>, which Python's <code>json</code> writes, is not JSON.
+            </li>
+            <li>
+                pandas writes these with <code>to_json(orient="records")</code>, and with <code>lines=True</code> by lines; left to
+                its default it writes each column as an object by row number, which is refused. It counts dates in milliseconds
+                unless <code>date_format="iso"</code> is given.
+            </li>
+        </ul>
+        <p>
+            Like a CSV's, the file may be packed with gzip, is read in slices with <code>SnapshotLoadOptions</code>, and may name
+            a <code>RecordKey</code>. <a href="data/files">File formats</a> opens one by lines and one by columns.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="From a Parquet file">
+        <p>
+            pandas, Polars, DuckDB and Spark write tables as Parquet. The file says what its columns are, so nothing is declared.
+            No other library is needed, in .NET or in the browser.
+        </p>
+        <pre class="docs-code"><code>var snapshot = await SnapshotParquet.ReadAsync("trades.parquet", new ParquetReadOptions
+{
+    Columns = ["TradeId", "Desk", "Notional"],   // every column when left out
+    RecordKey = "TradeId",
+});</code></pre>
+        <pre class="docs-code"><code>import { readParquetSnapshot } from '@@ex-grid/data';
+
+const snapshot = await readParquetSnapshot(file, {
+    columns: ['TradeId', 'Desk', 'Notional'],
+    recordKey: 'TradeId',
+});</code></pre>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The column in the file</th><th>In the Snapshot</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Text, <code>ENUM</code>, <code>JSON</code>, <code>UUID</code></td><td>Text</td></tr>
+                <tr><td><code>DECIMAL</code></td><td>Decimal, exactly</td></tr>
+                <tr><td>A whole number, signed or not</td><td>Integer</td></tr>
+                <tr><td><code>DATE</code>, <code>TIME</code>, <code>TIMESTAMP</code>, <code>INT96</code></td><td>Date</td></tr>
+                <tr><td><code>FLOAT</code>, <code>DOUBLE</code></td><td>Double</td></tr>
+                <tr><td><code>BOOLEAN</code></td><td>Boolean</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                Only the end of the file and the pages of the columns you name are read, from a <code>File</code> a user picked or
+                a .NET stream that can seek. A few columns of a wide file cost what they hold.
+            </li>
+            <li>
+                A list, a struct, a map and bytes that the file does not call text are refused by the column's name. Name the
+                columns you want, and such a column is left out.
+            </li>
+            <li>
+                A value its kind cannot hold is refused by row and column, and never rounded: a decimal of more than 28 places,
+                a time finer than 100 nanoseconds.
+            </li>
+            <li>
+                A timestamp shows the clock that is written. One marked as adjusted to UTC shows UTC's, because Parquet does not
+                say which zone the writer's was.
+            </li>
+            <li>
+                pandas writes whole numbers that have a gap among them as doubles, and they are read as Doubles. Its
+                <code>Int64</code> type keeps them whole.
+            </li>
+            <li>
+                Pages packed with Snappy, GZIP, ZSTD or LZ4_RAW are unpacked. <code>BROTLI</code>, <code>LZO</code> and the
+                withdrawn <code>LZ4</code> are refused by name, and so is an encrypted file.
+            </li>
+        </ul>
+        <p>
+            A Snapshot is not written as Parquet. <a href="data/arrow">Arrow</a> is what it is written as, which the same tools
+            read. <a href="data/files">File formats</a> opens a Parquet file.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="From JSON, under a Board Input">
         <p>
             Data a tool returns is usually JSON, which tells no decimal from a double, no integer, and no date. A
@@ -171,6 +442,12 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
             member the input does not declare is not read. A value that does not convert, <code>"abc"</code> as a decimal,
             is refused naming the input, the row and the column, never dropped or read as zero. Kinds are never inferred
             from the rows: a first page of nulls, or <code>1</code> beside <code>1.5</code>, would be guessed wrong.
+        </p>
+        <p>
+            An input may also compute columns from those it declares, each a formula over the row such as
+            <code>=[@@pnl]-[@@budget]</code> (<code>Computed</code>). <code>FromJson</code> makes the declared columns alone;
+            <code>WithComputed(snapshot)</code> answers a Snapshot with the computed ones beside them and how many of their rows
+            are Blank, and why. A <a href="exboard#the-draw-board-tool">Board</a> does this for its views.
         </p>
         <p>
             <code>Bind</code> and <code>Check</code> hold a source's shape, a <code>DataShape</code>, against the declaration
@@ -331,9 +608,12 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
         <ApiTable Type="typeof(global::ExGrid.Data.SnapshotBuilder<>)" />
         <ApiTable Type="typeof(global::ExGrid.Data.CsvSchema)" />
         <ApiTable Type="typeof(global::ExGrid.Data.CsvColumn)" />
+        <ApiTable Type="typeof(global::ExGrid.Data.Xlsx.XlsxSchema)" />
+        <ApiTable Type="typeof(global::ExGrid.Data.Xlsx.XlsxSchemaColumn)" />
         <ApiTable Type="typeof(global::ExGrid.Data.SnapshotColumnsBuilder)" />
         <ApiTable Type="typeof(global::ExGrid.Data.SnapshotChange)" />
         <ApiTable Type="typeof(global::ExGrid.Data.BoardInput)" />
+        <ApiTable Type="typeof(global::ExGrid.Data.ComputedColumn)" />
         <ApiTable Type="typeof(global::ExGrid.Data.DataShape)" />
     </DocsSection>
 </DocsPage>

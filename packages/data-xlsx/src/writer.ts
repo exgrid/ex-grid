@@ -4,24 +4,35 @@
 // at `complete`. Each part is deflated as it is written, so the package waits in memory compressed.
 
 import { columnName, formatCell, maxColumns, maxOutlineLevel, maxRows } from './cell-reference';
-import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
+import { standsInExtension, type XlsxConditionalFormat, type XlsxDifferentialFormat } from './conditional-format';
+import { checkedConditionalFormat, writeConditionalFormats, writeDifferentialFormat, writeExtensionConditionalFormats, type PlacedConditionalFormat } from './conditional-format-write';
+import type { XlsxCommentThread, XlsxNote } from './comments';
 import {
-    autoFilterReference, isValidTableName, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
+    checkedNote, checkedThread, CommentIds, hasThreads, placeOfComment, shapeBlocks, writeCommentsDrawing, writeCommentsPart, writeThreadedComments,
+    type PlacedComment, type SheetComments,
+} from './comments-write';
+import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
+import { grouped, roundTrip } from '../../shared/src/invariant';
+import {
+    autoFilterReference, isValidTableName, mergedCellReference, tableLastDataRow, tableLastRow, tableReference,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxMergedCell, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
 } from './model';
 import {
-    contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace, relationshipsContent,
-    relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent, sheetMetadataType, stylesContent, stylesType,
-    tableContent, tableType, workbookContent, worksheetContent, worksheetType,
+    commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
+    personContent, personType, pivotCacheContent, pivotCacheType, pivotTableContent, pivotTableType, relationshipsContent, relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent,
+    sheetMetadataType, stylesContent, stylesType, tableContent, tableType, threadedCommentsContent, threadedCommentType, vmlDrawingContent,
+    vmlDrawingType, workbookContent, worksheetContent, worksheetType,
 } from './names';
+import { checkMergedCells, writeMergedCells } from './merged-cells';
 import { defaultMaxUncompressedBytes } from './pacer';
 import { defaultStyles, firstCustomNumberFormat, type XlsxColor, type XlsxStyles } from './styles';
+import { writeText } from './string-item';
 import { writeColor, writeStyles } from './styles-writer';
 import { carries, encodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlTextWriter } from './xml-writer';
 import { ZipWriter, type ZipEntryWriter } from './zip-write';
-import { foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { elementAt } from './must';
 
 /** A defined name to write. */
@@ -57,6 +68,31 @@ export interface XlsxWriteOptions {
     readonly maxUncompressedBytes?: number;
 }
 
+/** What a worksheet begins with, beside its name. */
+export interface XlsxSheetOptions {
+    /** The column widths: ranges that do not overlap, each naming a cell format the styles hold; none when left out. */
+    readonly columns?: readonly XlsxColumnInput[];
+    /** Whether the sheet is shown; `visible` when left out. */
+    readonly visibility?: XlsxSheetVisibility;
+    /** The rows and columns the sheet's view freezes; none when left out. */
+    readonly frozen?: XlsxFrozenPanes;
+    /** The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row is written whether or
+     * not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default (`zeroHeight`) and lists
+     * those shown instead, as Excel writes a sheet whose unused rows are hidden. */
+    readonly hiddenRows?: readonly XlsxRowRun[];
+    /** The rows whose height is set by hand, as runs in order that do not overlap, each with its height in points, more than
+     * 0 and at most 409.5; none when left out. Each is written whether or not it holds a cell; where they are more than the
+     * rest, the height most of them have is written as every row's (`sheetFormatPr`'s `customHeight`), as Excel writes a sheet
+     * whose rows are all given one, and a row given none is listed at 15 points without `customHeight`, one Excel fits to its
+     * text again. */
+    readonly rowHeights?: readonly XlsxRowHeightRun[];
+    /** The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out. */
+    readonly tabColor?: XlsxColor;
+    /** The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. The columns' groups
+     * are `columns`'s. A grouped row is written whether or not it holds a cell. */
+    readonly outline?: XlsxOutline;
+}
+
 /** The text a part's writer gathers before it is counted and deflated. */
 const pieceLength = 64 * 1024;
 
@@ -79,30 +115,23 @@ function hasControl(text: string): boolean {
     return false;
 }
 
-/** `char.IsWhiteSpace`: Unicode's White_Space, which is not JavaScript's `\s`. */
-function isWhiteSpace(c: number): boolean {
-    return (c >= 0x09 && c <= 0x0D) || c === 0x20 || c === 0x85 || c === 0xA0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200A)
-        || c === 0x2028 || c === 0x2029 || c === 0x202F || c === 0x205F || c === 0x3000;
-}
-
-/** A string item's text (`<t>`), keeping its edges' white space, a line feed and a tab where it has them. */
-function writeText(w: XmlTextWriter, text: string): void {
-    w.start('t');
-    if (text.length > 0 && (isWhiteSpace(text.charCodeAt(0)) || isWhiteSpace(text.charCodeAt(text.length - 1)) || text.includes('\n') || text.includes('\t'))) {
-        w.attribute('xml:space', 'preserve');
-    }
-    w.text(encodeXString(text));
-    w.end();
-}
-
 /** What a sheet's writer asks of the workbook's. */
 interface WorkbookSide {
     readonly styles: XlsxStyles;
     share(text: string): number;
     dynamicArray(): void;
     addTable(sheet: number, table: XlsxTable): string;
+    /** Keeps the ids of a thread's comments, or refuses one that another comment of the workbook has, keeping none. */
+    takeCommentIds(ids: readonly string[], at: string): void;
+    /** Records what a sheet says about its cells, once it ends: the id of the relationship its `legacyDrawing` names. */
+    addComments(comments: SheetComments): string;
+    addPivotTable(sheet: number, table: XlsxPivotTable): void;
     /** Records the AutoFilter of the sheet `sheet`, whose `_xlnm._FilterDatabase` the workbook part names. */
     addAutoFilter(sheet: number, filter: XlsxAutoFilter): void;
+    /** The index `format` has among the styles' differential formats, added where it is new. */
+    differential(format: XlsxDifferentialFormat): number;
+    /** The id a differential format's Number Format is written under: the styles' own, or one after theirs. */
+    readonly numberFormatId: (code: string) => number;
     /** Counts and deflates a piece of a part's text, or refuses it past the limit. */
     put(entry: ZipEntryWriter, text: string, part: string, sheet: string | undefined): void;
     checkUsable(): void;
@@ -121,15 +150,15 @@ export interface XlsxWriter {
      * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
      * @param visibility - Whether the sheet is shown; `visible` when left out.
      * @param frozen - The rows and columns the sheet's view freezes; none when left out.
-     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
-     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
-     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
-     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
-     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
-     * grouped row is written whether or not it holds a cell.
      */
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
-        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    /**
+     * Begins the next worksheet as the other form does, with everything else a sheet can begin with: the rows it hides, groups
+     * and gives a height, and its tab's colour.
+     * @param name - The sheet's name, as the other form takes it.
+     * @param options - What the sheet begins with.
+     */
+    addSheet(name: string, options: XlsxSheetOptions): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -159,13 +188,55 @@ export interface XlsxSheetWriter {
      */
     addTable(table: XlsxTable): void;
     /**
+     * Adds a PivotTable to this sheet, at any time before it ends: its definition's part, its cache's, and what names them
+     * in the sheet and the workbook. The cells under it are written as any others: a reader that does not compute it shows
+     * them. A part whose text is not one element of the kind it is given as is refused.
+     */
+    addPivotTable(table: XlsxPivotTable): void;
+    /**
      * Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an `autoFilter` element
      * after the cells, and the hidden `_xlnm._FilterDatabase` Excel names its range by. The rows it filters out are the
-     * caller's to write hidden (`addSheet`'s `hiddenRows`), as Excel writes them. A second AutoFilter, a range outside the
+     * caller's to write hidden (`XlsxSheetOptions.hiddenRows`), as Excel writes them. A second AutoFilter, a range outside the
      * sheet or of one row, a column outside it or filtered twice, a value list or condition the file cannot carry, or an
      * AutoFilter over an Excel Table of the sheet (which has its own) is refused.
      */
     autoFilter(filter: XlsxAutoFilter): void;
+    /**
+     * Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are
+     * written after the cells in the order they are added, each judged by its own `priority`, and one that is an
+     * extension (`isExtension`, as a rule whose Formula reads another sheet is) into the worksheet's extension list. What
+     * a rule paints with is written among the styles' differential formats. Ranges outside the sheet, a rule without what
+     * its type needs, or text the file cannot carry is refused.
+     */
+    addConditionalFormat(format: XlsxConditionalFormat): void;
+    /**
+     * Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+     * cells in the order they are added, and one that is an extension (`isExtension`, as one whose Formula reads another
+     * sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the caller's to keep. Ranges
+     * outside the sheet, operands its type and operator do not take, or text the file cannot carry is refused.
+     */
+    addDataValidation(validation: XlsxDataValidation): void;
+    /**
+     * Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3): a comment in the sheet's comments
+     * part, and in its drawing a box beside the cell, as high as the text needs, hidden unless `isOpen`. Where the text begins
+     * with the author's name and a colon on a line of their own, that line is in bold, as Excel begins one. A cell has one Note or
+     * one thread; a second, a cell outside the sheet, or text the file cannot carry is refused.
+     */
+    addNote(note: XlsxNote): void;
+    /**
+     * Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204): in a part of its own, its
+     * authors in the workbook's list of persons, and in the comments part what Excel leaves there for versions that know no
+     * threads. A comment with no `id` is given one made from its place. A thread with no comment, a comment with no author or no
+     * moment, an id that is no GUID in braces or is another comment's in the workbook, or what `addNote` refuses is refused.
+     */
+    addCommentThread(thread: XlsxCommentThread): void;
+    /**
+     * Gives the sheet its Merged Cells, all of them, at any time before it ends (ECMA-376 Part 1, §18.3.1.55): a `mergeCells`
+     * element after the cells. What the cells beneath one hold is written as any cell's, and Excel hides it. A second list, a
+     * Merged Cell of one cell or outside the sheet, two that share a cell, or one over an Excel Table of the sheet is refused:
+     * Excel repairs such a file by dropping them.
+     */
+    mergeCells(cells: readonly XlsxMergedCell[]): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -180,6 +251,10 @@ export interface XlsxSheetWriter {
     flush(): Promise<void>;
 }
 
+function isColumns(given: readonly XlsxColumnInput[] | XlsxSheetOptions): given is readonly XlsxColumnInput[] {
+    return Array.isArray(given);
+}
+
 class WorkbookWriter implements XlsxWriter {
     readonly #zip = new ZipWriter();
     readonly #styles: XlsxStyles;
@@ -192,7 +267,13 @@ class WorkbookWriter implements XlsxWriter {
     readonly #sharedIndex = new Map<string, number>();
     readonly #shared: string[] = [];
     readonly #tables: { readonly sheet: number; readonly table: XlsxTable }[] = [];
+    readonly #comments: SheetComments[] = [];
+    readonly #commentIds = new Set<string>();
+    readonly #pivots: { readonly sheet: number; readonly table: XlsxPivotTable }[] = [];
     readonly #autoFilters = new Map<number, XlsxAutoFilter>();
+    readonly #differential: XlsxDifferentialFormat[] = [];
+    readonly #differentialAt = new Map<string, number>();
+    readonly #numberFormatIds = new Map<string, number>();
     readonly #closing: Promise<void>[] = [];
     readonly #side: WorkbookSide;
     #current: SheetWriter | undefined;
@@ -214,6 +295,13 @@ class WorkbookWriter implements XlsxWriter {
         }
         validateStyles(this.#styles);
         validateNames(this.#definedNames);
+        let nextNumberFormat = firstCustomNumberFormat;
+        for (const [id, code] of this.#styles.numberFormats) {
+            nextNumberFormat = Math.max(nextNumberFormat, id + 1);
+            // Of two ids the styles give one code, the lower: the C# writer's.
+            const held = this.#numberFormatIds.get(code);
+            this.#numberFormatIds.set(code, held === undefined ? id : Math.min(held, id));
+        }
         this.#side = {
             styles: this.#styles,
             share: text => {
@@ -230,11 +318,46 @@ class WorkbookWriter implements XlsxWriter {
                 this.#dynamic = true;
             },
             addTable: (sheet, table) => this.#addTable(sheet, table),
+            takeCommentIds: (ids, at) => {
+                const twice = ids.find((id, i) => this.#commentIds.has(foldCase(id)) || ids.findIndex(other => foldCase(other) === foldCase(id)) < i);
+                if (twice !== undefined) throw new TypeError(`A comment on ${at} has the id ${twice}, which another comment of the workbook has.`);
+                for (const id of ids) this.#commentIds.add(foldCase(id));
+            },
+            addComments: comments => {
+                this.#comments.push(comments);
+                return `rId${String(this.#tables.filter(t => t.sheet === comments.sheet).length + 1)}`;
+            },
+            addPivotTable: (sheet, table) => {
+                checkPivotPart(table.definition, 'pivotTableDefinition');
+                checkPivotPart(table.cache, 'pivotCacheDefinition');
+                this.#pivots.push({ sheet, table });
+            },
             addAutoFilter: (sheet, filter) => {
                 if (this.#definedNames.some(n => equalsIgnoreCase(n.name, filterDatabase) && n.localSheet === sheet)) {
                     throw new TypeError(`The sheet ${String(sheet)} is given its own ${filterDatabase}; the writer names the range of its AutoFilter itself.`);
                 }
                 this.#autoFilters.set(sheet, filter);
+            },
+            differential: format => {
+                // Two formats written as the same text are one.
+                const w = new XmlTextWriter();
+                writeDifferentialFormat(w, 'dxf', format, code => this.#side.numberFormatId(code));
+                const text = w.take();
+                let at = this.#differentialAt.get(text);
+                if (at === undefined) {
+                    at = this.#differential.length;
+                    this.#differential.push(format);
+                    this.#differentialAt.set(text, at);
+                }
+                return at;
+            },
+            numberFormatId: code => {
+                let id = this.#numberFormatIds.get(code);
+                if (id === undefined) {
+                    id = nextNumberFormat++;
+                    this.#numberFormatIds.set(code, id);
+                }
+                return id;
             },
             put: (entry, text, part, sheet) => this.#put(entry, text, part, sheet),
             checkUsable: () => {
@@ -243,23 +366,14 @@ class WorkbookWriter implements XlsxWriter {
         };
     }
 
-    /**
-     * Begins the next worksheet, after the ones before it, ending the one being written. Its cells are then written in the
-     * order of the sheet: row by row, left to right.
-     * @param name - The sheet's name: 1 to 31 characters, none of `[ ] : * ? / \` and no control character or half of a
-     * surrogate pair, not beginning or ending with `'`, and no other sheet's in any case.
-     * @param columns - The column widths: ranges that do not overlap, each naming a cell format the styles hold.
-     * @param visibility - Whether the sheet is shown; `visible` when left out.
-     * @param frozen - The rows and columns the sheet's view freezes; none when left out.
-     * @param hiddenRows - The rows the sheet hides, as runs in order that do not overlap; none when left out. A hidden row
-     * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
-     * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
-     * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
-     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
-     * grouped row is written whether or not it holds a cell.
-     */
-    addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
-        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter {
+    addSheet(name: string, given?: readonly XlsxColumnInput[] | XlsxSheetOptions, visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter {
+        if (given !== undefined && !isColumns(given)) return this.#begin(name, given);
+        return this.#begin(name, {
+            ...(given === undefined ? {} : { columns: given }), ...(visibility === undefined ? {} : { visibility }), ...(frozen === undefined ? {} : { frozen }),
+        });
+    }
+
+    #begin(name: string, { columns = [], visibility = 'visible', frozen, hiddenRows = [], rowHeights = [], tabColor, outline }: XlsxSheetOptions): SheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {
@@ -269,15 +383,12 @@ class WorkbookWriter implements XlsxWriter {
             }
             if (frozen.rows === 0 && frozen.columns === 0) throw new TypeError('Frozen panes freeze at least one row or one column.');
         }
-        let hiddenLast = -1;
-        for (const run of hiddenRows) {
-            if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
-                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} lie outside the sheet's rows.`);
+        checkRuns(hiddenRows, 'hidden rows');
+        checkRuns(rowHeights, 'rows given a height');
+        for (const run of rowHeights) {
+            if (!(run.height > 0 && run.height <= maxRowHeight)) {
+                throw new TypeError(`The rows ${String(run.first)} to ${String(run.last)} are given the height ${String(run.height)}; a row's is more than 0 and at most ${String(maxRowHeight)} points.`);
             }
-            if (run.first <= hiddenLast) {
-                throw new TypeError(`The hidden rows ${String(run.first)} to ${String(run.last)} come before or overlap others, which end at ${String(hiddenLast)}.`);
-            }
-            hiddenLast = run.last;
         }
         // A copy, so that a list the caller changes afterwards cannot change what is written.
         const rowOutline = outline?.rows === undefined ? [] : outline.rows.map(run => Object.freeze({ ...run }));
@@ -311,7 +422,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#sheets.push({ name, visibility });
         const part = `xl/worksheets/sheet${String(index + 1)}.xml`;
         this.#current = new SheetWriter(this.#side, index, name, part, this.#zip.entry(part), sorted, index === this.#activeSheet, frozen,
-            Object.freeze([...hiddenRows]), tabColor, { rows: rowOutline, summaryAbove: outline?.summaryAbove === true, summaryLeft: outline?.summaryLeft === true }, closing => this.#closing.push(closing));
+            Object.freeze([...hiddenRows]), Object.freeze([...rowHeights]), tabColor, { rows: rowOutline, summaryAbove: outline?.summaryAbove === true, summaryLeft: outline?.summaryLeft === true }, closing => this.#closing.push(closing));
         return this.#current;
     }
 
@@ -331,13 +442,20 @@ class WorkbookWriter implements XlsxWriter {
         this.#current = undefined;
         const dynamic = this.#dynamic;
         if (this.#shared.length > 0) this.#part('xl/sharedStrings.xml', w => this.#writeSharedStrings(w));
-        this.#part('xl/styles.xml', w => writeStyles(w, this.#styles));
+        this.#part('xl/styles.xml', w => writeStyles(w, this.#styles, this.#differential, this.#side.numberFormatId));
         if (dynamic) this.#part('xl/metadata.xml', writeMetadata);
         this.#tables.forEach(({ table }, i) => {
             const id = i + 1;
             this.#part(`xl/tables/table${String(id)}.xml`, w => writeTable(w, table, id));
         });
-        for (const sheet of new Set(this.#tables.map(t => t.sheet))) {
+        this.#pivots.forEach(({ table }, i) => {
+            const id = String(i + 1);
+            this.#part(`xl/pivotCache/pivotCacheDefinition${id}.xml`, w => w.raw(table.cache));
+            this.#part(`xl/pivotTables/pivotTable${id}.xml`, w => w.raw(table.definition));
+            this.#part(`xl/pivotTables/_rels/pivotTable${id}.xml.rels`, w => writeRelationships(w, [[pivotCacheType, `../pivotCache/pivotCacheDefinition${id}.xml`]]));
+        });
+        this.#writeComments();
+        for (const sheet of new Set([...this.#tables, ...this.#comments, ...this.#pivots].map(t => t.sheet))) {
             this.#part(`xl/worksheets/_rels/sheet${String(sheet + 1)}.xml.rels`, w => this.#writeSheetRelationships(w, sheet));
         }
         this.#part('xl/workbook.xml', w => this.#writeWorkbook(w));
@@ -379,10 +497,28 @@ class WorkbookWriter implements XlsxWriter {
         entry.write(bytes);
     }
 
-    #part(name: string, write: (w: XmlTextWriter) => void): void {
+    /** The parts of the sheets' Notes and threads, numbered in the order of the sheets that have any. */
+    #writeComments(): void {
+        if (this.#comments.length === 0) return;
+        const ids = new CommentIds(this.#comments);
+        let block = 1;
+        let threads = 0;
+        this.#comments.forEach((comments, i) => {
+            const at = String(i + 1);
+            const first = block;
+            block += shapeBlocks(comments.placed.length);
+            this.#part(`xl/comments${at}.xml`, w => writeCommentsPart(w, comments, ids));
+            // The drawing is the one part Excel writes with no declaration, as it is no part of the format's own.
+            this.#part(`xl/drawings/vmlDrawing${at}.vml`, w => writeCommentsDrawing(w, comments, ids, first), false);
+            if (hasThreads(comments)) this.#part(`xl/threadedComments/threadedComment${String(++threads)}.xml`, w => writeThreadedComments(w, comments, ids));
+        });
+        if (threads > 0) this.#part('xl/persons/person.xml', w => ids.writePersons(w));
+    }
+
+    #part(name: string, write: (w: XmlTextWriter) => void, declared = true): void {
         const entry = this.#zip.entry(name);
         const w = new XmlTextWriter();
-        w.startDocument();
+        if (declared) w.startDocument();
         write(w);
         this.#put(entry, w.take(), name, undefined);
         this.#closing.push(entry.close());
@@ -428,17 +564,22 @@ class WorkbookWriter implements XlsxWriter {
     }
 
     #writeSheetRelationships(w: XmlTextWriter, sheet: number): void {
-        w.start('Relationships', packageRelationshipsNamespace);
-        let id = 1;
+        // The tables come first: a sheet's tablePart names its own by the id it was given.
+        const targets: (readonly [string, string])[] = [];
         this.#tables.forEach((t, i) => {
-            if (t.sheet !== sheet) return;
-            w.start('Relationship');
-            w.attribute('Id', `rId${String(id++)}`);
-            w.attribute('Type', tableType);
-            w.attribute('Target', `../tables/table${String(i + 1)}.xml`);
-            w.end();
+            if (t.sheet === sheet) targets.push([tableType, `../tables/table${String(i + 1)}.xml`]);
         });
-        w.end();
+        // The drawing first of the comments' parts: the sheet names it by the id after its tables'.
+        const at = this.#comments.findIndex(comments => comments.sheet === sheet);
+        if (at >= 0) {
+            targets.push([vmlDrawingType, `../drawings/vmlDrawing${String(at + 1)}.vml`], [commentsType, `../comments${String(at + 1)}.xml`]);
+            const threads = this.#comments.slice(0, at + 1).filter(hasThreads).length;
+            if (hasThreads(elementAt(this.#comments, at))) targets.push([threadedCommentType, `../threadedComments/threadedComment${String(threads)}.xml`]);
+        }
+        this.#pivots.forEach((p, i) => {
+            if (p.sheet === sheet) targets.push([pivotTableType, `../pivotTables/pivotTable${String(i + 1)}.xml`]);
+        });
+        writeRelationships(w, targets);
     }
 
     #writeWorkbook(w: XmlTextWriter): void {
@@ -486,24 +627,29 @@ class WorkbookWriter implements XlsxWriter {
         w.attribute('calcId', '191029');
         if (this.#fullCalculation) w.attribute('fullCalcOnLoad', '1');
         w.end();
+        if (this.#pivots.length > 0) {
+            // The caches' relationships follow every other the workbook part has.
+            const first = this.#sheets.length + 2 + (this.#shared.length > 0 ? 1 : 0) + (this.#dynamic ? 1 : 0);
+            w.start('pivotCaches');
+            this.#pivots.forEach((_, i) => {
+                w.start('pivotCache');
+                w.attribute('cacheId', String(i + 1));
+                w.attribute('r:id', `rId${String(first + i)}`);
+                w.end();
+            });
+            w.end();
+        }
         w.end();
     }
 
     #writeWorkbookRelationships(w: XmlTextWriter, dynamic: boolean): void {
-        w.start('Relationships', packageRelationshipsNamespace);
-        let id = 1;
-        const relationship = (type: string, target: string): void => {
-            w.start('Relationship');
-            w.attribute('Id', `rId${String(id++)}`);
-            w.attribute('Type', type);
-            w.attribute('Target', target);
-            w.end();
-        };
-        this.#sheets.forEach((_, i) => relationship(worksheetType, `worksheets/sheet${String(i + 1)}.xml`));
-        relationship(stylesType, 'styles.xml');
-        if (this.#shared.length > 0) relationship(sharedStringsType, 'sharedStrings.xml');
-        if (dynamic) relationship(sheetMetadataType, 'metadata.xml');
-        w.end();
+        const targets: (readonly [string, string])[] = this.#sheets.map((_, i) => [worksheetType, `worksheets/sheet${String(i + 1)}.xml`]);
+        targets.push([stylesType, 'styles.xml']);
+        if (this.#shared.length > 0) targets.push([sharedStringsType, 'sharedStrings.xml']);
+        if (dynamic) targets.push([sheetMetadataType, 'metadata.xml']);
+        if (this.#comments.some(hasThreads)) targets.push([personType, 'persons/person.xml']);
+        this.#pivots.forEach((_, i) => targets.push([pivotCacheType, `pivotCache/pivotCacheDefinition${String(i + 1)}.xml`]));
+        writeRelationships(w, targets);
     }
 
     #writeContentTypes(w: XmlTextWriter, dynamic: boolean): void {
@@ -516,12 +662,21 @@ class WorkbookWriter implements XlsxWriter {
         };
         entry('Default', 'Extension', 'rels', relationshipsContent);
         entry('Default', 'Extension', 'xml', 'application/xml');
+        if (this.#comments.length > 0) entry('Default', 'Extension', 'vml', vmlDrawingContent);
         entry('Override', 'PartName', '/xl/workbook.xml', workbookContent);
         this.#sheets.forEach((_, i) => entry('Override', 'PartName', `/xl/worksheets/sheet${String(i + 1)}.xml`, worksheetContent));
         entry('Override', 'PartName', '/xl/styles.xml', stylesContent);
         if (this.#shared.length > 0) entry('Override', 'PartName', '/xl/sharedStrings.xml', sharedStringsContent);
         if (dynamic) entry('Override', 'PartName', '/xl/metadata.xml', sheetMetadataContent);
         this.#tables.forEach((_, i) => entry('Override', 'PartName', `/xl/tables/table${String(i + 1)}.xml`, tableContent));
+        this.#comments.forEach((_, i) => entry('Override', 'PartName', `/xl/comments${String(i + 1)}.xml`, commentsContent));
+        const threads = this.#comments.filter(hasThreads);
+        threads.forEach((_, i) => entry('Override', 'PartName', `/xl/threadedComments/threadedComment${String(i + 1)}.xml`, threadedCommentsContent));
+        if (threads.length > 0) entry('Override', 'PartName', '/xl/persons/person.xml', personContent);
+        this.#pivots.forEach((_, i) => {
+            entry('Override', 'PartName', `/xl/pivotCache/pivotCacheDefinition${String(i + 1)}.xml`, pivotCacheContent);
+            entry('Override', 'PartName', `/xl/pivotTables/pivotTable${String(i + 1)}.xml`, pivotTableContent);
+        });
         w.end();
     }
 }
@@ -533,18 +688,33 @@ export function createXlsxWriter(options?: XlsxWriteOptions): XlsxWriter {
 }
 
 function overlaps(a: XlsxTable, b: XlsxTable): boolean {
-    return a.headerRow <= b.headerRow + b.dataRows && b.headerRow <= a.headerRow + a.dataRows
+    return a.headerRow <= tableLastRow(b) && b.headerRow <= tableLastRow(a)
         && a.firstColumn < b.firstColumn + b.columns.length && b.firstColumn < a.firstColumn + a.columns.length;
 }
 
-function writeRootRelationships(w: XmlTextWriter): void {
+// A part's relationships, in order: `rId1` the first.
+function writeRelationships(w: XmlTextWriter, targets: readonly (readonly [type: string, target: string])[]): void {
     w.start('Relationships', packageRelationshipsNamespace);
-    w.start('Relationship');
-    w.attribute('Id', 'rId1');
-    w.attribute('Type', officeDocumentType);
-    w.attribute('Target', 'xl/workbook.xml');
+    targets.forEach(([type, target], i) => {
+        w.start('Relationship');
+        w.attribute('Id', `rId${String(i + 1)}`);
+        w.attribute('Type', type);
+        w.attribute('Target', target);
+        w.end();
+    });
     w.end();
-    w.end();
+}
+
+function writeRootRelationships(w: XmlTextWriter): void {
+    writeRelationships(w, [[officeDocumentType, 'xl/workbook.xml']]);
+}
+
+// The caller makes the text; this refuses one that is plainly another element's, or that XML cannot carry.
+function checkPivotPart(text: string, element: string): void {
+    if (typeof text !== 'string' || !text.startsWith(`<${element} `) || !text.endsWith(`</${element}>`)) {
+        throw new TypeError(`A PivotTable's part is one ${element} element.`);
+    }
+    if (!carries(text, false)) throw new TypeError(`The PivotTable's ${element} holds a character XML cannot carry.`);
 }
 
 function writeMetadata(w: XmlTextWriter): void {
@@ -598,29 +768,51 @@ function writeTable(w: XmlTextWriter, table: XlsxTable, id: number): void {
     w.attribute('name', table.name);
     w.attribute('displayName', table.name);
     w.attribute('ref', reference);
-    w.attribute('totalsRowShown', '0');
-    if (table.autoFilter !== false) {
-        w.start('autoFilter');
-        w.attribute('ref', reference);
-        w.end();
-    }
+    if (table.hasHeaders === false) w.attribute('headerRowCount', '0');
+    if (table.totals === undefined) w.attribute('totalsRowShown', '0');
+    else w.attribute('totalsRowCount', '1');
+    if (table.autoFilter !== false && table.hasHeaders !== false) writeAutoFilter(w, filterOf(table));
     w.start('tableColumns');
     w.attribute('count', String(table.columns.length));
     table.columns.forEach((column, i) => {
         w.start('tableColumn');
         w.attribute('id', String(i + 1));
         w.attribute('name', encodeXString(column));
+        const total = table.totals?.[i];
+        if (total?.kind === 'label') w.attribute('totalsRowLabel', encodeXString(total.text));
+        else if (total !== undefined && total !== null) w.attribute('totalsRowFunction', total.kind === 'function' ? total.function : 'custom');
+        const calculated = table.calculated?.[i];
+        if (calculated !== undefined && calculated !== null) {
+            w.start('calculatedColumnFormula');
+            if (calculated.isArray) w.attribute('array', '1');
+            w.text(encodeXString(calculated.text));
+            w.end();
+        }
+        if (total?.kind === 'formula') w.element('totalsRowFormula', encodeXString(total.text));
         w.end();
     });
     w.end();
-    w.start('tableStyleInfo');
-    w.attribute('name', 'TableStyleMedium2');
-    w.attribute('showFirstColumn', '0');
-    w.attribute('showLastColumn', '0');
-    w.attribute('showRowStripes', '1');
-    w.attribute('showColumnStripes', '0');
+    const style = table.style === undefined ? defaultTableStyle : table.style;
+    if (style !== null) {
+        w.start('tableStyleInfo');
+        if (style.name !== null) w.attribute('name', style.name);
+        w.attribute('showFirstColumn', style.firstColumn ? '1' : '0');
+        w.attribute('showLastColumn', style.lastColumn ? '1' : '0');
+        w.attribute('showRowStripes', style.rowStripes ? '1' : '0');
+        w.attribute('showColumnStripes', style.columnStripes ? '1' : '0');
+        w.end();
+    }
     w.end();
-    w.end();
+}
+
+const defaultTableStyle: XlsxTableStyle = { name: 'TableStyleMedium2', firstColumn: false, lastColumn: false, rowStripes: true, columnStripes: false };
+
+/** The table's own AutoFilter: its header and its rows of data, never its totals row. */
+function filterOf(table: XlsxTable): XlsxAutoFilter {
+    return {
+        headerRow: table.headerRow, firstColumn: table.firstColumn, lastRow: tableLastDataRow(table), lastColumn: table.firstColumn + table.columns.length - 1,
+        columns: table.filterColumns === undefined ? [] : table.filterColumns,
+    };
 }
 
 /** An AutoFilter as Excel writes one: its range, then each filtered column, a value list or a Custom AutoFilter. */
@@ -712,8 +904,19 @@ function checkTable(table: XlsxTable): void {
         throw new TypeError(`The table '${name}' has at least one row of data; Excel holds a table of none as one empty row.`);
     }
     if (!Number.isInteger(table.headerRow) || !Number.isInteger(table.firstColumn) || table.headerRow < 0 || table.firstColumn < 0
-        || table.headerRow + table.dataRows >= maxRows || table.firstColumn + table.columns.length > maxColumns) {
+        || tableLastRow(table) >= maxRows || table.firstColumn + table.columns.length > maxColumns) {
         throw new TypeError(`The table '${name}' lies outside the sheet.`);
+    }
+    for (const list of [table.totals, table.calculated]) {
+        if (list !== undefined && list.length !== table.columns.length) throw new TypeError(`The table '${name}' says what its totals row, or its columns, are calculated by once for each column.`);
+    }
+    const texts = [...(table.totals === undefined ? [] : table.totals).map(t => t === null || t.kind === 'function' ? undefined : t.text), ...(table.calculated === undefined ? [] : table.calculated).map(c => c?.text)];
+    if (!texts.every(text => text === undefined || carries(text, true)) || (table.style?.name !== undefined && table.style.name !== null && !carries(table.style.name, false))) {
+        throw new TypeError(`The table '${name}' holds text XML cannot carry.`);
+    }
+    if (table.filterColumns !== undefined && table.filterColumns.length > 0) {
+        if (table.hasHeaders === false || table.autoFilter === false) throw new TypeError(`The table '${name}' filters a column and has no AutoFilter: it has no header row, or shows no buttons.`);
+        checkAutoFilter(filterOf(table));
     }
 }
 
@@ -768,6 +971,42 @@ function checkLevel(level: number, what: string): void {
     }
 }
 
+/** The most points a row's height takes, as Excel's. */
+const maxRowHeight = 409.5;
+
+/** The height written of a row fitted to its text, which the application that opens the file fits again: Calibri 11's line. */
+const fittedHeight = '15';
+
+/** Refuses runs of rows that lie outside the sheet, or out of order. */
+function checkRuns(runs: readonly XlsxRowRun[], what: string): void {
+    let last = -1;
+    for (const run of runs) {
+        if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
+            throw new TypeError(`The ${what} ${String(run.first)} to ${String(run.last)} lie outside the sheet's rows.`);
+        }
+        if (run.first <= last) {
+            throw new TypeError(`The ${what} ${String(run.first)} to ${String(run.last)} come before or overlap others, which end at ${String(last)}.`);
+        }
+        last = run.last;
+    }
+}
+
+function rowsIn(runs: readonly XlsxRowRun[]): number {
+    return runs.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+}
+
+/** The height the most rows have; the first met of several alike. */
+function commonest(runs: readonly XlsxRowHeightRun[]): number | undefined {
+    const rows = new Map<number, number>();
+    for (const run of runs) {
+        const met = rows.get(run.height);
+        rows.set(run.height, (met === undefined ? 0 : met) + run.last - run.first + 1);
+    }
+    let most: readonly [number, number] | undefined;
+    for (const entry of rows) if (most === undefined || entry[1] > most[1]) most = entry;
+    return most?.[0];
+}
+
 class SheetWriter implements XlsxSheetWriter {
     readonly #owner: WorkbookSide;
     readonly #index: number;
@@ -778,6 +1017,12 @@ class SheetWriter implements XlsxSheetWriter {
     readonly #tables: { readonly table: XlsxTable; readonly id: string; written: number }[] = [];
     #protected = false;
     #autoFilter: XlsxAutoFilter | undefined;
+    readonly #conditional: PlacedConditionalFormat[] = [];
+    readonly #validations: XlsxDataValidation[] = [];
+    readonly #columns: readonly XlsxColumnInput[];
+    readonly #comments: PlacedComment[] = [];
+    readonly #commented = new Set<string>();
+    #merged: readonly XlsxMergedCell[] | undefined;
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -785,8 +1030,13 @@ class SheetWriter implements XlsxSheetWriter {
     /** The rows hidden, as runs in order; where more are hidden than shown, the sheet hides rows by default and lists the rest. */
     readonly #hidden: readonly XlsxRowRun[];
     readonly #zeroHeight: boolean;
-    /** The first run that does not end before the row being begun: rows are begun in order, so it only moves on. */
+    /** The rows whose height is set by hand, as runs in order. */
+    readonly #heights: readonly XlsxRowHeightRun[];
+    /** The height written as every row's, where more rows are given one than not; undefined for none. */
+    readonly #defaultHeight: number | undefined;
+    /** The first run of each that does not end before the row being begun: rows are begun in order, so they only move on. */
     #runAt = 0;
+    #heightAt = 0;
     /** The rows grouped, or that mark a group collapsed, as runs in order. */
     readonly #outline: readonly XlsxOutlineRun[];
     /** The first of them that does not end before the row being begun. */
@@ -796,13 +1046,17 @@ class SheetWriter implements XlsxSheetWriter {
     readonly name: string;
 
     constructor(owner: WorkbookSide, index: number, name: string, part: string, entry: ZipEntryWriter, columns: readonly XlsxColumnInput[],
-        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], tabColor: XlsxColor | undefined,
+        active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], heights: readonly XlsxRowHeightRun[], tabColor: XlsxColor | undefined,
         outline: Required<XlsxOutline>, closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
+        this.#columns = columns;
         this.#hidden = hidden;
         this.#outline = outline.rows;
-        const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+        const hiddenCount = rowsIn(hidden);
         this.#zeroHeight = hiddenCount > maxRows - hiddenCount;
+        this.#heights = heights;
+        const heightCount = rowsIn(heights);
+        this.#defaultHeight = heightCount > maxRows - heightCount ? commonest(heights) : undefined;
         this.#index = index;
         this.name = name;
         this.#part = part;
@@ -846,7 +1100,8 @@ class SheetWriter implements XlsxSheetWriter {
         xml.end();
         xml.end();
         xml.start('sheetFormatPr');
-        xml.attribute('defaultRowHeight', '15');
+        xml.attribute('defaultRowHeight', this.#defaultHeight === undefined ? fittedHeight : roundTrip(this.#defaultHeight));
+        if (this.#defaultHeight !== undefined) xml.attribute('customHeight', '1');
         if (this.#zeroHeight) xml.attribute('zeroHeight', '1');
         // The deepest levels, which size the margins Excel draws the outline in.
         const deepestRow = outline.rows.reduce((most, run) => Math.max(most, run.level), 0);
@@ -897,6 +1152,62 @@ class SheetWriter implements XlsxSheetWriter {
         this.#autoFilter = copy;
     }
 
+    /**
+     * Adds a conditional format to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.18): the rules are
+     * written after the cells in the order they are added, each judged by its own `priority`, and one that is an
+     * extension (`isExtension`, as a rule whose Formula reads another sheet is) into the worksheet's extension list. What
+     * a rule paints with is written among the styles' differential formats. Ranges outside the sheet, a rule without what
+     * its type needs, or text the file cannot carry is refused.
+     */
+    addConditionalFormat(format: XlsxConditionalFormat): void {
+        this.#checkOpen();
+        const copy = checkedConditionalFormat(format, this.name);
+        // An extension's rule holds its differential format itself.
+        const differential = copy.format === undefined || copy.isExtension === true ? null : this.#owner.differential(copy.format);
+        this.#conditional.push({ format: copy, differential });
+    }
+
+    /**
+     * Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+     * cells in the order they are added, and one that is an extension (`isExtension`, as one whose Formula reads another
+     * sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the caller's to keep. Ranges
+     * outside the sheet, operands its type and operator do not take, or text the file cannot carry is refused.
+     */
+    addDataValidation(validation: XlsxDataValidation): void {
+        this.#checkOpen();
+        this.#validations.push(checkedDataValidation(validation, this.name));
+    }
+
+    /** Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3). */
+    addNote(note: XlsxNote): void {
+        this.#checkOpen();
+        this.#place({ note: checkedNote(note, this.name) }, []);
+    }
+
+    /** Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204). */
+    addCommentThread(thread: XlsxCommentThread): void {
+        this.#checkOpen();
+        const copy = checkedThread(thread, this.name);
+        this.#place({ thread: copy }, copy.comments.flatMap(({ id }) => (id === undefined ? [] : [id])));
+    }
+
+    /** Puts a Note or a thread on its cell, which has one at most, and keeps the ids it was given. */
+    #place(placed: PlacedComment, ids: readonly string[]): void {
+        const { row, column } = placeOfComment(placed);
+        const at = formatCell(row, column);
+        if (this.#commented.has(at)) throw new TypeError(`The cell ${at} of the sheet '${this.name}' already has a Note or a thread; a cell has one.`);
+        this.#owner.takeCommentIds(ids, `${at} of the sheet '${this.name}'`);
+        this.#commented.add(at);
+        this.#comments.push(placed);
+    }
+    mergeCells(cells: readonly XlsxMergedCell[]): void {
+        this.#checkOpen();
+        if (this.#merged !== undefined) throw new Error(`The sheet '${this.name}' already has its Merged Cells; they are given at once.`);
+        const copy = Object.freeze(cells.map(cell => Object.freeze({ ...cell })));
+        checkMergedCells(copy);
+        this.#merged = copy;
+    }
+
     #checkOpen(): void {
         this.#owner.checkUsable();
         if (this.#ended) throw new Error(`The sheet '${this.name}' is ended: another sheet was begun, or the workbook completed.`);
@@ -912,12 +1223,23 @@ class SheetWriter implements XlsxSheetWriter {
     addTable(table: XlsxTable): void {
         this.#checkOpen();
         // A copy, so that a list the caller changes afterwards cannot make the table part's names differ from the header written.
-        const copy: XlsxTable = Object.freeze({ ...table, columns: Object.freeze([...table.columns]) });
+        const copy: XlsxTable = Object.freeze({
+            ...table, columns: Object.freeze([...table.columns]),
+            ...(table.totals === undefined ? {} : { totals: Object.freeze([...table.totals]) }),
+            ...(table.calculated === undefined ? {} : { calculated: Object.freeze([...table.calculated]) }),
+            ...(table.filterColumns === undefined ? {} : { filterColumns: Object.freeze([...table.filterColumns]) }),
+        });
         if (copy.headerRow <= this.#row) {
             throw new TypeError(`The table '${copy.name}' is added after row ${String(this.#row + 1)} was begun: a table is added before its header's row.`);
         }
         const id = this.#owner.addTable(this.#index, copy);
         this.#tables.push({ table: copy, id, written: 0 });
+    }
+
+    /** Adds a PivotTable to this sheet, at any time before it ends. */
+    addPivotTable(table: XlsxPivotTable): void {
+        this.#checkOpen();
+        this.#owner.addPivotTable(this.#index, table);
     }
 
     /**
@@ -1060,7 +1382,7 @@ class SheetWriter implements XlsxSheetWriter {
     #headerOf(cell: XlsxCellInput, reference: string, text: string | null, formula: XlsxFormulaInput | null): { written: number } | undefined {
         for (const t of this.#tables) {
             const { table } = t;
-            if (cell.row !== table.headerRow || cell.column < table.firstColumn || cell.column >= table.firstColumn + table.columns.length) continue;
+            if (table.hasHeaders === false || cell.row !== table.headerRow || cell.column < table.firstColumn || cell.column >= table.firstColumn + table.columns.length) continue;
             const name = elementAt(table.columns, cell.column - table.firstColumn);
             if ((cell.type !== 'sharedString' && cell.type !== 'inlineString') || formula !== null || text !== name) {
                 throw new TypeError(
@@ -1083,11 +1405,27 @@ class SheetWriter implements XlsxSheetWriter {
         return this.#outline.at(this.#outlineAt);
     }
 
-    /** Writes on the row element open what of `row` is the sheet's and no cell's: whether it is hidden, and how it is grouped. */
+    /** The first run of rows of a height set by hand that does not end before `row`, which is not before any row asked of it before. */
+    #heightFrom(row: number): XlsxRowHeightRun | undefined {
+        while (this.#heightAt < this.#heights.length && elementAt(this.#heights, this.#heightAt).last < row) this.#heightAt++;
+        return this.#heights.at(this.#heightAt);
+    }
+
+    /**
+     * Writes on the row element open what of `row` is the sheet's and no cell's: whether it is hidden, its height, one set by
+     * hand or, where the sheet gives every row one, that this row's is fitted, and how it is grouped.
+     */
     #rowState(row: number): void {
         const xml = this.#xml;
         const hidden = this.#runFrom(row);
         if (hidden !== undefined && hidden.first <= row) xml.attribute('hidden', '1');
+        const given = this.#heightFrom(row);
+        if (given !== undefined && given.first <= row) {
+            xml.attribute('ht', roundTrip(given.height));
+            xml.attribute('customHeight', '1');
+        } else if (this.#defaultHeight !== undefined) {
+            xml.attribute('ht', fittedHeight);
+        }
         const outline = this.#outlineFrom(row);
         if (outline === undefined || outline.first > row) return;
         if (outline.level > 0) xml.attribute('outlineLevel', String(outline.level));
@@ -1096,7 +1434,9 @@ class SheetWriter implements XlsxSheetWriter {
 
     /**
      * Ends the row open, and writes the rows after the last one begun and before `end` that hold no cell but must be
-     * listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
+     * listed, each being other than what the sheet says of every row: the hidden ones, or, where the sheet hides rows by
+     * default, the shown ones; those of a height set by hand, or, where the sheet gives every row one, those of another or
+     * of none; and those grouped.
      */
     #fillTo(end: number): void {
         const xml = this.#xml;
@@ -1106,12 +1446,15 @@ class SheetWriter implements XlsxSheetWriter {
         while (row < end) {
             // The rows from here to where a run begins or ends are all listed, or none of them is.
             const hidden = this.#runFrom(row);
+            const heightRun = this.#heightFrom(row);
             const outline = this.#outlineFrom(row);
             const inHidden = hidden !== undefined && hidden.first <= row;
+            const height = heightRun !== undefined && heightRun.first <= row ? heightRun.height : undefined;
             const inGrouped = outline !== undefined && outline.first <= row;
             const until = Math.min(end, hidden === undefined ? maxRows : inHidden ? hidden.last + 1 : hidden.first,
+                heightRun === undefined ? maxRows : height === undefined ? heightRun.first : heightRun.last + 1,
                 outline === undefined ? maxRows : inGrouped ? outline.last + 1 : outline.first);
-            if (inHidden !== this.#zeroHeight || inGrouped) for (; row < until; row++) this.#listRow(row);
+            if (inHidden !== this.#zeroHeight || height !== this.#defaultHeight || inGrouped) for (; row < until; row++) this.#listRow(row);
             row = until;
         }
     }
@@ -1138,15 +1481,23 @@ class SheetWriter implements XlsxSheetWriter {
         // A table whose header was not written whole would be repaired by Excel: the sheet is not ended, and the caller
         // abandons the workbook.
         for (const { table, written } of this.#tables) {
-            if (written !== table.columns.length) {
+            if (table.hasHeaders !== false && written !== table.columns.length) {
                 throw new Error(`The sheet '${this.name}' ends with ${String(written)} of the ${String(table.columns.length)} cells of the header of the table '${table.name}' written; each holds its column's name.`);
             }
         }
         const filter = this.#autoFilter;
-        const covered = filter === undefined ? undefined : this.#tables.find(({ table }) => filter.headerRow <= table.headerRow + table.dataRows
+        const covered = filter === undefined ? undefined : this.#tables.find(({ table }) => filter.headerRow <= tableLastRow(table)
             && table.headerRow <= filter.lastRow && filter.firstColumn < table.firstColumn + table.columns.length && table.firstColumn <= filter.lastColumn);
         if (filter !== undefined && covered !== undefined) {
             throw new Error(`The AutoFilter of the sheet '${this.name}' (${autoFilterReference(filter)}) covers the table '${covered.table.name}' (${tableReference(covered.table)}), which has its own.`);
+        }
+        const merged = this.#merged === undefined ? [] : this.#merged;
+        for (const { table } of this.#tables) {
+            const over = merged.find(cell => cell.firstRow <= table.headerRow + table.dataRows && table.headerRow <= cell.lastRow
+                && cell.firstColumn < table.firstColumn + table.columns.length && table.firstColumn <= cell.lastColumn);
+            if (over !== undefined) {
+                throw new Error(`The Merged Cell ${mergedCellReference(over)} of the sheet '${this.name}' covers cells of the table '${table.name}' (${tableReference(table)}), which holds none.`);
+            }
         }
         this.#ended = true;
         const xml = this.#xml;
@@ -1161,6 +1512,14 @@ class SheetWriter implements XlsxSheetWriter {
             xml.end();
         }
         if (filter !== undefined) writeAutoFilter(xml, filter);
+        writeConditionalFormats(xml, this.#index, this.#conditional);
+        writeDataValidations(xml, this.#validations);
+        if (this.#comments.length > 0) {
+            xml.start('legacyDrawing');
+            xml.attribute('r:id', this.#owner.addComments({ sheet: this.#index, placed: this.#comments, columns: this.#columns, hiddenRows: this.#hidden }));
+            xml.end();
+        }
+        if (merged.length > 0) writeMergedCells(xml, merged);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));
@@ -1169,6 +1528,12 @@ class SheetWriter implements XlsxSheetWriter {
                 xml.attribute('r:id', id);
                 xml.end();
             }
+            xml.end();
+        }
+        if (hasExtensions(this.#conditional, this.#validations)) {
+            xml.start('extLst');
+            writeExtensionConditionalFormats(xml, this.#index, this.#conditional, this.#owner.numberFormatId);
+            writeExtensionDataValidations(xml, this.#validations);
             xml.end();
         }
         xml.end();
@@ -1182,6 +1547,11 @@ class SheetWriter implements XlsxSheetWriter {
         this.#ended = true;
         this.#closed(this.#entry.close());
     }
+}
+
+/** Whether anything of the sheet's stands in its extension list, which is left out where nothing does. */
+function hasExtensions(conditional: readonly PlacedConditionalFormat[], validations: readonly XlsxDataValidation[]): boolean {
+    return conditional.some(({ format }) => standsInExtension(format) || format.dataBar !== undefined) || validations.some(({ isExtension }) => isExtension === true);
 }
 
 function typeAttribute(cell: XlsxCellInput): string | undefined {

@@ -1,6 +1,6 @@
 {
   "area": "aggregate",
-  "about": "AGGREGATE (docs/specs/exsheet-functions ticket 16; ADR-0047, 2026-10-10): admitted while a Sheet cannot hide a row, so options 1, 3, 5 and 7 give what 0, 2, 4 and 6 give. A cell is nested when its Formula, or for a cell of a Spill Range its Anchor's, calls SUBTOTAL or AGGREGATE anywhere in its text, as the seventeenth Windows run read Excel's answers (SH-68): options 0 to 3 pass over it, and options 4 to 7 count its Value. Function numbers for functions the engine does not support (13, 16-19) are #VALUE!. From the fifth argument on, something that can never be a Reference is refused on entry.",
+  "about": "AGGREGATE (docs/specs/exsheet-functions ticket 16; ADR-0047, 2026-10-10): admitted while a Sheet cannot hide a row, so options 1, 3, 5 and 7 give what 0, 2, 4 and 6 give. A cell is nested when its Formula, or for a cell of a Spill Range its Anchor's, calls SUBTOTAL or AGGREGATE anywhere in its text, as the seventeenth Windows run read Excel's answers (SH-68): options 0 to 3 pass over it, and options 4 to 7 count its Value. Function numbers 13 and 16 to 19 were #VALUE! until the engine had their functions (ADR-0840); Excel's answers to them were recorded before that. From the fifth argument on, something that can never be a Reference is refused on entry.",
   "cases": [
     {
       "id": "AGGREGATE-001",
@@ -236,57 +236,47 @@
     {
       "id": "AGGREGATE-027",
       "source": "observed",
-      "description": "Refused: function number 13, MODE.SNGL, which the engine does not support",
+      "description": "MODE.SNGL, function number 13: no number of the ones left appears twice",
       "fixture": "aggregateData",
       "cells": {"ZZ1000": "=AGGREGATE(13,6,A1:A11)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-10): an AGGREGATE function number for a function the engine does not support is #VALUE!",
-      "excelExpect": {"value2": "#N/A"}
+      "expect": {"value2": "#N/A"}
     },
     {
       "id": "AGGREGATE-028",
       "source": "observed",
-      "description": "Refused: function number 16, PERCENTILE.INC, which the engine does not support",
+      "description": "PERCENTILE.INC, function number 16",
       "fixture": "aggregateData",
       "cells": {"ZZ1000": "=AGGREGATE(16,6,A1:A11,0.5)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-10): an AGGREGATE function number for a function the engine does not support is #VALUE!",
-      "excelExpect": {"value2": 34}
+      "expect": {"value2": 34}
     },
     {
       "id": "AGGREGATE-029",
       "source": "observed",
-      "description": "Refused: function number 17, QUARTILE.INC, which the engine does not support",
+      "description": "QUARTILE.INC, function number 17",
       "fixture": "aggregateData",
       "cells": {"ZZ1000": "=AGGREGATE(17,6,A1:A11,1)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-10): an AGGREGATE function number for a function the engine does not support is #VALUE!",
-      "excelExpect": {"value2": 32}
+      "expect": {"value2": 32}
     },
     {
       "id": "AGGREGATE-030",
       "source": "observed",
-      "description": "Refused: function number 18, PERCENTILE.EXC, which the engine does not support",
+      "description": "PERCENTILE.EXC, function number 18",
       "fixture": "aggregateData",
       "cells": {"ZZ1000": "=AGGREGATE(18,6,A1:A11,0.5)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-10): an AGGREGATE function number for a function the engine does not support is #VALUE!",
-      "excelExpect": {"value2": 34}
+      "expect": {"value2": 34}
     },
     {
       "id": "AGGREGATE-031",
       "source": "observed",
-      "description": "Refused: function number 19, QUARTILE.EXC, which the engine does not support",
+      "description": "QUARTILE.EXC, function number 19",
       "fixture": "aggregateData",
       "cells": {"ZZ1000": "=AGGREGATE(19,6,A1:A11,1)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-10): an AGGREGATE function number for a function the engine does not support is #VALUE!",
-      "excelExpect": {"value2": 31.5}
+      "expect": {"value2": 31.5}
     },
     {
       "id": "AGGREGATE-032",

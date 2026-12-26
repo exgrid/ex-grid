@@ -29,6 +29,15 @@ function reading(px: (glyph: string, weight: number) => number, run: (glyph: str
 
 const plain = reading((glyph, weight) => (/[0-9]/u.test(glyph) ? 7 : glyph === '.' ? 3 : glyph === '%' ? 10 : 6) + (weight === 700 ? 1 : 0));
 
+/** A Japanese UI face with proportional kana, over an emoji fallback. */
+function drawn(glyph: string): number {
+    if (/[ぁ-ヿ]/u.test(glyph)) return 13.3;
+    if (glyph === '、') return 6.5;
+    if (glyph === '鬱') return 13.5;
+    if (glyph === '🚀') return 16.25;
+    return /[｡-ﾟ]/u.test(glyph) ? 6.75 : 6;
+}
+
 describe('a Measured Font', () => {
     it('ADR-0630 section 2: each class is the widest of its glyphs, and the table holds letters at scale 1', () => {
         const font = MeasuredFont.of(key, plain);
@@ -66,6 +75,20 @@ describe('a Measured Font', () => {
         expect(metrics.estimatePx('1.5')).toBeGreaterThanOrEqual(5 + 8 + 5);
     });
 
+    it('ADR-0630, note of 2026-12-24: kana are charged what they paint, ideographs and pictographs by the widest of a few, none under the em', () => {
+        const metrics = MeasuredFont.of(key, reading(drawn)).cellMetrics(0);
+        expect(metrics.textWidthPx('あン')).toBe(2 * Math.ceil(13.3 * 64) / 64);
+        expect(metrics.textWidthPx('、')).toBe(6.5);
+        expect(metrics.fullWidthPx).toBe(13.5);
+        expect(metrics.textWidthPx('評힘Ａ')).toBe(3 * 13.5);
+        // A katakana nobody measured is as wide as the ones that were.
+        expect(metrics.textWidthPx('ｶﾞ')).toBe(2 * 6.75);
+        expect(metrics.textWidthPx('🎉✨')).toBe(2 * 16.25);
+        // A sign no text face is sure to hold is charged the em, however narrow the letters.
+        expect(metrics.textWidthPx('※')).toBe(13);
+        expect(MeasuredFont.of(key, plain).cellMetrics(0).textWidthPx('🎉評')).toBe(2 * 13);
+    });
+
     it('ADR-0630 section 2: a reading that is not every glyph at every weight, or holds a width that is no width, is refused', () => {
         const short: FontReading = { weights: plain.weights.slice(1) };
         expect(() => MeasuredFont.of(key, short)).toThrow(/holds weight 400 once, not 0 times/u);
@@ -86,9 +109,20 @@ describe('a Measured Font', () => {
         }
     });
 
+    it('ADR-0874: what a text is painted at is each glyph\'s own width at the cell\'s weight, where Cell Metrics charge the widest regular weight and the widest of a class', () => {
+        const font = MeasuredFont.of(key, reading((glyph, weight) => (glyph === ' ' ? 4 : /[0-9.]/u.test(glyph) ? 7 : 6) * (weight === 400 ? 1 : weight === 600 ? 1.25 : 1.5)));
+        expect([font.paintedWidthPx('ab 1', false), font.paintedWidthPx('ab 1', true)]).toEqual([6 + 6 + 4 + 7, 9 + 9 + 6 + 10.5]);
+        expect(font.cellMetrics(0).textWidthPx('ab 1')).toBe(7.5 + 7.5 + 8.75 + 8.75);
+        // A glyph the browser was not asked about is charged as Cell Metrics charge it: the em.
+        expect(font.paintedWidthPx('a\u{10400}', false)).toBe(6 + font.cellMetrics(0).textWidthPx('\u{10400}'));
+    });
+
     it('ADR-0630 section 4: the same reading again is the same font, and another is not', () => {
         expect(MeasuredFont.of(key, plain).equals(MeasuredFont.of(key, plain))).toBe(true);
         expect(MeasuredFont.of(key, plain).equals(MeasuredFont.of(key, reading(() => 7)))).toBe(false);
+        // One that differs at the normal weight alone paints its text elsewhere (ADR-0874), though it is charged alike.
+        const at400 = (px: number): MeasuredFont => MeasuredFont.of(key, reading((_, weight) => (weight === 400 ? px : 7)));
+        expect(at400(6).equals(at400(5))).toBe(false);
     });
 });
 

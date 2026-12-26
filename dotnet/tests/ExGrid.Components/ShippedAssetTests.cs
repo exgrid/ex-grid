@@ -117,6 +117,17 @@ public class ShippedAssetTests
         Assert.DoesNotContain("data-ex-stylesheet", AssetSources.Read(package, source));
     }
 
+    [Theory, MemberData(nameof(Sources))] // ADR-0123: Safari before 27.3 reads user-select by its prefix alone, and nothing between the package and a Blazor page adds one
+    public void Each_stylesheet_carries_the_prefix_Safari_needs_for_user_select(string package, string source)
+    {
+        if (Kind(source) != "Stylesheet")
+            return;
+        var minified = File.ReadAllText(Path.Combine(Wwwroot(package), MinifiedName(source)));
+        var declared = Regex.Matches(minified, @"(?<![\w-])user-select:(?<value>[a-z]+)").Select(match => match.Groups["value"].Value).Order(StringComparer.Ordinal);
+        var prefixed = Regex.Matches(minified, @"-webkit-user-select:(?<value>[a-z]+)").Select(match => match.Groups["value"].Value).Order(StringComparer.Ordinal);
+        Assert.Equal(declared, prefixed);
+    }
+
     [Fact] // ADR-0123: a package serves nothing but minified files and their maps, and every one has a source
     public void Each_package_serves_only_what_a_source_builds()
     {

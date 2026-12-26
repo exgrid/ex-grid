@@ -1,0 +1,699 @@
+{
+  "about": "A CSV's records as the texts written in them, under no Schema (ADR-1003): what a spreadsheet opens a CSV from. Written by hand, from RFC 4180 and Excel's `sep=` line.",
+  "kind": "csvRecords",
+  "cases": [
+    {
+      "name": "ADR-1003: every field is the text written, nothing read out of it",
+      "file": [
+        "Id,Rate,Day,Note\r\n00123, 1.50 ,2026-12-26,=1+1\r\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "Id",
+            "Rate",
+            "Day",
+            "Note"
+          ],
+          [
+            "00123",
+            " 1.50 ",
+            "2026-12-26",
+            "=1+1"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: records of more or fewer fields stand as they are",
+      "file": [
+        "Report\nA,B,C\n1,2\n1,2,3,4\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "Report"
+          ],
+          [
+            "A",
+            "B",
+            "C"
+          ],
+          [
+            "1",
+            "2"
+          ],
+          [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: an empty line among the records is a record of one empty field, and the last line break begins none",
+      "file": [
+        "A,B\n\n1,2\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            ""
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: empty lines are skipped where the caller says so",
+      "file": [
+        "A,B\n\n1,2\n\n"
+      ],
+      "options": {
+        "skipEmptyLines": true
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: a quoted field holds the separator, a line break and a doubled quote",
+      "file": [
+        "A,\"x, \"\"y\"\"\r\nz\",B\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "x, \"y\"\r\nz",
+            "B"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: a last record without a line break is read",
+      "file": [
+        "A,B\n1,"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            ""
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: an empty file holds no record",
+      "file": [],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": []
+      }
+    },
+    {
+      "name": "ADR-1003: a file of one column has no separator to find",
+      "file": [
+        "A\n1\n2\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A"
+          ],
+          [
+            "1"
+          ],
+          [
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the separator is found: a semicolon beside decimal commas",
+      "file": [
+        "Name;Rate\nX;1,5\nY;2,25\n"
+      ],
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "Name",
+            "Rate"
+          ],
+          [
+            "X",
+            "1,5"
+          ],
+          [
+            "Y",
+            "2,25"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the separator is found: a tab",
+      "file": [
+        "A\tB, C\n1\t2\n"
+      ],
+      "expect": {
+        "separator": "tab",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B, C"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the separator is found: a pipe",
+      "file": [
+        "A|B\n1|2\n"
+      ],
+      "expect": {
+        "separator": "pipe",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the separator is found below a report's title",
+      "file": [
+        "Trades, open and closed, by desk\nDesk;Notional\nRates;100\nFX;200\n"
+      ],
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "Trades, open and closed, by desk"
+          ],
+          [
+            "Desk",
+            "Notional"
+          ],
+          [
+            "Rates",
+            "100"
+          ],
+          [
+            "FX",
+            "200"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: where two separators part the records alike the culture's list separator is taken",
+      "file": [
+        "a,b;c,d\ne,f;g,h\n"
+      ],
+      "options": {
+        "culture": "de-DE"
+      },
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "a,b",
+            "c,d"
+          ],
+          [
+            "e,f",
+            "g,h"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: where two part them alike and no culture is said, a comma is taken",
+      "file": [
+        "a,b;c\ne,f;g\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "a",
+            "b;c"
+          ],
+          [
+            "e",
+            "f;g"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the separator declared is taken, whatever would part the records",
+      "file": [
+        "a,b;c\ne,f;g\n"
+      ],
+      "options": {
+        "separator": "semicolon"
+      },
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "a,b",
+            "c"
+          ],
+          [
+            "e,f",
+            "g"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the file's own first line says its separator, as Excel reads one, and is no record",
+      "file": [
+        "sep=;\r\na,b;c\r\n"
+      ],
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "a,b",
+            "c"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: the first line says it after a byte-order mark, in any case, and may be all there is",
+      "file": [
+        {
+          "hex": "ef bb bf"
+        },
+        "SEP=|"
+      ],
+      "expect": {
+        "separator": "pipe",
+        "encoding": "utf-8",
+        "records": []
+      }
+    },
+    {
+      "name": "ADR-1003: a separator declared by the caller leaves that line a record",
+      "file": [
+        "sep=;\na,b\n"
+      ],
+      "options": {
+        "separator": "comma"
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "sep=;"
+          ],
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: a first line that says more than a separator is a record",
+      "file": [
+        "sep=;x\n1;2\n"
+      ],
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "sep=",
+            "x"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: lines are skipped at the top, whatever they hold, before the separator is looked for",
+      "file": [
+        "a \"title\"\n;;;;\nA,B\n1,2\n"
+      ],
+      "options": {
+        "skipLines": 2
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: more lines skipped than there are leaves no record",
+      "file": [
+        "A,B\n"
+      ],
+      "options": {
+        "skipLines": 5
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": []
+      }
+    },
+    {
+      "name": "ADR-1003: comment lines are skipped",
+      "file": [
+        "# made by hand\nA,B\n# half\n1,2\n"
+      ],
+      "options": {
+        "comment": "#"
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: a single quote may quote",
+      "file": [
+        "'a,b',c\n"
+      ],
+      "options": {
+        "quote": "single",
+        "separator": "comma"
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "a,b",
+            "c"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: where nothing quotes, a quote is a character",
+      "file": [
+        "5\" pipe,a\"b\n"
+      ],
+      "options": {
+        "quote": "none"
+      },
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "5\" pipe",
+            "a\"b"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: text beyond ASCII beside ASCII is read",
+      "file": [
+        "銘柄,数量\n国債,100\nCafé,2\n😀,3\n"
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "銘柄",
+            "数量"
+          ],
+          [
+            "国債",
+            "100"
+          ],
+          [
+            "Café",
+            "2"
+          ],
+          [
+            "😀",
+            "3"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: Shift-JIS is read as declared, a pipe in the second byte of a character no separator",
+      "file": [
+        {
+          "hex": "83 7c 83 93 83 68 7c 31 0a"
+        }
+      ],
+      "options": {
+        "encoding": "shift-jis"
+      },
+      "expect": {
+        "separator": "pipe",
+        "encoding": "shift-jis",
+        "records": [
+          [
+            "ポンド",
+            "1"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: UTF-16 is read by its byte-order mark",
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "A\té\n1\t2\n"
+        }
+      ],
+      "expect": {
+        "separator": "tab",
+        "encoding": "utf-16le",
+        "records": [
+          [
+            "A",
+            "é"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: Windows-1252 is read as declared",
+      "file": [
+        {
+          "hex": "43 61 66 e9 3b 80 0a"
+        }
+      ],
+      "options": {
+        "encoding": "windows-1252"
+      },
+      "expect": {
+        "separator": "semicolon",
+        "encoding": "windows-1252",
+        "records": [
+          [
+            "Café",
+            "€"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: a file packed with gzip is unpacked",
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceIy1DHiAgAbYE30CAAAAA=="
+        }
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "records": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "1",
+            "2"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1003: more records than a batch are read, one after another",
+      "file": [
+        {
+          "repeat": "1,2\n",
+          "times": 1025
+        }
+      ],
+      "expect": {
+        "separator": "comma",
+        "encoding": "utf-8",
+        "count": 1025
+      }
+    },
+    {
+      "name": "ADR-1003: a text not valid in the encoding is refused by line and field",
+      "file": [
+        "A,B\n1,",
+        {
+          "hex": "82 a0"
+        },
+        "\n"
+      ],
+      "expect": {
+        "refused": "Line 2: field 2 is not valid UTF-8: '��'. If the file is in another encoding, say which."
+      }
+    },
+    {
+      "name": "ADR-1003: a quote left open is refused by the line its record begins on",
+      "file": [
+        "A,B\n\"1\n2\",3\n4,\"5\n6\n"
+      ],
+      "expect": {
+        "refused": "Line 4: in field 2, a quoted field is not closed before the file ends."
+      }
+    },
+    {
+      "name": "ADR-1003: a quote inside a field that begins with none is refused",
+      "file": [
+        "A,B\n1,=\"007\"\n"
+      ],
+      "expect": {
+        "refused": "Line 2: in field 2, a quote stands inside a field that does not begin with one."
+      }
+    },
+    {
+      "name": "ADR-1003: text after a closing quote is refused",
+      "file": [
+        "A,B\n1,\"2\"x\n"
+      ],
+      "expect": {
+        "refused": "Line 2: in field 2, a quoted field's closing quote is followed by 'x' rather than a separator or a line end."
+      }
+    },
+    {
+      "name": "ADR-1003: lines passed over count: a refusal below them names the file's own line",
+      "file": [
+        "sep=,\nTitle\n# c\n\n1,\"2\"x\n"
+      ],
+      "options": {
+        "skipLines": 1,
+        "comment": "#",
+        "skipEmptyLines": true
+      },
+      "expect": {
+        "refused": "Line 5: in field 2, a quoted field's closing quote is followed by 'x' rather than a separator or a line end."
+      }
+    },
+    {
+      "name": "ADR-1003: options that contradict themselves are refused before the file is read",
+      "file": [
+        "A\n"
+      ],
+      "options": {
+        "separator": "comma",
+        "comment": ","
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    }
+  ]
+}

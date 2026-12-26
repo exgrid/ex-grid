@@ -51,6 +51,15 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
     /// <summary>A Level's Interval drawn as a band: each run of neighbours that all have one (ADR-0303).</summary>
     public IReadOnlyList<IReadOnlyList<DrawnWhisker>> Bands { get; init; } = [];
 
+    /// <summary>An Amount's bars, from zero or from what its Stack reached under them (ADR-0750).</summary>
+    public IReadOnlyList<DrawnBar> Bars { get; init; } = [];
+
+    /// <summary>A Distribution's boxes (ADR-0907).</summary>
+    public IReadOnlyList<DrawnBox> Boxes { get; init; } = [];
+
+    /// <summary>A Span series' Spans (ADR-0908).</summary>
+    public IReadOnlyList<DrawnSpan> Spans { get; init; } = [];
+
     /// <summary>
     /// What a series draws. A sampled series is asked at about <paramref name="pixels"/> positions over
     /// the part of its range inside <paramref name="from"/>–<paramref name="to"/>, and always at each
@@ -61,11 +70,28 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
         {
             SeriesKind.Level => series.Sampler is { } f
                 ? Level(Sample(f, series.Segments, from, to, pixels, quotes ?? [], axis.EffectiveScale == AxisScale.Logarithmic), series.Segments, withMarkers: false)
-                : WithInterval(Level(series.Points, series.Segments, withMarkers: true), series),
+                : series.Held is not null ? Held.Drawing(series, from, to) : WithInterval(Level(series.Points, series.Segments, withMarkers: true), series),
             SeriesKind.PriceRange => new SeriesDrawing([], []) { Candles = PriceRanges.Candles(series, from, to, CandlePeriod.Row) },
             SeriesKind.RateOverInterval => Steps(series, axis, perYear: false),
             SeriesKind.AmountPerPeriod => Steps(series, axis, perYear: true),
             SeriesKind.Observation => Observations(series),
+            // Of a series asked about alone, as `drawSeries` is of one.
+            SeriesKind.Amount => new SeriesDrawing([], []) { Bars = Engine.Bars.Of([series], [])[series.Id] },
+            SeriesKind.Change => new SeriesDrawing([], []) { Bars = Walks.Bars(series) },
+            SeriesKind.Distribution => new SeriesDrawing([], []) { Boxes = Distributions.Of(series) },
+            SeriesKind.Span => new SeriesDrawing([], []) { Spans = Engine.Spans.Of(series) },
+            // Its rows stand at no position: Profiles lays them out (ADR-0949).
+            SeriesKind.Profile => new SeriesDrawing([], []),
+            // Its parts stand along no axis: PartLayout places them (ADR-0950).
+            SeriesKind.Part => new SeriesDrawing([], []),
+            // Its flows run between names: `FlowLayout` places them (ADR-0951).
+            SeriesKind.Flow => new SeriesDrawing([], []),
+            // Its bars are as wide as their values, on no axis: `StageLayout` places them (ADR-0952).
+            SeriesKind.Stage => new SeriesDrawing([], []),
+            // The chart chooses where each stands: `TreeLayout` and `NetworkLayout` place them (ADR-0954).
+            SeriesKind.Node => new SeriesDrawing([], []),
+            // Its rows are down the page: `TaskLayout` places them (ADR-0962).
+            SeriesKind.Task => new SeriesDrawing([], []),
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

@@ -1,10 +1,11 @@
+@using ExGrid.Data.Xlsx
 @using ExSheet.Components
 @using ExSheet.Engine
 @using ExSheet.Xlsx
 @using Microsoft.AspNetCore.Components.Forms
 
 <div class="d-flex gap-2 mb-3 align-center flex-wrap">
-    <label>Open an .xlsx <InputFile accept=".xlsx" OnChange="OpenAsync" /></label>
+    <label>Open an .xlsx or .xlsm <InputFile accept=".xlsx,.xlsm" OnChange="ChosenAsync" /></label>
     <button type="button" @onclick="SaveAsync">Save as .xlsx</button>
     @if (_saved is not null)
     {
@@ -12,9 +13,17 @@
     }
     <span>@_said</span>
 </div>
+@if (_locked is { } locked)
+{
+    <form class="d-flex gap-2 mb-3 align-center flex-wrap" @onsubmit="() => OpenAsync(locked, _password)" @onsubmit:preventDefault>
+        <label>@locked.Name is protected. Password <input type="password" autocomplete="off" @bind="_password" /></label>
+        <button type="submit">Open</button>
+        <button type="button" @onclick="() => (_locked, _said) = (null, string.Empty)">Cancel</button>
+    </form>
+}
 @if (_report.Count > 0)
 {
-    <p>Not carried from the file, and lost if it is saved again:</p>
+    <p>Not carried from the file, or not shown as the file has it:</p>
     <ul>
         @foreach (var line in _report)
         {
@@ -39,35 +48,48 @@
     private List<string> _report = [];
     private string? _saved;
 
+    // A chosen file that opens with a password, while the page asks for it.
+    private IBrowserFile? _locked;
+    private string _password = "";
+
+    private Task ChosenAsync(InputFileChangeEventArgs e) => OpenAsync(e.File, null);
+
     // The read is handed over still to do, and takes its place in the Sheet's order now: what is typed while
     // the file is read waits, and lands on the Workbook it opens. Escape cancels it while the Sheet says so.
-    private async Task OpenAsync(InputFileChangeEventArgs e)
+    private async Task OpenAsync(IBrowserFile file, string? password)
     {
+        _password = "";
         XlsxOpenResult? read = null;
         try
         {
             var opened = await _sheet.OpenAsync(async token =>
             {
-                read = await XlsxWorkbookReader.ReadAsync(e.File.OpenReadStream(10_000_000, token), Culture, null, token);
+                read = await XlsxWorkbookReader.ReadAsync(file.OpenReadStream(10_000_000, token), Culture, new XlsxReadOptions { Password = password }, token);
                 return read.Document;
             });
-            _said = opened ? $"Opened {e.File.Name}." : "The opening was cancelled; the Workbook is as it was.";
+            _said = opened ? $"Opened {file.Name}." : "The opening was cancelled; the Workbook is as it was.";
             _report = opened ? ReportLines(read!.Report) : [];
+            _locked = null;
         }
         catch (Exception refused) when (refused is XlsxOpenException or IOException or SheetDocumentException or SheetRefusedException)
         {
             // Nothing opened: a refusal names the Sheet, the cell and what it held; an IOException is a file over the
             // 10,000,000 bytes OpenReadStream allows here; a SheetRefusedException is a cell being edited.
-            _said = refused.Message;
+            // A file protected with a password is read again once the reader has typed it; no other refusal asks for one.
+            var asks = refused is XlsxOpenException { FileRefusal: XlsxRefusal.Encrypted or XlsxRefusal.WrongPassword };
+            _locked = asks ? file : null;
+            _said = asks && password is null ? "" : refused.Message;
             _report = [];
         }
     }
 
-    // What the file held that was not carried, and the cells naming functions ExSheet does not support.
+    // What the file held that was not carried, the cells naming functions ExSheet does not support, and those it opened
+    // marked, showing the Value the file saved.
     private static List<string> ReportLines(OpenReport report) =>
     [
         .. report.NotCarried.Select(item => item.Description),
         .. report.UnsupportedFunctions.Select(cell => $"{cell.Sheet}!{cell.Cell} names {string.Join(", ", cell.Functions)}, and shows #NAME?."),
+        .. report.UnreadCells.Select(cell => cell.Description),
     ];
 
     // Written from the Workbook as the inputs before the save left it, each Formula with its Value. A browser

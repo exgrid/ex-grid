@@ -4,13 +4,14 @@
 // that a document crosses as .NET wrote it and comes back as the documents the Razor component raises, that one the
 // Sheet raised and handed back opens nothing, that a refusal crosses as data, and that the Consumer's words reach the
 // grid and the Sheet by the Razor component's ids.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createGrid, gridCommandIds, type GridHandle, type GridPointedAt } from '@ex-grid/core';
 import { CellAddress, Culture, SheetDocument, SheetEdit, Workbook, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { awaitPointingScope, inlineBytes, type WireHeld } from '@ex-grid/blazor-shared';
 import {
-    attach, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
+    attach, attachWithFunctions, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
 } from '../src/blazor-sheet';
+import { fontsLikeABrowser } from '../../sheet/test/fonts-like-a-browser';
 
 /** .NET, as the bridge calls it: every event recorded. */
 class FakeDotNet implements DotNetHandle {
@@ -415,6 +416,7 @@ describe('edits, Cell Formats and Linked Tables across the bridge (ADR-0370 sect
                 fill: 'none',
                 borders: { top: 'none', bottom: 'none', left: 'none', right: 'none' },
                 locked: true,
+                placement: { verticalAlignment: 'bottom', wrap: false, indent: 0 },
             }),
         });
         expect(sheet.cellFormatAt('Nowhere', 'B2')).toMatchObject({ thrown: { kind: 'outOfRange' } });
@@ -459,7 +461,7 @@ describe('edits, Cell Formats and Linked Tables across the bridge (ADR-0370 sect
         if (!('thrown' in refused) || refused.thrown.kind !== 'repeatedKey') throw new Error(`The snapshot was not refused: ${JSON.stringify(refused)}`);
         expect(JSON.parse(refused.thrown.repeatedKey)).toMatchObject({
             table: 'Rates', keyColumns: ['Code'], keys: ['USD'], repeats: ['usd'], firstRow: 0, secondRow: 1,
-            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false },
+            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false, resizesRows: false, mergesCells: false },
         });
         expect(sheet.linkedTables()).toMatchObject([{ isWaiting: true }]);
         expect(sheet.pushLinkedTable('Nothing', '[]')).toMatchObject({ thrown: { kind: 'invalidOperation' } });
@@ -536,6 +538,9 @@ describe('files across the bridge (ADR-0330 section 10)', () => {
 
 describe('messages too large for a circuit (Blazor Server\'s hub limit, ADR-0005 as amended 2026-10-28)', () => {
     it('holds an event, an answer and a save larger than a message carries, and hands each to .NET once, as a stream', async () => {
+        // Its texts are longer than their cells, beside empty ones: the grid reads its font for where they end (ADR-0874).
+        const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+        onTestFinished(() => { browser.restore(); });
         const entries = Object.fromEntries(Array.from({ length: 600 }, (_, at) => [`A${String(at + 1)}`, `a text of some length, row ${String(at + 1)}`]));
         const { element, sheet, dotnet } = mount({ document: workbookJson(['Long', entries]), documentsSent: 1, circuit: true });
         await vi.waitFor(() => { expect(cellText(element, 0, 0)).toBe('a text of some length, row 1'); });
@@ -680,8 +685,9 @@ describe('words across the bridge (ADR-0370 section 10, ADR-0036)', () => {
         expect(ids).toContain(gridCommandIds.copy);
         expect(ids).toEqual(expect.arrayContaining([
             'exsheet.insert-rows', 'exsheet.delete-rows', 'exsheet.insert-columns', 'exsheet.delete-columns', 'exsheet.hide-rows',
-            'exsheet.unhide-rows', 'exsheet.hide-columns', 'exsheet.unhide-columns', 'exsheet.sort-ascending', 'exsheet.sort-descending',
-            'exsheet.custom-sort', 'exsheet.format-cells', 'exsheet.summary-refused',
+            'exsheet.unhide-rows', 'exsheet.hide-columns', 'exsheet.unhide-columns', 'exsheet.merge-cells', 'exsheet.unmerge-cells', 'exsheet.sort-ascending', 'exsheet.sort-descending',
+            'exsheet.custom-sort', 'exsheet.new-comment', 'exsheet.new-note', 'exsheet.reply-to-comment', 'exsheet.delete-comment', 'exsheet.edit-note',
+            'exsheet.delete-note', 'exsheet.format-cells', 'exsheet.summary-refused',
         ]));
         expect(new Set(ids).size).toBe(ids.length);
     });
@@ -875,6 +881,7 @@ interface WireFormatCells {
     readonly refusal: string | null;
     readonly number: { readonly categories: readonly { readonly value: string; readonly selected: boolean }[]; readonly takesDecimalPlaces: boolean };
     readonly swatches: readonly (readonly { readonly index: number; readonly name: string }[])[];
+    readonly font: { readonly names: readonly string[]; readonly sizes: readonly string[]; readonly nameRefusal: string | null; readonly sizeRefusal: string | null };
 }
 
 /** A tab's panel, as a Razor Chrome marks it. */
@@ -882,15 +889,24 @@ function panel(tab: string, inside: string): string {
     return `<div data-ex-format-panel="${tab}">${inside}</div>`;
 }
 
+/** A field with the list of what is offered beside it, both setting one choice. */
+function listed(set: string, offered: readonly string[]): string {
+    return `<input type="text" data-ex-format-set="${set}"><select size="5" data-ex-format-set="${set}">${offered.map(one => `<option value="${one}">${one}</option>`).join('')}</select>`;
+}
+
 /** What a Razor Chrome draws for Format Cells: every tab in one form, a category's radios, the places field, the Fill's
- * swatches and its More Colours field, OK and Cancel. */
+ * swatches and its More Colours field, the Alignment tab's Text Placement, the Font tab's typeface and size, OK and Cancel. */
 function formatCellsContents(view: WireFormatCells): HTMLElement {
     const contents = document.createElement('div');
     const tabs = view.tabs.map(tab => `<button type="button" data-ex-format-tab="${tab.value}">${tab.label}</button>`).join('');
     const categories = view.number.categories.map(each => `<input type="radio" name="category" data-ex-format-set="category" data-ex-format-value="${each.value}">`).join('');
     const places = view.number.takesDecimalPlaces ? '<input type="number" min="0" max="30" required data-ex-format-set="places">' : '';
     const swatches = view.swatches.flat().map(swatch => `<input type="radio" name="fill" aria-label="${swatch.name}" data-ex-format-set="colour" data-ex-format-value="fill:${String(swatch.index)}">`).join('');
-    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', '')}${panel('font', '')}`
+    const placement = '<select data-ex-format-set="verticalAlignment"><option value="top"></option><option value="center"></option><option value="bottom"></option></select>'
+        + '<input type="number" min="0" max="250" required data-ex-format-set="indent"><input type="checkbox" data-ex-format-set="wrap">'
+        + '<input type="checkbox" data-ex-format-set="merged">';
+    const font = listed('fontName', view.font.names) + listed('fontSize', view.font.sizes);
+    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', placement)}${panel('font', font)}`
         + `${panel('border', '')}${panel('fill', `${swatches}<input type="text" data-ex-format-set="colourText" data-ex-format-value="fill">`)}`
         + panel('protection', '<input type="checkbox" data-ex-format-set="locked">')
         + `${view.refusal === null ? '' : `<p class="refusal">${view.refusal}</p>`}<button type="submit">OK</button><button type="button" data-ex-format-cancel>Cancel</button></form>`;
@@ -937,10 +953,95 @@ describe('Format Cells filled with Razor (ADR-0410, ADR-0071)', () => {
         const locked = control('[data-ex-format-set="locked"]');
         expect(locked.checked).toBe(true);
         locked.click();
+        // The Alignment tab's Text Placement (ADR-0873): each control drawn empty, and set from the draft.
+        const vertical = contents.querySelector<HTMLSelectElement>('[data-ex-format-set="verticalAlignment"]');
+        if (vertical === null) throw new Error('Format Cells drew no vertical alignment.');
+        const indent = control('[data-ex-format-set="indent"]');
+        const wrap = control('[data-ex-format-set="wrap"]');
+        expect([vertical.value, indent.value, wrap.checked, wrap.indeterminate]).toEqual(['bottom', '0', false, false]);
+        vertical.value = 'top';
+        vertical.dispatchEvent(new Event('change', { bubbles: true }));
+        indent.value = '2';
+        indent.dispatchEvent(new Event('input', { bubbles: true }));
+        wrap.click();
         contents.querySelector<HTMLElement>('button[type="submit"]')?.click();
         const format = sheet.cellFormatAt('Sheet1', 'B2');
         if (!('done' in format)) throw new Error(`The Cell Format was not read: ${JSON.stringify(format)}`);
-        expect(JSON.parse(format.done)).toMatchObject({ numberFormat: '0.000', fill: '#FF0000', locked: false });
+        expect(JSON.parse(format.done)).toMatchObject({
+            numberFormat: '0.000', fill: '#FF0000', locked: false, alignment: 'left', placement: { verticalAlignment: 'top', wrap: true, indent: 2 },
+        });
+    });
+
+    it('ADR-0877: Merge cells is drawn as the draft reads the Selection, and OK merges it', async () => {
+        const { element, sheet, dotnet } = await razorSheet(['formatCells']);
+        const merged = async (): Promise<HTMLInputElement> => {
+            expect(sheet.openFormatCells()).toEqual({ done: true });
+            const drawn = render(sheet, dotnet, (_name, json) => formatCellsContents(JSON.parse(json) as WireFormatCells)).at(-1);
+            const box = drawn?.contents.querySelector<HTMLInputElement>('[data-ex-format-set="merged"]');
+            if (box === null || box === undefined) throw new Error('Format Cells drew no Merge cells.');
+            await vi.waitFor(() => { expect(document.activeElement?.getAttribute('data-ex-format-tab')).toBe('number'); });
+            return box;
+        };
+        select(element, 'B2:C3');
+        const box = await merged();
+        expect([box.checked, box.indeterminate]).toEqual([false, false]);
+        box.click();
+        box.form?.querySelector<HTMLElement>('button[type="submit"]')?.click();
+        await vi.waitFor(() => {
+            const cell = element.querySelector('.ex-rows [aria-colspan]');
+            expect([cell?.getAttribute('aria-colspan'), cell?.getAttribute('aria-rowspan'), cell?.getAttribute('aria-colindex')]).toEqual(['2', '2', '2']);
+        });
+    });
+
+    it('ADR-0875: a typeface and a size are set by the field or by the list beside it, each writing the other, and one that is none is sent as refused', async () => {
+        const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+        onTestFinished(() => { browser.restore(); });
+        const { element, sheet, dotnet } = await razorSheet(['formatCells'], { fontNames: ['Inter', 'Georgia'] });
+        select(element, 'B2');
+        sheet.openFormatCells();
+        let view: WireFormatCells | undefined;
+        const slot = (): HTMLElement => {
+            const [drawn] = render(sheet, dotnet, (_name, json) => {
+                view = JSON.parse(json) as WireFormatCells;
+                return formatCellsContents(view);
+            });
+            if (drawn === undefined) throw new Error('Format Cells was not mounted.');
+            return drawn.contents;
+        };
+        let contents = slot();
+        const parts = (): { readonly name: HTMLInputElement; readonly names: HTMLSelectElement; readonly size: HTMLInputElement; readonly sizes: HTMLSelectElement } => {
+            const [name, size] = ['fontName', 'fontSize'].map(set => contents.querySelector<HTMLInputElement>(`input[data-ex-format-set="${set}"]`));
+            const [names, sizes] = ['fontName', 'fontSize'].map(set => contents.querySelector<HTMLSelectElement>(`select[data-ex-format-set="${set}"]`));
+            if (name === null || name === undefined || size === null || size === undefined || names === null || names === undefined || sizes === null || sizes === undefined) throw new Error('The Font tab lacks a control.');
+            return { name, names, size, sizes };
+        };
+        expect(view?.font.names).toEqual(['Normal (Calibri)', 'Inter', 'Georgia']);
+        // What is typed before the opening has the keyboard waits for it (ADR-0240).
+        await vi.waitFor(() => { expect(document.activeElement?.getAttribute('data-ex-format-tab')).toBe('number'); });
+        const { name, names, size, sizes } = parts();
+        expect([name.value, names.value, size.value, sizes.value]).toEqual(['Normal (Calibri)', 'Normal (Calibri)', '11', '11']);
+        sizes.value = '24';
+        sizes.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(size.value).toBe('24');
+        name.value = 'georgia';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(names.value).toBe('Georgia');
+        const sent = dotnet.called.filter(call => call.method === 'UpdateSlot').length;
+        size.value = 'big';
+        size.dispatchEvent(new Event('input', { bubbles: true }));
+        await vi.waitFor(() => { expect(dotnet.called.filter(call => call.method === 'UpdateSlot').length).toBeGreaterThan(sent); });
+        contents = slot();
+        expect(view?.font.sizeRefusal).toBe("'big' is not a font size. Type a number of points from 1 to 409.");
+        // The field drawn again holds what was typed, and OK sets it once it is a size.
+        const again = parts();
+        expect(again.size.value).toBe('big');
+        again.size.value = '18';
+        again.size.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLElement>('button[type="submit"]')?.click();
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-consumer')).toBeNull(); });
+        const format = sheet.cellFormatAt('Sheet1', 'B2');
+        if (!('done' in format)) throw new Error(`The Cell Format was not read: ${JSON.stringify(format)}`);
+        expect(JSON.parse(format.done)).toMatchObject({ font: { name: 'georgia', size: 18 } });
     });
 
     it('takes an OK made on contents .NET patched before it said it rendered them, once they are wired, with the fields they added set from the draft (SH-45)', async () => {
@@ -1093,5 +1194,49 @@ describe('the Consumer\'s ToolbarContent across the bridge (ADR-0100)', () => {
         document.body.append(icon);
         sheet.slotRendered(Number(mounted[0]?.args[0]), 1, icon);
         expect(element.querySelector('[data-ex-sheet-content]')?.firstElementChild).toBe(icon);
+    });
+});
+
+const script = { module: './js/desk.js', export: 'twice' };
+const declared = { name: 'DESK.TWICE', description: 'Twice.', arguments: [{ name: 'n', takes: 'number' as const }], repeats: false, volatile: false, script };
+
+function attaching(functions: WireAttach['functions']): { readonly dotnet: FakeDotNet; readonly attach: Promise<BlazorSheet> } {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const dotnet = new FakeDotNet();
+    const init: WireAttach = {
+        options: options({ hears: ['functionFailed'] }), document: workbookJson(['Sheet1', { A1: '=DESK.TWICE(21)', A2: '=A1+1' }]),
+        documentsSent: 1, words: null, circuit: false, ...(functions === undefined ? {} : { functions }),
+    };
+    return { dotnet, attach: attachWithFunctions(element, dotnet, JSON.stringify(init)) };
+}
+
+describe('ADR-0843: the functions an application declares', () => {
+    it('calls the script once its module has loaded, hands .NET its answers with a save, and tells what it throws', async () => {
+        vi.doMock(new URL('./js/desk.js', document.baseURI).href, () => ({
+            twice: (call: { number: (index: number) => number }): number => {
+                const number = call.number(0);
+                if (number < 0) throw new Error('a negative number');
+                return number * 2;
+            },
+        }));
+        const { dotnet, attach: attachment } = attaching([declared]);
+        const sheet = await attachment;
+        attached.push(sheet);
+        dotnet.answers.set('Write', () => Promise.resolve('{"done":true}'));
+        await sheet.save(1, null);
+        const saved = dotnet.called.find(call => call.method === 'Write')?.args[1] as WireSaved;
+        expect(JSON.parse(String(saved.customResults))).toMatchObject([{ sheet: 'Sheet1', cell: 'A1' }]);
+        expect(sheet.recalculateFunctions(['DESK.TWICE'])).toEqual({ done: null });
+        expect(sheet.recalculateFunctions(['DESK.OTHER'])).toMatchObject({ thrown: { kind: 'outOfRange' } });
+
+        expect(sheet.do(null, '{"enter":{"B1":"=DESK.TWICE(-1)"}}')).toEqual({ done: null });
+        await Promise.resolve();
+        expect(dotnet.of('functionFailed')).toEqual([{ name: 'DESK.TWICE', sheet: 'Sheet1', cell: 'B1', message: 'a negative number' }]);
+    });
+
+    it('refuses the attach, by name, for an export its module does not have', async () => {
+        vi.doMock(new URL('./js/other.js', document.baseURI).href, () => ({ other: 1, twice: undefined }));
+        await expect(attaching([{ ...declared, script: { module: './js/other.js', export: 'twice' } }]).attach).rejects.toThrow('"twice"');
     });
 });

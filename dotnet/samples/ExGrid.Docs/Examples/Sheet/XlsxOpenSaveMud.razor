@@ -1,3 +1,4 @@
+@using ExGrid.Data.Xlsx
 @using ExSheet.Components
 @using ExSheet.Engine
 @using ExSheet.MudBlazor
@@ -6,8 +7,8 @@
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
     @* Blazor's InputFile, hidden, chosen through the button that labels it. *@
-    <InputFile id="@_inputId" accept=".xlsx" hidden OnChange="OpenAsync" />
-    <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Size="Size.Small">Open an .xlsx</MudButton>
+    <InputFile id="@_inputId" accept=".xlsx,.xlsm" hidden OnChange="ChosenAsync" />
+    <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Size="Size.Small">Open an .xlsx or .xlsm</MudButton>
     <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="SaveAsync">Save as .xlsx</MudButton>
     @if (_saved is not null)
     {
@@ -15,9 +16,20 @@
     }
     <MudText Typo="Typo.body2">@_said</MudText>
 </MudStack>
+@if (_locked is { } locked)
+{
+    <form @onsubmit="() => OpenAsync(locked, _password)" @onsubmit:preventDefault>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
+            <MudTextField T="string" @bind-Value="_password" Label="@($"{locked.Name} is protected. Password")" InputType="InputType.Password"
+                          Immediate="true" AutoFocus="true" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 360px" />
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">Open</MudButton>
+            <MudButton Size="Size.Small" OnClick="() => (_locked, _said) = (null, string.Empty)">Cancel</MudButton>
+        </MudStack>
+    </form>
+}
 @if (_report.Count > 0)
 {
-    <MudText Typo="Typo.body2">Not carried from the file, and lost if it is saved again:</MudText>
+    <MudText Typo="Typo.body2">Not carried from the file, or not shown as the file has it:</MudText>
     <MudList T="string" Dense="true">
         @foreach (var line in _report)
         {
@@ -46,36 +58,48 @@
     private List<string> _report = [];
     private string? _saved;
 
+    // A chosen file that opens with a password, while the page asks for it.
+    private IBrowserFile? _locked;
+    private string _password = "";
+
+    private Task ChosenAsync(InputFileChangeEventArgs e) => OpenAsync(e.File, null);
+
     // The read is handed over still to do, and takes its place in the Sheet's order now: what is typed while
     // the file is read waits, and lands on the Workbook it opens. Escape cancels it while the Sheet says so.
-    private async Task OpenAsync(InputFileChangeEventArgs e)
+    private async Task OpenAsync(IBrowserFile file, string? password)
     {
-        var file = e.File;
+        _password = "";
         XlsxOpenResult? read = null;
         try
         {
             var opened = await _sheet.OpenAsync(async token =>
             {
-                read = await XlsxWorkbookReader.ReadAsync(file.OpenReadStream(10_000_000, token), Culture, null, token);
+                read = await XlsxWorkbookReader.ReadAsync(file.OpenReadStream(10_000_000, token), Culture, new XlsxReadOptions { Password = password }, token);
                 return read.Document;
             });
             _said = opened ? $"Opened {file.Name}." : "The opening was cancelled; the Workbook is as it was.";
             _report = opened ? ReportLines(read!.Report) : [];
+            _locked = null;
         }
         catch (Exception refused) when (refused is XlsxOpenException or IOException or SheetDocumentException or SheetRefusedException)
         {
             // Nothing opened: a refusal names the Sheet, the cell and what it held; an IOException is a file over the
             // 10,000,000 bytes OpenReadStream allows here; a SheetRefusedException is a cell being edited.
-            _said = refused.Message;
+            // A file protected with a password is read again once the reader has typed it; no other refusal asks for one.
+            var asks = refused is XlsxOpenException { FileRefusal: XlsxRefusal.Encrypted or XlsxRefusal.WrongPassword };
+            _locked = asks ? file : null;
+            _said = asks && password is null ? "" : refused.Message;
             _report = [];
         }
     }
 
-    // What the file held that was not carried, and the cells naming functions ExSheet does not support.
+    // What the file held that was not carried, the cells naming functions ExSheet does not support, and those it opened
+    // marked, showing the Value the file saved.
     private static List<string> ReportLines(OpenReport report) =>
     [
         .. report.NotCarried.Select(item => item.Description),
         .. report.UnsupportedFunctions.Select(cell => $"{cell.Sheet}!{cell.Cell} names {string.Join(", ", cell.Functions)}, and shows #NAME?."),
+        .. report.UnreadCells.Select(cell => cell.Description),
     ];
 
     // Written from the Workbook as the inputs before the save left it, each Formula with its Value. A browser

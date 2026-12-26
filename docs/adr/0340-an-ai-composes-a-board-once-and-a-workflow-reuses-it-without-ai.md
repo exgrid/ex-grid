@@ -35,6 +35,8 @@ next step.
   the linking view is dropped ([ADR-0011](0011-selection-is-rectangles-in-index-space-and-is-dropped-on-reorder.md)), its filter goes with it; a stale filter never stays
   quietly. Selection is not capped (spine rule 5): a source that cannot execute a long list of values
   refuses with the reason.
+- *(2026-12-24, [ADR-0932](0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md).)* **`sync` lists the charts read and narrowed together**
+  (`"sync": [["pnl", "volatility"]]`). It is no link: it narrows no rows and filters no input, and it goes both ways, where links run one way.
 - **A Board's output is a value condition, raised on a confirm** (Q6). An output is declared
   (`"outputs": {"chosen": {"from": "trades", "on": ["tradeId"]}}`) and raised only by a confirm action
   the Board declares, never by a selection on the way. It carries the condition on the input and the
@@ -46,6 +48,8 @@ next step.
   pivot's layout JSON, the chart's raised changes ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)). The host may keep it per user and
   lay it over the Board next time (spine rule 2). A part that no longer fits, a column gone, is dropped
   by name and the rest applies. Making it the default is the host or the AI writing a new Board.
+  *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md).)* A chart may open at a period, its spec's
+  `axis.shows`; its part of the Diff then says an empty range where the user returned it to the whole, and nothing where it stands as the Board opens it.
 - **Where it lives** (Q8). An input's declaration and its check are `ExGrid.Data`'s, beside the
   Snapshot, since every product uses them. Each product reads its own view: the grid in `ExGrid`
   ([ADR-0342](0342-a-grid-builds-its-columns-at-run-time-from-a-sources-shape.md)), the pivot in `ExPivot.Engine`, the chart in `ExChart.Engine`, so each can still be
@@ -71,6 +75,8 @@ its rows. The Board itself is unchanged.
   aggregates themselves, so the AI does not compute numbers it then shows.
 - The sheet is not a view of a Board. What an AI does to a sheet is an edit through the one undo stack
   ([ADR-0048](0048-a-sheet-document-holds-entries-and-exsheet-holds-the-one-undo-stack.md)), to be decided on its own.
+  *(Rewritten 2026-12-24 by [ADR-0800](0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md): a sheet is a view an AI makes.
+  Changing one step by step is still to be decided.)*
 - What an AI is told while it composes (a source's shape without its rows, a Board said in words) and
   the tool definitions follow ADR-0320's form and are settled with the implementation.
 - The grilling's record is `exchart/grilling-family-ai.md` in the project's shared files.
@@ -93,8 +99,9 @@ here so they are not re-derived:
   handed the condition instead. A pivot's narrowed Snapshot is a copy, made once per change of
   condition (a selection moving within the same values narrows nothing again), so its cost is the
   input's size; a large input belongs on a server, where the copy is not made.
-- **A link starts at a grid or a pivot** (a pivot since ticket 11, below). A chart's selection does
-  not narrow.
+- **A link starts at a grid, a pivot or a chart** (a pivot since ticket 11, below; a chart since
+  2026-12-24, whose selected points narrow by the rows they were read from,
+  [ADR-0936](0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).
 - **Links run one way**: a link that would let a view narrow, directly or along other links, the
   view that narrows it is refused. Such a view would drop its own selection each time it was
   narrowed. Along a chain, a narrowing that changes a grid's rows drops that grid's selection
@@ -134,7 +141,7 @@ here so they are not re-derived:
 
 - **A part is a view's, and only where it differs from the Board.** A grid's part is its View State
   (ADR-0207) and the columns the user hid; a pivot's is its layout; a chart's its hidden series, range
-  and axis (ADR-0272). A view the user has not changed, or has changed back, has none. The JSON is
+  and axis (ADR-0272), and since 2026-12-24 the bars gone into (ADR-0937). A view the user has not changed, or has changed back, has none. The JSON is
   `{"version": 1, "views": {"<id>": {"grid" | "pivot" | "chart": …}}}`, each part in its own reader's
   form, so the View State and the layout keep their versions.
 - **A grid's part names the columns hidden as well as those shown.** The View State leaves a hidden

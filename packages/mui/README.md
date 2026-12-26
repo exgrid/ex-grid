@@ -35,7 +35,7 @@ version's [Release Notes](https://ex-grid.com/release-notes).
 
 ## Requirements
 
-- **Chrome or Edge.** They are the supported browsers; Safari and Firefox are out of scope.
+- **Chrome, Edge, Firefox 153 or later, or Safari 26 or later on a Mac.** They are the supported browsers.
 - **React 19.2.0 or a later 19.x.**
 
 ## License

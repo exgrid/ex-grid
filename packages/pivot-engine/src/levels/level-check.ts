@@ -15,7 +15,7 @@
 
 import { addCompensated, finishSum, mergeVariance, noSum, noVariance, type SnapshotDecimal } from '@ex-grid/data';
 import { decimalCompare, decimalToNumber, doubleOfWide, scaledTo } from '../aggregates/exact-decimal';
-import type { PartColumns } from '../aggregates/parts';
+import { partItemTally, partNumberTally, type PartColumns } from '../aggregates/parts';
 import type { PivotNumber } from '../cube/answer';
 import { elementAt } from '../must';
 
@@ -41,19 +41,27 @@ export interface LevelParts {
     readonly mean?: number;
     /** The running sum of squared deviations from the mean. */
     readonly m2?: number;
+    /** How many distinct Items are among the values (ADR-0880). */
+    readonly distinctCount?: number;
+    /** The median of the numbers (ADR-0880). */
+    readonly median?: PivotNumber;
 }
 
 /** One cell's parts of one Value Field as {@link levelMismatch} reads them: every part its columns carry, but
  * for a cell of no numbers or of #NUM!, whose parts are not read. */
 export function levelPartsAt(columns: PartColumns, cell: number): LevelParts {
     const counts = elementAt(columns.counts, cell);
-    const held = { values: counts.values, numbers: counts.numbers, nonFinite: counts.nonFinite };
+    const held = {
+        values: counts.values, numbers: counts.numbers, nonFinite: counts.nonFinite,
+        ...((columns.parts & partItemTally) === 0 ? {} : { distinctCount: columns.distinctCountAt(cell) }),
+    };
     if (counts.numbers === 0 || counts.nonFinite) return held;
     const sum = columns.sums?.[cell];
     const extremes = columns.extremes?.[cell];
     const product = columns.products?.[cell];
     const variance = columns.variances?.[cell];
     const absoluteSum = columns.absolutes?.[cell];
+    const median = (columns.parts & partNumberTally) === 0 ? undefined : columns.medianAt(cell);
     return {
         ...held,
         ...(sum === undefined ? {} : { sum: sum.inexact ? { kind: 'double', value: sum.double } : { kind: 'exact', value: sum.exact } }),
@@ -63,12 +71,13 @@ export function levelPartsAt(columns: PartColumns, cell: number): LevelParts {
             : { min: { kind: 'exact', value: extremes.exactMin }, max: { kind: 'exact', value: extremes.exactMax } }),
         ...(product === undefined ? {} : { product }),
         ...(variance === undefined ? {} : { mean: variance.mean, m2: variance.m2 }),
+        ...(median === undefined ? {} : { median }),
     };
 }
 
 /** The part of a group that does not add up from its children, named as a refusal says it. */
 export type LevelMismatch =
-    | 'values' | 'numbers' | 'nonFinite' | 'sum' | 'absoluteSum' | 'min' | 'max' | 'product' | 'mean' | 'm2';
+    | 'values' | 'numbers' | 'nonFinite' | 'sum' | 'absoluteSum' | 'min' | 'max' | 'product' | 'mean' | 'm2' | 'distinctCount' | 'median';
 
 const unit = 2 ** -53;
 const smallestNormal = 2 ** -1022;
@@ -94,6 +103,7 @@ export function levelMismatch(parent: LevelParts, children: readonly LevelParts[
     if (values !== parent.values) return 'values';
     if (numbers !== parent.numbers) return 'numbers';
     if (nonFinite !== parent.nonFinite) return 'nonFinite';
+    if (distinctMismatch(parent.distinctCount, children.map(c => c.distinctCount))) return 'distinctCount';
     if (nonFinite || numbers === 0) return undefined;
     const numbered = children.filter(child => child.numbers > 0);
     const g = gamma(numbers + numbered.length);
@@ -101,7 +111,31 @@ export function levelMismatch(parent: LevelParts, children: readonly LevelParts[
         ?? extremeMismatch('min', parent.min, numbered.map(c => c.min), -1)
         ?? extremeMismatch('max', parent.max, numbered.map(c => c.max), 1)
         ?? productMismatch(parent.product, numbered.map(c => c.product), g)
-        ?? varianceMismatch(parent, numbered, g);
+        ?? varianceMismatch(parent, numbered, g)
+        ?? medianMismatch(parent.median, numbered.map(c => c.median));
+}
+
+// A figure does not compose, and is bounded by its children's (ADR-0880): the Items of a group are at least those of any
+// child, and at most those of all its children apart.
+function distinctMismatch(parent: number | undefined, children: readonly (number | undefined)[]): boolean {
+    const counts = carried(parent, children);
+    if (counts === 'none') return false;
+    if (counts === 'mixed') return true;
+    let total = 0;
+    for (const child of counts.children) {
+        if (child > counts.parent) return true;
+        total += child;
+    }
+    return counts.parent > total;
+}
+
+// The median of a group is no less than its children's least median and no more than their greatest (ADR-0880).
+function medianMismatch(parent: PivotNumber | undefined, children: readonly (PivotNumber | undefined)[]): LevelMismatch | undefined {
+    const medians = carried(parent, children);
+    if (medians === 'none') return undefined;
+    if (medians === 'mixed') return 'median';
+    const between = medians.children.some(child => compareNumbers(child, medians.parent) <= 0) && medians.children.some(child => compareNumbers(child, medians.parent) >= 0);
+    return between ? undefined : 'median';
 }
 
 function carried<T>(parent: T | undefined, children: readonly (T | undefined)[]): { parent: T; children: readonly T[] } | 'none' | 'mixed' {

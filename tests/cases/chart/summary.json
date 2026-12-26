@@ -1,5 +1,5 @@
 {
-  "about": "The summary a screen reader says (ADR-0275): the title, the axis across with its range, each panel's vertical axes, each visible series' maximum, an Observation's ranges and its colour and size (ADR-0290, ADR-0320), nodes and edges (ADR-0321), a volume panel's volume (ADR-0300), then the description, from dotnet/tests/ExChart.Engine.Tests (ComponentSupportTests, PointScaleTests, PriceRangeTests, EdgeTests).",
+  "about": "The summary a screen reader says (ADR-0275): the title, the axis across with its range, each panel's vertical axes, each visible series' maximum, an Observation's ranges and its colour and size (ADR-0290, ADR-0320), nodes and edges (ADR-0321), a volume panel's volume (ADR-0300), then the description, and the key figures an AI is told of each series (ADR-0761), from dotnet/tests/ExChart.Engine.Tests (ComponentSupportTests, PointScaleTests, PriceRangeTests, EdgeTests).",
   "kind": "chart",
   "definitions": {
     "exposure": {
@@ -891,6 +891,312 @@
         {
           "at": "$",
           "has": "Index volume: no value in range."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: a series' figures are how many values, the first, the last, the least and the greatest, each with its position and through its format, the first of equals",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                7
+              ],
+              [
+                3,
+                -2
+              ],
+              [
+                4,
+                7
+              ],
+              [
+                5,
+                1
+              ]
+            ],
+            "format": {
+              "suffix": "%"
+            }
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "A: 5 values, first 5% at 0, last 1% at 5, least -2% at 3, greatest 7% at 2."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: a series of one value is that value, and one of none has none",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                null
+              ],
+              [
+                3,
+                2
+              ]
+            ]
+          },
+          {
+            "id": "g",
+            "name": "Gaps",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                null
+              ],
+              [
+                3,
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "A: 1 value, 2 at 3.",
+            "Gaps: no value in range."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: the figures are of what is shown, a hidden series left out and the range kept to",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                7
+              ],
+              [
+                2,
+                9
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "to": 1,
+          "hidden": [
+            "b"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "A: 2 values, first 5 at 0, last 7 at 1, least 5 at 0, greatest 7 at 1."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761, ADR-0257: a sampled series' figures are read at the positions the pointer can be over",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                5,
+                4
+              ],
+              [
+                10,
+                2
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Curve",
+            "kind": "level",
+            "sampler": {
+              "from": 5,
+              "to": 10,
+              "value": {
+                "line": [
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "A: 3 values, first 3 at 0, last 2 at 10, least 2 at 10, greatest 4 at 5.",
+            "Curve: first 5 at 5, last 10 at 10, least 5 at 5, greatest 10 at 10."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: an Observation, and a volume panel, are told as the summary says them",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                150,
+                "A"
+              ],
+              [
+                3,
+                200,
+                "C"
+              ],
+              [
+                3,
+                260,
+                "D"
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Names: 3 points, 1 to 3 across, 150 to 260 up."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761, ADR-0300: a price's figures are its closes, and its volume panel's the volume",
+      "definition": "volumes",
+      "figures": {
+        "metrics": {
+          "width": 1200,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Index: 10 values, first 97 at 2026-01-05, last 94 at 2026-01-16, least 94 at 2026-01-07, greatest 100 at 2026-01-13.",
+            "Index volume: maximum 1009 at 2026-01-16."
+          ]
         }
       ]
     }

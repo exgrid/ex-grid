@@ -142,7 +142,8 @@ instead of beside it.
   the label; a Sort and a Filter together are one picture in the one box (the funnel and the arrow side
   by side, each smaller than alone), never two boxes, and neither is dropped for the other. A label that
   is cut is read whole by widening the column: a drag of the grip, or Size to fit, which gives the width
-  that paints it whole. The header has no tooltip in either display, and this decision adds none.
+  that paints it whole. The header has no tooltip in either display, and this decision adds none. *(Since 2026-12-24 a cut label
+  is shown whole where the pointer rests, in both displays: ADR-0859.)*
 
 The compact header does not shrink the type, the ▾ or the button's box, and does not cut the label
 sooner: see section 3.

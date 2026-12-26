@@ -25,7 +25,14 @@ function kindNamed(name: string): SnapshotKind {
 }
 
 function separatorName(separator: CsvSeparator | undefined): string {
-    return separator === 'tab' ? 'a tab' : separator === 'semicolon' ? 'a semicolon' : 'a comma';
+    switch (separator) {
+        case undefined:
+        case 'comma': return 'a comma';
+        case 'tab': return 'a tab';
+        case 'semicolon': return 'a semicolon';
+        case 'pipe': return 'a pipe';
+        default: return separator satisfies never;
+    }
 }
 
 // How the column's text is read, in words: what the table shows beside its kind.

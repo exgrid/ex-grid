@@ -1,6 +1,6 @@
 {
   "about": "The vertical arithmetic every visual layer reads: rows of 20px in a 100px Viewport unless a case says otherwise. From dotnet/tests/ExGrid.Tests/ViewportGeometryTests.cs.",
-  "kind": "calls",
+  "kind": "scriptCalls",
   "subject": "ViewportGeometry",
   "defaults": {"rowHeightPx": 20, "viewportHeightPx": 100},
   "cases": [

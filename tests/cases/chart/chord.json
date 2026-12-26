@@ -1,0 +1,3497 @@
+{
+  "about": "A chord diagram (ADR-0953): Flows both ways around a ring of names, each name's arc as long as all that leaves it and comes to it, each flow a ribbon as wide at both ends as its value that ends in an arrow; what is written beside the ring, what the tooltip, the summary and the files say, and what such a chart refuses.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0953: the names stand clockwise from the top in the axis' own order, each with an arc as long as all that leaves it and comes to it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.as",
+          "is": "chord"
+        },
+        {
+          "at": "flows.title",
+          "is": "USD m"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.324074,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.335185,
+              "to": 0.593981,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.605093,
+              "to": 0.804167,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.815278,
+              "to": 0.994444,
+              "inner": 157.349465,
+              "outer": 167.849465
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "box"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "map": "column"
+        },
+        {
+          "at": "flows.centre",
+          "is": {
+            "x": 300,
+            "y": 209
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "flows.heads",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: two flows of opposite ways are two ribbons, each as wide at both its ends as its value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            "aldgate",
+            "aldgate",
+            "bishopsgate",
+            "bishopsgate",
+            "cornhill",
+            "dowgate",
+            "dowgate"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            30,
+            60,
+            20,
+            50,
+            40,
+            30,
+            10
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            3,
+            3
+          ],
+          "map": "from"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            2,
+            1,
+            0,
+            3,
+            0,
+            2,
+            0
+          ],
+          "map": "to"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            59.044724,
+            118.089448,
+            39.363149,
+            98.407874,
+            78.726299,
+            59.044724,
+            19.681575
+          ],
+          "map": "height",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            {
+              "leaves": {
+                "from": 0.025463,
+                "to": 0.085185
+              },
+              "arrives": {
+                "from": 0.684722,
+                "to": 0.744444
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 52.449822,
+              "bendBack": 52.449822
+            },
+            {
+              "leaves": {
+                "from": 0.164815,
+                "to": 0.284259
+              },
+              "arrives": {
+                "from": 0.375,
+                "to": 0.494444
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 109.756108,
+              "bendBack": 52.449822
+            },
+            {
+              "leaves": {
+                "from": 0.335185,
+                "to": 0.375
+              },
+              "arrives": {
+                "from": 0.284259,
+                "to": 0.324074
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 109.756108,
+              "bendBack": 147.549465
+            },
+            {
+              "leaves": {
+                "from": 0.494444,
+                "to": 0.593981
+              },
+              "arrives": {
+                "from": 0.875,
+                "to": 0.974537
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 52.449822,
+              "bendBack": 52.449822
+            },
+            {
+              "leaves": {
+                "from": 0.605093,
+                "to": 0.684722
+              },
+              "arrives": {
+                "from": 0.085185,
+                "to": 0.164815
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 52.449822,
+              "bendBack": 52.449822
+            },
+            {
+              "leaves": {
+                "from": 0.815278,
+                "to": 0.875
+              },
+              "arrives": {
+                "from": 0.744444,
+                "to": 0.804167
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 88.873309,
+              "bendBack": 147.549465
+            },
+            {
+              "leaves": {
+                "from": 0.974537,
+                "to": 0.994444
+              },
+              "arrives": {
+                "from": 0.005556,
+                "to": 0.025463
+              },
+              "radius": 157.349465,
+              "head": 9.8,
+              "bendOut": 147.549465,
+              "bendBack": 130.638908
+            }
+          ],
+          "map": "ribbon",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "map": "stops"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a flow from a name to itself is a loop on its arc, counted as it leaves and as it arrives",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "B",
+                20
+              ],
+              [
+                "C",
+                "B",
+                10
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.126389,
+              "inner": 152.9,
+              "outer": 163.4
+            },
+            {
+              "from": 0.1375,
+              "to": 0.8625,
+              "inner": 152.9,
+              "outer": 163.4
+            },
+            {
+              "from": 0.873611,
+              "to": 0.994444,
+              "inner": 152.9,
+              "outer": 163.4
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 0,
+              "lacking": 0,
+              "total": null
+            },
+            {
+              "count": 3,
+              "lacking": 0,
+              "total": 40
+            },
+            {
+              "count": 0,
+              "lacking": 0,
+              "total": null
+            }
+          ],
+          "map": "comesIn"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 10
+            },
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 20
+            },
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 10
+            }
+          ],
+          "map": "goesOut"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            0,
+            1,
+            2
+          ],
+          "map": "from"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            1,
+            1,
+            1
+          ],
+          "map": "to"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            {
+              "leaves": {
+                "from": 0.005556,
+                "to": 0.126389
+              },
+              "arrives": {
+                "from": 0.1375,
+                "to": 0.258333
+              },
+              "radius": 152.9,
+              "head": 9.8,
+              "bendOut": 143.1,
+              "bendBack": 50.966667
+            },
+            {
+              "leaves": {
+                "from": 0.258333,
+                "to": 0.5
+              },
+              "arrives": {
+                "from": 0.5,
+                "to": 0.741667
+              },
+              "radius": 152.9,
+              "head": 9.8,
+              "bendOut": 143.1,
+              "bendBack": 50.966667
+            },
+            {
+              "leaves": {
+                "from": 0.873611,
+                "to": 0.994444
+              },
+              "arrives": {
+                "from": 0.741667,
+                "to": 0.8625
+              },
+              "radius": 152.9,
+              "head": 9.8,
+              "bendOut": 50.966667,
+              "bendBack": 143.1
+            }
+          ],
+          "map": "ribbon",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: one name with what it keeps has the ring to itself",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "A",
+                5
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.994444,
+              "inner": 152.9,
+              "outer": 163.4
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            {
+              "leaves": {
+                "from": 0.005556,
+                "to": 0.5
+              },
+              "arrives": {
+                "from": 0.5,
+                "to": 0.994444
+              },
+              "radius": 152.9,
+              "head": 9.8,
+              "bendOut": 143.1,
+              "bendBack": 50.966667
+            }
+          ],
+          "map": "ribbon",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 300,
+                "y": 385,
+                "anchor": "middle",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the flows of several series between the same two names run side by side, the last to leave the first to arrive",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                3
+              ],
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                2
+              ],
+              [
+                "B",
+                "A",
+                4
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            "s",
+            "s",
+            "t",
+            "t"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "map": "point"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            {
+              "leaves": {
+                "from": 0.005556,
+                "to": 0.152222
+              },
+              "arrives": {
+                "from": 0.847778,
+                "to": 0.994444
+              },
+              "radius": 172.5,
+              "head": 9.8,
+              "bendOut": 57.5,
+              "bendBack": 162.7
+            },
+            {
+              "leaves": {
+                "from": 0.152222,
+                "to": 0.201111
+              },
+              "arrives": {
+                "from": 0.798889,
+                "to": 0.847778
+              },
+              "radius": 172.5,
+              "head": 9.8,
+              "bendOut": 57.5,
+              "bendBack": 57.5
+            },
+            {
+              "leaves": {
+                "from": 0.201111,
+                "to": 0.298889
+              },
+              "arrives": {
+                "from": 0.701111,
+                "to": 0.798889
+              },
+              "radius": 172.5,
+              "head": 9.8,
+              "bendOut": 57.5,
+              "bendBack": 57.5
+            },
+            {
+              "leaves": {
+                "from": 0.505556,
+                "to": 0.701111
+              },
+              "arrives": {
+                "from": 0.298889,
+                "to": 0.494444
+              },
+              "radius": 172.5,
+              "head": 9.8,
+              "bendOut": 57.5,
+              "bendBack": 162.7
+            }
+          ],
+          "map": "ribbon",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: hiding a series leaves its place empty, and moves nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "bishopsgate"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.324074,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.335185,
+              "to": 0.593981,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.605093,
+              "to": 0.804167,
+              "inner": 157.349465,
+              "outer": 167.849465
+            },
+            {
+              "from": 0.815278,
+              "to": 0.994444,
+              "inner": 157.349465,
+              "outer": 167.849465
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            "aldgate",
+            "aldgate",
+            "cornhill",
+            "dowgate",
+            "dowgate"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            59.044724,
+            118.089448,
+            78.726299,
+            59.044724,
+            19.681575
+          ],
+          "map": "height",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a name that only a hidden series meets is not drawn, and its place stays",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "B",
+                "C",
+                10
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "t"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.247222,
+              "inner": 152.9,
+              "outer": 163.4
+            },
+            {
+              "from": 0.258333,
+              "to": 0.741667,
+              "inner": 152.9,
+              "outer": 163.4
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a flow without a value, one below zero and one of zero are not drawn, and that a name sends more than it receives is no fault",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                -4
+              ],
+              [
+                "C",
+                "A",
+                0
+              ],
+              [
+                "C",
+                "B",
+                2
+              ],
+              [
+                "D",
+                "A",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            10,
+            2,
+            1
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 2,
+              "lacking": 0,
+              "total": 1
+            },
+            {
+              "count": 2,
+              "lacking": 0,
+              "total": 12
+            },
+            {
+              "count": 2,
+              "lacking": 2,
+              "total": null
+            },
+            {
+              "count": 0,
+              "lacking": 0,
+              "total": null
+            }
+          ],
+          "map": "comesIn"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 2,
+              "lacking": 1,
+              "total": null
+            },
+            {
+              "count": 1,
+              "lacking": 1,
+              "total": null
+            },
+            {
+              "count": 2,
+              "lacking": 0,
+              "total": 2
+            },
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 1
+            }
+          ],
+          "map": "goesOut"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow has no value and is not drawn: a name it meets has no total.",
+            "1 flow is below zero and is not drawn: hand it in the other way round.",
+            "1 flow is zero and has no width."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: one too thin to see is counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                100000
+              ],
+              [
+                "B",
+                "C",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            100000
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1
+          ],
+          "map": "node"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow is too thin to see."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a name no flow meets has no arc",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "Lost"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "A",
+                5
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1
+          ],
+          "map": "node"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name of the axis meets no flow and is not drawn."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a chart of no flows says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": []
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "flows.flows",
+          "is": []
+        },
+        {
+          "at": "flows.centre",
+          "is": null
+        },
+        {
+          "at": "notes",
+          "is": [
+            "There are no flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: and so does one whose flows are all nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                0
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow is zero and has no width.",
+            "No flow has a value above zero: there is nothing to draw."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a ring that does not fit is not drawn, and the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 110
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "flows.flows",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The ring does not fit; make the chart larger."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a name stands level outside the ring, beside the middle of its arc",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "Aldgate",
+                "x": 449.19241,
+                "y": 116.963088,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Bishopsgate",
+                "x": 338.279852,
+                "y": 385,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Cornhill",
+                "x": 133.550635,
+                "y": 259.74691,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Dowgate",
+                "x": 202.381786,
+                "y": 59.842322,
+                "anchor": "end",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a long name is written over as many as three lines, and the ring gives way to it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Net interest income of the year",
+            "Fee and commission income",
+            "Personnel expenses",
+            "Everything else that is left"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Net interest income of the year",
+                "Personnel expenses",
+                30
+              ],
+              [
+                "Fee and commission income",
+                "Everything else that is left",
+                30
+              ],
+              [
+                "Everything else that is left",
+                "Fee and commission income",
+                20
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 420,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "from": 0.005556,
+              "to": 0.184722,
+              "inner": 106.330746,
+              "outer": 116.830746
+            },
+            {
+              "from": 0.195833,
+              "to": 0.494444,
+              "inner": 106.330746,
+              "outer": 116.830746
+            },
+            {
+              "from": 0.505556,
+              "to": 0.684722,
+              "inner": 106.330746,
+              "outer": 116.830746
+            },
+            {
+              "from": 0.695833,
+              "to": 0.994444,
+              "inner": 106.330746,
+              "outer": 116.830746
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "Net interest",
+                "x": 278.904627,
+                "y": 76.441615,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "income of",
+                "x": 278.904627,
+                "y": 90.441615,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "the year",
+                "x": 278.904627,
+                "y": 104.441615,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Fee and",
+                "x": 311.2,
+                "y": 275.723531,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "commission",
+                "x": 311.2,
+                "y": 289.723531,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "income",
+                "x": 311.2,
+                "y": 303.723531,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Personnel",
+                "x": 141.095373,
+                "y": 314.772256,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "expenses",
+                "x": 141.095373,
+                "y": 328.772256,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Everything",
+                "x": 108.8,
+                "y": 114.276469,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "else that is",
+                "x": 108.8,
+                "y": 128.276469,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "left",
+                "x": 108.8,
+                "y": 142.276469,
+                "anchor": "end",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a name whose words are too wide is left out, which the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Counterpartyoftheyear",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Counterpartyoftheyear",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "C",
+                10
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [],
+            [
+              {
+                "text": "B",
+                "x": 150.0,
+                "y": 363.6,
+                "anchor": "middle",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "x": 44.724234,
+                "y": 100.639428,
+                "anchor": "end",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name has no room: point at its arc to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: where two names would meet the longer arc's stands, and the reader is told how many have no room",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Counterparty 0",
+            "Counterparty 1",
+            "Counterparty 2",
+            "Counterparty 3",
+            "Counterparty 4",
+            "Counterparty 5",
+            "Counterparty 6",
+            "Counterparty 7",
+            "Counterparty 8",
+            "Counterparty 9",
+            "Counterparty 10",
+            "Counterparty 11",
+            "Counterparty 12",
+            "Counterparty 13",
+            "Counterparty 14",
+            "Counterparty 15",
+            "Counterparty 16",
+            "Counterparty 17",
+            "Counterparty 18",
+            "Counterparty 19",
+            "Counterparty 20",
+            "Counterparty 21",
+            "Counterparty 22",
+            "Counterparty 23",
+            "Counterparty 24",
+            "Counterparty 25",
+            "Counterparty 26",
+            "Counterparty 27",
+            "Counterparty 28",
+            "Counterparty 29",
+            "Counterparty 30",
+            "Counterparty 31",
+            "Counterparty 32",
+            "Counterparty 33",
+            "Counterparty 34",
+            "Counterparty 35",
+            "Counterparty 36",
+            "Counterparty 37",
+            "Counterparty 38",
+            "Counterparty 39"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Counterparty 0",
+                "Counterparty 3",
+                1
+              ],
+              [
+                "Counterparty 1",
+                "Counterparty 10",
+                2
+              ],
+              [
+                "Counterparty 2",
+                "Counterparty 17",
+                3
+              ],
+              [
+                "Counterparty 3",
+                "Counterparty 24",
+                4
+              ],
+              [
+                "Counterparty 4",
+                "Counterparty 31",
+                5
+              ],
+              [
+                "Counterparty 5",
+                "Counterparty 38",
+                1
+              ],
+              [
+                "Counterparty 6",
+                "Counterparty 5",
+                2
+              ],
+              [
+                "Counterparty 7",
+                "Counterparty 12",
+                3
+              ],
+              [
+                "Counterparty 8",
+                "Counterparty 19",
+                4
+              ],
+              [
+                "Counterparty 9",
+                "Counterparty 26",
+                5
+              ],
+              [
+                "Counterparty 10",
+                "Counterparty 33",
+                1
+              ],
+              [
+                "Counterparty 11",
+                "Counterparty 0",
+                2
+              ],
+              [
+                "Counterparty 12",
+                "Counterparty 7",
+                3
+              ],
+              [
+                "Counterparty 13",
+                "Counterparty 14",
+                4
+              ],
+              [
+                "Counterparty 14",
+                "Counterparty 21",
+                5
+              ],
+              [
+                "Counterparty 15",
+                "Counterparty 28",
+                1
+              ],
+              [
+                "Counterparty 16",
+                "Counterparty 35",
+                2
+              ],
+              [
+                "Counterparty 17",
+                "Counterparty 2",
+                3
+              ],
+              [
+                "Counterparty 18",
+                "Counterparty 9",
+                4
+              ],
+              [
+                "Counterparty 19",
+                "Counterparty 16",
+                5
+              ],
+              [
+                "Counterparty 20",
+                "Counterparty 23",
+                1
+              ],
+              [
+                "Counterparty 21",
+                "Counterparty 30",
+                2
+              ],
+              [
+                "Counterparty 22",
+                "Counterparty 37",
+                3
+              ],
+              [
+                "Counterparty 23",
+                "Counterparty 4",
+                4
+              ],
+              [
+                "Counterparty 24",
+                "Counterparty 11",
+                5
+              ],
+              [
+                "Counterparty 25",
+                "Counterparty 18",
+                1
+              ],
+              [
+                "Counterparty 26",
+                "Counterparty 25",
+                2
+              ],
+              [
+                "Counterparty 27",
+                "Counterparty 32",
+                3
+              ],
+              [
+                "Counterparty 28",
+                "Counterparty 39",
+                4
+              ],
+              [
+                "Counterparty 29",
+                "Counterparty 6",
+                5
+              ],
+              [
+                "Counterparty 30",
+                "Counterparty 13",
+                1
+              ],
+              [
+                "Counterparty 31",
+                "Counterparty 20",
+                2
+              ],
+              [
+                "Counterparty 32",
+                "Counterparty 27",
+                3
+              ],
+              [
+                "Counterparty 33",
+                "Counterparty 34",
+                4
+              ],
+              [
+                "Counterparty 34",
+                "Counterparty 1",
+                5
+              ],
+              [
+                "Counterparty 35",
+                "Counterparty 8",
+                1
+              ],
+              [
+                "Counterparty 36",
+                "Counterparty 15",
+                2
+              ],
+              [
+                "Counterparty 37",
+                "Counterparty 22",
+                3
+              ],
+              [
+                "Counterparty 38",
+                "Counterparty 29",
+                4
+              ],
+              [
+                "Counterparty 39",
+                "Counterparty 36",
+                5
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [],
+            [
+              {
+                "text": "Counterparty 1",
+                "x": 322.096997,
+                "y": 35.036367,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "Counterparty 4",
+                "x": 374.681327,
+                "y": 60.702239,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Counterparty 6",
+                "x": 398.416576,
+                "y": 87.887353,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 7",
+                "x": 408.207035,
+                "y": 106.185255,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 8",
+                "x": 414.355379,
+                "y": 123.566931,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 9",
+                "x": 418.457836,
+                "y": 145.403032,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 10",
+                "x": 419.008432,
+                "y": 165.189983,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 11",
+                "x": 417.08506,
+                "y": 182.395162,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 12",
+                "x": 411.787332,
+                "y": 202.663344,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 13",
+                "x": 404.526162,
+                "y": 219.556991,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 14",
+                "x": 392.843352,
+                "y": 238.068743,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Counterparty 16",
+                "x": 367.166704,
+                "y": 263.198403,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "Counterparty 19",
+                "x": 312.842491,
+                "y": 284.417058,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Counterparty 21",
+                "x": 277.903003,
+                "y": 282.963633,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "Counterparty 24",
+                "x": 225.318673,
+                "y": 257.297761,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Counterparty 26",
+                "x": 201.583424,
+                "y": 230.112647,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 27",
+                "x": 191.792965,
+                "y": 211.814745,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 28",
+                "x": 185.644621,
+                "y": 194.433069,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 29",
+                "x": 181.542164,
+                "y": 172.596968,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 30",
+                "x": 180.991568,
+                "y": 152.810017,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 31",
+                "x": 182.91494,
+                "y": 135.604838,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 32",
+                "x": 188.212668,
+                "y": 115.336656,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 33",
+                "x": 195.473838,
+                "y": 98.443009,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Counterparty 34",
+                "x": 207.156648,
+                "y": 79.931257,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Counterparty 36",
+                "x": 232.833296,
+                "y": 54.801597,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "Counterparty 39",
+                "x": 287.157509,
+                "y": 33.582942,
+                "anchor": "end",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "14 names have no room: point at an arc to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a ribbon says where it runs from and to, its value, and its share of what leaves the one and of what enters the other",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 4
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Aldgate → Cornhill"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Aldgate"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "30"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "USD m"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            180.928189
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of what leaves Aldgate (90)",
+              "value": "33.3%",
+              "read": false
+            },
+            {
+              "name": "Share of what enters Cornhill (60)",
+              "value": "50%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: an arc says what comes in and what goes out, and how many flows each is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Aldgate"
+        },
+        {
+          "at": "lines",
+          "is": [],
+          "map": "name"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Comes in (3 flows)",
+              "value": "70",
+              "read": false
+            },
+            {
+              "name": "Goes out (2 flows)",
+              "value": "90",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: what a name keeps is a share of what leaves it and of what enters it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "A",
+                30
+              ],
+              [
+                "A",
+                "B",
+                10
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "A → B"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "S"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "10"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            99.538147
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of what leaves A (40)",
+              "value": "25%",
+              "read": false
+            },
+            {
+              "name": "Share of what enters B (10)",
+              "value": "100%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the summary says what goes out of each name and what comes in, the largest first, and the largest flow",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "title": "Overnight"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Overnight. Chord diagram. USD m: 7 flows between 4 names. Aldgate 90 out and 70 in, Bishopsgate 70 out and 60 in, Cornhill 40 out and 60 in, Dowgate 40 out and 50 in. The largest flow is Aldgate → Bishopsgate, 60."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the figures an AI is told are the same",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill",
+            "Dowgate"
+          ]
+        },
+        "series": [
+          {
+            "id": "aldgate",
+            "name": "Aldgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Aldgate",
+                "Bishopsgate",
+                60
+              ],
+              [
+                "Aldgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          },
+          {
+            "id": "bishopsgate",
+            "name": "Bishopsgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Bishopsgate",
+                "Aldgate",
+                20
+              ],
+              [
+                "Bishopsgate",
+                "Dowgate",
+                50
+              ]
+            ]
+          },
+          {
+            "id": "cornhill",
+            "name": "Cornhill",
+            "kind": "flow",
+            "flows": [
+              [
+                "Cornhill",
+                "Aldgate",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "dowgate",
+            "name": "Dowgate",
+            "kind": "flow",
+            "flows": [
+              [
+                "Dowgate",
+                "Aldgate",
+                10
+              ],
+              [
+                "Dowgate",
+                "Cornhill",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord",
+          "title": "USD m"
+        }
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Chord diagram.",
+            "USD m: 7 flows between 4 names.",
+            "Aldgate 90 out and 70 in, Bishopsgate 70 out and 60 in, Cornhill 40 out and 60 in, Dowgate 40 out and 50 in.",
+            "The largest flow is Aldgate → Bishopsgate, 60."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: a name that only sends or only receives is said so, and one whose flow has no value has no total",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "C",
+                "B",
+                4
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Chord diagram. Value: 3 flows between 3 names. B nothing out and 14 in, C 4 out and without a total in, A without a total out and nothing in. The largest flow is A → B, 10."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: no more than eight names are named",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "x0",
+            "x1",
+            "x2",
+            "x3",
+            "x4",
+            "x5",
+            "x6",
+            "x7",
+            "x8",
+            "x9",
+            "x10",
+            "x11"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "x0",
+                "x1",
+                1
+              ],
+              [
+                "x1",
+                "x2",
+                2
+              ],
+              [
+                "x2",
+                "x3",
+                3
+              ],
+              [
+                "x3",
+                "x4",
+                4
+              ],
+              [
+                "x4",
+                "x5",
+                5
+              ],
+              [
+                "x5",
+                "x6",
+                6
+              ],
+              [
+                "x6",
+                "x7",
+                7
+              ],
+              [
+                "x7",
+                "x8",
+                8
+              ],
+              [
+                "x8",
+                "x9",
+                9
+              ],
+              [
+                "x9",
+                "x10",
+                10
+              ],
+              [
+                "x10",
+                "x11",
+                11
+              ],
+              [
+                "x11",
+                "x0",
+                12
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Chord diagram. Value: 12 flows between 12 names. x11 12 out and 11 in, x10 11 out and 10 in, x9 10 out and 9 in, x8 9 out and 8 in, x7 8 out and 7 in, x0 1 out and 12 in, x6 7 out and 6 in, x5 6 out and 5 in, and 4 more. The largest flow is x11 → x0, 12."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the summary of no flows says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": []
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Chord diagram. Value: no flows."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the table has a flow a row, both ways and the loops",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "A",
+                4
+              ],
+              [
+                "B",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "From",
+            "To",
+            "Series",
+            "Value"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "A",
+              "B",
+              "S",
+              "10"
+            ],
+            [
+              "B",
+              "A",
+              "S",
+              "4"
+            ],
+            [
+              "B",
+              "B",
+              "S",
+              "1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: names in groups",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "groups": [
+            [
+              "x"
+            ],
+            [
+              "y"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The names of a chord diagram stand around one ring, and in no groups."
+    },
+    {
+      "name": "ADR-0953: positions that run down",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which runs between names and along no axis: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
+    },
+    {
+      "name": "ADR-0953: a form of flows on a chart that has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "chord"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says what its Flows are, and 'Level' is none."
+    },
+    {
+      "name": "ADR-0953: a loop, where a Sankey diagram is asked for by its name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ],
+              [
+                "B",
+                "A",
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "as": "sankey"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The flows run in a loop, A → B → A, and so have no first column and no last: a chord diagram draws such flows."
+    },
+    {
+      "name": "ADR-0953: a flow from a name to itself, where the groups of the axis are its columns",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "groups": [
+            [
+              "First"
+            ],
+            [
+              "Second"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "A",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flow 1 of 'S' runs from 'A' to itself, and a flow between columns goes on to another: a chord diagram draws such flows."
+    }
+  ]
+}

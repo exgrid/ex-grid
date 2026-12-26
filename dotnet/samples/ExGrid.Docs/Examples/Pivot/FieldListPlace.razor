@@ -1,0 +1,30 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<div style="display: flex; gap: 12px">
+    @* The page's own side panel, which goes when the Field List is hidden. *@
+    @if (_shown)
+    {
+        <aside style="flex: 0 0 260px; height: 680px">
+            <ExPivotFieldList Place="_place" />
+        </aside>
+    }
+    <div style="flex: 1 1 0; min-width: 0">
+        <ExPivot Source="_source" @bind-Layout="_layout" FieldListPlace="_place" @bind-ShowFieldList="_shown" ViewportHeight="640" />
+    </div>
+</div>
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // One place, handed to the pivot and to the ExPivotFieldList that renders it.
+    private readonly PivotFieldListPlace _place = new();
+    private bool _shown = true;
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Category")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

@@ -17,6 +17,15 @@ public enum CompletionKind
 
     /// <summary>One of the values an argument takes from a fixed list (<see cref="T:ExSheet.Engine.ArgumentValue"/>, ADR-0058).</summary>
     ArgumentValue,
+
+    /// <summary>A Defined Name (<see cref="T:ExSheet.Engine.DefinedName"/>, ADR-0832).</summary>
+    DefinedName,
+
+    /// <summary>A Sheet Table (<see cref="T:ExSheet.Engine.SheetTable"/>, ADR-0833).</summary>
+    SheetTable,
+
+    /// <summary>A column of the Sheet Table named before <c>[</c>, or of the one the Formula stands in (ADR-0833).</summary>
+    SheetTableColumn,
 }
 
 /// <summary>One candidate completion offers (ADR-0051, ADR-0058).</summary>
@@ -148,10 +157,21 @@ public static partial class FormulaEntry
     /// The columns of the Linked Table a name names, found without regard to case, in the table's
     /// order; <see langword="null"/> for a name no table has.
     /// </param>
-    public static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf)
+    public static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf) =>
+        Complete(text, caret, linkedTables, columnsOf, [], [], []);
+
+    /// <summary>A Sheet Table as completion offers it; <paramref name="HoldsFormula"/> where the Formula being typed stands in it, which reads it with no name before the brackets.</summary>
+    internal sealed record CompletionTable(string Name, IReadOnlyList<string> Columns, bool HoldsFormula);
+
+    /// <summary>Completion with a Workbook's Custom Functions among the functions (ADR-0843), and the Defined Names and Sheet Tables a Formula can read
+    /// among the tables (ADR-0832, ADR-0833), as <see cref="Sheet.Complete(string, int, CellAddress?)"/> offers it.</summary>
+    internal static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf,
+        IReadOnlyList<DeclaredFunction> customFunctions, IEnumerable<string> definedNames, IReadOnlyList<CompletionTable> sheetTables)
     {
+        ArgumentNullException.ThrowIfNull(definedNames);
         ArgumentNullException.ThrowIfNull(linkedTables);
         ArgumentNullException.ThrowIfNull(columnsOf);
+        ArgumentNullException.ThrowIfNull(customFunctions);
         if (!IsFormula(text, caret)) return null;
         var tokens = Scan(text);
         var index = tokens.FindIndex(t => t.Start < caret && caret <= t.End);
@@ -160,14 +180,19 @@ public static partial class FormulaEntry
         // grouping parenthesis is: its columns are listed at any argument (decided with the user,
         // 2026-10-01).
         if (bracketed is not null && InsideBrackets(text, caret, bracketed))
-            return OperandMayStart(tokens, index) ? CompleteColumn(text, caret, bracketed, columnsOf) : null;
+        {
+            if (!OperandMayStart(tokens, index)) return null;
+            var name = text[bracketed.Start..text.IndexOf('[', bracketed.Start)];
+            var table = sheetTables.FirstOrDefault(t => name.Length == 0 ? t.HoldsFormula : string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+            return table is null ? CompleteColumn(text, caret, bracketed, columnsOf) : CompleteTableColumn(text, caret, bracketed, table.Columns);
+        }
         // An argument whose values are a fixed list is completed with them alone: letters there
         // list no function and no table, as Excel's do not (ADR-0058, the thirteenth run, Q54).
-        if (ValueArgumentAt(text, tokens, caret) is { } argument)
+        if (ValueArgumentAt(text, tokens, caret, customFunctions) is { } argument)
             return CompleteValue(text, caret, tokens, argument.Start, argument.Values);
         // Before a structured reference's brackets or past them, no name is being typed.
         if (bracketed is not null) return null;
-        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables) : null;
+        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables, customFunctions, definedNames, sheetTables) : null;
     }
 
     /// <summary>
@@ -192,8 +217,10 @@ public static partial class FormulaEntry
         return true;
     }
 
-    /// <summary>The functions and tables beginning with the name that ends at the caret.</summary>
-    private static FormulaCompletion? CompleteName(string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables)
+    /// <summary>The functions, tables and Defined Names beginning with the name that ends at the caret.</summary>
+    private static FormulaCompletion? CompleteName(
+        string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables, IReadOnlyList<DeclaredFunction> customFunctions, IEnumerable<string> definedNames,
+        IReadOnlyList<CompletionTable> sheetTables)
     {
         var token = tokens[index];
         if (token.Kind != TokenKind.Operand || token.Unterminated) return null;
@@ -203,12 +230,18 @@ public static partial class FormulaEntry
         // end the text may still be a name's beginning (=LOG1 lists LOG10), as Excel's list shows.
         if (caret < token.End && Formulas.Lexer.ReadReference(text, token.Start, out var length) is not null && token.Start + length == token.End) return null;
 
-        var candidates = DeclaredFunction.All
+        var candidates = DeclaredFunction.All.Concat(customFunctions)
             .Where(f => f.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(f => new CompletionCandidate(f.Name, CompletionKind.Function, f.Name + "(", f.Description))
             .Concat(linkedTables
                 .Where(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .Select(t => new CompletionCandidate(t, CompletionKind.LinkedTable, t, null)))
+            .Concat(sheetTables
+                .Where(t => t.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(t => new CompletionCandidate(t.Name, CompletionKind.SheetTable, t.Name, null)))
+            .Concat(definedNames
+                .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(n => new CompletionCandidate(n, CompletionKind.DefinedName, n, null)))
             .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return candidates.Count == 0 ? null : new FormulaCompletion(token.Start, token.End - token.Start, candidates);
@@ -255,26 +288,60 @@ public static partial class FormulaEntry
         var prefix = typed.ToString();
         var candidates = columns
             .Where(column => column.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(column => new CompletionCandidate(column, CompletionKind.LinkedTableColumn, EscapeColumn(column), null))
+            .Select(column => new CompletionCandidate(column, CompletionKind.LinkedTableColumn, Formulas.StructuredReference.Escape(column), null))
             .ToList();
         var start = open + 1;
         return candidates.Count == 0 ? null : new FormulaCompletion(start, (end >= 0 ? end : caret) - start, candidates);
     }
 
-    /// <summary>A column's name as a structured reference writes it: <c>'</c> before each character the grammar reads specially.</summary>
-    private static string EscapeColumn(string column)
+    /// <summary>
+    /// The columns of a Sheet Table inside its brackets (ADR-0833): after the first <c>[</c>, after <c>@</c>, and in a bracket
+    /// of a column's own. Accepting one writes its name as the place takes it, in brackets of its own after <c>@</c> where it needs them.
+    /// </summary>
+    private static FormulaCompletion? CompleteTableColumn(string text, int caret, Token token, IReadOnlyList<string> columns)
     {
-        if (column.IndexOfAny(ColumnSpecials) < 0) return column;
-        var escaped = new StringBuilder(column.Length + 2);
-        foreach (var c in column)
+        var open = text.IndexOf('[', token.Start);
+        var start = open + 1;
+        var row = false;
+        var typed = new StringBuilder();
+        for (var i = open + 1; i < caret; i++)
         {
-            if (Array.IndexOf(ColumnSpecials, c) >= 0) escaped.Append('\'');
-            escaped.Append(c);
+            var c = text[i];
+            if (c == '\'')
+            {
+                if (i + 1 >= caret) return null;
+                typed.Append(text[++i]);
+            }
+            else if (c == '[' || (c == '@' && i == open + 1))
+            {
+                start = i + 1;
+                row = c == '@';
+                typed.Clear();
+            }
+            else if (c is ']' or '#')
+            {
+                start = -1;
+            }
+            else
+            {
+                typed.Append(c);
+            }
         }
-        return escaped.ToString();
+        if (start < 0) return null;
+        var end = caret;
+        while (end < token.End && text[end] != ']')
+        {
+            if (text[end] == '[') return null;
+            end += text[end] == '\'' ? 2 : 1;
+        }
+        var prefix = typed.ToString();
+        var candidates = columns
+            .Where(column => column.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(column => new CompletionCandidate(column, CompletionKind.SheetTableColumn,
+                row ? new Formulas.StructuredReference("", Formulas.TableRows.ThisRow, column, null).Write()[2..^1] : Formulas.StructuredReference.Escape(column), null))
+            .ToList();
+        return candidates.Count == 0 ? null : new FormulaCompletion(start, (end < token.End ? end : caret) - start, candidates);
     }
-
-    private static readonly char[] ColumnSpecials = ['[', ']', '#', '@', '\''];
 
     /// <summary>
     /// Where the argument the caret stands at starts, and its values, when the innermost
@@ -283,11 +350,12 @@ public static partial class FormulaEntry
     /// the caret stands in an expression of its own, as inside a call of its own (decided with the
     /// user, 2026-10-01).
     /// </summary>
-    private static (int Start, IReadOnlyList<ArgumentValue> Values)? ValueArgumentAt(string text, List<Token> tokens, int caret)
+    private static (int Start, IReadOnlyList<ArgumentValue> Values)? ValueArgumentAt(
+        string text, List<Token> tokens, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
     {
         if (FramesAt(text, tokens, caret) is not { Count: > 0 } frames) return null;
         var call = frames.Peek();
-        if (call.Function is null || DeclaredFunction.Find(call.Function) is not { } function) return null;
+        if (call.Function is null || FunctionNamed(call.Function, customFunctions) is not { } function) return null;
         var values = function.ValuesOf(call.Commas);
         return values.Count == 0 ? null : (call.ArgumentStart, values);
     }
@@ -345,17 +413,25 @@ public static partial class FormulaEntry
     /// text in quotes is one argument whatever it holds. <see langword="null"/> outside any call,
     /// or when that function is not declared.
     /// </summary>
-    public static ArgumentHint? HintAt(string text, int caret)
+    public static ArgumentHint? HintAt(string text, int caret) => HintAt(text, caret, []);
+
+    /// <summary>The hint with a Workbook's Custom Functions among the functions it knows (ADR-0843), as <see cref="Sheet.HintAt"/> gives it.</summary>
+    internal static ArgumentHint? HintAt(string text, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
     {
+        ArgumentNullException.ThrowIfNull(customFunctions);
         if (!IsFormula(text, caret)) return null;
         foreach (var (function, commas, _) in FramesAt(text, Scan(text), caret))
         {
             if (function is null) continue;
-            if (DeclaredFunction.Find(function) is not { } declared) return null;
+            if (FunctionNamed(function, customFunctions) is not { } declared) return null;
             return new ArgumentHint(declared, commas, ArgumentName(declared, commas));
         }
         return null;
     }
+
+    // The function a call names, of the declared set or one of the application's own, without regard to case.
+    private static DeclaredFunction? FunctionNamed(string name, IReadOnlyList<DeclaredFunction> customFunctions) =>
+        DeclaredFunction.Find(name) ?? customFunctions.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A parenthesis open at the caret: the function it calls (<see langword="null"/> for a grouping one), how many of its commas stand before the caret, and where the argument the caret is in starts.</summary>
     private readonly record struct Frame(string? Function, int Commas, int ArgumentStart);
@@ -414,24 +490,6 @@ public static partial class FormulaEntry
         return new PointSite(caret, 0);
     }
 
-    /// <summary>
-    /// The Reference that ends at the caret and stands where Point mode could have written it —
-    /// the one a further arrow key replaces while the user is pointing (ADR-0051). Only the
-    /// component knows whether it is pointing; typed by hand, the same text is not pointed.
-    /// <see langword="null"/> when no Reference ends at the caret in such a place.
-    /// </summary>
-    internal static PointSite? PointedReferenceAt(string text, int caret)
-    {
-        if (!IsFormula(text, caret)) return null;
-        var tokens = Scan(text);
-        var index = tokens.FindIndex(t => t.End == caret);
-        if (index < 0) return null;
-        var token = tokens[index];
-        if (token.Kind != TokenKind.Operand || !PointedPattern().IsMatch(text[token.Start..token.End])) return null;
-        if (!OperandMayStart(tokens, index) || !MayFollowOperand(tokens, caret)) return null;
-        return new PointSite(token.Start, token.End - token.Start);
-    }
-
     /// <summary>The Reference Point mode writes for a pointed range: <c>B7</c> for one cell, <c>B7:C9</c> from its top-left otherwise.</summary>
     public static string ReferenceText(CellRange range) => range.ToString();
 
@@ -461,9 +519,7 @@ public static partial class FormulaEntry
     {
         ArgumentException.ThrowIfNullOrEmpty(table);
         ArgumentException.ThrowIfNullOrEmpty(column);
-        var text = new StringBuilder();
-        Formulas.FormulaText.WriteStructuredReference(text, table, column);
-        return text.ToString();
+        return new Formulas.StructuredReference(table, null, column, null).Write();
     }
 
     /// <summary>
@@ -700,7 +756,10 @@ public static partial class FormulaEntry
     /// </summary>
     /// <param name="text">The text being edited.</param>
     /// <param name="sheetName">This Sheet's name: a Reference qualified with it, without regard to case, names this Sheet's cells.</param>
-    public static IReadOnlyList<FormulaReference> References(string text, string sheetName)
+    public static IReadOnlyList<FormulaReference> References(string text, string sheetName) => References(text, sheetName, static _ => null);
+
+    /// <summary>The References of <see cref="References(string, string)"/>, with the cells <paramref name="tableCells"/> says a structured reference reads of a Sheet Table on this Sheet (ADR-0833).</summary>
+    internal static IReadOnlyList<FormulaReference> References(string text, string sheetName, Func<Formulas.StructuredReference, CellRange?> tableCells)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(sheetName);
@@ -715,14 +774,15 @@ public static partial class FormulaEntry
             {
                 if (Formulas.Lexer.ReadStructuredReference(text, token.Start) is { } structured && structured.Length == length)
                 {
-                    references.Add(new FormulaReference(token.Start, length, null, new LinkedTableColumn(structured.Table, structured.Column)));
+                    if (tableCells(structured.Reference) is { } read) references.Add(new FormulaReference(token.Start, length, read, null));
+                    else if (structured.Reference.ColumnAlone is { } alone) references.Add(new FormulaReference(token.Start, length, null, new LinkedTableColumn(structured.Reference.Table, alone)));
                 }
             }
-            else if (ReadOperandReference(text, token.Start, length) is { } read && Sheet.Names(read.Reference.SheetName, sheetName))
+            else if (ReadOperandReference(text, token.Start, length) is { } operand && Sheet.Names(operand.Reference.SheetName, sheetName))
             {
-                var area = read.Reference.Area;
+                var area = operand.Reference.Area;
                 var cells = new CellRange(new CellAddress(area.Row1, area.Column1), new CellAddress(area.Row2, area.Column2));
-                references.Add(new FormulaReference(token.Start, read.Length, cells, null));
+                references.Add(new FormulaReference(token.Start, operand.Length, cells, null));
             }
         }
         return references;
@@ -739,7 +799,9 @@ public static partial class FormulaEntry
     /// </summary>
     private static (Formulas.Reference Reference, int Length)? ReadOperandReference(string text, int start, int length)
     {
-        if (Formulas.Lexer.ReadReference(text, start, out var read) is { } whole && read == length) return (whole, read);
+        // A cell before the range operator, A1 of A1:INDEX(, ends where its token does (ADR-0834).
+        var end = start + length;
+        if (Formulas.Lexer.ReadReference(end < text.Length && text[end] == ':' ? text[..end] : text, start, out var read) is { } whole && read == length) return (whole, read);
         var bang = text.LastIndexOf('!', start + length - 1, length);
         var from = bang >= start ? bang + 1 : start;
         var colon = text.IndexOf(':', from, start + length - from);
@@ -776,11 +838,8 @@ public static partial class FormulaEntry
         return next is null || next.Kind is TokenKind.Close or TokenKind.Comma or TokenKind.Operator;
     }
 
-    [GeneratedRegex(@"^[A-Za-z_\\][A-Za-z0-9_.]*\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[\p{L}_\\][\p{L}0-9_.?\\]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
-
-    [GeneratedRegex(@"^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?\z", RegexOptions.CultureInvariant)]
-    private static partial Regex PointedPattern();
 
     private enum TokenKind
     {
@@ -794,7 +853,19 @@ public static partial class FormulaEntry
 
     private sealed record Token(TokenKind Kind, int Start, int End, string Text, bool Unterminated = false, bool HasBrackets = false);
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", "@"];
+
+    /// <summary>Where the array constant that opens at <paramref name="at"/> ends, past its <c>}</c>; the text's end where it is not closed.</summary>
+    private static int ArrayEnd(string text, int at)
+    {
+        var quoted = false;
+        for (var i = at + 1; i < text.Length; i++)
+        {
+            if (text[i] == '"') quoted = !quoted;
+            else if (text[i] == '}' && !quoted) return i + 1;
+        }
+        return text.Length;
+    }
 
     /// <summary>
     /// A tolerant scan of a Formula's text after its <c>=</c>: text in quotes, parentheses,
@@ -841,6 +912,13 @@ public static partial class FormulaEntry
             {
                 tokens.Add(new Token(c == '(' ? TokenKind.Open : c == ')' ? TokenKind.Close : TokenKind.Comma, i, i + 1, c.ToString()));
                 i++;
+                continue;
+            }
+            // An array constant, whose commas part no argument (ADR-0834).
+            if (c == '{')
+            {
+                i = ArrayEnd(text, i);
+                tokens.Add(new Token(TokenKind.Operand, start, i, text[start..i], text[i - 1] != '}'));
                 continue;
             }
             var op = Array.Find(Operators, o => string.CompareOrdinal(text, i, o, 0, o.Length) == 0);
@@ -910,6 +988,15 @@ public static partial class FormulaEntry
                 i++;
             }
             if (i == start) i++;
+            // The range operator before a call: A1:INDEX( is A1, : and INDEX (ADR-0834).
+            var range = i < text.Length && text[i] == '(' && !unterminated ? text.LastIndexOf(':', i - 1, i - start) : -1;
+            if (range >= start && !text.AsSpan(range, i - range).Contains('\''))
+            {
+                if (range > start) tokens.Add(new Token(TokenKind.Operand, start, range, text[start..range], HasBrackets: brackets));
+                tokens.Add(new Token(TokenKind.Operator, range, range + 1, ":"));
+                if (range + 1 < i) tokens.Add(new Token(TokenKind.Operand, range + 1, i, text[(range + 1)..i]));
+                continue;
+            }
             tokens.Add(new Token(TokenKind.Operand, start, i, text[start..i], unterminated, brackets));
         }
         return tokens;
@@ -924,28 +1011,49 @@ public sealed partial class Sheet
     /// tables after <c>Table[</c>, and an argument's values where it takes one of a fixed list
     /// (<see cref="FormulaEntry.Complete(string, int, IEnumerable{string}, Func{string, IReadOnlyList{string}?})"/>).
     /// </summary>
-    public FormulaCompletion? Complete(string text, int caret) =>
+    public FormulaCompletion? Complete(string text, int caret) => Complete(text, caret, null);
+
+    /// <summary><see cref="Complete(string, int)"/> for a Formula typed in the cell <paramref name="at"/>, whose table its brackets may read with no name before them (ADR-0833).</summary>
+    /// <param name="text">The text being edited.</param>
+    /// <param name="caret">Where the caret stands in it.</param>
+    /// <param name="at">The cell being edited; <see langword="null"/> for none.</param>
+    public FormulaCompletion? Complete(string text, int caret, CellAddress? at) =>
         FormulaEntry.Complete(
             text,
             caret,
-            Tables.Values.OrderBy(t => t.Order).Select(t => t.Name),
-            name => Tables.TryGetValue(name, out var table) ? table.Columns : null);
+            LinkedStates.Values.OrderBy(t => t.Order).Select(t => t.Name),
+            name => LinkedStates.TryGetValue(name, out var table) ? table.Columns : null,
+            Workbook.CustomFunctions,
+            Workbook.NamesOffered(this),
+            [.. Workbook.Held.Tables.Select(t => new FormulaEntry.CompletionTable(t.Name, t.Columns, t.Holds(this, at)))]);
+
+    /// <summary>The argument hint for the Formula being typed (<see cref="FormulaEntry.HintAt(string, int)"/>), the Workbook's Custom Functions among the functions it knows (ADR-0843).</summary>
+    public ArgumentHint? HintAt(string text, int caret) => FormulaEntry.HintAt(text, caret, Workbook.CustomFunctions);
 
     /// <summary>
     /// The References in the Formula being edited (ADR-0057), a qualifier naming this Sheet by its
-    /// <see cref="Name"/> as it is now (<see cref="FormulaEntry.References"/>). A structured
+    /// <see cref="Name"/> as it is now (<see cref="FormulaEntry.References(string, string)"/>). A structured
     /// reference is kept only when its Linked Table is declared with that column: one naming a table
     /// or a column that is not names nothing, as a Reference to another Sheet does not. A declared
     /// table still waiting for its data is kept.
     /// </summary>
-    public IReadOnlyList<FormulaReference> References(string text)
+    public IReadOnlyList<FormulaReference> References(string text) => References(text, null);
+
+    /// <summary>
+    /// <see cref="References(string)"/> for a Formula typed in the cell <paramref name="at"/>, whose row <c>[@Revenue]</c>
+    /// reads. A structured reference that reads a Sheet Table on this Sheet names its cells (ADR-0833).
+    /// </summary>
+    /// <param name="text">The text being edited.</param>
+    /// <param name="at">The cell being edited; <see langword="null"/> for none.</param>
+    public IReadOnlyList<FormulaReference> References(string text, CellAddress? at)
     {
-        var references = FormulaEntry.References(text, Name);
+        var references = FormulaEntry.References(text, Name, reference =>
+            Workbook.TableRead(reference.Table, this, at) is { } table && table.Sheet == this ? Formulas.SheetTables.CellsOf(table, reference, this, at?.Row).Range : null);
         return references.Any(r => r.LinkedColumn is { } column && !IsDeclared(column))
             ? [.. references.Where(r => r.LinkedColumn is not { } column || IsDeclared(column))]
             : references;
     }
 
     private bool IsDeclared(LinkedTableColumn column) =>
-        Tables.TryGetValue(column.Table, out var table) && table.ColumnIndex.ContainsKey(column.Column);
+        LinkedStates.TryGetValue(column.Table, out var table) && table.ColumnIndex.ContainsKey(column.Column);
 }

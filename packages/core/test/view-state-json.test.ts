@@ -75,7 +75,10 @@ function view(built: Built): GridViewState {
         if (column === null) return null as unknown as ColumnViewState;
         const c = column as Built;
         const width = member(c, 'width');
-        return { column: text(c, 'column'), width: (width === 'Auto' ? { auto: true } : { px: width }) as ColumnViewStateWidth, pinned: member(c, 'pinned') as boolean };
+        return {
+            column: text(c, 'column'), width: (width === 'Auto' ? { auto: true } : { px: width }) as ColumnViewStateWidth, pinned: member(c, 'pinned') as boolean,
+            ...(Object.hasOwn(c, 'pinnedTrailing') ? { pinnedTrailing: member(c, 'pinnedTrailing') as boolean } : {}),
+        };
     });
     const sorts = list(built, 'sorts').map(sort);
     return Object.hasOwn(built, 'filter') ? new GridViewState({ columns, sorts, filter: filter(member(built, 'filter') as Built) }) : new GridViewState({ columns, sorts });
@@ -97,13 +100,28 @@ function sort(built: unknown): SortSpec {
 
 function filter(built: Built): GridFilter {
     const columns = Object.fromEntries(Object.entries(member(built, 'columns') as Built).map(([name, spec]) => [name, spec === null ? null : specOf(spec as Built)]));
-    return (Object.hasOwn(built, 'opaque') ? { columns, opaque: member(built, 'opaque') } : { columns }) as GridFilter;
+    const read: unknown = { ...built, columns, ...(Object.hasOwn(built, 'where') ? { where: group(member(built, 'where') as Built) } : {}) };
+    return read as GridFilter;
+}
+
+function group(built: Built): unknown {
+    return {
+        combinator: named(member(built, 'combinator')),
+        conditions: list(built, 'conditions').map(item => {
+            const condition = item as Built;
+            return Object.hasOwn(condition, 'conditions') ? group(condition) : { column: member(condition, 'column'), spec: specOf(member(condition, 'spec') as Built) };
+        }),
+    };
 }
 
 function specOf(built: Built): FilterSpec {
     const clauses = member(built, 'clauses');
     const read = clauses === null ? null : (clauses as readonly unknown[]).map(clauseOf);
-    return (Object.hasOwn(built, 'combinator') ? { clauses: read, combinator: named(member(built, 'combinator')) } : { clauses: read }) as FilterSpec;
+    const spec: unknown = {
+        clauses: read, ...(Object.hasOwn(built, 'combinator') ? { combinator: named(member(built, 'combinator')) } : {}),
+        ...(Object.hasOwn(built, 'period') ? { period: named(member(built, 'period')) } : {}),
+    };
+    return spec as FilterSpec;
 }
 
 function clauseOf(built: unknown): FilterClause {

@@ -1,0 +1,37 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="() => Change(SheetEdit.UnmergeCells(Desk))">Unmerge A4:A6</button>
+    <button type="button" @onclick="() => Change(SheetEdit.MergeCells(Desk))">Merge A4:A6</button>
+    <span>@Merged</span>
+</div>
+
+@* Merge & Centre is not in the default row: a row of its own holds it beside that one. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="470" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Cells" KeyTip="C">
+            <MergeCellsItem />
+            <ToolbarSeparator />
+            <WrapTextItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private static readonly CellRange[] Desk = [CellRange.Parse("A4:A6")];
+
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = LimitReport.Document();
+
+    // What the document records: a merged cell is its range, and its first cell holds its value.
+    private string Merged => $"Merged: {string.Join(", ", _document.MergedCells.Ranges)}.";
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task Change(SheetEdit edit) => _sheet!.DoAsync(edit);
+}

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from './fixtures.mjs';
+import { test, expect, savedName } from './fixtures.mjs';
 
 // The files a chart saves on /chart (ADR-0282, CH-10, CH-12): CSV, SVG and PNG, each by one click,
 // under the chart's file name. A PNG is drawn at the Device Pixel, not scaled up from 100%: its tests
@@ -21,7 +21,7 @@ async function save(page, button) {
         page.waitForEvent('download'),
         exposure(page).locator(button).click(),
     ]);
-    return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+    return { name: savedName(download), bytes: await readFile(await download.path()) };
 }
 
 test('ADR-0282, CH-12: one click saves the CSV of the visible series @behaviour', async ({ page }) => {
@@ -67,13 +67,31 @@ test('ADR-0282, CH-10, CH-12: one click saves the PNG, painted at the Device Pix
     expect(bytes.readUInt32BE(20)).toBe(Math.round(height * scale));
 });
 
+test('ADR-0257, CH-41: a saved picture is the drawing and, under it, every Note the page shows @behaviour', async ({ page }) => {
+    await page.goto('/chart-walk');
+    const chart = page.locator('.ex-chart').filter({ has: page.locator('.ex-chart-notes') }).first();
+    const notes = await chart.locator('.ex-chart-notes li').allTextContents();
+    const take = async (button) => {
+        const [download] = await Promise.all([page.waitForEvent('download'), chart.locator(button).click()]);
+        return readFile(await download.path());
+    };
+    const file = await page.evaluate((text) => {
+        const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+        return { height: Number(root.getAttribute('height')), written: [...root.querySelectorAll('.ex-chart-file-note')].map((t) => t.textContent).join(' ') };
+    }, (await take('.ex-chart-download-svg')).toString('utf8'));
+    expect(file.written.split('•').map((note) => note.trim()).slice(1)).toEqual(notes);
+    expect(file.height).toBeGreaterThan(Number(await chart.locator('svg.ex-chart-svg').getAttribute('height')));
+    const png = await take('.ex-chart-download-png');
+    expect(png.readUInt32BE(20)).toBe(Math.round(file.height * await page.evaluate(() => window.devicePixelRatio)));
+});
+
 test('ADR-0282, ADR-0274, CH-10: the 3D surface saves its drawing as it stands, as SVG and as PNG at the Device Pixel @behaviour', async ({ page }) => {
     await page.goto('/surface');
     const surface = page.locator('#vol .ex-chart-surface');
     await expect(surface.locator('.ex-chart-download-png')).toBeEnabled();
     const take = async (button) => {
         const [download] = await Promise.all([page.waitForEvent('download'), surface.locator(button).click()]);
-        return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+        return { name: savedName(download), bytes: await readFile(await download.path()) };
     };
     const svg = await take('.ex-chart-download-svg');
     expect(svg.name).toBe('EURUSD volatility.svg');

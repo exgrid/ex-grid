@@ -55,7 +55,8 @@ test('ADR-0320: the tooltip on a node reads its colour\'s and its size\'s values
     const root = (await markers(page)).reduce((a, b) => (b.x < a.x ? b : a));
     await chart(page).scrollIntoViewIfNeeded();
     const box = await chart(page).locator('svg').first().boundingBox();
-    await page.mouse.move(box.x + root.x, box.y + root.y);
+    // The root stands on the plot's left edge, and Firefox tells the pointer in whole pixels: a pixel in, it is over the plot.
+    await page.mouse.move(box.x + root.x + 1, box.y + root.y);
     const tooltip = chart(page).locator('.ex-chart-tooltip');
     await expect(tooltip.locator('.ex-chart-tooltip-position')).toHaveText('0:0');
     await expect(tooltip).toContainText('Value ');
@@ -91,11 +92,11 @@ test('ADR-0320: a spec edited in the field is read again when the field is left 
     const field = page.locator('#spec');
     const text = await field.inputValue();
     await field.fill(text.replace('"scale": "sequential"', '"scale": "diverging"'));
-    await field.press('Tab');
+    await field.blur();
     await circuitQuiet();
     await expect(answer(page)).toHaveText(/^series\[0\]\.colour\.centre is missing/);
     await field.fill(text.replace('"scale": "sequential"', '"scale": "diverging", "centre": 5'));
-    await field.press('Tab');
+    await field.blur();
     await circuitQuiet();
     await expect(chart(page).locator('path.ex-chart-markers[class*="ex-chart-diverge-"]').first()).toBeAttached();
 });

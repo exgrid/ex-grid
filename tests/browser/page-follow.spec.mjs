@@ -1,7 +1,7 @@
-import { test, expect, circuitQuiet, setRoundTrip, settled as gridSettled } from './fixtures.mjs';
+import { test, expect, circuitQuiet, scrollRowToTop, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED, twoFrames } from './fixtures.mjs';
 import { expectKeyboardOn, activeDescendant, expectTabStopTaken } from './keyboard.mjs';
 import { journalPress, pressFirstCell } from './press-journal.mjs';
-import { openSheet, sheet, pressCell, editor } from './sheet-helpers.mjs';
+import { openSheet, sheet, pressCell, editor, cell, expectFocusAt, bar, clickBarEnd, clickCell } from './sheet-helpers.mjs';
 
 // The page follows what a move reveals, and a scripted focus asks whether the keyboard is still here
 // (ADR-0204, KB-45; SRV-5's popover and Template cases).
@@ -293,7 +293,8 @@ async function scrollUnderCovers(grid) {
 
 const intoView = (field) => field.evaluate((element) => { element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
-test('KB-45b: the Cell Editor and the Keyboard Field, scrolled into view by the browser, stand clear of the header and the Pinned Columns (ADR-0204, #575) @behaviour', async ({ page }) => {
+test('KB-45b: the Cell Editor and the Keyboard Field, scrolled into view by the browser, stand clear of the header and the Pinned Columns (ADR-0204, #575) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', SHEET_COMPRESSED);
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openSheet(page);
     const grid = sheet(page);
@@ -326,6 +327,8 @@ test('KB-45b: typing in a Cell Editor over a Pinned Column scrolls no column und
     await scroller.evaluate((element) => { element.scrollBy(300, 0); });
     const left = () => scroller.evaluate((element) => element.scrollLeft);
     await expect.poll(left).toBe(300);
+    // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+    await twoFrames(page);
     await gridSettled(grid);
 
     await page.keyboard.press('F2');
@@ -355,7 +358,8 @@ async function wheelUnderCovers(page, grid) {
     await expect.poll(() => clearOfCovers(grid)).toEqual({ left: -30, top: -10 });
 }
 
-test('KB-45c: a key typed after the wheel left the cell under the header and the Pinned Columns brings the Cell Editor clear of them (ADR-0204, #575) @behaviour', async ({ page }) => {
+test('KB-45c: a key typed after the wheel left the cell under the header and the Pinned Columns brings the Cell Editor clear of them (ADR-0204, #575) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', SHEET_COMPRESSED);
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openSheet(page);
     const grid = sheet(page);
@@ -379,4 +383,143 @@ test('KB-45c: a key typed after the wheel left the cell under the header and the
     await expect(field).toHaveValue('78');
     await gridSettled(grid);
     expect(await clearOfCovers(grid), 'the editor brought back just right of column A and just below the band').toEqual({ left: 0, top: 0 });
+});
+
+// A wheel far enough takes the Focus's row out of the rows the grid holds, and no edit can open on a row it does not
+// hold (ADR-0035). Until 2026-12-25 what was typed there was lost and nothing said so. The grid brings the cell back,
+// and what is typed waits for its row (ADR-0204's section of 2026-12-25).
+
+/** Turns the wheel over a Sheet until none of the rows it holds is near `address`, which nothing paints any more. */
+async function wheelFarAway(page, grid, address) {
+    const box = await grid.locator('.ex-scroller').boundingBox();
+    await page.mouse.move(box.x + (box.width / 2), box.y + (box.height / 2));
+    await page.mouse.wheel(0, 40_000);
+    await expect(cell(grid, address)).toHaveCount(0);
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await gridSettled(grid);
+}
+
+test('KB-45d: what is typed after the wheel took the cell far away goes into it, whole, and the cell is brought back (ADR-0204, ADR-0035) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    await pressCell(grid, 'E6');
+    await gridSettled(grid);
+
+    // A character, and the one typed right after it.
+    await wheelFarAway(page, grid, 'E6');
+    await page.keyboard.type('77');
+    const field = editor(grid);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('77');
+    await gridSettled(grid);
+    // To the row and not to the pixel: a Sheet Firefox compresses stops between two (ADR-0053).
+    const { top } = await clearOfCovers(grid);
+    expect(top, 'the editor stands clear of the band').toBeGreaterThanOrEqual(0);
+    expect(top, 'and just below it').toBeLessThan(28);
+    await page.keyboard.press('Enter');
+    await expect(cell(grid, 'E6')).toHaveText('77');
+    await expectFocusAt(grid, 'E7');
+
+    // F2 opens it on what the cell holds.
+    await page.keyboard.press('ArrowUp');
+    await wheelFarAway(page, grid, 'E6');
+    await page.keyboard.press('F2');
+    await page.keyboard.type('8');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('778');
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+});
+
+test('KB-45d: an IME\'s text composed after the wheel took the cell far away goes into it, and the cell is brought back (ADR-0204, ADR-0080, ED-30) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    await pressCell(grid, 'E6');
+    await wheelFarAway(page, grid, 'E6');
+    const client = await page.context().newCDPSession(page);
+    try {
+        await client.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
+        await client.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 });
+        const keyField = grid.locator('input.ex-key-field');
+        await expect(keyField).toHaveValue('かな');
+        await expect(cell(grid, 'E6')).toBeVisible();
+        await gridSettled(grid);
+        expect(await clearOfCovers(grid), 'the composition stands below the band').toMatchObject({ top: 0 });
+        await client.send('Input.insertText', { text: 'かな' });
+        await expect(editor(grid)).toHaveValue('かな');
+        await expect(editor(grid)).toBeFocused();
+    } finally {
+        await client.detach();
+    }
+    await page.keyboard.press('Escape');
+    await expect(editor(grid)).toHaveCount(0);
+});
+
+/** Types a number and Enter into the third line's Quantity from 15,000 rows away, each row a fetch of the server's. */
+async function typeFromFarAwayOverAServer(page) {
+    await page.goto('/undo-server');
+    const grid = page.locator('.ex-grid');
+    const quantity = grid.locator("[id$='r2c1']");
+    await expect(quantity).toHaveText('30');
+    await quantity.click({ force: true });
+    await gridSettled(grid);
+    await scrollRowToTop(grid, 15_000);
+    // Until the server's rows are here the grid still holds the ones it left, the third line among them.
+    await expect(grid.locator("[id$='r15000c1']")).toHaveText('150010');
+    await gridSettled(grid);
+
+    await page.keyboard.type('45');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#written')).toHaveText('Written: line 3 from 30 to 45');
+    await expect(grid.locator("[id$='r3c1']")).toHaveText('45');
+    await expect(grid.locator('.ex-viewport input.ex-editor')).toHaveCount(0);
+    await gridSettled(grid);
+}
+
+test('KB-45d: a number and Enter typed far from the cell wait for the row a server sends, and are written into it (ADR-0204, ADR-0240) @behaviour', async ({ page }) => {
+    await typeFromFarAwayOverAServer(page);
+});
+
+test('KB-45d: .NET\'s source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, behind a round trip (ADR-0204, ADR-0240) @blazor', async ({ page }) => {
+    await setRoundTrip(150);
+    await typeFromFarAwayOverAServer(page);
+});
+
+// The Formula Bar is where a user looks once the cell itself is out of sight. It went blank with the row, and a Formula
+// pointed at cells a screen or more away was thrown away at its Enter (ADR-0051's section of 2026-12-25).
+test('DC-21b, ED-21b: far from the selected cell the Formula Bar goes on showing it and takes an edit of it, and a Formula pointed at a cell there is entered (ADR-0051, ADR-0142) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    const firstRow = () => grid.locator('.ex-viewport').evaluate((viewport) => Number(viewport.getAttribute('data-ex-first-row')));
+
+    // The bar shows D2's Formula and takes an edit of it, the rows left where the wheel put them.
+    await pressCell(grid, 'D2');
+    await wheelFarAway(page, grid, 'D2');
+    const far = await firstRow();
+    expect(far).toBeGreaterThan(1000);
+    await expect(bar(grid)).toHaveValue('=B2*C2');
+    await clickBarEnd(grid);
+    await page.keyboard.type('+1');
+    await expect(bar(grid)).toHaveValue('=B2*C2+1');
+    await gridSettled(grid);
+    expect(await firstRow()).toBe(far);
+    await page.keyboard.press('Enter');
+    await expectFocusAt(grid, 'D3');
+    await page.keyboard.press('ArrowUp');
+    await expect(cell(grid, 'D2')).toHaveText('7');
+
+    // A Formula begun in E2 and pointed at a cell it cannot be seen beside.
+    await pressCell(grid, 'E2');
+    await page.keyboard.type('=5+');
+    await wheelFarAway(page, grid, 'E2');
+    const pointed = `C${await firstRow() + 5}`;
+    await clickCell(grid, pointed);
+    await expect(bar(grid)).toHaveValue(`=5+${pointed}`);
+    await page.keyboard.press('Enter');
+    await expectFocusAt(grid, 'E3');
+    await page.keyboard.press('ArrowUp');
+    await expect(cell(grid, 'E2')).toHaveText('5');
 });

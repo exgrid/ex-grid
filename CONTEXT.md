@@ -58,13 +58,96 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
-per period**, a **Price Range**, or an **Observation** (one thing measured on two quantities, a
-scatter's point) — declared by the Consumer for every series, and what decides how it is drawn: a line
-only for a Level, a step for a Rate or an Amount, a candle for a Price Range, an unjoined marker for an
-Observation
+per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, an **Observation** (one thing measured on
+two quantities, a scatter's point), a **Profile** (one thing measured on several), a **Part** (a quantity that adds up, in a tree of names), a **Flow** (one that goes from a name to another), a **Stage** (how much got as far as a position), or a **Node** (a thing by its name, which Edges join to others) — declared by the Consumer for every series, and what decides how it is
+drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
+one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation, a line
+across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part, a band as wide as its value for a Flow, a bar in the middle of its lane for a Stage, a box or a dot for a Node
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
+
+**Amount**:
+A Series Kind whose value belongs whole to one position: a desk's P&L, a counterparty's notional, a cash
+flow on its date. It claims no interval, which is what sets it apart from an Amount per period
+([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
+_Avoid_: bar series, column (a grid's), histogram (what Amounts in Bins are called on the Docs Site)
+
+**Mirrored**:
+Said of an Amount whose bars run the other way from zero while its values stay as they are: puts beside calls. A panel that has one stands **back to back**: both sides
+are read by how long their bars are, on one scale, and nothing is worked out between the two
+([ADR-0955](./docs/adr/0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md)).
+_Avoid_: negative (a value below zero, which a mirrored one is not), inverted, population pyramid (a pyramid is Stages'), butterfly, tornado (one Span an input)
+
+**Bin**:
+One of the equal stretches a chart's axis of numbers may be divided into, and what a position on such an axis stands for: an Amount there
+belongs to the whole stretch, most often how many values lie in it. It holds its lower edge and not its upper one. The Consumer counts, with a
+helper that says the width and the rule it came from
+([ADR-0903](./docs/adr/0903-a-numbers-axis-may-be-divided-into-bins-and-a-histogram-counts-what-each-holds.md)).
+_Avoid_: bucket (an Amount per period's interval, which may be longer than its neighbour), class, group
+
+**Heat Map**:
+A chart whose series are read by colour and not by height: each is a row, and each of its values a cell at its position. The colours are nine
+bands from the lowest value to the highest, or on both sides of a centre, on one scale the viewer never moves. No Series Kind: its values are
+Levels or Amounts ([ADR-0906](./docs/adr/0906-a-heat-map-reads-each-series-as-a-row-of-colours-and-says-where-a-cell-has-no-value.md)).
+_Avoid_: heat (a surface's colour tokens), matrix (one with the same names both ways), colour scale (a sheet's conditional format)
+
+**Ranking**:
+Names in the order of a value, the largest or the smallest first, and which of them are kept: made by the Consumer, with a helper that says how
+many are left out and what they come to, and never by the chart. A Pareto chart is one with its Cumulative Share
+([ADR-0904](./docs/adr/0904-names-may-stand-in-the-order-of-a-value-and-a-line-may-say-how-much-of-the-whole-is-reached.md)).
+_Avoid_: sort (of rows, by the Consumer's source), top N as a name for the whole of it
+
+**Indicator**:
+What a method makes of the values along an axis of dates, named by the method and its numbers: an average over the last twenty closes, Bollinger
+Bands, an RSI. The Consumer asks for it, by a helper or in a Chart Spec; the chart draws it as the series it comes back as, and never computes one
+([ADR-0940](./docs/adr/0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md)).
+_Avoid_: study, overlay (the grid's word), technical analysis, signal (that is a MACD's own average, and advice elsewhere)
+
+**Cumulative Share**:
+At each position, the part of the whole that it and the ones before it come to. The whole is every value, those a Ranking leaves out included; it
+has none where a value is missing or values lie on both sides of zero.
+_Avoid_: running total (an amount, where this is a share), share alone (a Stack's, of its own position)
+
+**Stack**:
+Amounts, or Levels, of one panel that name the same stack and are drawn on top of one another at each position, the
+Amounts as bars and the Levels as areas, positive values up from zero and negative ones down from it. To name one is
+to say that the values add up. Its **total** is exact, and a Stack that lacks a value has none; one of Levels is not drawn there.
+One may be drawn in **shares**, each value as the part it is of what the whole Stack comes to, its hidden series included,
+and those shares **round**: a circle a position, as a pie or a donut, each series a slice of it (a surface's Slice is another thing)
+([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md),
+[ADR-0900](./docs/adr/0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md),
+[ADR-0901](./docs/adr/0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md),
+[ADR-0902](./docs/adr/0902-a-pie-is-a-stack-of-shares-drawn-round-and-each-position-is-one.md)).
+_Avoid_: stacked chart (a panel holds several stacks), group (the bars side by side at a position), area series (an area says
+how a Level is drawn, not what it is)
+
+**Change**:
+A Series Kind whose value is what its position adds to the ones before it: a step of a P&L explain, or a desk on
+the way to the firm's figure. An Amount is what a position holds
+([ADR-0751](./docs/adr/0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)).
+_Avoid_: waterfall (in this trade the order in which a deal pays; the Docs Site says it for whoever looks for the
+chart), delta (a sensitivity), bridge (the selection bridge)
+
+**Walk**:
+Where a series of Changes has come to, position by position. It starts at zero, and goes on from a **total**, which the
+Consumer hands in and the chart draws as it is, saying so where the Changes do not come to it. A **sum** is a total the
+chart adds up itself, exactly
+([ADR-0751](./docs/adr/0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)).
+_Avoid_: running total, cumulative series
+
+**Down axis**:
+A chart's axis of positions drawn down its left side instead of across its foot, so that an Amount's bars lie
+across and each name stands beside its bar; the panels then stand side by side
+([ADR-0753](./docs/adr/0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)).
+_Avoid_: horizontal chart, inverted, transposed
+
+**Axis group**:
+Neighbouring positions of a chart's labels axis that share an outer name, as the countries of one region do. The name is
+said once, under a line as long as they are, or beside it on a Down axis; anywhere a position is named alone it is named with
+its groups, `North America / Canada`
+([ADR-0755](./docs/adr/0755-a-position-may-stand-in-groups-whose-names-are-said-once-under-them.md)).
+_Avoid_: tier, multi-level category (Excel's), parent label; Row Group (a grid's)
 
 **Fitted line**:
 A Level series the Consumer computed from an Observation series by a named method, drawn over the
@@ -80,14 +163,127 @@ drawn or repaired. A **rising** candle closes above its own open, and is hollow;
 filled ([ADR-0300](./docs/adr/0300-a-price-range-is-one-bar-a-row-refused-where-its-values-disagree.md)).
 _Avoid_: OHLC chart, stock chart (a kind is the data's, not the drawing's), up/down bars
 
+**Distribution**:
+A Series Kind that holds many values at one position as five figures: the lower quartile and the upper, the median between them, and how far two
+**whiskers** reach. It always says what its whiskers reach. Values past them are **beyond**, and drawn one by one
+([ADR-0907](./docs/adr/0907-a-distribution-is-a-box-a-position-that-says-what-its-whiskers-reach.md)).
+_Avoid_: box plot in the API (a kind is the data's, not the drawing's), outlier (a judgement; the chart says only where the value lies), error bar
+
+**Outline** (of a box):
+How densely the values of a **Distribution**'s box lie, drawn as a shape that is wider where more of them are close together. It is an estimate: it says how it was made, and
+ends at the lowest and the highest value ([ADR-0947](./docs/adr/0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).
+_Avoid_: violin in the API (the drawing's name, not the data's), KDE, curve, envelope
+
+**Dot** (of a box):
+One value of a **Distribution**'s box, drawn at its own height, and aside only where it would touch another. Never placed at random
+([ADR-0947](./docs/adr/0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).
+_Avoid_: jitter, swarm in the API, point (a Series' value at a position), marker (an Observation's)
+
+**Span**:
+A Series Kind that holds two values at one position and draws what lies between them. Without names it is a **range**, from the lower value to
+the higher; where its two ends have names, one quantity at two moments or as planned and as it came, it is a **pair**, and either may be the larger
+([ADR-0908](./docs/adr/0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md)).
+_Avoid_: range bar or dumbbell in the API (a kind is the data's, not the drawing's), Interval (that is drawn about a value and says how sure it is), floating bar
+
+**Profile**:
+A Series Kind whose row is one thing measured on several quantities, a trade's delta, vega, days to expiry and rating, each read on a scale of
+its own. The chart's axis names the quantities, its **columns**; the row is a line across their scales, or a dot in a plot of every two of them, a
+**matrix**. It stands at no position: what a selection names is the row
+([ADR-0949](./docs/adr/0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md)).
+_Avoid_: parallel coordinates, scatter matrix, splom in the API (a kind is the data's, not the drawing's), dimension (a column, as in a grid), exposure profile (a curve over time, whose Series Kind is a Level)
+
+**Part**:
+A Series Kind whose value is a quantity that adds up with the others to one whole, and whose place is a path of names in a tree: a market value by asset
+class, desk and issuer. The chart's axis names the **levels**, outermost first; a series is a **branch** of the first level, and what a branch comes to is the
+sum of its parts. Drawn as a **treemap**, rectangles within rectangles, or as a **sunburst**, a ring a level
+([ADR-0950](./docs/adr/0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md)).
+_Avoid_: leaf, node in the API (a Node is a thing Edges join to others, and adds up to nothing), segment (a stretch of a line), slice (a pie's), Stack (parts at one position of an axis)
+
+**Flow**:
+A Series Kind whose value is a quantity that adds up and goes from one place to another: revenue into costs, notional from a region to a desk. The places are the
+names of the chart's axis, its **Nodes**, which stand in **columns**: one after the last that flows into it, or the axis' groups. What comes into a Node and what goes
+out of it are two sums, and may differ. Drawn as a **Sankey diagram**, a band as wide as its value
+([ADR-0951](./docs/adr/0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md)), or, where flows run both ways, as a **chord diagram**: the Nodes are arcs of a ring, in the
+axis' own order, and a flow is a **ribbon** across it with an arrow where it arrives ([ADR-0953](./docs/adr/0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md)).
+_Avoid_: sankey in the API as a kind (a kind is the data's, not the drawing's; it is a form of one), link (two views of a Board), edge (what joins two Nodes of an organization chart or a network, which has no value), cash flow (an Amount on its date)
+
+**Stage**:
+A Series Kind whose value is how much of something got as far as its position, in the order the steps are taken: quotes asked for, quoted, traded, settled. What was
+traded is counted at every Stage up to there, so the values of Stages do not add up. Each is read by its share of the Stage before. Drawn as a **funnel**, the first at
+the top, or as a **pyramid**, the first at the foot, a bar as wide as its value
+([ADR-0952](./docs/adr/0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md)).
+_Avoid_: funnel in the API but for the form (a kind is the data's, not the drawing's), step (how a Rate over an interval is drawn), phase, conversion rate (say the share of the Stage before)
+
+**Gauge**:
+A way to read one series of Amounts or a Level on **dials**, one for each name of the axis, or on **rings** of one dial. An Amount is an arc from zero as long as its
+value, or as its share of its target where it has one; a Level is a needle. All its dials are on one scale, whose ends are written and which no value lies past
+([ADR-0959](./docs/adr/0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md)).
+_Avoid_: speedometer, meter, a kind of series (it is how one is drawn), bullet chart for it (a bar against its target), progress ring
+
+**Polar Chart**:
+A way to draw a chart whose names stand around a middle, clockwise from the top, a **spoke** for each, with every value read outward on one scale that all the spokes share and
+whose round numbers are **rings**. Its Levels are shapes, one a series, which is a radar chart; its Amounts are bars that stand on a ring of their own
+([ADR-0960](./docs/adr/0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md)).
+_Avoid_: spider chart, web chart, rose (its slices widen, and bars here do not), a kind of series (it is how one is drawn), an axis a name (columns of different units are Profiles)
+
+**Task**:
+Something that runs from one moment to another in a **row** of its name, or a **milestone**, which is a moment: a step of a project, a job in the night. A Series Kind whose series holds them. One that has no
+end yet says so. A **link** says that one begins when another has ended, and holds, does not hold, or is not known to. The Consumer's dates are what is drawn: the chart plans nothing
+([ADR-0962](./docs/adr/0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md)).
+_Avoid_: activity, event (that is an Event Mark, which has no length and no row), dependency in the API, lane, resource, x-range, Gantt in the API (it is what a chart of Tasks with links is called)
+
+**Map Chart**:
+A way to draw a chart whose names stand on a map: each at the **Map Outline** of exactly its name, the borders of a region, or at the **Map Place** of its name, a longitude and a latitude,
+both handed in by the Consumer. Its Level colours the region on one scale, and its Amount is a disc whose area is its value. What the chart has no name for is **ground**, drawn pale and read by nothing
+([ADR-0961](./docs/adr/0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md)).
+_Avoid_: choropleth and bubble map in the API (the Series Kind says which it is), geo chart, base map, topology, marker, a kind of series (it is how one is drawn), background for the ground (that is the page's)
+
+**Node**:
+A Series Kind for things that are known by their names and joined to one another: people, companies, counterparties. A Node may have a second line and a value of
+its own, and stands at no position: the chart finds its place, the same one for the same data. What joins two of them is an **Edge**, of whichever series they are,
+with a text at the most. Drawn as a **tree**, from the one above to those under it, each a box, or as a **network**, each a dot with its name beside it and an Edge
+an arrow where the Consumer says that it has a direction
+([ADR-0954](./docs/adr/0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md)). The names a Flow runs between are called its
+Nodes too; those are the axis' own. An Observation's edges join marks whose places are columns.
+_Avoid_: vertex, employee or person in the API (a kind is the data's, not one use's), parent and child (say the one above and those under), relation, link (two views of a Board), graph (a chart), force layout (nothing moves)
+
+**Held Level**:
+A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a
+limit, an inventory. It has a value between its points and is drawn as stairs; beyond its last point nothing is known of it
+([ADR-0944](./docs/adr/0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)).
+_Avoid_: step line (how it is drawn, not what it is), forward fill, Rate over an interval (whose value is of the interval and not at each moment of it)
+
+**Market Depth**:
+What is bid in an order book at each price or higher, and offered at each price or lower, added up from the best price of its side. A helper makes
+it, or a Chart Spec asks for a side by name, as two Held Levels
+([ADR-0944](./docs/adr/0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)).
+_Avoid_: order book (the orders, before they are added up), liquidity, volume (what was traded)
+
+**Price Form**:
+Another way to draw the same price that leaves out part of what each day did: averaged candles (Heikin-Ashi), bricks (Renko), or columns of X and
+O (Point and Figure). A helper makes it, or a Chart Spec asks for it by name, and its name and Note say how
+([ADR-0943](./docs/adr/0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)).
+_Avoid_: chart type, transformation, smoothed candles
+
+**Box**:
+The set size a price must move for Renko to add a brick, or Point and Figure an X or an O. A row in boxes is a **run**: one or more of them, all
+one way ([ADR-0943](./docs/adr/0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)).
+_Avoid_: brick size, tick (the smallest move a market quotes, and an axis' own), block. A Box Plot's box is another thing
+
 **Packed axis**:
 A Dates axis the Consumer declares to give each row of a Price Range one evenly spaced slot, skipping
 the days nobody traded; its title says so. The default is calendar time
 ([ADR-0301](./docs/adr/0301-candles-stand-on-calendar-time-unless-the-consumer-packs-the-sessions.md)).
 _Avoid_: text axis (Excel's name, which says nothing about time), session axis
 
+**Clock**:
+How finely the positions of a Dates axis are said: by the day, the minute, the second or the millisecond, whichever is the
+coarsest that tells every position of the chart's series whole. The chart finds it, and nobody sets it
+([ADR-0816](./docs/adr/0816-a-dates-axis-holds-the-time-of-day-and-names-each-day-once-under-its-times.md)).
+_Avoid_: resolution, granularity, precision, frequency; time axis (there is one Dates axis, with times or without)
+
 **Merged candle**:
-Consecutive candles drawn as one of the market's own periods (a week, a month, a quarter, a year) —
+Consecutive candles drawn as one of the market's own periods (from a minute, an hour and a day to a year) —
 first open, highest high, lowest low, last close, summed volume — when the plot has too few pixels for
 each; the axis title and the tooltip say so
 ([ADR-0302](./docs/adr/0302-past-the-plots-pixels-candles-merge-into-the-markets-own-periods.md)).
@@ -121,6 +317,49 @@ with an **Interpolation Helper**
 ([ADR-0257](./docs/adr/0257-notes-and-interpolated-series-are-the-consumers-said-as-such.md)).
 _Avoid_: smoothed series, fitted series
 
+**Forecast Part**:
+A range of a series' positions whose values the Consumer expects rather than measured, with a required
+**meaning** (`Forecast`, `Estimate`, `Budget`): the line changes its pattern there, bars are paler, and the
+tooltip, the Notes and the files say the meaning. ExChart forecasts nothing
+([ADR-0812](./docs/adr/0812-a-series-says-which-of-its-values-are-forecast-and-the-line-changes-there.md)).
+_Avoid_: projection, extrapolation (a method's reach beyond its quotes, a Segment's), scenario (a Split's)
+
+**Point Label**:
+A text a series writes on the chart beside a point it names, its first, last, highest or lowest drawn, or
+all of them: the value as the tooltip writes it, after the series' name or the point's own where asked.
+None lies over another or over another point's mark, and the Notes count those left out
+([ADR-0813](./docs/adr/0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md)).
+A bar's stands past its end, or inside it on a tag; a Stack writes its total past its own
+([ADR-0817](./docs/adr/0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md)).
+_Avoid_: data label, annotation, callout; label alone, where an axis' or a Chart Spec's `label` column could be meant
+
+**Reference Line**:
+A line a chart's values are read against, at one value, or a band between two or on one side of one, with a
+required name that says what it is (`Limit`, `Target`, `Quarter 3`). It stands on a panel's value axis or on the axis
+of the positions, is no series, and is said in the Notes where the chart does not show it
+([ADR-0814](./docs/adr/0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md)).
+_Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alone, which is a formula's
+
+**Axis Break**:
+A stretch of a vertical axis that a chart leaves out, so that a value far from the others leaves those readable: asked for by the Consumer, who writes its ends
+or has the chart find the widest stretch nothing stands in. One scale runs on past it, a torn band cuts all that passes through, and the Notes say it; one with a value inside
+is not drawn ([ADR-0945](./docs/adr/0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)).
+_Avoid_: scale break, broken axis; gap (a value that is missing); packed axis, which leaves out positions with no session
+
+**Target** (of a chart's bars):
+What each bar of an Amount is read against at its own position, such as each desk's limit or each month's budget, with a required name that says
+which. It is drawn as a line across the bar, is no series, and is never a judgement: the chart says above and below, not good and bad
+([ADR-0909](./docs/adr/0909-an-amount-may-be-read-against-a-target-of-its-own-at-each-position.md)). One value for every bar is a **Reference Line**.
+_Avoid_: goal, comparative measure, bullet in the API (that is the drawing's)
+
+**Event Mark**:
+Something that happened at a position of a chart, a date, a number or a category: a required short name (`Rate cut`)
+and a text that says more, read under the pointer. Its name stands in a strip above the plots, its line runs down
+through them, or ends at the point or the bar of the one series it names. It is no series, and the Notes count the names the strip
+had no room for
+([ADR-0815](./docs/adr/0815-a-chart-names-what-happened-in-a-strip-of-its-own-and-counts-the-names-it-had-no-room-for.md)).
+_Avoid_: flag, annotation, callout, marker (a point's shape), note (a line under the chart); event alone, where a browser's or a component's could be meant
+
 **Interpolation Helper**:
 A general interpolation method in `ExChart.Engine.Interpolation` — linear, bilinear, natural cubic
 spline, linear on triangles — that a Consumer calls explicitly; its result names its method, which the
@@ -139,6 +378,13 @@ which colour is which value; with a **Centre** its colours diverge from that val
 [ADR-0311](./docs/adr/0311-a-consumers-triangle-mesh-is-drawn-as-its-own-triangles.md)).
 _Avoid_: mesh for a grid (a mesh is the Consumer's triangles), heatmap, legend for the Colour Bar
 
+**Contour Map**:
+A Surface seen flat, from straight above: its two axes across and up, a **Contour** (a line through every
+place that has one value, which is written on it) at each round value, and one colour between two of them.
+The viewer turns to it and back; it is not another chart
+([ADR-0948](./docs/adr/0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).
+_Avoid_: Heat Map (a grid of cells, nothing between them), isoline, level (a Series Kind) for a Contour's value
+
 **Chart Filters**:
 What the user narrows a chart to without changing its Chart Definition: the series shown, the x range,
 and a declared axis' mode. Each change is raised to the Consumer and taken back as a parameter, held
@@ -146,12 +392,89 @@ in the data's terms; the chart keeps no View State
 ([ADR-0272](./docs/adr/0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)).
 _Avoid_: chart settings, zoom state
 
+**Selected Point**:
+A point of a chart the user chose, by a click, a key or a box drawn over the plot: its series, its
+position and, where it has one, its Row Key, never a pixel or a mark. The Consumer holds them and
+hands them back, and what is not selected is drawn paler
+([ADR-0935](./docs/adr/0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md)).
+_Avoid_: Selection (a grid's cells), highlighted point (what the pointer is on), brush
+
+**Trail**:
+The names gone into on a chart whose positions open into what is under them, outermost first, written
+above the plot as the way back: `All › Americas › Rates`. The Consumer holds them, as what was *opened*,
+and answers with the bars that are there
+([ADR-0937](./docs/adr/0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)).
+_Avoid_: breadcrumb, drill-down (a pivot's Show Details)
+
+**Chart Sync**:
+What a page makes once and hands to each chart that belongs together: a position read on one is read on
+the others, and a range narrowed on one narrows them all, each found by its date, number or name. It is a
+thing handed over, never a name two charts happen to share
+([ADR-0932](./docs/adr/0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md)).
+_Avoid_: chart group, syncId, linked charts (a Board's link narrows by values)
+
+**Chart Period**:
+A stretch of time counted back from the end of a chart's data, such as `3 months` or `year to date`. As a
+range it moves on with the data, where two dates stay; over dates a chart may offer a button for each
+([ADR-0939](./docs/adr/0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md)).
+_Avoid_: date preset, range selector, time window
+
+**Followed Series**:
+The series a user follows among the others of its panel, by its legend entry, by what the pointer is on or by the
+keys: the others are pale while it is followed
+([ADR-0931](./docs/adr/0931-the-series-the-user-points-at-stands-out-from-the-others.md)).
+_Avoid_: highlighted series, active series, Selected Point (what is chosen, and stays)
+
+**Sketch**:
+What is drawn on a chart by hand: a line, an arrow, a level, an area, a measure, a note. It stands at positions and
+values of the data, never at pixels, and on an axis of names at a name; the Consumer holds the list and hands it back
+([ADR-0942](./docs/adr/0942-the-user-draws-on-a-chart-in-the-datas-terms-and-the-page-holds-what-was-drawn.md)). The user draws one, or an AI
+in a Chart Spec, whose Sketches the user may change and take off
+([ADR-0966](./docs/adr/0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md)). A line the page declares is a Reference Line.
+_Avoid_: annotation, drawing object, overlay (the grid's word), shape
+
+**Crosshair**:
+The lines through the place the pointer or the keys read in a chart, with what that place is worth written in a box on
+each axis: a height to the pixel, a value or a position read as it is
+([ADR-0818](./docs/adr/0818-a-crosshair-writes-the-pointers-place-on-the-axes-as-finely-as-a-pixel-tells-it.md)).
+_Avoid_: guide (the line at the position alone, which every chart has), Reference Line (which the data or the page sets), cursor
+
+**Chart Update**:
+What came for a chart since it was made: points by series, and the first position still held. It makes another
+chart of the one it is put into, which goes on where that one was, with the drag the user holds
+([ADR-0938](./docs/adr/0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md)).
+_Avoid_: append, transaction, patch, refresh
+
+**Update Mark**:
+The pale outline over what the last Chart Update brought or changed, in its series' own colour. It stands until the
+chart changes again
+([ADR-0938](./docs/adr/0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md)).
+_Avoid_: flash, blink, highlight
+
+**Motion** (of a chart):
+The marks of a chart on their way from the values they had to those they have, where the page asks for it. Each frame
+is a chart of values between the two on the axes the chart now has, and everything written is already what it now says
+([ADR-0963](./docs/adr/0963-a-chart-moves-from-what-it-said-to-what-it-says-only-where-the-page-asks-and-nothing-written-moves.md)).
+_Avoid_: transition, tween, animation effect
+
+**Navigator**:
+The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
+show. The frame is moved and stretched to change that range
+([ADR-0934](./docs/adr/0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md)).
+_Avoid_: mini chart, data zoom, brush, overview, scrollbar
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
-Kind, and its Notes, against a published schema with a version. It holds no numbers; one that cannot
-be drawn is refused with a sentence naming where and why
+Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value
+or an Event Mark may be written in it, which the chart then says. One that cannot be drawn is refused with a sentence naming where and why
 ([ADR-0320](./docs/adr/0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).
 _Avoid_: chart config, chart JSON
+
+**Split**:
+A Chart Spec's naming of the column whose values each make a series of their own, so a long table, a row
+a date and desk, draws a line a desk. Each value's series keeps the value as its colour key
+([ADR-0811](./docs/adr/0811-a-chart-spec-splits-a-long-table-into-a-series-a-value-and-names-a-series-look.md)).
+_Avoid_: legend column, group by (nothing is aggregated), breakdown
 
 **Data Handle**:
 The name a host's capability gives a Snapshot it made, which a Chart Spec names instead of its values
@@ -159,11 +482,17 @@ The name a host's capability gives a Snapshot it made, which a Chart Spec names 
 _Avoid_: dataset id, reference
 
 **Board**:
-JSON an AI writes once and a workflow runs without AI: views of the family (grids, pivots, charts)
-laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
+JSON an AI writes once and a workflow runs without AI: views of the family (grids, pivots, charts,
+Figure Views, sheets) laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
 hands on when the user confirms. Drawn by ExBoard, which never rewrites it
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: dashboard, layout, page
+
+**Figure View**:
+A Board's view of one figure, large: an Aggregation of one column over the rows it keeps, or one
+divided by another, with the figures it is compared with, their differences and a small line of its history
+([ADR-0760](./docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)).
+_Avoid_: KPI, card, tile, metric, scorecard
 
 **Board Input**:
 A name a Board gives its data, with each column's name and type, bound by the workflow at run time to
@@ -171,17 +500,49 @@ a source whose shape is checked against it
 ([ADR-0341](./docs/adr/0341-a-board-input-declares-its-columns-and-a-source-answers-its-shape-first.md)).
 _Avoid_: parameter, dataset
 
+**Computed Column**:
+A column a Board Input, or a user of a grid, computes from the others by a formula over the row, with a name and a type
+like a declared column's, though no source ever holds it. A grid's are the Consumer's to hold: the grid asks for one, and
+the Consumer declares it. The text is Excel's structured reference, `=[@pnl]/[@notional]`,
+narrower than a sheet's **Formula**; a value it needs that is missing, or a divisor of zero, makes it Blank
+([ADR-0802](./docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md),
+[ADR-0894](./docs/adr/0894-a-user-adds-a-computed-column-to-a-grid-and-the-consumer-holds-it.md)).
+_Avoid_: calculated column, derived column, calculated field (Excel's, which divides a pivot's sums)
+
+**Entered Column**:
+A column of a Board Input that no source holds and the user fills in on a grid, each value kept by the key that
+names its row and beside the data, which is never edited. It may start as another column's value, and may
+take only the choices its declaration lists
+([ADR-0806](./docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)).
+_Avoid_: input column (a Board Input is another thing), editable column (a grid's own), annotation
+
+**AI Column**:
+An Entered Column whose cells an AI answers, row by row, from the columns it is shown, to one question the declaration asks. An answer
+is kept with what the user filled in until the question or the row's values move, wears a mark, and gives way to what the user writes
+([ADR-0893](./docs/adr/0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md)).
+_Avoid_: AI function (no Formula asks a model), generated column (a database's computed one), prompt column
+
 **Link**:
-A Board's statement that a selection in one view narrows others to the rows whose values in named
-columns are the selected rows' own, compared as tuples, never as a list per column
-([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
+A Board's statement that a selection in one view, or the filters of a pivot, narrow others to the rows whose
+values in named columns are those of the rows selected or shown, compared as tuples, never as a list per column
+([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md),
+[ADR-0884](./docs/adr/0884-a-link-may-narrow-by-a-pivots-filters-so-its-slicers-filter-the-board.md)).
+The rows selected in a chart are those its Selected Points were read from
+([ADR-0936](./docs/adr/0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)),
+or where none is, those under what was opened in it.
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:
-What the user changed while a Board ran (sorts, widths, a pivot's layout, a chart's range), raised as
-one diff the host may lay over the Board next time
+What the user changed while a Board ran (sorts, widths, the groups opened or closed in a grid, a pivot's
+layout, a chart's range and Trail, a sheet's cells, the Entered Columns' values), raised as one diff the host may lay over the Board next time
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
+
+**Cell Revision**:
+A cell of a sheet on a Board that a call sent again changes, with what it held and what it holds. The answer lists them
+for the application, and the user may go through them, keeping each or putting it back
+([ADR-0890](./docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)).
+_Avoid_: proposal, suggestion (it is drawn and counted already), audit entry
 
 **Chart Source**:
 What a chart reads a column through, from one position to another at a number of pixels, answered
@@ -354,6 +715,12 @@ defines whether `contains` is case-sensitive and whether nulls sort first or las
 server-side implementations match it.
 _Avoid_: data provider, repository, feed, data source (which suggests the grid pulls)
 
+**Export Table**:
+What a file is written from: columns, each with a header and a value, and every row of a result in its order. It is plain
+data that knows neither the grid it was made from nor the format it leaves in: a CSV and an `.xlsx` are written from one
+([ADR-1004](./docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md)).
+_Avoid_: table (alone, where a Linked Table or an Excel Table could be meant), report (ExPivot's), dump, print view
+
 **Snapshot**:
 An immutable copy of the Consumer's tabular data at one version, which the Ex family's bundled
 sources read. A change to the data is a new Snapshot, never a rewrite of this one. ExPivot's bundled
@@ -363,10 +730,12 @@ _Avoid_: DataTable, DataSet (.NET's own types), data frame, table (a Linked Tabl
 pivot cache (Excel's word, for a pivot's alone)
 
 **Schema**:
-How a delimited text file is read into a Snapshot: each column's header, kind and format and the
-strings that count as a Blank, and the file's encoding and separator. It is declared, never
-guessed; one suggested from a file's first rows is used only once the user has confirmed it
-([ADR-0064](./docs/adr/0064-the-snapshot-is-the-familys-immutable-data-held-in-columns.md)).
+How a delimited text file or an `.xlsx` worksheet is read into a Snapshot: each column's header, kind
+and format and the strings that count as a Blank, and the file's encoding and separator, or the cells
+that hold the records. It is declared, never guessed; one suggested from a file's first rows is used
+only once the user has confirmed it
+([ADR-0064](./docs/adr/0064-the-snapshot-is-the-familys-immutable-data-held-in-columns.md),
+[ADR-1002](./docs/adr/1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md)).
 _Avoid_: import settings, mapping, dialect, type inference (there is none)
 
 **Culture Table**:
@@ -421,6 +790,44 @@ A structured model of `{column, operator, value}` combined with AND/OR. The cond
 the grid understands it well enough to render UI for it. Anything the model cannot express goes
 alongside as an **Opaque Filter**.
 _Avoid_: predicate, narrowing
+
+**Search**:
+The part of the Filter that looks across columns: a text whose every word must be in the displayed text of one of the
+columns it names. It hides rows, as the rest of the Filter does, and is combined with the columns' own conditions
+([ADR-0852](./docs/adr/0852-a-search-is-a-part-of-the-filter-that-looks-across-the-columns-shown.md)).
+_Avoid_: quick filter, global filter, Find (that hides nothing)
+
+**Search Box**:
+The band above the header with one field, whose text is the Filter's Search.
+_Avoid_: search bar, toolbar
+
+**Filter Row**:
+The row of fields under the header, one for each column that can be filtered, each holding that column's condition as a line of text
+([ADR-0853](./docs/adr/0853-the-filter-row-holds-each-columns-condition-as-a-line-of-text.md)).
+_Avoid_: floating filter, header filter, quick filter
+
+**Period**:
+A run of days named by where today stands in it, "this month" or "the last 30 days", as a condition on a column of dates
+([ADR-0854](./docs/adr/0854-a-period-is-a-name-for-bounds-the-grid-writes.md)). The condition is its first and last days; the name is what
+keeps them today's.
+_Avoid_: relative date, dynamic filter, date range
+
+**Group of Conditions**:
+Conditions on any columns joined by And or by Or, which may hold groups of its own: the part of the Filter that says "A, and either B or C"
+([ADR-0855](./docs/adr/0855-conditions-across-columns-are-one-tree-in-the-filter.md)).
+_Avoid_: advanced filter, expression, query, row group (that gathers rows)
+
+**Filter Builder**:
+The band above the header that says the Group of Conditions in force, and the panel its button opens to put one together.
+_Avoid_: query builder, advanced filter panel
+
+**Column Choice**:
+A column the user can show or hide, shown now or not, as the Consumer names it to the grid ([ADR-0856](./docs/adr/0856-the-column-panel-shows-hides-and-orders-every-column-in-one-place.md)).
+_Avoid_: available column, column definition (that is the column itself)
+
+**Column Panel**:
+The panel that lists every Column Choice, to show, hide and order the columns, and answers once.
+_Avoid_: column chooser, tool panel, sidebar
 
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
@@ -559,7 +966,8 @@ design-system-wide vocabulary; these are one component's)
 **Font Key / Measured Font**:
 A **Font Key** is a font as a grid given a `font` resolves it: a size and a family. A **Measured
 Font** is that font's glyph widths as the browser lays them out, measured once per Font Key and
-document and shared by every grid of that document that resolves to it; it gives the grid its
+document and shared by every grid of that document that resolves to it; a grid has one of its own, and one more for each
+font its cells name ([ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)). The grid's own gives it its
 Cell Metrics, and is measured again only when the browser reports that a face of the family
 loaded ([ADR-0630](./docs/adr/0630-the-browser-measures-each-font-once-per-document-so-a-grid-takes-any-size-and-family.md)).
 With a `font`, the font family stops being a Visual Token whose setter owes the widths: the grid
@@ -580,8 +988,16 @@ _Avoid_: Ctrl (that names one platform's key), Cmd, accel key
 The single input floated over the cell being edited. **Never placed inside the row** — that
 breaks row memoisation
 ([ADR-0010](./docs/adr/0010-chrome-seams-column-menu-editor-loading.md)). This is where
-uncommitted text lives.
+uncommitted text lives. Over a Wrapped Column's cell, or a text with line breaks, it holds them and is as tall
+as its lines ([ADR-0879](./docs/adr/0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md)).
 _Avoid_: input, editing cell
+
+**Column Editor**:
+What a column declares about how its cells are written: a **choice** from a list, a **number**, a **date**
+from a calendar ([ADR-0851](./docs/adr/0851-a-dates-editor-has-a-calendar-under-it-and-the-text-is-the-one-copy-of-the-day.md)), or a **checkbox**. It says what stands beside the Cell Editor and how its text is read, and never replaces it; a
+checkbox opens no Cell Editor, since its press is the write
+([ADR-0850](./docs/adr/0850-a-column-declares-the-editor-its-cells-are-written-with.md)).
+_Avoid_: cell type, input type, widget, picker
 
 **Keyboard Field**:
 The unseen text field of a grid's own that holds the keyboard while a cell is selected and no edit
@@ -622,7 +1038,7 @@ _Avoid_: event queue, input pipeline, serialised input
 **Input Root**:
 The outermost element of a product instance, where its Input Order is heard: a grid's root for an
 ExGrid on its own, the Sheet's for an ExSheet, the pivot's for an ExPivot. A surface rendered outside
-it (a Wrapper's dialog) is heard with it only while it is open
+it (a Wrapper's dialog, a Field List at its Field List Place) is heard with it only while it joins it
 ([ADR-0240](./docs/adr/0240-input-to-one-product-instance-is-taken-in-one-order.md)).
 _Avoid_: host element, container
 
@@ -687,7 +1103,7 @@ _Avoid_: focus mode, edit mode (confusable with Caret)
 
 **Cell State**:
 The generic vocabulary the grid understands for "this cell is in an unusual state" — normal /
-stale / missing / error / modified. The appearance belongs to the theme; any accompanying data
+stale / missing / error / modified / generated. The appearance belongs to the theme; any accompanying data
 (tooltip text, for instance) stays opaque and is rendered by the Consumer. **The Consumer's own
 vocabulary does not enter the grid**
 ([ADR-0006](./docs/adr/0006-grid-owns-a-generic-cell-state-vocabulary.md)).
@@ -699,7 +1115,7 @@ value-derived half of "why a cell looks different": decided by looking at the va
 by the Consumer on the Column, where a Cell State cannot be derived from the value and is asked
 for from outside. A tone names a meaning, never a colour; the grid paints none of its own
 ([ADR-0006](./docs/adr/0006-grid-owns-a-generic-cell-state-vocabulary.md)).
-_Avoid_: colour, conditional formatting, style
+_Avoid_: colour, conditional formatting (that is a Sheet's **Conditional Format**, below), style
 
 **Cell Metadata**:
 Information a cell carries that is not the value itself. It affects display and decoration but is
@@ -722,6 +1138,21 @@ dates become `####`** — truncated text is visibly truncated, whereas a truncat
 like a different, perfectly valid number**
 ([ADR-0016](./docs/adr/0016-column-width-and-overflow.md)).
 _Avoid_: truncation, ellipsis (that names the permitted behaviour, not the state)
+
+**Overhang**:
+The part of a cell's text that stands over the empty cells beside it, as a report's title does in Excel. Only text on one
+line has one, up to the next cell that holds something, and only in a grid whose Consumer says which cells hold
+something, as ExSheet does. The cells under it stay empty: it is a picture, not their text
+([ADR-0874](./docs/adr/0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md)).
+_Avoid_: overflow (that is not fitting, whatever is then shown), spill (that is a Formula's array), merged cell
+
+**Merged Cell**:
+A rectangle of two or more of a Sheet's cells that is one cell: to select, to edit, to paint. Its **first cell**, at the top left,
+holds its Entry, its Cell Format and its Annotation; the others are **covered**, and hold none. A range of cells holds it whole or
+not at all. To the grid it is a rectangle the Grid Source hands with its rows
+([ADR-0877](./docs/adr/0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md)).
+_Avoid_: merged range, span (what a cell of an HTML table has), master cell, slave cell, hidden cell (a covered one: hidden is what a row or
+a column is)
 
 **Prerendered**:
 A grid painted before it can hear what it will hear — its rows are on screen, but a key pressed
@@ -778,14 +1209,60 @@ column the two mean different things
 ([ADR-0054](./docs/adr/0054-delete-raises-a-clear-intent-not-a-paste-of-nothing.md)).
 _Avoid_: delete (that is the key, and suggests removing rows), erase, empty paste
 
+**Full Text**:
+The whole of a text the grid painted cut or as `####`, shown under the cell or the header the pointer rests on. A cell's
+message, the Consumer's own sentence, stands in its place
+([ADR-0859](./docs/adr/0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md)).
+_Avoid_: tooltip (that names the box, which a cell's message uses too), overflow text
+
+**Empty Message**:
+What a grid with no rows says in their place where the Consumer asks for it: that there are none, or that the Filter leaves none,
+with a button that clears it
+([ADR-0859](./docs/adr/0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md)).
+_Avoid_: no-data overlay (an Overlay is the thin diff over the rows), placeholder (that is a row not read yet)
+
+**Insert Rows Intent** / **Delete Rows Intent**:
+The notifications that the user asked for new rows beside the Selection, or for the rows it touches to go. The grid adds and
+deletes nothing: the Consumer writes its data and says what it did, and the grid moves the Focus to it
+([ADR-0858](./docs/adr/0858-rows-are-added-and-deleted-by-the-consumer-and-the-grid-goes-to-them.md)).
+_Avoid_: insert or delete of cells (nothing shifts), Clear Intent (that empties cells and keeps the rows)
+
+**Unsaved Changes**:
+What the user has changed in a Consumer's rows and the server has not been told yet: per row, the version the server is known
+to hold beside the user's own. The source keeps them, never the grid, and live data is not among them
+([ADR-0858](./docs/adr/0858-rows-are-added-and-deleted-by-the-consumer-and-the-grid-goes-to-them.md)).
+_Avoid_: dirty rows, draft, batch edit (nothing is held back from the source), history (that is the order of the edits, and Undo's)
+
 **Edit Verdict**:
 The Consumer's judgement on one commit, asked by the grid at the moment of committing —
 **Accept** / **Flag** (applied, painted as Error with a message) / **Reject** (the editor stays
-open; Escape remains the only exit without applying). A Reject judges **the value**, which is why
+open; Escape remains the only exit without applying) / **Discard** (the edit ends as Escape ends it, for a
+Consumer that asked its user, who gave it up). A Reject judges **the value**, which is why
 the place to correct it stays open and every gesture that would commit that value stops — as
 against a **Refusal**, which judges the operation
-([ADR-0034](./docs/adr/0034-validation-is-a-consumer-verdict-enforced-only-at-the-editor.md)).
-_Avoid_: validation result, error (that is a Cell State), refusal (that judges the operation)
+([ADR-0034](./docs/adr/0034-validation-is-a-consumer-verdict-enforced-only-at-the-editor.md),
+[ADR-0774](./docs/adr/0774-a-cell-button-may-stand-beside-the-focus-alone-and-a-verdict-may-end-the-edit.md)).
+_Avoid_: validation result, error (that is a Cell State), refusal (that judges the operation),
+Data Validation (that is a Sheet's rule, below)
+
+**History**:
+What a grid asks on Ctrl+Z and Ctrl+Y: whether there is a step to undo or redo, and to take it. The Consumer hands it over
+and owns it; it is the bundled **Undo Stack** or its own store's
+([ADR-0790](./docs/adr/0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)).
+_Avoid_: undo manager, command history
+
+**Undo Stack**:
+The History the library bundles: the steps taken, in the order they were done, and those undone. A step is one gesture's
+writes, however many rows they reach, or one thing the Consumer did elsewhere and recorded. An ExSheet keeps one of its own
+([ADR-0048](./docs/adr/0048-a-sheet-document-holds-entries-and-exsheet-holds-the-one-undo-stack.md)).
+_Avoid_: undo log, transaction (nothing is held open)
+
+**Restored**:
+What the last undo or redo put back, said by the Grid Source beside the rows. The grid selects those cells, brings the
+first into view and says how many there are; where the step only took rows out, it goes to where they stood. A live change
+is never Restored
+([ADR-0790](./docs/adr/0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)).
+_Avoid_: reverted, rolled back
 
 **Pending Commit**:
 A commit whose Edit Verdict, or whose Edit Intent's refusal, the Consumer has not answered yet. The
@@ -854,7 +1331,7 @@ Moving the Focus to the next cell whose displayed text matches what the user typ
 every row — not only the painted ones. The grid asks and the Consumer answers with a position,
 as it answers for sort and filter; the grid only moves the Focus
 ([ADR-0055](./docs/adr/0055-find-is-asked-of-the-consumer-like-sort-and-filter.md)).
-_Avoid_: search (that is the filter panel's box over the value list), filter (that hides rows;
+_Avoid_: search (that is the filter panel's box over the value list, or the Filter's **Search**, which hides rows), filter (that hides rows;
 Find hides nothing), lookup
 
 **Find All**:
@@ -938,6 +1415,19 @@ clipboard changed shows none
 ([ADR-0170](./docs/adr/0170-a-copy-outlines-its-range-with-dashes-while-the-clipboard-still-holds-it.md)).
 _Avoid_: marquee, marching ants (they move; this does not), copy mode, cut-copy mode (Excel's
 names for a state the grid does not have: its paste never reads from the outline)
+
+**Large Copy**:
+A copy of more cells than one task of the browser writes, 20,000. It is made a part at a time, so the page goes on
+answering, and written without the browser's own copy event
+([ADR-0980](./docs/adr/0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)).
+_Avoid_: big copy, background copy (nothing goes on once the tab is closed), export (a file, and the Consumer's)
+
+**Copy Notice**:
+What the grid shows of a copy that is not over at once: a bar across its top edge as long as the part done, and a line
+under the header that says how far the copy has come, holds the button that cancels it, and then says how many cells were
+copied or why none were. It goes at the user's next input. A copy that is over at once shows none; a refused one always
+does ([ADR-0980](./docs/adr/0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)).
+_Avoid_: toast, snackbar, progress dialog
 
 **Anchor** *(retired by ADR-0052)*:
 ADR-0012's name for the fixed end of range extension. Under ADR-0052 the fixed end is the
@@ -1026,8 +1516,47 @@ panning sideways, and it **costs directly**: pin enough columns and the resident
 back where virtualisation found it
 ([ADR-0004](./docs/adr/0004-cap-the-cells-touched-per-frame.md)). Which columns are pinned is
 **View State**, not a property of the Column — combined with the column order the Consumer owns,
-"the leading N" expresses it.
+"the leading N" expresses it, and "the trailing N" the ones held at the other edge
+([ADR-0857](./docs/adr/0857-the-last-columns-can-be-pinned-at-the-viewports-right-edge.md)).
 _Avoid_: frozen, sticky, locked (those name the mechanism or Excel's wording, not the state)
+
+**Row Height**:
+How tall a row stands, in CSS pixels. Every row stands at the grid's, one number the Consumer sets or the
+**Density** gives, but for those the source names a height of their own for. It is declared and never
+measured from what a row holds. A Sheet's is **automatic**, the Sheet's own or as tall as the wrapped text of the row, counted
+and recorded nowhere, or **set by hand**, recorded in points as Excel's is
+([ADR-0013](./docs/adr/0013-fixed-row-height.md),
+[ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
+_Avoid_: line height (a line of text's), auto height, dynamic height
+
+**Row Heights**:
+What a Grid Source names of the rows that are not at the grid's **Row Height**: the whole result's, by
+position, the rows outside the Window among them, because where a row stands is the sum of every height
+above it. Immutable: the same object says that none changed
+([ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
+_Avoid_: height map, size cache, offsets (the sums the grid makes of them)
+
+**Row Panel**:
+Room between a row's cells and the next row, open or closed, that the Consumer fills with what belongs to
+that row: a form, a chart, a grid of its own. The Grid Source says which are open and how tall each is. It is
+**not a row**: it has no position, and the count, the Selection, a copy, a paste, Find, a Sort and a Filter know
+nothing of it
+([ADR-0876](./docs/adr/0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md)).
+_Avoid_: detail row (a **Detail** is an ordinary row), master and detail, expanded row, nested row
+
+**Wrapped Column**:
+A Column whose text stands on as many lines as it takes in the column's width, broken by the grid and
+never by the browser, instead of on one line cut with an ellipsis. Only text wraps: a number or a date is
+shown whole or as `####`
+([ADR-0872](./docs/adr/0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)).
+_Avoid_: multiline column, word wrap (it also breaks between words, and inside one)
+
+**Row Fit**:
+How tall a row stands to show the text of its **Wrapped Columns** whole, counted from the text and the
+font's widths. The grid tells its source what to count by, and the source answers with its **Row
+Heights**; a height of the row's own, one the user gave it, say, comes first
+([ADR-0872](./docs/adr/0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)).
+_Avoid_: auto height (it is not measured), auto-fit (Excel's command)
 
 **Pinned Row**:
 One of the result's first rows held under the header, or one of its last rows held against the Viewport's
@@ -1115,7 +1644,26 @@ grid's: `GridSource.from` makes Row Groups, orders them and holds which are open
 Window in which some rows play the Group or the Total role (**Row Kind**), draws a row's toggle where it is
 told whether the row is open, and notifies a press. A closed Row Group's rows are not in the result
 ([ADR-0710](./docs/adr/0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)).
-_Avoid_: outline, tree, parent and child (the grid is told no depth), Header Group (columns), pivot group
+_Avoid_: outline, tree, parent and child (a group row is made, not one of the data), Header Group (columns), pivot group
+
+**Row Tree**:
+The rows of a result shown each under its **parent row**, which it names by Row Key. A parent is one of the data's own rows,
+unlike a **Row Group**'s group row, and may show figures of the rows under it in place of its own. Like Row Groups it is the
+**source's**: `GridSource.from` arranges the rows and holds which are open, and the grid is told of no parent and no child
+([ADR-0861](./docs/adr/0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md)).
+_Avoid_: tree data, nested rows, master-detail (a panel under a row), Row Group (rows that share a value)
+
+**Group Panel**:
+The band above the header that holds the columns the rows are grouped by, outermost first, each as a chip. A header dropped on it asks
+to group by that column. The **Consumer** holds the list and groups the source by it; the grid only says what was asked
+([ADR-0862](./docs/adr/0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md)).
+_Avoid_: group bar, drop zone, pivot area (**ExPivot**'s Areas make a report)
+
+**Row Depth**:
+How many rows a row stands under, 0 for the outermost, as the Consumer or the source declares it (`rowDepth`). The grid sets the
+row's toggle and text in by it and tells assistive technology the level; it learns no parent and no children, and computes
+nothing from it ([ADR-0860](./docs/adr/0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md)).
+_Avoid_: level (a group's place among the columns grouped by), indent (what is painted), hierarchy
 
 **Held Group Row**:
 The group row of an open **Row Group** kept under the header while the group's rows scroll by. It is the row itself at its
@@ -1132,6 +1680,12 @@ and no state.
 _Avoid_: banded rows (a band here is an overlay rectangle — the Focus band, the hover band),
 zebra, striped (MudBlazor's word, which its Wrapper maps onto this)
 
+**Value Run**:
+Rows one after another on screen that hold the same value in a column that shows repeated values once. The value stands in the
+first of them in sight, and no rule is drawn between them. Appearance only: every row still holds its value, and is selected,
+copied and edited by itself ([ADR-0878](./docs/adr/0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md)).
+_Avoid_: merged cell (a Sheet's, which is one cell), span, group (a group has a row of its own)
+
 **Action Column**:
 A column whose cells carry **declared actions**. The Consumer supplies the icon or label, but the
 meaning — "pressing this fires something" — belongs to the core. **Painted as plain markup and
@@ -1142,9 +1696,49 @@ _Avoid_: button column, command column
 **Cell Button**:
 A button the Consumer declares for one value cell, which the grid draws at the cell's right edge and whose
 press it notifies; the cell's text keeps out from under it. What it opens is the Consumer's, under the cell.
-ExSheet's AutoFilter puts one in each cell of a table's header row
+ExSheet's AutoFilter puts one in each cell of a table's header row. One declared for the Focus alone stands beside the
+cell while the Focus is on it, over the next cell, and takes nothing from the text
+([ADR-0774](./docs/adr/0774-a-cell-button-may-stand-beside-the-focus-alone-and-a-verdict-may-end-the-edit.md)): a **Data Validation**'s list opens from one
 ([ADR-0734](./docs/adr/0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)).
 _Avoid_: dropdown cell, filter button (for the grid's seam)
+
+**Cell Bar**:
+A band the Consumer declares behind one cell's text, from one share of the cell's width to another, with an axis where
+it wants one. The grid draws it and does not know what its length means
+([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
+_Avoid_: data bar (that is a Sheet's **Data Bar**, below), progress bar, sparkline (that is a **Cell Sparkline**)
+
+**Cell Icon**:
+A small drawing the Consumer declares at the left of one cell's text, with the words a reader is told. The text keeps
+out from under it. It is no button: a press on it is a press on the cell
+([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
+_Avoid_: icon set (that is a Sheet's **Icon Set**, below), badge, glyph
+
+**Cell Sparkline**:
+A small chart the Consumer declares in one cell, behind its text or beside it: a line, columns, or wins and losses, of a
+row's own numbers, with the words a reader is told. The grid draws it and does not know what it is of; a
+function the Consumer calls makes it from numbers. A Board asks for one beside a grid's number by a column's **trend** ([ADR-0958](./docs/adr/0958-a-boards-grid-draws-a-columns-trend-beside-its-number.md))
+([ADR-0956](./docs/adr/0956-a-consumer-declares-a-small-chart-in-a-cell-and-the-grid-draws-it.md)).
+_Avoid_: mini chart, trend column, chart (that is ExChart's)
+
+**Cell Colour Scale**:
+What turns a Consumer's number into a cell's Fill and the text's colour that reads on it: two numbers or more, each with its
+colour, and a colour between theirs for a number between them. A function the Consumer calls, not a setting of the grid's; a
+Sheet's **Conditional Format** of colours is the Sheet's own
+([ADR-0957](./docs/adr/0957-a-colour-scale-turns-a-consumers-number-into-a-cells-fill-and-a-text-that-reads-on-it.md)).
+_Avoid_: heat map (that is a chart), gradient, colour rule
+
+**Cell Mark**:
+A small triangle the Consumer declares in one cell's top-right corner, with the words a reader is told, for a cell that has
+something said about it. It takes no room from the text and is no button
+([ADR-0775](./docs/adr/0775-a-consumer-declares-a-mark-in-a-cells-corner-and-the-grid-draws-it.md)).
+_Avoid_: indicator, flag (that is an Edit Verdict), comment mark (a Sheet's **Annotation** is what one of them is for)
+
+**Header Button**:
+A button the Consumer declares for a column's header or a **Header Group**, which the grid draws at the header's right, in
+the column menu's place, and whose press it notifies with where the header stands. What it opens is the Consumer's
+([ADR-0911](./docs/adr/0911-a-consumer-declares-a-header-button-the-grid-draws-it-and-notifies-its-press.md)).
+_Avoid_: column menu (that is the grid's own), filter button
 
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that
@@ -1222,7 +1816,7 @@ it is now in a time zone: the Consumer's, or else the browser's. Until one is kn
 _Avoid_: system date, server date, current date
 
 **Sheet Seed**:
-The number `RAND` and `RANDBETWEEN` draw from, held by the Workbook for every one of its Sheets. With
+The number `RAND`, `RANDBETWEEN` and `RANDARRAY` draw from, held by the Workbook for every one of its Sheets. With
 the Sheet's name, the cell, the call and the count of changes since the Workbook was opened, it decides
 each draw, so the same seed and the same changes give the same draws, and a change on any Sheet draws
 again on all of them. It is the Consumer's `Seed` when one is given, or else one ExSheet chooses when it
@@ -1232,8 +1826,8 @@ _Avoid_: random state, RNG state
 
 **Volatile Function**:
 A function whose answer can change while no cell its Formula names changes — `OFFSET`, which reads
-a Reference it computes, `INDIRECT`, which reads one written as text, `NOW`, and `RAND` and
-`RANDBETWEEN`, which draw again at each change. A Formula that calls one is recalculated in every
+a Reference it computes, `INDIRECT`, which reads one written as text, `NOW`, and `RAND`,
+`RANDBETWEEN` and `RANDARRAY`, which draw again at each change. A Formula that calls one is recalculated in every
 recalculation
 ([ADR-0124](./docs/adr/0124-volatile-functions-are-recalculated-after-every-change.md)).
 _Avoid_: dynamic function, live function
@@ -1244,6 +1838,17 @@ What a Formula whose result is an array does: its first Value shows in the Formu
 Entry. A cell of the Spill Range that holds an Entry stops it, and the Anchor shows `#SPILL!`
 ([ADR-0125](./docs/adr/0125-a-formula-whose-result-is-an-array-spills-as-excel-365s-does.md)).
 _Avoid_: array formula (Excel's older, entered-with-Ctrl+Shift+Enter kind), overflow
+
+**Implicit Intersection**:
+Taking one Value of a range by where the Formula stands: the range's cell on the Formula's own row, or in its own column. `@`
+before the range asks for it; a Formula without `@` spills
+([ADR-0834](./docs/adr/0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md)).
+_Avoid_: single-value mode, legacy evaluation
+
+**Lifting**:
+Applying a function to each Value of an array given where it wants one Value; its answers are an array
+([ADR-0836](./docs/adr/0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md)).
+_Avoid_: vectorizing, broadcasting (which names only how arrays of two sizes are paired), mapping
 
 **Anchor**:
 The cell whose Formula **Spill**s. `A1#` names its Spill Range.
@@ -1257,8 +1862,8 @@ _Avoid_: spill area, array range
 An Entry beginning with `=`, written in Excel's syntax, that computes a Value from other cells'
 Values. A function ExSheet does not know yields `#NAME?`; it is never guessed at
 ([ADR-0047](./docs/adr/0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md)).
-_Avoid_: expression, calculation, computed column (that is ExGrid's — a Column whose accessor
-computes)
+_Avoid_: expression, calculation, computed column (that is ExGrid's, a Column whose accessor
+computes, or a Board Input's or a grid's, its **Computed Column**)
 
 **Reference**:
 The part of a Formula that names cells — `A1`, `$A$1`, `A1:B2`, and with the Sheet named,
@@ -1285,6 +1890,20 @@ Consumer tells it from Excel's own Error Value by `Value.IsRefused`
 Refusal**, which is the grid's "no" to an operation and never computes a Value. *(2026-10-13, decided with the user.)*
 _Avoid_: refusal (for the Formula; that is the grid's), refused value
 
+**Defined Name**:
+A name that stands for a Formula, a place, a constant or a calculation, in every Formula that reads it: `TaxRate` in
+`=E7*(1+TaxRate)`. It is the Workbook's, or one Sheet's own, which that Sheet's Formulas read first. Every Reference in what
+it stands for is absolute and names its Sheet
+([ADR-0832](./docs/adr/0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md)).
+_Avoid_: named range (it may stand for no range), variable, alias
+
+**Sheet Table**:
+A named rectangle of a Sheet's own cells, with a header row or none, rows of data and a totals row or none, whose columns
+Formulas read by name: `SUM(Sales[Revenue])`, and `Sales[@Cost]` for the row the Formula stands in. It is Excel's Table, and
+grows as rows are typed below it. Unlike a **Linked Table**, its rows are the Sheet's, not the Consumer's
+([ADR-0833](./docs/adr/0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md)).
+_Avoid_: table (alone, where a Linked Table could be meant), list object, Excel Table (that is the one in a file)
+
 **Linked Table**:
 A named table of rows the Consumer supplies to ExSheet, which Formulas read with Excel's
 structured references — `SUM(Positions[PV])`. Its rows are reached by key through functions
@@ -1296,6 +1915,13 @@ older value — and `IFERROR` does not catch the wait. The Consumer may declare 
 several together, as its key; a snapshot in which a key repeats is refused, and the table waits again ([ADR-0049](./docs/adr/0049-linked-tables-are-the-consumers-data-read-by-key.md), [ADR-0058](./docs/adr/0058-a-formula-points-across-grids-through-a-pointing-scope.md)).
 _Avoid_: external reference (Excel's name for a reference into another workbook), data
 connection, link
+
+**Custom Function**:
+A function an application declares to a Workbook, beside Excel's, which its Formulas call by name — `DESK.FEE(A2,B2)`. It
+says what each argument takes, and its answer is a Value, an array of them, or a refusal of the Formula when its code
+throws. A name of Excel's is never one. It is the application's code, never part of a document
+([ADR-0843](./docs/adr/0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)).
+_Avoid_: user-defined function, UDF (Excel's, which a workbook carries), macro, add-in
 
 **Pointing Scope**:
 The Sheets and grids a Consumer groups so that a Formula can **Point** across instances. For each
@@ -1341,10 +1967,18 @@ _Avoid_: file, workbook, Snapshot (that is the Consumer's tabular data), save da
 
 **Open Report**:
 What reading an `.xlsx` file returns beside the Workbook Document: what the file held that ExSheet did
-not carry (merged cells, conditional formatting, a theme link, …), and the cells whose functions
+not carry (merged cells, hyperlinks, a theme link, …), and the cells whose functions
 ExSheet does not support, each with its Sheet and place. The application tells the user
 ([ADR-0330](./docs/adr/0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md)).
 _Avoid_: warnings, import log, lossy report
+
+**Unread Cell**:
+A cell opened from a file whose Formula ExSheet does not compute, because it reads another workbook, say. It keeps
+the Formula as the file spells it and shows the Value the file saved, which follows no change. It is marked, and so is
+every cell computed from it ([ADR-0835](./docs/adr/0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md)).
+**Not a Refused Formula**, which ExSheet read and will not answer, and which shows no Value; an Unread Cell its file
+saved no Value for shows a refusal all the same.
+_Avoid_: broken cell, stale cell (Stale is the Cell State it wears), external cell
 
 **Workbook Document**:
 The serialisable form of a Workbook: its Sheets in order, the Sheet shown, its culture and its
@@ -1413,6 +2047,12 @@ total is computed from these parts, whether the report is computed locally or on
 ([ADR-0066](./docs/adr/0066-expivot-asks-a-pivot-source-and-a-server-answers-with-leaf-aggregates.md),
 [ADR-0151](./docs/adr/0151-server-pivots-send-report-windows-and-share-the-local-engine.md)).
 _Avoid_: cube (the engine's own word for what it holds), summary, pre-aggregate, rollup
+
+**Tally**:
+The distinct values among a cell's records, with how many of the records carry each: the part of a Leaf
+Aggregate from which a Distinct Count or a Median is computed, because neither can be had from two groups'
+figures ([ADR-0880](./docs/adr/0880-a-leaf-carries-a-tally-so-distinct-count-and-median-are-right-at-every-total.md)).
+_Avoid_: histogram, frequency table, value list (the filter panel's)
 
 **Level Aggregate**:
 The same parts as a Leaf Aggregate, for one group the report shows rather than one combination at the
@@ -1493,6 +2133,35 @@ appears later is shown
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: filtered item, excluded value, and Filter (that is ExGrid's model of conditions)
 
+**Saved Report**:
+A Pivot Layout under a name, in a list the Consumer keeps and the Pivot Toolbar opens
+([ADR-0887](./docs/adr/0887-saved-reports-are-the-applications-and-the-pivot-toolbar-opens-saves-and-deletes-them-by-name.md)).
+_Avoid_: view, saved view, bookmark, preset
+
+**Item with No Data**:
+An Item of a field that no record under its parent carries, laid out all the same, its cells empty, because the field was
+told to show them. A month without a sale is one
+([ADR-0885](./docs/adr/0885-a-field-shows-its-items-with-no-data-and-an-empty-cell-shows-the-text-the-layout-gives.md)).
+_Avoid_: empty item, missing item, and Blank (a record with no value, whose Item is `(blank)`)
+
+**Date Filter**:
+A filter that shows a field's Items by their calendar day: against a day or two, in a period told from today such as last
+month, or in one quarter or month of any year
+([ADR-0882](./docs/adr/0882-a-field-of-dates-is-filtered-by-its-days-and-a-field-may-carry-several-filters.md)).
+_Avoid_: period filter, date range, relative date
+
+**Slicer**:
+A placed field's Hidden Items drawn as buttons above the report, one for each Item, pressed while the report
+shows it. It is another way to set the one filter the field has, never a second filter
+([ADR-0881](./docs/adr/0881-a-slicer-is-a-placed-fields-filter-drawn-as-buttons.md)).
+_Avoid_: filter bar, chips, quick filter; and slice for it (work done in slices between frames is something else)
+
+**Timeline**:
+The Slicer of a field of dates: a tile for each year, quarter, month or day the data runs over, pressed while the
+report shows its days. It sets the field's Date Filter
+([ADR-0883](./docs/adr/0883-a-timeline-is-a-slicer-of-a-field-of-dates-and-writes-its-date-filter.md)).
+_Avoid_: date slicer, date range picker
+
 **Order Key**:
 A Pivot Field's function from a value to what its Items are ordered by, ascending — a tenor to its
 length. An Item it gives no key comes after the keyed ones. It orders Items and never makes two
@@ -1506,6 +2175,25 @@ Field may be several Value Fields
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: data field (Excel's older name), measure, metric
 
+**Base Field**:
+The Pivot Field a Value Field's Show Values As is calculated in: the running total *in Month*, the difference
+between *Regions*. Only a calculation that compares or adds up a field's Items has one
+([ADR-0780](./docs/adr/0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)).
+_Avoid_: along, by, axis field, dimension
+
+**Base Item**:
+What a value is compared with, among the Items of the Base Field: the one before it (*previous*), the one after it
+(*next*), or one named Item
+([ADR-0780](./docs/adr/0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)).
+_Avoid_: reference value, baseline, comparison Item
+
+**Field Group**:
+A Pivot Field's values sorted into fewer Items, held in the layout: a field of numbers in ranges (`0-9`, `10-19`), or a
+field of dates by a unit of the calendar (its months, its weeks). Placed as a field is, under the field's own name or
+one of its own, *Years (Date)*; the Pivot Source answers with the groups as Items
+([ADR-0783](./docs/adr/0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md)).
+_Avoid_: bin, bucket, date part (that is a field the Consumer declares), Group (alone; that is ExGrid's rows)
+
 **Aggregation**:
 How a Value Field summarises the records at a cell — Sum, Count, Average, Max, Min, Product, Count
 Numbers, StdDev, StdDevp, Var, Varp; Excel's "Summarize Values By". A total is aggregated from its
@@ -1513,10 +2201,24 @@ records, never from the totals below it
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: function (that is a Formula's), rollup, reduce
 
+**Field Folder**:
+A name the Consumer arranges Pivot Fields under in the Field List, in folders within folders where wanted. It says where a
+field is looked for and nothing of what it is: no Pivot Layout, source or report knows of one
+([ADR-0910](./docs/adr/0910-the-field-list-stands-in-the-consumers-folders-which-no-layout-knows.md)).
+_Avoid_: group (that is Group…'s), category, display folder
+
+**Custom Aggregation**:
+A name and arithmetic over Aggregations of one field or several, which a Value Field carries in place of an
+Aggregation, such as Sum of Revenue divided by Sum of Units; evaluated at every cell and total over its own records'
+([ADR-0888](./docs/adr/0888-a-custom-aggregation-is-arithmetic-over-aggregations-carried-in-the-layout.md)).
+_Avoid_: calculated field (Excel's, which its user types), measure, aggregate function
+
 **Σ Values**:
 The pseudo-field that says where the Value Fields' captions stand when there are two or more — in
-Columns, where Excel puts it, or in Rows. In the first version it is always innermost
-([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
+Columns, where Excel puts it, or in Rows, innermost or at any place among the fields there. Above others, it
+divides the report into one block for each Value Field, and the fields below it are laid out in each
+([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md),
+[ADR-0782](./docs/adr/0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md)).
 _Avoid_: data field, measures dimension
 
 **Pivot Report**:
@@ -1526,6 +2228,13 @@ computed and read-only
 ([ADR-0059](./docs/adr/0059-expivot-is-a-pivot-table-drawn-by-exgrid-as-its-consumer.md)).
 _Avoid_: pivot table (the whole product on screen), result (ExGrid's word for rows after a
 filter), view
+
+**Pivot Chart**:
+The chart of a Pivot Report, made from the report itself: a position for each row with no row under it, a
+series for each column Item and Value Field, totals left out and filters as the table has them. It is a
+Chart Definition, drawn by the chart the Consumer already has; no component is called one
+([ADR-0752](./docs/adr/0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md)).
+_Avoid_: PivotChart component, chart view, report chart
 
 **Stale Report**:
 A Pivot Report left on the last version of the data it could be computed from, because the newest
@@ -1551,7 +2260,14 @@ The pane where the user builds the report: every Pivot Field with a checkbox and
 four Areas, with drag and drop and each placed field's menu — Excel's "PivotTable Fields". ExPivot
 decides what each gesture means; its Chrome draws it
 ([ADR-0061](./docs/adr/0061-the-field-list-is-excels-pane-and-the-core-decides-what-a-move-means.md)).
+It stands beside the report, or at its **Field List Place**
 _Avoid_: field chooser, designer, pivot panel
+
+**Field List Place**:
+The element of the Consumer's page, outside the pivot, that a pivot's Field List stands in instead of
+beside the report: a side panel's, a drawer's. It may leave the page and come back; the Field List
+stays the pivot's ([ADR-0784](./docs/adr/0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md)).
+_Avoid_: host, container, docked or floating Field List
 
 **Pivot Toolbar**:
 The band above a Pivot Report: the report filter band on its left, and on its right Layout ▾
@@ -1571,13 +2287,81 @@ _Avoid_: drill-through, drill-down (Excel's older name), underlying data
 
 **Cell Format**:
 How a Sheet's cell is shown, recorded apart from its Entry: its **Number Format**, **Alignment**,
-**Font**, **Fill**, **Border** and **Locked**. It is recorded at three levels, cell over row over column, so
+**Font**, **Fill**, **Border**, **Locked** and **Text Placement**. It is recorded at three levels, cell over row over column, so
 formatting a whole column records one thing, and a cell may hold a Cell Format and no Entry. It is
 document data, recorded in the Sheet Document: a colour in it is the user's choice and is painted
 as recorded. Not ExGrid's Column `Format`, which turns a value into the text shown for it
 ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).
 _Avoid_: style (Excel's named Cell Styles, and the CSS attribute), formatting (the act of setting
 one), format on its own
+
+**Conditional Format**:
+One rule of a Sheet: the ranges it applies to, a condition the engine judges for each of their cells, the
+**Conditional Look** it shows where the condition holds, and Excel's Stop If True. The Sheet holds them in their
+order, the first deciding first; they are document data, recorded in the Sheet Document and carried by `.xlsx`. A
+colour scale is one, whose Fill lies between the colours of its points
+([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)). In a pivot it is one rule of a Value Field, over that
+field's figures and carried by the Pivot Layout; the report says the numbers it turns on, and a total takes part only where the rule
+says all cells ([ADR-0913](./docs/adr/0913-a-value-fields-conditional-formats-are-in-the-layout-and-the-report-says-the-numbers-they-turn-on.md)).
+_Avoid_: rule on its own outside the Rules Manager's words, Tone (a Column's, declared by a Consumer), highlight
+
+**Data Bar**:
+A **Conditional Format** that shows each number of its ranges as a bar in its cell, its length the number's place between
+two ends. The engine places it and the grid draws it as a **Cell Bar**
+([ADR-0772](./docs/adr/0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)).
+_Avoid_: bar on its own, in-cell chart
+
+**Icon Set**:
+A **Conditional Format** that shows beside each number of its ranges one of three to five icons, by the step the number
+has reached. The grid draws the icon as a **Cell Icon**
+([ADR-0772](./docs/adr/0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)).
+_Avoid_: indicator, traffic light (one of the sets)
+
+**Conditional Look**:
+The parts of a Cell Format a **Conditional Format** sets on a cell its condition holds for, each other part left the
+cell's own. It is painted over the Cell Format and never recorded in it, so what Format Cells and a copy read does
+not change ([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
+_Avoid_: style, differential format (the file's name for it), Cell Format (that is what is recorded)
+
+**Data Validation**:
+One rule of a Sheet about what may be typed into the cells of its ranges, with its **Input Message** and its
+**Error Alert**. A cell has at most one. The engine judges an entry as the Sheet would stand with it in, and only what is
+typed is judged: a paste, a fill and a Consumer's edit are not. It is document data, recorded in the Sheet Document
+and carried by `.xlsx`
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: validation on its own, validator, Edit Verdict (that is the grid's question to its Consumer, which this answers)
+
+**Input Message**:
+What a **Data Validation** says under a cell while the Focus is on it: a title and a text
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: tooltip, prompt (the file's name for it), hint
+
+**Error Alert**:
+What a **Data Validation** does about an entry that breaks it: **Stop** holds the editor, **Warning** asks whether to go
+on, **Information** tells of it. Its title and text are the rule's own, or Excel's words
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: error (that is a Cell State, and an Error Value), refusal (that judges the operation)
+
+**Annotation**:
+What is said about a cell and is not in it: a **Note** or a **Comment Thread**, one a cell at most. It goes where the cell's
+content goes, and it is document data, recorded in the Sheet Document and carried by `.xlsx`
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: remark, comment for both (a **Comment** is one post of a thread), message (that is what the grid shows)
+
+**Note**:
+An **Annotation** of one voice: a text and the name of who wrote it, Excel's yellow box
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: comment (Excel's own name for it before 2019), memo, sticky
+
+**Comment Thread**:
+An **Annotation** others may answer: a first **Comment**, its replies, and whether it is resolved
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: conversation, discussion, comment on its own
+
+**Comment**:
+One post of a **Comment Thread**: its author, the moment it was posted, and its text
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: reply for the first one, message, Note
 
 **Locked**:
 The part of a Sheet's Cell Format that says a cell takes no change while its Sheet is a Protected
@@ -1601,17 +2385,38 @@ ExSheet does not read is refused, never shown as General
 ([ADR-0047](./docs/adr/0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md)).
 _Avoid_: format string, display format (that is ExGrid's Column `Format`)
 
+**Filled Text**:
+A cell's text in two parts, one at each edge of the cell, with one character repeated between them as
+many whole times as fit: what a Number Format's `*` makes, such as an accounting format's symbol and
+amount. The repeated characters are no part of the text.
+_Avoid_: Padding, leader, justified text
+
 **Alignment**:
 Where a cell's text sits across its width: General (Excel's: numbers right, text left, booleans
-and Error Values centred), left, centre or right. Horizontal only — every row has one height, so
-there is nothing to align vertically.
+and Error Values centred), left, centre, right, or centred across a selection, over itself and the empty cells after it
+aligned the same. Horizontal only: where text sits down its row is its **Text Placement**.
 _Avoid_: justification, text-align
 
+**Text Placement**:
+How a Sheet's cell places its text in the height and the width it has: at the top, the centre or the bottom,
+on one line or wrapped onto as many as it takes, and indented by a number of steps from the side it is aligned
+to. One part of a **Cell Format**, Excel's bottom, unwrapped and unindented unless recorded otherwise. Only text wraps
+([ADR-0873](./docs/adr/0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md)).
+_Avoid_: layout, vertical Alignment (Alignment is horizontal here), word wrap
+
 **Font**:
-The colour and emphasis of a cell's text: its colour, bold, italic, underline and strikethrough.
-Not its size or typeface: every row has one height, and one digit width decides what fits. An
-**Automatic** colour is the **Ink**, not a recorded colour ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).
-_Avoid_: text style, typeface
+The colour and emphasis of a cell's text, its typeface and its size: its colour, bold, italic, underline and strikethrough,
+a name and a size in points. A Font that names no typeface or no size has the **Normal Font**'s. An
+**Automatic** colour is the **Ink**, not a recorded colour ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md),
+[ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)).
+_Avoid_: text style, typeface (one part of it)
+
+**Normal Font**:
+The typeface and the size a Workbook's text is in where a cell's Font names neither: Calibri 11 unless its document or its
+`.xlsx` says otherwise, where it is the font of the file's Normal style. **It is painted in the Sheet's own font**, and every other
+size in proportion to it, so a Sheet looks like the application it stands in
+([ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)).
+_Avoid_: default font (which says neither whose nor painted in what), body font
 
 **Fill**:
 The one solid colour behind a cell's text. No patterns and no gradients ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).

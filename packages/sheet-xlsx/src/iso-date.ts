@@ -35,3 +35,36 @@ export function isoDateSerial(text: string): number | undefined {
     const serial = serialFromDate(Number(y), Number(mo), Number(d));
     return serial === undefined ? undefined : serial + time;
 }
+
+/** A day's milliseconds. */
+const day = 86_400_000;
+
+/** The last day Excel shows: 31 December 9999. */
+const lastDay = 2_958_465;
+
+/**
+ * The date a serial of the 1900 date system is, as a CSV holds it (ADR-1003): `2026-09-30`, with its time of day where it has
+ * one, to the second or the millisecond (`2026-09-30 18:00:00`); `undefined` for a serial that is no day. The 29 February 1900
+ * that Excel counts is written, as it is read.
+ */
+export function dayText(serial: number): string | undefined {
+    const milliseconds = Math.floor(serial * day + 0.5);
+    const whole = Math.floor(milliseconds / day);
+    if (whole < 1 || whole > lastDay) return undefined;
+    // From 1 March 1900 on, a serial counts a day that never was.
+    const date = whole === 60 ? '1900-02-29' : new Date(Date.UTC(1899, 11, whole > 60 ? 30 : 31) + whole * day).toISOString().slice(0, 10);
+    const rest = milliseconds - whole * day;
+    return rest === 0 ? date : `${date} ${clock(rest)}`;
+}
+
+/** The time of day a serial below 1 is, to the second (`18:00:00`); `undefined` for any other, and for one between two
+ * seconds, which no time read from a file is. */
+export function timeOfDayText(serial: number): string | undefined {
+    const milliseconds = Math.floor(serial * day + 0.5);
+    return serial < 0 || milliseconds >= day || milliseconds % 1000 !== 0 ? undefined : clock(milliseconds);
+}
+
+function clock(milliseconds: number): string {
+    const text = new Date(milliseconds).toISOString();
+    return milliseconds % 1000 === 0 ? text.slice(11, 19) : text.slice(11, 23);
+}

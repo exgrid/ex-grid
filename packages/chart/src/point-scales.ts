@@ -1,11 +1,11 @@
 // An Observation's colour and size read from a column (ADR-0320), and the keys beside the plot they are
 // read on.
-import { upToPlaces } from './invariant-text';
 import type { ChartSeries, ChartValue, PointColour } from './model';
 import { invariantText, toNumber } from './values';
 import { nice, steps } from './ticks';
 import type { Box, ChartMetricsResolved } from './metrics';
 import { greatest, least } from './numbers';
+import { digitsOfStep, writeTick, writeWithin } from './tick-writing';
 
 /** A tick of a key: its value, its height in CSS pixels, and its label. */
 export interface KeyTick {
@@ -62,7 +62,8 @@ export interface SizeKey {
 /** How many bands a colour is drawn in; the stylesheet's heat and diverge tokens, as the surface's (ADR-0310). */
 export const bandCount = 9;
 
-const barWidth = 12;
+/** A colour bar's width. */
+export const barWidth = 12;
 
 /** The largest marker's radius, against a line's height. */
 export const maxRadius = (lineHeight: number): number => lineHeight * 0.6;
@@ -72,14 +73,14 @@ export const keyGap = (m: ChartMetricsResolved): number => m.padding + maxRadius
 
 const keyed = (s: ChartSeries): boolean => s.colourBy !== undefined || s.sizeBy !== undefined;
 
-/** A number on a key, as an axis writes its ticks. */
-export const keyNumber = (v: number): string => upToPlaces(v, 4);
-
 /** The lowest and highest of a scale's values, or `undefined` when it has none. */
 export function valueRange(values: readonly (ChartValue | null)[]): readonly [lo: number, hi: number] | undefined {
     const present = values.flatMap(v => (v === null ? [] : [toNumber(v)]));
     return present.length === 0 ? undefined : [least(present), greatest(present)];
 }
+
+// What writes a size or a colour: that of a Node, or of an Amount or a Level on a map, is its value, and one read from a column of its own has no code.
+const ownCode = (s: ChartSeries): string | undefined => (s.kind === 'node' || s.kind === 'amount' || s.kind === 'level' ? s.formatCode : undefined);
 
 /** The width of the column the keys take at the plot's right, or 0 when no visible series has one. */
 export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsResolved): number {
@@ -88,11 +89,12 @@ export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsR
         return 0;
     }
     const ends = withKeys.flatMap(s => {
-        const colour = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
+        const [from, to] = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
         const size = s.sizeBy === undefined ? undefined : valueRange(s.sizeBy.values);
-        return [colour[0], colour[1], 0, size === undefined ? 0 : size[1]];
+        const largest = size === undefined ? 0 : size[1];
+        return [writeWithin(from, to - from, ownCode(s)), writeWithin(to, to - from, ownCode(s)), writeWithin(largest, largest, ownCode(s))];
     });
-    const label = greatest(ends.map(v => m.textWidth(keyNumber(v))));
+    const label = greatest(ends.map(m.textWidth));
     const titles = greatest(withKeys.flatMap(s => [s.colourBy?.title, s.sizeBy?.title]).flatMap(t => (t === undefined ? [] : [m.textWidth(t)])));
     return keyGap(m) + Math.max(titles, Math.max(barWidth, 2 * maxRadius(m.lineHeight)) + m.padding / 2 + label) + m.padding;
 }
@@ -126,6 +128,18 @@ export function colourBand(c: PointColour, run: readonly [number, number], value
 /** A value's radius as a share of the largest: its area in proportion to the value. */
 export const sizeShare = (max: number, value: number): number => (max > 0 ? Math.sqrt(value / max) : 1);
 
+/** The ticks of a colour bar in `box` over `run`, about `count` of them and the centre always among them, written through `code` where the values have one. */
+export function barTicks([from, to]: readonly [from: number, to: number], centre: number | undefined, box: Box, count: number, code?: string): readonly KeyTick[] {
+    const n = nice(from, to, count);
+    const values = steps(n.min, n.max, n.step).filter(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from));
+    if (centre !== undefined && !values.includes(centre)) {
+        values.push(centre);
+    }
+    const digits = digitsOfStep(n.step, from, to);
+    const label = (v: number): string => (v === centre ? writeWithin(v, to - from, code) : writeTick(v, digits, code));
+    return Object.freeze(values.toSorted((a, b) => a - b).map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: label(v) })));
+}
+
 /** The keys of the visible series, stacked down the column at `x`. */
 export function pointKeys(visible: readonly ChartSeries[], x: number, top: number, height: number, m: ChartMetricsResolved):
     readonly [colours: ColourKey[], sizes: SizeKey[]] {
@@ -140,15 +154,8 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             const barTop = y + lh;
             const barHeight = Math.max(4 * lh, Math.min(10 * lh, height - (barTop - top) - lh));
             const box: Box = Object.freeze({ x, y: barTop, width: barWidth, height: barHeight });
-            const n = nice(from, to, 4);
-            const values = steps(n.min, n.max, n.step).filter(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from));
-            if (c.centre !== undefined && !values.includes(c.centre)) {
-                values.push(c.centre);
-            }
-            const ticks = values.toSorted((a, b) => a - b)
-                .map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: keyNumber(v) }));
             colours.push(Object.freeze({
-                seriesId: s.id, title: c.title, from, to, ticks: Object.freeze(ticks), diverging: c.centre !== undefined, box, bands: bandCount,
+                seriesId: s.id, title: c.title, from, to, ticks: barTicks([from, to], c.centre, box, 4, ownCode(s)), diverging: c.centre !== undefined, box, bands: bandCount,
             }));
             y = barTop + barHeight + lh;
         }
@@ -166,7 +173,7 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             if (values.length === 0) {
                 values.push(hi);
             }
-            const entries = values.map(v => Object.freeze({ value: v, label: keyNumber(v), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
+            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi, ownCode(s)), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
             const boxHeight = entries.reduce((sum, e) => sum + Math.max(2 * e.radius, lh) + lh / 4, 0);
             sizes.push(Object.freeze({
                 seriesId: s.id, title: z.title, entries: Object.freeze(entries), box: Object.freeze({ x, y: y + lh, width: 2 * rMax, height: boxHeight }),
@@ -197,7 +204,25 @@ export function pointScaleRefusal(s: ChartSeries): string | undefined {
     if (!keyed(s)) {
         return undefined;
     }
-    if (s.kind !== 'observation') {
+    if (s.kind === 'profile' && s.sizeBy !== undefined) {
+        return `'${s.name}' takes a size from a column, and a row of a Profile series is a line or many dots, which have none.`;
+    }
+    if (s.kind === 'part' && s.sizeBy !== undefined) {
+        return `'${s.name}' takes a size from a column, and a Part's size is its value.`;
+    }
+    if (s.kind === 'flow') {
+        return `'${s.name}' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'.`;
+    }
+    if (s.kind === 'node') {
+        return `'${s.name}' takes a colour or a size from a column, and a Node's size is its value and its colour its series'.`;
+    }
+    if (s.kind === 'task') {
+        return `'${s.name}' takes a colour or a size from a column, and a task's length is the time it takes and its colour its series'.`;
+    }
+    if (s.kind === 'stage') {
+        return `'${s.name}' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'.`;
+    }
+    if (s.kind !== 'observation' && s.kind !== 'profile' && s.kind !== 'part') {
         return `'${s.name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.`;
     }
     if (s.colourBy !== undefined) {

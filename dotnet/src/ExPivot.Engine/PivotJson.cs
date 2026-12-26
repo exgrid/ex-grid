@@ -82,6 +82,7 @@ public static class PivotJson
                 }
                 json.WriteEndObject();
             }
+            PivotFieldGroupJson.WriteGroups(json, query.Groups);
         });
     }
 
@@ -145,6 +146,11 @@ public static class PivotJson
             if (query.Search is not null)
                 json.WriteString("search", query.Search);
             json.WriteNumber("max", query.Max);
+            if (query.Group is { } group)
+            {
+                json.WritePropertyName("group");
+                PivotFieldGroupJson.Write(json, group);
+            }
         });
     }
 
@@ -162,6 +168,9 @@ public static class PivotJson
             json.WriteString("sourceVersion", page.SourceVersion);
             WriteKeys(json, "items", page.Items);
             json.WriteNumber("total", page.Total);
+            // Written only where it is so (ADR-0783), as an answer's is.
+            if (page.WholeNumbers)
+                json.WriteBoolean("wholeNumbers", true);
         });
     }
 
@@ -185,6 +194,7 @@ public static class PivotJson
             }
             json.WriteNumber("start", query.Start);
             json.WriteNumber("count", query.Count);
+            PivotFieldGroupJson.WriteGroups(json, query.Groups);
         });
     }
 
@@ -443,6 +453,9 @@ public static class PivotJson
             for (var leaf = 0; leaf < leaves; leaf++)
                 json.WriteNumberValue(axis.ItemOfLeaf[leaf]);
             json.WriteEndArray();
+            // Written only where it is so (ADR-0783), so that an answer with no field in ranges is as before.
+            if (axis.WholeNumbers)
+                json.WriteBoolean("wholeNumbers", true);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -526,6 +539,76 @@ public static class PivotJson
             WriteDoubles(json, "mean", variances, leaves, static (variances, leaf) => variances[leaf].Mean);
             WriteDoubles(json, "m2", variances, leaves, static (variances, leaf) => variances[leaf].M2);
         }
+        if (columns.ItemTallies is { } items)
+            WriteTally(json, "itemTally", "items", leaves, leaf => items[leaf], static (json, item) => WriteKey(json, item));
+        // The Tally of a leaf of #NUM! is not read, and is not sent.
+        if (columns.NumberTallies is { } numbers)
+            WriteTally(json, "numberTally", "numbers", leaves, leaf => columns.Counts[leaf].NonFinite ? null : numbers[leaf], WriteExactOrDouble);
+        // A level answer's cells carry what their Tallies answer (ADR-0880).
+        if (columns.DistinctCounts is { } distinct)
+        {
+            json.WriteStartArray("distinctCount");
+            for (var leaf = 0; leaf < leaves; leaf++)
+                json.WriteNumberValue(distinct[leaf]);
+            json.WriteEndArray();
+        }
+        if (columns.Medians is { } medians)
+        {
+            json.WriteStartArray("median");
+            for (var leaf = 0; leaf < leaves; leaf++)
+            {
+                if (medians[leaf] is { } median)
+                    WriteExactOrDouble(json, median);
+                else
+                    json.WriteNullValue();
+            }
+            json.WriteEndArray();
+        }
+        json.WriteEndObject();
+    }
+
+    private static void WriteExactOrDouble(Utf8JsonWriter json, PivotNumber number)
+    {
+        if (number.IsExact)
+            json.WriteNumberValue(AggregateArithmetic.Canonical(number.ExactValue));
+        else
+            json.WriteStringValue(DoubleText(number.Value));
+    }
+
+    // A field's Tallies (ADR-0880): the distinct values of every leaf once, in the order the leaves first
+    // hold them, and each leaf's as the places of its values among them, each followed by how many records
+    // carry it.
+    private static void WriteTally<T>(Utf8JsonWriter json, string name, string valuesName, int leaves, Func<int, Tally<T>?> tallyAt, Action<Utf8JsonWriter, T> write)
+        where T : notnull
+    {
+        var placeOf = new Dictionary<T, int>();
+        var values = new List<T>();
+        json.WriteStartObject(name);
+        json.WriteStartArray(valuesName);
+        for (var leaf = 0; leaf < leaves; leaf++)
+        {
+            foreach (var (value, _) in tallyAt(leaf)?.Entries ?? [])
+            {
+                if (placeOf.TryAdd(value, values.Count))
+                {
+                    values.Add(value);
+                    write(json, value);
+                }
+            }
+        }
+        json.WriteEndArray();
+        json.WriteStartArray("leaves");
+        for (var leaf = 0; leaf < leaves; leaf++)
+        {
+            json.WriteStartArray();
+            foreach (var (value, count) in tallyAt(leaf)?.Entries ?? [])
+            {
+                json.WriteNumberValue(placeOf[value]);
+                json.WriteNumberValue(count);
+            }
+            json.WriteEndArray();
+        }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 
@@ -610,6 +693,7 @@ public static class PivotJson
         Int(root, "maxLeaves"))
     {
         Levels = ReadLevels(root),
+        Groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray(),
     });
 
     /// <summary>
@@ -663,13 +747,16 @@ public static class PivotJson
         String(root, "field"),
         String(root, "sourceVersion"),
         OptionalString(root, "search"),
-        Int(root, "max")));
+        Int(root, "max"))
+    {
+        Group = root.TryGetProperty("group", out var group) ? PivotFieldGroupJson.Read(group) : null,
+    });
 
     /// <summary>A page of Items read back from <see cref="Write(PivotItemPage)"/>'s JSON.</summary>
     public static PivotItemPage ReadItemPage(string json) => Read(json, ItemPageType, root =>
         ReadRefusal(root) is { } refusal
             ? PivotItemPage.Refused(refusal)
-            : new PivotItemPage(String(root, "sourceVersion"), ReadKeys(root, "items"), Int(root, "total")));
+            : new PivotItemPage(String(root, "sourceVersion"), ReadKeys(root, "items"), Int(root, "total"), OptionalBool(root, "wholeNumbers")));
 
     /// <summary>A question for the records behind a cell read back from
     /// <see cref="Write(PivotDetailsQuery)"/>'s JSON.</summary>
@@ -684,6 +771,7 @@ public static class PivotJson
         HiddenPaths = Array(root, "hiddenPaths").Select(path => path.ValueKind == JsonValueKind.Array
             ? (IReadOnlyList<PivotFieldItem>)path.EnumerateArray().Select(ReadStep).ToArray()
             : throw new FormatException("A hidden path is an array of steps, the outermost first.")).ToArray(),
+        Groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray(),
     });
 
     /// <summary>A page of the records behind a cell read back from
@@ -905,14 +993,14 @@ public static class PivotJson
                     throw new FormatException($"'{field}' lists the Item {item} twice; text Items are told apart ignoring case (ADR-0060).");
             }
             var itemOfLeaf = Column(axis, "leaves", leaves, element => IntValue(element, "leaves"));
-            return new PivotAnswerAxis(field, items, itemOfLeaf, leaves, levels);
+            return new PivotAnswerAxis(field, items, itemOfLeaf, leaves, levels, OptionalBool(axis, "wholeNumbers"));
         }).ToArray();
 
     private static PivotAnswerValues ReadValues(JsonElement element, long[] records, bool levels)
     {
         var field = String(element, "field");
         var leaves = records.Length;
-        var columns = new PartColumns(ReadParts(element), Math.Max(1, leaves));
+        var columns = new PartColumns(ReadParts(element), Math.Max(1, leaves), levels);
         var values = Column(element, "values", leaves, value => LongValue(value, "values"));
         var numbers = Column(element, "numbers", leaves, value => LongValue(value, "numbers"));
         for (var leaf = 0; leaf < leaves; leaf++)
@@ -979,7 +1067,77 @@ public static class PivotJson
             for (var leaf = 0; leaf < leaves; leaf++)
                 variances[leaf] = new VariancePart { Mean = mean[leaf], M2 = m2[leaf] };
         }
+        ReadTallies(element, columns, leaves);
+        for (var leaf = 0; leaf < leaves; leaf++)
+        {
+            if (columns.TallyProblem(leaf) is { } problem)
+                throw new FormatException($"Leaf {leaf} of '{field}' {problem} (ADR-0880).");
+        }
         return new PivotAnswerValues(field, columns, leaves);
+    }
+
+    // The Tallies of a leaf, or in a level answer the figures in their place (ADR-0880).
+    private static void ReadTallies(JsonElement element, PartColumns columns, int leaves)
+    {
+        if (columns.ItemTallies is { } items)
+        {
+            var tally = Object(element, "itemTally");
+            var keys = ReadKeys(tally, "items");
+            if (keys.Any(key => key.Kind == PivotItemKind.Blank))
+                throw new FormatException("A Tally of Items holds no Blank: a Blank is no value (ADR-0880).");
+            ReadTally(tally, "items", leaves, items, [.. keys]);
+        }
+        if (columns.NumberTallies is { } numbers)
+        {
+            var tally = Object(element, "numberTally");
+            ReadTally(tally, "numbers", leaves, numbers, [.. Array(tally, "numbers").Select(ReadFinite)]);
+        }
+        if (columns.DistinctCounts is { } distinct)
+            Column(element, "distinctCount", leaves, value => LongValue(value, "distinctCount")).CopyTo(distinct, 0);
+        if (columns.Medians is { } medians)
+            Column(element, "median", leaves, value => value.ValueKind == JsonValueKind.Null ? (PivotNumber?)null : ReadFinite(value)).CopyTo(medians, 0);
+    }
+
+    private static JsonElement Object(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object
+            ? value
+            : throw new FormatException($"'{name}' is an object, and is required.");
+
+    private static PivotNumber ReadFinite(JsonElement element)
+    {
+        var number = ReadExactOrDouble(element);
+        if (number.IsExact)
+            return number;
+        if (!double.IsFinite(number.Value))
+            throw new FormatException($"{element.GetRawText()} is not finite, and is in no Tally and no median (ADR-0880).");
+        return number.Value == 0 ? PivotNumber.Double(0) : number; // -0 is 0
+    }
+
+    private static void ReadTally<T>(JsonElement tally, string name, int leaves, Tally<T>?[] into, T[] values)
+        where T : notnull
+    {
+        var numbering = new MetNumbering<T>();
+        for (var place = 0; place < values.Length; place++)
+        {
+            if (numbering.NumberOf(values[place]) != place)
+                throw new FormatException($"'{name}' lists one value of a Tally twice (ADR-0880).");
+        }
+        var column = Column(tally, "leaves", leaves, entry => entry.ValueKind == JsonValueKind.Array
+            ? entry.EnumerateArray().Select(member => LongValue(member, "leaves")).ToArray()
+            : throw new FormatException("A leaf's Tally is an array of its values' places and counts (ADR-0880)."));
+        for (var leaf = 0; leaf < leaves; leaf++)
+        {
+            var pairs = column[leaf];
+            if (pairs.Length % 2 != 0)
+                throw new FormatException($"Leaf {leaf}'s Tally names a value and not its count (ADR-0880).");
+            var counts = new Dictionary<int, long>();
+            for (var at = 0; at < pairs.Length; at += 2)
+            {
+                if (pairs[at] < 0 || pairs[at] >= values.Length || pairs[at + 1] < 1 || !counts.TryAdd((int)pairs[at], pairs[at + 1]))
+                    throw new FormatException($"Leaf {leaf}'s Tally counts {pairs[at + 1]} records of value {pairs[at]} of {values.Length}, or counts it twice (ADR-0880).");
+            }
+            into[leaf] = counts.Count == 0 ? null : new Tally<T>(numbering, counts);
+        }
     }
 
     // One array of an answer's columns: exactly one entry per leaf.
@@ -1205,6 +1363,7 @@ public static class PivotJson
     private static readonly (PivotParts Part, string Name)[] PartNames =
     [
         (PivotParts.Sum, "sum"), (PivotParts.Extremes, "extremes"), (PivotParts.Product, "product"), (PivotParts.Variance, "variance"),
+        (PivotParts.ItemTally, "itemTally"), (PivotParts.NumberTally, "numberTally"),
     ];
 
     private static string Name(PivotFieldType type) => type switch
@@ -1232,6 +1391,8 @@ public static class PivotJson
         PivotSourceRefusalKind.AggregationNotOffered => "aggregationNotOffered",
         PivotSourceRefusalKind.SourceVersionNotHeld => "sourceVersionNotHeld",
         PivotSourceRefusalKind.PathsNotExcluded => "pathsNotExcluded",
+        PivotSourceRefusalKind.GroupsNotOffered => "groupsNotOffered",
+        PivotSourceRefusalKind.FieldNotGroupable => "fieldNotGroupable",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown PivotSourceRefusalKind."),
     };
 
@@ -1242,6 +1403,8 @@ public static class PivotJson
         "aggregationNotOffered" => PivotSourceRefusalKind.AggregationNotOffered,
         "sourceVersionNotHeld" => PivotSourceRefusalKind.SourceVersionNotHeld,
         "pathsNotExcluded" => PivotSourceRefusalKind.PathsNotExcluded,
+        "groupsNotOffered" => PivotSourceRefusalKind.GroupsNotOffered,
+        "fieldNotGroupable" => PivotSourceRefusalKind.FieldNotGroupable,
         _ => throw PivotLayoutJson.Unknown("refusal kind", text),
     };
 }

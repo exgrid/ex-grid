@@ -37,7 +37,10 @@ internal sealed class ScriptBridge(ExBoard board)
     public Task<string> Under(int number, long call, string question) => Calls.InOrder(() => board.UnderAsync(number, call, question));
 
     [JSInvokable]
-    public Task MakePivot(int source, int pivot, string narrowing) => Calls.InOrder(() => board.MakePivotAsync(source, pivot, narrowing));
+    public Task<string> Ask(long call, string question) => Calls.InOrder(() => board.AskAiAsync(call, question));
+
+    [JSInvokable]
+    public Task MakePivot(int source, int pivot, string narrowing, string ranges) => Calls.InOrder(() => board.MakePivotAsync(source, pivot, narrowing, ranges));
 
     [JSInvokable]
     public Task<string> PivotAggregate(int pivot, long call, string query) => Calls.InOrder(() => board.PivotAskAsync("aggregate", pivot, call, query));
@@ -95,7 +98,7 @@ internal sealed class ScriptBridge(ExBoard board)
             case nameof(Under):
                 return await board.UnderAsync(At(0).GetInt32(), At(1).GetInt64(), Text(2));
             case nameof(MakePivot):
-                await board.MakePivotAsync(At(0).GetInt32(), At(1).GetInt32(), Text(2));
+                await board.MakePivotAsync(At(0).GetInt32(), At(1).GetInt32(), Text(2), Text(3));
                 return null;
             case nameof(PivotAggregate):
                 return await board.PivotAskAsync("aggregate", At(0).GetInt32(), At(1).GetInt64(), Text(2));

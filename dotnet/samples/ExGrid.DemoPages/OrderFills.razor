@@ -1,0 +1,22 @@
+@* What an odd order's Row Panel holds on /row-panels: its fills, in a grid of their own. *@
+<ExGrid TRow="Fill" Rows="_fills" Columns="Columns" AriaLabel="@($"Fills of order {Order.Id}")" RowHeight="24" HeaderHeight="28"
+        ViewportHeight="126" ViewportWidth="182" ShowSelectionSummary="false" />
+
+@code {
+    /// <summary>A part of an order's quantity.</summary>
+    public sealed record Fill(int Id, int Quantity);
+
+    // Held once, never rebuilt per render (ADR-0003).
+    private static readonly GridColumn<Fill>[] Columns =
+    [
+        new("Fill", ColumnType.Number, f => f.Id, width: new ColumnWidthSpec(ColumnWidth.Fixed(70))),
+        new("Quantity", ColumnType.Number, f => f.Quantity, width: new ColumnWidthSpec(ColumnWidth.Fixed(110))),
+    ];
+
+    private Fill[] _fills = [];
+
+    /// <summary>The order whose panel this is.</summary>
+    [Parameter, EditorRequired] public Pages.RowPanelsPage.Order Order { get; set; } = default!;
+
+    protected override void OnInitialized() => _fills = [.. Enumerable.Range(1, 4).Select(fill => new Fill(fill, (Order.Id * 100) + fill - 1))];
+}

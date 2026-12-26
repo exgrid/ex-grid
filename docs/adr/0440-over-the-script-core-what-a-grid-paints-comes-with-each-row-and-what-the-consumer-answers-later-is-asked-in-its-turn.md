@@ -82,6 +82,10 @@ at its place in the Window (`GridSourceState.beyond`). The core reads such a row
 position; it never paints it. A source that hands over its whole Window, as every source of the Script Core's own does,
 leaves both out, and the key is found in the Window as before. A key the source's Window no longer holds crosses
 nothing, and the commit is refused as `RowLeftTheWindow`, as LV-20 says.
+*(2026-12-25: the core also tells its source where the Focus stands (`GridSource.holdPosition`, optional), and the row there
+crosses in `beyond` the same way, with a Row Key or without: the Formula Bar shows it, and an edit of it lands there, by
+[ADR-0051](./0051-formula-entry-completion-point-mode-and-the-formula-bar.md)'s section of that date. The
+browser tells .NET only once the rows asked for leave that row out.)*
 
 *Added on 2026-10-29, in the same thread, when `write-lands.spec.mjs`'s LV-20 ran against `ExGrid.Script.ExGrid`: the
 editor stayed where it was opened, because the row it followed was in .NET's Window but not among the rows sent.*

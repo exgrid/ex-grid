@@ -1,23 +1,36 @@
 // The serialisable form of a Sheet (C#'s SheetDocument.cs; CONTEXT.md, ADR-0048), read and written as the C#
 // engine reads and writes it, so a document written by either opens in the other.
 import { CellAddress } from './cell-address';
-import { BorderLine, borderLineStyles, CellBorders, CellColour, CellFill, CellFont, type BorderLineStyle, type HorizontalAlignment } from './cell-format';
+import { CellBorders, CellColour, CellFill, CellFont, isFontSize, largestFontSize, leastFontSize, maxIndent, NormalFont, TextPlacement, whyNotAFontName, type HorizontalAlignment } from './cell-format';
+import { colourText, readColour, readSide, writeSide } from './cell-format-json';
 import { CellRange } from './cell-range';
+import type { ConditionalFormat } from './conditional-format';
+import { readConditionalFormats, writeConditionalFormats } from './conditional-format-json';
+import { Annotations, checkedAnnotation, type AnnotatedCell } from './annotation';
+import { readAnnotations, writeAnnotations } from './annotation-json';
+import { withoutOverlaps, type DataValidation } from './data-validation';
+import { readDataValidations, writeDataValidations } from './data-validation-json';
 import { Culture } from './culture';
-import { equalsIgnoreCase, hex } from './dotnet';
+import { equalsIgnoreCase, ignoreCaseKey } from './dotnet';
 import { Entry } from './entry';
 import { elementAt } from './must';
 import { FormulaSyntaxError } from './formula-syntax-error';
+import { readsItself, whyNotADefinedName, whyNotStoodFor, type NameOf } from './formulas/defined-name';
 import { JsonSyntaxError, JsonWriter, jsonDouble, jsonInt32, jsonText, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { HiddenPositions, type HiddenRun } from './hidden-positions';
 import { OutlineLevels, type OutlineRun } from './outline-levels';
+import { maxRowHeight, SheetRowHeights, type SheetRowHeightRun } from './row-heights';
+import { MergedCells } from './merged-cells';
 import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
+import { unreadEntered, UnreadFormula, unreadReasons, type UnreadEntered, type UnreadReason } from './unread-formula';
 import { parseTypedError, Value } from './value';
+import { overlaps, whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
+import type { DefinedName } from './workbook';
 
 /** The parts of a Sheet Document besides its culture, name, Linked Tables and cells. */
 export interface SheetDocumentLayout {
@@ -49,6 +62,22 @@ export interface SheetDocumentLayout {
     readonly tabColour?: string | undefined;
     /** Whether the Sheet is hidden (ADR-0735); not, unless `true`. */
     readonly isHidden?: boolean;
+    /** The Conditional Formats, first first (ADR-0770); none unless given. */
+    readonly conditionalFormats?: readonly ConditionalFormat[];
+    /** The Data Validations (ADR-0773); none unless given. Of two over one cell, the first keeps it. */
+    readonly dataValidations?: readonly DataValidation[];
+    /** The Notes and Comment Threads on its cells (ADR-0776); none unless given. Of two on one cell, the last stands. */
+    readonly annotations?: readonly AnnotatedCell[];
+    /** The Workbook's Defined Names and the Sheet's own (ADR-0832), for a Sheet Document alone; a Workbook Document records its own. */
+    readonly names?: readonly DefinedName[];
+    /** The Sheet's tables (ADR-0833); none unless given. */
+    readonly tables?: readonly SheetTable[];
+    /** The heights set by hand on rows, in points (ADR-0873); none unless given. */
+    readonly rowHeights?: SheetRowHeights;
+    /** The Merged Cells (ADR-0877), no covered cell of which holds an Entry or an Annotation; none unless given. */
+    readonly mergedCells?: MergedCells;
+    /** The Normal Font of the Workbook the Sheet is of (ADR-0875); Calibri 11 unless given. */
+    readonly normalFont?: NormalFont;
 }
 
 /**
@@ -56,16 +85,18 @@ export interface SheetDocumentLayout {
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
  * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), the groups of its rows and columns (ADR-0820), its
- * AutoFilter (ADR-0733), its tab colour and whether
- * it is hidden (ADR-0735), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+ * AutoFilter (ADR-0733), its tab colour and whether it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data
+ * Validations (ADR-0773), its Annotations (ADR-0776), the heights set on its rows (ADR-0873), its Merged Cells (ADR-0877)
+ * and the Defined Names its Formulas read (ADR-0832), and never a Value:
+ * opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 15
- * and reads versions 1 to 15, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 22
+ * and reads versions 1 to 22, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 15;
+    static readonly currentVersion = 22;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -124,6 +155,29 @@ export class SheetDocument {
     /** Whether the Sheet is hidden (ADR-0735): `false` for a document read from versions 1 to 13. */
     readonly isHidden: boolean;
 
+    /** The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 15. */
+    readonly conditionalFormats: readonly ConditionalFormat[];
+
+    /** The Data Validations, no cell in two (ADR-0773): none, and none for a document read from versions 1 to 16. */
+    readonly dataValidations: readonly DataValidation[];
+
+    /** The Annotations, by row and then by column (ADR-0776): none, and none for a document read from versions 1 to 17. */
+    readonly annotations: readonly AnnotatedCell[];
+    /** The Workbook's Defined Names and the Sheet's own (ADR-0832), by name without regard to case: none for a document read from versions 1 to 18, and for a Sheet of a Workbook Document, which records them once. */
+    readonly names: readonly DefinedName[];
+
+    /** The Sheet's tables (ADR-0833), in the order they were defined: none for a document read from versions 1 to 18. */
+    readonly tables: readonly SheetTable[];
+
+    /** The heights set by hand on rows, in points (ADR-0873): none, and none for a document read from versions 1 to 19. */
+    readonly rowHeights: SheetRowHeights;
+
+    /** The Merged Cells (ADR-0877): none, and none for a document read from versions 1 to 21. */
+    readonly mergedCells: MergedCells;
+
+    /** The Normal Font of the Workbook the Sheet is of (ADR-0875): Calibri 11 for a document read from versions 1 to 20. */
+    readonly normalFont: NormalFont;
+
     /** @internal */
     constructor(
         culture: string,
@@ -151,13 +205,21 @@ export class SheetDocument {
         this.filteredRows = checkFiltered(layout.autoFilter, layout.filteredRows);
         this.tabColour = checkTabColour(layout.tabColour);
         this.isHidden = layout.isHidden === true;
+        this.conditionalFormats = layout.conditionalFormats ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.dataValidations = withoutOverlaps(layout.dataValidations ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.annotations = Annotations.of((layout.annotations ?? []).map(({ address, annotation }) => ({ address, annotation: checkedAnnotation(annotation) }))).list; // oxlint-disable-line ex-grid/no-stand-in-default -- none recorded is none
+        this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
+        this.tables = layout.tables ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
+        this.rowHeights = checkHeights(layout.rowHeights);
+        this.mergedCells = checkMerged(layout.mergedCells, cells, this.annotations);
+        this.normalFont = layout.normalFont ?? NormalFont.default;
     }
 
     /**
      * A Sheet Document built from its parts, as a reader of another format builds one (ADR-0330): a Sheet named `name`
      * holding `cells` under `culture`, declaring no Linked Table. The cells are recorded in row-major order whatever
      * order they come in. Throws a RangeError for a culture this engine does not know, a name a Sheet cannot have, or a
-     * cell that appears twice. Nothing is guessed.
+     * cell that appears twice, or a Defined Name or a table no Workbook can define (ADR-0832, ADR-0833). Nothing is guessed.
      */
     static of(culture: Culture, name: string, cells: Iterable<SheetDocumentCell>, layout: SheetDocumentLayout = {}): SheetDocument {
         Sheet.checkName(name);
@@ -169,7 +231,10 @@ export class SheetDocument {
             list.push(cell);
         }
         list.sort((a, b) => a.address.compareTo(b.address));
-        return new SheetDocument(culture.name, name, [], list, layout);
+        const document = new SheetDocument(culture.name, name, [], list, layout);
+        checkTables([document], document.names, [], message => new RangeError(message));
+        checkNames(document.names, [name], [], message => new RangeError(message));
+        return document;
     }
 
     /** The format version the document is written in: `currentVersion`, whatever version it was read from. */
@@ -184,7 +249,9 @@ export class SheetDocument {
         json.number('version', SheetDocument.currentVersion);
         json.string('culture', this.culture);
         json.string('name', this.name);
+        writeNormalFont(json, this.normalFont);
         SheetDocument.writeTables(json, this.linkedTables);
+        SheetDocument.writeNames(json, this.names);
         this.writeBody(json);
         json.endObject();
         return json.toString();
@@ -208,6 +275,21 @@ export class SheetDocument {
                 for (const column of table.keyColumns) json.string(undefined, column);
                 json.endArray();
             }
+            json.endObject();
+        }
+        json.endArray();
+    }
+
+    /** The Defined Names, as a Sheet Document and a Workbook Document both write them; nothing for none (version 19; ADR-0832). @internal */
+    static writeNames(json: JsonWriter, names: readonly DefinedName[]): void {
+        if (names.length === 0) return;
+        json.startArray('names');
+        for (const { name, sheet, refersTo, hidden } of names) {
+            json.startObject();
+            json.string('name', name);
+            if (sheet !== undefined) json.string('sheet', sheet);
+            json.string('refersTo', refersTo);
+            if (hidden === true) json.boolean('hidden', true);
             json.endObject();
         }
         json.endArray();
@@ -243,6 +325,14 @@ export class SheetDocument {
         // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
         if (this.tabColour !== undefined) json.string('tabColour', this.tabColour);
         if (this.isHidden) json.boolean('sheetHidden', true);
+        // Written only where the Sheet has a rule (version 16; ADR-0770).
+        if (this.conditionalFormats.length > 0) writeConditionalFormats(json, 'conditionalFormats', this.conditionalFormats);
+        // Written only where the Sheet has one (version 17; ADR-0773).
+        if (this.dataValidations.length > 0) writeDataValidations(json, 'dataValidations', this.dataValidations);
+        // Written only where the Sheet has one (version 18; ADR-0776).
+        if (this.annotations.length > 0) writeAnnotations(json, 'annotations', this.annotations);
+        // Written only where the Sheet has a table (version 19; ADR-0833).
+        if (this.tables.length > 0) writeSheetTables(json, this.tables);
         writeAxis(json, 'columns', this.columns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
         writeAxis(json, 'rows', this.rows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
         if (this.columnWidths.length > 0) {
@@ -254,6 +344,23 @@ export class SheetDocument {
                 json.string('kind', run.kind);
                 json.endObject();
             }
+            json.endArray();
+        }
+        // Written only where a height is set by hand (version 20; ADR-0873).
+        if (!this.rowHeights.isEmpty) {
+            json.startArray('rowHeights');
+            for (const run of this.rowHeights.runs) {
+                json.startObject();
+                json.string('at', `${String(run.first + 1)}:${String(run.last + 1)}`);
+                json.number('height', run.height);
+                json.endObject();
+            }
+            json.endArray();
+        }
+        // Written only where cells are merged (version 22; ADR-0877).
+        if (!this.mergedCells.isEmpty) {
+            json.startArray('mergedCells');
+            for (const range of this.mergedCells.ranges) json.string(undefined, range.toString());
             json.endArray();
         }
         json.startArray('cells');
@@ -310,6 +417,30 @@ export class SheetDocument {
         return tables;
     }
 
+    /** The Defined Names, as a Sheet Document and a Workbook Document both read them, each on its own: `checkNames` judges them together. @internal */
+    static readNames(array: JsonElement): DefinedName[] {
+        if (array.kind !== 'array') throw new SheetDocumentError('The Defined Names are not an array.');
+        return array.items.map(element => {
+            if (element.kind !== 'object') throw new SheetDocumentError('A Defined Name is a JSON object.');
+            const texts = new Map<string, string>();
+            let hidden = false;
+            for (const [key, value] of element.properties) {
+                if (key === 'hidden') {
+                    if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether a Defined Name is hidden.`);
+                    hidden = value.kind === 'true';
+                    continue;
+                }
+                if (key !== 'name' && key !== 'sheet' && key !== 'refersTo') throw new SheetDocumentError(`'${key}' is not part of a Defined Name.`);
+                if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not a Defined Name's ${key}.`);
+                texts.set(key, value.value);
+            }
+            const name = texts.get('name');
+            const refersTo = texts.get('refersTo');
+            if (name === undefined || refersTo === undefined) throw new SheetDocumentError('A Defined Name records its name and what it stands for.');
+            return { name, sheet: texts.get('sheet'), refersTo, ...(hidden ? { hidden } : {}) };
+        });
+    }
+
     /** The culture a document names: `''` is the invariant culture, as .NET names it. Throws a SheetDocumentError for one this engine does not know. @internal */
     static resolveCulture(name: string): Culture {
         if (name === '') return Culture.invariant;
@@ -318,6 +449,44 @@ export class SheetDocument {
         } catch (e) {
             throw new SheetDocumentError(`The culture '${name}' is not known here.`, { cause: e });
         }
+    }
+}
+
+/**
+ * Refuses, with `refusal`, Defined Names no Workbook of `sheets` declaring `tables` can define (ADR-0832): one that is no
+ * name, one defined twice, a Linked Table's, one of a Sheet the document does not hold, one that stands for what cannot
+ * be read or for a relative Reference, and one that stands for itself. @internal
+ */
+export function checkNames(
+    names: readonly DefinedName[], sheets: readonly string[], tables: readonly SheetDocumentTable[], refusal: (message: string) => Error,
+): void {
+    const held: NameOf<string>[] = [];
+    const find = (name: string, scope: string | undefined): NameOf<string> | undefined => held.find(n => n.scope === scope && equalsIgnoreCase(n.name, name));
+    for (const { name, sheet, refersTo } of names) {
+        const why = whyNotADefinedName(name);
+        if (why !== undefined) throw refusal(why);
+        if (tables.some(t => equalsIgnoreCase(t.name, name))) throw refusal(`'${name}' is a Linked Table's name.`);
+        const scope = sheet === undefined ? undefined : sheets.find(s => equalsIgnoreCase(s, sheet));
+        if (sheet !== undefined && scope === undefined) throw refusal(`The Defined Name '${name}' is of the Sheet '${sheet}', which the document does not hold.`);
+        if (find(name, scope) !== undefined) throw refusal(`The Defined Name '${name}' is defined twice.`);
+        let entry: Entry;
+        try {
+            entry = Entry.fromFormula(refersTo);
+        } catch (e) {
+            if (e instanceof FormulaSyntaxError) throw refusal(`What the Defined Name '${name}' stands for cannot be read: ${e.message}`);
+            throw e;
+        }
+        const whyNot = whyNotStoodFor(name, entry);
+        if (whyNot !== undefined) throw refusal(whyNot);
+        held.push({ name, scope, refersTo: entry, hidden: false });
+    }
+    for (const own of held) {
+        const standsForItself = readsItself<string>(own, (name, qualifier, from) => {
+            const scope = qualifier === undefined ? from : sheets.find(s => equalsIgnoreCase(s, qualifier));
+            if (qualifier !== undefined && scope === undefined) return undefined;
+            return (scope === undefined ? undefined : find(name, scope)) ?? find(name, undefined);
+        });
+        if (standsForItself) throw refusal(`The Defined Name '${own.name}' stands for itself.`);
     }
 }
 
@@ -337,13 +506,13 @@ export function property(object: JsonElement & { kind: 'object' }, name: string)
 }
 
 /** The Sheet as a Sheet Document declaring `tables`: none for a Sheet of a Workbook Document, which records them once (ADR-0331). @internal */
-export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations): SheetDocument {
+export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTable[] = sheet.tableDeclarations, names: readonly DefinedName[] = []): SheetDocument {
     const parts = sheet.toDocumentParts();
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, mergedCells: sheet.mergedCells, normalFont: sheet.workbook.normalFont, names, tables: sheet.tables });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -354,20 +523,45 @@ function writeCell(json: JsonWriter, cell: SheetDocumentCell): void {
     if (entry !== undefined) {
         if (entry.formula !== undefined) {
             json.string('formula', entry.formula);
+            if (entry.unread !== undefined) writeUnread(json, entry.unread);
         } else {
             const constant = entry.constant;
             if (constant === undefined) throw new Error('Internal: an Entry holds neither a Formula nor a constant.');
-            switch (constant.kind) {
-                case 'number': json.number('number', constant.number); break;
-                case 'text': json.string('text', constant.text); break;
-                case 'boolean': json.boolean('boolean', constant.boolean); break;
-                case 'error': json.string('error', constant.error); break;
-                default: throw new Error(`Internal: ${String(constant.kind satisfies never)} is not a constant's kind.`);
-            }
+            writeConstant(json, constant);
         }
     }
-    writeCellFormat(json, cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked);
+    writeCellFormat(json, cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked, cell.placement);
     json.endObject();
+}
+
+/** What the file saved for an Unread Cell (version 19; ADR-0835): why, how it is entered unless in its cell alone, and its Values, each as a cell's constant is written. */
+function writeUnread(json: JsonWriter, unread: UnreadFormula): void {
+    json.startObject('unread');
+    json.string('reason', unread.reason);
+    if (unread.entered !== 'cell') json.string('entered', unread.entered);
+    json.startArray('values');
+    for (const row of unread.values) {
+        json.startArray();
+        for (const value of row) {
+            json.startObject();
+            if (value !== undefined) writeConstant(json, value);
+            json.endObject();
+        }
+        json.endArray();
+    }
+    json.endArray();
+    json.endObject();
+}
+
+/** A constant as the one property that says its kind. */
+function writeConstant(json: JsonWriter, constant: Value): void {
+    switch (constant.kind) {
+        case 'number': json.number('number', constant.number); break;
+        case 'text': json.string('text', constant.text); break;
+        case 'boolean': json.boolean('boolean', constant.boolean); break;
+        case 'error': json.string('error', constant.error); break;
+        default: throw new Error(`Internal: ${String(constant.kind satisfies never)} is not a constant's kind.`);
+    }
 }
 
 function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentAxisFormat[], at: (run: SheetDocumentAxisFormat) => string): void {
@@ -376,7 +570,7 @@ function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentA
     for (const run of runs) {
         json.startObject();
         json.string('at', at(run));
-        writeCellFormat(json, run.numberFormat, run.alignment, run.font, run.fill, run.borders, run.locked);
+        writeCellFormat(json, run.numberFormat, run.alignment, run.font, run.fill, run.borders, run.locked, run.placement);
         json.endObject();
     }
     json.endArray();
@@ -384,15 +578,16 @@ function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentA
 
 /**
  * The parts of a Cell Format a cell, row or column records, each only where it records one: `"format"`, `"align"`,
- * `"font"` (only what differs from the default Font), `"fill"` (`"none"` or `"#RRGGBB"`), `"borders"` (each side
- * that has a line, as `"style"` in Excel's file's name for it and `"color"`) and `"locked"` (`true` or `false`,
- * version 10; ADR-0650). An Automatic colour is not written.
+ * `"font"` (only what differs from the default Font; its typeface's `"name"` and its `"size"`, version 21; ADR-0875), `"fill"` (`"none"` or `"#RRGGBB"`), `"borders"` (each side
+ * that has a line, as `"style"` in Excel's file's name for it and `"color"`), `"locked"` (`true` or `false`,
+ * version 10; ADR-0650) and `"placement"` (what differs from the default: `"vertical"`, `"wrap"` and `"indent"`, version 20;
+ * ADR-0873). An Automatic colour is not written.
  */
 function writeCellFormat(
     json: JsonWriter, format: NumberFormat | undefined, alignment: HorizontalAlignment | undefined, font: CellFont | undefined,
-    fill: CellFill | undefined, borders: CellBorders | undefined, locked: boolean | undefined,
+    fill: CellFill | undefined, borders: CellBorders | undefined, locked: boolean | undefined, placement: TextPlacement | undefined,
 ): void {
-    if (format !== undefined) json.string('format', format.code);
+    if (format !== undefined) json.string(format.isUnread ? 'unreadFormat' : 'format', format.code);
     if (alignment !== undefined) json.string('align', alignment);
     if (font !== undefined) {
         json.startObject('font');
@@ -401,6 +596,8 @@ function writeCellFormat(
         if (font.italic) json.boolean('italic', true);
         if (font.underline) json.boolean('underline', true);
         if (font.strikethrough) json.boolean('strikethrough', true);
+        if (font.name !== undefined) json.string('name', font.name);
+        if (font.size !== undefined) json.number('size', font.size);
         json.endObject();
     }
     if (fill !== undefined) json.string('fill', fill.colour === undefined ? 'none' : colourText(fill.colour));
@@ -413,18 +610,13 @@ function writeCellFormat(
         json.endObject();
     }
     if (locked !== undefined) json.boolean('locked', locked);
-}
-
-function writeSide(json: JsonWriter, side: string, line: BorderLine): void {
-    if (line.isNone) return;
-    json.startObject(side);
-    json.string('style', lineStyleName(line.style));
-    if (!line.colour.isAutomatic) json.string('color', colourText(line.colour));
-    json.endObject();
-}
-
-function colourText(colour: CellColour): string {
-    return `#${hex(colour.rgb, 6)}`;
+    if (placement !== undefined) {
+        json.startObject('placement');
+        if (placement.verticalAlignment !== 'bottom') json.string('vertical', placement.verticalAlignment);
+        if (placement.wrap) json.boolean('wrap', true);
+        if (placement.indent > 0) json.number('indent', placement.indent);
+        json.endObject();
+    }
 }
 
 /** Reads a Sheet Document's object, or with `workbookCulture` one Sheet of a Workbook Document. */
@@ -432,6 +624,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let culture = workbookCulture;
     let name: string | undefined;
     let tables: SheetDocumentTable[] = [];
+    let names: DefinedName[] = [];
     const cells: SheetDocumentCell[] = [];
     const seen = new Set<number>();
     let columns: SheetDocumentAxisFormat[] = [];
@@ -444,6 +637,13 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let autoFilter: { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } | undefined;
     let tabColour: string | undefined;
     let isHidden = false;
+    let conditionalFormats: readonly ConditionalFormat[] = [];
+    let dataValidations: readonly DataValidation[] = [];
+    let annotations: readonly AnnotatedCell[] = [];
+    let sheetTables: SheetTable[] = [];
+    let rowHeights = SheetRowHeights.none;
+    let mergedCells = MergedCells.none;
+    let normalFont = NormalFont.default;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -454,8 +654,12 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             name = value.value;
             const why = Sheet.whyNotAName(name);
             if (why !== undefined) throw new SheetDocumentError(`'${name}' is not a Sheet's name: ${why}`);
+        } else if (key === 'normalFont' && number >= 21 && workbookCulture === undefined) {
+            normalFont = readNormalFont(value);
         } else if (key === 'linkedTables' && number >= 2 && workbookCulture === undefined) {
             tables = SheetDocument.readTables(value, number);
+        } else if (key === 'names' && number >= 19 && workbookCulture === undefined) {
+            names = SheetDocument.readNames(value);
         } else if (key === 'protected' && number >= 10) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is protected.`);
             isProtected = value.kind === 'true';
@@ -473,6 +677,14 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         } else if (key === 'sheetHidden' && number >= 14) {
             if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' does not say whether the Sheet is hidden.`);
             isHidden = value.kind === 'true';
+        } else if (key === 'conditionalFormats' && number >= 16) {
+            conditionalFormats = readConditionalFormats(value);
+        } else if (key === 'dataValidations' && number >= 17) {
+            dataValidations = readDataValidations(value);
+        } else if (key === 'annotations' && number >= 18) {
+            annotations = readAnnotations(value);
+        } else if (key === 'tables' && number >= 19) {
+            sheetTables = readSheetTables(value);
         } else if (key === 'columns' && number >= 3) {
             // The whole Sheet is recorded as whole columns (A:XFD), so a column run may span every row and every column.
             columns = readAxis(value, 'column', number, text => {
@@ -486,6 +698,10 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             });
         } else if (key === 'columnWidths' && number >= 4) {
             widths = readWidths(value, number);
+        } else if (key === 'rowHeights' && number >= 20) {
+            rowHeights = readHeights(value);
+        } else if (key === 'mergedCells' && number >= 22) {
+            mergedCells = readMerged(value);
         } else if (key === 'cells') {
             if (value.kind !== 'array') throw new SheetDocumentError('The cells are not an array.');
             for (const element of value.items) {
@@ -506,11 +722,110 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     }
     SheetDocument.resolveCulture(culture);
     cells.sort((a, b) => a.address.compareTo(b.address));
-    return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
+    checkNames(names, [name ?? Sheet.defaultName], tables, message => new SheetDocumentError(message));
+    const document = new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, mergedCells, normalFont, names, tables: sheetTables });
+    checkTables([document], names, tables, message => new SheetDocumentError(message));
+    return document;
+}
+
+/** The Sheet's tables as `writeBody` writes them: no header row, a totals row and each part of a style only where the table has it. */
+function writeSheetTables(json: JsonWriter, tables: readonly SheetTable[]): void {
+    json.startArray('tables');
+    for (const { name, range, columns, hasHeaders, hasTotals, style } of tables) {
+        json.startObject();
+        json.string('name', name);
+        json.string('range', range.toString());
+        json.startArray('columns');
+        for (const column of columns) json.string(undefined, column);
+        json.endArray();
+        if (!hasHeaders) json.boolean('headers', false);
+        if (hasTotals) json.boolean('totals', true);
+        if (style !== undefined) {
+            json.startObject('style');
+            if (style.name !== undefined) json.string('name', style.name);
+            for (const part of styleParts) if (style[part]) json.boolean(part, true);
+            json.endObject();
+        }
+        json.endObject();
+    }
+    json.endArray();
+}
+
+const styleParts = ['firstColumn', 'lastColumn', 'rowStripes', 'columnStripes'] as const;
+
+function readSheetTables(array: JsonElement): SheetTable[] {
+    if (array.kind !== 'array') throw new SheetDocumentError('The tables are not an array.');
+    return array.items.map(element => {
+        if (element.kind !== 'object') throw new SheetDocumentError('A table is a JSON object.');
+        let name: string | undefined;
+        let range: CellRange | undefined;
+        let columns: string[] | undefined;
+        let hasHeaders = true;
+        let hasTotals = false;
+        let style: SheetTableStyle | undefined;
+        for (const [key, value] of element.properties) {
+            if (key === 'name' && value.kind === 'string') {
+                name = value.value;
+            } else if (key === 'range' && value.kind === 'string') {
+                range = CellRange.tryParse(value.value);
+                if (range === undefined) throw new SheetDocumentError(`'${value.value}' is not a table's range.`);
+            } else if (key === 'columns' && value.kind === 'array') {
+                columns = value.items.map(c => {
+                    if (c.kind !== 'string') throw new SheetDocumentError(`'${jsonText(c)}' is not a column name.`);
+                    return c.value;
+                });
+            } else if (key === 'headers' && (value.kind === 'true' || value.kind === 'false')) {
+                hasHeaders = value.kind === 'true';
+            } else if (key === 'totals' && (value.kind === 'true' || value.kind === 'false')) {
+                hasTotals = value.kind === 'true';
+            } else if (key === 'style' && value.kind === 'object') {
+                style = readTableStyle(value);
+            } else {
+                throw new SheetDocumentError(`'${key}' of ${jsonText(value)} is not part of a table.`);
+            }
+        }
+        if (name === undefined || range === undefined || columns === undefined) throw new SheetDocumentError('A table records its name, its range and its columns.');
+        return { name, range, columns, hasHeaders, hasTotals, ...(style === undefined ? {} : { style }) };
+    });
+}
+
+function readTableStyle(element: JsonElement & { kind: 'object' }): SheetTableStyle {
+    let name: string | undefined;
+    const parts = { firstColumn: false, lastColumn: false, rowStripes: false, columnStripes: false };
+    for (const [key, value] of element.properties) {
+        const part = styleParts.find(p => p === key);
+        if (key === 'name' && value.kind === 'string') name = value.value;
+        else if (part !== undefined && (value.kind === 'true' || value.kind === 'false')) parts[part] = value.kind === 'true';
+        else throw new SheetDocumentError(`'${key}' of ${jsonText(value)} is not part of a table's style.`);
+    }
+    return { name, ...parts };
+}
+
+/**
+ * Refuses, with `refusal`, tables no Workbook of `sheets` with those names can hold (ADR-0833): one that is no table, one
+ * whose name something else has, two that share cells, and one over a Merged Cell (ADR-0877). That a header's cells hold the columns' names is judged as the
+ * Workbook opens, since a document of changes holds the cells changed alone. @internal
+ */
+export function checkTables(sheets: readonly SheetDocument[], names: readonly DefinedName[], linked: readonly SheetDocumentTable[], refusal: (message: string) => Error): void {
+    const seen = new Set<string>();
+    for (const sheet of sheets) {
+        sheet.tables.forEach((table, i) => {
+            const why = whyNotASheetTableName(table.name) ?? whyNotATable(table.range, table.columns, table.hasHeaders, table.hasTotals);
+            if (why !== undefined) throw refusal(why);
+            if (seen.has(ignoreCaseKey(table.name))) throw refusal(`Two tables are named '${table.name}'.`);
+            seen.add(ignoreCaseKey(table.name));
+            if (names.some(n => equalsIgnoreCase(n.name, table.name))) throw refusal(`'${table.name}' is a Defined Name and a table.`);
+            if (linked.some(t => equalsIgnoreCase(t.name, table.name))) throw refusal(`'${table.name}' is a Linked Table's name.`);
+            const other = sheet.tables.slice(0, i).find(t => overlaps(t.range, table.range));
+            if (other !== undefined) throw refusal(`The tables '${other.name}' and '${table.name}' share cells.`);
+            const [merged] = sheet.mergedCells.touching(table.range);
+            if (merged !== undefined) throw refusal(`The table '${table.name}' and the Merged Cell ${merged.toString()} share cells.`);
+        });
+    }
 }
 
 /** Whether `text` is a tab colour as a document records one: `#` and six hexadecimal digits, upper case (ADR-0735). @internal */
@@ -552,6 +867,41 @@ function checkHidden(hidden: HiddenPositions | undefined, edge: number, axis: st
     if (last !== undefined && last.last >= edge) throw new SheetDocumentError(`A Sheet has ${String(edge)} ${axis}, and the hidden ${axis} run past them.`);
     if (hidden.hasAll(0, edge - 1)) throw new SheetDocumentError(`Every one of the Sheet's ${axis} is hidden; a Sheet shows at least one.`);
     return hidden;
+}
+
+/** The heights a document gives its rows, checked inside Excel's extent (ADR-0873). */
+function checkHeights(heights: SheetRowHeights | undefined): SheetRowHeights {
+    if (heights === undefined) return SheetRowHeights.none;
+    const last = heights.runs.at(-1);
+    if (last !== undefined && last.last >= SheetSize.excel.rows) throw new SheetDocumentError(`A Sheet has ${String(SheetSize.excel.rows)} rows, and the row heights run past them.`);
+    return heights;
+}
+
+/** The Merged Cells a document gives, checked against its cells and Annotations: a covered cell holds neither (ADR-0877). */
+function checkMerged(merged: MergedCells | undefined, cells: readonly SheetDocumentCell[], annotations: readonly AnnotatedCell[]): MergedCells {
+    if (merged === undefined || merged.isEmpty) return MergedCells.none;
+    const covered = cells.find(cell => cell.entry !== undefined && merged.isCovered(cell.address));
+    if (covered !== undefined) {
+        throw new SheetDocumentError(`${covered.address.toString()} holds an Entry, and is covered by the Merged Cell ${String(merged.at(covered.address))}.`);
+    }
+    const annotated = annotations.find(({ address }) => merged.isCovered(address));
+    if (annotated !== undefined) {
+        throw new SheetDocumentError(`${annotated.address.toString()} has an Annotation, and is covered by the Merged Cell ${String(merged.at(annotated.address))}.`);
+    }
+    return merged;
+}
+
+/** A Sheet's `"mergedCells"` (version 22; ADR-0877): ranges of two cells or more, no two sharing one. */
+function readMerged(array: JsonElement): MergedCells {
+    if (array.kind !== 'array') throw new SheetDocumentError('The Merged Cells are not an array.');
+    const ranges = array.items.map(element => {
+        const range = element.kind === 'string' ? CellRange.tryParse(element.value) : undefined;
+        if (range === undefined || range.cellCount < 2) throw new SheetDocumentError(`'${jsonText(element)}' is not a Merged Cell: a range of two cells or more.`);
+        return range;
+    });
+    const shared = MergedCells.sharing(ranges);
+    if (shared !== undefined) throw new SheetDocumentError(`The Merged Cells ${shared[0].toString()} and ${shared[1].toString()} share a cell.`);
+    return MergedCells.of(ranges);
 }
 
 /** The rows an AutoFilter leaves out, checked inside its range below its header row (ADR-0733). */
@@ -847,33 +1197,39 @@ function readAxis(
         let fill: CellFill | undefined;
         let borders: CellBorders | undefined;
         let locked: boolean | undefined;
+        let placement: TextPlacement | undefined;
         for (const [key, value] of element.properties) {
             if (key === 'at') {
                 at = value.kind === 'string' ? parse(value.value) : undefined;
                 if (at === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a ${what} or a run of them.`);
             } else if (key === 'format') {
                 format = readFormat(value);
+            } else if (key === 'unreadFormat' && version >= 19) {
+                format = readUnreadFormat(value);
             } else if (key === 'align') {
-                alignment = readAlignment(value, true);
+                alignment = readAlignment(value, version);
             } else if (key === 'font' && version >= 8) {
-                font = readFont(value);
+                font = readFont(value, version);
             } else if (key === 'fill' && version >= 8) {
                 fill = readFill(value);
             } else if (key === 'borders' && version >= 8) {
                 borders = readBorders(value);
             } else if (key === 'locked' && version >= 10) {
                 locked = readLocked(value);
+            } else if (key === 'placement' && version >= 20) {
+                placement = readPlacement(value);
             } else {
                 throw new SheetDocumentError(`'${key}' is not part of a version ${String(version)} ${what} format.`);
             }
         }
         if (at === undefined) throw new SheetDocumentError(`A ${what} format says no ${what}.`);
         const [first, last] = at;
-        if (format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined) {
+        if (format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined
+            && placement === undefined) {
             throw new SheetDocumentError(`The ${what} format at ${String(first)} sets nothing.`);
         }
         if (runs.some(r => r.first <= last && first <= r.last)) throw new SheetDocumentError(`A ${what} is formatted twice.`);
-        runs.push(new SheetDocumentAxisFormat(first, last, format, alignment, font, fill, borders, locked));
+        runs.push(new SheetDocumentAxisFormat(first, last, format, alignment, font, fill, borders, locked, placement));
     }
     runs.sort((a, b) => a.first - b.first);
     return runs;
@@ -924,26 +1280,144 @@ function readWidths(array: JsonElement, version: number): SheetDocumentColumnWid
     return runs;
 }
 
+/** A Number Format of a file the engine does not read, by its code (version 19; ADR-0835). */
+function readUnreadFormat(value: JsonElement): NumberFormat {
+    if (value.kind !== 'string' || NumberFormat.tryParse(value.value).format !== undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number format this version does not read.`);
+    return NumberFormat.unread(value.value);
+}
+
+/** What a file saved for an Unread Cell of `formula` (version 19; ADR-0835). */
+function readUnread(formula: string, element: JsonElement): Entry {
+    const refusal = (why: string): SheetDocumentError => new SheetDocumentError(`'${jsonText(element)}' is not what a file saved for a Formula: ${why}.`);
+    if (element.kind !== 'object') throw refusal('it is no object');
+    let reason: UnreadReason | undefined;
+    let entered: UnreadEntered = 'cell';
+    let values: (Value | undefined)[][] | undefined;
+    for (const [key, value] of element.properties) {
+        const known = value.kind === 'string' ? value.value : undefined;
+        if (key === 'reason') {
+            reason = unreadReasons.find(r => r === known);
+            if (reason === undefined) throw refusal('its reason is not one this version knows');
+        } else if (key === 'entered') {
+            const found = unreadEntered.find(r => r === known);
+            if (found === undefined) throw refusal('it is entered in no way this version knows');
+            entered = found;
+        } else if (key === 'values' && value.kind === 'array') {
+            values = value.items.map(row => {
+                if (row.kind !== 'array') throw refusal('its values are not rows');
+                return row.items.map(cell => {
+                    if (cell.kind !== 'object' || cell.properties.length > 1) throw refusal('a value of it is none a cell holds');
+                    const [held] = cell.properties;
+                    return held === undefined ? undefined : readConstant(held[0], held[1]);
+                });
+            });
+        } else {
+            throw refusal(`it has no '${key}'`);
+        }
+    }
+    if (reason === undefined || values === undefined) throw refusal('it says no reason or no values');
+    if (!formula.startsWith('=')) throw refusal(`'${formula}' is no Formula`);
+    try {
+        return Entry.fromUnread(formula, new UnreadFormula(reason, values, entered));
+    } catch (e) {
+        if (e instanceof RangeError) throw new SheetDocumentError(e.message, { cause: e });
+        throw e;
+    }
+}
+
+/** A constant from the one property that says its kind. */
+function readConstant(kind: string, value: JsonElement): Value {
+    if (kind === 'number') {
+        const n = jsonDouble(value);
+        if (n === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number.`);
+        return Value.fromNumber(n);
+    }
+    if (kind === 'text') {
+        if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not text.`);
+        return Value.fromText(value.value);
+    }
+    if (kind === 'boolean') {
+        if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' is not a boolean.`);
+        return Value.fromBoolean(value.kind === 'true');
+    }
+    const error = kind === 'error' && value.kind === 'string' ? parseTypedError(value.value) : undefined;
+    if (error === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not an Error Value a cell can hold.`);
+    return Value.fromError(error);
+}
+
+/** A Sheet's `"rowHeights"` (version 20; ADR-0873): runs such as `"3:5"`, each with its height in points. */
+function readHeights(array: JsonElement): SheetRowHeights {
+    if (array.kind !== 'array') throw new SheetDocumentError('The row heights are not an array.');
+    const runs: SheetRowHeightRun[] = [];
+    for (const element of array.items) {
+        if (element.kind !== 'object') throw new SheetDocumentError('A row height is not a JSON object.');
+        let at: CellRange | undefined;
+        let height: number | undefined;
+        for (const [key, value] of element.properties) {
+            if (key === 'at') {
+                at = value.kind === 'string' ? CellRange.tryParse(value.value) : undefined;
+                if (at?.isWholeRows !== true) throw new SheetDocumentError(`'${jsonText(value)}' is not a row or a run of them.`);
+            } else if (key === 'height') {
+                height = jsonDouble(value);
+                if (height === undefined || !(height > 0 && height <= maxRowHeight)) {
+                    throw new SheetDocumentError(`'${jsonText(value)}' is not a row's height: more than 0 and at most ${String(maxRowHeight)} points.`);
+                }
+            } else {
+                throw new SheetDocumentError(`'${key}' is not part of a row height.`);
+            }
+        }
+        if (at === undefined) throw new SheetDocumentError('A row height says no row.');
+        if (height === undefined) throw new SheetDocumentError(`The row height at ${String(at.first.row + 1)} gives no height.`);
+        const { first, last } = at;
+        if (runs.some(r => r.first <= last.row && first.row <= r.last)) throw new SheetDocumentError('A row is given a height twice.');
+        runs.push({ first: first.row, last: last.row, height });
+    }
+    return SheetRowHeights.of(runs);
+}
+
 function readFormat(value: JsonElement): NumberFormat {
     const reading = value.kind === 'string' ? NumberFormat.tryParse(value.value) : undefined;
     if (reading?.format === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number format this version reads.`);
     return reading.format;
 }
 
-/**
- * A colour as version 8 records it: `"automatic"` or `"#RRGGBB"`. Any other kind — an `.xlsx` theme colour, a colour's
- * name — is refused by name, never guessed at (ADR-0048, 2026-09-30).
- */
-function readColour(value: JsonElement): CellColour {
-    if (value.kind === 'string') {
-        if (value.value === 'automatic') return CellColour.automatic;
-        const rgb = CellColour.fromHex(value.value);
-        if (rgb !== undefined) return rgb;
-    }
-    throw new SheetDocumentError(`'${jsonText(value)}' is not a colour a Sheet Document records: a colour is "automatic" or "#RRGGBB", and no other kind is read.`);
+/** The Workbook's Normal Font, written only where it is not Calibri 11 (version 21; ADR-0875). @internal */
+export function writeNormalFont(json: JsonWriter, font: NormalFont): void {
+    if (font.equals(NormalFont.default)) return;
+    json.startObject('normalFont');
+    json.string('name', font.name);
+    json.number('size', font.size);
+    json.endObject();
 }
 
-function readFont(value: JsonElement): CellFont {
+/** A document's `"normalFont"`: a typeface's name and a size, both of them. @internal */
+export function readNormalFont(value: JsonElement): NormalFont {
+    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a Workbook's Normal Font.`);
+    let name: string | undefined;
+    let size: number | undefined;
+    for (const [key, element] of value.properties) {
+        if (key === 'name') name = readFontName(element);
+        else if (key === 'size') size = readFontSize(element);
+        else throw new SheetDocumentError(`'${key}' is not part of a Normal Font: its typeface's name and its size.`);
+    }
+    if (name === undefined || size === undefined) throw new SheetDocumentError('A Normal Font records its typeface\'s name and its size.');
+    return new NormalFont(name, size);
+}
+
+function readFontName(element: JsonElement): string {
+    if (element.kind !== 'string') throw new SheetDocumentError(`'${jsonText(element)}' is not a typeface's name.`);
+    const why = whyNotAFontName(element.value);
+    if (why !== undefined) throw new SheetDocumentError(`'${element.value}' is not a typeface's name: ${why}`);
+    return element.value;
+}
+
+function readFontSize(element: JsonElement): number {
+    const size = jsonDouble(element);
+    if (size === undefined || !isFontSize(size)) throw new SheetDocumentError(`'${jsonText(element)}' is not a Font's size: a number of points from ${String(leastFontSize)} to ${String(largestFontSize)}.`);
+    return size;
+}
+
+function readFont(value: JsonElement, version: number): CellFont {
     if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a Font.`);
     let font = CellFont.default;
     for (const [key, element] of value.properties) {
@@ -953,7 +1427,10 @@ function readFont(value: JsonElement): CellFont {
             case 'italic': font = font.with({ italic: readEmphasis(key, element) }); break;
             case 'underline': font = font.with({ underline: readEmphasis(key, element) }); break;
             case 'strikethrough': font = font.with({ strikethrough: readEmphasis(key, element) }); break;
-            default: throw new SheetDocumentError(`'${key}' is not part of a Font: its colour, bold, italic, a single underline and strikethrough.`);
+            default:
+                if (key === 'name' && version >= 21) font = font.with({ name: readFontName(element) });
+                else if (key === 'size' && version >= 21) font = font.with({ size: readFontSize(element) });
+                else throw new SheetDocumentError(`'${key}' is not part of a Font${version >= 21 ? ': its colour, bold, italic, a single underline, strikethrough, its typeface\'s name and its size' : ` of a version ${String(version)} Sheet Document`}.`);
         }
     }
     return font;
@@ -981,6 +1458,28 @@ function readLocked(value: JsonElement): boolean {
     throw new SheetDocumentError(`'${jsonText(value)}' does not say whether a cell is locked.`);
 }
 
+/** A Text Placement as version 20 records it: what differs from the default (ADR-0873). */
+function readPlacement(value: JsonElement): TextPlacement {
+    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a cell's text placement.`);
+    let placement = TextPlacement.default;
+    for (const [key, element] of value.properties) {
+        if (key === 'vertical' && element.kind === 'string' && (element.value === 'top' || element.value === 'center' || element.value === 'bottom')) {
+            placement = placement.with({ verticalAlignment: element.value });
+        } else if (key === 'wrap' && (element.kind === 'true' || element.kind === 'false')) {
+            placement = placement.with({ wrap: element.kind === 'true' });
+        } else if (key === 'indent') {
+            const indent = jsonInt32(element);
+            if (indent === undefined || indent < 0 || indent > maxIndent) {
+                throw new SheetDocumentError(`'${jsonText(element)}' is not an indent: a whole number from 0 to ${String(maxIndent)}.`);
+            }
+            placement = placement.with({ indent });
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of a text placement, or not as written: its vertical alignment, whether it wraps and its indent.`);
+        }
+    }
+    return placement;
+}
+
 function readBorders(value: JsonElement): CellBorders {
     if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a cell's Borders.`);
     let borders = CellBorders.none;
@@ -996,40 +1495,15 @@ function readBorders(value: JsonElement): CellBorders {
     return borders;
 }
 
-function readSide(side: string, value: JsonElement): BorderLine {
-    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not the line on a cell's ${side} side.`);
-    let style: BorderLineStyle | undefined;
-    let colour = CellColour.automatic;
-    for (const [key, element] of value.properties) {
-        if (key === 'style') {
-            style = element.kind === 'string' ? lineStyleOf(element.value) : undefined;
-            if (style === undefined) throw new SheetDocumentError(`'${jsonText(element)}' is not one of Excel's thirteen line styles.`);
-        } else if (key === 'color') {
-            colour = readColour(element);
-        } else {
-            throw new SheetDocumentError(`'${key}' is not part of a Border: its line style and its colour.`);
-        }
-    }
-    if (style === undefined) throw new SheetDocumentError(`The line on a cell's ${side} side says no line style.`);
-    return new BorderLine(style, colour);
-}
-
-/** The names Excel's own file gives the thirteen line styles (`ST_BorderStyle`), where they differ from the style's own. */
-const fileNames: Partial<Record<BorderLineStyle, string>> = { slantedDashDot: 'slantDashDot' };
-
-function lineStyleName(style: BorderLineStyle): string {
-    return fileNames[style] ?? style;
-}
-
-function lineStyleOf(name: string): BorderLineStyle | undefined {
-    return borderLineStyles.find(s => s !== 'none' && lineStyleName(s) === name);
-}
-
-function readAlignment(value: JsonElement, allowGeneral: boolean): HorizontalAlignment {
+// A cell records General from version 3 on, and a cell centred across the ones after it from version 20 (ADR-0874).
+function readAlignment(value: JsonElement, version: number): HorizontalAlignment {
     if (value.kind === 'string') {
         switch (value.value) {
             case 'general':
-                if (allowGeneral) return 'general';
+                if (version >= 3) return 'general';
+                break;
+            case 'centerAcross':
+                if (version >= 20) return 'centerAcross';
                 break;
             case 'left':
             case 'center':
@@ -1090,6 +1564,7 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
     let fill: CellFill | undefined;
     let borders: CellBorders | undefined;
     let locked: boolean | undefined;
+    let placement: TextPlacement | undefined;
     const single = (next: Entry): Entry => {
         if (entry !== undefined) throw new SheetDocumentError('A cell holds more than one Entry.');
         return next;
@@ -1102,28 +1577,19 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 address = at;
                 break;
             }
-            case 'number': {
-                const n = jsonDouble(value);
-                if (n === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number.`);
-                entry = single(Entry.fromValue(Value.fromNumber(n)));
-                break;
-            }
+            case 'number':
             case 'text':
-                if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not text.`);
-                entry = single(Entry.fromValue(Value.fromText(value.value)));
-                break;
             case 'boolean':
-                if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' is not a boolean.`);
-                entry = single(Entry.fromValue(Value.fromBoolean(value.kind === 'true')));
+            case 'error':
+                entry = single(Entry.fromValue(readConstant(key, value)));
                 break;
-            case 'error': {
-                const error = value.kind === 'string' ? parseTypedError(value.value) : undefined;
-                if (error === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not an Error Value a cell can hold.`);
-                entry = single(Entry.fromValue(Value.fromError(error)));
-                break;
-            }
             case 'formula': {
                 if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not a Formula.`);
+                const unread = version >= 19 ? property(element, 'unread') : undefined;
+                if (unread !== undefined) {
+                    entry = single(readUnread(value.value, unread));
+                    break;
+                }
                 let formula: Entry;
                 try {
                     formula = Entry.fromFormula(value.value);
@@ -1140,19 +1606,23 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 if (version < 3 && format.isGeneral) format = undefined;
                 break;
             case 'align':
-                alignment = readAlignment(value, version >= 3);
+                alignment = readAlignment(value, version);
                 break;
             default:
-                if (key === 'font' && version >= 8) font = readFont(value);
+                if (key === 'font' && version >= 8) font = readFont(value, version);
                 else if (key === 'fill' && version >= 8) fill = readFill(value);
                 else if (key === 'borders' && version >= 8) borders = readBorders(value);
                 else if (key === 'locked' && version >= 10) locked = readLocked(value);
+                else if (key === 'unreadFormat' && version >= 19) format = readUnreadFormat(value);
+                else if (key === 'unread' && version >= 19 && property(element, 'formula') !== undefined) continue; // Read with its Formula.
+                else if (key === 'placement' && version >= 20) placement = readPlacement(value);
                 else throw new SheetDocumentError(`'${key}' is not part of a version ${String(version)} cell.`);
         }
     }
     if (address === undefined) throw new SheetDocumentError('A cell has no address.');
-    if (entry === undefined && format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined) {
+    if (entry === undefined && format === undefined && alignment === undefined && font === undefined && fill === undefined && borders === undefined && locked === undefined
+        && placement === undefined) {
         throw new SheetDocumentError(`The cell ${address.toString()} holds nothing.`);
     }
-    return new SheetDocumentCell(address, entry, format, alignment, font, fill, borders, locked);
+    return new SheetDocumentCell(address, entry, format, alignment, font, fill, borders, locked, placement);
 }

@@ -14,7 +14,7 @@
       "name": "ADR-0125: a spill is not recorded in a Sheet Document, and reopening lays it out again",
       "steps": [
         {"enterAll": {"A1": "1", "A2": "2"}},
-        {"enter": {"C1": "=A1:A2"}, "expect": {"documentJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"C1\",\"formula\":\"=A1:A2\"},{\"at\":\"A2\",\"number\":2}]}"}},
+        {"enter": {"C1": "=A1:A2"}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":1},{\"at\":\"C1\",\"formula\":\"=A1:A2\"},{\"at\":\"A2\",\"number\":2}]}"}},
         {"reopen": "json", "expect": {"values": {"C2": 2}, "spilledFrom": {"C2": "C1"}}}
       ]
     },
@@ -170,27 +170,15 @@
       ]
     },
     {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =A1:A2#",
+      "name": "ADR-0125: # follows one cell only: =A1:A2#",
       "steps": [
         {"do": {"enter": {"B1": "=A1:A2#"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =A:A#",
+      "name": "ADR-0125: # follows one cell only: =A:A#",
       "steps": [
         {"do": {"enter": {"B1": "=A:A#"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =@A1:A2",
-      "steps": [
-        {"do": {"enter": {"B1": "=@A1:A2"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =SUM(@A1:A2)",
-      "steps": [
-        {"do": {"enter": {"B1": "=SUM(@A1:A2)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {
@@ -298,94 +286,10 @@
       ]
     },
     {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(A1:A3,0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(A1:A3,0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(LEN(A1:A3),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(LEN(A1:A3),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(ROUND(A1:A3,0),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(ROUND(A1:A3,0),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =ISERROR(ROUND(A1:A3,0))",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=ISERROR(ROUND(A1:A3,0))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =ISNUMBER(LEN(A1:A3))",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=ISNUMBER(LEN(A1:A3))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =COUNTA(ROUND(A1:A3,0))",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=COUNTA(ROUND(A1:A3,0))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =COUNT(IF(A1:A3>1,1))",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=COUNT(IF(A1:A3>1,1))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =ERROR.TYPE(IF(A1:A3>1,1,0))",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=ERROR.TYPE(IF(A1:A3>1,1,0))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(COUNTIF(A1:A3,A1:A2),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(COUNTIF(A1:A3,A1:A2),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(XLOOKUP(A1:A2,A1:A3,A1:A3),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(XLOOKUP(A1:A2,A1:A3,A1:A3),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(XMATCH(1,A1:A3,A1:A2),0)",
+      "name": "ADR-0836 §4 (SH-233), ADR-0047: an array where a function is not applied to each Value of it is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(XMATCH(1,A1:A3,A1:A2),0)",
       "steps": [
         {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
         {"enter": {"ZZ1000": "=IFERROR(XMATCH(1,A1:A3,A1:A2),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(ISBLANK(A1:A3),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(ISBLANK(A1:A3),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125 (\"Not yet: functions lifted over arrays\"), ADR-0047, IFERROR-009 and 017: an array where a function not yet applied to each Value wants one is the Formula's refusal, so nothing around it turns it into an answer: =IFERROR(IFNA(A1:A3,0),0)",
-      "steps": [
-        {"enterAll": {"A1": "1", "A2": "2", "A3": "3"}},
-        {"enter": {"ZZ1000": "=IFERROR(IFNA(A1:A3,0),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {

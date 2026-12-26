@@ -74,7 +74,7 @@ public sealed record XlsxFont(string? Name = null, double? Size = null, bool Bol
     XlsxUnderline Underline = XlsxUnderline.None, bool Strike = false, XlsxColor? Color = null);
 
 /// <summary>A fill of the styles part.</summary>
-/// <param name="Pattern">The pattern, as ECMA-376 <c>ST_PatternType</c> names it: <c>none</c>, <c>solid</c>, <c>gray125</c>, …; null for a gradient fill.</param>
+/// <param name="Pattern">The pattern, as ECMA-376 <c>ST_PatternType</c> names it: <c>none</c>, <c>solid</c>, <c>gray125</c>, …; null for a gradient fill, and for a differential format's that names none, which Excel paints as a solid one.</param>
 /// <param name="Foreground">The pattern's foreground colour — a solid fill's colour — or null.</param>
 /// <param name="Background">The pattern's background colour, or null.</param>
 /// <param name="IsGradient">Whether it is a gradient fill, which carries no pattern.</param>
@@ -244,8 +244,8 @@ public sealed record XlsxProtection(bool Locked = true, bool Hidden = false);
 
 /// <summary>
 /// The styles part as far as ADR-0330 §4 carries it: the custom Number Formats, the fonts, fills and borders, and the cell
-/// formats that cells point at. What else the part holds (named cell styles, differential formats for conditional
-/// formatting, table styles) is not read.
+/// formats that cells point at. The differential formats are read with the conditional formats that paint with them
+/// (<see cref="XlsxConditionalFormat.Format"/>). What else the part holds (named cell styles, table styles) is not read.
 /// </summary>
 /// <param name="NumberFormats">The custom Number Formats by id (164 and above, or a built-in id written over), each its format code.</param>
 /// <param name="Fonts">The fonts, by index.</param>

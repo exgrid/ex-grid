@@ -82,6 +82,10 @@ public static class ScriptSlotAttributes
     /// the script ticks the value of the entry the checkbox was drawn for.</summary>
     public const string FilterValue = "data-ex-filter-value";
 
+    /// <summary>On the choice of a period (ADR-0854): a native <c>select</c> whose options' values are the
+    /// <see cref="GridFilterPeriodView.Id"/>s, with an empty option for "(none)", read in the browser as the operators are.</summary>
+    public const string FilterPeriod = "data-ex-filter-period";
+
     /// <summary>On a condition's operator, <c>first</c> or <c>second</c>: a native <c>select</c> whose
     /// options' values are the <see cref="GridFilterOperatorView.Id"/>s, with an empty option for the
     /// second's "(none)". A component that answers its choice in .NET would reach the core a round trip
@@ -174,7 +178,8 @@ public sealed record GridLoadingView(bool IsLoading, int PlaceholderRowCount);
 /// The Formula Bar's text field when the Script Core draws the grid (ADR-0051, ADR-0410 section 3). It carries nothing,
 /// and is drawn once: the text, the field's name and its <c>readonly</c> are the core's, set on the field in the browser
 /// as the Focus moves, never a round trip behind it. The core also marks its box <c>ex-formula-bar-borrowed</c> while
-/// the text is not the Focus cell's own (ADR-0125), so a stylesheet dims it there.
+/// the text is not the Focus cell's own (ADR-0125), so a stylesheet dims it there. A <c>textarea</c> shows a text of lines
+/// as it is, and an <c>input</c> in one line, whose breaks are lost once the user types there (ADR-0879).
 /// </summary>
 public sealed record GridFormulaBarTextView;
 
@@ -209,7 +214,14 @@ public sealed record GridNameBoxView;
 /// <param name="Error">The sentence a Reject or a refusal holds the editor with, while one does; null otherwise. The
 /// core has marked the field <c>aria-invalid</c> and described it by the message already.</param>
 /// <param name="IsPending">Whether the commit is pending (ADR-0380 section 3): the core has made the field read only.</param>
-public sealed record GridCellEditorView(string Column, ColumnType Type, string InitialText, CellEditMode Mode, string? Error, bool IsPending);
+public sealed record GridCellEditorView(string Column, ColumnType Type, string InitialText, CellEditMode Mode, string? Error, bool IsPending)
+{
+    /// <summary>Whether the text stands on lines (ADR-0879): its cell wraps, or it has a line break of its own. It turns
+    /// true in the middle of an edit where Alt+Enter breaks a text of one line (ADR-0873), and never false. Draw a
+    /// <c>textarea</c> then, and an <c>input</c> otherwise: an <c>input</c> holds no line break, so it shows the text in
+    /// one line, a space for each, and what is typed over one of them replaces the break.</summary>
+    public bool Lines { get; init; }
+}
 
 /// <summary>
 /// A column's filter panel when the Script Core draws the grid (ADR-0009, ADR-0044, ADR-0410 section 3):
@@ -266,7 +278,24 @@ public sealed record GridFilterConditionsView(
     IReadOnlyList<GridFilterOperatorView> Allowed,
     GridFilterConditionView First,
     FilterCombinator Combinator,
-    GridFilterConditionView? Second);
+    GridFilterConditionView? Second)
+{
+    /// <summary>The periods a Date column may be filtered by (ADR-0854), in the order they are offered; empty for any
+    /// other column.</summary>
+    public IReadOnlyList<GridFilterPeriodView> Periods { get; init; } = [];
+
+    /// <summary>The <see cref="GridFilterPeriodView.Id"/> of the period chosen, or null for "(none)". It is the whole
+    /// condition: while one is chosen, draw neither the operators nor their values.</summary>
+    public string? Period { get; init; }
+
+    /// <summary>The words that name the choice of a period.</summary>
+    public string PeriodLabel { get; init; } = "";
+}
+
+/// <summary>A period the condition form offers (ADR-0854).</summary>
+/// <param name="Id">The script's name for it: the value of its option.</param>
+/// <param name="Label">Its words.</param>
+public sealed record GridFilterPeriodView(string Id, string Label);
 
 /// <summary>An operator the condition form offers.</summary>
 /// <param name="Id">The script's name for it: the value of its option.</param>

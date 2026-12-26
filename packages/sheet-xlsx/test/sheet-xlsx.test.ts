@@ -3,7 +3,7 @@
 // holds, every width to the hundredth, and the writer's list of newer functions against every function the engine declares.
 // What a workbook carries, and what is refused, is held by the shared cases (sheet-xlsx-cases.test.ts).
 import { describe, expect, it } from 'vitest';
-import { CellAddress, Culture, DeclaredFunction, Entry, SheetEdit, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture, DataValidation, DeclaredFunction, Entry, SheetEdit, Value, Workbook, type CommentAuthor, type CommentThread } from '@ex-grid/sheet-engine';
 import { createXlsxWriter, openXlsx, type XlsxProgress } from '@ex-grid/data-xlsx';
 import { textsOf } from '../../data-xlsx/test/xlsx-case-io';
 import { maxLinkedTableRows, openXlsxWorkbook, saveXlsxWorkbook, XlsxSaveError, type XlsxSaveProgress } from '../src/index';
@@ -35,6 +35,18 @@ async function reopened(file: Blob): Promise<Workbook> {
 }
 
 describe('opening', () => {
+    it('ADR-0843: a Formula that calls a function the application names is not reported, and its Value is in the file', async () => {
+        const workbook = new Workbook(enUs);
+        workbook.setCustomFunctions([{ name: 'DESK.TWICE', description: 'Twice.', arguments: [{ name: 'n', takes: 'number' }], calculate: call => call.number(0) * 2 }]);
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A1'), '=DESK.TWICE(21)'));
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A2'), '=DESK.OTHER(DESK.TWICE(1))'));
+        const file = await saveXlsxWorkbook(workbook);
+        expect((await textsOf(file)).find(([name]) => name === 'xl/worksheets/sheet1.xml')?.[1]).toContain('<v>42</v>');
+
+        expect((await openXlsxWorkbook(file, enUs)).report.unsupportedFunctions.map(u => u.functions)).toEqual([['DESK.TWICE'], ['DESK.OTHER', 'DESK.TWICE']]);
+        expect((await openXlsxWorkbook(file, enUs, { customFunctions: ['Desk.Twice'] })).report.unsupportedFunctions.map(u => u.functions)).toEqual([['DESK.OTHER']]);
+    });
+
     it('ADR-0330 §7: a locale the engine holds no data for is refused before the file is read', async () => {
         await expect(openXlsxWorkbook(new Uint8Array([1, 2, 3]), 'zz-ZZ')).rejects.toThrow("The locale 'zz-ZZ' is not one the engine holds data for");
     });
@@ -112,7 +124,40 @@ describe('saving', () => {
         await expect(writing).rejects.toThrow('cancelled by the test');
         expect(Math.max(...told.map(p => p.elements))).toBeLessThan(5001);
     });
+
+    // What JSON text cannot hold, and so no shared case; the rest is tests/cases/sheet-xlsx/data-validation.json's.
+    it.each([
+        ['a message', { kind: 'any' }, { inputMessage: { title: '', text: '\uD83D' } }],
+        ['an alert\'s title', { kind: 'custom', formula: '=TRUE' }, { errorAlert: { style: 'stop', title: '\uDC00', text: '' } }],
+        ['an item of a list', { kind: 'list', items: ['a', '\uDC00b'] }, {}],
+    ] as const)('ADR-0773 §8 (SH-169): %s with half of a surrogate pair refuses the save, at the corner of its cells', async (_, allow, says) => {
+        const workbook = new Workbook(enUs, ['Trades']);
+        workbook.do('Trades', SheetEdit.setDataValidations([DataValidation.of([CellRange.parse('B2:B3'), CellRange.parse('C1')], allow, says)]));
+
+        const refused = saveXlsxWorkbook(workbook);
+        await expect(refused).rejects.toMatchObject({ reason: 'text', sheet: 'Trades', cell: 'B1' });
+        await expect(refused).rejects.toThrow('The cell\'s Data Validation holds half of a surrogate pair');
+    });
+
+    it.each([
+        ['a Note\'s text', { kind: 'note', author: '', text: '\uD83D' }, 'note'],
+        ['a Note\'s author', { kind: 'note', author: '\uDC00', text: 'x' }, 'note'],
+        ['a Comment\'s text', thread('a\uDC00b', { name: 'Ken' }), 'thread of comments'],
+        ['an author\'s account', thread('x', { name: 'Ken', userId: '\uD83D', providerId: 'AD' }), 'thread of comments'],
+    ] as const)('ADR-0776 §6 (SH-175): %s with half of a surrogate pair refuses the save, at its cell', async (_, annotation, what) => {
+        const workbook = new Workbook(enUs, ['Trades']);
+        workbook.do('Trades', SheetEdit.annotate(CellAddress.parse('B2'), annotation));
+
+        const refused = saveXlsxWorkbook(workbook);
+        await expect(refused).rejects.toMatchObject({ reason: 'text', sheet: 'Trades', cell: 'B2' });
+        await expect(refused).rejects.toThrow(`The cell's ${what} holds half of a surrogate pair`);
+    });
 });
+
+/** A thread of one Comment. */
+function thread(text: string, author: CommentAuthor): CommentThread {
+    return { kind: 'thread', comments: [{ author, posted: '2026-12-24T10:30:00Z', text }], resolved: false };
+}
 
 /** A Workbook whose one Linked Table holds `rows` rows of one column. */
 function ids(rows: number): Workbook {
@@ -180,23 +225,52 @@ describe('the unit and the lists', () => {
 
     it('ADR-0330 §4: every function the engine declares that Excel stores with a prefix is in the writer\'s list', () => {
         expect(DeclaredFunction.all.map(f => f.name).filter(isNewerFunction).toSorted()).toStrictEqual([
-            'ACOT', 'ACOTH', 'AGGREGATE', 'CEILING.MATH', 'CONCAT', 'COT', 'COTH', 'CSC', 'CSCH', 'DAYS', 'FILTER', 'FLOOR.MATH', 'IFNA',
-            'IFS', 'LET', 'MAXIFS', 'MINIFS', 'NUMBERVALUE', 'RANK.EQ', 'SEC', 'SECH', 'SEQUENCE', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S',
-            'SWITCH', 'TEXTJOIN', 'UNIQUE', 'VAR.P', 'VAR.S', 'XLOOKUP', 'XMATCH', 'XOR',
+            'ACOT', 'ACOTH', 'AGGREGATE', 'ARABIC', 'ARRAYTOTEXT', 'BASE', 'BETA.DIST', 'BETA.INV', 'BINOM.DIST',
+            'BINOM.DIST.RANGE', 'BINOM.INV', 'BITAND', 'BITLSHIFT', 'BITOR', 'BITRSHIFT', 'BITXOR', 'BYCOL', 'BYROW',
+            'CEILING.MATH', 'CEILING.PRECISE', 'CHISQ.DIST', 'CHISQ.DIST.RT', 'CHISQ.INV', 'CHISQ.INV.RT', 'CHISQ.TEST',
+            'CHOOSECOLS', 'CHOOSEROWS', 'COMBINA', 'CONCAT', 'CONFIDENCE.NORM', 'CONFIDENCE.T', 'COT', 'COTH', 'COVARIANCE.P',
+            'COVARIANCE.S', 'CSC', 'CSCH', 'DAYS', 'DECIMAL', 'DROP', 'ENCODEURL', 'ERF.PRECISE', 'ERFC.PRECISE', 'EXPAND',
+            'EXPON.DIST', 'F.DIST', 'F.DIST.RT', 'F.INV', 'F.INV.RT', 'F.TEST', 'FILTER', 'FLOOR.MATH', 'FLOOR.PRECISE',
+            'FORECAST.LINEAR', 'FORMULATEXT', 'GAMMA', 'GAMMA.DIST', 'GAMMA.INV', 'GAMMALN.PRECISE', 'GAUSS', 'GROUPBY', 'HSTACK',
+            'HYPGEOM.DIST', 'IFNA', 'IFS', 'ISFORMULA', 'ISOMITTED', 'ISOWEEKNUM', 'LAMBDA', 'LET', 'LOGNORM.DIST', 'LOGNORM.INV',
+            'MAKEARRAY', 'MAP', 'MAXIFS', 'MINIFS', 'MODE.MULT', 'MODE.SNGL', 'MUNIT', 'NEGBINOM.DIST', 'NORM.DIST', 'NORM.INV',
+            'NORM.S.DIST', 'NORM.S.INV', 'NUMBERVALUE', 'PDURATION', 'PERCENTILE.EXC', 'PERCENTILE.INC', 'PERCENTOF',
+            'PERCENTRANK.EXC', 'PERCENTRANK.INC', 'PERMUTATIONA', 'PHI', 'PIVOTBY', 'POISSON.DIST', 'QUARTILE.EXC', 'QUARTILE.INC',
+            'RANDARRAY', 'RANK.AVG', 'RANK.EQ', 'REDUCE', 'REGEXEXTRACT', 'REGEXREPLACE', 'REGEXTEST', 'RRI', 'SCAN', 'SEC', 'SECH',
+            'SEQUENCE', 'SKEW.P', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S', 'SWITCH', 'T.DIST', 'T.DIST.2T', 'T.DIST.RT', 'T.INV',
+            'T.INV.2T', 'T.TEST', 'TAKE', 'TEXTAFTER', 'TEXTBEFORE', 'TEXTJOIN', 'TEXTSPLIT', 'TOCOL', 'TOROW', 'TRIMRANGE',
+            'UNICHAR', 'UNICODE', 'UNIQUE', 'VALUETOTEXT', 'VAR.P', 'VAR.S', 'VSTACK', 'WEIBULL.DIST', 'WRAPCOLS', 'WRAPROWS',
+            'XLOOKUP', 'XMATCH', 'XOR', 'Z.TEST',
         ]);
     });
 
     /** Excel 2007's functions the engine declares, which a file stores with no prefix. */
     const excel2007 = new Set([
-        'ABS', 'ACOS', 'ACOSH', 'AND', 'ASIN', 'ASINH', 'ATAN', 'ATAN2', 'ATANH', 'AVERAGE', 'AVERAGEIF', 'AVERAGEIFS', 'CHOOSE',
-        'COLUMN', 'COLUMNS', 'CONCATENATE', 'COS', 'COSH', 'COUNT', 'COUNTA', 'COUNTBLANK', 'COUNTIF', 'COUNTIFS', 'DATE', 'DATEDIF',
-        'DAY', 'DEGREES', 'EDATE', 'EOMONTH', 'ERROR.TYPE', 'EXACT', 'EXP', 'FIND', 'FV', 'HLOOKUP', 'HOUR', 'IF', 'IFERROR',
-        'INDEX', 'INDIRECT', 'INT', 'ISBLANK', 'ISERROR', 'ISNA', 'ISNUMBER', 'ISTEXT', 'LARGE', 'LEFT', 'LEN', 'LN', 'LOG', 'LOG10',
-        'LOWER', 'MATCH', 'MAX', 'MEDIAN', 'MID', 'MIN', 'MINUTE', 'MOD', 'MONTH', 'MROUND', 'NA', 'NETWORKDAYS', 'NOT', 'NOW',
-        'OFFSET', 'OR', 'PI', 'PMT', 'POWER', 'PRODUCT', 'PROPER', 'PV', 'RADIANS', 'RAND', 'RANDBETWEEN', 'REPLACE', 'REPT',
-        'RIGHT', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'ROW', 'ROWS', 'SEARCH', 'SECOND', 'SIGN', 'SIN', 'SINH', 'SMALL', 'SQRT',
-        'SUBSTITUTE', 'SUBTOTAL', 'SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'TAN', 'TANH', 'TEXT', 'TIME', 'TODAY', 'TRANSPOSE',
-        'TRIM', 'TRUNC', 'UPPER', 'VALUE', 'VLOOKUP', 'WEEKDAY', 'WORKDAY', 'XNPV', 'YEAR', 'YEARFRAC',
+        'ABS', 'ACCRINT', 'ACCRINTM', 'ACOS', 'ACOSH', 'ADDRESS', 'AMORDEGRC', 'AMORLINC', 'AND', 'ASC', 'ASIN', 'ASINH', 'ATAN', 'ATAN2',
+        'ATANH', 'AVEDEV', 'AVERAGE', 'AVERAGEA', 'AVERAGEIF', 'AVERAGEIFS', 'BETADIST', 'BETAINV', 'BIN2DEC', 'BIN2HEX', 'BIN2OCT',
+        'BINOMDIST', 'CEILING', 'CHAR', 'CHIDIST', 'CHIINV', 'CHITEST', 'CHOOSE', 'CLEAN', 'CODE', 'COLUMN', 'COLUMNS', 'COMBIN',
+        'CONCATENATE', 'CONFIDENCE', 'CORREL', 'COS', 'COSH', 'COUNT', 'COUNTA', 'COUNTBLANK', 'COUNTIF', 'COUNTIFS', 'COUPDAYBS',
+        'COUPDAYS', 'COUPDAYSNC', 'COUPNCD', 'COUPNUM', 'COUPPCD', 'COVAR', 'CRITBINOM', 'CUMIPMT', 'CUMPRINC', 'DATE', 'DATEDIF',
+        'DATEVALUE', 'DAVERAGE', 'DAY', 'DAYS360', 'DB', 'DBCS', 'DCOUNT', 'DCOUNTA', 'DDB', 'DEC2BIN', 'DEC2HEX', 'DEC2OCT', 'DEGREES',
+        'DELTA', 'DEVSQ', 'DGET', 'DISC', 'DMAX', 'DMIN', 'DOLLAR', 'DOLLARDE', 'DOLLARFR', 'DPRODUCT', 'DSTDEV', 'DSTDEVP', 'DSUM',
+        'DURATION', 'DVAR', 'DVARP', 'EDATE', 'EFFECT', 'EOMONTH', 'ERF', 'ERFC', 'ERROR.TYPE', 'EVEN', 'EXACT', 'EXP', 'EXPONDIST', 'FACT',
+        'FACTDOUBLE', 'FALSE', 'FDIST', 'FIND', 'FINV', 'FISHER', 'FISHERINV', 'FIXED', 'FLOOR', 'FORECAST', 'FREQUENCY', 'FTEST', 'FV',
+        'FVSCHEDULE', 'GAMMADIST', 'GAMMAINV', 'GAMMALN', 'GCD', 'GEOMEAN', 'GESTEP', 'GROWTH', 'HARMEAN', 'HEX2BIN', 'HEX2DEC', 'HEX2OCT',
+        'HLOOKUP', 'HOUR', 'HYPGEOMDIST', 'IF', 'IFERROR', 'INDEX', 'INDIRECT', 'INT', 'INTERCEPT', 'INTRATE', 'IPMT', 'IRR', 'ISBLANK',
+        'ISERR', 'ISERROR', 'ISEVEN', 'ISLOGICAL', 'ISNA', 'ISNONTEXT', 'ISNUMBER', 'ISO.CEILING', 'ISODD', 'ISPMT', 'ISREF', 'ISTEXT',
+        'KURT', 'LARGE', 'LCM', 'LEFT', 'LEN', 'LINEST', 'LN', 'LOG', 'LOG10', 'LOGEST', 'LOGINV', 'LOGNORMDIST', 'LOOKUP', 'LOWER',
+        'MATCH', 'MAX', 'MAXA', 'MDETERM', 'MDURATION', 'MEDIAN', 'MID', 'MIN', 'MINA', 'MINUTE', 'MINVERSE', 'MIRR', 'MMULT', 'MOD',
+        'MODE', 'MONTH', 'MROUND', 'MULTINOMIAL', 'N', 'NA', 'NEGBINOMDIST', 'NETWORKDAYS', 'NETWORKDAYS.INTL', 'NOMINAL', 'NORMDIST',
+        'NORMINV', 'NORMSDIST', 'NORMSINV', 'NOT', 'NOW', 'NPER', 'NPV', 'OCT2BIN', 'OCT2DEC', 'OCT2HEX', 'ODD', 'ODDFPRICE', 'ODDFYIELD',
+        'ODDLPRICE', 'ODDLYIELD', 'OFFSET', 'OR', 'PEARSON', 'PERCENTILE', 'PERCENTRANK', 'PERMUT', 'PI', 'PMT', 'POISSON', 'POWER', 'PPMT',
+        'PRICE', 'PRICEDISC', 'PRICEMAT', 'PROB', 'PRODUCT', 'PROPER', 'PV', 'QUARTILE', 'QUOTIENT', 'RADIANS', 'RAND', 'RANDBETWEEN',
+        'RANK', 'RATE', 'RECEIVED', 'REPLACE', 'REPT', 'RIGHT', 'ROMAN', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'ROW', 'ROWS', 'RSQ', 'SEARCH',
+        'SECOND', 'SERIESSUM', 'SIGN', 'SIN', 'SINH', 'SKEW', 'SLN', 'SLOPE', 'SMALL', 'SQRT', 'SQRTPI', 'STANDARDIZE', 'STDEV', 'STDEVA',
+        'STDEVP', 'STDEVPA', 'STEYX', 'SUBSTITUTE', 'SUBTOTAL', 'SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'SUMSQ', 'SUMX2MY2', 'SUMX2PY2',
+        'SUMXMY2', 'SYD', 'T', 'TAN', 'TANH', 'TBILLEQ', 'TBILLPRICE', 'TBILLYIELD', 'TDIST', 'TEXT', 'TIME', 'TIMEVALUE', 'TINV', 'TODAY',
+        'TRANSPOSE', 'TREND', 'TRIM', 'TRIMMEAN', 'TRUE', 'TRUNC', 'TTEST', 'TYPE', 'UPPER', 'VALUE', 'VAR', 'VARA', 'VARP', 'VARPA', 'VDB',
+        'VLOOKUP', 'WEEKDAY', 'WEEKNUM', 'WEIBULL', 'WORKDAY', 'WORKDAY.INTL', 'XIRR', 'XNPV', 'YEAR', 'YEARFRAC', 'YIELD', 'YIELDDISC',
+        'YIELDMAT', 'ZTEST',
     ]);
 
     it('ADR-0330 §4: every function the engine declares is either one of Excel 2007\'s, written bare, or a newer one, written with its prefix', () => {

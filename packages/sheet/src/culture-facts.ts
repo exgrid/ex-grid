@@ -13,6 +13,11 @@ export function currencySymbolOf(culture: Culture): string {
     return culture.data.currencySymbol.replaceAll('￥', '¥');
 }
 
+/** What stands before a number's decimals under the culture. */
+export function decimalSeparatorOf(culture: Culture): string {
+    return culture.data.numberDecimalSeparator;
+}
+
 /** `NumberFormatInfo.CurrencyPositivePattern`: 0 is `$n`, 1 `n$`, 2 `$ n`, 3 `n $`. */
 export function currencyPositivePatternOf(culture: Culture): number {
     return culture.data.currencyPositivePattern;
@@ -21,6 +26,11 @@ export function currencyPositivePatternOf(culture: Culture): number {
 /** How many decimal places the culture's currency shows. */
 export function currencyDecimalDigitsOf(culture: Culture): number {
     return culture.data.currencyDecimalDigits;
+}
+
+/** Whether the culture is a Japanese one: its Date category lists the era's formats, and its Accounting puts the sign after the yen. */
+export function isJapaneseCulture(culture: Culture): boolean {
+    return /^ja(-|$)/.test(culture.name);
 }
 
 /** Whether the culture's own short time is twelve-hour: its pattern has an AM/PM designator. */

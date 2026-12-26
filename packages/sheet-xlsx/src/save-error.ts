@@ -1,3 +1,4 @@
+import type { NumberFormat } from '@ex-grid/sheet-engine';
 import { formatted } from './open-error';
 
 // A Workbook not written, refused by name (ADR-0330 §6), as ExSheet.Xlsx's XlsxSaveException refuses it: the reason, the
@@ -19,6 +20,12 @@ export type XlsxSaveRefusal =
      */
     | 'linkedTable'
     /**
+     * A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+     * longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+     * Excel's own cannot be. The refusal names the Sheet and the table.
+     */
+    | 'sheetTable'
+    /**
      * A cell shows `#CIRC!`: it is part of a circular reference, or depends on one. A file holds only Excel's Error Values, and
      * Excel shows 0 there, which ExSheet refuses to show (ADR-0047); no Value the file can hold is the one the user saw.
      */
@@ -27,14 +34,20 @@ export type XlsxSaveRefusal =
      * A Formula that cannot be written as Excel stores it, or as Excel takes it: its text is longer than Excel's 8,192
      * characters, holds a text constant longer than 255, nests its calls deeper than 64 levels or makes one with more than 255
      * arguments; it holds half of a surrogate pair, which a file cannot carry; it reads a Sheet the Workbook does not have
-     * (Excel would read another workbook's); it calls a name a `LET` binds or a `LAMBDA` takes, which ExSheet reads as an
-     * unknown function and Excel would call; it reads, by a structured reference, a Linked Table or a column the Workbook does
+     * (Excel would read another workbook's); it calls a name a `LET` binds inside that name's own value, whose
+     * stored form has not been seen; it reads, by a structured reference, a Linked Table or a column the Workbook does
      * not declare, or a column whose name begins or ends with a space or holds `@`, a tab, a line break or one of
      * `, : . " { } $ ^ & * + = - < > /`, whose form Excel has not been seen to write; it reads a Linked Table's name as a name
      * of its own (`=SUM(Positions)`), which ExSheet shows as `#NAME?` and Excel would read as the table; or it does not read
      * back as the Formula it is.
      */
     | 'formula'
+    /**
+     * An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+     * the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells. `unreadFormulas`
+     * can have the Value the cell shows written in its place.
+     */
+    | 'unreadFormula'
     /**
      * A cell's text is longer than the 32,767 characters a cell of Excel holds, or holds half of a surrogate pair, which a file
      * cannot carry; or a Sheet's name holds a character a worksheet's name cannot carry in a file: a control character below
@@ -123,10 +136,22 @@ export interface XlsxSaveOptions {
      */
     readonly maxCells?: number;
     /**
+     * What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835): `refuse`, which it is when left out,
+     * refuses the write by name (`unreadFormula`); `values` writes the Values the cell shows, as constants, and no Formula. An
+     * application asks its user first: the file's own copy still holds the Formulas.
+     */
+    readonly unreadFormulas?: 'refuse' | 'values';
+    /**
      * The uncompressed bytes the file's parts may hold together: 1 to `defaultMaxUncompressedBytes`, which it is when left
      * out, the most a file is read with by default. Beyond it the write is refused by name (`tooLarge`).
      */
     readonly maxUncompressedBytes?: number;
+    /**
+     * The Number Format the numbers of a Linked Table's column are written with, given the table's name and the column's, or
+     * `undefined` for General (ADR-0891). A Linked Table holds a date as its serial and says of no column that it is one, so
+     * without this a date column is written as numbers such as `46380`. Left out, every column is General.
+     */
+    readonly linkedTableFormat?: (table: string, column: string) => NumberFormat | undefined;
     /** Told how far the write has come after every slice, and once more when every element is written. */
     readonly onProgress?: (progress: XlsxSaveProgress) => void;
     /** How long one slice works, in milliseconds, before the write yields; 30 when left out, a read's. A slice always does

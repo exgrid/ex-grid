@@ -1,0 +1,49 @@
+@using ExGrid.Cells
+@using ExGrid.Columns
+
+@* A mark in the corner of each cell that has something said about it (ADR-0775). The grid draws the mark, and the sentence
+   once the Focus or the pointer rests on the cell: what was said, and by whom, is yours. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Position" Source="_source" Columns="_columns" CellAppearance="_appearance" CellMessageOf="_message" Chrome="_chrome"
+            ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly Position[] Rows = Position.Sample(40);
+
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Rows);
+
+    private readonly GridColumn<Position>[] _columns =
+    [
+        new("Id", ColumnType.Number, p => p.Id),
+        new("Desk", ColumnType.Text, p => p.Desk),
+        new("Instrument", ColumnType.Text, p => p.Instrument),
+        new("Quantity", ColumnType.Number, p => p.Quantity, width: Fixed(130), format: v => ((int)v).ToString("N0", Invariant)),
+        new("Price", ColumnType.Number, p => p.Price, width: Fixed(130), format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+
+    private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+    // What was asked about a figure, by the position's id and its column. Yours would come with the rows.
+    private static readonly Dictionary<(int Id, string Column), (string Text, bool Answered)> Questions = new()
+    {
+        [(5_002, "Price")] = ("Sato: is this Friday's mark?", false),
+        [(5_004, "Quantity")] = ("Novak: booked twice?\nOsei: no, the second is the hedge.", true),
+        [(5_006, "Price")] = ("Laurent: the broker quotes 0.40 lower.", false),
+    };
+
+    // A mark is a colour and the words a reader is told after the cell's value: never empty, and never the colour's name.
+    private static readonly CellAppearance Open = new() { Mark = new CellMark("has an open question", RgbColour.FromRgb(0xd97706)) };
+    private static readonly CellAppearance Answered = new() { Mark = new CellMark("has an answered question", RgbColour.FromRgb(0x808080)) };
+
+    // Asked for each painted cell: kept in a field, so the grid sees the same delegate on every render.
+    private readonly CellAppearanceOf<Position> _appearance = (position, column) =>
+        !Questions.TryGetValue((position.Id, column.Name), out var question) ? CellAppearance.None : question.Answered ? Answered : Open;
+
+    // Asked for the one cell the Focus or the pointer rests on.
+    private readonly Func<Position, GridColumn<Position>, string?> _message = (position, column) =>
+        Questions.TryGetValue((position.Id, column.Name), out var question) ? question.Text : null;
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

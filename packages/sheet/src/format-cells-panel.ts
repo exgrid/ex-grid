@@ -1,5 +1,5 @@
-// Format Cells under the built-in Chrome (ADR-0071), the counterpart of C#'s FormatCellsPanel: the contents ExSheet
-// shows in the grid's popover frame (ADR-0050 item 16). The frame is the grid's — where it stands, its bound,
+// Format Cells under the built-in Chrome (ADR-0071): the contents ExSheet shows in the grid's popover frame
+// (ADR-0050 item 16). The frame is the grid's — where it stands, its bound,
 // Escape, a press elsewhere and the box shrinking — and these contents draw what ExSheet offers (formatCellsOffer),
 // set what the user chooses through the draft, and call back on OK and Cancel. Nothing here decides what a choice
 // means: that is FormatCellsDraft's, under every Chrome.
@@ -8,14 +8,14 @@
 // the one they reach. Each list of choices is a group of native radio buttons, so the arrow keys move inside it as
 // the browser moves them. A choice never redraws the control it was made in: every control is built once for the
 // tab shown, and after each choice its state is set from the draft, a field the user is typing in excepted, whose
-// text outranks the draft's (ADR-0240 section 1). It wears the C# panel's classes, so one stylesheet lays out both.
+// text outranks the draft's (ADR-0240 section 1).
 
-import type { BorderLine, BorderLineStyle, CellColour } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLine, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 import { paintOf } from './cell-colour';
 import type { FormatCellsDraft } from './format-cells-draft';
-import { formatCellsOffer, isDisabledCategory, type BorderEdge, type ColourTarget, type FormatCellsTab, type PaletteSwatch } from './format-cells-offer';
+import { formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type BorderEdge, type ColourTarget, type FormatCellsTab, type PaletteSwatch } from './format-cells-offer';
 import { unreachable } from './must';
-import type { SheetWords } from './sheet-words';
+import type { FormatCellsRefusal, SheetWords } from './sheet-words';
 
 /** What Format Cells calls back on (ADR-0071). */
 export interface FormatCellsPanelCallbacks {
@@ -234,14 +234,9 @@ export class FormatCellsPanel {
         else if (category === 'text') shown.push(this.#el('p', '', words.formatCellsLabel('textHint')));
         if (draft.takesDecimalPlaces) {
             const places = this.#field('number', 'ex-format-cells-places', () => String(draft.decimalPlaces), typed => {
-                const value = Number(typed);
-                // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK
-                // refuses rather than set the places the field no longer shows.
-                if (typed.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 30) draft.setDecimalPlaces(value);
-            });
-            places.min = '0';
-            places.max = '30';
-            places.required = true;
+                const value = formatCellsWholeNumber(typed, 30);
+                if (value !== undefined) draft.setDecimalPlaces(value);
+            }, 30);
             shown.push(this.#labelled(words.formatCellsLabel('decimalPlaces'), places));
         }
         if (category === 'number') {
@@ -255,13 +250,7 @@ export class FormatCellsPanel {
         }
         if (category === 'custom') {
             const code = this.#field('text', 'ex-format-cells-code', () => draft.typeCode, typed => { draft.setType(typed); });
-            const refusal = this.#el('span', 'ex-format-cells-refusal');
-            refusal.id = `${this.#id}-code-refusal`;
-            code.setAttribute('aria-describedby', refusal.id);
-            this.#syncs.push(() => {
-                const why = draft.numberFormatRefusal;
-                refusal.textContent = why === undefined ? '' : words.formatCellsRefusal(why);
-            });
+            const refusal = this.#refusalOf(code, 'code', () => draft.numberFormatRefusal);
             shown.push(this.#labelled(words.formatCellsLabel('type'), code), refusal);
         }
         if (draft.types.length > 0) {
@@ -308,20 +297,26 @@ export class FormatCellsPanel {
 
     #alignmentTab(): HTMLElement {
         const draft = this.#draft;
-        const select = this.#doc.createElement('select');
-        select.className = 'ex-format-cells-alignment';
-        for (const alignment of formatCellsOffer.alignments) {
-            const option = this.#el('option', '', this.#words.alignmentName(alignment));
-            option.setAttribute('value', alignment);
-            select.append(option);
-        }
-        select.addEventListener('change', () => {
-            const alignment = formatCellsOffer.alignments.find(each => each === select.value);
-            if (alignment !== undefined) draft.setAlignment(alignment);
-            this.#changed();
-        });
-        this.#syncs.push(() => { select.value = draft.alignment; });
-        return this.#labelled(this.#words.formatCellsLabel('horizontal'), select);
+        const words = this.#words;
+        const horizontal = this.#dropdown('ex-format-cells-alignment', formatCellsOffer.alignments, alignment => words.alignmentName(alignment),
+            () => draft.alignment, alignment => { draft.setAlignment(alignment); });
+        const vertical = this.#dropdown('ex-format-cells-vertical', formatCellsOffer.verticalAlignments, alignment => words.verticalAlignmentName(alignment),
+            () => draft.verticalAlignment, alignment => { draft.setVerticalAlignment(alignment); });
+        const indent = this.#field('number', 'ex-format-cells-indent', () => String(draft.indent), typed => {
+            const value = formatCellsWholeNumber(typed, maxIndent);
+            if (value !== undefined) draft.setIndent(value);
+        }, maxIndent);
+        const wrap = this.#checkbox('ex-format-cells-wrap', () => draft.wrap === true, checked => { draft.setWrap(checked); });
+        // Mixed, as Excel's box is, while it differs across the Selection (ADR-0873).
+        this.#syncs.push(() => { wrap.indeterminate = draft.wrap === undefined; });
+        const merge = this.#checkbox('ex-format-cells-merge', () => draft.merged === true, checked => { draft.setMerged(checked); });
+        this.#syncs.push(() => { merge.indeterminate = draft.merged === undefined; });
+        return this.#el('div', 'ex-format-cells-options',
+            this.#labelled(words.formatCellsLabel('horizontal'), horizontal),
+            this.#labelled(words.formatCellsLabel('vertical'), vertical),
+            this.#labelled(words.formatCellsLabel('indent'), indent),
+            this.#choice(wrap, words.formatCellsLabel('wrap')),
+            this.#choice(merge, words.formatCellsLabel('merge')));
     }
 
     // ---- Font ----
@@ -352,12 +347,18 @@ export class FormatCellsPanel {
         // not let through.
         const normal = this.#checkbox('ex-format-cells-normal-font', () => draft.isNormalFont, checked => { if (checked) draft.setNormalFont(); });
         normal.addEventListener('click', event => { if (draft.isNormalFont) event.preventDefault(); });
-        const options = this.#el('div', 'ex-format-cells-options',
+        const name = this.#listedField('ex-format-cells-font-name', words.formatCellsLabel('fontName'), words.formatCellsLabel('fontNames'),
+            draft.fontNames(words), () => draft.fontNameText(words), typed => { draft.setFontNameText(typed, words); });
+        const size = this.#listedField('ex-format-cells-font-size', words.formatCellsLabel('fontSize'), words.formatCellsLabel('fontSizes'),
+            formatCellsOffer.fontSizes.map(String), () => draft.fontSizeText, typed => { draft.setFontSizeText(typed); });
+        const nameRefusal = this.#refusalOf(name.field, 'font-name', () => draft.fontNameRefusal);
+        const sizeRefusal = this.#refusalOf(size.field, 'font-size', () => draft.fontSizeRefusal);
+        const options = this.#el('div', 'ex-format-cells-font-options',
             this.#labelled(words.formatCellsLabel('underline'), underline),
             this.#choice(strikethrough, words.formatCellsLabel('strikethrough')),
             this.#choice(normal, words.formatCellsLabel('normalFont')));
         const colour = this.#fieldset('ex-format-cells-colour', words.formatCellsLabel('colour'), this.#palette('font', () => draft.colourOf('font')));
-        return this.#el('div', '', this.#el('div', 'ex-format-cells-columns', styles, options), colour);
+        return this.#el('div', '', this.#el('div', 'ex-format-cells-columns', name.element, styles, size.element), nameRefusal, sizeRefusal, options, colour);
     }
 
     // ---- Protection (ADR-0650 section 9) ----
@@ -586,10 +587,68 @@ export class FormatCellsPanel {
         return box;
     }
 
+    // A list to choose one of `offered` from, showing `value`'s.
+    #dropdown<T extends string>(className: string, offered: readonly T[], nameOf: (one: T) => string, value: () => T, choose: (one: T) => void): HTMLSelectElement {
+        const select = this.#doc.createElement('select');
+        select.className = className;
+        for (const one of offered) {
+            const option = this.#el('option', '', nameOf(one));
+            option.setAttribute('value', one);
+            select.append(option);
+        }
+        select.addEventListener('change', () => {
+            const chosen = offered.find(each => each === select.value);
+            if (chosen !== undefined) choose(chosen);
+            this.#changed();
+        });
+        this.#syncs.push(() => { select.value = value(); });
+        return select;
+    }
+
+    // A field with a list of its usual answers under it, as Excel's Font and Size boxes are (ADR-0875 section 5): one chosen
+    // is written into the field, which takes any other text too. The list marks the field's answer where it has it.
+    #listedField(className: string, legend: string, listName: string, offered: readonly string[], value: () => string, typed: (text: string) => void):
+    { readonly element: HTMLElement; readonly field: HTMLInputElement } {
+        const field = this.#field('text', '', value, typed);
+        field.setAttribute('aria-label', legend);
+        const list = this.#doc.createElement('select');
+        list.size = 5;
+        list.setAttribute('aria-label', listName);
+        list.append(...offered.map(one => this.#el('option', '', one)));
+        list.addEventListener('change', () => {
+            typed(list.value);
+            this.#changed();
+        });
+        this.#syncs.push(() => {
+            const now = value().trim().toLowerCase();
+            const at = offered.findIndex(one => one.toLowerCase() === now);
+            if (list.selectedIndex !== at) list.selectedIndex = at;
+        });
+        return { element: this.#fieldset(className, legend, field, list), field };
+    }
+
+    // Why a field's text cannot be set, said under it and tied to it while it holds.
+    #refusalOf(field: HTMLInputElement, id: string, why: () => FormatCellsRefusal | undefined): HTMLElement {
+        const said = this.#el('span', 'ex-format-cells-refusal');
+        said.id = `${this.#id}-${id}-refusal`;
+        field.setAttribute('aria-describedby', said.id);
+        this.#syncs.push(() => {
+            const refusal = why();
+            said.textContent = refusal === undefined ? '' : this.#words.formatCellsRefusal(refusal);
+        });
+        return said;
+    }
+
     // A field typed into: each keystroke is handed to the draft, and the field shows the draft's text only while the
     // user is not typing in it, so a choice never writes over what is being typed (ADR-0240 section 1).
-    #field(type: 'text' | 'number', className: string, value: () => string, typed: (text: string) => void): HTMLInputElement {
+    #field(type: 'text' | 'number', className: string, value: () => string, typed: (text: string) => void, most?: number): HTMLInputElement {
         const field = this.#input(type);
+        // A whole number from 0 to `most`: the browser marks any other invalid, which OK refuses.
+        if (most !== undefined) {
+            field.min = '0';
+            field.max = String(most);
+            field.required = true;
+        }
         field.className = className;
         field.spellcheck = false;
         field.addEventListener('input', () => {

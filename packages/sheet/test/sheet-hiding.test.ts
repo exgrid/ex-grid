@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { GridSelection } from '@ex-grid/core';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { sheetFindStep } from '../src/sheet-find';
 import { SheetPlaces } from '../src/sheet-places';
 
@@ -291,7 +292,7 @@ describe('Hide and Unhide (ADR-0731 section 5)', () => {
         const locked = await sheetOf({ document: workbookOf(() => undefined, true) });
         press(locked.element, 0, 0);
         key('9', { ctrlKey: true });
-        expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats, its column widths and its rows and columns stay as they are.');
+        expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats and rules, its notes and comments, its column widths, its row heights and its rows and columns stay as they are.');
         expect(() => locked.sheet.hideRows(0, 1)).toThrow(SheetRefusedError);
         expect(locked.sheet.workbook.shown.hiddenRows.isEmpty).toBe(true);
     });

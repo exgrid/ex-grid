@@ -1,6 +1,5 @@
 // The Device Pixel properties of the column edges over many widths and ratios (ADR-0090), which single
-// cases cannot state. dotnet/tests/ExGrid.Tests/ColumnGeometryTests.cs holds the C# core to the same ones; the
-// single answers are shared cases (tests/cases/columns/geometry.json).
+// cases cannot state. The single answers are shared cases (tests/cases/columns/geometry.json).
 import { describe, expect, it } from 'vitest';
 import { ColumnGeometry } from '../src/columns/column-geometry';
 import { ViewportBox } from '../src/viewport/viewport-box';

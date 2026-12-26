@@ -16,10 +16,16 @@ import type { CellFormatChange } from '@ex-grid/sheet-engine';
  * Ctrl+4 widens as Ctrl+U does, that the Border keys widen nothing, and that taking strikethrough or underline
  * off widens are readings. `SetCellFormatAsync` widens by this rule too (decided 2026-10-12), as Excel's
  * `Range.Font` set through COM did (the readings of 2026-10-12 (R6), case (5); of 2026-10-14, run 18a, widening
- * cases 2 and 6).
+ * cases 2 and 6). A typeface and a size widen where Underline does, since a larger text is what no longer fits
+ * (ADR-0875; a reading, to be asked of Excel).
  */
 export function widensAsAKeyDoes(change: CellFormatChange): boolean {
-    return change.numberFormat !== undefined || change.underline !== undefined || change.strikethrough !== undefined;
+    return change.numberFormat !== undefined || change.underline !== undefined || change.strikethrough !== undefined || changesTheWidths(change);
+}
+
+// Whether the change paints the text in another font, whose widths are others (ADR-0875).
+function changesTheWidths(change: CellFormatChange): boolean {
+    return change.fontName !== undefined || change.fontSize !== undefined || change.fontSizeBy !== undefined;
 }
 
 /**
@@ -42,5 +48,5 @@ export function widensAsAHomeTabButtonDoes(change: CellFormatChange): boolean {
  */
 export function widensAsFormatCellsOkDoes(change: CellFormatChange): boolean {
     return change.numberFormat !== undefined || change.fontColour !== undefined || change.bold !== undefined
-        || change.italic !== undefined || change.underline !== undefined || change.strikethrough !== undefined;
+        || change.italic !== undefined || change.underline !== undefined || change.strikethrough !== undefined || changesTheWidths(change);
 }

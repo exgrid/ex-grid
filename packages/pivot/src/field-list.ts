@@ -10,17 +10,18 @@
 
 import { machineLocale } from '@ex-grid/data';
 import {
-    formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
-    tickField, untickField, valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
+    entriesIn, filtersCarried, formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
+    tickField, untickField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { element } from './dom';
+import { folderNamed, type FieldFolders, type FieldListFolderRow, type FieldListRow } from './field-folders';
 import { pivotGripClass } from './touch-field-drag';
 import { defined, elementAt } from './must';
 import type { PivotScreenWords } from './words';
 
 /** Whether a placed field shows the filter mark: it hides Items, unticked or by a Label or Value Filter (ADR-0641). */
 export function isFilteredPlacement(placement: PivotFieldPlacement): boolean {
-    return placement.hiddenItems.length > 0 || placement.labelFilter !== undefined || placement.valueFilter !== undefined;
+    return filtersCarried(placement) > 0;
 }
 
 /** The Areas in the order Excel's pane lays them out, two by two. */
@@ -45,8 +46,10 @@ export interface FieldListEdit {
 export interface FieldListModel {
     /** The pane's layout: the one last asked for, or the one the report shows. */
     readonly layout: PivotLayout;
-    /** The fields the source offers. */
+    /** The fields the source offers, in the groups `layout` has them in (ADR-0783). */
     readonly fields: readonly PivotField[];
+    /** The folders the fields stand in (ADR-0910), with those the user opened. */
+    readonly folders: FieldFolders;
     /** Each Value Field's caption under `layout`. */
     readonly valueCaptions: readonly string[];
     /** Each field's count of Items, where the source counted them. */
@@ -91,7 +94,8 @@ export interface Drag {
     readonly layout: PivotLayout;
 }
 
-/** Where a drop would land: an Area, and the index of the entry it goes before (the Area's count for its end). */
+/** Where a drop would land: an Area, and the place of the entry it goes before among its entries, Σ Values counted where
+ * it stands (ADR-0782), or their count for its end. */
 export interface DropAt {
     readonly area: PivotArea;
     readonly index: number;
@@ -160,9 +164,26 @@ export function startDragData(event: DragEvent, subject: DragSubject, layout: Pi
     event.dataTransfer.setData('text/plain', subject.kind === 'field' ? subject.field : fieldOrValues(layout, subject.entry));
 }
 
-/** The index past an Area's last entry: Σ Values, which always stands last, is not counted. */
+/** The place past an Area's last entry, Σ Values among them (ADR-0782). */
 export function endOf(layout: PivotLayout, area: PivotArea): number {
-    return area === 'values' ? layout.values.length : placementsIn(layout, area).length;
+    return entriesIn(layout, area).length;
+}
+
+/** The place that puts a field last among an Area's fields, and before Σ Values where that is last: where a command that
+ * names no place puts one, so an innermost Σ Values stays innermost (ADR-0782). */
+export function lastFieldPlace(layout: PivotLayout, area: PivotArea): number {
+    const entries = entriesIn(layout, area);
+    const last = entries.at(-1);
+    return last !== undefined && isValuesPseudoField(last) ? entries.length - 1 : entries.length;
+}
+
+/** What a placed entry shows, whichever pane draws it: its caption, and whether it carries the filter mark. */
+export function entryShown(model: Pick<FieldListModel, 'layout' | 'fields' | 'valueCaptions' | 'words'>, entry: PivotEntry): { readonly caption: string; readonly filtered: boolean } {
+    if (isValuesPseudoField(entry)) return { caption: model.words.word('values-pseudo-field'), filtered: false };
+    if (entry.area === 'values') return { caption: elementAt(model.valueCaptions, entry.index), filtered: false };
+    const placement = elementAt(placementsIn(model.layout, entry.area), entry.index);
+    const field = defined(model.fields.find(f => f.name === placement.field), `the field '${placement.field}'`);
+    return { caption: field.caption, filtered: isFilteredPlacement(placement) };
 }
 
 /** A field's item in the list, and the parts of it a redraw changes. */
@@ -176,6 +197,25 @@ interface FieldItem {
 /** Text lowered for the search as the pivot's locale lowers it, never as the host's (ADR-0370 section 10). */
 export function lowered(text: string, locale: string): string {
     return locale === 'invariant' ? text.toLowerCase() : text.toLocaleLowerCase(machineLocale(locale));
+}
+
+/** The rows of the list under the search as typed. */
+export function fieldListRows({ folders, fields, layout, locale }: Pick<FieldListModel, 'folders' | 'fields' | 'layout' | 'locale'>, typed: string): readonly FieldListRow[] {
+    const search = lowered(typed, locale);
+    return folders.rows({ fields, layout, matches: search === '' ? undefined : caption => lowered(caption, locale).includes(search) });
+}
+
+/** A folder's count as written, the fields in the report of those it holds, and as said. */
+export function folderUse({ placed, fields }: FieldListFolderRow, locale: string, words: PivotScreenWords): { readonly used: string; readonly usedLabel: string } {
+    const [some, of] = [formatPivotCount(placed, locale), formatPivotCount(fields, locale)];
+    return { used: `${some}/${of}`, usedLabel: words.fill('field-folder-use', some, of) };
+}
+
+/** A folder's item in the list, and the parts of it a redraw changes. */
+interface FolderItem {
+    readonly item: HTMLElement;
+    readonly button: HTMLButtonElement;
+    readonly use: HTMLElement;
 }
 
 interface AreaElements {
@@ -219,6 +259,7 @@ export class FieldListView {
     // The elements the drag paints, by what they stand for, so a drag repaints classes and never rebuilds the
     // element the browser is dragging.
     #fieldItems = new Map<string, FieldItem>();
+    readonly #folderItems = new Map<string, FolderItem>();
     #fieldsDrawnFrom: readonly PivotField[] | undefined;
     #areasDrawnFrom: { readonly layout: PivotLayout; readonly words: PivotScreenWords; readonly captions: string; readonly fields: readonly PivotField[] } | undefined;
     #entryItems: { readonly entry: PivotEntry; readonly element: HTMLElement; readonly button: HTMLButtonElement; readonly index: number }[] = [];
@@ -370,14 +411,14 @@ export class FieldListView {
 
     #drawFields(): void {
         const model = this.#current;
-        const search = lowered(this.#searchText, model.locale);
         if (this.#fieldsDrawnFrom !== model.fields) {
             this.#fieldItems = new Map();
             this.#fieldsDrawnFrom = model.fields;
         }
-        const items = model.fields
-            .filter(field => search === '' || lowered(field.caption, model.locale).includes(search))
-            .map(field => {
+        const items = fieldListRows(model, this.#searchText)
+            .map(row => {
+                if (row.kind === 'folder') return this.#drawnFolder(row);
+                const { field, level } = row;
                 // Each field keeps its elements while the source's fields are the same, and a redraw changes what
                 // they say in place: the item the browser is dragging stays in the page, and the tick box the
                 // user just pressed keeps the keyboard.
@@ -387,8 +428,10 @@ export class FieldListView {
                     this.#fieldItems.set(field.name, drawn);
                 }
                 const { item, box, count, filtered } = drawn;
+                if (level === undefined) item.removeAttribute('aria-level');
+                else item.setAttribute('aria-level', String(level));
                 box.checked = placesField(model.layout, field.name);
-                const counted = model.counts?.countOf(field.name);
+                const counted = field.group === undefined ? model.counts?.countOf(field.name) : undefined; // no count was made of its groups (ADR-0783)
                 if (counted === undefined) {
                     count.remove();
                 } else {
@@ -410,9 +453,64 @@ export class FieldListView {
                 }
                 return item;
             });
-        if (items.length !== this.#list.children.length || items.some((item, i) => this.#list.children[i] !== item)) {
-            this.#list.replaceChildren(...items);
+        // What stays is never taken out and put back: the folder just pressed keeps the keyboard, and the item the browser is
+        // dragging stays in the page.
+        const kept = new Set<Element>(items);
+        const gone = [...this.#list.children].filter(old => !kept.has(old));
+        for (const old of gone) old.remove();
+        let at = this.#list.firstElementChild;
+        for (const item of items) {
+            if (at === item) at = at.nextElementSibling;
+            else this.#list.insertBefore(item, at);
         }
+    }
+
+    // A folder's item, kept while the pane stands and written over in place.
+    #drawnFolder(row: FieldListFolderRow): HTMLElement {
+        const { words, locale } = this.#current;
+        let drawn = this.#folderItems.get(row.key);
+        if (drawn === undefined) {
+            drawn = this.#folderItem(row);
+            this.#folderItems.set(row.key, drawn);
+        }
+        const { item, button, use } = drawn;
+        button.setAttribute('aria-expanded', row.open ? 'true' : 'false');
+        // A search opens what it leaves: there is nothing to close until it is cleared.
+        if (this.#searchText === '') button.removeAttribute('aria-disabled');
+        else button.setAttribute('aria-disabled', 'true');
+        item.classList.toggle('ex-pivot-folder-used', row.placed > 0);
+        const { used, usedLabel } = folderUse(row, locale, words);
+        use.textContent = used;
+        use.title = usedLabel;
+        use.setAttribute('aria-label', usedLabel);
+        return item;
+    }
+
+    #folderItem({ key, name, level }: FieldListFolderRow): FolderItem {
+        const document = this.#root.ownerDocument;
+        const item = element(document, 'li', 'ex-pivot-folder');
+        item.setAttribute('aria-level', String(level));
+        const button = element(document, 'button', 'ex-pivot-folder-button');
+        button.type = 'button';
+        button.setAttribute('data-ex-claims', 'click');
+        button.addEventListener('click', () => {
+            if (this.#searchText !== '') return;
+            const row = folderNamed(fieldListRows(this.#current, ''), key);
+            if (row === undefined) return;
+            this.#current.folders.toggle(row);
+            this.#drawFields();
+        });
+        const arrow = element(document, 'span', 'ex-pivot-folder-arrow');
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '▸';
+        const caption = element(document, 'span', 'ex-pivot-folder-caption');
+        caption.textContent = name;
+        caption.title = name;
+        const use = element(document, 'span', 'ex-pivot-field-count');
+        use.setAttribute('role', 'img');
+        button.append(arrow, caption, use);
+        item.append(button);
+        return { item, button, use };
     }
 
     #fieldItem(field: PivotField): FieldItem {
@@ -453,10 +551,8 @@ export class FieldListView {
             const title = words.area(area);
             elementAt([...box.children], 0).textContent = title;
             entries.setAttribute('aria-label', title);
-            const drawn: HTMLElement[] = [];
-            const end = this.#endOf(area);
-            const add = (entry: PivotEntry, caption: string, filtered: boolean): void => {
-                const index = isValuesPseudoField(entry) ? end : entry.index;
+            const drawn = entriesIn(layout, area).map((entry, index) => {
+                const { caption, filtered } = entryShown(model, entry);
                 const item = element(document, 'div', isValuesPseudoField(entry) ? 'ex-pivot-entry ex-pivot-entry-values' : 'ex-pivot-entry');
                 item.setAttribute('role', 'listitem');
                 item.draggable = true;
@@ -492,19 +588,8 @@ export class FieldListView {
                     this.#drop(area, index);
                 });
                 this.#entryItems.push({ entry, element: item, button, index });
-                drawn.push(item);
-            };
-            if (area === 'values') {
-                layout.values.forEach((_, i) => { add({ area, index: i }, elementAt(model.valueCaptions, i), false); });
-            } else {
-                placementsIn(layout, area).forEach((placement, i) => {
-                    const field = model.fields.find(f => f.name === placement.field);
-                    add({ area, index: i }, defined(field, `the field '${placement.field}'`).caption, isFilteredPlacement(placement));
-                });
-                if (layout.values.length >= 2 && area === (layout.valuesAxis === 'rows' ? 'rows' : 'columns')) {
-                    add(valuesPseudoField(layout.valuesAxis), words.word('values-pseudo-field'), false);
-                }
-            }
+                return item;
+            });
             entries.replaceChildren(...drawn);
         }
     }
@@ -528,7 +613,6 @@ export class FieldListView {
         }
     }
 
-    // The index past an Area's last entry: Σ Values, which always stands last, is not counted.
     #endOf(area: PivotArea): number {
         return endOf(this.#current.layout, area);
     }

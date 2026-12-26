@@ -9,7 +9,10 @@ public enum XlsxRefusal
     /// <summary>A zip package, but not a spreadsheet: it has no workbook part (a <c>.docx</c>, a <c>.pptx</c>, any other zip).</summary>
     NotAWorkbook,
 
-    /// <summary>A workbook with macros (<c>.xlsm</c>, <c>.xltm</c>, <c>.xlam</c>): its content types name a macro-enabled workbook or a VBA project.</summary>
+    /// <summary>
+    /// An Excel add-in (<c>.xlam</c>), which holds macros for other workbooks to use. A workbook that holds macros
+    /// (<c>.xlsm</c>, <c>.xltm</c>) is read without them (<see cref="XlsxReader.HasMacros"/>, ADR-1005).
+    /// </summary>
     MacroEnabled,
 
     /// <summary>A binary workbook (<c>.xlsb</c>).</summary>
@@ -18,7 +21,8 @@ public enum XlsxRefusal
     /// <summary>A legacy Excel 97–2003 workbook (<c>.xls</c>): an OLE compound file that holds no encrypted package.</summary>
     Legacy,
 
-    /// <summary>An encrypted (password-protected) workbook: an OLE compound file holding an <c>EncryptedPackage</c>.</summary>
+    /// <summary>A workbook protected with a password, and none was given: ask for it, and read the file again with
+    /// <see cref="XlsxReadOptions.Password"/> (ADR-1006).</summary>
     Encrypted,
 
     /// <summary>A workbook written as Strict Open XML, whose parts use other namespaces than the transitional ones Excel saves by default.</summary>
@@ -38,6 +42,13 @@ public enum XlsxRefusal
 
     /// <summary>The workbook holds more cells than <see cref="XlsxReadOptions.MaxCells"/> allows.</summary>
     TooManyCells,
+
+    /// <summary>The password given is not the one the file is protected with.</summary>
+    WrongPassword,
+
+    /// <summary>The file is encrypted in a way no password opens here: with rights management (IRM), a certificate, RC4, or another
+    /// algorithm Excel does not write to an <c>.xlsx</c>.</summary>
+    UnsupportedEncryption,
 }
 
 /// <summary>

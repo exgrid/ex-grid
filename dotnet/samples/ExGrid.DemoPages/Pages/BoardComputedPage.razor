@@ -1,0 +1,67 @@
+@page "/board-computed"
+@using global::ExBoard
+@using global::ExGrid.Data
+@using global::ExPivot.Components
+
+<DemoNav />
+
+@* A Board whose input computes two columns from its own (ADR-0802), read by a grid, a pivot, a chart and two figures: the
+   browser layer's fixture for what crosses to the Script Core, the Board's JSON with its formulas and the Snapshot without
+   the columns they make. Credit agreed its budget in August, and FX booked no revenue then: a variance and a margin
+   with no answer. The React DemoHost's /board-computed draws the same Board. *@
+<DemoChromeAssets>
+    <Head>
+        <ExPivotStylesheet />
+        <ExChart.Components.ExChartStylesheet />
+    </Head>
+</DemoChromeAssets>
+
+<h1>Computed columns on a Board</h1>
+@* The tone colours are the page's: the Built-in Chrome sets none (ADR-0721). *@
+<div style="--ex-tone-positive-color: light-dark(#1a7f37, #4ac26b); --ex-tone-negative-color: light-dark(#cf222e, #ff7b72)">
+    <ExBoard.Components.ExBoard Board="Reading" Data="Data" Width="1100" />
+</div>
+
+@code {
+    private const string Json = """
+        {"version": 1, "title": "Third quarter against budget",
+         "inputs": {"results": {
+           "columns": [{"name": "desk", "type": "text"}, {"name": "month", "type": "date"}, {"name": "pnl", "type": "decimal"},
+                       {"name": "budget", "type": "decimal"}, {"name": "revenue", "type": "decimal"}],
+           "computed": [{"name": "variance", "formula": "=[@pnl]-[@budget]"}, {"name": "margin", "formula": "=[@pnl]/[@revenue]"}]}},
+         "views": [
+           {"id": "total", "title": "Variance", "figure": {"data": "results", "column": "variance", "format": "#,##0.00", "tone": "sign",
+             "trend": {"by": "month", "every": "month"}}},
+           {"id": "best", "title": "Best margin of a month", "figure": {"data": "results", "column": "margin", "aggregation": "max", "format": "0.0%"}},
+           {"id": "rows", "title": "By month and desk", "grid": {"data": "results", "columns": [
+             {"column": "month", "header": "Month", "format": "mmm yyyy"}, {"column": "desk", "header": "Desk"},
+             {"column": "pnl", "header": "P&L", "format": "#,##0.00"}, {"column": "budget", "header": "Budget", "format": "#,##0.00"},
+             {"column": "variance", "header": "Variance", "format": "#,##0.00", "tone": "sign", "aggregation": "sum"},
+             {"column": "margin", "header": "Margin", "format": "0.0%", "aggregation": "ratioOfSums"}]}},
+           {"id": "byDesk", "title": "By desk", "pivot": {"data": "results", "layout": {"version": 1, "rows": [{"field": "desk"}],
+             "values": [{"field": "variance", "caption": "Total variance", "aggregation": "sum", "numberFormat": "#,##0.00"},
+                        {"field": "margin", "caption": "Average margin", "aggregation": "average", "numberFormat": "0.0%"}]}}},
+           {"id": "months", "title": "Variance and margin by month", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [
+             {"id": "variance", "name": "Variance", "kind": "observation", "data": "results", "x": "month", "y": "variance", "label": "desk", "panel": "Variance"},
+             {"id": "margin", "name": "Margin", "kind": "observation", "data": "results", "x": "month", "y": "margin", "label": "desk", "panel": "Margin"}]}}],
+         "layout": [{"views": ["total", "best"]}, {"views": ["rows"], "height": 315}, {"views": ["byDesk", "months"], "widths": [5, 6], "height": 320}],
+         "links": [{"from": "byDesk", "to": ["total", "best", "rows", "months"], "on": ["desk"]}]}
+        """;
+
+    private static readonly BoardReading Reading = BoardSpec.Read(Json);
+
+    private static readonly IReadOnlyDictionary<string, Snapshot> Data = new Dictionary<string, Snapshot>
+    {
+        ["results"] = Reading.Input("results")!.FromJson("""
+            [{"desk": "Rates", "month": "2026-07-01", "pnl": "512340.25", "budget": 400000, "revenue": 1480000},
+             {"desk": "FX", "month": "2026-07-01", "pnl": "-84120.50", "budget": 100000, "revenue": 620500},
+             {"desk": "Credit", "month": "2026-07-01", "pnl": "121900.00", "budget": null, "revenue": 410000},
+             {"desk": "Rates", "month": "2026-08-01", "pnl": "738000.75", "budget": 400000, "revenue": 1905000},
+             {"desk": "FX", "month": "2026-08-01", "pnl": "-236000.00", "budget": 100000, "revenue": 0},
+             {"desk": "Credit", "month": "2026-08-01", "pnl": "330450.10", "budget": 150000, "revenue": 760000},
+             {"desk": "Rates", "month": "2026-09-01", "pnl": "295500.50", "budget": 400000, "revenue": 1120000},
+             {"desk": "FX", "month": "2026-09-01", "pnl": "164250.00", "budget": 100000, "revenue": 540000},
+             {"desk": "Credit", "month": "2026-09-01", "pnl": "88200.00", "budget": 150000, "revenue": 395000}]
+            """),
+    };
+}

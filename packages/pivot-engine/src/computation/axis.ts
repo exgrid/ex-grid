@@ -16,14 +16,16 @@ export class ComputationAxis implements CubeAxis {
     readonly #nodes: PagedArray<AxisNode>;
     readonly #children: PagedArray<readonly number[]>;
     readonly #relabelled: boolean;
+    readonly size: number;
     // Each child list read through the overlay, made once: a version never changes.
     readonly #read = new Map<number, readonly AxisNode[]>();
 
-    constructor(initial: readonly AxisNode[], nodes: PagedArray<AxisNode>, children: PagedArray<readonly number[]>, relabelled: boolean) {
+    constructor(initial: readonly AxisNode[], nodes: PagedArray<AxisNode>, children: PagedArray<readonly number[]>, relabelled: boolean, size: number) {
         this.#initial = initial;
         this.#nodes = nodes;
         this.#children = children;
         this.#relabelled = relabelled;
+        this.size = size;
         this.root = this.node(0);
     }
 
@@ -45,6 +47,10 @@ export class ComputationAxis implements CubeAxis {
             this.#read.set(node.id, read);
         }
         return read;
+    }
+
+    isBare(): boolean {
+        return false;
     }
 }
 
@@ -94,7 +100,7 @@ export class WorkingAxis {
         if (this.#childWriter !== undefined) this.#children = this.#childWriter.freeze();
         this.#nodeWriter = undefined;
         this.#childWriter = undefined;
-        return new ComputationAxis(this.#initial, this.#nodes, this.#children, this.#relabelled);
+        return new ComputationAxis(this.#initial, this.#nodes, this.#children, this.#relabelled, this.#next);
     }
 
     /** The root, as the overlay holds it. */

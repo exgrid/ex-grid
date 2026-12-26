@@ -124,6 +124,12 @@ CI once, and merged with a merge commit.
   `merge_group` too, but only the required check holds a group back, as it held a single pull request before;
   the train's rule that every job be green is not carried over. A red job that is not required is read and
   answered as on a pull request.
+  *(Replaced on 2026-12-24 by
+  [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md): on the first stack the
+  queue took, seven pull requests, it merged while the two Blazor hosts' shards were still running, and it built and
+  judged, tree for tree, what each pull request's own run had just judged. The required check is now the verdict on
+  every job of the run, and a tree a run judged green is not judged again. The sixty minutes became 180 on 2026-12-19
+  and 360 on 2026-12-24.)*
 - **How a pull request goes in.** A thread has GitHub's REST API only, so it cannot press **Merge when
   ready** nor call GraphQL's `enqueuePullRequest`. It queues a pull request with the label `merge-queue`
   (`.github/workflows/queue.yml`, the note above). The user also gave the role Repository admin a bypass of the
@@ -134,6 +140,8 @@ CI once, and merged with a merge commit.
   `main` into it, gets it green again, and queues it again. A conflict that is a decision is still the user's.
 - **A stack** goes in from the bottom: a pull request is queued once its base is `main`, after the one below it
   merged and it was retargeted.
+  *(Since 2026-12-24 a stack made with GitHub's stacked pull requests is queued as a whole, from its top, and merges in
+  one go. ADR-0920 section 8 judges it once.)*
 - **What does not change** (section 2): a release cut is queued alone, and nothing else is queued from the
   cut's merge until its tag, so the commit the sign-off names is the cut's own.
 - **`tools/scripts/train.sh` is removed**, with `browser-repeat`'s exception for `claude/train-` branches.

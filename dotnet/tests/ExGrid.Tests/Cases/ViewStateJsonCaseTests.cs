@@ -179,7 +179,10 @@ public class ViewStateJsonCaseTests
     private static GridViewState View(JsonElement built) => new(
         [.. built.GetProperty("columns").EnumerateArray().Select(column => column.ValueKind == JsonValueKind.Null
             ? null!
-            : new ColumnViewState(column.GetProperty("column").GetString()!, Width(column.GetProperty("width")), column.GetProperty("pinned").GetBoolean()))],
+            : new ColumnViewState(column.GetProperty("column").GetString()!, Width(column.GetProperty("width")), column.GetProperty("pinned").GetBoolean())
+            {
+                PinnedTrailing = column.TryGetProperty("pinnedTrailing", out var trailing) && trailing.GetBoolean(),
+            })],
         [.. built.GetProperty("sorts").EnumerateArray().Select(Sort)],
         built.TryGetProperty("filter", out var filter) ? Filter(filter) : null);
 
@@ -210,7 +213,11 @@ public class ViewStateJsonCaseTests
         var columns = new Dictionary<string, FilterSpec>(StringComparer.Ordinal);
         foreach (var column in built.GetProperty("columns").EnumerateObject())
             columns.Add(column.Name, column.Value.ValueKind == JsonValueKind.Null ? null! : Spec(column.Value));
-        return new GridFilter(columns, built.TryGetProperty("opaque", out var opaque) ? opaque.GetString() : null);
+        return new GridFilter(columns, built.TryGetProperty("opaque", out var opaque) ? opaque.GetString() : null) 
+        {
+            Search = QueryCaseTests.SearchOf(built),
+            Where = built.TryGetProperty("where", out var where) ? QueryCaseTests.GroupOf(where, Spec, Named<FilterCombinator>) : null,
+        };
     }
 
     private static FilterSpec Spec(JsonElement built)
@@ -218,7 +225,10 @@ public class ViewStateJsonCaseTests
         var clauses = built.GetProperty("clauses");
         return new FilterSpec(
             clauses.ValueKind == JsonValueKind.Null ? null! : [.. clauses.EnumerateArray().Select(Clause)],
-            built.TryGetProperty("combinator", out var combinator) ? Named<FilterCombinator>(combinator) : FilterCombinator.And);
+            built.TryGetProperty("combinator", out var combinator) ? Named<FilterCombinator>(combinator) : FilterCombinator.And)
+        {
+            Period = built.TryGetProperty("period", out var period) ? Named<FilterPeriod>(period) : null,
+        };
     }
 
     private static FilterClause Clause(JsonElement built) => built.ValueKind == JsonValueKind.Null

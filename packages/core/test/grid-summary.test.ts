@@ -4,7 +4,7 @@
 // whenever the grid can summarise (SM-2, SM-4, SM-9).
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { rowsMovedUnder, SummaryQuestions, type SelectionSummary } from '../src/dom/selection-summary';
 import { cell } from '../src/selection/cell';
 import { selectionRange, type SelectionRange } from '../src/selection/range';

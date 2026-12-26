@@ -1,8 +1,8 @@
 namespace ExSheet.Engine;
 
 /// <summary>
-/// The Workbook Seed and the count of changes (ADR-0180, ADR-0331 §9): what <c>RAND</c> and
-/// <c>RANDBETWEEN</c> draw from on every Sheet, given to the Workbook as data, as the Sheet Day is
+/// The Workbook Seed and the count of changes (ADR-0180, ADR-0331 §9): what <c>RAND</c>, <c>RANDBETWEEN</c>
+/// and <c>RANDARRAY</c> draw from on every Sheet, given to the Workbook as data, as the Sheet Day is
 /// (ADR-0121). A change on any Sheet draws again on every Sheet, as Excel's recalculation does.
 /// </summary>
 public sealed partial class Workbook
@@ -14,7 +14,7 @@ public sealed partial class Workbook
     private bool _operationCounted;
 
     /// <summary>
-    /// The seed every draw of <c>RAND</c> and <c>RANDBETWEEN</c> on every Sheet is made from, with the
+    /// The seed every draw of <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> on every Sheet is made from, with the
     /// Sheet's name, the cell, the call's place in its Formula and <see cref="Changes"/> (ADR-0180).
     /// <see langword="null"/> while it is not set, when every Formula that calls either is
     /// <c>#GETTING_DATA</c>, as one that calls <c>TODAY</c> waits for the Sheet Day. The engine never
@@ -54,12 +54,11 @@ public sealed partial class Workbook
     public WorkbookChange SetSeed(ulong? seed, long changes)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(changes);
-        var shown = _shown;
-        if (seed == Seed && changes == Changes) return Collecting(shown, () => SheetChange.None);
+        if (seed == Seed && changes == Changes) return Collecting(_shown, () => SheetChange.None);
         Seed = seed;
         Changes = changes;
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(sheet => sheet.RandomReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>Does <paramref name="operation"/> as one operation: whatever steps it takes, on whichever Sheets, it counts as one change at most.</summary>

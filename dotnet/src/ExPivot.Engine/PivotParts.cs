@@ -30,6 +30,14 @@ public enum PivotParts
     /// <summary>The numbers' running mean and sum of squared deviations, in <c>double</c>,
     /// merged by Chan's rule. StdDev, StdDevp, Var and Varp read it.</summary>
     Variance = 8,
+
+    /// <summary>The distinct Items among the values, and how many records carry each (ADR-0880): text
+    /// told apart ignoring case, a number by its value, as the field's Items are (ADR-0060). Distinct
+    /// Count reads it.</summary>
+    ItemTally = 16,
+
+    /// <summary>The distinct numbers, and how many records carry each (ADR-0880). Median reads it.</summary>
+    NumberTally = 32,
 }
 
 /// <summary>

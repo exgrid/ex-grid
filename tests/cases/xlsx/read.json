@@ -455,29 +455,6 @@
                 }
               },
               {
-                "name": "conditionalFormatting",
-                "attributes": {
-                  "sqref": "B2:B3"
-                },
-                "children": [
-                  {
-                    "name": "cfRule",
-                    "attributes": {
-                      "type": "cellIs",
-                      "dxfId": "0",
-                      "priority": "1",
-                      "operator": "greaterThan"
-                    },
-                    "children": [
-                      {
-                        "name": "formula",
-                        "text": "50"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
                 "name": "pageMargins",
                 "attributes": {
                   "left": "0.7",
@@ -491,7 +468,36 @@
             ],
             "customRowHeights": false,
             "hiddenRows": false,
-            "frozenPanes": false
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "B2:B3",
+                  "type": "cellIs",
+                  "priority": 1,
+                  "operator": "greaterThan",
+                  "formulas": [
+                    "50"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                }
+              ],
+              "notRead": []
+            }
           }
         ]
       }
@@ -876,20 +882,6 @@
                 ]
               },
               {
-                "name": "mergeCells",
-                "attributes": {
-                  "count": "1"
-                },
-                "children": [
-                  {
-                    "name": "mergeCell",
-                    "attributes": {
-                      "ref": "A1:B1"
-                    }
-                  }
-                ]
-              },
-              {
                 "name": "pageMargins",
                 "attributes": {
                   "left": "0.7",
@@ -910,11 +902,21 @@
             "customRowHeights": true,
             "hiddenRows": true,
             "frozenPanes": true,
+            "rowHeights": [
+              [
+                0,
+                0,
+                30
+              ]
+            ],
             "hiddenRowRuns": [
               [
                 2,
                 2
               ]
+            ],
+            "mergedCells": [
+              "A1:B1"
             ]
           }
         ]
@@ -1446,6 +1448,2466 @@
                 "colorFilter"
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: every type of conditional format the file layer reads, with its ranges, priority, operands and differential format, is read in the file's order, and is no other element",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"B2:C9 E2\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"12\" operator=\"greaterThan\"><formula>5</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"1\" priority=\"11\" stopIfTrue=\"1\" operator=\"between\"><formula>$A$1</formula><formula>\"a_x000D_\"&amp;1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"expression\" priority=\"10\"><formula>MOD(ROW(),2)=0</formula></cfRule><cfRule type=\"containsText\" dxfId=\"2\" priority=\"9\" operator=\"containsText\" text=\"a &amp; b\"><formula>NOT(ISERROR(SEARCH(\"a &amp; b\",A1)))</formula></cfRule><cfRule type=\"notContainsText\" dxfId=\"5\" priority=\"8\" operator=\"notContains\" text=\"x\"><formula>ISERROR(SEARCH(\"x\",A1))</formula></cfRule><cfRule type=\"beginsWith\" dxfId=\"0\" priority=\"7\" operator=\"beginsWith\" text=\"N\"><formula>LEFT(A1,LEN(\"N\"))=\"N\"</formula></cfRule><cfRule type=\"endsWith\" dxfId=\"0\" priority=\"6\" operator=\"endsWith\"><formula>RIGHT(A1,1)=\"h\"</formula></cfRule><cfRule type=\"timePeriod\" dxfId=\"0\" priority=\"5\" timePeriod=\"last7Days\"><formula>AND(TODAY()-FLOOR(A1,1)&lt;=6,FLOOR(A1,1)&lt;=TODAY())</formula></cfRule><cfRule type=\"containsBlanks\" dxfId=\"0\" priority=\"4\"><formula>LEN(TRIM(A1))=0</formula></cfRule><cfRule type=\"notContainsBlanks\" dxfId=\"0\" priority=\"3\"><formula>LEN(TRIM(A1))&gt;0</formula></cfRule><cfRule type=\"containsErrors\" dxfId=\"0\" priority=\"2\"><formula>ISERROR(A1)</formula></cfRule><cfRule type=\"notContainsErrors\" dxfId=\"0\" priority=\"1\"><formula>NOT(ISERROR(A1))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"top10\" dxfId=\"0\" priority=\"13\" rank=\"10\"/><cfRule type=\"top10\" dxfId=\"0\" priority=\"14\" percent=\"1\" bottom=\"1\" rank=\"25\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"15\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"16\" aboveAverage=\"0\" equalAverage=\"1\"/><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"17\" stdDev=\"2\"/><cfRule type=\"duplicateValues\" dxfId=\"0\" priority=\"18\"/><cfRule type=\"uniqueValues\" dxfId=\"0\" priority=\"19\"/></conditionalFormatting><conditionalFormatting sqref=\"F1:F9\"><cfRule type=\"colorScale\" priority=\"20\"><colorScale><cfvo type=\"min\"/><cfvo type=\"percentile\" val=\"50\"/><cfvo type=\"max\"/><color rgb=\"FFF8696B\"/><color rgb=\"FFFFEB84\"/><color theme=\"9\" tint=\"0.5\"/></colorScale></cfRule><cfRule type=\"colorScale\" priority=\"21\"><colorScale><cfvo type=\"num\" val=\"$A$1\"/><cfvo type=\"formula\" val=\"MAX($F$1:$F$9)\"/><color rgb=\"FFFFFFFF\"/><color indexed=\"5\"/></colorScale></cfRule></conditionalFormatting><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>",
+          "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"6\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike val=\"1\"/><color theme=\"4\" tint=\"-0.25\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; kg&quot;\"/><border diagonalUp=\"1\"><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"dashed\"><color indexed=\"10\"/></top><vertical/><horizontal/></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFEB9C\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop></gradientFill></fill></dxf><dxf><font><color rgb=\"red\"/><b val=\"0\"/></font></dxf><dxf/></dxfs></styleSheet>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.7",
+                  "right": "0.7",
+                  "top": "0.75",
+                  "bottom": "0.75",
+                  "header": "0.3",
+                  "footer": "0.3"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "B2:C9 E2",
+                  "type": "cellIs",
+                  "priority": 12,
+                  "operator": "greaterThan",
+                  "formulas": [
+                    "5"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "B2:C9 E2",
+                  "type": "cellIs",
+                  "priority": 11,
+                  "stopIfTrue": true,
+                  "operator": "between",
+                  "formulas": [
+                    "$A$1",
+                    "\"a\r\"&1"
+                  ],
+                  "format": {
+                    "numberFormat": "0.0\" kg\"",
+                    "font": {
+                      "bold": true,
+                      "italic": false,
+                      "underline": "single",
+                      "strike": true,
+                      "color": {
+                        "kind": "theme",
+                        "value": 4,
+                        "tint": -0.25
+                      }
+                    },
+                    "border": {
+                      "left": {
+                        "style": "thin",
+                        "color": {
+                          "kind": "automatic"
+                        }
+                      },
+                      "right": {
+                        "style": "none"
+                      },
+                      "top": {
+                        "style": "dashed",
+                        "color": {
+                          "kind": "indexed",
+                          "value": 10
+                        }
+                      },
+                      "bottom": {
+                        "style": "none"
+                      },
+                      "diagonal": {
+                        "style": "none"
+                      },
+                      "diagonalUp": true
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "expression",
+                  "priority": 10,
+                  "formulas": [
+                    "MOD(ROW(),2)=0"
+                  ]
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsText",
+                  "priority": 9,
+                  "formulas": [
+                    "NOT(ISERROR(SEARCH(\"a & b\",A1)))"
+                  ],
+                  "text": "a & b",
+                  "format": {
+                    "fill": {
+                      "pattern": "solid",
+                      "foreground": {
+                        "kind": "rgb",
+                        "value": "FF00FF00"
+                      },
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFEB9C"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsText",
+                  "priority": 8,
+                  "formulas": [
+                    "ISERROR(SEARCH(\"x\",A1))"
+                  ],
+                  "text": "x",
+                  "format": {}
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "beginsWith",
+                  "priority": 7,
+                  "formulas": [
+                    "LEFT(A1,LEN(\"N\"))=\"N\""
+                  ],
+                  "text": "N",
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "endsWith",
+                  "priority": 6,
+                  "formulas": [
+                    "RIGHT(A1,1)=\"h\""
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "timePeriod",
+                  "priority": 5,
+                  "formulas": [
+                    "AND(TODAY()-FLOOR(A1,1)<=6,FLOOR(A1,1)<=TODAY())"
+                  ],
+                  "timePeriod": "last7Days",
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsBlanks",
+                  "priority": 4,
+                  "formulas": [
+                    "LEN(TRIM(A1))=0"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsBlanks",
+                  "priority": 3,
+                  "formulas": [
+                    "LEN(TRIM(A1))>0"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "containsErrors",
+                  "priority": 2,
+                  "formulas": [
+                    "ISERROR(A1)"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "notContainsErrors",
+                  "priority": 1,
+                  "formulas": [
+                    "NOT(ISERROR(A1))"
+                  ],
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "top10",
+                  "priority": 13,
+                  "rank": 10,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "top10",
+                  "priority": 14,
+                  "rank": 25,
+                  "percent": true,
+                  "bottom": true,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 15,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 16,
+                  "aboveAverage": false,
+                  "equalAverage": true,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "aboveAverage",
+                  "priority": 17,
+                  "stdDev": 2,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "duplicateValues",
+                  "priority": 18,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "D1:D9",
+                  "type": "uniqueValues",
+                  "priority": 19,
+                  "format": {
+                    "font": {
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF9C0006"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFFFC7CE"
+                      }
+                    }
+                  }
+                },
+                {
+                  "reference": "F1:F9",
+                  "type": "colorScale",
+                  "priority": 20,
+                  "colorScale": [
+                    {
+                      "type": "min",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFF8696B"
+                      }
+                    },
+                    {
+                      "type": "percentile",
+                      "value": "50",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFEB84"
+                      }
+                    },
+                    {
+                      "type": "max",
+                      "color": {
+                        "kind": "theme",
+                        "value": 9,
+                        "tint": 0.5
+                      }
+                    }
+                  ]
+                },
+                {
+                  "reference": "F1:F9",
+                  "type": "colorScale",
+                  "priority": 21,
+                  "colorScale": [
+                    {
+                      "type": "num",
+                      "value": "$A$1",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFFFFF"
+                      }
+                    },
+                    {
+                      "type": "formula",
+                      "value": "MAX($F$1:$F$9)",
+                      "color": {
+                        "kind": "indexed",
+                        "value": 5
+                      }
+                    }
+                  ]
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: a rule the model has no place for is named once and left out, one whose differential format cannot be read whole is kept and named, and no conditional format refuses the file",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"max\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"2\"/><cfRule type=\"iconSet\" priority=\"3\"><iconSet iconSet=\"4Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"duplicateValues\" dxfId=\"9\" priority=\"4\"/><cfRule type=\"uniqueValues\" dxfId=\"4\" priority=\"5\"/><cfRule type=\"uniqueValues\" dxfId=\"3\" priority=\"6\"/></conditionalFormatting><conditionalFormatting sqref=\"B1\"><cfRule type=\"cellIs\" priority=\"7\" operator=\"between\"><formula>1</formula></cfRule><cfRule type=\"later\" priority=\"8\"/><cfRule type=\"duplicateValues\"/><cfRule type=\"duplicateValues\" priority=\"0\"/><cfRule type=\"top10\" priority=\"9\"/><cfRule type=\"colorScale\" priority=\"10\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/></colorScale></cfRule></conditionalFormatting><conditionalFormatting><cfRule type=\"duplicateValues\" priority=\"11\"/></conditionalFormatting><conditionalFormatting sqref=\"A1:XFE1\"><cfRule type=\"duplicateValues\" priority=\"12\"/></conditionalFormatting><conditionalFormatting sqref=\"\"><cfRule type=\"duplicateValues\" priority=\"13\"/></conditionalFormatting>",
+          "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"6\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike val=\"1\"/><color theme=\"4\" tint=\"-0.25\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; kg&quot;\"/><border diagonalUp=\"1\"><left style=\"thin\"><color auto=\"1\"/></left><right/><top style=\"dashed\"><color indexed=\"10\"/></top><vertical/><horizontal/></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFEB9C\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop></gradientFill></fill></dxf><dxf><font><color rgb=\"red\"/><b val=\"0\"/></font></dxf><dxf/></dxfs></styleSheet>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 4
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "uniqueValues",
+                  "priority": 5,
+                  "format": {
+                    "font": {
+                      "bold": false
+                    }
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "uniqueValues",
+                  "priority": 6,
+                  "format": {
+                    "fill": {
+                      "pattern": null,
+                      "gradient": true
+                    }
+                  }
+                }
+              ],
+              "notRead": [
+                "dataBar",
+                "iconSet",
+                "dxf",
+                "cfRule"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0770 §6: the rules of the worksheet's extension list are read after its own, each with the Formulas, ranges and differential format it holds itself, and the rest of a data bar whose rule is the worksheet's is no rule",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"duplicateValues\" priority=\"3\"/></conditionalFormatting><extLst><ext xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\" uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"cellIs\" priority=\"2\" operator=\"lessThan\" id=\"{0D5E2B10-1111-4000-8000-000000000001}\"><xm:f>Limits!$A$1</xm:f><x14:dxf><font><b/><color rgb=\"FF006100\"/></font><fill><patternFill><bgColor rgb=\"FFC6EFCE\"/></patternFill></fill></x14:dxf></x14:cfRule><xm:sqref>B1:B9 D1</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"colorScale\" priority=\"1\" id=\"{0D5E2B10-1111-4000-8000-000000000002}\"><x14:colorScale><x14:cfvo type=\"min\"/><x14:cfvo type=\"num\"><xm:f>Limits!$A$2</xm:f></x14:cfvo><x14:color rgb=\"FFFFFFFF\"/><x14:color rgb=\"FF63BE7B\"/></x14:colorScale></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{0D5E2B10-1111-4000-8000-000000000003}\"><x14:dataBar minLength=\"0\" maxLength=\"100\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 3
+                },
+                {
+                  "reference": "B1:B9 D1",
+                  "type": "cellIs",
+                  "priority": 2,
+                  "operator": "lessThan",
+                  "formulas": [
+                    "Limits!$A$1"
+                  ],
+                  "format": {
+                    "font": {
+                      "bold": true,
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF006100"
+                      }
+                    },
+                    "fill": {
+                      "pattern": null,
+                      "background": {
+                        "kind": "rgb",
+                        "value": "FFC6EFCE"
+                      }
+                    }
+                  },
+                  "isExtension": true
+                },
+                {
+                  "reference": "C1:C9",
+                  "type": "colorScale",
+                  "priority": 1,
+                  "colorScale": [
+                    {
+                      "type": "min",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FFFFFFFF"
+                      }
+                    },
+                    {
+                      "type": "num",
+                      "value": "Limits!$A$2",
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF63BE7B"
+                      }
+                    }
+                  ],
+                  "isExtension": true
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar Excel 2010 wrote is the worksheet's own rule joined by its identifier to what the extension list adds: the ends, the lengths, the outline, the negative colours, the axis and the direction, and the colour stays the worksheet's",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000001}</x14:id></ext></extLst></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\"><cfvo type=\"num\" val=\"0\"/><cfvo type=\"formula\" val=\"$D$1\"/><color theme=\"4\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000002}</x14:id></ext></extLst></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" border=\"1\" negativeBarBorderColorSameAsPositive=\"0\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/><x14:borderColor rgb=\"FF638EC6\"/><x14:negativeFillColor rgb=\"FFFF0000\"/><x14:negativeBorderColor rgb=\"FFFF0000\"/><x14:axisColor rgb=\"FF000000\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:dataBar minLength=\"5\" maxLength=\"50\" showValue=\"0\" gradient=\"0\" direction=\"rightToLeft\" negativeBarColorSameAsPositive=\"1\" axisPosition=\"none\"><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"formula\"><xm:f>$D$1</xm:f></x14:cfvo></x14:dataBar></x14:cfRule><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "dataBar",
+                  "priority": 2,
+                  "dataBar": {
+                    "min": {
+                      "type": "autoMin"
+                    },
+                    "max": {
+                      "type": "autoMax"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "borderColor": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "negativeColor": {
+                      "kind": "rgb",
+                      "value": "FFFF0000"
+                    },
+                    "negativeBorderColor": {
+                      "kind": "rgb",
+                      "value": "FFFF0000"
+                    },
+                    "axisColor": {
+                      "kind": "rgb",
+                      "value": "FF000000"
+                    }
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "dataBar": {
+                    "min": {
+                      "type": "num",
+                      "value": "0"
+                    },
+                    "max": {
+                      "type": "formula",
+                      "value": "$D$1"
+                    },
+                    "color": {
+                      "kind": "theme",
+                      "value": 4
+                    },
+                    "minLength": 5,
+                    "maxLength": 50,
+                    "showValue": false,
+                    "gradient": false,
+                    "axisPosition": "none",
+                    "direction": "rightToLeft"
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar Excel 2007 wrote alone is read as what it shows: no axis, no outline, a gradient, and lengths of 10 and 90 percent unless it gives others",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"dataBar\" priority=\"2\"><dataBar minLength=\"0\" maxLength=\"100\" showValue=\"0\"><cfvo type=\"percent\" val=\"10\"/><cfvo type=\"percentile\" val=\"90\"/><color rgb=\"FF63C384\"/></dataBar></cfRule></conditionalFormatting>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "dataBar": {
+                    "min": {
+                      "type": "min"
+                    },
+                    "max": {
+                      "type": "max"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF638EC6"
+                    },
+                    "minLength": 10,
+                    "maxLength": 90,
+                    "axisPosition": "none"
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "dataBar",
+                  "priority": 2,
+                  "dataBar": {
+                    "min": {
+                      "type": "percent",
+                      "value": "10"
+                    },
+                    "max": {
+                      "type": "percentile",
+                      "value": "90"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FF63C384"
+                    },
+                    "showValue": false,
+                    "axisPosition": "none"
+                  }
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar whose rule is the extension list's holds its own colour; the attributes it leaves out are the schema's defaults, and an outline it does not draw is none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" priority=\"1\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar><x14:cfvo type=\"min\"/><x14:cfvo type=\"num\"><xm:f>Limits!$A$1</xm:f></x14:cfvo><x14:fillColor rgb=\"FFFF555A\"/><x14:borderColor rgb=\"FF000000\"/><x14:axisColor rgb=\"FF808080\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9 C1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9 C1",
+                  "type": "dataBar",
+                  "priority": 1,
+                  "dataBar": {
+                    "min": {
+                      "type": "min"
+                    },
+                    "max": {
+                      "type": "num",
+                      "value": "Limits!$A$1"
+                    },
+                    "color": {
+                      "kind": "rgb",
+                      "value": "FFFF555A"
+                    },
+                    "minLength": 10,
+                    "maxLength": 90,
+                    "axisColor": {
+                      "kind": "rgb",
+                      "value": "FF808080"
+                    }
+                  },
+                  "isExtension": true
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: a data bar whose part of the extension list, or whose colour, cannot be read is named once and left out, and a part that joins no rule is none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000001}</x14:id></ext></extLst></cfRule><cfRule type=\"dataBar\" priority=\"2\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{B025F937-C7B1-47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{A6E1B0F2-0001-4B6C-9D1E-000000000002}</x14:id></ext></extLst></cfRule><cfRule type=\"dataBar\" priority=\"3\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"blue\"/></dataBar></cfRule><cfRule type=\"dataBar\" priority=\"4\"><dataBar minLength=\"60\" maxLength=\"50\"><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"duplicateValues\" priority=\"5\"/></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:dataBar axisPosition=\"left\"><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/></x14:dataBar></x14:cfRule><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:dataBar><x14:cfvo type=\"autoMin\"/><x14:cfvo type=\"autoMax\"/><x14:negativeFillColor rgb=\"red\"/></x14:dataBar></x14:cfRule><x14:cfRule type=\"dataBar\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000003}\"><x14:dataBar><x14:cfvo type=\"autoMin\"/></x14:dataBar></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "duplicateValues",
+                  "priority": 5
+                }
+              ],
+              "notRead": [
+                "dataBar"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: an icon set is read with its steps, its order and whether its value is shown; one that names no set is of the first traffic lights, and one of Excel 2010's, or with icons of its own, is the extension list's",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"1\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet iconSet=\"4Rating\" showValue=\"0\" reverse=\"1\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"num\" val=\"5\" gte=\"0\"/><cfvo type=\"percentile\" val=\"50\"/><cfvo type=\"formula\" val=\"$D$1\"/></iconSet></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"3\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:iconSet iconSet=\"3Stars\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>B1:B9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"4\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\"><x14:iconSet iconSet=\"3Arrows\" showValue=\"0\" reverse=\"1\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"num\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"num\" gte=\"0\"><xm:f>0</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"0\"/><x14:cfIcon iconSet=\"NoIcons\" iconId=\"0\"/><x14:cfIcon iconSet=\"5Boxes\" iconId=\"4\"/></x14:iconSet></x14:cfRule><xm:sqref>C1:C9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          },
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [
+                {
+                  "reference": "A1:A9",
+                  "type": "iconSet",
+                  "priority": 1,
+                  "iconSet": {
+                    "set": "3TrafficLights1",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "33"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "67"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "reference": "A1:A9",
+                  "type": "iconSet",
+                  "priority": 2,
+                  "iconSet": {
+                    "set": "4Rating",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "5",
+                        "greaterOrEqual": false
+                      },
+                      {
+                        "type": "percentile",
+                        "value": "50"
+                      },
+                      {
+                        "type": "formula",
+                        "value": "$D$1"
+                      }
+                    ],
+                    "reverse": true,
+                    "showValue": false
+                  }
+                },
+                {
+                  "reference": "B1:B9",
+                  "type": "iconSet",
+                  "priority": 3,
+                  "iconSet": {
+                    "set": "3Stars",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "33"
+                      },
+                      {
+                        "type": "percent",
+                        "value": "67"
+                      }
+                    ]
+                  },
+                  "isExtension": true
+                },
+                {
+                  "reference": "C1:C9",
+                  "type": "iconSet",
+                  "priority": 4,
+                  "iconSet": {
+                    "set": "3Arrows",
+                    "values": [
+                      {
+                        "type": "percent",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "0"
+                      },
+                      {
+                        "type": "num",
+                        "value": "0",
+                        "greaterOrEqual": false
+                      }
+                    ],
+                    "showValue": false,
+                    "icons": [
+                      {
+                        "set": "3Flags",
+                        "index": 0
+                      },
+                      null,
+                      {
+                        "set": "5Boxes",
+                        "index": 4
+                      }
+                    ]
+                  },
+                  "isExtension": true
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0772 §6: an icon set the documents do not list, one with a step that stands nowhere, or with an icon its set does not have is named once and left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"iconSet\" priority=\"1\"><iconSet iconSet=\"3Hearts\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet iconSet=\"3Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"min\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"3\"><iconSet iconSet=\"3Arrows\"><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"iconSet\" priority=\"4\"></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"iconSet\" priority=\"5\" id=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\"><x14:iconSet iconSet=\"3Arrows\" custom=\"1\"><x14:cfvo type=\"percent\"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type=\"percent\"><xm:f>67</xm:f></x14:cfvo><x14:cfIcon iconSet=\"3Flags\" iconId=\"3\"/><x14:cfIcon iconSet=\"3Flags\" iconId=\"1\"/><x14:cfIcon iconSet=\"3Flags\" iconId=\"2\"/></x14:iconSet></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                    },
+                    "children": [
+                      {
+                        "name": "conditionalFormattings",
+                        "children": [
+                          {
+                            "name": "conditionalFormatting",
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "conditionalFormats": {
+              "formats": [],
+              "notRead": [
+                "iconSet"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a worksheet's data validations are read whole: what each lets in, its operands as stored, and what it says, its line breaks included; what the file leaves out is left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"8\"><dataValidation type=\"whole\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" errorTitle=\"Nights\" error=\"1 to 10._x000a_Ask first.\" promptTitle=\"Nights\" prompt=\"A whole&#10;number.\" sqref=\"B2:B9 D4\" xr:uid=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><formula1>1</formula1><formula2>$F$1</formula2></dataValidation><dataValidation type=\"decimal\" errorStyle=\"warning\" operator=\"lessThanOrEqual\" showErrorMessage=\"true\" sqref=\"C2\"><formula1>0.5</formula1><formula2>9</formula2></dataValidation><dataValidation type=\"date\" errorStyle=\"information\" operator=\"greaterThan\" sqref=\"C3\"><formula1>TODAY()</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A1048576\"><formula1>\"open,held,closed\"</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showDropDown=\"1\" sqref=\"A1\"><formula1>$F$1:$F$3</formula1></dataValidation><dataValidation type=\"custom\" imeMode=\"hiragana\" sqref=\"E1\"><formula1>LEN(E1)&lt;5</formula1></dataValidation><dataValidation type=\"textLength\" operator=\"notBetween\" imeMode=\"noControl\" sqref=\"E2\"><formula1>1</formula1><formula2>5</formula2></dataValidation><dataValidation allowBlank=\"1\" showInputMessage=\"1\" prompt=\"Initials\" sqref=\"E3\"/></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "B2:B9 D4",
+                  "type": "whole",
+                  "formulas": [
+                    "1",
+                    "$F$1"
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "errorTitle": "Nights",
+                  "error": "1 to 10.\nAsk first.",
+                  "promptTitle": "Nights",
+                  "prompt": "A whole\nnumber."
+                },
+                {
+                  "reference": "C2",
+                  "type": "decimal",
+                  "operator": "lessThanOrEqual",
+                  "formulas": [
+                    "0.5"
+                  ],
+                  "showsErrorMessage": true,
+                  "errorStyle": "warning"
+                },
+                {
+                  "reference": "C3",
+                  "type": "date",
+                  "operator": "greaterThan",
+                  "formulas": [
+                    "TODAY()"
+                  ],
+                  "errorStyle": "information"
+                },
+                {
+                  "reference": "A2:A1048576",
+                  "type": "list",
+                  "formulas": [
+                    "\"open,held,closed\""
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true
+                },
+                {
+                  "reference": "A1",
+                  "type": "list",
+                  "formulas": [
+                    "$F$1:$F$3"
+                  ],
+                  "allowBlank": true,
+                  "hidesDropDown": true
+                },
+                {
+                  "reference": "E1",
+                  "type": "custom",
+                  "formulas": [
+                    "LEN(E1)<5"
+                  ],
+                  "imeMode": "hiragana"
+                },
+                {
+                  "reference": "E2",
+                  "type": "textLength",
+                  "operator": "notBetween",
+                  "formulas": [
+                    "1",
+                    "5"
+                  ]
+                },
+                {
+                  "reference": "E3",
+                  "type": "none",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "prompt": "Initials"
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: one whose Formula reads another sheet stands in the extension list, and is read as one that does",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"1\"><dataValidation type=\"time\" operator=\"lessThan\" sqref=\"A1\"><formula1>0.5</formula1></dataValidation></dataValidations><extLst><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"2\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" xr:uid=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><x14:formula1><xm:f>Lists!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>A2:A9 C2</xm:sqref></x14:dataValidation><x14:dataValidation type=\"whole\" showErrorMessage=\"1\"><x14:formula1><xm:f>1</xm:f></x14:formula1><x14:formula2><xm:f>Lists!$B$1</xm:f></x14:formula2><xm:sqref>B2</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}"
+                    },
+                    "children": [
+                      {
+                        "name": "dataValidations",
+                        "attributes": {
+                          "count": "2"
+                        },
+                        "children": [
+                          {
+                            "name": "dataValidation",
+                            "attributes": {
+                              "type": "list",
+                              "allowBlank": "1",
+                              "showInputMessage": "1",
+                              "showErrorMessage": "1",
+                              "uid": "{A6E1B0F2-0001-4B6C-9D1E-000000000002}"
+                            },
+                            "cut": true
+                          },
+                          {
+                            "name": "dataValidation",
+                            "attributes": {
+                              "type": "whole",
+                              "showErrorMessage": "1"
+                            },
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "A1",
+                  "type": "time",
+                  "operator": "lessThan",
+                  "formulas": [
+                    "0.5"
+                  ]
+                },
+                {
+                  "reference": "A2:A9 C2",
+                  "type": "list",
+                  "formulas": [
+                    "Lists!$A$1:$A$3"
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "isExtension": true
+                },
+                {
+                  "reference": "B2",
+                  "type": "whole",
+                  "formulas": [
+                    "1",
+                    "Lists!$B$1"
+                  ],
+                  "showsErrorMessage": true,
+                  "isExtension": true
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a list whose items Excel quotes is read from the form every reader has, save where an item holds a comma, which is named and left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"2\"><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1\"><mc:AlternateContent xmlns:x12ac=\"http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"x12ac\"><x12ac:list>\"1\"\"\",\"2\"\"\"</x12ac:list></mc:Choice><mc:Fallback><formula1>\"1\"\",2\"\"\"</formula1></mc:Fallback></mc:AlternateContent></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2\"><mc:AlternateContent xmlns:x12ac=\"http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"x12ac\"><x12ac:list>\"Smith, J\",Jones</x12ac:list></mc:Choice><mc:Fallback><formula1>\"Smith, J,Jones\"</formula1></mc:Fallback></mc:AlternateContent></dataValidation></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "A1",
+                  "type": "list",
+                  "formulas": [
+                    "\"1\"\",2\"\"\""
+                  ],
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true
+                }
+              ],
+              "notRead": [
+                "list"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a data validation the model has no place for is named once and left out, and the rest are read; a worksheet that turns its prompts off shows none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"8\" disablePrompts=\"1\"><dataValidation type=\"colour\" sqref=\"A1\"/><dataValidation type=\"whole\" sqref=\"A1\"><formula1>1</formula1></dataValidation><dataValidation type=\"whole\" operator=\"near\" sqref=\"A1\"><formula1>1</formula1></dataValidation><dataValidation type=\"custom\" errorStyle=\"loud\" sqref=\"A1\"><formula1>TRUE</formula1></dataValidation><dataValidation type=\"custom\" sqref=\"\"><formula1>TRUE</formula1></dataValidation><dataValidation type=\"custom\" sqref=\"A1\"/><dataValidation type=\"custom\"><formula1>TRUE</formula1></dataValidation><dataValidation allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" prompt=\"Hello\" sqref=\"B1\"/></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "B1",
+                  "type": "none",
+                  "allowBlank": true,
+                  "showsErrorMessage": true,
+                  "prompt": "Hello"
+                }
+              ],
+              "notRead": [
+                "dataValidation"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet's Notes are read from the comments part it names, each with its author and its text whole, and one kept open is told by the drawing",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author><author></author><author>R&amp;D</author></authors><commentList><comment ref=\"B2\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\nAsk the desk _x000D_first &lt;today&gt;</t></r></text></comment><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\"><text><t>Plain</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\"><text><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Nobody signed this</t></r></text></comment><comment ref=\"E5\" authorId=\"2\" shapeId=\"0\"><text><t xml:space=\"preserve\"> 確認済み </t><rPh sb=\"0\" eb=\"2\"><t>カクニン</t></rPh></text></comment><comment ref=\"F6\" authorId=\"9\" shapeId=\"0\"><text><r><t>No such</t></r><r><t xml:space=\"preserve\"> author</t></r></text></comment><comment ref=\"G7\" authorId=\"0\" shapeId=\"0\"><text></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shape id=\"_x0000_s1036\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1</x:Row><x:Column>1</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1047\" type=\"#_x0000_t202\" style='position:absolute;visibility:visible' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>2</x:Row><x:Column>2</x:Column><x:Visible/></x:ClientData></v:shape><v:shape id=\"_x0000_s1058\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>3</x:Row><x:Column>3</x:Column></x:ClientData></v:shape></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "Mai:\nAsk the desk \rfirst <today>"
+              },
+              {
+                "at": "C3",
+                "author": "Mai",
+                "text": "Plain",
+                "isOpen": true
+              },
+              {
+                "at": "D4",
+                "author": "",
+                "text": "Nobody signed this"
+              },
+              {
+                "at": "E5",
+                "author": "R&D",
+                "text": " 確認済み "
+              },
+              {
+                "at": "F6",
+                "author": "",
+                "text": "No such author"
+              },
+              {
+                "at": "G7",
+                "author": "Mai",
+                "text": ""
+              }
+            ],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a Note's look is told where its text has more than Excel gives a new one: its author's name in bold, and a font and a size, are none",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"/xl/comments1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author></authors><commentList><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\nplain</t></r></text></comment><comment ref=\"A2\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">Mai:\nall bold</t></r></text></comment><comment ref=\"A3\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">One bold line</t></r></text></comment><comment ref=\"A4\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color rgb=\"FFFF0000\"/></rPr><t xml:space=\"preserve\">red</t></r></text></comment><comment ref=\"A5\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color rgb=\"FF000000\"/><color theme=\"1\"/></rPr><t xml:space=\"preserve\">black</t></r></text></comment><comment ref=\"A6\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><color theme=\"4\"/></rPr><t xml:space=\"preserve\">theme</t></r></text></comment><comment ref=\"A7\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><i/></rPr><t xml:space=\"preserve\">slanted</t></r></text></comment><comment ref=\"A8\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><i val=\"0\"/><u val=\"none\"/><b val=\"false\"/><vertAlign val=\"baseline\"/></rPr><t xml:space=\"preserve\">not slanted</t></r></text></comment><comment ref=\"A9\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><u/></rPr><t xml:space=\"preserve\">under</t></r></text></comment><comment ref=\"A10\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><strike val=\"1\"/></rPr><t xml:space=\"preserve\">struck</t></r></text></comment><comment ref=\"A11\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><vertAlign val=\"superscript\"/></rPr><t xml:space=\"preserve\">raised</t></r></text></comment><comment ref=\"A12\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><sz val=\"24\"/><rFont val=\"Meiryo\"/></rPr><t xml:space=\"preserve\">big</t></r></text></comment><comment ref=\"A13\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/></rPr><t xml:space=\"preserve\">Mai:</t></r><r><rPr><b/><i/></rPr><t xml:space=\"preserve\">\n </t></r></text></comment><comment ref=\"A14\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b/></rPr><t xml:space=\"preserve\">舞：</t></r><r><rPr><sz val=\"9\"/><color indexed=\"81\"/><rFont val=\"Tahoma\"/><family val=\"2\"/></rPr><t xml:space=\"preserve\">\n見て</t></r></text></comment></commentList></comments>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "A1",
+                "author": "Mai",
+                "text": "Mai:\nplain"
+              },
+              {
+                "at": "A2",
+                "author": "Mai",
+                "text": "Mai:\nall bold",
+                "isRich": true
+              },
+              {
+                "at": "A3",
+                "author": "Mai",
+                "text": "One bold line",
+                "isRich": true
+              },
+              {
+                "at": "A4",
+                "author": "Mai",
+                "text": "red",
+                "isRich": true
+              },
+              {
+                "at": "A5",
+                "author": "Mai",
+                "text": "black"
+              },
+              {
+                "at": "A6",
+                "author": "Mai",
+                "text": "theme",
+                "isRich": true
+              },
+              {
+                "at": "A7",
+                "author": "Mai",
+                "text": "slanted",
+                "isRich": true
+              },
+              {
+                "at": "A8",
+                "author": "Mai",
+                "text": "not slanted"
+              },
+              {
+                "at": "A9",
+                "author": "Mai",
+                "text": "under",
+                "isRich": true
+              },
+              {
+                "at": "A10",
+                "author": "Mai",
+                "text": "struck",
+                "isRich": true
+              },
+              {
+                "at": "A11",
+                "author": "Mai",
+                "text": "raised",
+                "isRich": true
+              },
+              {
+                "at": "A12",
+                "author": "Mai",
+                "text": "big"
+              },
+              {
+                "at": "A13",
+                "author": "Mai",
+                "text": "Mai:\n "
+              },
+              {
+                "at": "A14",
+                "author": "Mai",
+                "text": "舞：\n見て"
+              }
+            ],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet's threads are read from their own part, each reply under the comment it answers wherever the file writes it, by the persons of the workbook; what Excel leaves beside a thread for versions that know none is no Note",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Sheet2\" sheetId=\"2\" r:id=\"rId2\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><person displayName=\"Mai Ito\" id=\"{0C2D4E6F-1111-4222-8333-000000000001}\" userId=\"S::mai@example.com::1f0c\" providerId=\"AD\"/><person displayName=\"Ken Sato\" id=\"{0C2D4E6F-1111-4222-8333-000000000002}\" userId=\"Ken Sato\" providerId=\"None\"/><person id=\"{0C2D4E6F-1111-4222-8333-000000000003}\"/></personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shape id=\"_x0000_s1047\" type=\"#_x0000_t202\" style='position:absolute;visibility:hidden' fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:textbox style='mso-direction-alt:auto'><div style='text-align:left'></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>2</x:Row><x:Column>2</x:Column></x:ClientData></v:shape></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "A Note"
+              },
+              {
+                "at": "H8",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}",
+                "text": "[Threaded comment]\n\nComment:\n    Gone"
+              }
+            ],
+            "threads": [
+              {
+                "at": "C3",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-24T10:30:00.00",
+                    "text": "Is this rate right?",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                  },
+                  {
+                    "author": {
+                      "name": "Ken Sato",
+                      "userId": "Ken Sato",
+                      "providerId": "None"
+                    },
+                    "posted": "2026-12-24T10:31:05.10",
+                    "text": "Yes.",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+                  }
+                ]
+              },
+              {
+                "at": "D4",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-20T00:00:00",
+                    "text": "@Ken Sato see\n<this>",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                    "hasMentions": true
+                  }
+                ],
+                "isResolved": true
+              },
+              {
+                "at": "E5",
+                "comments": [
+                  {
+                    "text": ""
+                  }
+                ]
+              }
+            ],
+            "notRead": []
+          },
+          {
+            "notes": [],
+            "threads": [],
+            "notRead": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a comment on no cell, or one that answers a comment that is not there, is named once and left out, and the rest are read",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>Mai</author></authors><commentList><comment ref=\"0\" authorId=\"0\" shapeId=\"0\"><text><t>x</t></text></comment><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\"><text><t>Read</t></text></comment><comment authorId=\"0\"><text><t>y</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\"><threadedComment ref=\"ZZZ1\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>On no cell</text></threadedComment><threadedComment ref=\"B2\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000005}\"><text>Answers nothing</text></threadedComment><threadedComment ref=\"B2\" dT=\"2026-12-24T10:30:00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text>Read</text></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><person displayName=\"Mai Ito\" id=\"{0C2D4E6F-1111-4222-8333-000000000001}\" userId=\"S::mai@example.com::1f0c\" providerId=\"AD\"/><person displayName=\"Ken Sato\" id=\"{0C2D4E6F-1111-4222-8333-000000000002}\" userId=\"Ken Sato\" providerId=\"None\"/><person id=\"{0C2D4E6F-1111-4222-8333-000000000003}\"/></personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "A1",
+                "author": "Mai",
+                "text": "Read"
+              }
+            ],
+            "threads": [
+              {
+                "at": "B2",
+                "comments": [
+                  {
+                    "author": {
+                      "name": "Mai Ito",
+                      "userId": "S::mai@example.com::1f0c",
+                      "providerId": "AD"
+                    },
+                    "posted": "2026-12-24T10:30:00",
+                    "text": "Read",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}"
+                  }
+                ]
+              }
+            ],
+            "notRead": [
+              "comment"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a part that is not well-formed, or that the package does not hold, is named and refuses nothing: the threads unread, what Excel leaves beside them is a Note",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threa"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml><div>one<br>two</div></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [
+              {
+                "at": "C3",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}",
+                "text": "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes."
+              },
+              {
+                "at": "D4",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                "text": "[Threaded comment]"
+              },
+              {
+                "at": "B2",
+                "author": "Mai",
+                "text": "A Note"
+              },
+              {
+                "at": "H8",
+                "author": "tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}",
+                "text": "[Threaded comment]\n\nComment:\n    Gone"
+              }
+            ],
+            "threads": [],
+            "notRead": [
+              "threadedComments",
+              "drawing"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: threads whose persons cannot be read have no author, and a comments part that declares a document type is not read",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<!DOCTYPE comments [<!ENTITY a \"b\">]><comments xmlns=\"{Main}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000003}</author><author>Mai</author><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000007}</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t>[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\"><text><t>[Threaded comment]</t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><t>A Note</t></text></comment><comment ref=\"H8\" authorId=\"3\" shapeId=\"0\"><text><t>[Threaded comment]\n\nComment:\n    Gone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\" xmlns:x=\"{Main}\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.10\" personId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{0C2D4E6F-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"D4\" dT=\"2026-12-20T00:00:00\" personId=\"{0c2d4e6f-1111-4222-8333-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000003}\" done=\"1\"><text>@Ken Sato see\n&lt;this&gt;</text><mentions><mention mentionpersonId=\"{0C2D4E6F-1111-4222-8333-000000000002}\" mentionId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000009}\" startIndex=\"0\" length=\"9\"/></mentions></threadedComment><threadedComment ref=\"E5\" personId=\"{0C2D4E6F-1111-4222-8333-000000000008}\"><text/></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<personList>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout></xml>"
+          ]
+        ]
+      },
+      "holds": [
+        "comments"
+      ],
+      "expect": {
+        "comments": [
+          {
+            "notes": [],
+            "threads": [
+              {
+                "at": "C3",
+                "comments": [
+                  {
+                    "posted": "2026-12-24T10:30:00.00",
+                    "text": "Is this rate right?",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                  },
+                  {
+                    "posted": "2026-12-24T10:31:05.10",
+                    "text": "Yes.",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+                  }
+                ]
+              },
+              {
+                "at": "D4",
+                "comments": [
+                  {
+                    "posted": "2026-12-20T00:00:00",
+                    "text": "@Ken Sato see\n<this>",
+                    "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000003}",
+                    "hasMentions": true
+                  }
+                ],
+                "isResolved": true
+              },
+              {
+                "at": "E5",
+                "comments": [
+                  {
+                    "text": ""
+                  }
+                ]
+              }
+            ],
+            "notRead": [
+              "persons",
+              "comments"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a worksheet whose relationships are not well-formed is read, and what it says about its cells is not",
+      "file": {
+        "zip": [
+          [
+            "[Content_Types].xml",
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"
+          ],
+          [
+            "_rels/.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"
+          ],
+          [
+            "xl/worksheets/sheet1.xml",
+            "<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><legacyDrawing r:id=\"rId1\"/></worksheet>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<Relationships><Relationship"
+          ]
+        ]
+      },
+      "holds": [
+        "sheets",
+        "comments"
+      ],
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "legacyDrawing",
+                "attributes": {
+                  "id": "rId1"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ],
+        "comments": [
+          {
+            "notes": [],
+            "threads": [],
+            "notRead": [
+              "relationships"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0873 §6: a row's ht beside customHeight is a height set by hand, and adjacent rows of one height are one run; an ht alone is one the writing application fitted, and is not",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"2\" ht=\"22.5\" customHeight=\"1\"/><row r=\"3\" ht=\"22.5\" customHeight=\"1\"/><row r=\"4\" ht=\"48\"/><row r=\"5\" customHeight=\"1\"/><row r=\"6\"/><row r=\"9\" ht=\"0\" customHeight=\"1\"/>",
+          "head": "<sheetFormatPr defaultRowHeight=\"18.75\"/>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [
+              {
+                "name": "sheetFormatPr",
+                "attributes": {
+                  "defaultRowHeight": "18.75"
+                }
+              }
+            ],
+            "customRowHeights": true,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "rowHeights": [
+              [
+                1,
+                2,
+                22.5
+              ],
+              [
+                8,
+                8,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0873 §6: a height the sheet gives every row (sheetFormatPr's customHeight) is that of each row that says none of its own, listed or not",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"2\" ht=\"22.5\" customHeight=\"1\"/><row r=\"3\" ht=\"22.5\" customHeight=\"1\"/><row r=\"4\" ht=\"48\"/><row r=\"5\" customHeight=\"1\"/><row r=\"6\"/><row r=\"9\" ht=\"0\" customHeight=\"1\"/>",
+          "head": "<sheetFormatPr defaultRowHeight=\"33\" customHeight=\"1\"/>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [
+              {
+                "name": "sheetFormatPr",
+                "attributes": {
+                  "defaultRowHeight": "33",
+                  "customHeight": "1"
+                }
+              }
+            ],
+            "customRowHeights": true,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "rowHeights": [
+              [
+                0,
+                0,
+                33
+              ],
+              [
+                1,
+                2,
+                22.5
+              ],
+              [
+                4,
+                7,
+                33
+              ],
+              [
+                8,
+                8,
+                0
+              ],
+              [
+                9,
+                1048575,
+                33
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: the Merged Cells of a worksheet are read whole, past what an element keeps, and are none of the elements listed; one of one cell merges nothing",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": [
+            "<mergeCells count=\"42\">",
+            {
+              "each": "<mergeCell ref=\"B{i}:C{i}\"/>",
+              "from": 1,
+              "to": 40
+            },
+            "<mergeCell ref=\"E5\"/><mergeCell ref=\"XFC1:XFD1048576\"/></mergeCells><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+          ]
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.7",
+                  "right": "0.7",
+                  "top": "0.75",
+                  "bottom": "0.75",
+                  "header": "0.3",
+                  "footer": "0.3"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "mergedCells": [
+              "B1:C1",
+              "B2:C2",
+              "B3:C3",
+              "B4:C4",
+              "B5:C5",
+              "B6:C6",
+              "B7:C7",
+              "B8:C8",
+              "B9:C9",
+              "B10:C10",
+              "B11:C11",
+              "B12:C12",
+              "B13:C13",
+              "B14:C14",
+              "B15:C15",
+              "B16:C16",
+              "B17:C17",
+              "B18:C18",
+              "B19:C19",
+              "B20:C20",
+              "B21:C21",
+              "B22:C22",
+              "B23:C23",
+              "B24:C24",
+              "B25:C25",
+              "B26:C26",
+              "B27:C27",
+              "B28:C28",
+              "B29:C29",
+              "B30:C30",
+              "B31:C31",
+              "B32:C32",
+              "B33:C33",
+              "B34:C34",
+              "B35:C35",
+              "B36:C36",
+              "B37:C37",
+              "B38:C38",
+              "B39:C39",
+              "B40:C40",
+              "XFC1:XFD1048576"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: a reference that names no range of the sheet's cells is said as it is written, and two Merged Cells that share a cell are both read",
+      "file": {
+        "book": {
+          "sheetData": "",
+          "tail": "<mergeCells><mergeCell ref=\"A1:B2\"/><mergeCell ref=\"B2:C3\"/><mergeCell ref=\"C1:A2\"/><mergeCell ref=\"A1:XFE1\"/><mergeCell ref=\"A1:B1:C1\"/><mergeCell ref=\"\"/><mergeCell/></mergeCells>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "mergedCells": [
+              "A1:B2",
+              "B2:C3"
+            ],
+            "mergedCellsNotRead": [
+              "C1:A2",
+              "A1:XFE1",
+              "A1:B1:C1",
+              "",
+              ""
+            ]
           }
         ]
       }

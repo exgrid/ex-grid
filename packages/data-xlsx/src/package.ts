@@ -1,13 +1,13 @@
 // The zip under a workbook as ExGrid.Data.Xlsx's Package reads it (ADR-0330 §9): its parts by name, each read a piece
 // at a time through a reader that refuses a part that inflates past what the zip declares, or whose compressed bytes
 // cannot be inflated; and the XML of a part read with DTDs prohibited. Beside it, what the first bytes of a file say
-// it is before any zip is read, and an OLE compound file told apart as encrypted or legacy.
+// it is before any zip is read.
 
-import { grouped } from './invariant';
+import { grouped } from '../../shared/src/invariant';
 import { XlsxError } from './xlsx-error';
-import { XmlError, XmlReader, type TextSource } from './xml-reader';
-import { foldCase } from './text-casing';
-import { dataOffset, readCentralDirectory, u16, u32, ZipFormatError, type ByteSource, type ZipEntry } from './zip-read';
+import { XmlError, XmlReader, XmlTooDeepError, type TextSource } from './xml-reader';
+import { foldCase } from '../../shared/src/text-casing';
+import { dataOffset, readCentralDirectory, ZipFormatError, type ByteSource, type ZipEntry } from './zip-read';
 
 /** The bytes of a part kept for the refusal of a part that is not well-formed: the prolog lies in them (ADR-0330 §9). */
 const headLength = 64 * 1024;
@@ -239,13 +239,13 @@ export class Package {
 
     /**
      * The refusal a part that is not well-formed stands for: one that declares a document type, which the first 64 KiB
-     * show in any part a workbook has, or one that is not well-formed.
+     * show in any part a workbook has, one that nests its elements too deep, or one that is not well-formed.
      */
     static refuse(error: XmlError, opened: PartXml, part: string, sheet?: string): XlsxError {
         if (new TextDecoder().decode(opened.bytes.head).includes('<!DOCTYPE')) {
             return new XlsxError('dtd', 'The part declares a document type (<!DOCTYPE), which a workbook never needs; it is not read.', { part, sheet }, { cause: error });
         }
-        return new XlsxError('malformed', `The part is not well-formed XML: ${error.message}`, { part, sheet }, { cause: error });
+        return new XlsxError('malformed', error instanceof XmlTooDeepError ? error.message : `The part is not well-formed XML: ${error.message}`, { part, sheet }, { cause: error });
     }
 }
 
@@ -260,90 +260,4 @@ export function isOle(head: Uint8Array): boolean {
 export function isZip(head: Uint8Array): boolean {
     return head.length >= 4 && head[0] === 0x50 && head[1] === 0x4B
         && ((head[2] === 3 && head[3] === 4) || (head[2] === 5 && head[3] === 6) || (head[2] === 7 && head[3] === 8));
-}
-
-const lastSector = 0xFFFFFFFA;
-const endOfChain = 0xFFFFFFFE;
-const guard = 1 << 16;
-
-/**
- * The refusal an OLE compound file stands for: an encrypted workbook, whose compound file holds an `EncryptedPackage`
- * stream, or a legacy binary workbook. The compound file's directory is read through its sector chains (MS-CFB), and
- * nothing else of the file: its header, the FAT sectors the directory's chain passes through, and the directory's own
- * sectors. A directory that cannot be followed is taken for a legacy workbook.
- */
-export async function classifyOle(source: ByteSource): Promise<XlsxError> {
-    if (await isEncrypted(source)) {
-        return new XlsxError('encrypted',
-            'The file is an encrypted workbook. Remove its password in Excel (File, Info, Protect Workbook, Encrypt with Password) and save it again.');
-    }
-    return new XlsxError('legacy',
-        'The file is an Excel 97–2003 workbook (.xls), or another Office binary file, not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).');
-}
-
-/** The bytes at `offset`, all `length` of them, or `undefined` when the file ends first. */
-async function readExactly(source: ByteSource, offset: number, length: number): Promise<Uint8Array | undefined> {
-    if (offset + length > source.size) return undefined;
-    const bytes = await source.read(offset, length);
-    return bytes.length === length ? bytes : undefined;
-}
-
-/** Whether the compound file's directory names an `EncryptedPackage` or `EncryptionInfo` stream. */
-async function isEncrypted(source: ByteSource): Promise<boolean> {
-    const header = await readExactly(source, 0, 512);
-    if (header === undefined) return false;
-    const shift = u16(header, 30);
-    if (shift !== 9 && shift !== 12) return false;
-    const size = 1 << shift;
-    const perSector = size / 4;
-    const at = (sector: number): number => (sector + 1) * size;
-
-    // The FAT's own sectors: the first 109 the header lists, the rest along the DIFAT chain, read only when the
-    // directory's chain reaches that far.
-    const fatSectors: number[] = [];
-    for (let i = 0; i < 109; i++) {
-        const s = u32(header, 76 + i * 4);
-        if (s < lastSector) fatSectors.push(s);
-    }
-    let difat = u32(header, 68);
-    let difatRead = 0;
-    const fatCache = new Map<number, Uint8Array | null>();
-    const next = async (sector: number): Promise<number> => {
-        const fat = Math.floor(sector / perSector);
-        while (fat >= fatSectors.length && difat < lastSector && difatRead++ < guard) {
-            const block = await readExactly(source, at(difat), size);
-            if (block === undefined) return endOfChain;
-            for (let i = 0; i < size / 4 - 1; i++) {
-                const s = u32(block, i * 4);
-                if (s < lastSector) fatSectors.push(s);
-            }
-            difat = u32(block, size - 4);
-        }
-        const fatSector = fatSectors[fat];
-        if (fatSector === undefined) return endOfChain;
-        let entries = fatCache.get(fat);
-        if (entries === undefined) {
-            const read = await readExactly(source, at(fatSector), size);
-            entries = read === undefined ? null : read;
-            fatCache.set(fat, entries);
-        }
-        return entries === null ? endOfChain : u32(entries, (sector % perSector) * 4);
-    };
-
-    const names = new TextDecoder('utf-16le');
-    let dir = u32(header, 48);
-    for (let step = 0; dir < lastSector && step < guard; step++) {
-        const directory = await readExactly(source, at(dir), size);
-        if (directory === undefined) break;
-        for (let e = 0; e < size / 128; e++) {
-            const entry = directory.subarray(e * 128, e * 128 + 128);
-            const length = u16(entry, 64);
-            if (length >= 2 && length <= 64) {
-                const name = names.decode(entry.subarray(0, length - 2));
-                if (name === 'EncryptedPackage' || name === 'EncryptionInfo') return true;
-            }
-        }
-        dir = await next(dir);
-    }
-    return false;
 }

@@ -1,14 +1,19 @@
 @page "/exboard"
+@using System.Globalization
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using ExBoard
 @using ExGrid.Docs.Examples.Board
 
 <DocsPage Product="ExBoard" Title="Overview"
-          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots and charts laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
+          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots, charts, spreadsheets and single figures laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
 
     <DocsSection Title="Composed once, run without AI">
         <p>
-            The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot or a
-            chart. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
-            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots and charts over
+            The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot, a
+            chart or one number. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
+            while whoever composed it knew what the data means, and may <a href="exboard#the-draw-board-tool">compute further columns</a>
+            from those; its <code>views</code> are grids, pivots, charts, figures and sheets over
             those inputs; its <code>layout</code> is rows of views, each its share of the row, never free placement. The
             Board is saved, and each run binds every input to that run's data. ExBoard holds no workflow: it reads the
             Board, checks its inputs, and draws it.
@@ -18,10 +23,13 @@
             and the reason, as a Chart Spec does: a version other than 1, a member a Board does not have, a view naming
             a column its input does not declare, a decimal column with no format, a layout that leaves a view out or
             places one twice. A grid view is <a href="exgrid/columns">a grid built at run time</a>, a pivot view holds a
-            Pivot Layout, and a chart view is a Chart Spec whose series name inputs in their <code>data</code>.
+            Pivot Layout, a chart view is a Chart Spec whose series name inputs in their <code>data</code>,
+            <a href="exboard#one-large-figure">a figure view</a> is one number and what it is compared with, and
+            <a href="exboard#a-sheet-to-work-in">a sheet view</a> is a spreadsheet whose formulas read the inputs.
         </p>
         <p>
-            The <code>ExBoard</code> component draws a read Board with each input bound to a Snapshot. Binding checks the
+            The <code>ExBoard</code> component draws a read Board with each input bound to a <a href="data">Snapshot</a>, read from
+            your objects, a query, a CSV or an <a href="data#from-an--xlsx-worksheet--under-a-schema">Excel worksheet</a>. Binding checks the
             Snapshot's shape against the input's declaration first; a column missing or of another type draws nothing but
             the refusal, naming the input and the column, so a change upstream is caught on the run that meets it. Grids
             and pivots stretch to their share of the row; a chart is drawn at its share of the Board's <code>Width</code>.
@@ -32,9 +40,170 @@
         <DocsExample Builtin="typeof(DeskBoardBuiltin)" Mud="typeof(DeskBoardMud)" Files="@(["Examples/Board/DeskBoard.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="One large figure">
+        <p>
+            "Did we make the budget?" is answered by one number, not by a table to read it from. A view of the kind
+            <code>figure</code> shows one: an Aggregation of one column of an input,
+            <code>{"data": "results", "column": "pnl", "aggregation": "sum"}</code>, computed exactly as a pivot's grand total
+            and the Selection Summary compute it. Only <code>data</code> and <code>column</code> are needed, with a
+            <code>format</code> where the figure may have decimal places. Everything else is a part you add or leave out,
+            each on its own:
+        </p>
+        <ul>
+            <li><code>where</code> keeps some of the rows: a list of values, <code>{"desk": ["Rates", "FX"]}</code>, or a
+                range of a number or a date, <code>{"month": {"from": "2026-10-01", "to": "2026-12-31"}}</code>, whose ends
+                are both kept, the last day whole. What is kept is written small under the figure, so a title that claims
+                more than its rows do can be seen to.</li>
+            <li><code>per</code> divides the figure by another, each aggregated first: <code>"per": {"column": "revenue"}</code>
+                makes a margin of P&amp;L, <code>"per": {"where": {"desk": null}}</code> a desk's share of them all.</li>
+            <li><code>compare</code> puts one other figure beside it, or a list of them, against the budget and against the
+                quarter before: each with its label, the difference and its share. Between percents the difference is in
+                points, <code>-8.0 pt</code>.</li>
+            <li><code>tone</code> colours the figure by its sign in the theme's tone tokens, and a comparison's own colours
+                the difference; <code>"reversed"</code> tones a rise as a loss, for a cost or an error rate. Left out, nothing
+                claims that a rise is good.</li>
+            <li><code>trend</code> draws its history as a small line, the figure computed again for each day, month, quarter
+                or year of a date, or each value of another column, with its first and last position and its least and
+                greatest value written under it.</li>
+        </ul>
+        <p>
+            Each part says only what differs from the figure and takes the rest from it. A comparison of the Rates desk's
+            fourth quarter with <code>{"where": {"month": …}}</code> of the third is the Rates desk's third quarter;
+            <code>null</code> in its <code>where</code> lifts a condition the figure has. A link narrows a figure as it
+            narrows any view: below, select a desk in the pivot and every figure, its comparisons and its line are that
+            desk's. No row to sum is said as <em>No rows</em>, never shown as 0.
+        </p>
+        <DocsExample Builtin="typeof(FigureBoardBuiltin)" Mud="typeof(FigureBoardMud)" Files="@(["Examples/Board/FigureBoard.cs"])" />
+        <p>
+            The figure's size is yours: <code>--ex-board-figure-size</code>, 34px unless set, shrinks in CSS as its view
+            narrows and wraps at the smallest, so a long number is never cut to a shorter one. The line takes
+            <code>--ex-board-trend-color</code>, and each part is an element of its own to dress, <code>ex-board-figure-value</code>,
+            <code>-compared</code>, <code>-difference</code>, <code>-trend</code>, <code>-scale</code> and <code>-where</code>. A row
+            of figures is a row of the layout and is as tall as they are. Over <a href="exboard#a-board-over-a-server">an
+            input held on a server</a> the figure is asked of the source's <code>Pivot</code>, so a source that answers a
+            pivot answers a figure, its ranges and its line with it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A sheet to work in">
+        <p>
+            "Let me try next year with 5% growth" is asked of a spreadsheet: figures that follow from one another, some of
+            them typed over. A view of the kind <code>sheet</code> is one, drawn by <a href="exsheet">ExSheet</a>, with its
+            formulas, its Formula Bar, its undo and its copy and paste. It lists the inputs it reads in <code>data</code>, and
+            each is a table a formula names, <code>=SUMIFS(results[pnl],results[desk],$A2)</code>: the rows are never written
+            into the Board, whatever their number, and a run over other data computes the same sheet anew.
+        </p>
+        <ul>
+            <li><code>cells</code> writes by address. A formula given to a range is filled down it as Excel fills one, its
+                references moving with each cell, <code>"E2:E4": "=B2*(1+D2)-C2"</code>. A list of rows is a block to the
+                right and down from its cell, <code>null</code> leaving a cell empty.</li>
+            <li>What a cell holds is said by JSON's own types, never guessed: a number, <code>true</code>, a formula beginning with
+                <code>=</code>, a date written <code>2026-12-24</code>, and any other text as text. Text that reads as a number,
+                <code>"1,250"</code>, is refused, since a sum would pass over it: write <code>1250</code>, or
+                <code>{"text": "1,250"}</code> where it is meant.</li>
+            <li><code>formats</code> sets a number format, bold, colours, borders and alignment on ranges, <code>widths</code> a
+                column's width and <code>frozen</code> the rows and columns that stay in sight. A column given no width is drawn
+                as wide as what it shows.</li>
+        </ul>
+        <p>
+            A formula that could never answer is refused before anything is drawn, by the cell's address: one that does not
+            parse, that calls a function ExSheet does not have, or that reads a table, a column or a Sheet nothing here
+            declares. One that comes to an error on this run's data, a division by a month with no trades, is drawn, and
+            <code>draw_board</code>'s answer names the cell. A link narrows the rows the formulas read: below, select a quarter
+            in the pivot and the sheet is that quarter's. An integer of more than fifteen digits, which no spreadsheet holds, is
+            <code>#NUM!</code> in the table and never another number. A sheet's inputs are read whole, so one held on
+            <a href="exboard#a-board-over-a-server">a server</a> is refused, and a table of a million rows takes some seconds
+            to compute, where a pivot is the view for it.
+        </p>
+        <p>
+            What the user types is theirs. It is kept in <a href="exboard#what-the-user-changes--kept-as-a-board-diff">the
+            Board Diff</a> as the whole workbook, and laid over the Board when it is drawn again. A model changes a sheet as it
+            changes the rest of a Board, by sending it whole, and the two are merged cell by cell: what the model wrote anew
+            is taken, what the user typed stays, and the answer names each cell kept with what it holds. The sheet changes
+            where it stands, with the scroll and the selection as they were, and the model's change is one step of undo:
+            Ctrl+Z in the sheet takes it back and leaves what the user typed.
+        </p>
+        <p>
+            Where both changed the same cell the call is refused, naming the cell, what the user holds there and what the
+            call writes. The model asks, writes the user's value itself, or names the cells in <code>"reset"</code>,
+            <code>["plan!D3"]</code> or <code>["plan!D2:D4"]</code>, to take its own; <code>"reset": ["plan"]</code> drops
+            all the user changed there. Rows the user inserted or sorted leave no cell to compare by its address, so then a
+            changed sheet is refused with each cell the user changed, and the model writes them into its new one. Below, type
+            another growth rate, change FX's <code>0.12</code> or a formula in the call, and send it.
+        </p>
+        <p>
+            <a href="exsheet/workbook#notes-and-comments">Notes and comments</a>, conditional formats and data validations the
+            user puts on the sheet stay as well. A note belongs to the figure it was written on: a call that would leave it
+            beside another label, by a row put in above, is refused with the cell and both labels, and the model is told that a
+            call writes no notes. Naming the cell in <code>"reset"</code> drops its note.
+        </p>
+        <p>
+            With <code>ReviewChanges</code> (<code>reviewChanges</code> in TypeScript), as below, each cell a call changed is marked in its
+            corner and says what it held, and a strip under the sheet goes through them: Keep, Put back, or all at once. The new
+            values are counted already, so the formulas show what the change comes to. A cell put back is one step of undo and the
+            user's word in the next call. Inserting, deleting or sorting cells ends the review, since the addresses then name other cells.
+        </p>
+        <p>
+            The application is told the same without it: <code>Revisions</code> on the answer (<code>revisions</code>) lists each cell
+            a call changes, with what it held and what it holds, before anything is drawn. Record it, or show it and draw the
+            Board only once it is approved. The answer's text names the cells to the model too, so it notices one it did not
+            mean to change.
+        </p>
+        <p>
+            Asked why a cell shows what it shows, the model reads it with a tool of its own, <code>read_sheet</code>
+            (<code>BoardSpec.ReadSheetTool</code>, <code>readSheetTool</code> in TypeScript), whose input names the cells:
+            <code>{"cells": "plan!E3"}</code>, a range, or <code>"plan"</code> for the whole sheet. One cell is answered with
+            its formula and each cell and input it comes from, down to the figures typed; what the user set is told with
+            what the Board had written there. The host passes the Board as the user has it, bound with their Diff, to
+            <code>BoardSpec.ReadSheet(call, bound)</code>, <code>answerReadSheet(call, bound)</code> in TypeScript.
+        </p>
+        <p>
+            Both tools say what is worth checking in a sheet, as Excel's Error Checking does: a formula or a typed number between two cells
+            that hold one formula filled along, a total whose range stops short of the numbers above it, a formula that reads an empty
+            cell, and a number the user set as text. Nothing is refused for it. An error is told with the cell where it
+            began. Below the sheet, read <code>plan!E3</code>; then type a number over <code>E3</code> and read
+            <code>plan</code>.
+        </p>
+        <DocsExample Builtin="typeof(SheetBoardBuiltin)" Mud="typeof(SheetBoardMud)" Files="@(["Examples/Board/SheetBoard.cs"])" />
+        <p>
+            A Board that may hold a sheet needs ExSheet's stylesheet on the page beside the other products':
+            <a href="getting-started#link-the-stylesheets"><code>ExSheetStylesheet</code></a>, or
+            <code>@@ex-grid/sheet/styles.css</code> in TypeScript. In Blazor the script that draws sheets,
+            <code>_content/ExBoard/ex-board-sheet.min.js</code>, is loaded once a Board holds one, so a page whose Boards hold none
+            never loads it. In React your own bundler decides.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="An Excel file, with no screen">
+        <p>
+            "Send me that as an Excel file" needs no page. The same call draws a sheet or writes a file: the model calls
+            <code>draw_board</code> as before, and where nothing is drawn, on a server, in a scheduled job or in a chat that takes files,
+            the application writes the bound sheet as an <code>.xlsx</code> instead. The formulas are formulas in it, each with
+            its value beside it, and each input is an Excel table on a worksheet of its own, which
+            <code>=SUMIFS(results[pnl],…)</code> goes on reading.
+        </p>
+        <ul>
+            <li><code>ToWorkbook(now)</code> of a bound sheet (<code>toWorkbook</code> in TypeScript) answers a workbook computed over
+                the rows, and <a href="exsheet/xlsx"><code>ExSheet.Xlsx</code></a> (<code>@@ex-grid/sheet-xlsx</code>) writes it.
+                <code>now</code> is what <code>TODAY</code> and <code>NOW</code> answer: the sheet reads no clock, and one that needs it
+                and is given none is refused by its cell when it is saved.</li>
+            <li>A column the Board gave no width is as wide as what it shows, so an amount never opens as <code>####</code>. A width
+                the Board gave is kept.</li>
+            <li><code>LinkedTableFormat</code>, handed to the writer's option of that name, writes a date of an input as a date.
+                Without it the table's worksheet shows <code>46380</code>.</li>
+            <li>What a file cannot hold is refused by name and nothing is written: a formula that goes round in a circle, a
+                table with no rows, a formula reading a column whose name Excel writes another way, such as <code>P&amp;L</code>. The message
+                can go back to the model as it is.</li>
+        </ul>
+        <DocsExample Builtin="typeof(FileBoardBuiltin)" Mud="typeof(FileBoardMud)" Files="@(["Examples/Board/FileBoard.cs"])">
+            Write the file, open it in Excel and change a growth rate: the totals follow. In the call, make <code>"D5"</code>
+            <code>=SUM(D2:D5)</code>, a sum of itself, and write it again to read the refusal.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Links narrow by values">
         <p>
-            A link names a grid or a pivot, the views it narrows and the columns it compares:
+            A link names a grid, a pivot or a chart, the views it narrows and the columns it compares:
             <code>{"from": "blotter", "to": ["byTrader", "daily"], "on": ["desk"]}</code>. Select rows in the grid, in any
             column, and each view the link reaches shows only the rows whose values in those columns are the selected
             rows' values. In the Board above, select an FX trade: the pivot shows FX's traders and the chart FX's days.
@@ -45,14 +214,14 @@
             keeps its meaning when the data moves on. On two columns it lets through the selected rows' own pairs:
             rows (Rates, Jan) and (Credit, Feb) let through no (Rates, Feb). Text is compared as a grid's value list
             compares it, without regard to case. A narrowed grid keeps the sort and the filter set on it; a pivot is
-            computed again over the rows let through, and a chart drawn from them. When the selection is dropped,
+            computed again over the rows let through, and a chart drawn from them, each series in the colour it had. When the selection is dropped,
             because the grid was sorted or filtered or the selection cleared, the narrowing goes with it: a view is
             never left narrowed by a selection that is no longer there.
         </p>
         <p>
             A link from a pivot narrows by the cells selected in its report. A cell stands for the rows under it: a
             trader's cell for that trader's trades, a subtotal for every Item below it, a grand total for every row the
-            pivot shows. An Item the pivot hides is under no cell. In the Board above, the pivot links to the chart on
+            pivot shows. A row any of the pivot's filters leaves out is under no cell. In the Board above, the pivot links to the chart on
             <code>trader</code>: select Chen's cell and the chart shows Chen's day alone. A pivot's link compares only
             fields placed in its rows or columns, since those are what a cell names. When another link narrows the
             pivot, its report is computed again, its selection is dropped, and what its cells narrowed is let go. A
@@ -60,9 +229,121 @@
             the pivot rather than narrowing by part of it.
         </p>
         <p>
-            Reading refuses a link that starts at a chart, compares a field a pivot does not place in its rows or
-            columns, narrows its own view, names a view or a column that is not there, compares a column of one type with one of another, or
+            Reading refuses a link that starts at a figure, a sheet or the chart of a pivot, compares a field a pivot does not place in its rows or columns, narrows its own view, names a view or a column that is not there, compares a column of one type with one of another, or
             would close a loop: links run one way.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Click a chart to narrow the rest">
+        <p>
+            A chart whose view starts a link lets the user select its points
+            (<MudLink Href="exchart/tooltip#selecting-points">selecting points</MudLink>), and what is selected
+            narrows the views the link reaches. Click a bar for its rows, Ctrl or Cmd and click for one more, hold Shift and
+            drag a box over several, or press <strong>Select points</strong> and use a finger. <strong>Clear selection</strong>,
+            or a click on the only point selected, takes the narrowing away.
+        </p>
+        <p>
+            A point stands for the rows it was read from. A bar of a stack is its row, a bar of a histogram every row in its
+            bin, a box every row it was worked out from. So a link may compare any column the chart's input declares, not only
+            the one along the axis: below, the histogram narrows the trades by <code>id</code>, and a box over its left end
+            lists the losses. A chart of several inputs starts a link on the columns all its series' inputs declare.
+        </p>
+        <DocsExample Builtin="typeof(ClickBoardBuiltin)" Mud="typeof(ClickBoardMud)" Files="@(["Examples/Board/ClickBoard.cs"])" />
+        <p>
+            When another link narrows the chart, its rows are others: its selection is dropped, and what it narrowed is let
+            go. A range narrowed on the chart, or a series hidden, drops nothing. A chart over an input held on a server holds
+            the points its source kept and not their rows, so a link from it compares the column along its axis and no other;
+            binding refuses one that compares more, by its path.
+        </p>
+        <p>
+            A page of your own with no Board asks the same of a chart's spec: <code>ChartSpecReading.RowsAt</code>
+            (<code>rowsAt</code> in TypeScript) answers a selected point with the table and the rows under it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Bars that open">
+        <p>
+            A chart whose spec names a <code>drill</code> opens on a Board with nothing to wire: click a region's bar for its
+            desks, then a desk's for its traders, and use the names above the plot to go back
+            (<MudLink Href="exchart/tooltip#bars-that-open">bars that open</MudLink>). A link from it narrows by what was opened
+            as well as by what is selected, so the table below lists the traders of the region the chart is of. Ctrl or
+            Cmd and click a bar, or a box, narrows it further, and going back lets go of that.
+        </p>
+        <DocsExample Builtin="typeof(OpeningBoardBuiltin)" Mud="typeof(OpeningBoardMud)" Files="@(["Examples/Board/OpeningBoard.cs"])" />
+        <p>
+            What was opened is one of the user's changes: the <a href="exboard#what-the-user-changes--kept-as-a-board-diff">Board Diff</a>
+            carries it, and a Board sent again stands where they were, unless it gives the chart another axis or another <code>x</code>.
+            When another link narrows the chart it stays where it was opened, over the rows let through.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Charts read together">
+        <p>
+            <code>"sync": [["pnl", "volatility"]]</code> lists the charts that are
+            <MudLink Href="exchart/tooltip#charts-read-together">read and narrowed together</MudLink>, by their views' ids: point at a
+            day on one and the other shows it too, and a range dragged across either narrows both. It is no link. It filters no
+            rows and goes both ways, and each chart's range is one of the user's changes as it was.
+        </p>
+        <p>
+            Both open at their last month, which each chart's <code>"shows": "1 month"</code>
+            <MudLink Href="exchart/spec#the-period-a-chart-opens-at">says</MudLink>, and the first offers the buttons (ADR-0939). What the user chose
+            instead is kept as the period, <code>{"range": {"period": "2 weeks"}}</code>, so a Board kept today shows the last two weeks of next month's data too.
+            Under the first stands the <MudLink Href="exchart/tooltip#navigator">Navigator</MudLink> its axis asks for (ADR-0934): dragging its frame moves both charts.
+        </p>
+        <DocsExample Builtin="typeof(SyncedBoardBuiltin)" Mud="typeof(SyncedBoardMud)" Files="@(["Examples/Board/SyncedBoard.cs"])" />
+        <p>
+            Reading refuses, by its path, a list of fewer than two, a view that stands in two lists or twice in one, one that is
+            no chart, one read along no axis, such as circles, a treemap, a Sankey or a chord diagram, a funnel, an organization chart, a network, a gauge, a chart around a middle, a map, a surface or rows on many columns, a pivot's chart, charts whose axes hold other values, such as dates beside names, and charts that would open at different periods.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A 3D surface in a Board">
+        <p>
+            A chart view whose Chart Spec holds <code>surface</code> draws a <a href="exchart/surface">3D surface</a> in its place in the
+            Board: a value at each of two things at once, such as a volatility by tenor and delta. <code>"flat": true</code> shows it from
+            above as a <a href="exchart/surface#read-from-above-as-a-contour-map">contour map</a> first, as the P&amp;L below is.
+        </p>
+        <p>
+            <strong>One input may hold the surfaces of many</strong>, a row a currency pair, tenor and delta. No surface is all of them at
+            once, so a <a href="exboard#links-narrow-by-values">link</a> narrows it to one, and until something is selected the Board says in
+            its place where to select. The answer tells an AI the same, and why the rows together are refused, so that a link that names a
+            column too few is seen there. Where one pair's rows would form no grid either, the call is refused.
+        </p>
+        <DocsExample Title="The volatilities of the pair you select" Builtin="typeof(SurfaceBoardBuiltin)" Mud="typeof(SurfaceBoardMud)"
+                     Files="@(["Examples/Board/SurfaceBoard.cs"])">
+            Click <em>EURUSD</em>, turn its surface, and click <em>USDJPY</em>: the other pair is seen from the same side. Take
+            <code>"links"</code> out of the call and leave the field to read the refusal.
+        </DocsExample>
+        <p>
+            The answer ends with where each surface drawn is lowest and highest. The slices a reader opens stand under it, in its own view. No link
+            starts at it. How it was turned and what was opened are kept while the Board draws the same one, but are no change of the user's in the Board
+            Diff. Its input is bound to a Snapshot, never held on a server, since it stands on every row of its grid.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Slicers for the whole Board">
+        <p>
+            A link that says <code>"by": "filters"</code> narrows by what its pivot is filtered to, not by the cells
+            selected in it. Give the pivot <a href="expivot/layout#slicers">slicers</a> and a
+            <a href="expivot/layout#timelines">timeline</a>, link it so to the other views, and its buttons filter them all:
+            <code>{"from": "byTrader", "to": ["blotter", "daily"], "on": ["desk", "day"], "by": "filters"}</code>. Press a
+            desk or a month below, and the trades and the chart follow the report. Any filter of the pivot counts, a Label,
+            Date or Value Filter too, however it is set; with none, nothing is narrowed.
+        </p>
+        <DocsExample Builtin="typeof(SlicerBoardBuiltin)" Mud="typeof(SlicerBoardMud)" Files="@(["Examples/Board/SlicerBoard.cs"])" />
+        <p>
+            This link narrows by values as well: the other views show the rows whose values in the <code>on</code>
+            columns are among those of the rows the pivot shows. <strong>Name in <code>on</code> each column the user can
+            filter by.</strong> Linked on <code>desk</code> alone, a press on a month would leave every day of the desks that
+            traded in that month. Unlike a selection's, this link may compare any column the pivot's input declares, placed
+            in the pivot or not. Only a pivot may start one.
+        </p>
+        <p>
+            It narrows from the moment the Board is drawn, by the filters its layout is written with, and again when the
+            user changes the layout or another link narrows the pivot. The change is the pivot's layout, so <code>OnDiff</code>
+            keeps it. Over a source held on a server, the source is asked for the values
+            (<code>BoardSource.Under</code>, <code>under</code> in TypeScript); where it does not answer, the Board says so
+            under the pivot and narrows nothing by its filters.
         </p>
     </DocsSection>
 
@@ -90,16 +371,18 @@
             Running a Board never rewrites it. The user may still sort and filter a grid, drag its columns' widths
             and order, pin or hide a column, rearrange a pivot, hide a chart's series, narrow its range or switch its
             axis. Each change raises <code>OnDiff</code> with the whole <code>BoardDiff</code>: one part for each view
-            that differs from what the Board writes, a grid's View State and the columns hidden from it, a pivot's
-            layout, a chart's series, range and axis. A selection, and the narrowing a link makes of it, is not a
-            change to the Board and raises nothing. Sort the blotter above to see its JSON.
+            that differs from what the Board writes, a grid's View State, the columns hidden from it and the groups opened
+            or closed in it, a pivot's layout, a chart's series, range and axis and the bars gone into, a sheet's workbook. A selection, and the narrowing a link
+            makes of it, is not a change to the Board and raises nothing. Sort the blotter above to see its JSON.
         </p>
         <p>
             The host keeps <code>ToJson()</code> for its user and hands it back next time: it reads it with
             <code>BoardDiff.Read</code> and passes it as <code>Diff</code>, laid against the Board as it is then. A part that no longer fits, a
             view the Board no longer has, a column its grid no longer shows, a filter on a column its input now declares
             another kind, is dropped by name and the rest applies;
-            the Board says what it dropped above its views. A column the Board has added since is shown, not taken for
+            the Board says what it dropped above its views. Groups are kept by their values, <code>["Rates", "Ann"]</code>, for a
+            grid grouped by the same columns with as many levels open; a desk with no trades today is kept too, and is open
+            when it has some. A column the Board has added since is shown, not taken for
             one the user hid. Press <em>Draw with my changes</em>, or first remove the blotter's P&amp;L column from the
             JSON, to see both. Making the user's view the default is writing a new Board.
         </p>
@@ -115,10 +398,10 @@
         </p>
         <p>
             The definition is all the model is told, so it describes every view in full: a grid's columns, a chart's axis and
-            series with what each series kind means (the Chart Spec's own definitions, word for word), and a pivot's layout,
-            its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations. A model given
-            <code>draw_board</code> alone has what it needs to write any of the three. It costs about 13,800 characters, some
-            3,400 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
+            its groups of numbers and dates, its fields' sorts, Hidden Items, Label, Date and Value Filters and Slicers, its values' Aggregations and Conditional Formats, a figure with each of
+            its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
+            @ToolLength characters, some @ToolTokens tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -137,6 +420,19 @@
             <code>data.trades: "h-9" is not known: name a Data Handle a capability returned.</code> The answer also carries
             the Board, which is what a workflow saves and runs again without the model, and the Board bound to draw now.
             Edit the call below and leave the field.
+        </p>
+        <p>
+            The answer ends with <strong>the key figures of what was drawn</strong>, computed from the rows as the views show
+            them, so the model can say the result and not only that it drew one: a figure with its comparisons, a pivot's
+            report as a small table, a grid's rows counted with each number column's sum, least and greatest, or, where it
+            gathers its rows, the figures of its outermost groups and of its total, a chart
+            series' first, last, least and greatest value, or for boxes, ranges, shares and heat maps what their summary says, over the period the chart shows, and a sheet's formulas each with what it comes to, up to forty. A large pivot is told by its first ten outermost Items and its
+            grand total, and a grid of many groups by its first ten and their total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
+            figure of its data reaches the model leaves them out:
+            <code>BoardSpec.Answer(call, tables, new BoardAnswerOptions { Figures = false })</code>,
+            <code>answerBoardSpec(call, tables, { figures: false })</code> in TypeScript.
+            <code>BoardSpec.SayFigures(bound)</code> and <code>sayFigures(bound)</code> say them on their own, for what a Board
+            shows after the user has narrowed it.
         </p>
         <DocsExample Builtin="typeof(BoardToolCallBuiltin)" Mud="typeof(BoardToolCallMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
@@ -159,22 +455,183 @@
         </p>
         <DocsExample Builtin="typeof(BoardByValueBuiltin)" Mud="typeof(BoardByValueMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
+            <strong>"Show me the trades by desk, with subtotals"</strong> is one grid. <code>"groupBy": ["desk", "trader"]</code>
+            gathers its rows under those columns, outermost first, and a column's <code>"aggregation"</code>, one of
+            <code>sum</code>, <code>count</code>, <code>average</code>, <code>max</code> and <code>min</code>, puts a figure in
+            each group's row and in a last row that totals every row and stays in sight. Text, a date and a boolean take
+            <code>count</code> alone. A header says what its figures are, <em>Trades (count)</em>, unless they are sums.
+            The groups are closed at first, so the desks are seen before their trades;
+            <code>"openLevels": 1</code> opens the first level. <code>"grandTotalRow": false</code> leaves the last row out,
+            for groups that are not to be added together, such as currencies, and a grid with aggregations and no
+            <code>groupBy</code> is a list with one total. The rows are the grid's own under each figure; where the figures
+            alone are wanted, the model draws a pivot, which its definition tells it.
+        </p>
+        <p>
+            Every figure is of the rows the grid holds: a filter, or a link that narrows the grid, changes them. They are
+            added exactly, as a pivot adds them, and a group whose values are all missing shows none, not 0. Sort by a
+            column with an aggregation and the groups stand in the order of their figures. A selected group's row stands for
+            the rows under it, open or closed, so it narrows the views its links reach by all of them. An output is
+            stricter, because it hands on what the user saw and chose: a group is taken only when every row of it is
+            selected too, and otherwise the Board says so beside the button. The Selection Summary counts a figure and adds
+            it to nothing, so a column selected over open groups is summed once. The columns grouped by cannot be hidden, and a
+            grid over an input held on a server takes neither groups nor aggregations, since it holds a page of the rows; a
+            pivot over it asks the server.
+        </p>
+        <DocsExample Title="Trades by desk and trader, with their totals" Builtin="typeof(GroupBoardBuiltin)" Mud="typeof(GroupBoardMud)"
+                     Files="@(["Examples/Board/GroupBoard.cs"])">
+            Open a trader with the toggle beside the name. Select a desk: the pivot below shows that desk's products. Press
+            <em>Send to review</em> with only a trader's row selected, then with the row and every trade under it. In the
+            call, change <code>"openLevels"</code> to 0, or a figure's <code>"aggregation"</code>, and leave the field.
+        </DocsExample>
+        <p>
+            "Only December, for Rates and FX" is a grid's <code>where</code>, written as a figure's is: a list of values, or a range
+            with both ends in it, <code>"where": {"day": {"from": "2026-12-01", "to": "2026-12-31"}, "desk": ["Rates", "FX"]}</code>.
+            The grid opens filtered on those columns, and the filter is the user's from there: the header shows it, and the column
+            menu changes it or lifts it, as one they had set themselves. So the grid must show each column it is kept by, and a call
+            that leaves one out is refused with the reason. The answer names the columns and says how many rows are left. Under
+            <code>filter</code> a grid takes the filter of a saved View State instead; a grid with both is refused.
+        </p>
+        <DocsExample Title="December's trades, of two desks" Builtin="typeof(WhereBoardBuiltin)" Mud="typeof(WhereBoardMud)"
+                     Files="@(["Examples/Board/WhereBoard.cs"])">
+            Lift the filter on <em>Desk</em> from its column menu: Credit's trades come in, and the figure above, which the model
+            drew for the two desks, stays. In the call, take <code>{"column": "day", "header": "Day"}</code> out of the grid's
+            columns and leave the field, to read what the model is told.
+        </DocsExample>
+        <p>
+            A model cannot look at the screen, so the answer tells it <strong>what is cut or out of sight</strong>: a column whose width it wrote
+            and whose numbers show <code>####</code> or whose text is cut, with the width that shows them; the rows of a sheet reached only by
+            scrolling, with the height that shows them all; the columns past the right edge; the names a chart has no room for. The tool's
+            definition asks it to put that right and send the Board again, and small models do. Nothing is drawn and no picture is
+            sent: it is worked out from the widths of the letters, so it is told on a server too, at no cost in tokens where all is seen.
+        </p>
+        <p>
+            What depends on the Board's width is told only when you say it: <code>width</code> of <code>BoardSpec.Answer</code>
+            (<code>answerBoardSpec</code>'s <code>width</code> in TypeScript), the same as <code>ExBoard</code>'s. A column the user made
+            narrow is left as they want it, and so is not told.
+        </p>
+        <DocsExample Title="What the model cannot see" Builtin="typeof(SightBoardBuiltin)" Mud="typeof(SightBoardMud)"
+                     Files="@(["Examples/Board/SightBoard.cs"])">
+            Do what the answer says: in the call, take the line of <code>"widths"</code> out, write <code>"height": 460</code>, and give each view a row of
+            its own, <code>"layout": [{"views": ["plan"], "height": 460}, {"views": ["chart"]}]</code>. Nothing is
+            left to tell, and the chart's names stand whole under it.
+        </DocsExample>
+        <p>
+            "Show the variance against budget, and the margin" asks for two columns the table does not have. The model writes them
+            as <strong>computed columns</strong> of the input, each a name and a formula over the row, as a column of an Excel table is
+            written: <code>"computed": [{"name": "variance", "formula": "=[@@pnl]-[@@budget]"}, {"name": "margin", "formula":
+            "=[@@pnl]/[@@revenue]"}]</code>. The figures are worked out from your rows, not by the model, and once: a grid, a pivot,
+            a chart, a figure and a link all read the same column, sorted, filtered and totalled as any other. A formula takes
+            <code>+ - * /</code>, parentheses and plain numbers, over the numbers of its input and the columns computed before it, and
+            no function. Over integers and decimals it is computed in decimals, so 100 at 1.15 is 115 and no cent is lost or gained.
+        </p>
+        <ul>
+            <li><strong>A row with no answer is Blank, and the answer counts it.</strong> Below, Credit had no budget in July and FX booked
+                no revenue in August, so the first has no variance and the second no margin; the answer says so, <code>variance is Blank in
+                1 of 9 rows, where a value is missing, and margin in 1, where the divisor is 0</code>. Read as 0, the missing budget
+                would have made Credit's whole P&amp;L of the month a gain.</li>
+            <li><strong>A ratio is never summed.</strong> A column that divides by a column has an average, a greatest and a least value, and no
+                sum anyone could use: <code>sum</code> of one is refused by its path. Its total is the P&amp;L summed over the
+                revenue summed: <code>"aggregation": "ratioOfSums"</code> in a grid, in each group and in the grand total, and
+                <code>per</code> in a figure. A formula that has no such total, such as a ratio plus a column, is refused there with
+                the reason.</li>
+            <li><strong>A grid shows it in its <code>format</code></strong>, and a chart, which takes none, writes it to fifteen significant
+                digits, as Excel does.</li>
+            <li><strong>Your data stays yours.</strong> <code>BoundBoard.Data</code> and the rows an output takes are the Snapshot you
+                bound, without the computed columns, so an output cannot hand one on. The Board saved for a workflow holds the
+                formula, and computes it again over the next run's rows.</li>
+        </ul>
+        <p>
+            Below, select FX in the pivot: every view is FX's, and its margin is Blank in the month without revenue. Make the pivot's
+            <code>"max"</code> a <code>"sum"</code>, or misspell a column in a formula, and leave the field to read what the model
+            is told.
+        </p>
+        <DocsExample Builtin="typeof(ComputedBoardBuiltin)" Mud="typeof(ComputedBoardMud)" Files="@(["Examples/Board/ComputedBoard.cs"])" />
+        <p>
+            "List this week's breaks so that I can decide on each" asks for something no table holds: what the user has to say about
+            each row. The model declares those as <strong>columns the user fills in</strong>, and what names a row:
+            <code>"key": ["breakId"], "entered": [{"name": "decision", "type": "text", "choices": ["Approve", "Reject", "Ask"]},
+            {"name": "agreed", "type": "decimal", "startsAs": "amount"}]</code>. A grid shows one with a pencil in its header, and the
+            user types into it, pastes a block from a spreadsheet or presses Delete. A pivot, a figure, a chart, a sheet and a
+            computed column read it as any other column, and follow each entry at once.
+        </p>
+        <ul>
+            <li><strong>Your data is never edited.</strong> <code>startsAs</code> shows the data's value until the user writes another,
+                in a column of its own beside the data's, which stays as it was. Clearing the cell brings the data's value back.</li>
+            <li><strong>An entry belongs to its record.</strong> It is kept by the <code>key</code>, so tomorrow's rows in another order
+                show it where it belongs. A row whose key is missing, or is another row's too, is refused by its number.</li>
+            <li><strong>What cannot be read is not written.</strong> Text that is none of the <code>choices</code>, or no number, keeps the
+                editor open and says why. A paste with one such value writes nothing, and names it under the grid.</li>
+            <li><strong>An output hands it on.</strong> One with <code>"entered": true</code> in place of <code>"on"</code>
+                gives your app every row filled in, by its key, whether the grid's filter shows it or not, once the user presses the
+                button. <code>BoardOutput.Take</code> gives a workflow its own rows with those columns after them. Whether an approval
+                books anything is your app's affair.</li>
+            <li><strong>The model is told, and does not lose it.</strong> The answer says how many rows are filled in, with the first
+                twenty. The entries are part of the Board Diff, so they stay when the model draws the Board again; a call whose own
+                declaration would lose some is refused with what would go, until it names the input in <code>"reset"</code>.</li>
+        </ul>
+        <p>
+            Below, type <code>a</code> in a Decision and press Tab: the choice is completed, and the pivot counts it. Change an
+            Agreed amount, then press <em>Send decisions</em>. An input held on a server takes no such column, since its sort and its
+            pivots run where the entries are not.
+        </p>
+        <DocsExample Title="Breaks, with a decision to fill in for each" Builtin="typeof(EntryBoardBuiltin)" Mud="typeof(EntryBoardMud)"
+                     Files="@(["Examples/Board/EntryBoard.cs"])" />
+        <p>
+            <strong>A column can be filled in by an AI, row by row</strong>: which team a complaint goes to, a comment in five
+            words. No source has such a column and no formula computes it. The model that draws the Board asks for it with
+            <code>"ask": "Which team should handle this complaint?", "reads": ["product", "comment"]</code>, and never sees the
+            rows. They go, a batch at a time, to the function your app hands the Board as <code>Ai</code> (<code>ai</code> in
+            React), which calls a small model of your own and returns what it wrote. ExBoard calls no model and holds no key.
+        </p>
+        <ul>
+            <li><strong>Nothing is asked until the user presses the button</strong> under the grid, as an answer costs time and money.
+                <em>Stop</em> keeps what has come so far. <code>UpTo</code> has a few rows filled in without a press.</li>
+            <li><strong>A value an AI wrote is marked</strong> with a small star in the cell's corner. The user types over it where it is
+                wrong, and the cell then says what the AI had written. An output with <code>"entered": true</code> names in
+                <code>fromAi</code> each value no person has written, so that a workflow can hold those back.</li>
+            <li><strong>An answer is kept.</strong> It is part of the Board Diff, so opening the Board tomorrow shows the same values and asks
+                nothing. It is dropped only when its question or the row it was made from changes.</li>
+            <li><strong>What the model writes is checked</strong> as typed text is. A value that is none of the <code>choices</code> is not
+                taken, and the row stays unanswered. A row that does not tell is left Blank.</li>
+        </ul>
+        <p>
+            Below, press <em>Have the AI fill in Team</em>, then type <code>b</code> over a Team and press Tab. This page has no model: a
+            stand-in looks each comment up. Pass <code>asks</code> to the tool's answer once your app hands over the function; without it,
+            a call with such a column is refused.
+        </p>
+        <DocsExample Title="Complaints, with the team and the gist filled in by an AI" Builtin="typeof(AskedBoardBuiltin)" Mud="typeof(AskedBoardMud)"
+                     Files="@(["Examples/Board/AskedBoard.cs"])" />
+        <p>
             To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
             instructions, and no second tool sits in the model's context. The host hands the answer what the user has
             changed since, the last Board Diff the Board raised, and the Board it drew:
-            <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, {"{"} diff, drawn {"}"})</code>
-            in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
-            where it does: a sort, a filter, the columns' order, a width or a pin, a pivot's layout, a chart's axis. The
+            <code>BoardSpec.Answer(call, tables, new BoardAnswerOptions { Diff = diff, Drawn = drawn })</code>,
+            <code>answerBoardSpec(call, tables, { diff, drawn })</code> in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
+            where it does: a sort, a filter, the columns' order, a width or a pin, what a grid groups by, a pivot's layout, a chart's axis. The
             answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
             <code>Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.</code>, so the
             model describes the Board the user is looking at. A call naming views in <code>"reset"</code> drops the
-            user's changes there, the way to show again a column the user hid. The host then draws the Board bound with
+            user's changes there, the way to show again a column the user hid; in a sheet it may name cells,
+            <code>"plan!D2:D4"</code>. The host then draws the Board bound with
             its Diff. Below, sort or hide a column of the Board, then send the call again; add
-            <code>"sorts": [{"{"}"column": "day", "direction": "Ascending"{"}"}]</code> to the grid, or
+            <code>"sorts": [{"column": "day", "direction": "Ascending"}]</code> to the grid, or
             <code>"reset": ["table"]</code> beside <code>"data"</code>, and send it once more.
         </p>
         <DocsExample Builtin="typeof(BoardRedrawBuiltin)" Mud="typeof(BoardRedrawMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
+        <p>
+            <strong>The model and the user draw on one chart.</strong> A Chart Spec's <a href="exchart/spec#drawn-on-the-chart"><code>sketches</code></a>
+            are what the model draws on it: a stop somebody named, how far a move went, a note at a point. The user may move them, change
+            them, take them off and <a href="exchart/tooltip#drawing-on-the-chart">draw beside them</a>; what they do is part of the Board
+            Diff, and stays when the Board is sent again. The answer ends with all that is drawn, in the data's own terms, and says how
+            much of it is the user's, so "why did it turn where my arrow is?" is a question the model can answer.
+            <code>"sketches": []</code> draws nothing and lets the user. A chart whose spec says nothing of drawing offers none, as before.
+        </p>
+        <DocsExample Title="A stop, a move and a note, and room for yours" Builtin="typeof(DrawnBoardBuiltin)" Mud="typeof(DrawnBoardMud)"
+                     Files="@(["Examples/Board/DrawnBoard.cs"])">
+            Click the red line, drag it down to 97.5, then open <em>Draw</em> and put an arrow on the fall: the text under the Board is what
+            the model reads when it draws the Board again.
+        </DocsExample>
         <p>
             In TypeScript the tools are <code>boardSpecTool</code> and <code>describeDataTool</code>,
             <code>answerBoardSpec(call, handle =&gt; snapshot)</code> answers with <code>accepted</code>,
@@ -185,12 +642,90 @@
         <p>
             The whole loop runs in the repository's chat sample,
             <a href="https://github.com/exgrid/ex-grid/tree/main/samples/ExBoard.Chat">samples/ExBoard.Chat</a>: the
-            user asks in words, Claude calls <code>describe_data</code> and <code>draw_board</code>, the server answers
-            both over the tables it holds, and the page draws the Board beside the chat. The key stays on the server and
+            user asks in words, Claude calls <code>describe_data</code>, <code>draw_board</code> and <code>read_sheet</code>, the server answers
+            them over the tables it holds, and the page draws the Board beside the chat. The key stays on the server and
             the rows never pass through the model. With no credentials, <code>npm run replay</code> plays a conversation
             a model held with the tools, from a vague request narrowed over four turns, and says on the page that it is a
             replay.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="A grid that highlights by value">
+        <p>
+            <strong>"Mark the desks over their limit"</strong> is an entry of a grid's <code>highlight</code>: a
+            <code>look</code> on the rows its <code>when</code> holds on,
+            <code>{"when": {"pnl": {"to": -100000}}, "look": "bad"}</code>. <code>when</code> is written as a grid's
+            <code>where</code> is, by any column of the input, shown or not; two columns are compared through one the input
+            computes, here the headroom under a limit. The look falls on the whole row, or on the <code>columns</code> it lists.
+        </p>
+        <p>
+            A look says what the row is, <code>"bad"</code>, <code>"warning"</code> or <code>"good"</code>, in the colours of
+            Excel's three presets, and never a colour. A <code>paint</code> shows a column's numbers against one another:
+            <code>"bar"</code> lays a bar in each cell, <code>"highGood"</code> and <code>"lowGood"</code> colour the ground from
+            red over yellow to green or the other way, and <code>"strength"</code> from white to blue. It measures against every
+            row of the input, so a number keeps its colour while the user filters. Where several entries fall on a cell, the
+            first look decides, over a ground and beside a bar. A group's row and the grand total's take none.
+        </p>
+        <p>
+            The answer says each look with how many rows it falls on, so that an AI that wrote a limit the wrong way round reads
+            it. An input held on a server takes looks and no paint: a page does not hold the lowest and the highest number.
+        </p>
+        <DocsExample Title="Positions against their limits" Builtin="typeof(HighlightBoardBuiltin)" Mud="typeof(HighlightBoardMud)"
+                     Files="@(["Examples/Board/HighlightBoard.cs"])">
+            In the call, change the <code>"to"</code> of <code>headroom</code> to 200000 and leave the field: more positions are
+            marked, and the answer counts them. Filter <em>P&amp;L</em> from its column menu, and each number keeps its colour.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="A small line beside each number">
+        <p>
+            <strong>"Each desk's P&amp;L this year, and how it got there"</strong> is a <code>trend</code> on the column:
+            <code>{"by": "day", "every": "month"}</code> draws, beside each group's figure and the grand total, the same figure
+            month by month, so a sum's points add up to the number they stand beside. The column has an
+            <code>aggregation</code>, and a row of the data draws none, being of one day.
+        </p>
+        <p>
+            A table with a column a month takes <code>of</code> in its place, <code>{"of": ["jan", "feb", "mar"]}</code>: the
+            row's own numbers from left to right, shown in the grid or not. <code>as</code> draws <code>"line"</code> unless
+            written, <code>"columns"</code>, a column a number from zero, or <code>"winLoss"</code>, up or down by sign alone.
+        </p>
+        <p>
+            <strong>Each row is on a scale of its own</strong>, so a small desk shows its shape too, and the heights of two rows
+            do not compare. The answer tells the AI so, with how many places each trend is drawn at. Every row's points stand at
+            the same places, those the input has rows at, also while a filter leaves some out: a missing one is a gap, never a
+            zero. A cell shows at most 60 columns, or a line of 2,000 places; a <code>trend</code> with more is refused with
+            what to ask instead. A screen reader is told the first and the last number, the lowest and the highest.
+        </p>
+        <DocsExample Title="Desks by month, and clients with a column a month" Builtin="typeof(TrendBoardBuiltin)" Mud="typeof(TrendBoardMud)"
+                     Files="@(["Examples/Board/TrendBoard.cs"])">
+            In the call, change <code>"month"</code> to <code>"quarter"</code>, or <code>"columns"</code> to
+            <code>"winLoss"</code>, and leave the field. Open <em>Rates</em>: a trade is of one day, and its own row draws no
+            line.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="A sheet that highlights by value">
+        <p>
+            A sheet takes <code>highlight</code> too, with the same looks and paints. An entry names a <code>range</code>, and its
+            <code>when</code> is a formula that is true or false, written for the range's first cell and moved for the others as a
+            fill moves it: <code>{"range": "D2:D9", "when": "=D2&lt;0", "look": "bad"}</code>, or <code>"=$D2&lt;0"</code> over
+            <code>A2:D9</code> to mark each row by its column D.
+        </p>
+        <p>
+            Each is a <a href="exsheet/formatting#conditional-formatting">conditional format</a> of the sheet, so the colours follow
+            what the user types, and a file saved from the sheet holds them as Excel's own rules, to change there. The formula reads cells, those of another Sheet among them, and no input: write what an input comes to in a
+            cell, and read that. The first look that holds on a cell decides, over a ground and beside a bar.
+        </p>
+        <p>
+            The answer says how many cells each look falls on, and how many empty ones besides, which is how a formula written
+            for the wrong cell is seen. When the model draws the sheet anew, the rules the user added stay, before its own, and one
+            of its own the user removed stays away.
+        </p>
+        <DocsExample Title="Limits to work in" Builtin="typeof(HighlightSheetBuiltin)" Mud="typeof(HighlightSheetMud)"
+                     Files="@(["Examples/Board/HighlightSheet.cs"])">
+            Type 500000 as Bob's exposure, in <strong>D3</strong>: nothing is marked, since there is room. Type 700000, and the row
+            turns red.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="A Chart Spec is a Board of one view">
@@ -211,6 +746,31 @@
         <DocsExample Builtin="typeof(ChartSpecBoardBuiltin)" Mud="typeof(ChartSpecBoardMud)" Files="@(["Examples/Board/ChartSpecBoard.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="The chart of a pivot">
+        <p>
+            <strong>"P&L by month and desk, with a chart"</strong> is a pivot and a chart that names it:
+            <code>"chart": {"pivot": "byMonth", "stack": true}</code>. It takes no axis and no series, because both are the
+            pivot's: each of its rows has a place on the axis, each column a series, each value a panel, and its totals are left
+            out. What the user does to the pivot, the chart shows: drag another field in, filter an Item, collapse a level, or
+            select in a view linked to it. A Chart Spec beside a pivot adds nothing up and follows nothing, so a table and its
+            chart are written this way.
+        </p>
+        <p>
+            Bars stand side by side unless <code>"stack": true</code> puts a value's columns on top of one another;
+            <code>"down": true</code> lays them across, with long names beside them; <code>"kind": "level"</code> draws lines, for
+            a rate or a balance; and <code>"across": "values"</code> places a single row field of dates or numbers at its values.
+            Stacking an average, or anything else that does not add up across the columns, is refused with what to write
+            instead; so is a link <code>to</code> the chart, which would part it from its pivot: link to the pivot. The answer says
+            of which pivot the chart is, and tells the figures once, under the pivot.
+        </p>
+        <DocsExample Title="A pivot and its chart" Builtin="typeof(PivotChartBoardBuiltin)" Mud="typeof(PivotChartBoardMud)"
+                     Files="@(["Examples/Board/PivotChartBoard.cs"])">
+            Open the pivot's <em>Field List</em> and clear <code>desk</code>: the chart shows one bar a month. Select a trader
+            below, and both show that trader's months. In the call, change <code>"stack"</code> to false, or <code>"sum"</code> to
+            <code>"average"</code>, and leave the field.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A Board over a server">
         <p>
             An input too large to download is bound to a <code>BoardSource</code> in <code>Sources</code>, beside the
@@ -220,7 +780,9 @@
             <code>FetchingPivotSource</code> whose server answers Leaf Aggregates, the pivot building its report and totals
             from them. Every fetch and every Pivot Source is handed the link conditions narrowing the view (<code>BoardQuery.Narrowing</code>), for the server to execute where the
             data lives. When a selection changes them, the view is asked again. The Board JSON is the same either way:
-            nothing in it says where an input is held.
+            nothing in it says where an input is held. An input held on a server has no <a href="exboard#the-draw-board-tool">computed
+            columns</a>, since its sort and its filter run where the data lives: the source answers the column itself, and the
+            input declares it with the others.
         </p>
         <p>
             A selection is read from the rows fetched. One that reaches rows the grid has not fetched, a Ctrl+A over
@@ -243,6 +805,19 @@
             their rows until the answer comes. A source with no <code>Thin</code> under a chart, or no
             <code>Under</code> under such a link, is refused at binding. Select FX in the pivot below and the chart is
             FX's; select the Grand Total and it is every desk's again.
+        </p>
+        <p>
+            A <a href="exboard#one-large-figure">figure</a> over such an input needs no code beyond the pivot's. A quarter in
+            its <code>where</code> and a line by month are asked of the source's <code>Pivot</code> by the day, one record
+            count and one set of parts a day, and the Board merges the days that lie in the quarter, or in each month. An
+            average is read from the merged counts and sums, so it is the one the rows themselves give. A figure, the one
+            it is compared with and its line are one question where they read the same days. A column of more than
+            200,000 values, such as a time to the second, is too many to ask so, and the figure says that in its place. A
+            server that executes a range itself has <code>PivotWithin</code> beside <code>Pivot</code>: it is handed each
+            <code>BoardRange</code> with the link conditions, for its <code>WHERE</code>, and answers for the rows in it. An
+            end is <code>To</code>, included, or <code>Before</code>, not: a date written without a time ends before the
+            next midnight. A line along a text column is refused at binding, since a server's answer has no order of the
+            data's own.
         </p>
         <DocsExample Builtin="typeof(ServerBoardBuiltin)" Mud="typeof(ServerBoardMud)" Files="@(["Examples/Board/ServerBoard.cs"])" />
     </DocsSection>
@@ -267,7 +842,7 @@
             own. Its <code>shape</code> answers the input's shape, which is checked before anything is drawn, while the
             Board says it is asking. Its <code>fetch</code> answers a grid's query with a <code>ShapedPage</code>. Its
             <code>pivot(narrowing)</code> makes the pivot's source, a <code>FetchingPivotSource</code> answering Leaf
-            Aggregates from your server, or any other <code>PivotSource</code>. Its <code>thin</code> answers a chart's
+            Aggregates from your server, or any other <code>PivotSource</code>, which a figure is read from too. Its <code>thin</code> answers a chart's
             points, as <code>thinChartData</code> thins, at <code>boardChartPixels</code> (2,048). Its <code>under</code>
             answers the values under a pivot's cells, as <code>valuesUnder</code> reads them. Every question carries the
             link conditions narrowing the view, and the behaviour is the C# Board's, held by the same tests: a
@@ -281,6 +856,8 @@
             shape: () => api.shape('trades'),                                   // checked before anything is drawn
             fetch: (query, signal) => api.page('trades', query, signal),          // { rows: Snapshot, start, totalCount }
             pivot: narrowing => new FetchingPivotSource(fields, features, api.pivotFetchers('trades', narrowing)),
+            // Only where your server executes a range itself: a figure's quarter, for its WHERE.
+            pivotWithin: (narrowing, ranges) => new FetchingPivotSource(fields, features, api.pivotFetchers('trades', narrowing, ranges)),
             thin: (query, signal) => api.thin('trades', query, signal),           // as thinChartData thins
             under: (query, signal) => api.under('trades', query, signal),         // as valuesUnder reads
         },
@@ -320,9 +897,9 @@ const output = bound.confirm('chosen');                         // the values ch
         </p>
         <p>
             React's ExBoard has no Wrapper either. Its <code>chrome</code> takes each kind of view's Chrome, as that
-            product's component takes it: <code>grid</code> as ExGrid's, <code>pivot</code> as ExPivot's and
-            <code>chart</code> as ExChart's. The grid's also dresses the pivots' report grids where <code>pivot</code> names
-            no grid of its own, as <code>Chrome</code> does on the Board above. So a Mantine application hands it
+            product's component takes it: <code>grid</code> as ExGrid's, <code>pivot</code> as ExPivot's,
+            <code>chart</code> as ExChart's and <code>sheet</code> as ExSheet's. The grid's also dresses the pivots' report grids where <code>pivot</code> names
+            no grid of its own, and the sheets where <code>sheet</code> is left out, as <code>Chrome</code> does on the Board above. So a Mantine application hands it
             <code>mantineChrome</code>, <code>mantinePivotChrome</code> and <code>mantineChartChrome</code>, inside an
             element of the Wrappers' classes, <code>mantine-ex-grid mantine-ex-pivot mantine-ex-chart</code>, which map the
             views' colours onto the theme; an MUI application does the same with MUI's. Read this site for React and pick
@@ -344,6 +921,11 @@ const output = bound.confirm('chosen');                         // the values ch
             output comes back to .NET read against the very Snapshot it was taken from, so <code>Take</code> holds it to
             that data's version, and a Diff the Board raised and you hand back binds nothing again. The script it runs is
             bundled into the package, at an address that changes with its content.
+        </p>
+        <p>
+            Until that script has drawn the Board, the element it stands in is empty and marked <code>aria-busy="true"</code> and
+            <code>data-ex-mounting="board"</code>. A test or a macro waits until nothing on the page is mounting before it looks for a view
+            (see <MudLink Href="exgrid/selection">the grid</MudLink>).
         </p>
         <p>
             It takes <code>Chrome</code>, <code>PivotChrome</code> and <code>ChartChrome</code> as the Board above does:
@@ -387,8 +969,21 @@ const output = bound.confirm('chosen');                         // the values ch
         <ApiTable Type="typeof(global::ExBoard.LinkCondition)" />
         <ApiTable Type="typeof(global::ExBoard.BoardSource)" />
         <ApiTable Type="typeof(global::ExBoard.BoardQuery)" />
+        <ApiTable Type="typeof(global::ExBoard.BoardRange)" />
         <ApiTable Type="typeof(global::ExBoard.BoardOutput)" />
         <ApiTable Type="typeof(global::ExBoard.BoardDiff)" />
         <ApiTable Type="typeof(global::ExBoard.Components.ExBoard)" />
     </DocsSection>
 </DocsPage>
+
+@code {
+    // What draw_board costs, measured on the definition a provider is sent, so that no change of the tool leaves the page behind.
+    private static readonly int Characters = JsonSerializer.Serialize(
+        new { BoardSpec.Tool.Name, BoardSpec.Tool.Description, InputSchema = JsonSerializer.Deserialize<JsonElement>(BoardSpec.Tool.InputSchema) },
+        new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Length;
+
+    private static readonly string ToolLength = Hundreds(Characters);
+    private static readonly string ToolTokens = Hundreds(Characters / 4.0);
+
+    private static string Hundreds(double value) => (Math.Round(value / 100) * 100).ToString("N0", CultureInfo.InvariantCulture);
+}

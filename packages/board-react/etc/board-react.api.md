@@ -8,6 +8,7 @@ import { BoardOptions } from '@ex-grid/board';
 import { ExChartChrome } from '@ex-grid/chart-react';
 import { ExGridChrome } from '@ex-grid/react';
 import { ExPivotChrome } from '@ex-grid/pivot-react';
+import { ExSheetChrome } from '@ex-grid/sheet-react';
 import { ReactElement } from 'react';
 
 // @public
@@ -18,6 +19,7 @@ export interface ExBoardChrome {
     readonly chart?: ExChartChrome;
     readonly grid?: ExGridChrome<unknown>;
     readonly pivot?: ExPivotChrome;
+    readonly sheet?: ExSheetChrome;
 }
 
 // @public

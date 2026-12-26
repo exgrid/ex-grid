@@ -1,0 +1,31 @@
+@using ExBoard
+@using ExBoard.Components
+@using ExChart.MudBlazor
+
+<MudTextField T="string" Label="draw_board call" Lines="12" Variant="Variant.Outlined" @bind-Value="_call" @bind-Value:after="Answer" />
+@* The Wrapper's surface maps the views' colours onto the palette (ADR-0721). *@
+<MudExGridPaper Elevation="0" Class="mud-ex-chart my-2">
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" OnDiff="_onDiff" Width="840" Chrome="_chrome" ChartChrome="MudChartChrome.Default" />
+    }
+</MudExGridPaper>
+<MudAlert Severity="@(_answer.Accepted ? Severity.Info : Severity.Warning)" Dense="true" Style="white-space: pre-wrap" role="status">@_told</MudAlert>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private string _call = DrawnBoard.Call;
+    private BoardSpecAnswer _answer = DrawnBoard.Answer(DrawnBoard.Call);
+    // What the model is told when it draws the Board again, with what the user has drawn on it by then.
+    private string _told = DrawnBoard.Answer(DrawnBoard.Call).Text;
+    private EventCallback<BoardDiff> _onDiff;
+
+    protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _told = DrawnBoard.Answer(_call, diff).Text);
+
+    private void Answer()
+    {
+        _answer = DrawnBoard.Answer(_call);
+        _told = _answer.Text;
+    }
+}

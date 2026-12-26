@@ -2,17 +2,20 @@
 // CellFormatChange.cs, the AxisFormat of Sheet.CellFormat.cs and the CellState of Sheet.State.cs; ADR-0047,
 // ADR-0071).
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, type CellColour, type HorizontalAlignment } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, steppedFontSize, TextPlacement, maxIndent, type CellColour, type NormalFont, type HorizontalAlignment, type VerticalAlignment } from './cell-format';
 import { CellRange } from './cell-range';
 import type { Entry } from './entry';
 import { NumberFormat } from './number-format';
 import type { Value } from './value';
 
-/** What a cell shows where no level records anything: General, General alignment, the default Font, no Fill, no Borders, and Locked (ADR-0650). */
-export const defaultCellFormat = new CellFormat(NumberFormat.general, 'general', CellFont.default, CellFill.none, CellBorders.none, true);
+/** What a cell shows where no level records anything: General, General alignment, the default Font, no Fill, no Borders, Locked (ADR-0650), and text on one line at the bottom, not indented (ADR-0873). */
+export const defaultCellFormat = new CellFormat(NumberFormat.general, 'general', CellFont.default, CellFill.none, CellBorders.none, true, TextPlacement.default);
+
+/** The most steps one change moves a Font's size by: past every size there is, from either end. */
+const mostFontSteps = 100;
 
 /** A part of a Cell Format: what `own` compares. */
-type Part = NumberFormat | CellFont | CellFill | CellBorders | BorderLine;
+type Part = NumberFormat | CellFont | CellFill | CellBorders | BorderLine | TextPlacement;
 
 /** Whether two parts, recorded or not, are the same. @internal */
 export function samePart<T extends Part | HorizontalAlignment | boolean>(a: T | undefined, b: T | undefined): boolean {
@@ -41,6 +44,9 @@ export class AxisFormat {
     /** Locked (ADR-0650): `true` or `false` where the level records it. */
     readonly locked: boolean | undefined;
 
+    /** The Text Placement the level records (ADR-0873). */
+    readonly placement: TextPlacement | undefined;
+
     constructor(
         numberFormat: NumberFormat | undefined,
         alignment: HorizontalAlignment | undefined,
@@ -48,6 +54,7 @@ export class AxisFormat {
         fill: CellFill | undefined,
         borders: CellBorders | undefined,
         locked: boolean | undefined,
+        placement: TextPlacement | undefined,
     ) {
         this.numberFormat = numberFormat;
         this.alignment = alignment;
@@ -55,52 +62,56 @@ export class AxisFormat {
         this.fill = fill;
         this.borders = borders;
         this.locked = locked;
+        this.placement = placement;
     }
 
     /** The level that records nothing. */
-    static readonly empty = new AxisFormat(undefined, undefined, undefined, undefined, undefined, undefined);
+    static readonly empty = new AxisFormat(undefined, undefined, undefined, undefined, undefined, undefined, undefined);
 
     get isEmpty(): boolean {
         return this.numberFormat === undefined && this.alignment === undefined && this.font === undefined && this.fill === undefined && this.borders === undefined
-            && this.locked === undefined;
+            && this.locked === undefined && this.placement === undefined;
     }
 
     /** What the level shows over `under`: each part it records, else `under`'s. */
     over(under: CellFormat): CellFormat {
         return new CellFormat(this.numberFormat ?? under.numberFormat, this.alignment ?? under.alignment, this.font ?? under.font,
-            this.fill ?? under.fill, this.borders ?? under.borders, this.locked ?? under.locked);
+            this.fill ?? under.fill, this.borders ?? under.borders, this.locked ?? under.locked, this.placement ?? under.placement);
     }
 
     /** The level with each part `change` sets taken from `next`, and recorded as nothing where it equals what shows under the level anyway. */
     with(change: CellFormatChange, next: CellFormat, under: CellFormat): AxisFormat {
         return new AxisFormat(
             change.numberFormat === undefined ? this.numberFormat : own(next.numberFormat, under.numberFormat),
-            change.alignment === undefined ? this.alignment : own(next.alignment, under.alignment),
+            change.setsAlignment ? own(next.alignment, under.alignment) : this.alignment,
             change.setsFont ? own(next.font, under.font) : this.font,
             change.fill === undefined ? this.fill : own(next.fill, under.fill),
             change.setsBorders ? own(next.borders, under.borders) : this.borders,
-            change.locked === undefined ? this.locked : own(next.locked, under.locked));
+            change.locked === undefined ? this.locked : own(next.locked, under.locked),
+            change.setsPlacement ? own(next.placement, under.placement) : this.placement);
     }
 
     /** This level with the parts given replaced; a part given as `undefined` records nothing. */
-    replacing(parts: { numberFormat?: NumberFormat | undefined; alignment?: HorizontalAlignment | undefined; fill?: CellFill | undefined; borders?: CellBorders | undefined; locked?: boolean | undefined }): AxisFormat {
+    replacing(parts: { numberFormat?: NumberFormat | undefined; alignment?: HorizontalAlignment | undefined; font?: CellFont | undefined; fill?: CellFill | undefined; borders?: CellBorders | undefined; locked?: boolean | undefined }): AxisFormat {
         return new AxisFormat(
             'numberFormat' in parts ? parts.numberFormat : this.numberFormat,
             'alignment' in parts ? parts.alignment : this.alignment,
-            this.font,
+            'font' in parts ? parts.font : this.font,
             'fill' in parts ? parts.fill : this.fill,
             'borders' in parts ? parts.borders : this.borders,
-            'locked' in parts ? parts.locked : this.locked);
+            'locked' in parts ? parts.locked : this.locked,
+            this.placement);
     }
 
     /** A key two equal levels share and two different ones do not. */
     get key(): string {
-        return `${this.numberFormat === undefined ? '-' : `n${this.numberFormat.code}`}\u0000${this.alignment ?? '-'}\u0000${this.font?.key ?? '-'}\u0000${this.fill === undefined ? '-' : String(this.fill.key)}\u0000${this.borders?.key ?? '-'}\u0000${this.locked === undefined ? '-' : this.locked ? 'l' : 'u'}`; // oxlint-disable-line ex-grid/no-stand-in-default -- '-' writes a part not recorded in the key
+        return `${this.numberFormat === undefined ? '-' : `n${this.numberFormat.code}`}\u0000${this.alignment ?? '-'}\u0000${this.font?.key ?? '-'}\u0000${this.fill === undefined ? '-' : String(this.fill.key)}\u0000${this.borders?.key ?? '-'}\u0000${this.locked === undefined ? '-' : this.locked ? 'l' : 'u'}\u0000${this.placement?.key ?? '-'}`; // oxlint-disable-line ex-grid/no-stand-in-default -- '-' writes a part not recorded in the key
     }
 
     equals(other: AxisFormat): boolean {
         return samePart(this.numberFormat, other.numberFormat) && this.alignment === other.alignment && samePart(this.font, other.font)
-            && samePart(this.fill, other.fill) && samePart(this.borders, other.borders) && this.locked === other.locked;
+            && samePart(this.fill, other.fill) && samePart(this.borders, other.borders) && this.locked === other.locked
+            && samePart(this.placement, other.placement);
     }
 }
 
@@ -120,12 +131,34 @@ export interface CellFormatChangeParts {
     readonly underline?: boolean | undefined;
 /** Strikethrough set on, or off. */
     readonly strikethrough?: boolean | undefined;
+    /** The typeface to set, by its name (ADR-0875); the Normal Font's own name sets the Normal Font's. */
+    readonly fontName?: string | undefined;
+    /** The size to set, in points from 1 to 409 (ADR-0875); the Normal Font's own size sets the Normal Font's. */
+    readonly fontSize?: number | undefined;
+    /**
+     * Steps each cell's own size by this many along the sizes Excel lists (`listedFontSizes`), as Excel's Increase and Decrease Font Size do (ADR-0875):
+     * a whole number from -100 to 100. Never given with `fontSize`.
+     */
+    readonly fontSizeBy?: number | undefined;
     /** The Fill to set; `CellFill.none` takes it away. */
     readonly fill?: CellFill | undefined;
     /** The Borders to set, relative to each range the change is set on. */
     readonly borders?: BorderChange | undefined;
     /** Locked set on, or off (ADR-0650). */
     readonly locked?: boolean | undefined;
+    /** The vertical alignment to set; `bottom` sets the default (ADR-0873). */
+    readonly verticalAlignment?: VerticalAlignment | undefined;
+    /** Wrapping set on, or off (ADR-0873). */
+    readonly wrap?: boolean | undefined;
+    /** The indent to set, a whole number from 0 to 250 (ADR-0873). Above 0 it also sets Left where a cell is aligned neither left nor right, under which it
+     * would move nothing, unless `alignment` is given. */
+    readonly indent?: number | undefined;
+    /**
+     * Steps each cell's own indent by this many, never under 0 or over 250, as Excel's Increase and Decrease Indent do (ADR-0873): cells of different
+     * indents keep their difference. A step up also sets Left where a cell is aligned neither left nor right, unless `alignment` is given. Never given with
+     * `indent`.
+     */
+    readonly indentBy?: number | undefined;
 }
 
 /**
@@ -148,13 +181,32 @@ export class CellFormatChange implements CellFormatChangeParts {
     readonly underline: boolean | undefined;
 /** {@inheritDoc CellFormatChangeParts.strikethrough} */
     readonly strikethrough: boolean | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontName} */
+    readonly fontName: string | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontSize} */
+    readonly fontSize: number | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontSizeBy} */
+    readonly fontSizeBy: number | undefined;
 /** {@inheritDoc CellFormatChangeParts.fill} */
     readonly fill: CellFill | undefined;
 /** {@inheritDoc CellFormatChangeParts.borders} */
     readonly borders: BorderChange | undefined;
 /** {@inheritDoc CellFormatChangeParts.locked} */
     readonly locked: boolean | undefined;
+/** {@inheritDoc CellFormatChangeParts.verticalAlignment} */
+    readonly verticalAlignment: VerticalAlignment | undefined;
+/** {@inheritDoc CellFormatChangeParts.wrap} */
+    readonly wrap: boolean | undefined;
+/** {@inheritDoc CellFormatChangeParts.indent} */
+    readonly indent: number | undefined;
+/** {@inheritDoc CellFormatChangeParts.indentBy} */
+    readonly indentBy: number | undefined;
 
+    /**
+     * Throws a RangeError for a vertical alignment that is not one, an indent that is not a whole number from 0 to 250, a step of one that is not a whole
+     * number from -250 to 250, a font's name or size a Font does not have, a step of its size that is not a whole number from -100 to 100, and an indent
+     * or a size given with a step of it.
+     */
     constructor(parts: CellFormatChangeParts) {
         this.numberFormat = parts.numberFormat;
         this.alignment = parts.alignment;
@@ -163,9 +215,28 @@ export class CellFormatChange implements CellFormatChangeParts {
         this.italic = parts.italic;
         this.underline = parts.underline;
         this.strikethrough = parts.strikethrough;
+        // Checked where they are named, as the Font they make would be (ADR-0875).
+        CellFont.default.with({ name: parts.fontName, size: parts.fontSize });
+        this.fontName = parts.fontName;
+        this.fontSize = parts.fontSize;
+        if (parts.fontSizeBy !== undefined) {
+            if (!Number.isInteger(parts.fontSizeBy) || Math.abs(parts.fontSizeBy) > mostFontSteps) throw new RangeError(`A Font's size is stepped by a whole number from -${String(mostFontSteps)} to ${String(mostFontSteps)}, not ${String(parts.fontSizeBy)}.`);
+            if (parts.fontSize !== undefined) throw new RangeError('A change sets a Font\'s size or steps it, never both.');
+        }
+        this.fontSizeBy = parts.fontSizeBy;
         this.fill = parts.fill;
         this.borders = parts.borders;
         this.locked = parts.locked;
+        // Checked where they are named, as the placement they make would be (ADR-0873).
+        TextPlacement.default.with(parts);
+        this.verticalAlignment = parts.verticalAlignment;
+        this.wrap = parts.wrap;
+        this.indent = parts.indent;
+        if (parts.indentBy !== undefined) {
+            if (!Number.isInteger(parts.indentBy) || Math.abs(parts.indentBy) > maxIndent) throw new RangeError(`An indent is stepped by a whole number from -${String(maxIndent)} to ${String(maxIndent)}, not ${String(parts.indentBy)}.`);
+            if (parts.indent !== undefined) throw new RangeError('A change sets an indent or steps it, never both.');
+        }
+        this.indentBy = parts.indentBy;
     }
 
     /** This change with its Borders replaced. @internal */
@@ -176,18 +247,37 @@ export class CellFormatChange implements CellFormatChangeParts {
     #parts(): CellFormatChangeParts {
         return {
             numberFormat: this.numberFormat, alignment: this.alignment, fontColour: this.fontColour, bold: this.bold, italic: this.italic,
-            underline: this.underline, strikethrough: this.strikethrough, fill: this.fill, borders: this.borders, locked: this.locked,
+            underline: this.underline, strikethrough: this.strikethrough, fontName: this.fontName, fontSize: this.fontSize, fontSizeBy: this.fontSizeBy, fill: this.fill, borders: this.borders, locked: this.locked,
+            verticalAlignment: this.verticalAlignment, wrap: this.wrap, indent: this.indent, indentBy: this.indentBy,
         };
     }
 
     /** Whether the change sets no part at all. */
     get isEmpty(): boolean {
-        return this.numberFormat === undefined && this.alignment === undefined && !this.setsFont && this.fill === undefined && !this.setsBorders && this.locked === undefined;
+        return this.numberFormat === undefined && !this.setsAlignment && !this.setsFont && this.fill === undefined && !this.setsBorders && this.locked === undefined
+            && !this.setsPlacement;
     }
 
     /** Whether the change sets any part of the Font. @internal */
     get setsFont(): boolean {
-        return this.fontColour !== undefined || this.bold !== undefined || this.italic !== undefined || this.underline !== undefined || this.strikethrough !== undefined;
+        return this.fontColour !== undefined || this.bold !== undefined || this.italic !== undefined || this.underline !== undefined || this.strikethrough !== undefined
+            || this.fontName !== undefined || this.fontSize !== undefined || this.fontSizeBy !== undefined;
+    }
+
+    /** Whether the change sets Left on a cell aligned neither left nor right, under which the indent it sets or steps up would move nothing. @internal */
+    get turnsLeft(): boolean {
+        const indented = this.indent ?? this.indentBy;
+        return this.alignment === undefined && indented !== undefined && indented > 0;
+    }
+
+    /** Whether the change may set the horizontal alignment. @internal */
+    get setsAlignment(): boolean {
+        return this.alignment !== undefined || this.turnsLeft;
+    }
+
+    /** Whether the change sets any part of the Text Placement. @internal */
+    get setsPlacement(): boolean {
+        return this.verticalAlignment !== undefined || this.wrap !== undefined || this.indent !== undefined || this.indentBy !== undefined;
     }
 
     /** Whether the change sets any side. @internal */
@@ -198,33 +288,50 @@ export class CellFormatChange implements CellFormatChangeParts {
     /** Whether the change sets a part that `level` records. @internal */
     touches(level: AxisFormat): boolean {
         return (this.numberFormat !== undefined && level.numberFormat !== undefined)
-            || (this.alignment !== undefined && level.alignment !== undefined)
+            || (this.setsAlignment && level.alignment !== undefined)
             || (this.setsFont && level.font !== undefined)
             || (this.fill !== undefined && level.fill !== undefined)
             || (this.setsBorders && level.borders !== undefined)
-            || (this.locked !== undefined && level.locked !== undefined);
+            || (this.locked !== undefined && level.locked !== undefined)
+            || (this.setsPlacement && level.placement !== undefined);
     }
 
-    /** What a cell that showed `shown` shows once the change is set on it, at `place` in its range. @internal */
-    applyTo(shown: CellFormat, place: PlaceInRange): CellFormat {
+    /** What a cell that showed `shown` shows once the change is set on it, at `place` in its range, in a Workbook whose Normal Font is `normal`. @internal */
+    applyTo(shown: CellFormat, place: PlaceInRange, normal: NormalFont): CellFormat {
         return new CellFormat(
             this.numberFormat ?? shown.numberFormat,
-            this.alignment ?? shown.alignment,
-            this.applyToFont(shown.font),
+            this.applyToAlignment(shown.alignment),
+            this.applyToFont(shown.font, normal),
             this.fill ?? shown.fill,
             this.borders === undefined ? shown.borders : this.borders.applyTo(shown.borders, place),
-            this.locked ?? shown.locked);
+            this.locked ?? shown.locked,
+            this.applyToPlacement(shown.placement));
     }
 
-    /** `font` with the emphases and the colour the change sets. @internal */
-    applyToFont(font: CellFont): CellFont {
+    /** `placement` with the parts the change sets. @internal */
+    applyToPlacement(placement: TextPlacement): TextPlacement {
+        if (!this.setsPlacement) return placement;
+        if (this.indentBy === undefined) return placement.with(this);
+        return placement.with({ verticalAlignment: this.verticalAlignment, wrap: this.wrap, indent: Math.min(maxIndent, Math.max(0, placement.indent + this.indentBy)) });
+    }
+
+    /** `alignment` with what the change sets. @internal */
+    applyToAlignment(alignment: HorizontalAlignment): HorizontalAlignment {
+        return this.alignment ?? (this.turnsLeft && alignment !== 'right' ? 'left' : alignment);
+    }
+
+    /** `font` with the parts of it the change sets, in a Workbook whose Normal Font is `normal`, whose own name and size a Font does not record (ADR-0875). @internal */
+    applyToFont(font: CellFont, normal: NormalFont): CellFont {
+        const size = this.fontSizeBy === undefined ? this.fontSize ?? font.size : steppedFontSize(font.size ?? normal.size, this.fontSizeBy);
         return new CellFont({
             colour: this.fontColour ?? font.colour,
             bold: this.bold ?? font.bold,
             italic: this.italic ?? font.italic,
             underline: this.underline ?? font.underline,
             strikethrough: this.strikethrough ?? font.strikethrough,
-        });
+            name: this.fontName ?? font.name,
+            size,
+        }).under(normal);
     }
 }
 
@@ -401,6 +508,8 @@ export class CellState {
 
     readonly locked: boolean | undefined;
 
+    readonly placement: TextPlacement | undefined;
+
     constructor(
         entry: Entry | undefined,
         value: Value | undefined,
@@ -410,6 +519,7 @@ export class CellState {
         fill: CellFill | undefined,
         borders: CellBorders | undefined,
         locked: boolean | undefined,
+        placement: TextPlacement | undefined,
     ) {
         this.entry = entry;
         this.value = value;
@@ -419,28 +529,29 @@ export class CellState {
         this.fill = fill;
         this.borders = borders;
         this.locked = locked;
+        this.placement = placement;
     }
 
-    static readonly blank = new CellState(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
+    static readonly blank = new CellState(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
 
     /** The same cell as recorded: Entry and Cell Format, the Value left out. */
     get recorded(): CellState {
-        return this.value === undefined ? this : new CellState(this.entry, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked);
+        return this.value === undefined ? this : new CellState(this.entry, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked, this.placement);
     }
 
     /** This state with its Entry replaced. */
     withEntry(entry: Entry | undefined): CellState {
-        return new CellState(entry, this.value, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked);
+        return new CellState(entry, this.value, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked, this.placement);
     }
 
     /** This state with its Cell Format replaced, part by part. */
-    withFormat(format: { numberFormat: NumberFormat | undefined; alignment: HorizontalAlignment | undefined; font: CellFont | undefined; fill: CellFill | undefined; borders: CellBorders | undefined; locked: boolean | undefined }): CellState {
-        return new CellState(this.entry, this.value, format.numberFormat, format.alignment, format.font, format.fill, format.borders, format.locked);
+    withFormat(format: { numberFormat: NumberFormat | undefined; alignment: HorizontalAlignment | undefined; font: CellFont | undefined; fill: CellFill | undefined; borders: CellBorders | undefined; locked: boolean | undefined; placement: TextPlacement | undefined }): CellState {
+        return new CellState(this.entry, this.value, format.numberFormat, format.alignment, format.font, format.fill, format.borders, format.locked, format.placement);
     }
 
     /** This state with its own record of Locked replaced (ADR-0650). */
     withLocked(locked: boolean | undefined): CellState {
-        return new CellState(this.entry, this.value, this.numberFormat, this.alignment, this.font, this.fill, this.borders, locked);
+        return new CellState(this.entry, this.value, this.numberFormat, this.alignment, this.font, this.fill, this.borders, locked, this.placement);
     }
 
     sameRecord(other: CellState): boolean {
@@ -448,9 +559,10 @@ export class CellState {
     }
 
     /** Whether the two record the same Cell Format of their own. */
-    sameFormat(other: { numberFormat: NumberFormat | undefined; alignment: HorizontalAlignment | undefined; font: CellFont | undefined; fill: CellFill | undefined; borders: CellBorders | undefined; locked: boolean | undefined }): boolean {
+    sameFormat(other: { numberFormat: NumberFormat | undefined; alignment: HorizontalAlignment | undefined; font: CellFont | undefined; fill: CellFill | undefined; borders: CellBorders | undefined; locked: boolean | undefined; placement: TextPlacement | undefined }): boolean {
         return samePart(this.numberFormat, other.numberFormat) && this.alignment === other.alignment && samePart(this.font, other.font)
-            && samePart(this.fill, other.fill) && samePart(this.borders, other.borders) && this.locked === other.locked;
+            && samePart(this.fill, other.fill) && samePart(this.borders, other.borders) && this.locked === other.locked
+            && samePart(this.placement, other.placement);
     }
 
     /** The Cell Format the state shows, where it records nothing of a part, the part's default. */
@@ -461,7 +573,8 @@ export class CellState {
             this.font ?? CellFont.default,
             this.fill ?? CellFill.none,
             this.borders ?? CellBorders.none,
-            this.locked ?? true); // oxlint-disable-line ex-grid/no-stand-in-default -- a cell no level records as unlocked is Locked (ADR-0650)
+            this.locked ?? true, // oxlint-disable-line ex-grid/no-stand-in-default -- a cell no level records as unlocked is Locked (ADR-0650)
+            this.placement ?? TextPlacement.default);
     }
 }
 

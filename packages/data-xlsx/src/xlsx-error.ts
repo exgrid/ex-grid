@@ -7,13 +7,15 @@ export type XlsxRefusal =
     | 'notAZip'
     /** A zip package, but not a spreadsheet: it has no workbook part (a `.docx`, a `.pptx`, any other zip). */
     | 'notAWorkbook'
-    /** A workbook with macros (`.xlsm`, `.xltm`, `.xlam`): its content types name a macro-enabled workbook or a VBA project. */
+    /** An Excel add-in (`.xlam`), which holds macros for other workbooks to use. A workbook that holds macros (`.xlsm`, `.xltm`)
+     * is read without them (`XlsxReader.hasMacros`, ADR-1005). */
     | 'macroEnabled'
     /** A binary workbook (`.xlsb`). */
     | 'binary'
     /** A legacy Excel 97–2003 workbook (`.xls`): an OLE compound file that holds no encrypted package. */
     | 'legacy'
-    /** An encrypted (password-protected) workbook: an OLE compound file holding an `EncryptedPackage`. */
+    /** A workbook protected with a password, and none was given: ask for it, and read the file again with
+     * `XlsxReadOptions.password` (ADR-1006). */
     | 'encrypted'
     /** A workbook written as Strict Open XML, whose parts use other namespaces than the transitional ones Excel saves by default. */
     | 'strictOpenXml'
@@ -24,7 +26,12 @@ export type XlsxRefusal =
     /** The file holds more uncompressed bytes than a read allows; or a workbook written would hold more than a write allows. */
     | 'tooLarge'
     /** The workbook holds more cells than a read allows. */
-    | 'tooManyCells';
+    | 'tooManyCells'
+    /** The password given is not the one the file is protected with. */
+    | 'wrongPassword'
+    /** The file is encrypted in a way no password opens here: with rights management (IRM), a certificate, RC4, or another
+     * algorithm Excel does not write to an `.xlsx`. */
+    | 'unsupportedEncryption';
 
 /** Where a refusal met what it refuses: the part, the Sheet and the cell, as far as it is about one. */
 export interface XlsxPlace {

@@ -183,6 +183,7 @@ public class CsvSuggestionTests
     [InlineData("A,B\n1,2\n3,4\n", CsvSeparator.Comma)]
     [InlineData("A\tB\n1,5\t2,5\n3\t4\n", CsvSeparator.Tab)]
     [InlineData("A;B\n1,5;2,5\n3;4\n", CsvSeparator.Semicolon)]
+    [InlineData("A|B\n1,5|2,5\n3|4\n", CsvSeparator.Pipe)]
     public void The_separator_is_told_from_the_sample(string file, CsvSeparator separator)
     {
         var suggestion = Suggest(file);

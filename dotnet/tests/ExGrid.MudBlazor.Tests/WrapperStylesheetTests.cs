@@ -86,8 +86,8 @@ public class WrapperStylesheetTests
         var root = Regex.Match(WrapperStylesheet(), @"\.mud-ex-grid\s*\{([^}]*)\}");
 
         Assert.True(root.Success, "no .mud-ex-grid rule in the Wrapper's stylesheet");
-        // The palette's warning, translucent so the value reads through it in both schemes.
-        Assert.Matches(new Regex(@"(^|[;\s])--ex-change-highlight-background:\s*rgba\(var\(--mud-palette-warning-rgb\), 0\.25\);"),
+        // The palette's info, translucent so the value reads through it in both schemes.
+        Assert.Matches(new Regex(@"(^|[;\s])--ex-change-highlight-background:\s*rgba\(var\(--mud-palette-info-rgb\), 0\.16\);"),
             root.Groups[1].Value);
     }
 
@@ -124,7 +124,7 @@ public class WrapperStylesheetTests
 
         Assert.True(root.Success, "no .mud-ex-grid rule in the Wrapper's stylesheet");
         // The matches in the secondary, the current in the tertiary, more strongly: neither the
-        // selection's primary nor the Change Highlight's warning.
+        // selection's primary nor the Change Highlight's info.
         Assert.Matches(new Regex(@"(^|[;\s])--ex-match-mark-fill:\s*rgba\(var\(--mud-palette-secondary-rgb\), 0\.22\);"),
             root.Groups[1].Value);
         Assert.Matches(new Regex(@"(^|[;\s])--ex-match-mark-current-fill:\s*rgba\(var\(--mud-palette-tertiary-rgb\), 0\.45\);"),

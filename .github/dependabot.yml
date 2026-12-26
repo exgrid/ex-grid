@@ -6,9 +6,11 @@
 # (dotnet/tests/ExGrid.PackageSmoke/check.sh, tools/npm-package/check.mjs).
 #
 # - A version is proposed a week after it was published, never on its first day.
+# - The bot looks on Monday at 16:30 UTC, in the hours in which the fewest runs of CI begin (ADR-0920 section 5): each
+#   pull request it opens starts a whole run, all of them at once.
 # - Minor and patch updates of one ecosystem arrive as one pull request a week. A major arrives alone.
 # - A family of packages that must be one version arrives in one pull request: React with React DOM and
-#   their types, Mantine's packages, MUI with Emotion. Apart, each half is red.
+#   their types, Mantine's packages, MUI with Emotion, xunit.v3 with its test platform's. Apart, each half is red.
 # - The Starter's npm templates (ADR-0550) name exactly the workspace's versions and are not workspace
 #   members, so the bot does not read them, except for the one dependency the workspace does not build with,
 #   which has an entry of its own. A pull request that moves a version a template names is finished by a
@@ -19,7 +21,9 @@
 # - Not here, each moved by hand under its own rule: Node (.node-version, the flake and the engines
 #   ranges move together, AGENTS.md), the flake's inputs (the SDK input carries the runtime and the
 #   ICU the differential oracles run on), global.json (it names a feature band's first SDK and rolls
-#   forward).
+#   forward). The NuGet updater downloads the SDK global.json names and looks for the tool manifest in
+#   dotnet/.config alone: where either is not there for it, it moves no .NET pin and says so in its own
+#   log only (ADR-0530's note of 2026-12-25).
 version: 2
 
 updates:
@@ -28,7 +32,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     # An exact pin that a new version does not satisfy is moved; a range it satisfies is left as written.
@@ -87,7 +92,8 @@ updates:
       - dependency-name: '@vitejs/plugin-react'
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     open-pull-requests-limit: 2
@@ -98,16 +104,17 @@ updates:
 
   - package-ecosystem: nuget
     directory: /dotnet
-    # dotnet/src is what ships: its references are floors and ranges (ADR-0022), never pins.
-    exclude-paths:
-      - dotnet/src/**
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
     groups:
+      # The runner and what measures its coverage stand on one major of Microsoft's test platform (#899, #900).
+      xunit:
+        patterns: ['xunit*', 'Microsoft.Testing.*']
       nuget:
         patterns: ['*']
         update-types: [minor, patch]
@@ -119,11 +126,12 @@ updates:
       # A source generator's Roslyn is the oldest compiler that must load it, the first SDK global.json accepts,
       # not the newest there is.
       - dependency-name: 'Microsoft.CodeAnalysis*'
-      # What a shipped package declares a range of: the samples and the tests stay within it.
+      # What a shipped package declares a floor or a range of (ADR-0022), no version of it at all: the updater moves a
+      # package in every project one of its projects refers to, dotnet/src with the samples, and reads no
+      # `exclude-paths` (ADR-0530's note of 2026-12-25). The samples' and the tests' own versions of these move by hand.
+      - dependency-name: Microsoft.AspNetCore.Components.Web
       - dependency-name: MudBlazor
-        update-types: ['version-update:semver-major']
       - dependency-name: 'Apache.Arrow*'
-        update-types: ['version-update:semver-major']
       # The family's own packages, which the Blazor Starter's template names at a version its pack writes.
       - dependency-name: ExGrid
       - dependency-name: 'ExGrid.*'
@@ -131,10 +139,11 @@ updates:
   - package-ecosystem: github-actions
     directories:
       - /
-      - /.github/actions/dotnet
+      - /.github/actions/npm
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     groups:

@@ -32,6 +32,7 @@ public class ScriptChartChromeTests : BunitContext
         _chart = _module.SetupModule("attachChart", _ => true);
         _chart.SetupVoid("update", _ => true).SetVoidResult();
         _chart.SetupVoid("slotRendered", _ => true).SetVoidResult();
+        _chart.SetupVoid("raiseSelection", _ => true).SetVoidResult();
         _chart.SetupVoid("dispose", _ => true).SetVoidResult();
     }
 
@@ -51,14 +52,20 @@ public class ScriptChartChromeTests : BunitContext
     }
 
     private const string Commands =
-        """[{"id":"exchart.filters","label":"Chart Filters","enabled":true,"expanded":true,"title":null},"""
-        + """{"id":"exchart.reset-range","label":"Reset range","enabled":false,"expanded":null,"title":null},"""
-        + """{"id":"exchart.download.csv","label":"CSV","enabled":false,"expanded":null,"title":"Thinned by its source"}]""";
+        """[{"id":"exchart.filters","label":"Chart Filters","enabled":true,"expanded":true,"pressed":null,"title":null},"""
+        + """{"id":"exchart.reset-range","label":"Reset range","enabled":false,"expanded":null,"pressed":null,"title":null},"""
+        + """{"id":"exchart.select","label":"Select points","enabled":true,"expanded":null,"pressed":true,"title":null},"""
+        + """{"id":"exchart.download.csv","label":"CSV","enabled":false,"expanded":null,"pressed":null,"title":"Thinned by its source"}]""";
+
+    // The periods over a chart of dates, which its menu does not list (ADR-0939).
+    private const string Periods =
+        """{"id":"exchart.period.3-months","label":"3M","enabled":true,"expanded":null,"pressed":true,"title":"2026-09-25 to 2026-12-24"},"""
+        + """{"id":"exchart.period.all","label":"All","enabled":true,"expanded":null,"pressed":false,"title":null},""";
 
     private const string Words =
-        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter"}""";
+        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter","periods":"Zeitraum","views":"Ansicht"}""";
 
-    private static string Toolbar(string filters) => $$"""{"name":"Bonds","commands":{{Commands}},"filters":{{filters}},"words":{{Words}}}""";
+    private static string Toolbar(string filters) => $$"""{"name":"Bonds","commands":[{{Periods}}{{Commands[1..]}},"filters":{{filters}},"words":{{Words}}}""";
 
     [Fact] // ADR-0410 section 1: the script is told which slots the Chrome fills, and none where no Chrome fills one
     public void ADR0410_the_slots_the_Chrome_fills_cross_with_the_options()
@@ -81,6 +88,35 @@ public class ScriptChartChromeTests : BunitContext
         public ChartScriptSlots ScriptSlots => (ChartScriptSlots)4;
     }
 
+    [Fact] // ADR-0969, ADR-0410: a surface's toolbar is the Chrome's too, its sides one named group where the first of them stands, and the slices' chart has the Chrome's slots
+    public async Task ADR0969_a_surfaces_toolbar_is_the_Chromes_with_its_sides_in_one_group()
+    {
+        var surface = _module.SetupModule("attachSurface", _ => true);
+        surface.SetupVoid("update", _ => true).SetVoidResult();
+        surface.SetupVoid("slotRendered", _ => true).SetVoidResult();
+        surface.SetupVoid("dispose", _ => true).SetVoidResult();
+        var definition = new SurfaceDefinition(SurfaceAxis.Of("Strike", new[] { 1, 2 }), SurfaceAxis.Of("Tenor", new[] { "1M", "1Y" }), [[1.0, 2.0], [3.0, 4.0]]);
+        var cut = Render<ExSurface>(ps => ps.Add(c => c.Definition, definition).Add(c => c.Chrome, MudChartChrome.Default));
+        var attach = Assert.Single(_module.Invocations["attachSurface"]);
+        using var sent = JsonDocument.Parse(Assert.IsType<string>(attach.Arguments[2]));
+        Assert.Equal("""["toolbar","menu"]""", sent.RootElement.GetProperty("options").GetProperty("razorSlots").GetRawText());
+
+        var bridge = Assert.IsType<DotNetObjectReference<ScriptBridge>>(attach.Arguments[1]).Value;
+        string[] ids = [ChartCommandIds.ContourMap, ChartCommandIds.ViewFront, ChartCommandIds.ViewSide, ChartCommandIds.ViewAbove, ChartCommandIds.ResetView, ChartCommandIds.CompareSlices];
+        var commands = string.Join(',', ids.Select(id => $$"""{"id":"{{id}}","label":"{{id}}","enabled":{{(id == ChartCommandIds.ResetView ? "false" : "true")}},"expanded":null,"pressed":{{(id == ChartCommandIds.CompareSlices ? "true" : "null")}},"title":null}"""));
+        await cut.InvokeAsync(() => bridge.MountSlot(1, 1, "toolbar", $$"""{"name":"Vol","commands":[{{commands}}],"filters":null,"words":{{Words}}}"""));
+
+        var toolbar = cut.Find("div[hidden] > .ex-razor-slot [role=toolbar]");
+        Assert.Equal(ids, toolbar.QuerySelectorAll("button").Select(b => b.GetAttribute(ChartScriptSlotAttributes.Command)));
+        var views = Assert.Single(toolbar.QuerySelectorAll("[role=group], .mud-button-group-root"));
+        Assert.Equal(("Ansicht", 3), (views.GetAttribute("aria-label"), views.QuerySelectorAll("button").Length));
+        Assert.True(toolbar.QuerySelector($"[{ChartScriptSlotAttributes.Command}='{ChartCommandIds.ResetView}']")?.HasAttribute("disabled"));
+        Assert.Equal("true", toolbar.QuerySelector($"[{ChartScriptSlotAttributes.Command}='{ChartCommandIds.CompareSlices}']")?.GetAttribute("aria-pressed"));
+        Assert.Equal([1L, 1], Assert.Single(surface.Invocations["slotRendered"]).Arguments.Take(2));
+        await cut.InvokeAsync(() => bridge.UnmountSlot(1));
+        Assert.Empty(cut.FindAll(".ex-razor-slot"));
+    }
+
     [Fact] // ADR-0410 sections 1 to 3, ADR-0281: MudBlazor's toolbar is drawn beside the root from the data sent, its controls marked for the script, and goes when unmounted
     public async Task ADR0410_MudBlazors_toolbar_is_drawn_from_the_data_and_marked_for_the_script()
     {
@@ -93,6 +129,15 @@ public class ScriptChartChromeTests : BunitContext
         var filters = contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.filters']");
         Assert.Equal("true", filters?.GetAttribute("aria-expanded"));
         Assert.True(contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.reset-range']")?.HasAttribute("disabled"));
+        // ADR-0935: Select points says whether its mode is on, and no other command does.
+        Assert.Equal("true", contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.select']")?.GetAttribute("aria-pressed"));
+        Assert.Null(filters?.GetAttribute("aria-pressed"));
+        // ADR-0939: the periods are a group before the rest, each saying whether it is on.
+        var periods = contents.QuerySelector(".mud-ex-chart-periods");
+        Assert.Same(periods, contents.QuerySelector("[role=toolbar]")?.FirstElementChild);
+        Assert.Equal("Zeitraum", periods?.GetAttribute("aria-label"));
+        Assert.Equal([("exchart.period.3-months", "true"), ("exchart.period.all", "false")],
+            periods!.QuerySelectorAll("button").Select(b => (b.GetAttribute(ChartScriptSlotAttributes.Command), b.GetAttribute("aria-pressed"))));
         // The downloads are a group in the toolbar, not a menu whose list would open outside the chart.
         var csv = contents.QuerySelector($".mud-ex-chart-downloads button[{ChartScriptSlotAttributes.Command}='exchart.download.csv']");
         Assert.Equal("Thinned by its source", csv?.GetAttribute("title"));
@@ -138,7 +183,7 @@ public class ScriptChartChromeTests : BunitContext
         var cut = Chart(MudChartChrome.Default);
         await cut.InvokeAsync(() => Bridge().MountSlot(1, 1, "menu", $$"""{"name":"Bonds","commands":{{Commands}}}"""));
         var items = cut.FindAll(".ex-razor-slot [role=menuitem]");
-        Assert.Equal(["exchart.filters", "exchart.reset-range", "exchart.download.csv"], items.Select(i => i.GetAttribute(ChartScriptSlotAttributes.Command)));
+        Assert.Equal(["exchart.filters", "exchart.reset-range", "exchart.select", "exchart.download.csv"], items.Select(i => i.GetAttribute(ChartScriptSlotAttributes.Command)));
         Assert.True(items[1].HasAttribute("disabled"));
     }
 
@@ -196,5 +241,20 @@ public class ScriptChartChromeTests : BunitContext
         await unmounted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         // Mounted, then taken away by the call that came after it: nothing stands.
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".ex-razor-slot")));
+    }
+
+    [Fact] // ADR-0005, ADR-0935: a box may choose every point, so a selection too large for a circuit's message is taken as a stream and raised
+    public async Task ADR0935_a_held_selection_is_raised()
+    {
+        var take = _chart.Setup<IJSStreamReference>("take", _ => true);
+        var selections = new List<ChartSelection>();
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds()).Add(c => c.OnSelectionChanged, (ChartSelection s) => selections.Add(s)));
+        var arguments = """["selectionChanged",{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[0,1],"rows":null}]}]"""u8.ToArray();
+        using var crossed = JsonDocument.Parse($$"""{"held":4,"bytes":{{arguments.Length}}}""");
+        var raised = Task.CompletedTask;
+        await cut.InvokeAsync(() => { raised = Bridge().Held("Heard", crossed.RootElement); });
+        take.SetResult(new Gzipped(arguments));
+        await raised.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        cut.WaitForAssertion(() => Assert.Equal([new SelectedPoint("bonds", 0), new SelectedPoint("bonds", 1)], Assert.Single(selections).Points));
     }
 }

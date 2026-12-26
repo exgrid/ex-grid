@@ -51,7 +51,8 @@ Rejected:
   the place for it is the selection count display added in
   [ADR-0014](./0014-paste-shape-rules-and-selection-count.md). Excel users already know to look
   there when a cell is unreadable, so nothing has to be learned.
-- **A tooltip on hover.** The value is in the Window, so no extra fetch is needed.
+- **A tooltip on hover.** The value is in the Window, so no extra fetch is needed. *(Built on 2026-12-24, for a cut text and a cut
+  header as well: [ADR-0859](./0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md).)*
 - **Widen the column.** By dragging, or through the column menu's "size to fit".
 
 `####` is presentation only, so **selecting the cell and copying yields the correct value** (per
@@ -547,6 +548,12 @@ runtime object** (`CONTEXT.md`). Only the interaction with saved views needs set
   defaults to Center ([ADR-0032](./0032-tiered-headers-are-declared-rectangles-not-a-column-tree.md)).
   There is no vertical alignment anywhere: a single-line fixed row centres by construction, and
   a multi-tier header cell centres in its rectangle by arithmetic.
+  *(2026-12-26, decided with the user: deriving from the type is `Align`'s `Auto` alone. **A header's `Auto` is left,
+  whatever its column's type**, which is how both platforms have always painted it. A header is text, and Excel leaves one
+  left over figures. This paragraph read as if the type decided for the header too, and `headerAlign` in TypeScript said
+  "as its cells", so an application that used the grid took the left header over a number column for a defect. In
+  TypeScript a header with no `headerAlign` takes the `align` its column was given, never the one its type gives the
+  cells; in Blazor `HeaderAlign` is said apart from `Align`.)*
 
 ## The `####` fill is cut by the browser at the last whole `#` *(2026-10-02, decided with the user)*
 
@@ -563,6 +570,9 @@ differ.
   break between any two `#`, and a cell is one line tall, so what does not fit falls to a second line
   that the cell hides. So the line shown is exactly as many `#` as fit, in the face and the weight the
   cell is painted in, and never a cut `#` and never an ellipsis.
+  *(2026-12-25: the break is asked for with `line-break: anywhere`. It was `word-break: break-all`, for
+  which WebKit breaks no run of `#`: in Safari the run stayed on one line and ended in an
+  ellipsis. Measured in WebKit 26.4 and 27.2.)*
 - **No measurement.** The browser lays out the run as it lays out any text. Nothing reads its width,
   and no script is involved (ADR-0021's "text measurement for overflow" stays out).
 - **Whether a number fits is decided exactly as before.** Only the fill's length changes. A number
@@ -571,3 +581,32 @@ differ.
 - **Only a `####` run may break.** A number that is shown keeps `white-space: nowrap`, so an estimate
   that came out under the painted width would still show its ellipsis rather than wrap a digit out of
   sight.
+
+## Text may wrap *(2026-12-24, [ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md))*
+
+A Text or Boolean column may declare `wrap`: its text stands on as many lines as it takes, and its rows are as tall as they are, over a source
+that names their heights. It declares a width, since an Auto one leaves nothing to wrap at. **Numbers and dates are as they were**: shown whole or as `####`, never over two lines.
+Without `wrap`, text that does not fit is cut with an ellipsis, as before, and "there is no vertical alignment anywhere" holds: a wrapped cell's first line stands where the text beside it does.
+
+## In a Sheet a text runs over the empty cells beside it *(2026-12-24, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md))*
+
+Where a Consumer says which cells of a row hold something (`nearestHeldCell`, as ExSheet does), text on one line that does not fit runs on over the empty cells beside it, and is cut with the same ellipsis where a cell that holds something stops it. **Numbers and dates never do**: one that
+does not fit is `####`, judged by its own cell's width, or by all the cells it is centred across. A grid that does not say so is as before.
+
+## A cell in a font of its own is judged by that font's widths *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md))*
+
+Where a cell's appearance names a `font`, its `####`, its lines, how far its text runs on and its share of an Auto width or of Size to fit are decided by that font's widths, measured as ADR-0630 measures a grid's. **A bold cell is now counted as bold** in an Auto width and in Size to fit, in any grid: both
+took the regular weight before, which is narrower, so a column sized to bold figures could be too narrow for them.
+
+## What stands beside a text is added to it, and never makes the cell wider *(2026-12-25)*
+
+A cell may keep room beside its text: a toggle's (ADR-0710), a Cell Button's (ADR-0734), a Cell Icon's (ADR-0771) and an indent's (ADR-0873). An Auto width adds that room to the text's estimate. Whether a number fits was asked the other way round, the estimate
+against the column less the room, and a cell carried the room as padding whatever its column's width was. Three things were wrong, all found on 2026-12-25 in a browser:
+
+- **The widest number of an Auto column could be `####`.** Where a font's widths are fractions of a pixel, as MudBlazor's Roboto's are, a sum less one of its terms can come out a hair under the other: about one number in twelve, tried over seven digit widths, beside a room of 20 px.
+- **A number whose room is wider than its column stopped the grid.** An indent of 12 on a number in a Sheet's column of 113 px left less than nothing, which this rule refuses as no width at all, and the grid painted nothing more: the figures on screen stayed as they were
+  while the Sheet went on.
+- **A cell grew to hold its padding, and pushed the rest of its row aside.** A text indented by 24 in a Sheet's column of 220 px put every figure right of it 247 px off, under other columns' headers.
+
+So the estimate and the room beside it are one sum, against the width the column declares, for an Auto width and for whether a number fits alike. And a cell is as wide as its column whatever stands beside its text: an indent gives way first
+([ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md), section 1), then the padding is cut to the width.

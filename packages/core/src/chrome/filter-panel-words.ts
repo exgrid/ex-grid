@@ -4,6 +4,7 @@
 // handed the same resolution. A word with `{name}` is a template, its parts put in by the panel.
 
 import type { FilterOperator } from '../query/filter';
+import type { FilterPeriod } from '../query/filter-periods';
 
 /** The filter panel's label ids. */
 export const filterPanelLabelIds = Object.freeze({
@@ -27,6 +28,8 @@ export const filterPanelLabelIds = Object.freeze({
     or: 'filter-or',
     /** The second condition's operator, unset. */
     none: 'filter-none',
+    /** The choice of a period, on a Date column (ADR-0854); its first option is `none`. */
+    period: 'filter-period',
     /** A typed date that reads as two days: `{text}` typed, `{first}` and `{second}` the two. */
     readsTwoDates: 'filter-reads-two-dates',
     /** A typed number that reads two ways: `{text}` typed, `{first}` as the column's culture reads it, `{second}` as
@@ -53,24 +56,41 @@ export function operatorLabelId(operator: FilterOperator): string {
 // The one place the form of an operator's id is written: the English below is keyed by the record's own keys.
 const operatorIdOf = (operator: string): string => `filter-operator-${operator}`;
 
-const operatorWords: Readonly<Record<FilterOperator, string>> = Object.freeze({
-    equals: 'Equals',
-    notEquals: 'NotEquals',
-    greaterThan: 'GreaterThan',
-    greaterThanOrEqual: 'GreaterThanOrEqual',
-    lessThan: 'LessThan',
-    lessThanOrEqual: 'LessThanOrEqual',
-    contains: 'Contains',
-    doesNotContain: 'DoesNotContain',
-    startsWith: 'StartsWith',
-    endsWith: 'EndsWith',
-    in: 'In',
-    isBlank: 'IsBlank',
-    isNotBlank: 'IsNotBlank',
+/** The id of a period's name (ADR-0854), as the panel offers it and the Filter Row reads it. */
+export function periodLabelId(period: FilterPeriod): string {
+    return periodIdOf(period);
+}
+
+const periodIdOf = (period: string): string => `filter-period-${period}`;
+
+const periodWords: Readonly<Record<FilterPeriod, string>> = Object.freeze({
+    today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow',
+    thisWeek: 'This week', lastWeek: 'Last week', nextWeek: 'Next week',
+    thisMonth: 'This month', lastMonth: 'Last month', nextMonth: 'Next month',
+    thisQuarter: 'This quarter', lastQuarter: 'Last quarter', nextQuarter: 'Next quarter',
+    thisYear: 'This year', lastYear: 'Last year', nextYear: 'Next year', yearToDate: 'Year to date',
+    last7Days: 'Last 7 days', last30Days: 'Last 30 days', last90Days: 'Last 90 days',
+    last6Months: 'Last 6 months', last12Months: 'Last 12 months', last24Months: 'Last 24 months',
 });
 
-/** The built-in English of the filter panel, by id. The operators keep the names the C# core's enum gives them,
- * which its built-in panel shows. */
+const operatorWords: Readonly<Record<FilterOperator, string>> = Object.freeze({
+    equals: 'equals',
+    notEquals: 'does not equal',
+    greaterThan: 'is greater than',
+    greaterThanOrEqual: 'is greater than or equal to',
+    lessThan: 'is less than',
+    lessThanOrEqual: 'is less than or equal to',
+    contains: 'contains',
+    doesNotContain: 'does not contain',
+    startsWith: 'begins with',
+    endsWith: 'ends with',
+    in: 'is one of',
+    isBlank: 'is blank',
+    isNotBlank: 'is not blank',
+});
+
+/** The built-in English of the filter panel, by id. The operators are Excel's words for them in its Custom AutoFilter, and
+ * those Excel has none for are said in the same form. */
 export const filterPanelWords: ReadonlyMap<string, string> = new Map([
     [filterPanelLabelIds.ok, 'OK'],
     [filterPanelLabelIds.cancel, 'Cancel'],
@@ -82,6 +102,7 @@ export const filterPanelWords: ReadonlyMap<string, string> = new Map([
     [filterPanelLabelIds.and, 'And'],
     [filterPanelLabelIds.or, 'Or'],
     [filterPanelLabelIds.none, '(none)'],
+    [filterPanelLabelIds.period, 'Period'],
     [filterPanelLabelIds.readsTwoDates, '“{text}” reads two ways: as {first}, and as {second}. Type the one you mean as {first} or {second}.'],
     [filterPanelLabelIds.readsTwoNumbers,
         '“{text}” reads two ways: as {first}, and as {second}. Type {first} without separators, or {other} for the other.'],
@@ -91,6 +112,7 @@ export const filterPanelWords: ReadonlyMap<string, string> = new Map([
     [filterPanelLabelIds.dateTimeHasOffset, '“{text}” has an offset, and this column\'s dates have none. Type it without one, as {date}.'],
     [filterPanelLabelIds.instantHasNoOffset,
         '“{text}” has no offset, and this column holds moments. Type it with one, as {day}T{time}+hh:mm, or with Z for UTC.'],
+    ...Object.entries(periodWords).map(([period, words]) => [periodIdOf(period), words] as const),
     ...Object.entries(operatorWords).map(([operator, words]) => [operatorIdOf(operator), words] as const),
 ]);
 

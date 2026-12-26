@@ -14,6 +14,7 @@ import type { GridSource } from '@ex-grid/core';
 import type { RowKey } from '@ex-grid/core';
 import type { RowKeyOf } from '@ex-grid/core';
 import type { SelectionRange } from '@ex-grid/core';
+import { TemporalPlainDateLike } from '@ex-grid/data';
 
 // @public
 export function answerChartSpec(text: string, tables: (handle: string) => ChartData | undefined, metrics?: ChartMetrics): ChartSpecAnswer;
@@ -24,6 +25,17 @@ export interface AppearanceKeys {
     readonly lineStyle?: string;
     readonly marker?: string;
 }
+
+// @public
+export interface AxisBreak {
+    readonly axis?: AxisSide;
+    readonly from?: ChartValue;
+    readonly panel?: string;
+    readonly to?: ChartValue;
+}
+
+// @public
+export type AxisClock = 'day' | 'minute' | 'second' | 'millisecond';
 
 // @public
 export type AxisScale = 'proportional' | 'categories' | 'logarithmic';
@@ -42,6 +54,31 @@ export interface AxisStyle {
 export type AxisValues = 'dates' | 'numbers' | 'labels';
 
 // @public
+export type BarRole = 'amount' | 'rise' | 'fall' | 'unchanged' | 'total';
+
+// @public
+export interface BinRule {
+    readonly count?: number;
+    readonly width?: number;
+}
+
+// @public
+export class Bins {
+    count(values: Iterable<ChartValue | null>): readonly ChartPoint[];
+    get from(): number;
+    get length(): number;
+    get method(): string;
+    middleOf(value: ChartValue | null): number | undefined;
+    get note(): string;
+    static of(values: Iterable<ChartValue | null>, rule?: BinRule): Bins;
+    get to(): number;
+    get width(): number;
+}
+
+// @public
+export const binsOf: (values: Iterable<ChartValue | null>, rule?: BinRule) => Bins;
+
+// @public
 export type Bounds = readonly [lower: number, upper: number];
 
 // @public
@@ -53,20 +90,41 @@ export interface Box {
 }
 
 // @public
-export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options?: SceneOptions): ChartScene;
+export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, asked?: SceneOptions): ChartScene;
 
 // @public
-export type CandlePeriod = 'row' | 'week' | 'month' | 'quarter' | 'year';
+export type CandlePeriod = 'row' | 'minute' | 'fiveMinutes' | 'fifteenMinutes' | 'halfHour' | 'hour' | 'fourHours' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+// @public
+export interface ChangeKeyEntry {
+    readonly box: Box;
+    readonly look: SeriesLook | null;
+    readonly name: string;
+    readonly role: 'rise' | 'fall' | 'total';
+}
+
+// @public
+export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
 
 // @public
 export interface ChartAxis {
+    readonly binWidth?: number;
+    readonly clock: AxisClock;
+    readonly crosshair: boolean;
     readonly daysPerYear: number;
+    readonly down: boolean;
     readonly effectiveScale: AxisScale;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly grouped: boolean;
+    readonly groups: readonly (readonly string[])[];
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
+    readonly navigator: boolean;
+    readonly opens: readonly number[];
     readonly packed: boolean;
+    readonly periods: readonly ChartPeriodChoice[];
+    readonly saysInFull: boolean;
     readonly scale?: AxisScale;
     readonly title: string;
     readonly values: AxisValues;
@@ -74,12 +132,20 @@ export interface ChartAxis {
 
 // @public
 export interface ChartAxisOptions {
+    readonly binWidth?: number;
+    readonly crosshair?: boolean;
     readonly daysPerYear?: number;
+    readonly down?: boolean;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly grouped?: boolean;
+    readonly groups?: readonly (readonly string[])[];
     readonly labels?: readonly string[];
     readonly named?: readonly NamedPosition[];
+    readonly navigator?: boolean;
+    readonly opens?: readonly number[];
     readonly packed?: boolean;
+    readonly periods?: readonly ChartPeriodChoice[];
     readonly scale?: AxisScale;
     readonly title?: string;
     readonly values: AxisValues;
@@ -101,6 +167,7 @@ export interface ChartCommand {
     readonly id: string;
     readonly invoke: () => void;
     readonly label: string;
+    readonly pressed?: boolean;
     readonly title?: string;
 }
 
@@ -129,15 +196,64 @@ export function chartDataOf(columns: readonly (readonly [name: string, values: r
 export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
+    get axisBreaks(): readonly AxisBreak[];
+    get eventMarks(): readonly EventMark[];
+    get firstKeys(): readonly AppearanceKeys[];
+    get flows(): Required<FlowDrawing> | undefined;
+    get gauge(): GaugeAsked | undefined;
+    get heatMap(): HeatMap | undefined;
+    get map(): HeldMap | undefined;
+    get nodes(): Required<NodeDrawing> | undefined;
     get notes(): readonly string[];
+    get panelHeights(): Readonly<Record<string, number>>;
+    get panelScales(): Readonly<Record<string, AxisScale>>;
+    get parts(): Required<PartDrawing> | undefined;
+    get polar(): PolarDrawing | undefined;
+    get profiles(): Required<ProfileDrawing> | undefined;
+    get referenceLines(): readonly ReferenceLine[];
+    get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
+    get stackLabels(): Required<PointLabels> | undefined;
+    get stages(): Required<StageDrawing> | undefined;
+    get tasks(): HeldTasks | undefined;
+    updated(update: ChartUpdate): ChartDefinition;
+    // @internal
+    updatesSince(before: ChartDefinition): readonly ChartUpdate[] | undefined;
+    get whole(): ChartDefinition | undefined;
+    // @internal
+    withFirstKeys(firstKeys: readonly AppearanceKeys[]): ChartDefinition;
+    // @internal
+    withSeries(series: readonly ChartSeriesOptions[]): ChartDefinition;
+    // @internal
+    withWhole(whole: ChartDefinition): ChartDefinition;
+    get yScale(): AxisScale | undefined;
 }
 
 // @public
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
+    readonly axisBreaks?: readonly AxisBreak[];
+    readonly eventMarks?: readonly EventMark[];
+    readonly firstKeys?: readonly AppearanceKeys[];
+    readonly flows?: FlowDrawing;
+    readonly gauge?: GaugeDrawing;
+    readonly heatMap?: HeatMap;
+    readonly map?: MapDrawing;
+    readonly nodes?: NodeDrawing;
     readonly notes?: readonly string[];
+    readonly panelHeights?: Readonly<Record<string, number>>;
+    readonly panelScales?: Readonly<Record<string, AxisScale>>;
+    readonly parts?: PartDrawing;
+    readonly polar?: PolarDrawing;
+    readonly profiles?: ProfileDrawing;
+    readonly referenceLines?: readonly ReferenceLine[];
+    readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
+    readonly stackLabels?: PointLabels;
+    readonly stages?: StageDrawing;
+    readonly tasks?: TaskDrawing;
+    readonly whole?: ChartDefinition;
+    readonly yScale?: AxisScale;
 }
 
 // @public
@@ -152,6 +268,9 @@ export interface ChartEdgeMark {
     readonly panel: number;
     readonly seriesId: string;
 }
+
+// @public
+export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[];
 
 // @public
 export type ChartFileFormat = 'csv' | 'svg' | 'png';
@@ -170,10 +289,19 @@ export interface ChartFiltersSlotContext {
 }
 
 // @public
+export interface ChartFlow {
+    readonly from: string;
+    readonly row?: unknown;
+    readonly to: string;
+    readonly value: ChartValue | null;
+}
+
+// @public
 export interface ChartHandle {
     destroy(): void;
     download(format: ChartFileFormat): Promise<boolean>;
     dropRange(): void;
+    raiseSelection(): void;
     update(options: ChartOptions): void;
 }
 
@@ -210,6 +338,20 @@ export interface ChartMetrics {
 }
 
 // @public
+export interface ChartMotion {
+    readonly duration?: number;
+    readonly opening?: boolean;
+}
+
+// @public
+export interface ChartNode {
+    readonly detail?: string;
+    readonly name: string;
+    readonly row?: unknown;
+    readonly value?: ChartValue | null;
+}
+
+// @public
 export interface ChartOptions {
     readonly axisStyle?: AxisStyle;
     readonly chrome?: ChartChrome;
@@ -218,29 +360,59 @@ export interface ChartOptions {
     readonly density?: GridDensity;
     readonly description?: string;
     readonly fileName?: string;
+    readonly followedSeries?: string | null;
+    readonly followsSeries?: boolean;
     readonly height?: number;
     readonly hiddenSeries?: ReadonlySet<string> | readonly string[];
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly label?: ChartLabel;
     readonly legend?: LegendPlacement;
+    readonly marksUpdates?: boolean;
+    readonly motion?: ChartMotion;
+    readonly onFollowedSeriesChanged?: (series: string | null) => void;
+    readonly onOpenedChanged?: (opened: readonly string[]) => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
     readonly onScaleChanged?: (scale: AxisScale) => void;
+    readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
+    readonly onSketchesChanged?: (sketches: readonly Sketch[]) => void;
+    readonly opened?: readonly string[];
     readonly range?: ChartRange | null;
     readonly sanitizeFormulas?: boolean;
     readonly scale?: AxisScale;
+    readonly selected?: readonly SelectedPoint[];
+    readonly sketches?: readonly Sketch[];
+    readonly sync?: ChartSync;
     readonly title?: string;
     readonly width?: number;
     readonly yScale?: AxisScale;
+    readonly zoom?: ChartZoom;
 }
 
 // @public
 export type ChartOrientation = 'seriesInColumns' | 'seriesInRows';
 
 // @public
+export interface ChartPart {
+    readonly path: readonly string[];
+    readonly row?: unknown;
+    readonly value: ChartValue | null;
+}
+
+// @public
+export type ChartPeriod = `${number} ${ChartPeriodUnit}` | `${number} ${ChartPeriodUnit}s` | 'year to date';
+
+// @public
+export type ChartPeriodChoice = ChartPeriod | 'all';
+
+// @public
+export type ChartPeriodUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+// @public
 export interface ChartPoint {
     readonly name?: string;
+    readonly part?: WalkPart;
     readonly row?: unknown;
     readonly x: number;
     readonly y: ChartValue | null;
@@ -254,8 +426,23 @@ export interface ChartPointClick {
 }
 
 // @public
+export interface ChartPointRows {
+    readonly data: string;
+    readonly rows: readonly number[];
+    readonly table: ChartData;
+}
+
+// @public
+export interface ChartProfile {
+    readonly name?: string;
+    readonly row?: unknown;
+    readonly values: readonly (ChartValue | null)[];
+}
+
+// @public
 export interface ChartRange {
     readonly from?: number;
+    readonly period?: ChartPeriod;
     readonly to?: number;
     readonly yFrom?: number;
     readonly yTo?: number;
@@ -263,9 +450,13 @@ export interface ChartRange {
 
 // @public
 export interface ChartReading {
+    readonly columns: readonly ReadingColumn[];
+    readonly events: readonly ReadingEvent[];
     readonly lines: readonly ReadingLine[];
     readonly more: number;
+    readonly moreEvents: number;
     readonly position: string;
+    readonly totals: readonly ReadingTotal[];
 }
 
 // @public
@@ -275,16 +466,34 @@ export class ChartRefusedError extends Error {
 
 // @public
 export interface ChartScene {
+    readonly circles: readonly PlacedCircle[];
     readonly colourKeys: readonly ColourKey[];
+    readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
+    readonly eventStrip: EventStrip | null;
+    readonly flows: PlacedFlows | null;
+    readonly gauge: PlacedGauge | null;
+    readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
+    readonly map: PlacedMap | null;
     readonly marks: readonly ChartMark[];
+    readonly nodes: PlacedNodes | null;
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
+    readonly parts: PlacedParts | null;
+    readonly polar: PlacedPolar | null;
     readonly positions: readonly PointerPosition[];
+    readonly profiles: PlacedProfiles | null;
+    readonly rises: boolean;
+    readonly round: RoundShape | null;
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
+    readonly stages: PlacedStages | null;
+    readonly tasks: PlacedTasks | null;
+    readonly xAngle: number;
     readonly xFrom: number;
+    readonly xGroups: readonly PlacedGroup[];
+    readonly xInset: number;
     readonly xTicks: readonly HorizontalTick[];
     readonly xTitle: string;
     readonly xTo: number;
@@ -293,28 +502,45 @@ export interface ChartScene {
 // @public
 export interface ChartSeries {
     readonly axis: AxisSide;
+    readonly backToBack: boolean;
     readonly bars: readonly PriceBar[];
     readonly colourBy?: PointColour;
     readonly details: readonly PointDetail[];
+    readonly distribution?: Distribution;
     readonly edges: readonly ChartEdge[];
     readonly effectiveKeys: AppearanceKeys;
+    readonly ends?: SpanEnds;
+    readonly flows?: readonly ChartFlow[];
+    readonly forecasts: readonly Required<ForecastPart>[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
+    readonly held?: StepSide;
     readonly id: string;
+    readonly inBoxes?: PriceBoxes;
     readonly interpolated: boolean;
     readonly interval?: SeriesInterval;
     readonly keys?: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly mergeTo?: CandlePeriod;
+    readonly mirrored: boolean;
     readonly name: string;
+    readonly nodes?: readonly ChartNode[];
     readonly panel: string;
+    readonly parts?: readonly ChartPart[];
+    readonly pointLabels?: Required<PointLabels>;
     readonly points: readonly ChartPoint[];
+    readonly profiles?: readonly ChartProfile[];
     readonly reachesZero: boolean;
     readonly sampler?: SeriesSampler;
     readonly segments: readonly Segment[];
+    readonly share: boolean;
     readonly sizeBy?: PointSize;
+    readonly spans?: readonly ChartSpan[];
+    readonly stack?: string;
     readonly step: StepSide;
+    readonly target?: SeriesTarget;
+    readonly tasks?: readonly ChartTask[];
     readonly thinned: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -325,23 +551,39 @@ export interface ChartSeriesOptions {
     readonly bars?: readonly PriceBar[];
     readonly colourBy?: PointColour;
     readonly details?: readonly PointDetail[];
+    readonly distribution?: Distribution;
     readonly edges?: readonly ChartEdge[];
+    readonly ends?: SpanEnds;
+    readonly flows?: readonly ChartFlow[];
+    readonly forecasts?: readonly ForecastPart[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
+    readonly held?: StepSide;
     readonly id: string;
+    readonly inBoxes?: PriceBoxes;
     readonly interpolated?: boolean;
     readonly interval?: SeriesInterval;
     readonly keys?: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly mergeTo?: CandlePeriod;
+    readonly mirrored?: boolean;
     readonly name: string;
+    readonly nodes?: readonly ChartNode[];
     readonly panel?: string;
+    readonly parts?: readonly ChartPart[];
+    readonly pointLabels?: PointLabels;
     readonly points?: readonly ChartPoint[];
+    readonly profiles?: readonly ChartProfile[];
     readonly sampler?: SeriesSampler;
     readonly segments?: readonly Segment[];
+    readonly share?: boolean;
     readonly sizeBy?: PointSize;
+    readonly spans?: readonly ChartSpan[];
+    readonly stack?: string;
     readonly step?: StepSide;
+    readonly target?: SeriesTarget;
+    readonly tasks?: readonly ChartTask[];
     readonly thinned?: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -379,6 +621,13 @@ export interface ChartSourceReading {
 }
 
 // @public
+export interface ChartSpan {
+    readonly from: ChartValue | null;
+    readonly to: ChartValue | null;
+    readonly x: number;
+}
+
+// @public
 export type ChartSpecAnswer = {
     readonly accepted: true;
     readonly text: string;
@@ -392,18 +641,38 @@ export type ChartSpecAnswer = {
 // @public
 export class ChartSpecReading {
     constructor(options: ChartSpecReadingOptions);
+    // @internal
+    asPartOf(whole: ChartSpecReading): ChartSpecReading;
     get definition(): ChartDefinition;
+    get opened(): readonly string[];
+    get opensInto(): readonly string[];
+    otherNamesInWords(): readonly string[];
+    periodsInWords(isCut?: boolean): readonly string[];
+    get remarks(): readonly string[];
+    rowsAt(point: SelectedPoint): ChartPointRows;
+    get rowsOpened(): readonly ChartPointRows[];
+    get shows(): ChartPeriod | undefined;
+    get sketches(): readonly Sketch[] | undefined;
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
+    withLooksOf(whole: ChartSpecReading): ChartSpecReading;
 }
 
 // @public
 export type ChartSpecReadingOptions = {
     readonly title: string;
     readonly definition: ChartDefinition;
+    readonly remarks?: readonly string[];
+    readonly rowsAt?: (point: SelectedPoint) => ChartPointRows;
+    readonly opened?: readonly string[];
+    readonly opensInto?: readonly string[];
+    readonly rowsOpened?: readonly ChartPointRows[];
+    readonly shows?: ChartPeriod;
+    readonly sketches?: readonly Sketch[];
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
+    readonly remarks?: readonly string[];
 };
 
 // @public
@@ -417,6 +686,10 @@ export const chartSpecVersion = 1;
 
 // @public
 export function chartSummary(definition: ChartDefinition, scene: ChartScene, title?: string, description?: string): string;
+
+// @public
+export class ChartSync {
+}
 
 // @public
 export interface ChartTable {
@@ -434,11 +707,33 @@ export interface ChartTarget {
 }
 
 // @public
+export interface ChartTask {
+    readonly done?: number | null;
+    readonly from: number;
+    readonly group?: string;
+    readonly label?: string;
+    readonly milestone?: boolean;
+    readonly name: string;
+    readonly row?: unknown;
+    readonly to: number | null;
+}
+
+// @public
 export interface ChartToolbarSlotContext {
     readonly commands: readonly ChartCommand[];
     readonly filters?: ChartFiltersSlotContext;
     readonly label: (id: string) => string;
     readonly name: string;
+}
+
+// @public
+export interface ChartUpdate {
+    readonly bars?: Readonly<Record<string, readonly PriceBar[]>>;
+    readonly eventMarks?: readonly EventMark[];
+    readonly from?: number;
+    readonly notes?: readonly string[];
+    readonly points?: Readonly<Record<string, readonly ChartPoint[]>>;
+    readonly referenceLines?: readonly ReferenceLine[];
 }
 
 // @public
@@ -480,27 +775,115 @@ export const chartWordIds: Readonly<{
     proportional: "exchart.filters.proportional";
     categories: "exchart.filters.categories";
     dateHint: "exchart.filters.hint.date";
+    momentHint: "exchart.filters.hint.moment";
     categoryHint: "exchart.filters.hint.category";
     numberHint: "exchart.filters.hint.number";
     notOnAxis: "exchart.filters.not-on-axis";
     aDate: "exchart.filters.a-date";
+    aMoment: "exchart.filters.a-moment";
     aCategory: "exchart.filters.a-category";
     aNumber: "exchart.filters.a-number";
     fromAfterTo: "exchart.filters.from-after-to";
     thinnedAtSource: "exchart.thinned-at-source";
+    select: "exchart.select";
+    stopSelecting: "exchart.select.stop";
+    clearSelection: "exchart.clear-selection";
+    selected: "exchart.selected";
+    draw: "exchart.draw";
+    drawLine: "exchart.draw.line";
+    drawArrow: "exchart.draw.arrow";
+    drawLevel: "exchart.draw.level";
+    drawUpright: "exchart.draw.upright";
+    drawArea: "exchart.draw.area";
+    drawMeasure: "exchart.draw.measure";
+    drawRetracement: "exchart.draw.retracement";
+    drawNote: "exchart.draw.note";
+    clearDrawings: "exchart.draw.clear";
+    drawBetween: "exchart.draw.how.between";
+    drawAt: "exchart.draw.how.at";
+    drawing: "exchart.draw.is.at";
+    drawingBetween: "exchart.draw.is.between";
+    drawingStart: "exchart.draw.from";
+    drawingEnd: "exchart.draw.to";
+    drawingText: "exchart.draw.text";
+    editDrawingText: "exchart.draw.text.edit";
+    markPositive: "exchart.draw.tone.positive";
+    markNegative: "exchart.draw.tone.negative";
+    markNone: "exchart.draw.tone.none";
+    deleteDrawing: "exchart.draw.delete";
+    oneDrawing: "exchart.draw.count.one";
+    drawings: "exchart.draw.count";
+    oneDrawingMissing: "exchart.draw.missing.one";
+    drawingsMissing: "exchart.draw.missing";
+    measuredOver: "exchart.draw.over";
+    measuredDay: "exchart.draw.over.day";
+    measuredDays: "exchart.draw.over.days";
+    measuredHours: "exchart.draw.over.hours";
+    measuredMinutes: "exchart.draw.over.minutes";
+    measuredSeconds: "exchart.draw.over.seconds";
+    was: "exchart.updated.was";
+    wasMissing: "exchart.updated.was-missing";
+    boxThinned: "exchart.select.thinned";
+    read: "exchart.read";
+    nothingToRead: "exchart.read.nothing";
+    trail: "exchart.trail";
+    trailStart: "exchart.trail.start";
+    trailSaved: "exchart.trail.saved";
+    openByClick: "exchart.tooltip.open.click";
+    openByTap: "exchart.tooltip.open.tap";
+    openByKey: "exchart.tooltip.open.key";
+    periods: "exchart.periods";
+    periodMinutes: "exchart.periods.minute";
+    periodHours: "exchart.periods.hour";
+    periodDays: "exchart.periods.day";
+    periodWeeks: "exchart.periods.week";
+    periodMonths: "exchart.periods.month";
+    periodQuarters: "exchart.periods.quarter";
+    periodYears: "exchart.periods.year";
+    periodYearToDate: "exchart.periods.year-to-date";
+    periodAll: "exchart.periods.all";
+    periodDates: "exchart.periods.dates";
+    periodTooLong: "exchart.periods.too-long";
+    navigator: "exchart.navigator";
+    navigatorFrom: "exchart.navigator.from";
+    navigatorTo: "exchart.navigator.to";
+    increase: "exchart.legend.increase";
+    decrease: "exchart.legend.decrease";
+    total: "exchart.legend.total";
     oneMoreSeries: "exchart.tooltip.one-more";
     moreSeries: "exchart.tooltip.more";
+    oneMoreEvent: "exchart.tooltip.one-more-event";
+    moreEvents: "exchart.tooltip.more-events";
     stylesheetNotice: "exchart.notice.stylesheet";
     resetView: "exchart.surface.reset-view";
+    contourMap: "exchart.surface.contour-map";
+    views: "exchart.surface.views";
+    viewFront: "exchart.surface.view.front";
+    viewSide: "exchart.surface.view.side";
+    viewAbove: "exchart.surface.view.above";
+    compareSlices: "exchart.surface.compare-slices";
+    readsByKeys: "exchart.surface.reads-by-keys";
     surface: "exchart.surface";
     surfaceData: "exchart.surface.data";
     surfaceRole: "exchart.surface.role";
     surfaceValue: "exchart.surface.value";
     quoted: "exchart.surface.quoted";
     interpolated: "exchart.surface.interpolated";
+    difference: "exchart.surface.difference";
+    quote: "exchart.surface.quote";
+    quotes: "exchart.surface.quotes";
     noSliceOnGrid: "exchart.surface.no-slice.grid";
     noSliceOnMesh: "exchart.surface.no-slice.mesh";
 }>;
+
+// @public
+export type ChartZoom = 'withCtrl' | 'wheel' | 'none';
+
+// @public
+export function checkChartSpec(text: string, tables: (handle: string) => ChartData | undefined): void;
+
+// @public
+export function checkSketches(value: unknown): asserts value is readonly Sketch[];
 
 // @public
 export interface ColourKey {
@@ -530,10 +913,70 @@ export function createChart(element: HTMLElement, options: ChartOptions): ChartH
 export function createSurface(element: HTMLElement, options: SurfaceOptions): SurfaceHandle;
 
 // @public
+export interface Cumulative {
+    readonly note: string;
+    readonly points: readonly ChartPoint[];
+}
+
+// @public
+export function cumulativeOf(points: Iterable<ChartPoint>): Cumulative;
+
+// @public
 export type DateLabel = 'auto' | 'year' | 'yearMonth' | 'date' | 'monthYear' | 'tenor';
 
 // @public
+export function datePosition(date: string | TemporalPlainDateLike): number;
+
+// @public
 export const defaultSurfaceView: SurfaceView;
+
+// @public
+export interface DepthRow {
+    readonly price: ChartValue;
+    readonly quantity: ChartValue | null;
+}
+
+// @public
+export interface Distribution {
+    readonly boxes: readonly DistributionBox[];
+    readonly density?: string;
+    readonly missing?: number;
+    readonly quartiles?: string;
+    readonly whiskers: string;
+    readonly widths?: OutlineWidths;
+}
+
+// @public
+export interface DistributionBox {
+    readonly beyond?: readonly ChartValue[];
+    readonly count?: number | null;
+    readonly high: ChartValue | null;
+    readonly low: ChartValue | null;
+    readonly lowerQuartile: ChartValue | null;
+    readonly mean?: ChartValue | null;
+    readonly median: ChartValue | null;
+    readonly outline?: readonly OutlinePlace[];
+    readonly upperQuartile: ChartValue | null;
+    readonly values?: readonly ChartValue[];
+    readonly x: number;
+}
+
+// @public
+export interface DistributionGroup {
+    readonly values: Iterable<ChartValue | null>;
+    readonly x: number;
+}
+
+// @public
+export function distributionOf(groups: Iterable<DistributionGroup>, rule?: DistributionRule): Distribution;
+
+// @public
+export interface DistributionRule {
+    readonly dots?: boolean;
+    readonly outline?: boolean | OutlineRule;
+    readonly percentiles?: readonly [lower: number, upper: number];
+    readonly whiskers?: 'fences' | 'extremes';
+}
 
 // @public
 export interface DrawnEdge {
@@ -568,6 +1011,42 @@ export interface DrawnWhisker {
     readonly lower: number;
     readonly upper: number;
     readonly x: number;
+}
+
+// @public
+export interface EventFrame {
+    readonly box: Box;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface EventMark {
+    readonly at: number;
+    readonly name: string;
+    readonly series?: string;
+    readonly text?: string;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface EventRing {
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface EventStem {
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export interface EventStrip {
+    readonly box: Box;
+    readonly marks: readonly PlacedEventMark[];
 }
 
 // @public
@@ -610,6 +1089,89 @@ export interface FittedCurveOptions {
 
 // @public
 export function fitTheilSen(xs: readonly number[], ys: readonly number[], space?: FitSpace): FittedCurve;
+
+// @public
+export interface FlowDrawing {
+    readonly as?: FlowShape;
+    readonly title?: string;
+}
+
+// @public
+export interface FlowRibbon {
+    readonly arrives: RingStretch;
+    readonly bendBack: number;
+    readonly bendOut: number;
+    readonly head: number;
+    readonly leaves: RingStretch;
+    readonly radius: number;
+}
+
+// @public
+export type FlowShape = 'sankey' | 'chord';
+
+// @public
+export interface FlowSide {
+    readonly count: number;
+    readonly lacking: number;
+    readonly total: ChartValue | null;
+}
+
+// @public
+export interface FlowStop {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface FlowText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly isName: boolean;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface ForecastPart {
+    readonly from: number;
+    readonly meaning: string;
+    readonly to?: number;
+}
+
+// @public
+export interface GaugeArc {
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export type GaugeAsked = GaugeDrawing & Required<Pick<GaugeDrawing, 'as'>>;
+
+// @public
+export interface GaugeDrawing {
+    readonly as?: GaugeShape;
+    readonly from?: number;
+    readonly to?: number;
+}
+
+// @public
+export interface GaugeRim {
+    readonly hole: number;
+    readonly radius: number;
+}
+
+// @public
+export type GaugeShape = 'dials' | 'rings';
+
+// @public
+export interface GaugeText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'value' | 'under' | 'scale';
+    readonly size: number;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
 
 // @public
 export interface GridCell {
@@ -692,7 +1254,123 @@ export interface GridSelectionPlacement {
 }
 
 // @public
+export interface HeatCell {
+    readonly band: number | null;
+    readonly count: number;
+    readonly label: string | null;
+    readonly point: number;
+}
+
+// @public
+export interface HeatColumn {
+    readonly from: number;
+    readonly to: number;
+    readonly width: number;
+    readonly x: number;
+}
+
+// @public
+export interface HeatKey {
+    readonly bands: number;
+    readonly box: Box;
+    readonly from: number;
+    readonly ticks: readonly KeyTick[];
+    readonly title: string | null;
+    readonly titleAnchor: 'start' | 'end';
+    readonly titleX: number;
+    readonly to: number;
+}
+
+// @public
+export interface HeatMap {
+    readonly centre?: number;
+    readonly title?: string;
+}
+
+// @public
+export interface HeatRow {
+    readonly height: number;
+    readonly name: string | null;
+    readonly seriesId: string;
+    readonly y: number;
+}
+
+// @public
+export type HeldMap = Omit<MapDrawing, 'outlines' | 'places'> & Required<Pick<MapDrawing, 'outlines' | 'places'>>;
+
+// @public
+export type HeldTasks = TaskDrawing & Required<Pick<TaskDrawing, 'links'>>;
+
+// @public
 export type HorizontalTick = readonly [position: number, x: number, label: string | null];
+
+// @public
+export interface Indicator {
+    readonly name: string;
+    readonly note: string;
+    readonly panelHeights: Readonly<Record<string, number>>;
+    readonly panelScales: Readonly<Record<string, AxisScale>>;
+    readonly referenceLines: readonly ReferenceLine[];
+    readonly series: readonly ChartSeriesOptions[];
+}
+
+// @public
+export type IndicatorKind = IndicatorRule['kind'];
+
+// @public
+export function indicatorOf(of: ChartSeriesOptions | ChartSeries, rule: IndicatorRule): Indicator;
+
+// @public
+export type IndicatorRule =
+/** The mean of the last `periods` values: the same weight on each, a weight falling by one a value back, one highest in the middle, or a share of the way to each value. */
+    {
+    readonly kind: 'simpleAverage' | 'weightedAverage' | 'triangularAverage' | 'exponentialAverage';
+    readonly periods: number;
+}
+/** The mean of the last `periods` values, 20 by default, in a band `width` standard deviations wide on either side, 2 by default. */
+| {
+    readonly kind: 'bollingerBands';
+    readonly periods?: number;
+    readonly width?: number;
+}
+/** The part of the moves that are rises, from 0 to 100, averaged as Wilder did; over 14 by default. */
+| {
+    readonly kind: 'rsi';
+    readonly periods?: number;
+}
+/** The `fast` exponential average less the `slow` one, 12 and 26 by default, with the average of that over `signal`, 9 by default. */
+| {
+    readonly kind: 'macd';
+    readonly fast?: number;
+    readonly slow?: number;
+    readonly signal?: number;
+}
+/** What a value is above the one `periods` before it, 10 by default, or how much of that one it is above it. */
+| {
+    readonly kind: 'momentum' | 'rateOfChange';
+    readonly periods?: number;
+}
+/** Where the close stands between the lowest low and the highest high of `periods`, 14 by default, from 0 to 100, averaged over `smoothed` and that over `signal`, 3 each by default. */
+| {
+    readonly kind: 'stochastic';
+    readonly periods?: number;
+    readonly smoothed?: number;
+    readonly signal?: number;
+}
+/** The range of a period, the gap from the close before it included, averaged as Wilder did; over 14 by default. */
+| {
+    readonly kind: 'averageTrueRange';
+    readonly periods?: number;
+}
+/** The mean price weighed by volume, added up from the start of each day, or from the first row where it never restarts. */
+| {
+    readonly kind: 'volumeWeightedPrice';
+    readonly restarts?: 'daily' | 'never';
+}
+/** The volume of the rows that closed higher less that of those that closed lower, added up; or each row's by where its close stands in its range. */
+| {
+    readonly kind: 'onBalanceVolume' | 'accumulationDistribution';
+};
 
 // @public
 export class Interpolant1D {
@@ -762,6 +1440,9 @@ export interface IntervalBound {
 export type IntervalStyle = 'whiskers' | 'band';
 
 // @public
+export const isPeriod: (text: string) => text is ChartPeriod;
+
+// @public
 export const japaneseChartWords: ChartLabel;
 
 // @public
@@ -778,15 +1459,40 @@ export interface KeyTick {
 }
 
 // @public
+export type LabelAt = 'first' | 'last' | 'highest' | 'lowest' | 'all';
+
+// @public
+export interface LabelLeader {
+    readonly x1: number;
+    readonly x2: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export type LabelText = 'series' | 'name' | 'value';
+
+// @public
+export interface LeftOut {
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
 export type LegendAlign = 'start' | 'centre' | 'end';
 
 // @public
 export interface LegendEntry {
     readonly box: Box;
+    readonly byColour: boolean;
     readonly hidden: boolean;
     readonly id: string;
+    readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
+    readonly paired: boolean;
+    readonly stacked: boolean;
+    readonly unjoined: boolean;
 }
 
 // @public
@@ -812,7 +1518,65 @@ export type LegendPosition =
 | 'none';
 
 // @public
+export interface MapDrawing {
+    readonly centre?: number;
+    readonly extent?: MapExtent;
+    readonly outlines?: readonly MapOutline[];
+    readonly places?: readonly MapPlace[];
+    readonly title?: string;
+}
+
+// @public
+export interface MapExtent {
+    readonly east: number;
+    readonly north: number;
+    readonly south: number;
+    readonly west: number;
+}
+
+// @public
+export type MapLine = readonly number[];
+
+// @public
+export interface MapOutline {
+    readonly name: string;
+    readonly rings: readonly (readonly number[])[];
+}
+
+// @public
+export function mapOutlines(geoJson: string | object, name?: string): readonly MapOutline[];
+
+// @public
+export interface MapPlace {
+    readonly latitude: number;
+    readonly longitude: number;
+    readonly name: string;
+}
+
+// @public
+export interface MapShape {
+    readonly borders: readonly MapLine[] | null;
+    readonly rings: readonly MapLine[];
+}
+
+// @public
 export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle';
+
+// @public
+export interface MarketDepth {
+    readonly note: string;
+    readonly referenceLines: readonly ReferenceLine[];
+    readonly series: readonly ChartSeriesOptions[];
+}
+
+// @public
+export function marketDepthOf(book: OrderBook): MarketDepth;
+
+// @public
+export function meanLine(series: ChartSeriesOptions, name?: string): ReferenceLine;
+
+// @public
+export function medianLine(series: ChartSeriesOptions, name?: string): ReferenceLine;
 
 // @public
 export interface MeshPoint {
@@ -825,16 +1589,122 @@ export interface MeshPoint {
 export type NamedPosition = readonly [position: number, label: string];
 
 // @public
+export interface NodeDrawing {
+    readonly across?: boolean | null;
+    readonly as?: NodeShape;
+    readonly directed?: boolean;
+    readonly edges?: readonly NodeEdge[];
+    readonly title?: string;
+}
+
+// @public
+export interface NodeEdge {
+    readonly from: unknown;
+    readonly text?: string;
+    readonly to: unknown;
+}
+
+// @public
+export interface NodePlace {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export type NodeShape = 'tree' | 'network';
+
+// @public
+export interface NodeText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'detail' | 'value' | 'edge';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface OrderBook {
+    readonly asks: readonly DepthRow[];
+    readonly bids: readonly DepthRow[];
+    readonly formatCode?: string;
+    readonly id: string;
+    readonly name: string;
+    readonly within?: number;
+}
+
+// @public
+export interface OutlinePlace {
+    readonly density: number;
+    readonly value: ChartValue;
+}
+
+// @public
+export interface OutlineRule {
+    readonly bandwidth?: number;
+    readonly widths?: OutlineWidths;
+}
+
+// @public
+export type OutlineWidths = 'each' | 'shared';
+
+// @public
 export interface PanelScene {
+    readonly changeKey: readonly ChangeKeyEntry[];
+    readonly eventFrames: readonly EventFrame[];
+    readonly eventRings: readonly EventRing[];
+    readonly eventStems: readonly EventStem[];
+    readonly labels: readonly PlacedLabel[];
     readonly left: VerticalAxis | null;
     readonly legend: readonly LegendEntry[];
     readonly name: string;
     readonly plot: Box;
+    readonly referenceLines: readonly PlacedReferenceLine[];
     readonly right: VerticalAxis | null;
     readonly series: readonly SeriesPiece[];
+    readonly totalLines: readonly (readonly DrawnPoint[])[];
+    readonly totals: readonly PlacedTotal[];
     readonly volumeOf: string | null;
     readonly zeroY: number | null;
 }
+
+// @public
+export interface PartArc {
+    readonly from: number;
+    readonly inner: number;
+    readonly outer: number;
+    readonly to: number;
+}
+
+// @public
+export interface PartDrawing {
+    readonly as?: PartShape;
+    readonly title?: string;
+}
+
+// @public
+export type PartShape = 'treemap' | 'sunburst';
+
+// @public
+export interface PartText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly angle: number;
+    readonly isName: boolean;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PartWhole {
+    readonly count: number;
+    readonly lacking: number;
+    readonly size: number;
+    readonly total: ChartValue | null;
+    readonly undrawn: 'empty' | 'mixed' | undefined;
+}
+
+// @public
+export function periodStart(period: ChartPeriod, last: number, clock: AxisClock): number;
 
 // @public
 export interface PixelSummary {
@@ -843,6 +1713,49 @@ export interface PixelSummary {
     readonly max: number;
     readonly min: number;
     readonly to: number;
+}
+
+// @public
+export interface PlacedBar {
+    readonly baseY: number;
+    readonly endY: number;
+    readonly forecast: boolean;
+    readonly from: number;
+    readonly halfWidth: number;
+    readonly point: number;
+    readonly role: BarRole;
+    readonly rows: number;
+    readonly to: number;
+    readonly x: number;
+}
+
+// @public
+export interface PlacedBox {
+    readonly beyondY: readonly number[];
+    readonly body: readonly [lower: number, upper: number] | null;
+    readonly bodyHalfWidth: number;
+    readonly caps: readonly number[];
+    readonly crowded: boolean;
+    readonly dots: readonly PlacedDot[];
+    readonly halfWidth: number;
+    readonly meanY: number | null;
+    readonly medianY: number | null;
+    readonly outline: readonly DrawnPoint[];
+    readonly point: number;
+    readonly position: number;
+    readonly whiskers: readonly (readonly [from: number, to: number])[];
+    readonly x: number;
+}
+
+// @public
+export interface PlacedBrick {
+    readonly footY: number;
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly rising: boolean;
+    readonly shape: 'bar' | 'x' | 'o';
+    readonly topY: number;
+    readonly x: number;
 }
 
 // @public
@@ -858,6 +1771,451 @@ export interface PlacedCandle {
     readonly to: number;
     readonly unchanged: boolean;
     readonly x: number;
+}
+
+// @public
+export interface PlacedCircle {
+    readonly hole: number;
+    readonly name: string | null;
+    readonly nameY: number;
+    readonly position: number;
+    readonly radius: number;
+    readonly slices: readonly PlacedSlice[];
+    readonly whole: boolean;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedDial {
+    readonly bands: GaugeRim | null;
+    readonly middle: StageCorner;
+    readonly rim: GaugeRim;
+    readonly texts: readonly GaugeText[];
+}
+
+// @public
+export interface PlacedDot {
+    readonly beyond: boolean;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedEventMark {
+    readonly events: readonly ShownEvent[];
+    readonly label: ReferenceLabel | null;
+    readonly pole: number | null;
+    readonly tone: ReferenceTone | null;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedFlow {
+    readonly from: number;
+    readonly height: number;
+    readonly point: number;
+    readonly ribbon: FlowRibbon | null;
+    readonly seriesId: string;
+    readonly stops: readonly FlowStop[];
+    readonly to: number;
+    readonly value: ChartValue;
+}
+
+// @public
+export interface PlacedFlowNode {
+    readonly arc: PartArc | null;
+    readonly box: Box | null;
+    readonly column: number;
+    readonly comesIn: FlowSide;
+    readonly goesOut: FlowSide;
+    readonly node: number;
+    readonly texts: readonly FlowText[];
+}
+
+// @public
+export interface PlacedFlows {
+    readonly as: FlowShape;
+    readonly centre: {
+        readonly x: number;
+        readonly y: number;
+    } | null;
+    readonly flows: readonly PlacedFlow[];
+    readonly heads: readonly FlowText[];
+    readonly nodes: readonly PlacedFlowNode[];
+    readonly title: string;
+}
+
+// @public
+export interface PlacedGauge {
+    readonly as: GaugeShape;
+    readonly begins: number;
+    readonly dials: readonly PlacedDial[];
+    readonly ends: number;
+    readonly lines: readonly PlacedGaugeLine[];
+    readonly readings: readonly PlacedGaugeReading[];
+    readonly ticks: readonly number[];
+    readonly whole: number | null;
+    readonly zero: number | null;
+}
+
+// @public
+export interface PlacedGaugeLine {
+    readonly band: boolean;
+    readonly from: number;
+    readonly says: string;
+    readonly to: number;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedGaugeReading {
+    readonly arc: GaugeArc | null;
+    readonly dial: number;
+    readonly middle: StageCorner;
+    readonly needle: number | null;
+    readonly point: number | null;
+    readonly position: number;
+    readonly rim: GaugeRim;
+    readonly seriesId: string;
+    readonly share: number | null;
+    readonly texts: readonly GaugeText[];
+    readonly value: ChartValue | null;
+}
+
+// @public
+export interface PlacedGroup {
+    readonly away: number;
+    readonly end: number;
+    readonly label: string | null;
+    readonly level: number;
+    readonly name: string;
+    readonly start: number;
+}
+
+// @public
+export interface PlacedHeatMap {
+    readonly cells: readonly HeatCell[];
+    readonly columns: readonly HeatColumn[];
+    readonly diverging: boolean;
+    readonly key: HeatKey | null;
+    readonly parted: boolean;
+    readonly rows: readonly HeatRow[];
+}
+
+// @public
+export interface PlacedJoin {
+    readonly from: number;
+    readonly to: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedLabel {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly leader: LabelLeader | null;
+    readonly point: number;
+    readonly seriesId: string | null;
+    readonly stack: string | null;
+    readonly tag: Box | null;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedMap {
+    readonly box: Box;
+    readonly diverging: boolean;
+    readonly ground: readonly MapShape[];
+    readonly names: readonly PlacedMapName[];
+}
+
+// @public
+export interface PlacedMapDisc {
+    readonly band: number | null;
+    readonly hollow: boolean;
+    readonly radius: number;
+    readonly seriesId: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedMapName {
+    readonly area: number;
+    readonly band: number | null;
+    readonly disc: PlacedMapDisc | null;
+    readonly middle: NodePlace;
+    readonly missing: boolean;
+    readonly points: readonly {
+        readonly seriesId: string;
+        readonly point: number;
+    }[];
+    readonly position: number;
+    readonly shape: MapShape | null;
+    readonly text: NodeText | null;
+}
+
+// @public
+export interface PlacedNode {
+    readonly box: Box | null;
+    readonly hollow: boolean;
+    readonly middle: NodePlace;
+    readonly node: number;
+    readonly point: number;
+    readonly radius: number | null;
+    readonly seriesId: string;
+    readonly texts: readonly NodeText[];
+}
+
+// @public
+export interface PlacedNodeEdge {
+    readonly arrow: readonly NodePlace[];
+    readonly from: number;
+    readonly line: readonly NodePlace[];
+    readonly text: string | null;
+    readonly to: number;
+}
+
+// @public
+export interface PlacedNodes {
+    readonly across: boolean;
+    readonly as: NodeShape;
+    readonly directed: boolean;
+    readonly edges: readonly PlacedNodeEdge[];
+    readonly nodes: readonly PlacedNode[];
+    readonly texts: readonly NodeText[];
+    readonly title: string;
+}
+
+// @public
+export interface PlacedPart {
+    readonly arc: PartArc | null;
+    readonly band: number | null;
+    readonly box: Box | null;
+    readonly lacking: number;
+    readonly path: readonly string[];
+    readonly point: number | null;
+    readonly points: readonly number[];
+    readonly seriesId: string;
+    readonly size: number;
+    readonly strip: Box | null;
+    readonly texts: readonly PartText[];
+    readonly total: ChartValue | null;
+    readonly uncoloured: boolean;
+}
+
+// @public
+export interface PlacedParts {
+    readonly as: PartShape;
+    readonly centre: {
+        readonly x: number;
+        readonly y: number;
+    } | null;
+    readonly colours: readonly ProfileColours[];
+    readonly levels: readonly string[];
+    readonly nodes: readonly PlacedPart[];
+    readonly texts: readonly PartText[];
+    readonly title: string;
+    readonly whole: PartWhole;
+}
+
+// @public
+export interface PlacedPolar {
+    readonly as: PolarShape;
+    readonly centre: StageCorner;
+    readonly fill: boolean;
+    readonly hole: number;
+    readonly lines: readonly PlacedPolarLine[];
+    readonly pieces: readonly PlacedPolarPiece[];
+    readonly radius: number;
+    readonly rings: readonly PolarRing[];
+    readonly scale: readonly [begins: string, ends: string];
+    readonly shapes: readonly PlacedPolarShape[];
+    readonly spokes: readonly number[];
+    readonly straight: boolean;
+    readonly texts: readonly PolarText[];
+    readonly unnamed: number;
+    readonly width: number;
+}
+
+// @public
+export interface PlacedPolarLine {
+    readonly band: boolean;
+    readonly from: number;
+    readonly says: string;
+    readonly to: number;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedPolarPiece {
+    readonly from: number | null;
+    readonly middle: StageCorner;
+    readonly point: number | null;
+    readonly position: number;
+    readonly seriesId: string;
+    readonly to: number | null;
+    readonly turn: number;
+    readonly value: ChartValue | null;
+}
+
+// @public
+export interface PlacedPolarShape {
+    readonly closed: boolean;
+    readonly lines: readonly (readonly StageCorner[])[];
+    readonly seriesId: string;
+}
+
+// @public
+export interface PlacedProfile {
+    readonly band: number | null;
+    readonly count: number;
+    readonly heights: readonly (number | null)[];
+    readonly point: number;
+    readonly seriesId: string;
+    readonly uncoloured: boolean;
+}
+
+// @public
+export interface PlacedProfiles {
+    readonly as: ProfileShape;
+    readonly colours: readonly ProfileColours[];
+    readonly lines: readonly PlacedProfile[];
+    readonly pairs: readonly (readonly [across: number, up: number])[];
+    readonly placed: readonly PlacedScale[];
+    readonly scales: readonly ProfileScale[];
+    readonly titles: readonly ProfileTitle[];
+}
+
+// @public
+export interface PlacedReferenceLine {
+    readonly axis: ReferenceAxis;
+    readonly band: Box | null;
+    readonly label: ReferenceLabel | null;
+    readonly lines: readonly ReferenceStroke[];
+    readonly says: string;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedScale {
+    readonly at: number;
+    readonly column: number;
+    readonly end: number;
+    readonly lies: boolean;
+    readonly start: number;
+    readonly ticks: readonly (readonly [value: number, at: number, label: string | null])[];
+}
+
+// @public
+export interface PlacedSlice {
+    readonly forecast: boolean;
+    readonly from: number;
+    readonly look: SeriesLook;
+    readonly seriesId: string;
+    readonly to: number;
+}
+
+// @public
+export interface PlacedSpan {
+    readonly body: readonly [lower: number, upper: number] | null;
+    readonly fromY: number | null;
+    readonly halfWidth: number;
+    readonly paired: boolean;
+    readonly point: number;
+    readonly position: number;
+    readonly toY: number | null;
+    readonly x: number;
+}
+
+// @public
+export interface PlacedStage {
+    readonly bar: Box | null;
+    readonly join: readonly StageCorner[];
+    readonly middle: StageCorner;
+    readonly ofBefore: number | null;
+    readonly ofFirst: number | null;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly stage: number;
+    readonly texts: readonly StageText[];
+    readonly value: ChartValue | null;
+}
+
+// @public
+export interface PlacedStages {
+    readonly as: StageShape;
+    readonly down: boolean;
+    readonly names: readonly StageText[];
+    readonly stages: readonly PlacedStage[];
+    readonly title: string;
+}
+
+// @public
+export interface PlacedTarget {
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedTask {
+    readonly after: boolean;
+    readonly before: boolean;
+    readonly box: Box;
+    readonly doneTo: number | null;
+    readonly fill: TaskFill;
+    readonly line: number;
+    readonly milestone: boolean;
+    readonly open: boolean;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly task: number;
+    readonly text: TaskText | null;
+}
+
+// @public
+export interface PlacedTaskGroup {
+    readonly after: boolean;
+    readonly before: boolean;
+    readonly box: Box;
+    readonly line: number;
+    readonly name: string;
+    readonly open: boolean;
+    readonly tasks: readonly number[];
+}
+
+// @public
+export interface PlacedTaskLink {
+    readonly arrow: readonly NodePlace[];
+    readonly from: number;
+    readonly line: readonly NodePlace[];
+    readonly state: TaskLinkState;
+    readonly to: number;
+}
+
+// @public
+export interface PlacedTasks {
+    readonly box: Box;
+    readonly grid: readonly number[];
+    readonly groups: readonly PlacedTaskGroup[];
+    readonly links: readonly PlacedTaskLink[];
+    readonly names: readonly TaskName[];
+    readonly rules: readonly number[];
+    readonly tasks: readonly PlacedTask[];
+}
+
+// @public
+export interface PlacedTotal {
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly stack: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -890,9 +2248,40 @@ export interface PointDetail {
 export type PointerPosition = readonly [position: number, x: number];
 
 // @public
+export interface PointLabels {
+    readonly at: readonly LabelAt[];
+    readonly text?: readonly LabelText[];
+}
+
+// @public
 export interface PointSize {
     readonly title: string;
     readonly values: readonly (ChartValue | null)[];
+}
+
+// @public
+export interface PolarDrawing {
+    readonly fill?: boolean;
+    readonly from?: number;
+    readonly to?: number;
+}
+
+// @public
+export interface PolarRing {
+    readonly radius: number;
+    readonly value: number;
+}
+
+// @public
+export type PolarShape = 'shapes' | 'bars';
+
+// @public
+export interface PolarText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'scale';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -909,33 +2298,245 @@ export interface PriceBar {
 }
 
 // @public
-export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined): ChartSpecReading;
+export interface PriceBoxes {
+    readonly as: 'bricks' | 'columns';
+    readonly size: ChartValue;
+}
+
+// @public
+export interface PriceForm {
+    readonly name: string;
+    readonly note: string;
+    readonly series: ChartSeriesOptions;
+}
+
+// @public
+export type PriceFormKind = PriceFormRule['kind'];
+
+// @public
+export function priceFormOf(of: ChartSeriesOptions | ChartSeries, rule: PriceFormRule): PriceForm;
+
+// @public
+export type PriceFormRule =
+/** Candles averaged with the ones before them. */
+    {
+    readonly kind: 'heikinAshi';
+}
+/** A brick for each whole `box` the closes move; a round number chosen from the data where `box` is left out. */
+| {
+    readonly kind: 'renko';
+    readonly box?: ChartValue;
+}
+/**
+* A column of X for a rise and one of O for a fall, a mark for each whole `box`, and a new column where the price turns by `reversal` of them, 3 by
+* default. It reads the highs and the lows of a Price Range, or the closes.
+*/
+| {
+    readonly kind: 'pointAndFigure';
+    readonly box?: ChartValue;
+    readonly reversal?: number;
+    readonly read?: 'highLow' | 'close';
+};
+
+// @public
+export interface ProfileColours {
+    readonly from: number;
+    readonly seriesId: string;
+    readonly to: number;
+}
+
+// @public
+export interface ProfileColumn {
+    readonly formatCode?: string;
+    readonly names?: readonly string[];
+    readonly reversed?: boolean;
+}
+
+// @public
+export interface ProfileDrawing {
+    readonly as?: ProfileShape;
+    readonly columns?: readonly ProfileColumn[];
+}
+
+// @public
+export interface ProfileScale {
+    readonly from: number;
+    readonly name: string;
+    readonly ticks: readonly (readonly [value: number, label: string])[];
+    readonly to: number;
+}
+
+// @public
+export type ProfileShape = 'lines' | 'matrix';
+
+// @public
+export interface ProfileTitle {
+    readonly lines: readonly string[];
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface Ranking {
+    readonly cumulative: Cumulative;
+    readonly names: readonly string[];
+    readonly note: string;
+    readonly order: readonly number[];
+    readonly points: readonly ChartPoint[];
+}
+
+// @public
+export function rankingOf(names: Iterable<string>, values: Iterable<ChartValue | null>, rule?: RankingRule): Ranking;
+
+// @public
+export interface RankingRule {
+    readonly first?: 'largest' | 'smallest';
+    readonly most?: number;
+}
+
+// @public
+export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined, options?: ReadChartSpecOptions): ChartSpecReading;
+
+// @public
+export interface ReadChartSpecOptions {
+    readonly opened?: readonly string[];
+}
 
 // @public
 export function readChartSpecThrough(text: string, sources: (handle: string) => ChartSource | undefined, pixels: number, options?: {
     readonly from?: number | null;
     readonly to?: number | null;
+    readonly period?: ChartPeriod;
     readonly signal?: AbortSignal;
 }): Promise<ChartSourceReading>;
 
 // @public
-export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number): ChartReading;
+export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number, followed?: string | null): ChartReading;
+
+// @public
+export interface ReadingCell {
+    readonly band: number | null;
+    readonly diverging: boolean;
+}
+
+// @public
+export interface ReadingColumn {
+    readonly name: string;
+    readonly read: boolean;
+    readonly value: string | null;
+}
+
+// @public
+export interface ReadingEvent {
+    readonly name: string;
+    readonly position: string | null;
+    readonly text: string | null;
+    readonly tone: ReferenceTone | null;
+}
 
 // @public
 export interface ReadingLine {
+    readonly cell: ReadingCell | null;
     readonly id: string;
+    readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
     readonly note: string | null;
+    readonly paired: boolean;
+    readonly stacked: boolean;
     readonly value: string | null;
     readonly y: number | null;
 }
 
 // @public
+export function readingOfCell(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, edge: number): ChartReading;
 
 // @public
+export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, mark: number): ChartReading;
+
+// @public
+export function readingOfFlow(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfGauge(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfMap(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
+
+// @public
+export function readingOfNode(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfPart(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfPolar(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, index: number): ChartReading;
+
+// @public
+export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfStage(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfTask(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export interface ReadingTotal {
+    readonly name: string;
+    readonly note: string | null;
+    readonly value: string | null;
+}
+
+// @public
+export type ReferenceAxis = 'left' | 'right' | 'positions';
+
+// @public
+export interface ReferenceLabel {
+    readonly anchor: 'start' | 'end';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface ReferenceLine {
+    readonly at?: ChartValue;
+    readonly axis?: ReferenceAxis;
+    readonly from?: ChartValue;
+    readonly method?: string;
+    readonly name: string;
+    readonly panel?: string;
+    readonly reach?: boolean;
+    readonly to?: ChartValue;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface ReferenceStroke {
+    readonly x1: number;
+    readonly x2: number;
+    readonly y1: number;
+    readonly y2: number;
+}
+
+// @public
+export type ReferenceTone = 'negative' | 'positive';
+
+// @public
+export interface RingStretch {
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export type RoundShape = 'pie' | 'donut';
 
 // @public
 export interface RowSeries {
@@ -950,9 +2551,15 @@ export interface RowSeries {
 
 // @public
 export interface SceneOptions {
+    readonly changeWords?: ChangeWords;
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly legend?: LegendPlacement;
     readonly style?: AxisStyle;
+    // @internal
+    readonly towards?: {
+        readonly definition: ChartDefinition;
+        readonly scene: ChartScene;
+    };
     readonly view?: ChartView;
 }
 
@@ -962,6 +2569,13 @@ export interface Segment {
     readonly from: number;
     readonly method: string;
     readonly to: number;
+}
+
+// @public
+export interface SelectedPoint {
+    readonly position: number;
+    readonly row?: unknown;
+    readonly seriesId: string;
 }
 
 // @public
@@ -982,7 +2596,27 @@ export type SeriesKind =
 /** One thing measured on two quantities: a marker, never joined, its points neither ordered nor unique in x (ADR-0290). */
 | 'observation'
 /** One period's open, high, low and close, and optionally its volume: a candle (ADR-0300). */
-| 'priceRange';
+| 'priceRange'
+/** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
+| 'amount'
+/** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
+| 'change'
+/** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
+| 'distribution'
+/** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
+| 'span'
+/** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
+| 'profile'
+/** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
+| 'part'
+/** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
+| 'flow'
+/** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
+| 'stage'
+/** One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (ADR-0954). */
+| 'node'
+/** Something that goes on from one position to another, in a row of its own name: a bar as long as it takes (ADR-0962). */
+| 'task';
 
 // @public
 export interface SeriesLook {
@@ -994,14 +2628,22 @@ export interface SeriesLook {
 
 // @public
 export interface SeriesPiece {
+    // Warning: (ae-forgotten-export) The symbol "PlacedArea" needs to be exported by the entry point index.d.ts
+    readonly areas: readonly PlacedArea[];
     readonly bands: readonly (readonly DrawnWhisker[])[];
+    readonly bars: readonly PlacedBar[];
+    readonly boxes: readonly PlacedBox[];
+    readonly bricks: readonly PlacedBrick[];
     readonly candles: readonly PlacedCandle[];
     readonly colourDiverging: boolean;
     readonly edges: readonly DrawnEdge[];
     readonly extrapolated: readonly (readonly [from: number, to: number])[];
+    readonly forecastLines: readonly (readonly DrawnPoint[])[];
+    readonly forecastLineStyle: number;
     readonly id: string;
     readonly interpolated: boolean;
     readonly intervalMeaning: string | null;
+    readonly joins: readonly PlacedJoin[];
     readonly keys: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly lines: readonly (readonly DrawnPoint[])[];
@@ -1009,6 +2651,9 @@ export interface SeriesPiece {
     readonly markers: readonly DrawnMarker[];
     readonly name: string;
     readonly period: CandlePeriod;
+    readonly spans: readonly PlacedSpan[];
+    readonly stacked: boolean;
+    readonly targets: readonly PlacedTarget[];
     readonly thinned: readonly PixelSummary[];
     readonly volumes: readonly PlacedVolume[];
     readonly whiskers: readonly DrawnWhisker[];
@@ -1022,9 +2667,21 @@ export interface SeriesSampler {
 }
 
 // @public
+export interface SeriesTarget {
+    readonly name: string;
+    readonly values: readonly TargetValue[];
+}
+
+// @public
 export interface SeriesVisibility {
     readonly hidden: boolean;
     readonly key: string;
+}
+
+// @public
+export interface ShownEvent {
+    readonly event: number;
+    readonly x: number;
 }
 
 // @public
@@ -1040,6 +2697,64 @@ export interface SizeKey {
     readonly entries: readonly SizeEntry[];
     readonly seriesId: string;
     readonly title: string;
+}
+
+// @public
+export interface Sketch {
+    readonly axis?: AxisSide;
+    readonly from: SketchEnd;
+    readonly id: string;
+    readonly kind: SketchKind;
+    readonly panel?: string;
+    readonly text?: string;
+    readonly to?: SketchEnd;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface SketchEnd {
+    readonly at?: number;
+    readonly name?: string;
+    readonly value?: number;
+}
+
+// @public
+export function sketchesSaid(axis: ChartAxis, sketches: readonly Sketch[]): string;
+
+// @public
+export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'measure' | 'retracement' | 'note';
+
+// @public
+export const sketchKinds: readonly SketchKind[];
+
+// @public
+export interface SpanEnds {
+    readonly from: string;
+    readonly to: string;
+}
+
+// @public
+export interface StageCorner {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface StageDrawing {
+    readonly as?: StageShape;
+    readonly title?: string;
+}
+
+// @public
+export type StageShape = 'funnel' | 'pyramid';
+
+// @public
+export interface StageText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'value' | 'share';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -1074,6 +2789,15 @@ export interface SurfaceAxisOptions {
 export const surfaceBandCount = 9;
 
 // @public
+export interface SurfaceColour {
+    readonly centre: number | undefined;
+    readonly format: ((value: ChartValue) => string) | undefined;
+    readonly formatCode: string | undefined;
+    readonly title: string;
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
 export interface SurfaceColourBar {
     readonly bands: number;
     readonly diverging: boolean;
@@ -1083,16 +2807,50 @@ export interface SurfaceColourBar {
 }
 
 // @public
+export interface SurfaceColourOptions {
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+    readonly centre?: number;
+    readonly format?: (value: ChartValue) => string;
+    readonly formatCode?: string;
+    readonly title: string;
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
+export interface SurfaceCompared {
+    readonly title: string;
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
+export interface SurfaceComparedOptions {
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+    readonly title: string;
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+}
+
+// @public
 export class SurfaceDefinition {
     get allNotes(): readonly string[];
     at(x: number, y: number): ChartValue | null;
     get centre(): number | undefined;
+    get colour(): SurfaceColour | undefined;
+    // @internal
+    colourOf(index: number): ChartValue | null;
+    get compared(): SurfaceCompared | undefined;
+    comparedSurface(): SurfaceDefinition | undefined;
+    get contours(): readonly number[] | undefined;
     // @internal
     cut(slice: SurfaceSlice): readonly (readonly {
         readonly along: number;
         readonly z: ChartValue;
     }[])[] | undefined;
+    get difference(): boolean;
+    differenceSurface(): SurfaceDefinition | undefined;
     get effectiveZScale(): AxisScale;
+    get firstView(): SurfaceView;
+    get flat(): boolean;
+    get floorContours(): boolean;
     static fromPoints(options: SurfacePointsOptions): SurfaceDefinition;
     static fromTriangles(options: SurfaceTrianglesOptions): SurfaceDefinition;
     static grid(options: SurfaceGridOptions): SurfaceDefinition;
@@ -1100,16 +2858,33 @@ export class SurfaceDefinition {
     isInterpolated(x: number, y: number): boolean;
     isInterpolatedNode(index: number): boolean;
     get isMesh(): boolean;
+    get isSampled(): boolean;
+    get levels(): readonly SurfaceLevel[];
     get method(): string | undefined;
     node(index: number): readonly [x: SurfaceValue, y: SurfaceValue, z: ChartValue | null];
     get nodeCount(): number;
     get nodes(): readonly SurfaceNode[] | undefined;
     get notes(): readonly string[];
+    notesSeen(flat: boolean): readonly string[];
     // @internal
     present(): ChartValue[];
+    get quotes(): readonly SurfaceQuote[];
     static sampled(options: SurfaceSampledOptions): SurfaceDefinition;
-    sliceChart(slice: SurfaceSlice): ChartDefinition | undefined;
+    get seenFrom(): SurfaceSide | undefined;
+    sliceChart(slices: SurfaceSlice | readonly SurfaceSlice[]): ChartDefinition | undefined;
+    // @internal
+    sliceKeys(slice: SurfaceSlice): {
+        readonly colour: string;
+    };
+    get slices(): readonly SurfaceSlice[];
+    // @internal
+    sliceTitle(slices: readonly SurfaceSlice[]): string;
     get triangles(): readonly SurfaceTriangle[] | undefined;
+    get wireframe(): boolean;
+    writeColour(value: ChartValue): string;
+    // @internal
+    writeColourTick(value: number): string;
+    writeDifference(value: ChartValue, from: ChartValue): string;
     writeZ(value: ChartValue): string;
     // @internal
     writeZTick(value: number): string;
@@ -1129,10 +2904,14 @@ export interface SurfaceFace {
 }
 
 // @public
+export function surfaceFigures(definition: SurfaceDefinition): string;
+
+// @public
 export interface SurfaceGridOptions extends SurfaceScaleOptions {
     readonly interpolated?: readonly (readonly boolean[])[];
     readonly method?: string;
     readonly notes?: readonly string[];
+    readonly sampled?: boolean;
     readonly x: SurfaceAxisOptions;
     readonly y: SurfaceAxisOptions;
     readonly z: readonly (readonly (ChartValue | null)[])[];
@@ -1146,6 +2925,13 @@ export interface SurfaceHandle {
     download(format: ChartFileFormat): Promise<boolean>;
     svgText(): string | undefined;
     update(options: SurfaceOptions): void;
+}
+
+// @public
+export interface SurfaceLevel {
+    readonly name: string;
+    readonly tone?: ReferenceTone;
+    readonly value: ChartValue;
 }
 
 // @public
@@ -1193,6 +2979,7 @@ export interface SurfaceNode {
 
 // @public
 export interface SurfaceOptions {
+    readonly chrome?: ChartChrome;
     readonly definition: SurfaceDefinition;
     readonly density?: GridDensity;
     readonly description?: string;
@@ -1200,8 +2987,10 @@ export interface SurfaceOptions {
     readonly height?: number;
     readonly label?: ChartLabel;
     readonly onSliceChanged?: (slice: SurfaceSlice) => void;
+    readonly onSlicesChanged?: (slices: readonly SurfaceSlice[]) => void;
     readonly onViewChanged?: (view: SurfaceView) => void;
     readonly slice?: SurfaceSlice | null;
+    readonly slices?: readonly SurfaceSlice[] | null;
     readonly sliceWidth?: number;
     readonly title?: string;
     readonly view?: SurfaceView | null;
@@ -1229,6 +3018,11 @@ export interface SurfacePointsOptions extends SurfaceScaleOptions {
 }
 
 // @public
+export interface SurfaceQuote extends SurfacePoint {
+    readonly name?: string;
+}
+
+// @public
 export interface SurfaceSampledOptions extends SurfaceScaleOptions {
     readonly method: string;
     readonly samples?: number;
@@ -1252,9 +3046,26 @@ export interface SurfaceSampledOptions extends SurfaceScaleOptions {
 // @public
 export interface SurfaceScaleOptions {
     readonly centre?: number;
+    readonly colour?: SurfaceColourOptions;
+    readonly compared?: SurfaceComparedOptions;
+    readonly contours?: readonly number[];
+    readonly difference?: boolean;
+    readonly flat?: boolean;
+    readonly floorContours?: boolean;
+    readonly levels?: readonly SurfaceLevel[];
+    readonly quotes?: readonly SurfaceQuote[];
+    readonly seenFrom?: SurfaceSide;
+    readonly slices?: readonly SurfaceSlice[];
+    readonly wireframe?: boolean;
     readonly zFormatCode?: string;
     readonly zScale?: AxisScale;
 }
+
+// @public
+export type SurfaceSide = 'front' | 'side' | 'above';
+
+// @public
+export const surfaceSides: Readonly<Record<SurfaceSide, Pick<SurfaceView, 'yaw' | 'pitch'>>>;
 
 // @public
 export interface SurfaceSlice {
@@ -1269,7 +3080,7 @@ export type SurfaceSliceAxis = 'x' | 'y';
 export function surfaceSlicePath(definition: SurfaceDefinition, slice: SurfaceSlice): readonly (readonly SurfaceMeshPoint[])[];
 
 // @public
-export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string): string;
+export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string, flat?: boolean): string;
 
 // @public
 export interface SurfaceTick {
@@ -1306,11 +3117,53 @@ export type SurfaceValue = string | number;
 
 // @public
 export interface SurfaceView {
+    readonly difference?: boolean;
+    readonly flat?: boolean;
     readonly panX: number;
     readonly panY: number;
     readonly pitch: number;
     readonly yaw: number;
     readonly zoom: number;
+}
+
+// @public
+export interface TargetValue {
+    readonly value: ChartValue | null;
+    readonly x: number;
+}
+
+// @public
+export interface TaskDrawing {
+    readonly among?: readonly string[];
+    readonly links?: readonly TaskLink[];
+}
+
+// @public
+export type TaskFill = 'whole' | 'share' | 'unsaid';
+
+// @public
+export interface TaskLink {
+    readonly from: unknown;
+    readonly to: unknown;
+}
+
+// @public
+export type TaskLinkState = 'holds' | 'fails' | 'open';
+
+// @public
+export interface TaskName {
+    readonly heading: boolean;
+    readonly text: string | null;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface TaskText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -1326,7 +3179,7 @@ export function thinChartData(data: ChartData, query: ChartSourceQuery, version?
 export type TickPlacement =
 /** The default for the axis: calendar boundaries for dates, round numbers for numbers, every category. */
 'auto'
-/** At calendar boundaries — years, quarters, months or days, the finest that fits. */
+/** At calendar boundaries, the finest that fits: years, quarters, months or days, and a clock's hours, minutes and seconds where the positions have times (ADR-0816). */
 | 'calendar'
 /** At every position some series has a point at. */
 | 'everyPoint'
@@ -1343,7 +3196,12 @@ export function valueAt(axis: VerticalAxis, y: number, plot: Box): number;
 
 // @public
 export interface VerticalAxis {
+    readonly backToBack: boolean;
     readonly broken: boolean;
+    readonly formatCode?: string;
+    readonly gap: number;
+    readonly leftOut: readonly LeftOut[];
+    readonly lies: boolean;
     readonly logarithmic: boolean;
     readonly max: number;
     readonly min: number;
@@ -1353,6 +3211,9 @@ export interface VerticalAxis {
 
 // @public
 export type VerticalTick = readonly [value: number, y: number, label: string];
+
+// @public
+export type WalkPart = 'change' | 'total' | 'sum';
 
 // @public
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number;

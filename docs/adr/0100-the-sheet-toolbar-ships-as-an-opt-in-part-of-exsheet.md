@@ -94,7 +94,10 @@ buttons:
   ```
 
   - Number Format▾ lists Excel's categories in Excel's order. Accounting and Fraction are disabled
-    with the reason, as in Format Cells.
+    with the reason, as in Format Cells. *(2026-12-24: both are offered, and Comma sets Excel's Comma Style,
+    which it had been disabled for,
+    [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)
+    section 3.)*
   - Increase and decrease decimal are left out. ExSheet has no command that rewrites a code's
     decimals. They are an item to add when it has one.
 - **An end user can hide and show the toolbar with Ctrl+F1**, Excel's key for the ribbon, but only
@@ -470,6 +473,22 @@ as Number Format is, and it is not in the default row, which stays the Home tab'
 it in a row of its own whose KeyTip is the View tab's, W, where its own is F, so Alt, W, F opens it as it
 opens Excel's. In a row beside Font Colour, whose KeyTip FC begins with F, the toolbar is refused by name,
 as any two colliding KeyTips are.
+
+### The Alignment group's other items *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) adds six items of Excel's Alignment group: `alignTop`, `alignMiddle`, `alignBottom`, `decreaseIndent`, `increaseIndent` and `wrapText` (`AlignTopItem` and the rest in Blazor), with Excel's KeyTips
+AT, AM, AB, 5, 6 and W. They are on the Home tab, and still **not in the default row**: with them it is 790 px wide under MudBlazor, and a Toolbar Row clips what it has no room for, so a Sheet narrower than that would
+lose Comma and Format Cells. A Consumer places them, in a second row or in a wide Sheet's first. Format Cells reaches all of it either way.
+
+### The Font group's name and size *(2026-12-24)*
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md) adds four items of Excel's Font group: `fontName` and `fontSize`, menus whose face shows the Focus cell's, and `increaseFontSize` and `decreaseFontSize` (`FontNameItem` and the rest in Blazor), with Excel's KeyTips FF, FS, FG and FK. They are on the Home tab, and **not in the default row**, for the same
+width. Unlike Excel's two boxes, a name or a size that is not listed is typed in Format Cells and not on the toolbar's face: a Toolbar Item is a button, a toggle or a menu.
+
+### Merge & Centre *(2026-12-24)*
+
+[ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) adds `mergeCells` (`MergeCellsItem` in Blazor), Excel's split button with its KeyTip M: the face merges and centres, or unmerges where the Focus is
+in a Merged Cell, and the list holds Excel's four. It is not in the default row, as the Alignment group's others are not. Excel shows its face pressed on a merged cell; this one's name says what a press does, and a pressed "Merge & Centre" that unmerges would say the opposite.
 
 ## Considered options
 

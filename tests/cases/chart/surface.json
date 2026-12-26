@@ -1371,11 +1371,645 @@
           "is": "Value at 1"
         },
         {
-          "at": "axis.labels",
+          "at": "axis.scale",
+          "is": "proportional"
+        },
+        {
+          "at": "series.0.points",
+          "map": "x",
           "is": [
-            "0",
-            "1",
-            "2"
+            0,
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface says in a Note what its colours are where they are not its height",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "has": "The colours are Volume, not the height."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a point with a height and nothing to be coloured by is said in a Note, and a hole is none",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            null,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              null,
+              null,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              null,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "has": "2 points have no Volume: the faces there have no colour."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: what a surface is coloured by has a title",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": " ",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "title",
+        "colour bar"
+      ]
+    },
+    {
+      "name": "ADR-0967: a table of colours of another shape is refused",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "3 rows of 4 values"
+      ]
+    },
+    {
+      "name": "ADR-0967: colours with no value where the surface has one are refused",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            null,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              5,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "holds no value"
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface coloured by another value has no centre of its own beside it",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "centre": 10,
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "coloured by Volume",
+        "stands in the colour"
+      ]
+    },
+    {
+      "name": "ADR-0967, ADR-0420: a code that writes dates is refused for what a surface is coloured by",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ],
+          "formatCode": "yyyy-mm-dd"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Volume",
+        "yyyy-mm-dd"
+      ]
+    },
+    {
+      "name": "ADR-0967: a grid handed in as sampled refuses an axis whose values are no numbers",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "isSampled": true
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Delta 10P is not a number",
+        "a sampled surface's axes are numbers"
+      ]
+    },
+    {
+      "name": "ADR-0967: a slice of a sampled surface is read along numbers",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            81.5,
+            97.25,
+            118.75
+          ]
+        },
+        "y": {
+          "title": "Years",
+          "values": [
+            0.25,
+            1.75
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "zTitle": "Value",
+        "isSampled": true
+      },
+      "slice": {
+        "axis": "y",
+        "value": 0.25
+      },
+      "expect": [
+        {
+          "at": "axis.scale",
+          "is": "proportional"
+        },
+        {
+          "at": "series.0.points",
+          "map": "x",
+          "is": [
+            81.5,
+            97.25,
+            118.75
           ]
         }
       ]
@@ -2077,6 +2711,1560 @@
             "z": 10.9
           }
         }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface less the one it is compared with is a surface of its own, a hole where either has one, its values written with their sign",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            null,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        }
+      },
+      "difference": {},
+      "expect": [
+        {
+          "at": "zTitle",
+          "is": "Volatility less Yesterday"
+        },
+        {
+          "at": "centre",
+          "is": 0
+        },
+        {
+          "at": "z",
+          "is": [
+            [
+              -0.5,
+              -0.1,
+              0.1,
+              0.4
+            ],
+            [
+              0,
+              null,
+              -0.1,
+              0.2
+            ],
+            [
+              0.2,
+              0,
+              -0.2,
+              null
+            ]
+          ]
+        },
+        {
+          "at": "texts.0",
+          "is": [
+            "-0.50%",
+            "-0.10%",
+            "+0.10%",
+            "+0.40%"
+          ]
+        },
+        {
+          "at": "texts.1.0",
+          "is": "0.00%"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The height is Volatility less Yesterday.",
+            "2 points have a value on one of the two alone, and no difference."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface compared with none has no difference",
+      "surface": "vol",
+      "difference": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface compared says which one its bare lines are",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "is": [
+            "The bare lines are Yesterday."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968, ADR-0948: seen flat first, the other surface's lines are the broken ones",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        },
+        "flat": true
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "is": [
+            "The broken lines are Yesterday."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a slice draws the surface compared with beside its own, broken, and a line at each level",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit",
+            "tone": "negative"
+          }
+        ]
+      },
+      "slice": {
+        "axis": "y",
+        "value": "1Y"
+      },
+      "expect": [
+        {
+          "at": "series",
+          "map": "name",
+          "is": [
+            "Volatility at 1Y",
+            "Yesterday at 1Y"
+          ]
+        },
+        {
+          "at": "series.1.points",
+          "map": "y",
+          "is": [
+            11.2,
+            10.7,
+            10.5,
+            null
+          ]
+        },
+        {
+          "at": "series.1.keys.lineStyle",
+          "is": "dashed"
+        },
+        {
+          "at": "referenceLines.0.name",
+          "is": "Limit"
+        },
+        {
+          "at": "referenceLines.0.at",
+          "is": 10
+        },
+        {
+          "at": "referenceLines.0.tone",
+          "is": "negative"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: the level a surface reaches is said, and one it does not reach is said to be out of its reach",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          },
+          {
+            "value": 20,
+            "name": "Stress"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "is": [
+            "The heavy line is Limit, 10.00%.",
+            "No part of the surface reaches Stress, 20.00%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: a quoted point outside the surface is left out, and said to be",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "quotes": [
+          {
+            "x": 95,
+            "y": "1M",
+            "z": 1.6
+          },
+          {
+            "x": 130,
+            "y": "1M",
+            "z": 2
+          },
+          {
+            "x": 90,
+            "y": "2Y",
+            "z": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "allNotes",
+          "is": [
+            "2 quoted points lie outside the surface, and are left out."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: another surface needs a title",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": " ",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "has a title"
+      ]
+    },
+    {
+      "name": "ADR-0968: another surface needs this one's shape",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Yesterday",
+        "3 rows of 4 values"
+      ]
+    },
+    {
+      "name": "ADR-0968: another surface needs a value where this one has one",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Yesterday",
+        "holds no value where the surface has one"
+      ]
+    },
+    {
+      "name": "ADR-0968: a surface compared with none is not first seen as its difference",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "difference": true
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "only from another it is compared with"
+      ]
+    },
+    {
+      "name": "ADR-0968: a level needs a name",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": ""
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The level at 10",
+        "has a name"
+      ]
+    },
+    {
+      "name": "ADR-0968: two levels have names of their own",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          },
+          {
+            "value": 11,
+            "name": "Limit"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Two levels are named Limit"
+      ]
+    },
+    {
+      "name": "ADR-0968, ADR-0312: a logarithmic scale stays proportional where what stands beside the surface cannot lie on it",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "zScale": "logarithmic",
+        "levels": [
+          {
+            "value": -1,
+            "name": "Floor"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "effectiveZScale",
+          "is": "proportional"
+        },
+        {
+          "at": "allNotes.0",
+          "is": "The vertical scale stays proportional: Floor stands at -1, which a logarithmic scale cannot place."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: several slices are lines of one chart, each named and coloured by the value it is held at",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "1Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "name",
+          "is": [
+            "Volatility at 1M",
+            "Volatility at 1Y"
+          ]
+        },
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M",
+            "slice 1Y"
+          ]
+        },
+        {
+          "at": "series.1.keys.colour",
+          "is": "slice 1Y"
+        },
+        {
+          "at": "series.0.points",
+          "map": "y",
+          "is": [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ]
+        },
+        {
+          "at": "axis.labels",
+          "is": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: a slice asked for twice is drawn once, and one alone is drawn as it always was",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "3M"
+        },
+        {
+          "axis": "y",
+          "value": "3M"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0272: of several slices, one the surface does not hold is left out, and the others keep their colours",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "5Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M"
+          ]
+        },
+        {
+          "at": "series.0.keys.colour",
+          "is": "slice 1M"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: slices none of which the surface holds are no chart",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "5Y"
+        },
+        {
+          "axis": "y",
+          "value": "7Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0968: each slice of a surface compared has the other's beside it, broken, in its own colour",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          }
+        ]
+      },
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "y",
+          "value": "1Y"
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "id",
+          "is": [
+            "slice 1M",
+            "compared slice 1M",
+            "slice 1Y",
+            "compared slice 1Y"
+          ]
+        },
+        {
+          "at": "series.3.keys",
+          "is": {
+            "colour": "slice 1Y",
+            "lineStyle": "dashed",
+            "marker": null
+          }
+        },
+        {
+          "at": "series.3.name",
+          "is": "Yesterday at 1Y"
+        },
+        {
+          "at": "referenceLines",
+          "map": "name",
+          "is": [
+            "Limit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0311: several slices cut a mesh, each at a number between its nodes",
+      "surface": "square",
+      "slices": [
+        {
+          "axis": "x",
+          "value": 0.25
+        },
+        {
+          "axis": "x",
+          "value": 0.5
+        }
+      ],
+      "expect": [
+        {
+          "at": "series",
+          "map": "name",
+          "is": [
+            "u at 0.25",
+            "u at 0.5"
+          ]
+        },
+        {
+          "at": "series.1.points",
+          "map": "x",
+          "is": [
+            0,
+            0.5,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: slices drawn together hold one axis fixed",
+      "surface": "vol",
+      "slices": [
+        {
+          "axis": "y",
+          "value": "1M"
+        },
+        {
+          "axis": "x",
+          "value": "ATM"
+        }
+      ],
+      "throws": "chartRefused",
+      "saying": [
+        "hold one axis fixed",
+        "ADR-0969"
+      ]
+    },
+    {
+      "name": "ADR-0969: a surface says the slices first drawn beside it, each once, and where it is first looked at from",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "slices": [
+          {
+            "axis": "y",
+            "value": "1M"
+          },
+          {
+            "axis": "y",
+            "value": "1Y"
+          },
+          {
+            "axis": "y",
+            "value": "1M"
+          }
+        ],
+        "seenFrom": "side"
+      },
+      "expect": [
+        {
+          "at": "slices",
+          "is": [
+            {
+              "axis": "y",
+              "value": "1M"
+            },
+            {
+              "axis": "y",
+              "value": "1Y"
+            }
+          ]
+        },
+        {
+          "at": "seenFrom",
+          "is": "side"
+        },
+        {
+          "at": "firstView.yaw",
+          "is": -90
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 0
+        },
+        {
+          "at": "firstView.zoom",
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: from the front the values stand over x, level",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "seenFrom": "front"
+      },
+      "expect": [
+        {
+          "at": "firstView.yaw",
+          "is": 0
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: from above it is looked straight down on, x across",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "seenFrom": "above"
+      },
+      "expect": [
+        {
+          "at": "firstView.yaw",
+          "is": 0
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 90
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969, ADR-0274: a surface that says neither has no slice beside it and is first looked at from a corner",
+      "surface": "vol",
+      "expect": [
+        {
+          "at": "slices",
+          "is": []
+        },
+        {
+          "at": "firstView.yaw",
+          "is": -35
+        },
+        {
+          "at": "firstView.pitch",
+          "is": 28
+        }
+      ]
+    },
+    {
+      "name": "ADR-0969: the slices a surface is first drawn with hold one axis fixed",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "slices": [
+          {
+            "axis": "y",
+            "value": "1M"
+          },
+          {
+            "axis": "x",
+            "value": "ATM"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "hold one axis fixed"
       ]
     }
   ]

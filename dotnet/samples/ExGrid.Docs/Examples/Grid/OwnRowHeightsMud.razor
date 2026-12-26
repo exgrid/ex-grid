@@ -1,0 +1,42 @@
+@using System.Globalization
+
+@* Three thousand positions, where one of 75,000 or more has a row of its own height (ADR-0870). The grid places every row,
+   the selection and the scroll bar by the heights the source answers, and measures none. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudSelect T="double" @bind-Value="_largeHeight" @bind-Value:after="_source.RowHeightsChanged" Label="Height of a large position"
+                   Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width: 220px">
+            @foreach (var height in Heights)
+            {
+                <MudSelectItem Value="@height">@height px</MudSelectItem>
+            }
+        </MudSelect>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="Position" Source="_source" Columns="_columns" Chrome="_chrome" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly double[] Heights = [20, 32, 56, 120];
+
+    // Asked of every row of the result whenever the result changes, and again when RowHeightsChanged says so.
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample(3_000));
+    private double _largeHeight = 56;
+
+    protected override void OnInitialized() => _source.RowHeightOf = p => IsLarge(p) ? _largeHeight : null;
+
+    private static bool IsLarge(Position position) => Math.Abs(position.Quantity) >= 75_000;
+
+    private readonly GridColumn<Position>[] _columns =
+    [
+        new("Id", ColumnType.Number, p => p.Id),
+        new("Desk", ColumnType.Text, p => p.Desk),
+        new("Trader", ColumnType.Text, p => p.Trader),
+        new("Instrument", ColumnType.Text, p => p.Instrument),
+        new("Quantity", ColumnType.Number, p => p.Quantity, format: v => ((int)v).ToString("N0", Invariant)),
+        new("Pnl", ColumnType.Number, p => p.Pnl, header: "P&L", format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+}

@@ -186,7 +186,10 @@ fs.writeFileSync(path.join(consumer, 'package.json'), `${JSON.stringify({
     // A family package's dependency on another is the exact version, which no registry has yet: the tarball is it.
     overrides: fromTarball,
 }, null, 2)}\n`);
-execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel', 'error'], { cwd: consumer, stdio: 'inherit', shell });
+// What the registry held an hour ago. A version published this minute is named by one of its answers and unknown to
+// the next, and the install ended in ETARGET for one (2026-12-18). A pin is at least a week old (.github/dependabot.yml).
+const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
+execFileSync('npm', ['install', `--before=${anHourAgo}`, '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel', 'error'], { cwd: consumer, stdio: 'inherit', shell });
 for (const { name } of packed) {
     const installed = JSON.parse(fs.readFileSync(path.join(consumer, 'node_modules', name, 'package.json'), 'utf8'));
     if (installed.version !== version) failures.push(`the application installed ${name} ${installed.version}, not the packed ${version}.`);

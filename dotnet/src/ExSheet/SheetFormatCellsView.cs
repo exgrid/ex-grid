@@ -38,6 +38,23 @@ public sealed record SheetFormatCellsView(
     /// differs across the Selection and the user has not set it. Its control is a checkbox marked <c>locked</c>,
     /// which the browser's Sheet checks, unchecks and shows mixed.</summary>
     public bool? Locked { get; init; } = true;
+
+    /// <summary>The Alignment tab's vertical alignments, one selected (ADR-0873). Their control is a native select marked
+    /// <c>verticalAlignment</c>.</summary>
+    public IReadOnlyList<SheetFormatCellsChoice> VerticalAlignments { get; init; } = [];
+
+    /// <summary>The Alignment tab's indent as the draft holds it (ADR-0873). Its control is a number field marked
+    /// <c>indent</c>, from 0 to 250, drawn with no value.</summary>
+    public int Indent { get; init; }
+
+    /// <summary>The Alignment tab's Wrap text (ADR-0873): whether the draft holds it, or <c>null</c> while it differs
+    /// across the Selection and the user has not set it. Its control is a checkbox marked <c>wrap</c>.</summary>
+    public bool? Wrap { get; init; } = false;
+
+    /// <summary>The Alignment tab's Merge cells (ADR-0877): whether every range of the Selection is one Merged Cell, or
+    /// <c>null</c> while only a part of it is merged and the user has not set it. Its control is a checkbox marked
+    /// <c>merged</c>.</summary>
+    public bool? Merged { get; init; } = false;
 }
 
 /// <summary>One choice Format Cells offers (ADR-0071).</summary>
@@ -98,6 +115,30 @@ public sealed record SheetFormatCellsLabels(
 
     /// <summary>What Locked does, said under it: nothing until the Sheet is protected.</summary>
     public string LockedHint { get; init; } = "";
+
+    /// <summary>The Font box (ADR-0875).</summary>
+    public string FontName { get; init; } = "Font";
+
+    /// <summary>The list of typefaces under it.</summary>
+    public string FontNames { get; init; } = "Fonts";
+
+    /// <summary>The Size box (ADR-0875).</summary>
+    public string FontSize { get; init; } = "Size";
+
+    /// <summary>The list of sizes under it.</summary>
+    public string FontSizes { get; init; } = "Sizes";
+
+    /// <summary>The vertical alignment (ADR-0873).</summary>
+    public string Vertical { get; init; } = "Vertical";
+
+    /// <summary>The indent (ADR-0873).</summary>
+    public string Indent { get; init; } = "Indent";
+
+    /// <summary>Wrap text (ADR-0873).</summary>
+    public string Wrap { get; init; } = "Wrap text";
+
+    /// <summary>Merge cells (ADR-0877).</summary>
+    public string Merge { get; init; } = "Merge cells";
 }
 
 /// <summary>The Number tab (ADR-0071): its categories, and the options the category chosen takes.</summary>
@@ -136,7 +177,23 @@ public sealed record SheetFormatCellsFont(
     bool Underline,
     bool Strikethrough,
     bool NormalFont,
-    SheetFormatCellsPalette Palette);
+    SheetFormatCellsPalette Palette)
+{
+    /// <summary>The typefaces listed (ADR-0875), the Workbook's Normal Font first. The Font box is a text field marked
+    /// <c>fontName</c>, drawn with no value, which takes any other name too; a native select so marked, its options these,
+    /// lists them beside it.</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
+
+    /// <summary>Why the name typed cannot be set; null while it can.</summary>
+    public string? NameRefusal { get; init; }
+
+    /// <summary>The sizes listed, in points (ADR-0875). The Size box is a text field marked <c>fontSize</c>, drawn with no
+    /// value, which takes any other size too; a native select so marked, its options these, lists them beside it.</summary>
+    public IReadOnlyList<string> Sizes { get; init; } = [];
+
+    /// <summary>Why the size typed cannot be set; null while it can.</summary>
+    public string? SizeRefusal { get; init; }
+}
 
 /// <summary>The Border tab (ADR-0071).</summary>
 /// <param name="LineStyles">The line styles in Excel's two columns, each from the top.</param>

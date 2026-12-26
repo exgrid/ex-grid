@@ -75,8 +75,11 @@ export async function checkReactStarter({ starter, version, family }) {
             dependencies: Object.fromEntries(Object.entries(manifest.dependencies).map(([dependency, range]) => [dependency, dependency in fromTarball ? fromTarball[dependency] : range])),
             overrides: fromTarball,
         }, null, 2)}\n`);
+        // What the registry held an hour ago, as in tools/npm-package/check.mjs: a version published this minute can be
+        // named by one of its answers and unknown to the next.
+        const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
         try {
-            execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel', 'error'], { cwd: app, stdio: 'inherit', shell });
+            execFileSync('npm', ['install', `--before=${anHourAgo}`, '--no-audit', '--no-fund', '--loglevel', 'error'], { cwd: app, stdio: 'inherit', shell });
             for (const dependency of takes) {
                 const installed = JSON.parse(fs.readFileSync(path.join(app, 'node_modules', dependency, 'package.json'), 'utf8'));
                 if (installed.version !== version) failures.push(`${chrome}: the application installed ${dependency} ${installed.version}, not the packed ${version}.`);

@@ -23,6 +23,12 @@ copy of it. A pivot layout's JSON had no schema anywhere: its readers, C#'s `Piv
 
 The two copies of `draw_board`'s definition, `BoardSpec.Tool` and `boardSpecTool`, were kept equal by hand.
 
+*(2026-12-24, [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md): a chart
+draws bars. The definition now names the `amount` kind and its `stack` where it said that a chart draws no bars, and
+is about 600 characters longer for it. With the `change` kind, its `total` and its `sum`
+([ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md)) and the Down axis it is some 1,100 more. The
+trial below is of the definition as it was.)*
+
 ## Decisions
 
 - **`draw_board`'s schema describes a chart view and a pivot's layout in full.** A chart view is the Chart Spec of an
@@ -51,11 +57,21 @@ The two copies of `draw_board`'s definition, `BoardSpec.Tool` and `boardSpecTool
   readers in one way: a member they pass over, and `toggledItems`, are not in it, as an AI has nothing to say with
   them. Checked when it was written, with a JSON Schema validator: every Board `tests/cases/board` accepts passes it,
   as do the layouts `tests/cases/pivot/layout-json.json` accepts but for those two, and the C# suites' Chart Specs.
-- **One file holds the definitions, and both copies are held to it.** `tests/cases/board/tools.json` holds the name,
-  description and schema of `draw_board` and of `describe_data` (ADR-0720); Vitest holds `boardSpecTool` and
-  `describeDataTool`, and xUnit `BoardSpec.Tool` and `BoardSpec.DescribeTool`, to it, as the MCP servers' tools are
-  held to theirs (ADR-0540), so neither copy moves alone. xUnit also holds the Board's chart
-  definitions to `ChartSpec.Tool`'s, so a change to the Chart Spec's schema that the Board's misses fails.
+- **One file holds each definition, and both packages are built from it** *(rewritten 2026-12-25, in the refactoring
+  before 0.7.0)*. `packages/board/src/tools/` holds a JSON file for each of `draw_board`, `describe_data` (ADR-0720)
+  and `read_sheet` (ADR-0805): its name, its description and its schema, as JSON. `@ex-grid/board` imports it and
+  ExBoard embeds it as it is built, and each hands a host the schema as text, without spaces. The definitions of the
+  Chart Spec that `draw_board` and `draw_chart` both say are a file of their own,
+  `packages/shared/src/chart-spec-definitions.json`; the rest of `draw_chart`, which only C# hands out, is
+  `dotnet/src/ExChart.Engine/Tools/draw-chart.json`. Both suites check that a tool is what its files write, and that a
+  schema holds every definition it refers to and no other.
+  Until then there were three copies: the TypeScript text, the C# text, and `tests/cases/board/tools.json`, which held
+  the two to itself. None could move alone, but the definition had grown to some 71,000 characters, and each of the 69
+  commits that had changed it was made in all three by hand, a chart's definition in `ChartSpec.cs` as well.
+- *2026-12-26:* with the scales of a chart's vertical axes ([ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md)) and the 3D surface ([ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md)), `draw_board`'s definition is some
+  91,800 characters. The surface's words are in the shared file now, and `draw_chart` reads them from there. With what an AI draws on a chart
+  ([ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md)) it is some 94,000,
+  and with what is new of a surface ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md) to 0969) some 97,800.
 
 ## How it was checked
 
@@ -73,10 +89,18 @@ against a budget, the three desks with the biggest total P&L with months across,
 - **With this definition**, its call was accepted as written: the months as levels with a note that a chart draws no
   bars, the pivot tabular with the top three desks, and the P&L column toned `negative`.
 
+*(2026-12-24)* Tried again with groups and computed columns in the definition, the same model captioned a pivot's value `Budget`,
+over an input with a column `budget`. Excel has no such report and the engine throws for it (ADR-0060), so `draw_board` threw
+too, and the model was told nothing it could act on. **What a pivot layout's reader leaves to the engine is now refused as the
+Board is read, by its path**: a value's caption that is a column's name, another value's or empty; a field that stands in two
+places; a sort or a Value Filter by a value the pivot does not have; a Label or Value Filter on a field of `filters`. The
+definition says that a caption is never a column's name, and that `top` and `bottom` need their `basis`, which it had called
+optional.
+
 ## Consequences
 
 - A host that hands `draw_board` to its AI changes nothing: the definition it reads is longer.
-- A change to the Chart Spec's schema is made in `ChartSpec.cs` and in the Board's definition together, with its Change
+- A change to the Chart Spec's schema is made in `chart-spec-definitions.json`, where both tools take it, with its Change
   Note (ADR-0320), and a change to a pivot layout's JSON is made in the Board's schema too.
 - `draw_chart` stays as it is (ADR-0340), and still describes a surface.
 - Not decided here: whether the Script Core ships `draw_chart`, and a sheet as a Board view, which would add its own

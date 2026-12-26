@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ExGrid;
 
-// The View State's JSON form, version 1 (ADR-0207), as the documents the source-generated context
+// The View State's JSON form, versions 1 and 2 (ADR-0207, ADR-0852), as the documents the source-generated context
 // below reads and writes. Internal: a Consumer goes through GridViewStateJson and needs no options,
 // no converters and no context of their own, and the form is the same under reflection and under
 // trimming. A member is the part it names and nothing is guessed: the enum names, a width and an
@@ -50,6 +50,7 @@ internal sealed class ColumnDocument
     public required string Column { get; init; }
     public required JsonElement Width { get; init; }
     public required bool Pinned { get; init; }
+    public bool? PinnedTrailing { get; init; }
 }
 
 internal sealed class SortDocument
@@ -61,12 +62,38 @@ internal sealed class SortDocument
 internal sealed class FilterDocument
 {
     public required Dictionary<string, FilterSpecDocument> Columns { get; init; }
+    public SearchDocument? Search { get; init; }
+    public GroupDocument? Where { get; init; }
+}
+
+/// <summary>A group of conditions across columns (ADR-0855).</summary>
+internal sealed class GroupDocument
+{
+    public required string Combinator { get; init; }
+    public required List<ConditionDocument?> Conditions { get; init; }
+}
+
+/// <summary>A condition of a group: a group's two members, or a column's two, which the reader holds together.</summary>
+internal sealed class ConditionDocument
+{
+    public string? Combinator { get; init; }
+    public List<ConditionDocument?>? Conditions { get; init; }
+    public string? Column { get; init; }
+    public FilterSpecDocument? Spec { get; init; }
+}
+
+/// <summary>What the rows are searched for, of version 2 (ADR-0852).</summary>
+internal sealed class SearchDocument
+{
+    public required string Text { get; init; }
+    public required List<string> Columns { get; init; }
 }
 
 internal sealed class FilterSpecDocument
 {
     public required string Combinator { get; init; }
     public required List<ClauseDocument> Clauses { get; init; }
+    public string? Period { get; init; }
 }
 
 /// <summary>One condition: its operator, and the operand or the operands it takes; a null among the

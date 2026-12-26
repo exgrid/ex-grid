@@ -34,6 +34,140 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Rows of their own height">
+        <p>
+            <code>RowHeight</code> is the height of every row that has none of its own. A source gives a row one: set
+            <code>RowHeightOf</code> on what <code>GridSource.From</code> returns (<code>rowHeightOf</code> among the
+            options in script), and answer a height in pixels, or null for the grid's. It is asked of every row of
+            the result, the group, subtotal and trailing rows among them, each time the result changes, so a row
+            keeps its height through a Sort and a Filter. Where a height comes from somewhere other than the row,
+            call <code>RowHeightsChanged()</code> when it does.
+        </p>
+        <p>
+            The grid still measures nothing. It adds the heights up and places the rows, the selection's outline,
+            the Cell Editor, the scroll bar, the Pinned Rows and the group rows held under the header by the sum, at a
+            million rows as at a hundred, and it paints only the rows on screen. A height is at least 1&nbsp;px. When the heights
+            above the rows you are reading change, the row at the top edge stays where it is.
+            <kbd>Page Down</kbd> goes on by the rows that fit, however many that is, and a row taller than the
+            Viewport is shown from its top and read by scrolling. The text of a taller row keeps the line it has in a row of
+            the usual height.
+        </p>
+        <p>
+            A server knows the heights of rows the grid has not asked for, so with <code>GridSource.Fetch</code> the
+            page carries them: <code>GridPage.RowHeights</code>, made with <code>RowHeights.Of</code> from runs of
+            rows at one height, by position in the whole result. They stand until the order or the total moves; the
+            page that says so names them again. A source of your own says them through <code>IRowHeightsSource</code>,
+            and in script in its state's <code>rowHeights</code>.
+        </p>
+        <p>
+            A result with heights of its own may be up to 134,217,712&nbsp;px tall, four times what a browser scrolls:
+            past that limit the scroll bar moves over more than its own distance, as it already does on a zoomed page, and
+            every row can still be reached. Taller is refused by name.
+        </p>
+        <DocsExample Title="Large positions in rows of their own height" Builtin="typeof(OwnRowHeights)" Mud="typeof(OwnRowHeightsMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Give the large positions another height: the first row in view stays. Select across them, sort by
+            Quantity, or press <kbd>Page Down</kbd>: every row is where its height puts it.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="A height set by the user">
+        <p>
+            Hear <code>OnRowHeightChanged</code> (<code>onRowHeightChanged</code> in React) and every Row Heading has a lower
+            edge to drag, as in Excel. A line shows where the row will end, and the height is told when the button is let go.
+            On one of several rows wholly selected it is told for all of them, as runs of positions, so a million rows
+            are one run. Double-click the edge to ask for the height the row needs, which arrives as null
+            (<code>undefined</code> in script).
+        </p>
+        <p>
+            The grid only tells it. The page keeps the height wherever it keeps the user's choices, by the row's key,
+            answers it from <code>RowHeightOf</code> and calls <code>RowHeightsChanged()</code>. The positions are those of
+            the order named by <code>RowSequenceVersion</code>; a drag during which the rows moved tells nothing.
+        </p>
+        <p>
+            Without a mouse, the Context Menu has <b>Row height…</b>, which takes a number of pixels from 10 to 4,096, and
+            <b>Fit row height</b>: press <kbd>Shift</kbd>+<kbd>F10</kbd>, or press and hold a row on a touch screen. They
+            work with no Row Headings on the grid too.
+        </p>
+        <DocsExample Title="Rows a user makes taller" Builtin="typeof(DraggedRowHeights)" Mud="typeof(DraggedRowHeightsMud)"
+                     Files="@(["Examples/Grid/Position.cs", "wwwroot/js/row-headings.js"])">
+            Drag the line under a row's number. Press a number and Shift+press another, then drag one of their edges: all of
+            them take the height. Sort by P&amp;L: each row keeps its own.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Text that wraps">
+        <p>
+            Set <code>Wrap = new()</code> on a text column (<code>wrap: true</code> in script) and its text stands on as many
+            lines as it takes in the column's width, its own line breaks included. Over <code>GridSource.From</code> each
+            row is as tall as its text, at a million rows as at ten. <code>Wrap = new(maxLines: 2)</code>
+            (<code>wrap: { maxLines: 2 }</code>) bounds what a row grows for; a cell with more lines than its row shows ends
+            in an ellipsis, and its whole value is what a screen reader hears, and what is copied and found.
+        </p>
+        <p>
+            English breaks at spaces and hyphens, Japanese and Chinese between characters, with no line starting with a
+            closing mark or ending with an opening one. The grid breaks the lines itself, by the widths of the font it paints
+            in, so the height of a row far below is known without painting it. Only text wraps: a number or a date over two
+            lines would read as two, and is shown whole or as <code>####</code>. A column that wraps declares a width.
+        </p>
+        <p>
+            A height of the row's own, <a href="#rows-of-their-own-height"><code>RowHeightOf</code></a>'s, comes before the
+            one its text asks for. So a row
+            <a href="#a-height-set-by-the-user">a user dragged</a> stays as dragged, and a double click on its edge, which the page
+            answers by dropping the height it kept, fits it to its text again.
+        </p>
+        <p>
+            With <code>GridSource.Fetch</code> the grid does not have every row to count, so rows keep their height, and a
+            wrapped cell shows the lines that holds; a server that wants them taller names the heights with its page. A source of your own is
+            told what to count by through <code>IRowFitSource</code> (<code>setRowFit</code> in script).
+            Counting a million notes takes about a second, once, when they arrive and when the column's width changes.
+        </p>
+        <p>
+            An editable cell of such a column is edited on its lines, and so is any text that has line breaks, in the
+            cell and in the Formula Bar. <kbd>Alt</kbd>+<kbd>Enter</kbd> breaks a line, as in Excel, and <kbd>Enter</kbd>
+            commits; in the dialog a touch opens, <kbd>Enter</kbd> breaks a line and OK commits. The editor grows with what is typed, and
+            the row follows once it is committed. A cell editor of your own is told by <code>Lines</code> (<code>lines</code> in script)
+            to draw a <code>textarea</code>.
+        </p>
+        <DocsExample Title="Notes as tall as their text" Builtin="typeof(WrappedNotes)" Mud="typeof(WrappedNotesMud)"
+                     Files="@(["Examples/Grid/DeskNote.cs"])">
+            Drag the right edge of Note, or double-click it: the lines break again and the rows follow. Next step asks its
+            row for two lines at most. Double-click a note to edit it, and press Alt+Enter for another line.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Repeated values shown once">
+        <p>
+            In a list by desk and trader the same names stand in row after row. Set
+            <code>RepeatedValues = RepeatedValues.Once</code> on a column (<code>repeatedValues: 'once'</code> in script) and the rows one after
+            another that hold the same value are painted as one, with the value at the top and no line between them. The value stays in sight:
+            once the first of the rows has scrolled away, the next one shows it.
+        </p>
+        <p>
+            <strong>Only the look is joined.</strong> Every row still holds its value, and is selected, copied, edited, sorted and filtered by itself:
+            press the empty cell three rows down, copy it, and you have the desk's name. A screen reader hears the value in every row. A cell a
+            Find marks, one with a Cell State, a bar, an icon or a mark, and one whose Change Highlight is lit show their value too, so that a mark is never on a cell that looks empty.
+        </p>
+        <p>
+            The values are compared, not their texts: two prices that both read <code>1.23</code> and differ in the third decimal stay two. A blank
+            joins nothing. Where several columns are declared so, a name that goes on across two desks is shown again under the second one. A
+            group or total row, an open Row Panel, the Pinned Rows and a page's edge end a run too, and in a tree only rows at one depth are joined. The order is yours or your user's to choose: sort by
+            another column, and the names come back wherever their rows no longer stand together.
+        </p>
+        <p>
+            The built-in look draws no line between rows until you give <code>--ex-row-rule-color</code> a colour, as the Example does; the Wrappers have
+            theirs. A Row Stripe is left out of the joined cells. A column that paints a template, actions or checkboxes has no value of the grid's
+            to repeat, and is refused by name. To open and close the rows of a desk, or to total them, use
+            <a href="exgrid/data#row-groups-and-subtotals">Row groups</a>; for one cell that covers others and takes one value, as Excel's Merge Cells makes, use ExSheet's
+            <a href="exsheet/formatting#merged-cells">Merged Cells</a>.
+        </p>
+        <DocsExample Title="Positions by desk and trader" Builtin="typeof(PositionsByDesk)" Mud="typeof(PositionsByDeskMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Scroll, and Desk and Trader keep their names under the header. Press an empty cell of Trader and copy it. Then sort by P&amp;L from its
+            column's menu.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Font size and family">
         <p>
             The Density's type size is 14&nbsp;px, 12&nbsp;px under <code>Excel</code>, in the stylesheet's family or a
@@ -46,7 +180,8 @@
         </p>
         <p>
             A web font that loads after the first paint is read again once, and the grids that use it redraw their
-            <code>####</code>; one that fails to load is told to <code>OnFontProblem</code>, while the grid keeps the
+            <code>####</code>; one that fails to load is told to <code>OnFontProblem</code> (not in Safari, which does not
+            say that a font failed), while the grid keeps the
             widths of the face the browser fell back to, which is the face it paints. A size whose line, 1.2 times the
             size, is taller than the row or the header is refused by name: give a taller <code>RowHeight</code> and
             <code>HeaderHeight</code>, or a smaller font. A family that is blank or holds <code>; { } &lt; &gt; \</code> is
@@ -68,7 +203,8 @@
             ExSheet and ExPivot take the same <code>Font</code>: see
             <a href="exsheet#a-sheet-in-any-font-size">a sheet in any font size</a> and
             <a href="expivot#a-pivot-in-any-font-size">a pivot in any font size</a>. A Consumer that sized something with
-            the helpers hears a web font arrive with <code>onGridFontLoaded</code>, and asks them again.
+            the helpers hears a web font arrive with <code>onGridFontLoaded</code>, or with <code>onGridCellFontLoaded</code> where it is a
+            cell's own font, and asks them again.
         </p>
         <DocsExample Title="A grid at any size and family" Builtin="typeof(SizedFontGrid)" Mud="typeof(SizedFontGridMud)"
                      Files="@(["Examples/Grid/Position.cs"])" />
@@ -87,18 +223,21 @@
                 <tr><td><code>--ex-pinned-background</code></td><td>The ground of pinned cells, which must be opaque.</td></tr>
                 <tr><td><code>--ex-header-background</code>, <code>--ex-header-color</code>, <code>--ex-header-rule-color</code></td><td>The header band.</td></tr>
                 <tr><td><code>--ex-row-rule-color</code>, <code>--ex-column-rule-color</code></td><td>Lines between rows and columns; transparent until set.</td></tr>
-                <tr><td><code>--ex-row-stripe-background</code></td><td>Row Stripes.</td></tr>
+                <tr><td><code>--ex-pinned-trailing-rule-color</code></td><td>The line where the columns pinned at the right edge begin; the header rule's colour unless you set it.</td></tr>
+                <tr><td><code>--ex-row-stripe-background</code></td><td>Row Stripes. Under ExGrid.MudBlazor it is the palette's own, at no more than 8% in the dark scheme: MudBlazor's 20% leaves the text on it hard to read.</td></tr>
+                <tr><td><code>--ex-row-panel-background</code>, <code>--ex-row-panel-rule-color</code>, <code>--ex-row-panel-padding</code></td><td>A <a href="exgrid/data#a-panel-under-a-row">panel under a row</a>: its ground, the grid's unless you set it; the line along its lower edge, the rows' line unless you set it; and the room round what is in it, 8px unless you set it, which counts in the height you give the panel.</td></tr>
                 <tr><td><code>--ex-selection-fill</code>, <code>--ex-selection-outline</code>, <code>--ex-focus-outline</code>, <code>--ex-focus-among-ranges-outline</code></td><td>The selection and the Focus cell. The fill lies over the cells' text, so give it a translucent colour. The last is the Focus's thin border among several ranges, and is the Focus outline's colour unless you set it.</td></tr>
                 <tr><td><code>--ex-heading-mark</code></td><td>The Heading Mark's line and all-selected corner triangle. The Focus outline's colour unless you set it.</td></tr>
                 <tr><td><code>--ex-heading-mark-color</code></td><td>The marked Heading's letters. Text needs 4.5:1 against the shades below, where a line needs 3:1, so the letters have a token of their own; <code>--ex-heading-mark</code>'s colour unless you set it.</td></tr>
                 <tr><td><code>--ex-heading-mark-background</code>, <code>--ex-heading-mark-whole-background</code></td><td>The marked Heading's ground: the first for part of a column or row, the second when every cell in it is selected.</td></tr>
                 <tr><td><code>--ex-focus-row-fill</code>, <code>--ex-focus-column-fill</code>, <code>--ex-row-hover-background</code></td><td>The Focus row, Focus column and hover bands. They lie over the cells' text, as the selection does, so give each a translucent colour: an opaque one hides the values in its row. The Focus column's is the Focus row's unless set.</td></tr>
-                <tr><td><code>--ex-tone-positive-color</code>, <code>--ex-tone-negative-color</code></td><td>Tones. Unset, a toned cell looks like any other.</td></tr>
-                <tr><td><code>--ex-state-stale-color</code>, <code>--ex-state-error-color</code>, <code>--ex-state-missing-background</code>, <code>--ex-state-modified-mark</code></td><td>Cell States. Each is a colour: the modified mark's is the corner triangle's.</td></tr>
+                <tr><td><code>--ex-tone-positive-color</code>, <code>--ex-tone-negative-color</code></td><td>Tones. Unset, a toned cell looks like any other. Each Wrapper takes its palette's error and success, darkened in a light scheme and lightened in a dark one until the figure reads at 4.5:1, on a stripe, the selection and the Change Highlight too. Set them to have the palette's own colours back.</td></tr>
+                <tr><td><code>--ex-state-stale-color</code>, <code>--ex-state-error-color</code>, <code>--ex-state-missing-background</code>, <code>--ex-state-modified-mark</code>, <code>--ex-state-generated-mark</code></td><td>Cell States. Each is a colour: the modified mark's is the corner triangle's, the generated mark's the star's. Unset, the stale and the error colour are lighter in a dark scheme.</td></tr>
                 <tr><td><code>--ex-message-color</code>, <code>--ex-message-outline</code></td><td>A cell's message that is no error's: its text, the header's unless you set it, and its whole outline, by default one pixel of the text's colour at 45%. The message of an Error cell, and a Reject's, are drawn in <code>--ex-state-error-color</code>.</td></tr>
-                <tr><td><code>--ex-change-highlight-background</code></td><td>The Change Highlight on live data.</td></tr>
-                <tr><td><code>--ex-match-mark-fill</code>, <code>--ex-match-mark-current-fill</code></td><td>The matches on screen while the find panel holds a search, and the current match: by default a light and a strong tint of one orange (<code>#ff9632</code> at 25% and 55%), apart from the Change Highlight's yellow.</td></tr>
-                <tr><td><code>--ex-pasting-bar</code>, <code>--ex-pasting-bar-height</code>, <code>--ex-pasting-cursor</code></td><td>A paste under way: the bar across the grid's top edge (<code>Highlight</code>, 3px) and the pointer over it (<code>progress</code>), from the paste's start until it lands or is refused. See Clipboard. They paint work you run through <code>CancellableInOrderAsync</code> the same way, such as ExSheet opening a file.</td></tr>
+                <tr><td><code>--ex-change-highlight-background</code></td><td>The Change Highlight on <a href="exgrid/data#live-updates-and-the-change-highlight">live data</a>: a light tint of blue unless you set it. It lies under the text, so give it a translucent colour.</td></tr>
+                <tr><td><code>--ex-match-mark-fill</code>, <code>--ex-match-mark-current-fill</code></td><td>The matches on screen while the find panel holds a search, and the current match: by default a light and a strong tint of one orange (<code>#ff9632</code> at 25% and 55%), apart from the Change Highlight's blue.</td></tr>
+                <tr><td><code>--ex-pasting-bar</code>, <code>--ex-pasting-bar-height</code>, <code>--ex-pasting-cursor</code></td><td>A paste under way: the bar across the grid's top edge (the Focus outline's colour, <code>Highlight</code> where nothing sets that; 3px) and the pointer over it (<code>progress</code>), from the paste's start until it lands or is refused. See Clipboard. They paint work you run through <code>CancellableInOrderAsync</code> the same way, such as ExSheet opening a file. For a <a href="exgrid/clipboard#a-copy-that-takes-time">copy that takes time</a> the bar is as long as the part done, over a paler track.</td></tr>
+                <tr><td><code>--ex-copy-notice-background</code>, <code>--ex-copy-notice-color</code></td><td>The line under the header that says how far a copy has come and what became of it: its ground and its text, the header's unless you set them. A refused copy's words are in <code>--ex-state-error-color</code>.</td></tr>
             </tbody>
         </MudSimpleTable>
         <p>
@@ -123,7 +262,7 @@
             the grid has a Headings corner, its triangle takes the mark's colour when every cell is selected.
             <code>--ex-heading-mark</code> colours the line and triangle, using the Focus outline's colour
             unless you set it, and <code>--ex-heading-mark-color</code> the letters, using the line's colour unless
-            you set it. The two background tokens above set the shades. A bare grid uses system colours; the
+            you set it, or the header's text where neither the line nor the Focus outline has one. The two background tokens above set the shades. A bare grid uses system colours; the
             Wrappers (ExGrid.MudBlazor, <code>@@ex-grid/mantine</code>, <code>@@ex-grid/mui</code>) use their theme, with the
             primary for the line and, for the letters, the primary darkened in a light scheme and lightened in a
             dark one until it reads as text (4.5:1) on either shade, whatever primary the theme has. The line, the
@@ -153,7 +292,8 @@
             rule, in <code>--ex-heading-gap-color</code>, which is the text's colour at 55% unless you set it. It
             only paints: the grid knows nothing of what you left out. Give <code>rowNumber</code> too, the number of a
             position's row, and the grid's words (a line of Find All's list, a cell a Replace could not write, the Cell
-            Editor's name) say the number its heading shows.
+            Editor's name, and what a screen reader calls the Row height… form while no Row Headings are shown) say the
+            number its heading shows.
         </p>
         <p>
             The font family is the exception. The grid decides whether a number fits — or becomes <code>####</code> —
@@ -197,11 +337,12 @@
         <h3 class="mud-typography mud-typography-h6 docs-example-title">Cell States</h3>
         <p>
             A tone is derived from the value. A <strong>Cell State</strong> is what only your application knows
-            about a cell — <code>Stale</code>, <code>Missing</code>, <code>Error</code> or <code>Modified</code> —
+            about a cell — <code>Stale</code>, <code>Missing</code>, <code>Error</code>, <code>Modified</code> or
+            <code>Generated</code>, a value an AI wrote —
             asked for through the <code>CellState</code> delegate, once per painted cell. Keep it in a field and keep
             it to a lookup; hand over a new delegate when the answers change. In ExGrid for React it is
             <code>cellState</code>, answering <code>'stale'</code>, <code>'missing'</code>, <code>'error'</code>,
-            <code>'modified'</code> or <code>'normal'</code>. Under <code>MantineExGrid</code> or <code>MuiExGrid</code>,
+            <code>'modified'</code>, <code>'generated'</code> or <code>'normal'</code>. Under <code>MantineExGrid</code> or <code>MuiExGrid</code>,
             a token in the Wrapper's <code>style</code> overrides the one its stylesheet maps onto the theme.
         </p>
         <p>
@@ -230,7 +371,7 @@
             value someone changed, is the cell's <strong>appearance</strong>: <code>CellAppearance</code>, asked for
             by (row, column) through the delegate of the same name, as a <code>CellState</code> is. It holds a Font
             (<code>FontColour</code>, <code>Bold</code>, <code>Italic</code>, <code>Underline</code>,
-            <code>Strikethrough</code>), a <code>Fill</code> and a Border on each side, and each is painted as Excel
+            <code>Strikethrough</code>, and a <code>Font</code> of a size, a family or both), a <code>Fill</code> and a Border on each side, and each is painted as Excel
             paints it. Its colours are <code>RgbColour</code> values you record, not tokens, so they do not follow the
             colour scheme by themselves: answer with the scheme in force and hand over a new delegate when it changes.
             Keep the delegate in a field and keep it to a lookup. In ExGrid for React it is
@@ -239,7 +380,15 @@
         <p>
             A Fill covers the gridlines at the cell's edges. A Font gives way on a Stale or Error cell, whose state
             must not be the one that disappears. A bold cell is judged by the bold widths, so a bold number that fits
-            only at the regular widths becomes <code>####</code>. No field changes a cell's height or width.
+            only at the regular widths becomes <code>####</code>, and an Auto width or Size to fit makes room for it as bold.
+        </p>
+        <p>
+            <strong>A cell in a font of its own</strong> names it as the grid's own <code>Font</code> is named: a <code>GridFont</code> of a size in pixels, a CSS family, or
+            both, each the grid's where you leave it out. The browser measures it once per page, for the weights your cells use, and the cell is judged by
+            its widths. <strong>It does not make its row taller by itself.</strong> In ExGrid for React, a grid that says how its cells are laid out
+            (<code>cellLayout</code>) has its source fit each row to its fonts, as ExSheet does; elsewhere, and in Blazor, name the row's height from your source
+            (<a href="exgrid/appearance#rows-of-their-own-height">Rows of their own height</a>), or the text is cut at the row's edge. A cell of a column that wraps takes no
+            font of its own in Blazor, and one is refused by name.
         </p>
         <p>
             <strong>A Split Fill</strong> paints two colours, divided by the cell's diagonal from its top-right corner
@@ -262,13 +411,139 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Bars and icons in a cell">
+        <p>
+            Two more parts of a cell's appearance draw beside its text rather than colouring it: a
+            <strong>Cell Bar</strong> behind the number and a <strong>Cell Icon</strong> at its left. The grid knows
+            what neither means. You work out how long a bar is and which icon a value deserves, and the grid draws it.
+        </p>
+        <p>
+            <strong>A bar</strong> (<code>Bar</code>, <code>bar</code> in React) runs from one share of the cell's width
+            to another, 0 being its left edge and 1 its right one, in one colour. It may thin out towards one end
+            (<code>Fade</code>), have an outline (<code>BorderColour</code>) and grow from a dashed <code>Axis</code>, so
+            a column of gains and losses can run both ways from the middle. It lies over the cell's Fill and beneath its
+            text, and the text stays where it was. Work out the largest number once, over the rows you show: the
+            delegate is asked for every painted cell and stays a lookup.
+        </p>
+        <p>
+            <strong>An icon</strong> (<code>Icon</code>, <code>icon</code> in React) is a drawing of your own: SVG paths in
+            a box of 16 by 16, and a label. A screen reader is told the label after the cell's value, so say what the
+            icon says ("over its limit") and not what it looks like; an empty label is refused by name. The icon is as
+            tall as the text and takes room from it: a number that no longer fits beside its icon becomes
+            <code>####</code>, and an Auto width leaves the room.
+        </p>
+        <p>
+            To show a bar or an icon without the number in ExGrid for React, have <code>paintedText</code> answer an
+            empty string for the cell. The icon then stands where the text would, and the cell keeps its value for a
+            copy, a search and a screen reader. The Blazor component does not take <code>paintedText</code>. A share outside 0 to 1, or a bar that ends before
+            it begins, is refused rather than drawn as something else. ExSheet draws Excel's
+            <a href="exsheet/formatting#data-bars-and-icon-sets">Data Bars and Icon Sets</a> with these two.
+        </p>
+        <DocsExample Title="Limits and gains" Builtin="typeof(BarsAndIcons)" Mud="typeof(BarsAndIconsMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            A limit past 80% is amber and one passed is red with a warning beside it. The gains and losses are measured
+            against the largest of them, from an axis in the middle.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Small charts in cells">
+        <p>
+            A row's own history reads best beside its figures: twelve months of a desk next to its December. A
+            <strong>Cell Sparkline</strong> (<code>Sparkline</code>, <code>sparkline</code> in React) is one more part of the
+            cell's appearance, a small chart beside the text or behind it. <code>CellSparkline.Of</code> (<code>cellSparkline</code> in
+            React) makes one from a row's numbers:
+        </p>
+        <ul>
+            <li>
+                <strong>A line</strong>, with a dot in a colour of yours at the first, the last, the lowest or the highest
+                number. It lies between the row's own lowest and highest number, so two rows show their shapes and are not to
+                be compared by height. To compare them, give every row the same <code>Low</code> and <code>High</code>
+                (<code>low</code> and <code>high</code>), worked out once over all the rows.
+            </li>
+            <li>
+                <strong>Columns</strong>, one a number, always from zero: a figure of 98 stands nearly as high as one of 100.
+            </li>
+            <li><strong>Wins and losses</strong>: a column of one height, up or down by the number's sign.</li>
+        </ul>
+        <p>
+            A missing number (<code>null</code>) is a gap, never a zero, and a line is not drawn over it. A number outside the
+            ends you give is refused, not drawn at the edge as if it stood there. A line of more than 200 numbers keeps the
+            lowest and the highest of each stretch, so that no spike is lost.
+        </p>
+        <p>
+            Give it a width with <code>WidthPx</code> (<code>widthPx</code>) and it stands at the cell's left, out of the
+            text's way: an Auto width makes room for both, and a number that does not fit beside it shows <code>####</code>.
+            Without one it is stretched over the whole cell, behind the text; paint no text to show it alone. The label is
+            asked for, and a screen reader is told it after the cell's value: say what matters, "from 680 in January, between
+            220 and 1,940". There is no tooltip on a point. What is to be read exactly belongs in a <a href="exchart">chart</a>.
+        </p>
+        <DocsExample Title="A year in a cell" Builtin="typeof(SmallCharts)" Mud="typeof(SmallChartsMud)"
+                     Files="@(["Examples/Grid/DeskYear.cs"])">
+            Each desk's twelve months as a line, as columns and as wins and losses. On its own scale each line shows its
+            shape; on one scale for every desk their sizes show. Emerging markets has no figure for April.
+        </DocsExample>
+        <p>
+            A few columns of small charts cost what as many columns of bars cost, and the grid scrolls as before. The drawing
+            is made by you: keep it by its row, as the Example does, because the grid asks for a cell's appearance each time
+            it paints the row.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Cells coloured by their numbers">
+        <p>
+            <code>CellColourScale</code> (<code>cellColourScale</code> in React) turns a number into a cell's fill, as
+            Excel's colour scales do: name two points or more, each a number and its colour, and a number between two of them
+            has a colour between theirs. It also answers the text's colour, black or white, whichever reads better on that
+            fill, so a dark page does not write pale text on a pale cell. A missing number has no colour.
+        </p>
+        <p>
+            The points are yours to work out, once and over every row. The grid holds only the rows it shows, and a scale
+            taken from those would change a cell's colour as the user scrolls. The number stays in the cell: a reader who
+            does not tell the colours apart still has it. In ExSheet a
+            <a href="exsheet/formatting#conditional-formatting">colour scale</a> is one of its conditional formats, and
+            ExPivot has them on a value field.
+        </p>
+        <DocsExample Title="Months in colour" Builtin="typeof(MonthsInColour)" Mud="typeof(MonthsInColourMud)"
+                     Files="@(["Examples/Grid/DeskYear.cs"])">
+            Losses in red and gains in blue, on one scale that has zero in its middle.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="A mark in a cell's corner">
+        <p>
+            A cell that has something said about it, a question, a note, a warning of yours, can wear a small triangle in its
+            top-right corner, as a commented cell does in Excel. It is one more part of the cell's appearance, a
+            <strong>Cell Mark</strong> (<code>Mark</code>, <code>mark</code> in React): a colour of yours, and a label a
+            screen reader is told after the cell's value, "98.40, has an open question". An empty label is refused by name.
+        </p>
+        <p>
+            The mark takes no room. The text stays where it was, a number that fitted still fits, and it shows beside a bar,
+            an icon or a Fill. It says that there is something to read and not what: answer the sentence from
+            <code>CellMessageOf</code> (<code>cellMessage</code> in React), and the grid shows it once the Focus or the
+            pointer rests on the cell. ExSheet marks its
+            <a href="exsheet/workbook#notes-and-comments">Notes and Comments</a> with it.
+        </p>
+        <p>
+            To let the user write what is said, declare a key of yours, <kbd>Shift+F2</kbd> as Excel does (it is no key of the
+            grid's), and in React open your own panel from it with
+            <code>openPopover(content, label, closed, 'besideFocus')</code> on the ref. The panel then stands beside the
+            Focus's cell, or under or over it in a grid as narrow as a phone, so the cell stays in sight.
+        </p>
+        <DocsExample Title="Questions on a desk's positions" Builtin="typeof(CornerMarks)" Mud="typeof(CornerMarksMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Two prices have an open question and one quantity an answered one. Rest the pointer on a marked cell, or move the
+            Focus there with the arrow keys, to read it.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Dark scheme">
         <p>
             Untouched, the built-in grid paints with the system colours <code>Canvas</code> and <code>CanvasText</code>,
             so it follows the page's <code>color-scheme</code> and the user's forced-colours setting with no work. Declare
             <code>color-scheme: dark</code> on your page and the grid is dark. Tokens you set can follow too, with
             <code>light-dark()</code>, as the theme above does. Inside a <code>MudExGridPaper</code>, the tokens come
-            from MudBlazor's palette, so the grid follows <code>MudThemeProvider</code>'s dark mode.
+            from MudBlazor's palette, so the grid follows <code>MudThemeProvider</code>'s dark mode. Text is held to 4.5:1 against
+            its ground in either scheme, under the built-in Chrome and the Wrappers alike, and every version is checked for it.
         </p>
         <p>
             Under forced colours (a Windows contrast theme), the browser discards every background and shadow. The
@@ -308,6 +583,16 @@
             for each when the page holds another version of it, as it does for its own
             (<a href="getting-started#when-a-page-holds-another-version-s-files">When a page holds another version's files</a>).
             <code>MudGridChrome</code> declares <code>mud-ex-grid.css</code>; the built-in Chrome declares none.
+        </p>
+        <p>
+            The built-in Chrome's commands, OK and Cancel are the browser's own buttons, so a rule your page has for every
+            <code>button</code> paints them as it paints yours. Whatever ground the grid itself paints, it paints the letters
+            on it too: <em>(Select All)</em>, the items of the figures menu, the labels of a form and the cells of a chart's table keep
+            the panel's text colour, under the pointer and while pressed as well, whatever your page's rules for
+            <code>button</code>, <code>label</code> or <code>td</code> say. The panels take the header's colours,
+            <code>--ex-header-background</code> and <code>--ex-header-color</code>. Under a Wrapper (ExGrid.MudBlazor,
+            <code>@@ex-grid/mantine</code>, <code>@@ex-grid/mui</code>) they stand on the theme's own surface instead, so a
+            header painted in the primary leaves its menus as the design system draws them.
         </p>
         <p>
             Chrome draws and calls back; the grid decides what every choice means. The same filter chosen under
@@ -422,7 +707,8 @@
         </p>
         <p>
             Three slots only show what the grid decides. <code>cellMessage</code> draws a cell's message in the grid's
-            tooltip below the cell: <code>context.message</code> is the Consumer's sentence or the Reject's,
+            tooltip below the cell: <code>context.message</code> is the Consumer's sentence, the Reject's or the whole
+            text of what is cut,
             <code>editorError</code> says which, and <code>cellState</code> is the state the cell is in. The grid's box
             is drawn as an error's for a Reject and for a cell in <code>'error'</code>, and as a description's
             otherwise; contents that colour the sentence themselves tell the two apart the same way.

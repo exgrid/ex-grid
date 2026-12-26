@@ -40,3 +40,6 @@ grid indices into the mesh it was handed, with the mesh's version; .NET turns th
 still formats no number and measures nothing. Colours are Visual Tokens the module reads from the stylesheet; it formats no number.
 
 The first version uses it for the FX volatility surface (the user, 2026-10-19).
+
+*2026-12-26.* A surface of more than 400 faces is painted on a canvas between two SVG layers, and what the pointer is on is the face in front, not the nearest point on the screen ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md)). It takes two fingers, leaves one that goes up or down to the page, and reads its points with
+the keys ([ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md)). Still nothing is measured: the canvas is as large as the drawing is, times the Device Pixel the browser tells.

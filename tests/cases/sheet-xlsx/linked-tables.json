@@ -243,7 +243,7 @@
               ],
               [
                 "xl/worksheets/sheet3.xml",
-                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c><c r=\"D1\" t=\"s\"><v>3</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>4</v></c><c r=\"B2\"><v>1000000.25</v></c><c r=\"C2\" t=\"b\"><v>1</v></c><c r=\"D2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>5</v></c><c r=\"B3\"><v>-250</v></c><c r=\"D3\" t=\"e\"><v>#N/A</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>6</v></c><c r=\"C4\" t=\"b\"><v>0</v></c><c r=\"D4\"><v>2</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"2\" max=\"2\" width=\"11.7109375\" customWidth=\"1\" /><col min=\"4\" max=\"4\" width=\"9.7109375\" customWidth=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c><c r=\"D1\" t=\"s\"><v>3</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>4</v></c><c r=\"B2\"><v>1000000.25</v></c><c r=\"C2\" t=\"b\"><v>1</v></c><c r=\"D2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>5</v></c><c r=\"B3\"><v>-250</v></c><c r=\"D3\" t=\"e\"><v>#N/A</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>6</v></c><c r=\"C4\" t=\"b\"><v>0</v></c><c r=\"D4\"><v>2</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
               ],
               [
                 "xl/worksheets/sheet4.xml",
@@ -299,7 +299,83 @@
       ]
     },
     {
-      "name": "ADR-0330 §6 (X1): opened again by ExSheet, a Formula that reads the Excel Table is refused by name, until ExSheet reads Excel Tables",
+      "name": "ADR-0891: a Linked Table's dates are written in the Number Format the caller names for their column, and each column as wide as its header, its text and its widest number",
+      "sheets": [
+        "Plan"
+      ],
+      "steps": [
+        {
+          "declareTable": {
+            "name": "Results",
+            "columns": [
+              "Desk",
+              "Day",
+              "PnL"
+            ]
+          }
+        },
+        {
+          "pushTable": {
+            "name": "Results",
+            "rows": [
+              [
+                "Rates and long-dated options",
+                46380,
+                -1234567
+              ],
+              [
+                "金利デスク",
+                46381,
+                0.5
+              ],
+              [
+                "FX",
+                null,
+                12
+              ]
+            ]
+          }
+        },
+        {
+          "save": {
+            "linkedTableFormats": {
+              "Results[Day]": "yyyy-mm-dd",
+              "Results[PnL]": "#,##0.00"
+            }
+          },
+          "parts": [
+            "xl/worksheets/sheet2.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/tables/table1.xml",
+              "xl/worksheets/_rels/sheet2.xml.rels",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"28.7109375\" customWidth=\"1\" /><col min=\"2\" max=\"2\" width=\"11.7109375\" customWidth=\"1\" /><col min=\"3\" max=\"3\" width=\"14.7109375\" customWidth=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c><c r=\"C1\" t=\"s\"><v>2</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>3</v></c><c r=\"B2\" s=\"1\"><v>46380</v></c><c r=\"C2\" s=\"2\"><v>-1234567</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>4</v></c><c r=\"B3\" s=\"1\"><v>46381</v></c><c r=\"C3\" s=\"2\"><v>0.5</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>5</v></c><c r=\"C4\" s=\"2\"><v>12</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\" /></numFmts><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"4\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0833 (SH-150): opened again by ExSheet, each Linked Table is a Sheet Table on the worksheet of its name, and the Formulas that read it read its cells",
       "sheets": [
         "Trades",
         "Summary"
@@ -409,20 +485,197 @@
         {
           "open": "saved",
           "expect": {
-            "refused": {
-              "reason": "excelTable",
-              "sheet": "Trades",
-              "cell": "A1",
-              "held": "=SUM(Positions[PV])",
-              "message": "Sheet 'Trades', cell A1 (=SUM(Positions[PV])): The Formula reads an Excel Table, which ExSheet does not read.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Positions[PV])"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=XLOOKUP(\"APAC\",Positions[Desk],Positions[PV])"
+                    },
+                    {
+                      "at": "A3",
+                      "formula": "=SUM(Positions[Total'#])"
+                    },
+                    {
+                      "at": "A4",
+                      "formula": "=Rates[Rate]*2"
+                    }
+                  ]
+                },
+                {
+                  "name": "Summary",
+                  "cells": [
+                    {
+                      "at": "B2",
+                      "formula": "=COUNTA(Positions[Desk])&\" desks\""
+                    }
+                  ]
+                },
+                {
+                  "name": "Positions",
+                  "autoFilter": {
+                    "range": "A1:D4"
+                  },
+                  "tables": [
+                    {
+                      "name": "Positions",
+                      "range": "A1:D4",
+                      "columns": [
+                        "Desk",
+                        "PV",
+                        "Live",
+                        "Total#"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "columnWidths": [
+                    {
+                      "at": "B:B",
+                      "width": 11,
+                      "kind": "setByUser"
+                    },
+                    {
+                      "at": "D:D",
+                      "width": 9,
+                      "kind": "setByUser"
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "PV"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Live"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Total#"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 1000000.25
+                    },
+                    {
+                      "at": "C2",
+                      "boolean": true
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1
+                    },
+                    {
+                      "at": "A3",
+                      "text": "APAC"
+                    },
+                    {
+                      "at": "B3",
+                      "number": -250
+                    },
+                    {
+                      "at": "D3",
+                      "error": "#N/A"
+                    },
+                    {
+                      "at": "A4",
+                      "text": "0042"
+                    },
+                    {
+                      "at": "C4",
+                      "boolean": false
+                    },
+                    {
+                      "at": "D4",
+                      "number": 2
+                    }
+                  ]
+                },
+                {
+                  "name": "Rates",
+                  "autoFilter": {
+                    "range": "A1:B2"
+                  },
+                  "tables": [
+                    {
+                      "name": "Rates",
+                      "range": "A1:B2",
+                      "columns": [
+                        "Ccy",
+                        "Rate"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Ccy"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Rate"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EUR"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 1.08
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Positions",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Positions' have a style (header colours, banded rows), which is kept and not drawn."
+                },
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Rates",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Rates' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §6 (X1): with no Formula reading it, the table's worksheet opens again as a Sheet of its cells, not as a Linked Table, and the report says so",
+      "name": "ADR-0833 (SH-150): with no Formula reading it, a Linked Table's worksheet opens again as a Sheet that holds the table, not as a Linked Table",
       "steps": [
         {
           "declareTable": {
@@ -492,6 +745,23 @@
                 },
                 {
                   "name": "Positions",
+                  "autoFilter": {
+                    "range": "A1:B3"
+                  },
+                  "tables": [
+                    {
+                      "name": "Positions",
+                      "range": "A1:B3",
+                      "columns": [
+                        "Desk",
+                        "PV"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -521,10 +791,10 @@
               "isEmpty": false,
               "notCarried": [
                 {
-                  "kind": "excelTable",
+                  "kind": "tableStyles",
                   "sheet": "Positions",
                   "detail": null,
-                  "description": "'Positions' has Excel Tables; their cells are carried, the Tables are not."
+                  "description": "The Excel Tables of 'Positions' have a style (header colours, banded rows), which is kept and not drawn."
                 }
               ],
               "unsupportedFunctions": []

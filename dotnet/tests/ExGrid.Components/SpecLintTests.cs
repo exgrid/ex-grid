@@ -266,6 +266,39 @@ public class SpecLintTests
         Assert.Empty(Check(InTest($"    {input}\n    const box = await boxOf(cell(grid, 'B2'));")));
     }
 
+    [Theory] // ADR-0451 (2026-12-26): a scroll a script makes is an input: a jump's rows are Placeholders until it settles
+    [InlineData("await scroller.evaluate((el) => { el.scrollTop = 6000; });")]
+    [InlineData("await scroller.evaluate((el, by) => { el.scrollLeft += by; }, 30);")]
+    [InlineData("await scroller.evaluate((el) => { el.scrollBy(0, 6000); });")]
+    [InlineData("await scroller.evaluate((el) => { el.scrollTop = 6000; });\n    await twoFrames(page);")]
+    public void A_read_straight_after_a_script_s_scroll_is_refused(string scroll)
+    {
+        Assert.Equal([Rule.EarlyRead], Rules(InTest($"    {scroll}\n    const box = await cell(page, 97, 0).boundingBox();")));
+    }
+
+    [Fact] // ADR-0451 (2026-12-26): the grid is told of a script's scroll in the next frame, and is settled where it was until then
+    public void The_Settled_Mark_read_before_the_grid_was_told_of_a_scroll_is_refused()
+    {
+        var finding = Assert.Single(Check(InTest("""
+                await scroller.evaluate((el) => { el.scrollTop = 6000; });
+                await settled(grid);
+            """)));
+        Assert.Equal(Rule.EarlyRead, finding.Rule);
+        Assert.Contains("twoFrames", finding.Why);
+        Assert.Equal(5, finding.Line);
+    }
+
+    [Theory] // ADR-0451 (2026-12-26): what waits a script's scroll out, and a scroll that is none of a grid's
+    [InlineData("await scroller.evaluate((el) => { el.scrollTop = 6000; });\n    await twoFrames(page);\n    await settled(grid);")]
+    [InlineData("await scroller.evaluate((el) => { el.scrollTop = 6000; });\n    await expect(cell(page, 214, 1)).toHaveText('K-214');")]
+    [InlineData("await scrollRowToTop(grid, 214);")]
+    [InlineData("await page.evaluate(() => { window.scrollTo(0, 400); });")]
+    [InlineData("const atTop = await scroller.evaluate((el) => { return el.scrollTop === 0; });")]
+    public void A_scroll_waited_out_is_let_through(string body)
+    {
+        Assert.Empty(Check(InTest($"    {body}\n    const box = await cell(page, 214, 0).boundingBox();")));
+    }
+
     [Fact] // ADR-0220 §6: a read before any input, and a bare action, are no early reads
     public void A_read_with_no_input_owed_is_let_through()
     {

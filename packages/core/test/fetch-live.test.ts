@@ -6,6 +6,7 @@
 // counterpart is dotnet/tests/ExGrid.Tests/LiveFetchTests.cs.
 import { describe, expect, it } from 'vitest';
 import type { QueryColumn } from '../src/query/columns';
+import type { GridRestoredCells } from '../src/history/restored';
 import type { CellChangedAt } from '../src/source/cell-change-times';
 import type { FetchingGridSource, GridPage, GridQuery } from '../src/source/fetching-source';
 import { GridSource } from '../src/source/grid-source';
@@ -392,5 +393,68 @@ describe('a fetching source over live data', () => {
         const asked = server.asked.length;
         expect(() => { source.notifyChanged(['T0001', null as unknown as string]); }).toThrow(/Added key 1/);
         expect(server.asked.length).toBe(asked);
+    });
+
+    it('ADR-0790: the rows the user wrote are not marked when they are read again, and somebody else\'s are', async () => {
+        const clock = new FakeClock();
+        const server = new Server(300);
+        const source = await live(server, clock);
+        const changedAt = source.cellChangedAt as CellChangedAt<Deal>;
+        clock.advance(5000);
+        server.change(3, deal => ({ ...deal, amount: 77 }));
+        server.change(4, deal => ({ ...deal, amount: 78 }));
+        await source.readAgain(['T0003']);
+        expect([at(source, 3).amount, changedAt(at(source, 3), 'Amount'), changedAt(at(source, 4), 'Amount')]).toEqual([77, undefined, 5000]);
+
+        // Named for that read alone.
+        server.change(3, deal => ({ ...deal, amount: 79 }));
+        source.notifyChanged();
+        clock.advance(1000);
+        await settle();
+        expect(changedAt(at(source, 3), 'Amount')).toBe(6000);
+    });
+
+    it('ADR-0790: the rows a step put cells back in are not marked, one that came back among them, and somebody else\'s are', async () => {
+        const clock = new FakeClock();
+        const server = new Server(300);
+        const source = await live(server, clock);
+        const changedAt = source.cellChangedAt as CellChangedAt<Deal>;
+        clock.advance(5000);
+        server.change(3, deal => ({ ...deal, amount: 77 }));
+        server.book(5, 'New');
+        server.change(8, deal => ({ ...deal, amount: 78 }));
+        await source.readRestored('undo', async query => ({
+            ...server.answer(query), restored: { runs: [{ start: 3, count: 1, columns: ['Amount'] }, { start: 5, count: 1 }], hidden: false },
+        }));
+        expect(at(source, 5).id).toBe('New');
+        for (const index of [3, 5, 6]) expectUnmarked(changedAt, at(source, index));
+        expect(changedAt(at(source, 8), 'Amount')).toBe(5000);
+    });
+
+    it('ADR-0790: what is no key, no step and no answer of one is refused by name', async () => {
+        const server = new Server(10);
+        const source = await live(server, new FakeClock());
+        await expect(async () => source.readAgain('T0003' as unknown as readonly string[])).rejects.toThrow('as an array');
+        await expect(async () => source.readAgain([Number.NaN])).rejects.toThrow('Written key 0');
+        await expect(async () => GridSource.fetch(server.fetch).readAgain(['T0003'])).rejects.toThrow(/Row Key/);
+        await expect(async () => source.readRestored('back' as 'undo', async query => ({ ...server.answer(query), restored: { runs: [], hidden: false } }))).rejects.toThrow('not back');
+        await expect(async () => source.readRestored('undo', undefined as unknown as Parameters<typeof source.readRestored>[1])).rejects.toThrow('takes a function');
+        const failures: string[] = [];
+        const heard = GridSource.fetch(server.fetch, { rowKey: deal => deal.id, onFetchFailed: ({ error }) => { failures.push(String(error)); } });
+        heard.setColumns(columns);
+        await settle();
+        const answers: readonly [unknown, string][] = [
+            [undefined, 'says what the step put back'],
+            [{ hidden: false }, 'an array of runs'],
+            [{ runs: [] }, 'true or false'],
+            [{ runs: [{ start: 0, count: 0 }], hidden: false }, '0 rows at 0'],
+            [{ runs: [{ start: 0, count: 1, columns: [] }], hidden: false }, 'one or more'],
+            [{ runs: [{ start: 0, count: 1, columns: 'Amount' }], hidden: false }, 'one or more'],
+        ];
+        for (const [restored, words] of answers) {
+            await heard.readRestored('undo', async query => ({ ...server.answer(query), restored: restored as GridRestoredCells }));
+            expect(failures.pop()).toContain(words);
+            expect(heard.snapshot().restored).toBeUndefined();
+        }
     });
 });

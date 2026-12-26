@@ -10,14 +10,30 @@ public sealed class SheetBlock
 {
     private readonly CellState[] _cells;
 
-    internal SheetBlock(CellRange source, CellState[] cells)
+    internal SheetBlock(CellRange source, CellState[] cells, SheetRules rules, IReadOnlyList<CellRange>? mergedCells = null)
     {
         Source = source;
         _cells = cells;
+        ConditionalFormats = rules.Formats;
+        DataValidations = rules.Validations;
+        Annotations = rules.Annotations.List;
+        MergedCells = mergedCells ?? [];
     }
 
     /// <summary>Where the block was copied from; its References are relative to this place.</summary>
     public CellRange Source { get; }
+
+    /// <summary>The Conditional Formats that applied to a cell of the block at the copy, first first, over all their ranges (ADR-0770 section 4).</summary>
+    public IReadOnlyList<ConditionalFormat> ConditionalFormats { get; }
+
+    /// <summary>The Data Validations that applied to a cell of the block at the copy, over all their ranges (ADR-0773 section 6).</summary>
+    public IReadOnlyList<DataValidation> DataValidations { get; }
+
+    /// <summary>The Notes and Comment Threads on the cells of the block at the copy (ADR-0776 section 2).</summary>
+    public IReadOnlyList<AnnotatedCell> Annotations { get; }
+
+    /// <summary>The Merged Cells that lay wholly inside it, where they stood (ADR-0877): a paste makes them again.</summary>
+    public IReadOnlyList<CellRange> MergedCells { get; }
 
     /// <summary>How many rows it spans.</summary>
     public int RowCount => Source.RowCount;

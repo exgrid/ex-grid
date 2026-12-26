@@ -574,8 +574,8 @@ once:
 - **The check before publishing.** `tools/npm-package/check.mjs` packs every package at the version, the family's
   dependencies pinned to exactly that version as NuGet's are (ADR-0042), reads each tarball back and installs them
   into an application outside the workspace that type-checks, bundles and runs them: the counterpart of
-  `dotnet/tests/ExGrid.PackageSmoke/check.sh`. CI's `script-core` job runs it, and the release publishes the
-  tarballs it tested (ADR-0042's note of 2026-11-02).
+  `dotnet/tests/ExGrid.PackageSmoke/check.sh`. CI's `script-core` job runs it (`npm-packages` since 2026-12-25,
+  ADR-0920), and the release publishes the tarballs it tested (ADR-0042's note of 2026-11-02).
 
 ### 6. The order inside 0.3.0
 
@@ -677,9 +677,11 @@ tools/            the workspace's lint and build scripts, the asset minifier, th
   MSBuild looks for `Directory.Build.props` upward from each project, so a C# project left outside
   `dotnet/` would lose `IsPackable=false` and `TreatWarningsAsErrors`, and the SDK and the tool
   manifest look for `global.json` and `dotnet-tools.json` upward from the directory a command runs in,
-  so a command run from the root would take whichever SDK is installed. Every dotnet command therefore
-  runs in `dotnet/`: CI's working directory, the path `.github/actions/dotnet` reads `global.json` from,
-  the directory layer 3 starts the Blazor hosts in, and the commands in `CLAUDE.md`. Today's
+  so a command run from the root would take whichever SDK is installed *(the tool manifest is in
+  `dotnet/.config/` since 2026-12-25: `dotnet` finds it from the same directory, and Dependabot looks for it
+  nowhere else, [ADR-0530](./0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md))*.
+  Every dotnet command therefore runs in `dotnet/`: CI's working directory, the path `.github/actions/sdk`
+  reads `global.json` from, the directory layer 3 starts the Blazor hosts in, and the commands in `CLAUDE.md`. Today's
   `src/Directory.Build.props`, which turns packing back on, moves to `dotnet/src/`, so only `dotnet/src`
   packs (ADR-0042), as only `packages/` publishes.
 - **`tests/` holds only what judges both platforms.** The shared cases, layer 3, which runs the same
@@ -739,6 +741,20 @@ file is written where today's layout puts it.
   `node_modules` both claim the `playwright` command, and which runner `npx playwright test` started would
   depend on the order npm links them. `tools/assets` keeps its own esbuild, so the root's `allowScripts`
   names both esbuilds.
+
+*(2026-12-25, in the refactoring before 0.7.0: what more than one package is built from has one place.)*
+`packages/shared/src/` holds the sources that several npm packages bundle, as `dotnet/src/Shared/` holds those that
+several C# projects compile. It is no package and no member of the workspace: a package takes a file of it by its
+relative path, esbuild bundles it into that package's `dist/`, and nothing of it is exported from `src/index.ts`, so
+no public surface grows by it (ADR-0201) and a package still declares only what it imports by name. It holds .NET's
+custom number format, which the grid's format codes and a pivot's number formats are both written by, .NET's text
+comparison without case, the invariant culture's numbers, the checks of `must.ts`, and the definitions of the Chart
+Spec that two AI tools say (ADR-0723). Until then each package carried its own copy, twelve of `must.ts` among them,
+and a change to one was a change to find in the others. **What a sibling may import by name stays where it is**:
+`@ex-grid/data` exports what the packages above it read a Snapshot, a decimal, a culture or a JSON document with, and
+a source goes to `packages/shared/` only where exporting it would put into a package's public surface what no
+Consumer asked for. A package that takes one lays its declarations out from `packages/`, not from its own `src/`
+(`rootDir` in its `tsconfig.build.json`, and the path API Extractor starts from).
 
 ### 10. A Script Core is told its locale, and Excel's text is kept where `Intl`'s differs
 

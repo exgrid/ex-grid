@@ -1,0 +1,16 @@
+{
+  "about": "Which column types become #### when they do not fit (ADR-0016), which both languages answer: C# reads a column's figures by it. What becomes of a value is in overflow.json; an undefined type is C#'s to pass, in dotnet/tests/ExGrid.Tests/OverflowRuleTests.cs.",
+  "kind": "calls",
+  "subject": "OverflowRules",
+  "cases": [
+    {
+      "name": "ADR-0016: the Number/Date-versus-Text/Boolean split has one home",
+      "expect": [
+        {"static": "hashesWhenOverflowing", "args": ["number"], "is": true},
+        {"static": "hashesWhenOverflowing", "args": ["date"], "is": true},
+        {"static": "hashesWhenOverflowing", "args": ["text"], "is": false},
+        {"static": "hashesWhenOverflowing", "args": ["boolean"], "is": false}
+      ]
+    }
+  ]
+}

@@ -44,7 +44,8 @@ describe('DA-18: one definition of the Aggregations', () => {
         for (const piece of ['readAggregate', 'finishSum', 'finishExtremes', 'mergeSum', 'mergeExtremes', 'mergeVariance', 'addExactToSum', 'addToVariance']) {
             expect(parts, piece).toMatch(new RegExp(`import \\{[^}]*\\b${piece}\\b[^}]*\\} from '@ex-grid/data'`));
         }
-        expect(read('pivot-engine/src/layout/pivot-enums.ts')).toMatch(/export type PivotAggregation = Aggregation;/);
+        // The two of ExPivot's own, read from Tallies rather than from these parts, are all it adds (ADR-0880).
+        expect(read('pivot-engine/src/layout/pivot-enums.ts')).toMatch(/export type PivotAggregation = Aggregation \| 'distinctCount' \| 'median';/);
     });
 
     it('ADR-0130 / DA-18: neither defines a piece of the definition of its own again', () => {

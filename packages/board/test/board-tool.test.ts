@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { answerChartSpec } from '@ex-grid/chart';
 import { BoardInput, BoardRefusedError, createSnapshot, decimalFromText, readJsonText, isJsonObject, jsonMember, jsonMemberNames, ticksFromText, type DataShape, type JsonValue, type Snapshot } from '@ex-grid/data';
 import { SnapshotPivotSource } from '@ex-grid/pivot-engine';
-import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, describeDataTool, readBoard, sayBoard } from '../src/index';
+import { answerBoardSpec, bindBoard, bindBoardThrough, boardChartViewId, boardDeclarationOf, boardInput, boardOfChart, boardSpecTool, describeDataTool, readSheetTool, readBoard, sayBoard } from '../src/index';
 import { declaredChartData } from '../src/snapshot-values';
 
 const board = `{"version": 1, "title": "Desk P&L",
@@ -54,16 +54,23 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         expect(boardSpecTool.name).toBe('draw_board');
         const members = object(object(readJsonText(boardSpecTool.inputSchema), 'properties'), 'board');
         const properties = object(members, 'properties');
-        expect(jsonMemberNames(properties)).toEqual(['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs']);
+        expect(jsonMemberNames(properties)).toEqual(['version', 'title', 'inputs', 'views', 'layout', 'links', 'sync', 'outputs']);
         const type = object(object(object(object(object(object(properties, 'inputs'), 'additionalProperties'), 'properties'), 'columns'), 'items'), 'properties');
         expect(jsonMember(object(type, 'type'), 'enum')).toEqual(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
     });
 
-    it('ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which ExBoard is held to as well', () => {
-        const file = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board/tools.json');
-        const expected = JSON.parse(fs.readFileSync(file, 'utf8')) as { readonly kind: string; readonly tools: readonly unknown[] };
-        expect(expected.kind).toBe('boardTools');
-        expect([boardSpecTool, describeDataTool].map(definition)).toEqual(expected.tools);
+    it('ADR-0723: draw_board, describe_data and read_sheet are what their files write, which ExBoard embeds as well', () => {
+        const packages = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+        const written = (file: string): unknown => JSON.parse(fs.readFileSync(resolve(packages, file), 'utf8'));
+        const drawBoard = written('board/src/tools/draw-board.json') as { readonly inputSchema: { readonly $defs: object } };
+        Object.assign(drawBoard.inputSchema.$defs, written('shared/src/chart-spec-definitions.json'));
+        expect([boardSpecTool, describeDataTool, readSheetTool].map(definition))
+            .toEqual([drawBoard, written('board/src/tools/describe-data.json'), written('board/src/tools/read-sheet.json')]);
+    });
+
+    it('ADR-0723: draw_board\'s schema holds every definition it refers to, and no other', () => {
+        const referred = new Set([...boardSpecTool.inputSchema.matchAll(/"\$ref":"#\/\$defs\/(\w+)"/gu)].map(([, name]) => name));
+        expect(new Set(jsonMemberNames(object(readJsonText(boardSpecTool.inputSchema), '$defs')))).toEqual(referred);
     });
 
     it('tells the AI a source\'s shape as the declaration a Board writes, without its rows', () => {
@@ -80,8 +87,8 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         if (!answer.accepted) throw new Error(answer.text);
         expect(answer.text.startsWith('Board "Desk P&L": 3 views in 2 rows. blotter ("Trades") is a grid of 3 rows over trades, showing Day, desk and P&L. '
             + 'byDesk is a pivot of 3 rows of trades: rows desk; values Sum of pnl. daily is a chart. ')).toBe(true);
-        expect(answer.text.endsWith(' A selection in blotter narrows byDesk and daily on desk. "Send to review" hands on day of the rows selected in blotter, as output review.'))
-            .toBe(true);
+        expect(answer.text).toContain(' A selection in blotter narrows byDesk and daily on desk. "Send to review" hands on day of the rows selected in blotter, as output review.\n'
+            + 'Figures, as the views show them:\n');
         expect(answer.board.inputs.map(input => input.name)).toEqual(['trades']);
         expect(answer.bound.data.get('trades')?.rowCount).toBe(3);
     });
@@ -195,10 +202,11 @@ describe('a Chart Spec as a Board of one view (ADR-0320 as rewritten by ADR-0340
         expect(refused.message.startsWith(message)).toBe(true);
     });
 
-    it('refuses a spec of a 3D surface by its path, rather than drawing it as no chart', () => {
+    it('takes a spec of a 3D surface, checked against its columns before any data is bound (ADR-0965)', () => {
         const surface = '{"version": 1, "surface": {"data": "h-trades", "x": "desk", "y": "day", "z": "pnl"}}';
-        const refused = refusedBy(() => boardOfChart(surface, tables(held())));
-        expect(refused.path).toBe('surface');
-        expect(refused.message).toContain('ExSurface');
+        expect(boardOfChart(surface, tables(held())).views).toEqual([expect.objectContaining({ kind: 'chart', isSurface: true, data: ['h-trades'], series: [] })]);
+
+        const refused = refusedBy(() => boardOfChart(surface.replace('"pnl"', '"vol"'), tables(held())));
+        expect([refused.path, refused.message]).toEqual(['surface.z', 'surface.z: "h-trades" has no column "vol"; its columns are day, pnl, desk.']);
     });
 });

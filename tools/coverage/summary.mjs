@@ -14,10 +14,11 @@ const directory = path.join(workspace, 'coverage', 'ts');
 const products = [
     ['ExGrid', ['core', 'react', 'mantine', 'mui', 'blazor']],
     ['ExSheet', ['sheet', 'sheet-engine', 'sheet-xlsx', 'sheet-react', 'sheet-mantine', 'sheet-mui', 'sheet-blazor']],
-    ['ExPivot', ['pivot', 'pivot-engine', 'pivot-xlsx', 'pivot-react', 'pivot-mantine', 'pivot-mui', 'pivot-blazor']],
+    ['ExPivot', ['pivot', 'pivot-engine', 'pivot-xlsx', 'pivot-chart', 'pivot-react', 'pivot-mantine', 'pivot-mui', 'pivot-blazor']],
     ['ExChart', ['chart', 'chart-react', 'chart-mantine', 'chart-mui', 'chart-blazor']],
     ['ExBoard', ['board', 'board-react', 'board-blazor']],
-    ['Data', ['data', 'data-xlsx']],
+    // shared/ is bundled into packages of every product, and is counted once, with the data they all stand on.
+    ['Data', ['data', 'data-xlsx', 'shared']],
 ];
 const productOf = new Map(products.flatMap(([product, members]) => members.map(member => [member, product])));
 

@@ -1,0 +1,84 @@
+{
+  "about": "Tallies as they cross to a server and back (ADR-0880): a leaf's distinct values by their places in one list, each with its count; and what is refused, so that a Tally that lost a value is never a figure that looks right.",
+  "kind": "pivotJson",
+  "cases": [
+    {
+      "name": "ADR-0880: a question asks for the Tallies by name",
+      "document": "query",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[],\"columns\":[],\"filters\":[],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\",\"numberTally\"]}],\"maxLeaves\":9}",
+      "expect": "{\"version\":1,\"type\":\"query\",\"rows\":[],\"columns\":[],\"filters\":[],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\",\"numberTally\"]}],\"maxLeaves\":9}"
+    },
+    {
+      "name": "ADR-0880: a leaf's Tallies cross",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\",\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"},{\"kind\":\"text\",\"value\":\"y\"}],\"leaves\":[[0,2,1,1]]},\"numberTally\":{\"numbers\":[1.5,\"0.1\"],\"leaves\":[[1,1,0,2]]}}]}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\",\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"},{\"kind\":\"text\",\"value\":\"y\"}],\"leaves\":[[0,2,1,1]]},\"numberTally\":{\"numbers\":[\"0.1\",1.5],\"leaves\":[[0,1,1,2]]}}]}"
+    },
+    {
+      "name": "ADR-0880: a leaf of no value has an empty Tally",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[0],\"numbers\":[0],\"nonFinite\":[],\"itemTally\":{\"items\":[],\"leaves\":[[]]}}]}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[0],\"numbers\":[0],\"nonFinite\":[],\"itemTally\":{\"items\":[],\"leaves\":[[]]}}]}"
+    },
+    {
+      "name": "ADR-0880: the Tally of a leaf of #NUM! is not sent",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[0],\"numberTally\":{\"numbers\":[],\"leaves\":[[]]}}]}",
+      "expect": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[0],\"numberTally\":{\"numbers\":[],\"leaves\":[[]]}}]}"
+    },
+    {
+      "name": "ADR-0880: a Tally that counts fewer values than the leaf holds is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"}],\"leaves\":[[0,2]]}}]}",
+      "expect": {"refusal": "format", "saying": "Leaf 0 of 'A' holds 3 values, and its Tally of Items counts 2 (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally of numbers that counts more than the leaf holds is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"numberTally\":{\"numbers\":[1],\"leaves\":[[0,4]]}}]}",
+      "expect": {"refusal": "format", "saying": "Leaf 0 of 'A' holds 3 numbers, and its Tally of numbers counts 4 (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally that lists one value twice is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"},{\"kind\":\"text\",\"value\":\"X\"}],\"leaves\":[[0,2,1,1]]}}]}",
+      "expect": {"refusal": "format", "saying": "'items' lists one value of a Tally twice (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally that counts a value twice at one leaf is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"}],\"leaves\":[[0,2,0,1]]}}]}",
+      "expect": {"refusal": "format", "saying": "Leaf 0's Tally counts 1 records of value 0 of 1, or counts it twice (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally that names a value it does not list is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"}],\"leaves\":[[1,3]]}}]}",
+      "expect": {"refusal": "format", "saying": "Leaf 0's Tally counts 3 records of value 1 of 1, or counts it twice (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally that names a value and no count is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"text\",\"value\":\"x\"}],\"leaves\":[[0]]}}]}",
+      "expect": {"refusal": "format", "saying": "Leaf 0's Tally names a value and not its count (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally of Items holds no Blank",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"itemTally\":{\"items\":[{\"kind\":\"blank\"}],\"leaves\":[[0,3]]}}]}",
+      "expect": {"refusal": "format", "saying": "A Tally of Items holds no Blank: a Blank is no value (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: a Tally of numbers holds none that is not finite",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"numberTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[],\"numberTally\":{\"numbers\":[\"NaN\"],\"leaves\":[[0,3]]}}]}",
+      "expect": {"refusal": "format", "saying": "\"NaN\" is not finite, and is in no Tally and no median (ADR-0880)."}
+    },
+    {
+      "name": "ADR-0880: an answer without the Tally its part names is refused",
+      "document": "answer",
+      "read": "{\"version\":1,\"type\":\"answer\",\"sourceVersion\":\"v1\",\"rows\":[],\"columns\":[],\"records\":[3],\"values\":[{\"field\":\"A\",\"parts\":[\"itemTally\"],\"values\":[3],\"numbers\":[3],\"nonFinite\":[]}]}",
+      "expect": {"refusal": "format", "saying": "'itemTally' is an object, and is required."}
+    }
+  ]
+}

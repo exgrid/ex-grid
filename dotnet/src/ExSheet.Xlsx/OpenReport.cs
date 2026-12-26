@@ -9,10 +9,11 @@ namespace ExSheet.Xlsx;
 /// </summary>
 public sealed class OpenReport
 {
-    internal OpenReport(IReadOnlyList<NotCarried> notCarried, IReadOnlyList<UnsupportedFunctionCell> unsupportedFunctions)
+    internal OpenReport(IReadOnlyList<NotCarried> notCarried, IReadOnlyList<UnsupportedFunctionCell> unsupportedFunctions, IReadOnlyList<UnreadCellRead> unreadCells)
     {
         NotCarried = notCarried;
         UnsupportedFunctions = unsupportedFunctions;
+        UnreadCells = unreadCells;
     }
 
     /// <summary>
@@ -28,8 +29,11 @@ public sealed class OpenReport
     /// </summary>
     public IReadOnlyList<UnsupportedFunctionCell> UnsupportedFunctions { get; }
 
-    /// <summary>Whether the file was carried whole: nothing left behind, and every function it names supported.</summary>
-    public bool IsEmpty => NotCarried.Count == 0 && UnsupportedFunctions.Count == 0;
+    /// <summary>The Unread Cells, in Sheet order and then row by row (ADR-0835).</summary>
+    public IReadOnlyList<UnreadCellRead> UnreadCells { get; }
+
+    /// <summary>Whether the file was carried whole: nothing left behind, every function it names supported, and no cell unread.</summary>
+    public bool IsEmpty => NotCarried.Count == 0 && UnsupportedFunctions.Count == 0 && UnreadCells.Count == 0;
 }
 
 /// <summary>What kind of thing an <see cref="OpenReport"/> says was not carried (ADR-0330 §4).</summary>
@@ -46,12 +50,15 @@ public enum NotCarriedKind
     ChartSheet,
 
     /// <summary>
-    /// A defined name, which no Formula carried reads; <see cref="NotCarried.Detail"/> is its name, and
+    /// A defined name that is not carried (ADR-0832); <see cref="NotCarried.Detail"/> is its name, and
     /// <see cref="NotCarried.Sheet"/> the sheet it is local to, or null for a name of the whole workbook.
     /// </summary>
     DefinedName,
 
-    /// <summary>Rows given heights of their own.</summary>
+    /// <summary>
+    /// A row's height outside what Excel gives one, more than 0 and at most 409.5 points: the row opens as tall as a row can
+    /// be, or fitted to its text. Row heights themselves are carried (ADR-0873). The detail is the first of them, as <c>5:5</c>.
+    /// </summary>
     RowHeights,
 
     /// <summary>Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731).</summary>
@@ -66,16 +73,36 @@ public enum NotCarriedKind
     /// </summary>
     FrozenPanes,
 
-    /// <summary>Merged cells: each cell is carried on its own.</summary>
+    /// <summary>
+    /// Merged cells ExSheet does not open merged; the rest are carried (ADR-0877). The detail says why: the range of the first that
+    /// holds values under the one shown, as <c>A2:A4</c> (each opens in its own cell), <c>shared</c> (two share a cell: none opens
+    /// merged) or <c>unread</c> (one is named by no range of the Sheet's cells).
+    /// </summary>
     MergedCells,
 
-    /// <summary>Conditional formatting.</summary>
+    /// <summary>
+    /// What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770).
+    /// <see cref="NotCarried.Detail"/> says which: <c>dataBar</c>, <c>iconSet</c>, <c>stdDev</c> (a rule about standard deviations
+    /// from the average), <c>formula</c> (a rule whose Formula ExSheet cannot read, or that names what it does not have),
+    /// <c>rule</c> (any other rule it has no place for), or <c>look</c> (a part of a rule's look, as a pattern fill: the rule is
+    /// carried without it).
+    /// </summary>
     ConditionalFormatting,
 
-    /// <summary>Data validation.</summary>
+    /// <summary>
+    /// What of the Sheet's data validation is not carried; its rules themselves are (ADR-0773). <see cref="NotCarried.Detail"/> says
+    /// which: <c>formula</c> (a rule whose Formula ExSheet cannot read, or that names what it does not have), <c>rule</c> (any
+    /// other rule it has no place for, as a list with an item that holds a comma), <c>message</c> (a title or a text longer than
+    /// Excel's limit) or <c>imeMode</c> (the input method a rule turns on): the rules of the last two are carried without it.
+    /// </summary>
     DataValidation,
 
-    /// <summary>Notes and comments.</summary>
+    /// <summary>
+    /// What of the Sheet's Notes and Comments is not carried; they themselves are (ADR-0776). <see cref="NotCarried.Detail"/> says
+    /// which: <c>look</c> (a Note's text with a colour, a slant or the like, which opens plain), <c>shown</c> (a Note kept open over the
+    /// Sheet, which opens shown when rested on), <c>mention</c> (whom an <c>@</c> names; the name stays in the text), <c>author</c> (a
+    /// Comment whose writer the file does not name, who opens as "Author"), or <c>unread</c> (one that could not be read, which is left out).
+    /// </summary>
     NotesAndComments,
 
     /// <summary>Hyperlinks: the cells' text is carried.</summary>
@@ -101,7 +128,7 @@ public enum NotCarriedKind
     /// </summary>
     AutoFilter,
 
-    /// <summary>The structure of an Excel Table that no Formula reads: its cells are carried.</summary>
+    /// <summary>An Excel Table left out, with why: its cells are carried. <see cref="NotCarried.Detail"/> names it (ADR-0833).</summary>
     ExcelTable,
 
     /// <summary>
@@ -116,7 +143,7 @@ public enum NotCarriedKind
     /// <summary>A PivotTable: the cells it shows are carried as constants, the PivotTable is not.</summary>
     PivotTables,
 
-    /// <summary>Links to other workbooks that no Formula carried reads.</summary>
+    /// <summary>Links to other workbooks; a Formula that reads one is an Unread Cell (ADR-0835).</summary>
     ExternalLinks,
 
     /// <summary>Connections to outside data, and the queries that read through them.</summary>
@@ -137,16 +164,22 @@ public enum NotCarriedKind
     /// </summary>
     ThemeColours,
 
-    /// <summary>A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071).</summary>
+    /// <summary>
+    /// A size outside 1 to 409 points, which opens at the nearest of the two, or a typeface's name that is blank or longer
+    /// than 31 characters, which opens in the Workbook's Normal Font. Typefaces and sizes themselves are carried (ADR-0875).
+    /// </summary>
     FontNamesAndSizes,
 
-    /// <summary>Vertical alignment other than bottom.</summary>
+    /// <summary>
+    /// Text justified or distributed over its row's height: the cells open wrapped, at the bottom. Top, centre and bottom are
+    /// carried (ADR-0873).
+    /// </summary>
     VerticalAlignment,
 
-    /// <summary>Wrapped, indented, rotated or shrunk text.</summary>
+    /// <summary>Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873).</summary>
     TextLayout,
 
-    /// <summary>A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open aligned as General.</summary>
+    /// <summary>A horizontal alignment a Sheet does not have — fill, justify, distributed: the cells open aligned as General.</summary>
     HorizontalAlignment,
 
     /// <summary>A double or accounting underline: the cells open with a single underline.</summary>
@@ -171,6 +204,26 @@ public enum NotCarriedKind
     /// kind) or <c>filterColumn</c> (a column outside the range, or named twice).
     /// </summary>
     AutoFilterCriterion,
+
+    /// <summary>
+    /// The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells
+    /// are formatted (ADR-0833).
+    /// </summary>
+    TableStyles,
+
+    /// <summary>
+    /// A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back
+    /// (ADR-0835). <see cref="NotCarried.Detail"/> is its code as the file spells it, or <c>Number Format N</c>, naming the id of
+    /// a built-in whose code the file does not spell out.
+    /// </summary>
+    NumberFormat,
+
+    /// <summary>
+    /// The workbook's macros (ADR-1005): the file opens without them, and saving writes none. The buttons that ran them are
+    /// <see cref="PicturesAndCharts"/>, and a Formula that calls a function written in VBA is among
+    /// <see cref="OpenReport.UnsupportedFunctions"/>.
+    /// </summary>
+    Macros,
 }
 
 /// <summary>One thing the file held that was not carried (ADR-0330 §4).</summary>
@@ -191,7 +244,27 @@ public sealed record NotCarried(NotCarriedKind Kind, string? Sheet, string? Deta
 /// <param name="Functions">The functions it names that are not supported, in the Formula's order.</param>
 public sealed record UnsupportedFunctionCell(string Sheet, string Cell, IReadOnlyList<string> Functions);
 
+/// <summary>
+/// An Unread Cell (ADR-0835): a cell whose Formula ExSheet does not compute, which opens marked, showing the Value the file saved.
+/// </summary>
+/// <param name="Sheet">The Sheet's name.</param>
+/// <param name="Cell">The cell, as <c>B7</c>: the first of those an array formula or a What-If data table fills.</param>
+/// <param name="Reason">Why ExSheet does not compute it.</param>
+/// <param name="Formula">The Formula as the file spells it, with its <c>=</c>.</param>
+/// <param name="Description">One sentence an application can show as it stands.</param>
+public sealed record UnreadCellRead(string Sheet, string Cell, UnreadReason Reason, string Formula, string Description);
+
+/// <summary>What becomes of a cell ExSheet does not read as a workbook opens (ADR-0835).</summary>
+public enum XlsxUnreadCells
+{
+    /// <summary>The workbook opens with that cell marked, showing the Value the file saved, or its Value in General.</summary>
+    Mark,
+
+    /// <summary>The whole file is refused by name (<see cref="XlsxOpenException"/>), and nothing opens.</summary>
+    Refuse,
+}
+
 /// <summary>A Workbook Document read from an <c>.xlsx</c>, and its Open Report (ADR-0330 §5).</summary>
 /// <param name="Document">The Workbook Document: every worksheet a Sheet, in the file's order, the one shown shown.</param>
-/// <param name="Report">What was not carried, and the cells naming functions ExSheet does not support.</param>
+/// <param name="Report">What was not carried, the cells naming functions ExSheet does not support, and the Unread Cells.</param>
 public sealed record XlsxOpenResult(WorkbookDocument Document, OpenReport Report);

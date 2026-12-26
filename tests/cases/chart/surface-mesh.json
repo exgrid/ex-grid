@@ -306,7 +306,7 @@
       ]
     },
     {
-      "name": "ADR-0310: colours diverge from the centre alike on both sides: -1 beside +10 is near neutral, not the deepest band",
+      "name": "ADR-0310, ADR-0967: colours diverge from the centre alike on both sides: -1 beside +10 is next to the middle, not the deepest band",
       "surface": {
         "x": {
           "title": "Strike",
@@ -342,7 +342,7 @@
       "expect": [
         {
           "at": "faces.0.band",
-          "is": 4
+          "is": 3
         },
         {
           "at": "faces.1.band",
@@ -366,11 +366,15 @@
             "value": 0,
             "label": "0"
           }
+        },
+        {
+          "at": "bar.bands",
+          "is": 9
         }
       ]
     },
     {
-      "name": "ADR-0310: values as far below the centre as others are above it take bands as deep",
+      "name": "ADR-0310, ADR-0967: values as far below the centre as others are above it take bands as deep",
       "surface": {
         "x": {
           "title": "Strike",
@@ -389,14 +393,14 @@
         },
         "z": [
           [
-            -4,
+            -4.2,
             0,
-            4
+            4.2
           ],
           [
-            -4,
+            -4.2,
             0,
-            4
+            4.2
           ]
         ],
         "zTitle": "P&L",
@@ -417,7 +421,7 @@
       ]
     },
     {
-      "name": "ADR-0310: the bar of a surface coloured low to high runs over its values, its ticks within them",
+      "name": "ADR-0967: the bar of a surface coloured low to high ends at the round values its lowest and highest lie between",
       "surface": {
         "x": {
           "title": "Strike",
@@ -452,30 +456,36 @@
       "expect": [
         {
           "at": "bar.from",
-          "is": 9.2
+          "is": 9
         },
         {
           "at": "bar.to",
-          "is": 11.4
+          "is": 11.5
         },
         {
           "at": "bar.ticks",
-          "empty": false
+          "map": "label",
+          "is": [
+            "9",
+            "9.5",
+            "10",
+            "10.5",
+            "11",
+            "11.5"
+          ]
         },
         {
-          "at": "bar.ticks",
-          "each": [
-            {
-              "at": "value",
-              "atLeast": 9.2,
-              "atMost": 11.4
-            }
+          "at": "faces",
+          "map": "band",
+          "is": [
+            2,
+            6
           ]
         }
       ]
     },
     {
-      "name": "ADR-0310: a bar whose span holds no round number is labelled at its ends, so it always reads back",
+      "name": "ADR-0967: a logarithmic bar between two decades is marked at round values between them, so it always reads back",
       "surface": {
         "x": {
           "title": "Strike",
@@ -514,6 +524,13 @@
           "map": "label",
           "is": [
             "3.1",
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.7",
+            "3.8",
             "3.9"
           ]
         }
@@ -654,14 +671,14 @@
         },
         "z": [
           [
-            0.25,
+            0.24,
             1,
-            4
+            4.166666666666667
           ],
           [
-            0.25,
+            0.24,
             1,
-            4
+            4.166666666666667
           ]
         ],
         "zTitle": "P&L",
@@ -680,6 +697,290 @@
           "at": "bar.ticks",
           "map": "label",
           "has": "1"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a face is coloured by another value where one is given: the bands and the bar are that value's, and its height stays",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "bar.from",
+          "is": 0
+        },
+        {
+          "at": "bar.to",
+          "is": 900
+        },
+        {
+          "at": "bar.ticks",
+          "map": "label",
+          "is": [
+            "0",
+            "100",
+            "200",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "at": "faces.0.band",
+          "is": 2
+        },
+        {
+          "at": "faces.1.band",
+          "is": 6
+        },
+        {
+          "at": "faces.3.band",
+          "is": 1
+        },
+        {
+          "at": "zTitle",
+          "is": "Volatility"
+        },
+        {
+          "at": "zTicks.0.value",
+          "sameAs": "zMin"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: what a surface is coloured by may diverge from a value of its own, and is written by its own code",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Change",
+          "values": [
+            [
+              -0.02,
+              -0.01,
+              0,
+              0.01
+            ],
+            [
+              -0.01,
+              0,
+              0.01,
+              0.02
+            ],
+            [
+              0,
+              0.01,
+              0.02,
+              0.03
+            ]
+          ],
+          "formatCode": "0%",
+          "centre": 0
+        }
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "bar.diverging",
+          "is": true
+        },
+        {
+          "at": "bar.ticks",
+          "map": "label",
+          "has": "0%"
+        },
+        {
+          "at": "bar.ticks",
+          "map": "label",
+          "has": "-2%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a face with a corner that has no value to be coloured by is still a face, and takes the band its other corners say",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              null,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "faces",
+          "count": true,
+          "is": 6
         }
       ]
     },
@@ -917,6 +1218,248 @@
             null,
             null,
             "10"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: an axis placed by value whose values are more than can all be labelled has its lines at round numbers",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "scale": "proportional",
+          "values": [
+            80,
+            83,
+            86,
+            89,
+            92,
+            95,
+            98,
+            101,
+            104,
+            107,
+            110,
+            113,
+            116
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ],
+          [
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33
+          ]
+        ],
+        "zTitle": "Volatility"
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "xLines",
+          "map": "label",
+          "is": [
+            "80",
+            "90",
+            "100",
+            "110"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0312, ADR-0967: an axis placed by value of twelve values keeps a line at each",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "scale": "proportional",
+          "values": [
+            80,
+            83,
+            86,
+            89,
+            92,
+            95,
+            98,
+            101,
+            104,
+            107,
+            110,
+            113
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31
+          ],
+          [
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ]
+        ],
+        "zTitle": "Volatility"
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "xLines",
+          "count": true,
+          "is": 12
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a sampled surface's axes are marked at round numbers, not where it was sampled",
+      "surface": {
+        "sampled": {
+          "method": "plane",
+          "x": [
+            80,
+            120
+          ],
+          "y": [
+            0.1,
+            2
+          ],
+          "z": {
+            "plane": [
+              1,
+              2,
+              10
+            ]
+          },
+          "samples": 25
+        },
+        "xTitle": "Strike",
+        "yTitle": "Years"
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "xLines",
+          "map": "label",
+          "is": [
+            "80",
+            "90",
+            "100",
+            "110",
+            "120"
+          ]
+        },
+        {
+          "at": "yLines",
+          "map": "label",
+          "is": [
+            "0.5",
+            "1",
+            "1.5",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a grid handed in as sampled is marked at round numbers too, few as its values are",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            81.5,
+            97.25,
+            118.75
+          ]
+        },
+        "y": {
+          "title": "Years",
+          "values": [
+            0.25,
+            1.75
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            2,
+            3,
+            4
+          ]
+        ],
+        "zTitle": "Value",
+        "isSampled": true
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "xLines",
+          "map": "label",
+          "is": [
+            "90",
+            "100",
+            "110"
           ]
         }
       ]
@@ -1358,6 +1901,161 @@
       ]
     },
     {
+      "name": "ADR-0275, ADR-0967: the summary says what a surface is coloured by, and over which values",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Volume",
+          "values": [
+            [
+              120,
+              480,
+              900,
+              310
+            ],
+            [
+              60,
+              350,
+              700,
+              240
+            ],
+            [
+              20,
+              90,
+              300,
+              80
+            ]
+          ]
+        }
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. Coloured by Volume, from 20 to 900."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0967: the summary says the value the colours of another value diverge from",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "colour": {
+          "title": "Change",
+          "values": [
+            [
+              -2,
+              -1,
+              0,
+              1
+            ],
+            [
+              -1,
+              0,
+              1,
+              2
+            ],
+            [
+              0,
+              1,
+              2,
+              3
+            ]
+          ],
+          "centre": 0
+        }
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. Coloured by Change, from -2 to 3, by its distance from 0."
+        }
+      ]
+    },
+    {
       "name": "ADR-0275, ADR-0257: the summary names the Consumer's interpolation",
       "surface": {
         "x": {
@@ -1449,6 +2147,337 @@
         {
           "at": "$",
           "is": "3D surface of Volatility over Strike from 0 to 1 and Tenor from 0 to 1; 5 by 5 points, from 9 to 11, with 10 holes where the data has no value. Interpolated by the Consumer: linear on triangles (P1)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0968: the vertical scale holds the surface compared with, the quoted points and the levels too",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              14,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null
+            ]
+          ]
+        },
+        "levels": [
+          {
+            "value": 6,
+            "name": "Floor"
+          }
+        ]
+      },
+      "mesh": {},
+      "expect": [
+        {
+          "at": "zMin",
+          "is": 6
+        },
+        {
+          "at": "zMax",
+          "is": 14
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary says how far a surface lies from the one it is compared with",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "compared": {
+          "title": "Yesterday",
+          "values": [
+            [
+              11.0,
+              9.9,
+              9.1,
+              9.5
+            ],
+            [
+              10.9,
+              10.4,
+              9.7,
+              10.0
+            ],
+            [
+              11.2,
+              10.7,
+              10.5,
+              null
+            ]
+          ]
+        }
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. Its difference from Yesterday runs from -0.50% to +0.40%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary says which quoted point lies farthest off the surface, read on its faces between the points",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            2,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "quotes": [
+          {
+            "x": 95,
+            "y": "1M",
+            "z": 1.6,
+            "name": "A"
+          },
+          {
+            "x": 110,
+            "y": "1Y",
+            "z": 5.5,
+            "name": "B"
+          },
+          {
+            "x": "none",
+            "y": "1Y",
+            "z": 9
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of P&L over Strike from 90 to 120 and Tenor from 1M to 1Y; 3 by 2 points, from 1 to 8. 2 quoted points stand beside it, the farthest off, B, at Strike 110 and Tenor 1Y, by -0.5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: a quoted point inside a cell is held against the four triangles about its middle",
+      "surface": {
+        "x": {
+          "title": "Strike",
+          "values": [
+            90,
+            100,
+            120
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            1,
+            null,
+            4
+          ],
+          [
+            3,
+            4,
+            8
+          ]
+        ],
+        "zTitle": "P&L",
+        "quotes": [
+          {
+            "x": 100,
+            "y": "1M",
+            "z": 2.5
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of P&L over Strike from 90 to 120 and Tenor from 1M to 1Y; 3 by 2 points, from 1 to 8, with 1 hole where the data has no value. 1 quoted point stands beside it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0275, ADR-0968: the summary counts the points above each level",
+      "surface": {
+        "x": {
+          "title": "Delta",
+          "values": [
+            "10P",
+            "25P",
+            "ATM",
+            "25C"
+          ]
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "3M",
+            "1Y"
+          ]
+        },
+        "z": [
+          [
+            10.5,
+            9.8,
+            9.2,
+            9.9
+          ],
+          [
+            10.9,
+            10.1,
+            9.6,
+            10.2
+          ],
+          [
+            11.4,
+            10.7,
+            10.3,
+            10.8
+          ]
+        ],
+        "zTitle": "Volatility",
+        "zFormat": {
+          "places": 2,
+          "suffix": "%"
+        },
+        "levels": [
+          {
+            "value": 10,
+            "name": "Limit"
+          }
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Volatility over Delta from 10P to 25C and Tenor from 1M to 1Y; 4 by 3 points, from 9.20% to 11.40%. 8 of 12 points lie above Limit, 10.00%."
         }
       ]
     }

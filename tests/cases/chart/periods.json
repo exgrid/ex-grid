@@ -1,0 +1,357 @@
+{
+  "about": "A Chart Period (ADR-0939): where a stretch counted back from the end of the data begins, and the buttons an axis of dates offers for it.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0939: a month to 24 December begins on 25 November",
+      "periodStart": {
+        "period": "1 month",
+        "last": {
+          "date": "2026-12-24"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-11-25"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: three months of monthly bars that stand on the first are three bars",
+      "periodStart": {
+        "period": "3 months",
+        "last": {
+          "date": "2026-12-01"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-09-02"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a month back from the 31st of a longer month is counted from the last day of the shorter",
+      "periodStart": {
+        "period": "1 month",
+        "last": {
+          "date": "2026-03-31"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-03-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a month back over a leap day",
+      "periodStart": {
+        "period": "1 month",
+        "last": {
+          "date": "2028-03-29"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2028-03-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a quarter is three months",
+      "periodStart": {
+        "period": "1 quarter",
+        "last": {
+          "date": "2026-12-31"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-10-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a year",
+      "periodStart": {
+        "period": "1 year",
+        "last": {
+          "date": "2026-12-24"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2025-12-25"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a year back from a leap day",
+      "periodStart": {
+        "period": "1 year",
+        "last": {
+          "date": "2028-02-29"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2027-03-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: days are a length of time, whatever days the data have",
+      "periodStart": {
+        "period": "5 days",
+        "last": {
+          "date": "2026-12-28"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-12-24"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: two weeks",
+      "periodStart": {
+        "period": "2 weeks",
+        "last": {
+          "date": "2026-12-24"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-12-11"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: the year to date begins on 1 January of the last position's year",
+      "periodStart": {
+        "period": "year to date",
+        "last": {
+          "date": "2026-12-24"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-01-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: on 1 January the year to date is that day",
+      "periodStart": {
+        "period": "year to date",
+        "last": {
+          "date": "2027-01-01"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2027-01-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: of data that end within a day, a day is the 24 hours before",
+      "periodStart": {
+        "period": "1 day",
+        "last": {
+          "date": "2026-06-11 15:30"
+        },
+        "clock": "minute"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-06-10 15:30"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: four hours",
+      "periodStart": {
+        "period": "4 hours",
+        "last": {
+          "date": "2026-06-11 15:30"
+        },
+        "clock": "minute"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-06-11 11:30"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a month to a time of day keeps the time",
+      "periodStart": {
+        "period": "1 month",
+        "last": {
+          "date": "2026-06-11 15:30:00.250"
+        },
+        "clock": "millisecond"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-05-11 15:30:00.251"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: hours counted over days leave the last day",
+      "periodStart": {
+        "period": "12 hours",
+        "last": {
+          "date": "2026-06-11"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "2026-06-11"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: one longer than there are dates begins with the first",
+      "periodStart": {
+        "period": "9999 years",
+        "last": {
+          "date": "2026-06-11"
+        }
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "0001-01-01"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: an axis of numbers offers no period",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "periods": [
+            "1 month"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "numbers",
+        "only a dates axis"
+      ]
+    },
+    {
+      "name": "ADR-0939: an axis of names offers no period",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "FX"
+          ],
+          "periods": [
+            "all"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "labels",
+        "only a dates axis"
+      ]
+    },
+    {
+      "name": "ADR-0939: a period offered twice is refused",
+      "definition": {
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1 month",
+            "all",
+            "1 month"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-02"
+                },
+                1
+              ],
+              [
+                {
+                  "date": "2026-06-01"
+                },
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'1 month' twice"
+      ]
+    }
+  ]
+}

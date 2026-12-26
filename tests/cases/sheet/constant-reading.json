@@ -1,0 +1,709 @@
+{
+  "about": "A text file's field as a cell holds it (ADR-1003): read as typing reads it where the Value holds all that is written, and kept as text, with the reason, where it does not. Written by hand from ADR-1003 and ADR-0048's readings.",
+  "kind": "constantReading",
+  "cases": [
+    {
+      "name": "ADR-1003: a number is read as typing reads it, with the format that shows it so",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "42",
+          "number": 42
+        },
+        {
+          "field": "-1.5",
+          "number": -1.5
+        },
+        {
+          "field": " 7 ",
+          "number": 7
+        },
+        {
+          "field": ".5",
+          "number": 0.5
+        },
+        {
+          "field": "5.",
+          "number": 5
+        },
+        {
+          "field": "0",
+          "number": 0
+        },
+        {
+          "field": "-0.00",
+          "number": 0
+        },
+        {
+          "field": "0.10",
+          "number": 0.1
+        },
+        {
+          "field": "1,234",
+          "number": 1234,
+          "format": "#,##0"
+        },
+        {
+          "field": "-1,234.56",
+          "number": -1234.56,
+          "format": "#,##0.00"
+        },
+        {
+          "field": "(1,234)",
+          "number": -1234,
+          "format": "#,##0"
+        },
+        {
+          "field": "12%",
+          "number": 0.12,
+          "format": "0%"
+        },
+        {
+          "field": "12.5%",
+          "number": 0.125,
+          "format": "0.00%"
+        },
+        {
+          "field": "$1,234.50",
+          "number": 1234.5,
+          "format": "$#,##0.00_);[Red]($#,##0.00)"
+        },
+        {
+          "field": "$5",
+          "number": 5,
+          "format": "$#,##0_);[Red]($#,##0)"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a boolean and an Error Value are read, in any case",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "TRUE",
+          "boolean": true
+        },
+        {
+          "field": "false",
+          "boolean": false
+        },
+        {
+          "field": "#N/A",
+          "error": "#N/A"
+        },
+        {
+          "field": "#div/0!",
+          "error": "#DIV/0!"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a number written with zeros before it stays text, and one below one does not",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "00123",
+          "text": "00123",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "007",
+          "text": "007",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "-01",
+          "text": "-01",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "00",
+          "text": "00",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "01.50",
+          "text": "01.50",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "0,123",
+          "text": "0,123",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "$05",
+          "text": "$05",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "0.05",
+          "number": 0.05
+        },
+        {
+          "field": "-0.5",
+          "number": -0.5
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a whole number longer than fifteen digits stays text, whatever its last digits",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "123456789012345",
+          "number": 123456789012345
+        },
+        {
+          "field": "1234567890123456",
+          "text": "1234567890123456",
+          "kept": "tooManyDigits"
+        },
+        {
+          "field": "4000000000000000",
+          "text": "4000000000000000",
+          "kept": "tooManyDigits"
+        },
+        {
+          "field": "-1234567890123456",
+          "text": "-1234567890123456",
+          "kept": "tooManyDigits"
+        },
+        {
+          "field": "1234567890123456.78",
+          "text": "1234567890123456.78",
+          "kept": "tooManyDigits"
+        },
+        {
+          "field": "1,234,567,890,123,456",
+          "text": "1,234,567,890,123,456",
+          "kept": "tooManyDigits"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a fraction is the number the program that wrote it held, past the fifteen digits typing keeps",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "0.30000000000000004",
+          "number": 0.30000000000000004
+        },
+        {
+          "field": "-99.12345678901234",
+          "number": -99.12345678901234
+        },
+        {
+          "field": "12.34567890123456789012",
+          "number": 12.345678901234567
+        },
+        {
+          "field": "1234.50000000000000000000",
+          "number": 1234.5
+        },
+        {
+          "field": "33.333333333333336%",
+          "number": 0.33333333333333337,
+          "format": "0.00%"
+        },
+        {
+          "field": "1.7976931348623157E+308",
+          "number": 1.7976931348623157e+308,
+          "format": "0.00E+00"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: digits around an E stay text, unless a sign or a decimal separator says a number wrote it",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "12E5",
+          "text": "12E5",
+          "kept": "exponent"
+        },
+        {
+          "field": "1e10",
+          "text": "1e10",
+          "kept": "exponent"
+        },
+        {
+          "field": "-3E2",
+          "text": "-3E2",
+          "kept": "exponent"
+        },
+        {
+          "field": "1E+05",
+          "number": 100000,
+          "format": "0.00E+00"
+        },
+        {
+          "field": "1e-05",
+          "number": 1e-05,
+          "format": "0.00E+00"
+        },
+        {
+          "field": "1.5E10",
+          "number": 15000000000,
+          "format": "0.00E+00"
+        },
+        {
+          "field": "2E9999",
+          "text": "2E9999"
+        },
+        {
+          "field": "7E",
+          "text": "7E"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a number after a plus stays text",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "+81312345678",
+          "text": "+81312345678",
+          "kept": "plusSign"
+        },
+        {
+          "field": "+5",
+          "text": "+5",
+          "kept": "plusSign"
+        },
+        {
+          "field": "+1.25%",
+          "text": "+1.25%",
+          "kept": "plusSign"
+        },
+        {
+          "field": "+A1",
+          "text": "+A1"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a date is read where it says its day, its month and its year in four digits",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "9/30/2026",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "2026/9/30",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "9-30-2026",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "30-Sep-2026",
+          "number": 46295,
+          "format": "d-mmm-yy"
+        },
+        {
+          "field": "9/30/2026 18:00",
+          "number": 46295.75,
+          "format": "m/d/yyyy h:mm"
+        },
+        {
+          "field": "9/30/26",
+          "text": "9/30/26",
+          "kept": "date"
+        },
+        {
+          "field": "9/30",
+          "text": "9/30",
+          "kept": "date"
+        },
+        {
+          "field": "3-4",
+          "text": "3-4",
+          "kept": "date"
+        },
+        {
+          "field": "Sep 30",
+          "text": "Sep 30",
+          "kept": "date"
+        },
+        {
+          "field": "30-Sep",
+          "text": "30-Sep",
+          "kept": "date"
+        },
+        {
+          "field": "Sep 2026",
+          "text": "Sep 2026",
+          "kept": "date"
+        },
+        {
+          "field": "30-Sep-26",
+          "text": "30-Sep-26",
+          "kept": "date"
+        },
+        {
+          "field": "9/30 18:00",
+          "text": "9/30 18:00",
+          "kept": "date"
+        },
+        {
+          "field": "13/30/2026",
+          "text": "13/30/2026"
+        },
+        {
+          "field": "SEPT2",
+          "text": "SEPT2"
+        },
+        {
+          "field": "2026-09",
+          "text": "2026-09"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a time is read where its minutes are two digits",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "18:00",
+          "number": 0.75,
+          "format": "h:mm"
+        },
+        {
+          "field": "6:00 PM",
+          "number": 0.75,
+          "format": "h:mm AM/PM"
+        },
+        {
+          "field": "06:00:30",
+          "number": 0.2503472222222222,
+          "format": "h:mm:ss"
+        },
+        {
+          "field": "3:1",
+          "text": "3:1",
+          "kept": "date"
+        },
+        {
+          "field": "25:00",
+          "text": "25:00"
+        },
+        {
+          "field": "12:60",
+          "text": "12:60"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: ISO 8601's date and time are read under every culture",
+      "culture": "de-DE",
+      "fields": [
+        {
+          "field": "2026-09-30",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "2026-09-30 18:00",
+          "number": 46295.75,
+          "format": "m/d/yyyy h:mm"
+        },
+        {
+          "field": "2026-09-30T18:00:00",
+          "number": 46295.75,
+          "format": "yyyy-mm-dd hh:mm:ss"
+        },
+        {
+          "field": "2026-09-30T18:00:00.000",
+          "number": 46295.75,
+          "format": "yyyy-mm-dd hh:mm:ss"
+        },
+        {
+          "field": "2026-09-30 00:00:00",
+          "number": 46295,
+          "format": "yyyy-mm-dd hh:mm:ss"
+        },
+        {
+          "field": "2026-09-30 06:00:00.500",
+          "number": 46295.250005787035,
+          "format": "yyyy-mm-dd hh:mm:ss.000"
+        },
+        {
+          "field": "2026-09-30 06:00:00,123456",
+          "number": 46295.25000142889,
+          "format": "yyyy-mm-dd hh:mm:ss.000"
+        },
+        {
+          "field": "1900-02-29",
+          "number": 60,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "2026-09-30T18:00:00.1234567",
+          "text": "2026-09-30T18:00:00.1234567",
+          "kept": "tooManyDigits"
+        },
+        {
+          "field": "2026-09-30T18:00:00Z",
+          "text": "2026-09-30T18:00:00Z",
+          "kept": "offset"
+        },
+        {
+          "field": "2026-09-30T18:00:00+09:00",
+          "text": "2026-09-30T18:00:00+09:00",
+          "kept": "offset"
+        },
+        {
+          "field": "2026-09-30 18:00:00+00",
+          "text": "2026-09-30 18:00:00+00",
+          "kept": "offset"
+        },
+        {
+          "field": "2026-02-30",
+          "text": "2026-02-30"
+        },
+        {
+          "field": "1899-12-31",
+          "text": "1899-12-31"
+        },
+        {
+          "field": "2026-09-30T24:00:00",
+          "text": "2026-09-30T24:00:00"
+        },
+        {
+          "field": "2026-09-30T18",
+          "text": "2026-09-30T18"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a field that begins with an equals sign is text, and never a Formula",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "=1+1",
+          "text": "=1+1",
+          "kept": "formula"
+        },
+        {
+          "field": "=\"00123\"",
+          "text": "=\"00123\"",
+          "kept": "formula"
+        },
+        {
+          "field": "=cmd|' /C calc'!A0",
+          "text": "=cmd|' /C calc'!A0",
+          "kept": "formula"
+        },
+        {
+          "field": "=",
+          "text": "=",
+          "kept": "formula"
+        },
+        {
+          "field": "-A1",
+          "text": "-A1"
+        },
+        {
+          "field": "@SUM(A1)",
+          "text": "@SUM(A1)"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: an apostrophe is the text's own, and any other text is as written",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "'00123",
+          "text": "'00123"
+        },
+        {
+          "field": "'",
+          "text": "'"
+        },
+        {
+          "field": " Rates ",
+          "text": " Rates "
+        },
+        {
+          "field": "ABC-1",
+          "text": "ABC-1"
+        },
+        {
+          "field": "03-1234-5678",
+          "text": "03-1234-5678"
+        },
+        {
+          "field": "1 2",
+          "text": "1 2"
+        },
+        {
+          "field": "-",
+          "text": "-"
+        },
+        {
+          "field": "N/A",
+          "text": "N/A"
+        },
+        {
+          "field": "１２",
+          "text": "１２"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: numbers and dates are read in the culture given",
+      "culture": "de-DE",
+      "fields": [
+        {
+          "field": "1234,5",
+          "number": 1234.5
+        },
+        {
+          "field": "1.234,56",
+          "number": 1234.56,
+          "format": "#,##0.00"
+        },
+        {
+          "field": "1.234",
+          "number": 1234,
+          "format": "#,##0"
+        },
+        {
+          "field": "30.9.2026",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "30.09.2026 18:00",
+          "number": 46295.75,
+          "format": "m/d/yyyy h:mm"
+        },
+        {
+          "field": "30.09.26",
+          "text": "30.09.26",
+          "kept": "date"
+        },
+        {
+          "field": "0123",
+          "text": "0123",
+          "kept": "leadingZeros"
+        },
+        {
+          "field": "$5",
+          "text": "$5"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a number written as another culture writes one stays text, and says so",
+      "culture": "en-US",
+      "fields": [
+        {
+          "field": "1.234,56",
+          "text": "1.234,56",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1234,5",
+          "text": "1234,5",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1,5",
+          "text": "1,5",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1.234.567",
+          "text": "1.234.567",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1'234.50",
+          "text": "1'234.50",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1 234,50",
+          "text": "1 234,50",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1 234,50",
+          "text": "1 234,50",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1,23,456",
+          "text": "1,23,456"
+        },
+        {
+          "field": "1.2.3",
+          "text": "1.2.3"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: a number written with a decimal point is not read as a day and a month where a comma is the decimal separator",
+      "culture": "de-DE",
+      "fields": [
+        {
+          "field": "10.12",
+          "text": "10.12",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "99.25",
+          "text": "99.25",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1234.5",
+          "text": "1234.5",
+          "kept": "anotherCulture"
+        },
+        {
+          "field": "1,234.50",
+          "text": "1,234.50",
+          "kept": "anotherCulture"
+        }
+      ]
+    },
+    {
+      "name": "ADR-1003: the year comes first where the culture writes it so",
+      "culture": "ja-JP",
+      "fields": [
+        {
+          "field": "2026/9/30",
+          "number": 46295,
+          "format": "m/d/yyyy"
+        },
+        {
+          "field": "26/9/30",
+          "text": "26/9/30",
+          "kept": "date"
+        },
+        {
+          "field": "9/30",
+          "text": "9/30"
+        },
+        {
+          "field": "1,234",
+          "number": 1234,
+          "format": "#,##0"
+        },
+        {
+          "field": "¥5",
+          "text": "¥5"
+        }
+      ]
+    }
+  ]
+}

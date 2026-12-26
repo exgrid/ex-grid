@@ -70,6 +70,12 @@ sums or a blank need the function anyway, so there would be two ways to fill one
 - **Where the Sort does not decide, by their own value, ascending**, not by first appearance: a Filter or a live change would otherwise reorder
   groups nobody touched, and drop the Selection with them.
 
+*(Note, 2026-12-24, [ADR-0801](0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md): a
+grouping may give `orderValue`, in C# `OrderValue`, which answers for a group and a column's name the number the group is
+ordered by when a Sort names that column, in place of what its group row shows there. A count standing in a column of
+text can then be sorted by, where the engine refuses it as a value of the wrong type. A group with no number stands
+where a Blank does. The column grouped by is still read by the group's value, and groups equal by it by their own.)*
+
 ### 4. What is open is the source's, by the groups' values
 
 `source.groups` says which groups are open (`isOpen`), opens and closes one (`setOpen`), opens so many levels as Excel's outline buttons
@@ -110,7 +116,13 @@ source, a fetching one or the Consumer's own.
 - **It is the Header Group's toggle in a cell**: the same icon tokens, the same words ("Expand {label}", "Collapse {label}"), so a Wrapper that draws
   one draws the other. The button carries `aria-expanded`, and so does its cell, since the cell is what a screen reader is told of
   while the Focus stands in it.
-- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value.
+  *(Note, 2026-12-24, [ADR-0801](0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md):
+  `{label}` is the cell's text unless the grid is given `rowToggleLabel`, in C# `RowToggleLabel`, a function of the row
+  that answers the name in its place, or nothing to keep the text, for rows whose cells there read alike. The cell's own
+  name stays its value.)*
+- **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value. *(Changed on 2026-12-24 by
+  [ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md): spaces in the value travel with every copy and Find, so a row's
+  depth is declared by `rowDepth`, which `groups.depthOf` answers.)*
 
 ### 7. What it does not do
 
@@ -118,7 +130,10 @@ source, a fetching one or the Consumer's own.
   ADR-0024 always allowed.
 - **The Selection Summary sums what is selected**, group and subtotal rows among it (ADR-0130), so a whole column selected over open
   groups counts an amount more than once, as Excel's status bar does over a list with subtotals. The Docs Site says so.
-- No grouping by dragging a header, and no figures chosen by the user: that is ExPivot's.
+- **Rows that have parents in the data are not grouped but shown as a tree**, by [ADR-0861](./0861-the-bundled-source-shows-rows-as-a-tree-by-their-parents-keys.md) *(added on 2026-12-24)*.
+- No figures chosen by the user: that is ExPivot's. *(Grouping by dragging a header was left out here too, until 2026-12-24, when
+  [ADR-0862](./0862-the-columns-grouped-by-stand-in-a-band-above-the-header.md) added it: the grid says which columns were asked for,
+  and the source still groups.)*
 
 ## Consequences
 
@@ -127,3 +142,6 @@ source, a fetching one or the Consumer's own.
 - Built twice, in `@ex-grid/core` and in `ExGrid`, since each platform has its own in-memory source.
 - The Definition of Done gains criteria for the order of groups, the figures under a Filter, the Row Sequence Version under
   live data, the rows a closed group keeps out, and the toggle.
+
+*(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* The toggle of section 6 opens a Row Panel as well,
+the source's `rowPanels` answering `rowOpen` and hearing `onRowToggled` in the groups' place. Nothing in the section changed for it.

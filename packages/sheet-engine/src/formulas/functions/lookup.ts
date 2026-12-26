@@ -11,6 +11,7 @@ import { Operand } from '../operand';
 import { firstMatch } from '../portable-regex';
 import { Area, Reference } from '../reference';
 import { isAsciiText, wholeTextMatcher } from '../text-search';
+import { StructuredReference } from '../structured-reference';
 import { ValueArray } from '../value-array';
 import { arrayOrValue, isArray, numberArgument, scalarArgument, truthOf, unlifted } from './shared';
 
@@ -404,7 +405,10 @@ function pick(call: FunctionCall, source: Operand): Operand {
             case 'scalar':
             case 'missing':
             case 'threeD':
+            case 'union':
                 break;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(source.kind)} is no kind of operand.`);
         }
     }
@@ -417,7 +421,10 @@ function pick(call: FunctionCall, source: Operand): Operand {
         case 'scalar':
         case 'missing':
         case 'threeD':
+        case 'union':
             return source;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(source.kind)} is no kind of operand.`);
     }
 }
@@ -618,12 +625,27 @@ function indirectTableText(call: FunctionCall, text: string): Operand | undefine
     const cells = call.evaluator.cells;
     const structured = readStructuredReference(text, 0);
     if (structured !== undefined && structured.length === text.length) {
-        const tableColumn = cells.tableColumn(structured.table, structured.column);
+        const { table, columnAlone } = structured.reference;
+        const read = sheetTableText(call, structured.reference);
+        if (read !== undefined) return read;
+        if (columnAlone === undefined) return call.evaluator.refuse();
+        const tableColumn = cells.tableColumn(table, columnAlone);
         return tableColumn.isError && tableColumn.scalar?.error === '#NAME?' ? Operand.ofError('#REF!') : tableColumn;
     }
     if (structuredText.test(text)) return call.evaluator.refuse();
     if (cells.isLinkedTable(text)) return call.evaluator.refuse();
-    return undefined;
+    return sheetTableText(call, new StructuredReference(text, undefined, undefined, undefined));
+}
+
+/** The cells a Sheet Table's text names (ADR-0833), whose row, `@`, is refused: it is the reader's, and the text's is none. */
+function sheetTableText(call: FunctionCall, reference: StructuredReference): Operand | undefined {
+    const read = call.evaluator.cells.sheetTableCells(reference);
+    if (read === undefined) return undefined;
+    if (read === 'refused') return call.evaluator.refuse();
+    if (typeof read === 'string') return Operand.ofError(read);
+    const sheet = call.evaluator.cells.resolve(read.sheet);
+    if (sheet === undefined) throw new Error('Internal: a table is on a Sheet of the Workbook.');
+    return Operand.ofArea(read.area, sheet);
 }
 
 const axis = String.raw`(?:[0-9]+|\[[+-]?[0-9]+\])`;
@@ -836,6 +858,58 @@ function legacyLookup(call: FunctionCall, vertical: boolean): Operand {
     const result = legacyTableLine(table, vertical, at - 1).itemAt(outcome.found);
     if (table.keptBlank && result.kind === 'scalar' && result.scalar === undefined) return call.evaluator.refuse();
     return Operand.of(call.evaluator.scalarOf(result) ?? Value.fromNumber(0));
+}
+
+/**
+ * LOOKUP (ADR-0840): the vector form, whose result lies in a second row or column of the same size, and the array
+ * form, which searches an array's first row and answers from its last where it has more columns than rows, and its
+ * first column and last column otherwise. The search is the approximate one of VLOOKUP, with one case more: a number
+ * or a text greater than every Value of its kind finds the last of them, whatever else the vector holds and in any
+ * order, which is what `LOOKUP(2,1/(A1:A9="x"),B1:B9)` is written for. Refused: a result vector of another size.
+ */
+export function lookupFunction(call: FunctionCall): Operand {
+    const lookup = scalarArgument(call, 0);
+    if (lookup instanceof Operand) return lookup;
+    const array = arrayOrValue(call.keepingBlanks(1));
+    if (array.keptBlank) return call.evaluator.refuse();
+    if (!array.isRange) return array.isError ? array : Operand.ofError('#VALUE!');
+    let keys: Vector;
+    let results: Vector;
+    if (call.count > 2) {
+        const result = arrayOrValue(call.keepingBlanks(2));
+        if (result.keptBlank) return call.evaluator.refuse();
+        if (!result.isRange) return result.isError ? result : Operand.ofError('#VALUE!');
+        const [searched, answered] = [Vector.of(array), Vector.of(result)];
+        if (searched === undefined || answered === undefined || searched.length !== answered.length) return call.evaluator.refuse();
+        [keys, results] = [searched, answered];
+    } else {
+        let [rows, columns] = [1, 1];
+        if (array.kind === 'area') [rows, columns] = [array.area.rows, array.area.columns];
+        else if (array.kind === 'array') [rows, columns] = [array.arrayOf().rows, array.arrayOf().columns];
+        else rows = array.columnOf().length;
+        const vertical = columns <= rows;
+        keys = legacyTableLine(array, vertical, 0);
+        results = legacyTableLine(array, vertical, (vertical ? columns : rows) - 1);
+    }
+    const outcome = aboveEvery(keys, lookup) ?? legacySearch(call.evaluator, keys, lookup, 1);
+    if (outcome.failure !== undefined) return outcome.failure;
+    if (outcome.found === undefined) return Operand.ofError('#N/A');
+    return Operand.of(call.evaluator.scalarOf(results.itemAt(outcome.found)) ?? Value.fromNumber(0));
+}
+
+/** The last Value of the lookup value's kind where every one of them is less than it; `undefined` where that is not so. */
+function aboveEvery(keys: Vector, lookup: Value | undefined): SearchOutcome | undefined {
+    const wanted = lookup ?? Value.fromNumber(0);
+    if (wanted.kind !== 'number' && wanted.kind !== 'text') return undefined;
+    if (!orderable(wanted) || (wanted.kind === 'text' && wanted.text.length > 255)) return undefined;
+    let found: number | undefined;
+    for (const { index, value } of keys.candidates()) {
+        if (value.isError && (value.error === '#GETTING_DATA' || value.error === '#CIRC!')) return undefined;
+        if (value.kind !== wanted.kind) continue;
+        if (!orderable(value) || compareValues(value, wanted) >= 0) return undefined;
+        found = index;
+    }
+    return { found };
 }
 
 /** The indicated column or row of a table, retaining References and sparse ranges. */

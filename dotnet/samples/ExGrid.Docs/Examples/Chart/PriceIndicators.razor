@@ -1,0 +1,26 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<p>
+    @foreach (var indicator in IndexIndicators.All)
+    {
+        <label @key="indicator.Name">
+            <input type="checkbox" checked="@_chosen.Contains(indicator.Name)" @onchange="e => Choose(indicator.Name, e.Value is true)" /> @indicator.Name
+        </label>
+    }
+</p>
+<ExChart Definition="_definition" Title="Equity index" Width="720" Height="620" Range="_range" OnRangeChanged="r => _range = r" />
+
+@code {
+    private readonly HashSet<string> _chosen = [.. IndexIndicators.AtFirst];
+    private ChartDefinition _definition = IndexIndicators.Chart(IndexIndicators.AtFirst);
+    private ChartRange? _range = ChartRange.Last(ChartPeriod.Months(6));
+
+    private void Choose(string name, bool on)
+    {
+        if (on) _chosen.Add(name);
+        else _chosen.Remove(name);
+        _definition = IndexIndicators.Chart(_chosen);
+    }
+}

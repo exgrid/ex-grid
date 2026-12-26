@@ -70,3 +70,13 @@ ADR-0027's "Zebra striping — resolved: not offered" and ADR-0030's "`Striped` 
 rewritten to point here, each keeping what it said and why it changed. The Focus band is not
 superseded: it answers *where am I*, which a stripe does not — a stripe is appearance, and is off
 unless a Consumer asks for it.
+
+## A joined cell takes no stripe *(2026-12-24, [ADR-0878](./0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md))*
+
+The cells of a Value Run, in a column that shows repeated values once, stand on the grid's own ground, in a Pinned Column and
+beside it: a band across half of them would divide what the column paints as one. The row's other cells keep their stripe.
+
+## MudBlazor's dark stripe is held to 8% *(2026-12-26, [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md))*
+
+The Wrapper paints a stripe in the palette's `table-striped`. MudBlazor's dark one is white at 20%, on which its own text reads 4.1 to 1, so in the
+dark scheme the Wrapper takes the palette's colour at no more than 8%. A fainter one is painted as the palette says.

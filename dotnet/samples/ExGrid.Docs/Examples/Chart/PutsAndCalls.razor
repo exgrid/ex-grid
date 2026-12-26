@@ -1,0 +1,26 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_byExpiry" @onchange="e => Show(e.Value is true, _across)" /> Stacked by expiry</label>
+    <label><input type="checkbox" checked="@_across" @onchange="e => Show(_byExpiry, e.Value is true)" /> Strikes across the page</label>
+</div>
+<ExChart Definition="_definition" Title="Options open by strike, in contracts" Width="900" Height="400"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@OpenInterest.Say(_selected)</p>
+<ExChart Definition="OpenInterest.Tornado" Title="What moves the value of the swaps, in millions of USD" Width="900" Height="260" />
+
+@code {
+    private bool _byExpiry;
+    private bool _across;
+    private ChartDefinition _definition = OpenInterest.Chart(byExpiry: false, across: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool byExpiry, bool across)
+    {
+        (_byExpiry, _across) = (byExpiry, across);
+        _definition = OpenInterest.Chart(byExpiry, across);
+        _selected = ChartSelection.None;
+    }
+}

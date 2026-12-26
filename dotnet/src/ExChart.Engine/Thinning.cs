@@ -26,13 +26,49 @@ public static class Thinning
     /// </summary>
     public static ThinnedDrawing Of(SeriesDrawing drawing, Func<double, double> toPixel, int pixels)
     {
-        var points = drawing.Lines.Sum(l => l.Count);
+        var lone = Alone(drawing);
+        var points = drawing.Lines.Sum(l => l.Count) + lone.Count;
         if (points <= pixels) return new ThinnedDrawing(drawing, []);
         var summaries = new List<PixelSummary>();
         var steps = drawing.Lines.Count > 0 && drawing.Lines.All(l => l.Count == 2 && l[0].Y == l[1].Y);
         var lines = steps ? StepLevels(drawing.Lines, toPixel, summaries) : drawing.Lines.Select(l => Line(l, toPixel, summaries)).ToList();
-        // Past one point a pixel, a marker stands for no one point: markers go, the shape stays.
-        return new ThinnedDrawing(new SeriesDrawing(lines, []), summaries);
+        // Past one point a pixel, a marker stands for no one point: markers go, the shape stays. A point no line reaches has only its marker.
+        return new ThinnedDrawing(new SeriesDrawing(lines, LoneMarkers(lone, toPixel, summaries)), summaries);
+    }
+
+    /// <summary>The markers no line of a drawing reaches: a value between two gaps, or the only one in the range shown.</summary>
+    internal static IReadOnlyList<DrawnMarker> Alone(SeriesDrawing drawing)
+    {
+        var alone = new List<DrawnMarker>();
+        var next = 0;
+        // Both run in the order of the positions, so each line is passed once.
+        foreach (var marker in drawing.Markers)
+        {
+            while (next < drawing.Lines.Count && drawing.Lines[next][^1].X < marker.X) next++;
+            if (next == drawing.Lines.Count || drawing.Lines[next][0].X > marker.X) alone.Add(marker);
+        }
+        return alone;
+    }
+
+    // Of the lone points in one pixel column, the lowest and the highest.
+    private static List<DrawnMarker> LoneMarkers(IReadOnlyList<DrawnMarker> markers, Func<double, double> toPixel, List<PixelSummary> summaries)
+    {
+        var kept = new List<DrawnMarker>();
+        for (var i = 0; i < markers.Count;)
+        {
+            var column = Math.Floor(toPixel(markers[i].X));
+            var (j, lo, hi) = (i, i, i);
+            while (j + 1 < markers.Count && Math.Floor(toPixel(markers[j + 1].X)) == column)
+            {
+                j++;
+                if (markers[j].Y < markers[lo].Y) lo = j;
+                if (markers[j].Y > markers[hi].Y) hi = j;
+            }
+            foreach (var k in new SortedSet<int> { lo, hi }) kept.Add(markers[k]);
+            if (j > i) summaries.Add(new PixelSummary(markers[i].X, markers[j].X, markers[lo].Y, markers[hi].Y, j - i + 1));
+            i = j + 1;
+        }
+        return kept;
     }
 
     /// <summary>
@@ -88,6 +124,9 @@ public static class Thinning
         return result;
     }
 
+    /// <summary>A line thinned as <see cref="Of"/> thins one, whatever its length: the edges two areas share stay one edge (ADR-0900).</summary>
+    internal static IReadOnlyList<DrawnPoint> Line(IReadOnlyList<DrawnPoint> line, Func<double, double> toPixel) => Line(line, toPixel, []);
+
     private static IReadOnlyList<DrawnPoint> Line(IReadOnlyList<DrawnPoint> line, Func<double, double> toPixel, List<PixelSummary> summaries)
     {
         var kept = new List<DrawnPoint>();
@@ -105,10 +144,19 @@ public static class Thinning
                 if (line[k].Y > line[hi].Y) hi = k;
             }
             foreach (var k in new SortedSet<int> { i, lo, hi, j }) kept.Add(line[k]);
-            summaries.Add(new PixelSummary(line[i].X, line[j].X, line[lo].Y, line[hi].Y, j - i + 1));
+            summaries.Add(new PixelSummary(line[i].X, line[j].X, line[lo].Y, line[hi].Y, PositionsAmong(line, i, j)));
             i = j + 1;
         }
         return kept;
+    }
+
+    // How many positions the points from `i` to `j` stand at: a riser of stairs has two at one (ADR-0944).
+    private static int PositionsAmong(IReadOnlyList<DrawnPoint> line, int i, int j)
+    {
+        var count = 1;
+        for (var k = i + 1; k <= j; k++)
+            count += line[k].X == line[k - 1].X ? 0 : 1;
+        return count;
     }
 
     // A step thinned by its levels: each pixel column draws its lowest and its highest level across

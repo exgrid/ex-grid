@@ -1,0 +1,29 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_group" @onchange="e => Show(e.Value is true, _across)" /> Who owns whom</label>
+    <label><input type="checkbox" checked="@_across" @onchange="e => Show(_group, e.Value is true)" /> From left to right</label>
+</div>
+<ExChart Definition="_definition" Title="@(_group ? "The companies of a banking group" : "A trading floor")" Width="900" Height="440"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+@if (!_group)
+{
+    <p class="docs-muted">@TradingFloor.Say(_selected)</p>
+}
+
+@code {
+    private bool _group;
+    private bool _across;
+    private ChartDefinition _definition = TradingFloor.Chart(across: null);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool group, bool across)
+    {
+        if (group != _group) _selected = ChartSelection.None;
+        (_group, _across) = (group, across);
+        // Left unsaid, the chart takes the way in which every word is whole.
+        _definition = group ? TradingFloor.GroupChart(across ? true : null) : TradingFloor.Chart(across ? true : null);
+    }
+}

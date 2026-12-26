@@ -2553,6 +2553,218 @@
       }
     },
     {
+      "name": "ADR-0064: a pipe separates fields where the Schema says so, and stands in a quoted one",
+      "schema": {
+        "separator": "pipe",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A|B\n1,5;x\ty|\"p|q\"\n|\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "1,5;x\ty",
+              null
+            ],
+            "dictionary": [
+              "1,5;x\ty"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "p|q",
+              null
+            ],
+            "dictionary": [
+              "p|q"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a record of too many fields between pipes is refused by its row",
+      "schema": {
+        "separator": "pipe",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A|B\nx|y\nx|y|\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the record has 3 fields where the header has 2 (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: in Shift-JIS a pipe is told from the second byte of a character that is a pipe's",
+      "schema": {
+        "separator": "pipe",
+        "encoding": "shift-jis",
+        "columns": [
+          {
+            "name": "ポジション",
+            "kind": "text"
+          },
+          {
+            "name": "数量",
+            "kind": "integer"
+          },
+          {
+            "name": "通貨",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "83 7c 83 57 83 56 83 87 83 93 7c 90 94 97 ca 7c 92 ca 89 dd 0a 83 8d 83 93 83 4f 7c 31 7c 83 7c 83 93 83 68 0a 83 83 83 7c 7c 32 7c 83 7c 0a 22 83 7c 7c 83 7c 22 7c 33 7c 83 7c 83 7c 0a b1 7c 34 7c 83 83 0a 83 83 7c 35 7c 98 9f 98 af 83 7c 0a 7c 36 7c b1 83 7c"
+        }
+      ],
+      "expect": {
+        "rows": 6,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "ポジション",
+            "caption": "ポジション",
+            "kind": "text",
+            "values": [
+              "ロング",
+              "ャポ",
+              "ポ|ポ",
+              "ｱ",
+              "ャ",
+              null
+            ],
+            "dictionary": [
+              "ロング",
+              "ャポ",
+              "ポ|ポ",
+              "ｱ",
+              "ャ"
+            ]
+          },
+          {
+            "name": "数量",
+            "caption": "数量",
+            "kind": "integer",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "name": "通貨",
+            "caption": "通貨",
+            "kind": "text",
+            "values": [
+              "ポンド",
+              "ポ",
+              "ポポ",
+              "ャ",
+              "弌弍ポ",
+              "ｱポ"
+            ],
+            "dictionary": [
+              "ポンド",
+              "ポ",
+              "ポポ",
+              "ャ",
+              "弌弍ポ",
+              "ｱポ"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: under UTF-8's byte-order mark a pipe after a character separates, though the Schema declares Shift-JIS",
+      "schema": {
+        "separator": "pipe",
+        "encoding": "shift-jis",
+        "columns": [
+          {
+            "name": "ポ",
+            "kind": "text"
+          },
+          {
+            "name": "数",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ef bb bf"
+        },
+        "ポ|数\nンポ|ポ\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "ポ",
+            "caption": "ポ",
+            "kind": "text",
+            "values": [
+              "ンポ"
+            ],
+            "dictionary": [
+              "ンポ"
+            ]
+          },
+          {
+            "name": "数",
+            "caption": "数",
+            "kind": "text",
+            "values": [
+              "ポ"
+            ],
+            "dictionary": [
+              "ポ"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "ADR-0064: UTF-8's byte-order mark is set aside, and a mark inside a field is a character of it",
       "schema": {
         "columns": [
@@ -2623,55 +2835,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "name": "ADR-0064: UTF-16's byte-order mark is refused",
-      "schema": {
-        "columns": [
-          {
-            "name": "A",
-            "kind": "text"
-          }
-        ]
-      },
-      "file": [
-        {
-          "hex": "ff fe"
-        },
-        "A\n"
-      ],
-      "expect": {
-        "refused": {
-          "message": "The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares UTF-8.",
-          "row": null,
-          "column": null
-        }
-      }
-    },
-    {
-      "name": "ADR-0064: UTF-16's big-endian byte-order mark is refused, naming the declared encoding",
-      "schema": {
-        "encoding": "shift-jis",
-        "columns": [
-          {
-            "name": "A",
-            "kind": "text"
-          }
-        ]
-      },
-      "file": [
-        {
-          "hex": "fe ff"
-        },
-        "A\n"
-      ],
-      "expect": {
-        "refused": {
-          "message": "The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares Shift-JIS.",
-          "row": null,
-          "column": null
-        }
       }
     },
     {
@@ -3004,6 +3167,253 @@
           "row": 1501,
           "column": "Qty"
         }
+      }
+    },
+    {
+      "name": "ADR-0064: of two values refused, the one in the earlier record is the refusal, whichever column it is in",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "integer"
+          },
+          {
+            "name": "B",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n1,2\n3,x\ny,4\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'B': 'x' is not a number (line 3).",
+          "row": 2,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: a blank text that holds quotes is matched by the quotes a field's doubled ones stand for",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ],
+        "blankText": [
+          "\"\""
+        ]
+      },
+      "file": [
+        "A,B\n\"\"\"\",1\n\"\"\"\"\"\",\"\"\"\"\"\"\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "\"",
+              null
+            ],
+            "dictionary": [
+              "\""
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a date format's quotes are read as the quotes a field's doubled ones stand for",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "date",
+            "dateFormats": [
+              "yyyy'\"'MM'\"'dd"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "D\n\"2026\"\"03\"\"05\"\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "D",
+            "caption": "D",
+            "kind": "date",
+            "values": [
+              "2026-03-05"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a date format's two quotes are not the one a field writes twice",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "date",
+            "dateFormats": [
+              "yyyy'\"\"'MM"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "D\n\"2026\"\"\"\"03\"\n\"2026\"\"03\"\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'D': '2026\"03' is not a date in the format 'yyyy'\"\"'MM' (line 3).",
+          "row": 2,
+          "column": "D"
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: a column of Decimals holds those before and after one of more than 64 bits as they are",
+      "schema": {
+        "columns": [
+          {
+            "name": "K",
+            "kind": "integer"
+          },
+          {
+            "name": "V",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "K,V\n1,1.5\n2,-0.00\n3,9223372036854775807\n4,\n5,-9223372036854775808\n6,9223372036854775808\n7,2.50\n8,\n9,-79228162514264337593543950335\n10,0.1\n"
+      ],
+      "expect": {
+        "rows": 10,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "K",
+            "caption": "K",
+            "kind": "integer",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "name": "V",
+            "caption": "V",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "0",
+              "9223372036854775807",
+              null,
+              "-9223372036854775808",
+              "9223372036854775808",
+              "2.5",
+              null,
+              "-79228162514264337593543950335",
+              "0.1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a number of more than fifteen digits is read as exactly as a shorter one, in every kind",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "decimal"
+          },
+          {
+            "name": "F",
+            "kind": "double"
+          },
+          {
+            "name": "I",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "D,F,I\n999999999999999,999999999999999,999999999999999\n9999999999999999.25,9007199254740993,9007199254740993\n0.000000000000001,0.1234567890123456789,-1234567890123456\n000000000000000001.10,1e22,0000000000000000009\n"
+      ],
+      "expect": {
+        "rows": 4,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "D",
+            "caption": "D",
+            "kind": "decimal",
+            "values": [
+              "999999999999999",
+              "9999999999999999.25",
+              "0.000000000000001",
+              "1.1"
+            ]
+          },
+          {
+            "name": "F",
+            "caption": "F",
+            "kind": "double",
+            "values": [
+              999999999999999,
+              9007199254740992,
+              0.12345678901234568,
+              1E+22
+            ]
+          },
+          {
+            "name": "I",
+            "caption": "I",
+            "kind": "integer",
+            "values": [
+              999999999999999,
+              "9007199254740993",
+              -1234567890123456,
+              9
+            ]
+          }
+        ]
       }
     },
     {
@@ -3449,6 +3859,1747 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "name": "ADR-1001: the lines the Schema skips are skipped whatever they hold, and are counted as lines of the file",
+      "schema": {
+        "skipLines": 3,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "Trades \"of\r\n\r\n,,,,\nA,B\nx,1\ny,?\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'B': '?' is not an integer (line 6).",
+          "row": 2,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a table below the lines skipped is read",
+      "schema": {
+        "skipLines": 3,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "Trades \"of\r\n\r\n,,,,\rA,B\nx,1\ny,2\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a file that ends inside the lines skipped holds no header",
+      "schema": {
+        "skipLines": 5,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "Title\nA,B"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file holds no header: every line of it is skipped.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a file without a header that ends inside the lines skipped has no records",
+      "schema": {
+        "skipLines": 2,
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "Title\n"
+      ],
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [],
+            "dictionary": []
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: lines are skipped before a file's records when it has no header",
+      "schema": {
+        "skipLines": 1,
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "Title\nx,1\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a comment is skipped wherever a record would begin, and a comment mark elsewhere is text",
+      "schema": {
+        "comment": "#",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "# made by \"x\n#\nA,B\n#x,y\nx,#1\n\"#2\",y\n# last"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              "#2"
+            ],
+            "dictionary": [
+              "x",
+              "#2"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "#1",
+              "y"
+            ],
+            "dictionary": [
+              "#1",
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a comment inside a quoted field is the field's",
+      "schema": {
+        "comment": "#",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n\"x\n#y\",z\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x\n#y"
+            ],
+            "dictionary": [
+              "x\n#y"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "z"
+            ],
+            "dictionary": [
+              "z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a refusal below comments names the line of the file",
+      "schema": {
+        "comment": "%",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n% one\n% two\nx,1\n% three\ny,?\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'B': '?' is not an integer (line 6).",
+          "row": 2,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a file of comments alone holds no header",
+      "schema": {
+        "comment": "#",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "# a\n# b\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file holds no header: every line of it is skipped.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines are skipped where the Schema says so, before the header too",
+      "schema": {
+        "skipEmptyLines": true,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "\r\n\nA,B\r\n\r\nx,1\n\n\r\ry,2\n\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a skipped empty line is no Blank of a file of one column",
+      "schema": {
+        "skipEmptyLines": true,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A\nx\n\ny\n\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a line of spaces is not empty",
+      "schema": {
+        "skipEmptyLines": true,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,y\n  \nx,y\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the record has 1 field where the header has 2 (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines after the last record are not records",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,1\n\n\r\n\r"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines after the last record of a file without a header are not records",
+      "schema": {
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "x,1\n\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: an empty line that a record follows is refused, the first of several named",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,1\n\n\n\ny,2\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the line is empty, where the header has 2 fields (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: an empty line is refused before the record after it that breaks RFC 4180",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,1\n\n\"y,2\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the line is empty, where the header has 2 fields (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a value refused comes before the empty line after its record",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,?\n\ny,2\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'B': '?' is not an integer (line 2).",
+          "row": 1,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: empty lines after the last record of a file of one column are Blanks",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A\nx\n\n\n"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              null,
+              null
+            ],
+            "dictionary": [
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a comment after the empty lines at the end is no record",
+      "schema": {
+        "comment": "#",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx,1\n\n# end\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a single quote quotes, and a double one is text",
+      "schema": {
+        "quote": "single",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n'x,''1''','a\nb'\n6\",\"\"\n'',y\n"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x,'1'",
+              "6\"",
+              null
+            ],
+            "dictionary": [
+              "x,'1'",
+              "6\""
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "a\nb",
+              "\"\"",
+              "y"
+            ],
+            "dictionary": [
+              "a\nb",
+              "\"\"",
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a single quote inside an unquoted field is refused",
+      "schema": {
+        "quote": "single",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A,B\nx'y,z\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'A': a quote stands inside a field that does not begin with one (line 2).",
+          "row": 1,
+          "column": "A"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: where nothing is quoted a quote is a character like any other",
+      "schema": {
+        "quote": "none",
+        "separator": "tab",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A\tB\n\"x\t6\"\n\"\"\ty\"\"\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "\"x",
+              "\"\""
+            ],
+            "dictionary": [
+              "\"x",
+              "\"\""
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              "6\"",
+              "y\"\""
+            ],
+            "dictionary": [
+              "6\"",
+              "y\"\""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a quoted number and a quoted blank text are read under a single quote",
+      "schema": {
+        "quote": "single",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "decimal"
+          },
+          {
+            "name": "B",
+            "kind": "text",
+            "blankText": [
+              "n'a"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "A,B\n'1.5','n''a'\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "decimal",
+            "values": [
+              "1.5"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "text",
+            "values": [
+              null
+            ],
+            "dictionary": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 is read by its mark, whatever is declared",
+      "schema": {
+        "encoding": "shift-jis",
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk,Prïce\nÅ,1.5\n日本\uD83D\uDE00,2\n"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 with the higher byte first is read by its mark",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "fe ff"
+        },
+        {
+          "utf-16be": "Désk,Prïce\nÅ,1.5\n日本\uD83D\uDE00,2\n"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 without a mark is read as declared",
+      "schema": {
+        "encoding": "utf-16le",
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "utf-16le": "Désk,Prïce\nÅ,1.5\n日本\uD83D\uDE00,2\n"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-16 with the higher byte first and without a mark is read as declared",
+      "schema": {
+        "encoding": "utf-16be",
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "utf-16be": "Désk,Prïce\nÅ,1.5\n日本\uD83D\uDE00,2\n"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a mark that is only a mark is an empty file",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: half of a surrogate pair is refused by row and column",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk,Prïce\nx,1\ny"
+        },
+        {
+          "hex": "3d d8"
+        },
+        {
+          "utf-16le": "z,2\n"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'Désk': the text is not valid UTF-16 (line 3).",
+          "row": 2,
+          "column": "Désk"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: the second half of a surrogate pair alone is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk,Prïce\nx,1\ny"
+        },
+        {
+          "hex": "00 de"
+        },
+        {
+          "utf-16le": ",2\n"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'Désk': the text is not valid UTF-16 (line 3).",
+          "row": 2,
+          "column": "Désk"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a UTF-16 file cut inside a character is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk,Prïce\nx,1\ny,2"
+        },
+        {
+          "hex": "33"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'Prïce': '2�' is not a number (line 3).",
+          "row": 2,
+          "column": "Prïce"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a UTF-16 file cut inside a surrogate pair is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "Désk\nx"
+        },
+        {
+          "hex": "3d d8"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'Désk': the text is not valid UTF-16 (line 2).",
+          "row": 1,
+          "column": "Désk"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a value refused in UTF-16 is shown in it",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "fe ff"
+        },
+        {
+          "utf-16be": "Désk,Prïce\nx,€1\n"
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'Prïce': '€1' is not a number (line 2).",
+          "row": 1,
+          "column": "Prïce"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: Windows-1252 is read as declared",
+      "schema": {
+        "encoding": "windows-1252",
+        "separator": "semicolon",
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "P",
+            "kind": "decimal",
+            "decimalPoint": ","
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "44 e9 73 6b 3b 50 0a 80 8a 9f ff 3b 31 2c 35 0a 93 61 94 a0 3b 32 0a"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "€ŠŸÿ",
+              "“a”\u00A0"
+            ],
+            "dictionary": [
+              "€ŠŸÿ",
+              "“a”\u00A0"
+            ]
+          },
+          {
+            "name": "P",
+            "caption": "P",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a byte Windows-1252 writes nothing with is refused",
+      "schema": {
+        "encoding": "windows-1252",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n",
+        {
+          "hex": "61 81 62"
+        },
+        ",y\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'A': the text is not valid Windows-1252 (line 2).",
+          "row": 1,
+          "column": "A"
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a header not valid in Windows-1252 is refused",
+      "schema": {
+        "encoding": "windows-1252",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "A",
+        {
+          "hex": "9d"
+        },
+        ",B\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The header is not valid Windows-1252 (line 1).",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: UTF-8's mark wins over Windows-1252",
+      "schema": {
+        "encoding": "windows-1252",
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ef bb bf"
+        },
+        "Désk,Prïce\nÅ,1.5\n日本\uD83D\uDE00,2\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a thousands separator of Windows-1252 is read",
+      "schema": {
+        "encoding": "windows-1252",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "decimal",
+            "thousandsSeparator": "\u00A0"
+          }
+        ]
+      },
+      "file": [
+        "A\n1",
+        {
+          "hex": "a0"
+        },
+        "234.5\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "decimal",
+            "values": [
+              "1234.5"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a file packed with gzip is unpacked",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceKq0DHkqtQx4gIAeoUPiwwAAAA="
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a file packed with gzip in UTF-16 is unpacked and read by its mark",
+      "schema": {
+        "columns": [
+          {
+            "name": "Désk",
+            "kind": "text"
+          },
+          {
+            "name": "Prïce",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC//v/z4XhJUMxQzaDDkMAQxHDe4ZkhlQGLoajQL4hgx6DKZD9NFUn3fYGwz0dBiMgDwC97zJmMgAAAA=="
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Désk",
+            "caption": "Désk",
+            "kind": "text",
+            "values": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "Å",
+              "日本\uD83D\uDE00"
+            ]
+          },
+          {
+            "name": "Prïce",
+            "caption": "Prïce",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1001: a packed file that is empty is an empty file",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/wMAAAAAAAAAAAA="
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a packed file cut short is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceKq0DEcFhg="
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is packed with gzip, and cannot be unpacked: it is cut short or damaged, or holds more than one packed file.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a packed file cut in its last bytes is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceKq0DEcFhgA/k4CZsw="
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is packed with gzip, and cannot be unpacked: it is cut short or damaged, or holds more than one packed file.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a packed file whose checksum is another's is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceKq0DEcFhgA/k5XZswAAAA="
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is packed with gzip, and cannot be unpacked: it is cut short or damaged, or holds more than one packed file.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: two packed files one after another are refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/3PUceKq0DHkAgBvJHw5CAAAAB+LCAAAAAAAAv+r1DHiAgDhMoELBAAAAA=="
+        }
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is packed with gzip, and cannot be unpacked: it is cut short or damaged, or holds more than one packed file.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1001: a comment character that begins a number is refused",
+      "schema": {
+        "comment": "-",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1001: a comment character that is the separator is refused",
+      "schema": {
+        "comment": ";",
+        "separator": "semicolon",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A;B\n"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1001: a number of lines to skip below zero is refused",
+      "schema": {
+        "skipLines": -1,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n"
+      ],
+      "expect": {
+        "refused": "argument"
       }
     }
   ]

@@ -68,11 +68,12 @@ public partial class XlsxCaseTests
     private static async Task<JsonNode> ReadAnswer(JsonObject entry)
     {
         var given = entry["options"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells");
+        Known(given, "maxUncompressedBytes", "maxCells", "password");
         var options = new XlsxReadOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } bytes ? (long)bytes : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            Password = OptionalText(given["password"]),
         };
         // From .NET 11 the runtime checks a zip entry's checksum as it reads the entry's last byte, and refuses in its
         // own words a part this reader would have refused in the XML reader's (ADR-0560): the one case it changes

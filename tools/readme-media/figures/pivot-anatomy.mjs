@@ -1,5 +1,5 @@
 // The parts of a pivot, each named by its term in the glossary (CONTEXT.md), for the ExPivot
-// Overview and the README. The page lays out a report with every part on screen at once: a report
+// Overview. The page lays out a report with every part on screen at once: a report
 // filter, a Header Group over two Value Fields, a group row with its Items and its subtotal, and
 // the grand total.
 import { rowsPainted } from '../grid.mjs';
@@ -12,7 +12,6 @@ const row = (page, label) => page.locator('.ex-row').filter({
 export default {
   name: 'pivot-anatomy',
   path: 'figure/pivot-anatomy',
-  overview: 'expivot',
   alt: "An ExPivot report of 2025's sales by region and country, with Europe open, beside its PivotTable Fields pane; each part the list names is ringed and numbered",
   frame: '.anatomy-pivot',
   // Neither the report nor the pane may scroll: every part is shown whole.

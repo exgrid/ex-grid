@@ -305,3 +305,8 @@ every grid (issue #628). Those attributes are now written on the **Grid Element*
 owns the header and the rows by `aria-owns`; the root keeps the listeners and has no role. "Owned by the
 root" in this ADR's title now reads "owned by the grid", the root's or not: the decision it records, that
 no cell carries selection, is unchanged.
+
+## One more cell named by its value *(2026-12-24, [ADR-0878](./0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md))*
+
+A cell that shows `####` is named by its value, because what it paints says something else. A cell of a Value Run that leaves its value to
+the first row in sight paints nothing, and is named by its value for the same reason. It claims no `aria-rowspan`: each row holds its own.

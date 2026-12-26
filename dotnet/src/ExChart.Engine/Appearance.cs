@@ -32,7 +32,8 @@ public enum MarkerShape
 /// <summary>
 /// Chooses each series' look from its Appearance Keys (ADR-0256). A key takes the next slot the first
 /// time any series of the definition names it, hidden series included, so the same key keeps the same
-/// look when another series is hidden, filtered or added after it.
+/// look when another series is hidden, filtered or added after it. The keys the definition puts first
+/// (<see cref="ChartDefinition.FirstKeys"/>) take theirs before any (ADR-0936).
 /// </summary>
 public static class Appearance
 {
@@ -45,10 +46,17 @@ public static class Appearance
     /// <summary>The colour slots the stylesheet defines unless a theme declares more.</summary>
     public const int DefaultColourSlots = 10;
 
+    /// <summary>The line patterns by name, in their slots' order: a line-style key that is one of them takes its slot (ADR-0811).</summary>
+    internal static readonly string[] LinePatterns = ["solid", "dashed", "dotted", "dashDotted"];
+
+    /// <summary>The marker shapes by name, in their slots' order: a marker key that is one of them takes its slot (ADR-0811).</summary>
+    internal static readonly string[] MarkerShapes = ["circle", "square", "diamond", "triangle"];
+
     /// <summary>
     /// Each series' look by its identity, and whether more colour keys than <paramref name="colourSlots"/>
-    /// made colours repeat. A series that sets no line-style key is solid; one that sets no marker key
-    /// takes a circle.
+    /// made colours repeat. A line-style key or a marker key that is a pattern's or a shape's own name
+    /// (<c>dashed</c>, <c>square</c>) takes that one, and any other the next. A series that sets no line-style key is
+    /// solid; one that sets no marker key takes a circle.
     /// </summary>
     public static (IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat) Of(ChartDefinition definition, int colourSlots = DefaultColourSlots)
     {
@@ -59,16 +67,19 @@ public static class Appearance
         var markers = new Dictionary<string, int>();
         static int Slot(Dictionary<string, int> table, string key) =>
             table.TryGetValue(key, out var i) ? i : table[key] = table.Count;
+        static int NamedSlot(string[] names, Dictionary<string, int> table, string key) =>
+            Array.IndexOf(names, key) is var named and >= 0 ? named : Slot(table, key) % names.Length;
+        SeriesLook LookOf(AppearanceKeys k) => new(
+            Slot(colours, k.Colour) % colourSlots,
+            k.LineStyle is { } l ? NamedSlot(LinePatterns, lines, l) : 0,
+            k.Marker is { } m ? NamedSlot(MarkerShapes, markers, m) : 0);
+        foreach (var k in definition.FirstKeys)
+            LookOf(k);
         var looks = new Dictionary<string, SeriesLook>();
         foreach (var s in definition.Series)
-        {
-            var k = s.EffectiveKeys;
-            looks[s.Id] = new SeriesLook(
-                Slot(colours, k.Colour) % colourSlots,
-                k.LineStyle is { } l ? Slot(lines, l) % LineStyles : 0,
-                k.Marker is { } m ? Slot(markers, m) % Markers : 0);
-        }
-        return (looks, colours.Count > colourSlots);
+            looks[s.Id] = LookOf(s.EffectiveKeys);
+        // Two keys of its own series in one slot: a key it only put first is drawn nowhere.
+        return (looks, definition.Series.Select(s => s.EffectiveKeys.Colour).Distinct().Count() > looks.Values.Select(l => l.Colour).Distinct().Count());
     }
 }
 
@@ -119,4 +130,27 @@ public sealed record LegendPlacement(LegendPosition Position = LegendPosition.To
 /// <param name="Look">Its look, which hiding does not change.</param>
 /// <param name="Hidden">Whether it is hidden, which fades the entry.</param>
 /// <param name="Box">Where the entry sits, swatch first.</param>
-public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool Hidden, Box Box);
+public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool Hidden, Box Box)
+{
+    /// <summary>Its Series Kind, which says whether its swatch is a line or a bar's box (ADR-0750).</summary>
+    public SeriesKind Kind { get; init; }
+
+    /// <summary>Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900).</summary>
+    public bool Stacked { get; init; }
+
+    /// <summary>Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908).</summary>
+    public bool Paired { get; init; }
+
+    /// <summary>Whether its lines take their colour from a column and none is drawn in its own (ADR-0949), whose swatch has none either: it would be read as a value of the key.</summary>
+    public bool ByColour { get; init; }
+
+    /// <summary>Whether it is of marks nothing joins, whose swatch is the marker alone: Observations (ADR-0290), unless their Interpolated curve shares the entry (ADR-0257).</summary>
+    public bool Unjoined { get; init; }
+}
+
+/// <summary>What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751).</summary>
+/// <param name="Role">Which of its bars: a <see cref="BarRole.Rise"/>, hollow; a <see cref="BarRole.Fall"/>, half filled; a <see cref="BarRole.Total"/>, solid.</param>
+/// <param name="Name">The word: Increase, Decrease or Total.</param>
+/// <param name="Look">The look of the panel's only Change, or null where it has several, whose key is in the text's colour.</param>
+/// <param name="Box">Where it sits, swatch first.</param>
+public sealed record ChangeKeyEntry(BarRole Role, string Name, SeriesLook? Look, Box Box);

@@ -56,8 +56,10 @@
    container with a non-visible overflow on one axis computes `auto` on the other (CSS
    Overflow 3), becomes the scrollport itself, and the sticky offsets then measure
    against the wrong box. Width and height both come from C#, where the geometry's truth
-   lives (ADR-0013). */
-.ex-scroller { overflow: auto; position: relative; box-sizing: border-box; }
+   lives (ADR-0013).
+   Nothing in it is a scroll anchor: rows leave and arrive at every scroll, and Safari 27 takes one for the page's
+   own anchor and moves the page after it, to its top on a page down. */
+.ex-scroller { overflow: auto; overflow-anchor: none; position: relative; box-sizing: border-box; }
 /* Total columns wide by header + total rows tall — the scrollbars are as long as the
    whole result on both axes, whatever fraction of it the Window holds (ADR-0013). */
 .ex-spacer { position: relative; min-width: 100%; }
@@ -133,7 +135,62 @@
 /* The room it leaves among the scrolling rows until it has scrolled out of them. */
 .ex-row-room { height: var(--ex-row-height); pointer-events: none; }
 .ex-pinned-rows-top::after { bottom: 0; }
+/* A Row Panel (ADR-0876): the room under a row, which the Consumer fills. As tall as the source says, written inline, and as
+   wide as the rows, for the rule along its lower edge, which is the row's own and takes none of the room. It stacks nothing itself: what the
+   Selection paints lies over that rule, as over a row's. Beside the Row Headings and the Pinned Columns, at either edge, it covers what
+   has scrolled under them, as a row's own cells there do. */
+.ex-row-panel { position: relative; display: grid; grid-template: 100% / 100%; box-sizing: border-box; }
+.ex-row-panel::before {
+    content: "";
+    grid-area: 1 / 1;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: var(--ex-row-panel-view-width, var(--ex-row-panel-held-width, 0));
+    background:
+        linear-gradient(var(--ex-background, Canvas), var(--ex-background, Canvas)) left / var(--ex-row-panel-held-width, 0) 100% no-repeat,
+        linear-gradient(var(--ex-background, Canvas), var(--ex-background, Canvas)) right / var(--ex-row-panel-held-end-width, 0) 100% no-repeat;
+    pointer-events: none;
+}
+.ex-row-panel::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: var(--ex-rule-dp, 1px);
+    background: var(--ex-row-panel-rule-color, var(--ex-row-rule-color, transparent));
+    pointer-events: none;
+}
+/* What fills it, as wide as the Viewport, written inline, and held at its left edge while the columns scroll under it. It is over
+   the Selection, in the Pinned Columns too (3, which is before it in the tree), because a range passes under it, and beneath the editor,
+   which may grow down over it. Its first and last lines are left clear, an outline's width each: the outline of a range that ends on the
+   row above, or starts on the row below, lies there. */
+.ex-row-panel-slot, .ex-row-panel-empty {
+    grid-area: 1 / 1;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    height: 100%;
+    background-color: var(--ex-row-panel-background, var(--ex-background, Canvas));
+    clip-path: inset(var(--ex-outline-width, calc(2 * var(--ex-dp, 1px))) 0);
+}
+/* What is in it is the page's, so the pointer, its text and its lines are given back to it; what is larger than its room scrolls in it. */
+.ex-row-panel-slot {
+    overflow: auto;
+    padding: var(--ex-row-panel-padding, 8px);
+    line-height: normal;
+    white-space: normal;
+    pointer-events: auto;
+    user-select: text;
+    -webkit-user-select: text;
+    outline: none;
+}
+/* A drag of the Selection passes over a panel as over the row it is open under. */
+.ex-spacer[data-ex-dragging] :is(.ex-row-panel-slot, .ex-row-panel-slot *) { pointer-events: none !important; }
+.ex-row-panel-slot:focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -4px; }
 .ex-pinned-rows-bottom::after { top: 0; }
+/* A row the source names a height for (ADR-0870) carries it as its own inline height; its line stays the
+   grid's row height, so its text stands where every other row's does. */
 /* pointer-events is inherited, so this one declaration makes every cell, spacer and
    Placeholder bar transparent to the mouse and leaves .ex-viewport as the target of every
    event in the body. The grid then reads the cell from the event's own offsets and its
@@ -238,10 +295,66 @@
    core, never clipped. */
 .ex-cell, .ex-header-cell { flex: 0 0 auto; box-sizing: border-box; padding: 0 var(--ex-cell-padding-x, 8px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A #### run (ADR-0016, 2026-10-02) is longer than its cell, and may break between any two #: the
-   cell is one line tall, so the line it shows is exactly the # that fit in the face and weight it is
-   painted in, and the rest fall to a line the cell hides. No # is cut and no ellipsis is drawn, and
-   nothing is measured. A shown number keeps the cell's nowrap, so it never wraps out of sight. */
-.ex-hashes { white-space: normal; word-break: break-all; }
+   run is one line tall, however tall its row (ADR-0870), so the line it shows is exactly the # that fit
+   in the face and weight it is painted in, and the rest fall to lines it hides. No # is cut and no
+   ellipsis is drawn, and nothing is measured. A shown number keeps the cell's nowrap, so it never
+   wraps out of sight. The break is line-break's: WebKit breaks no run of # for word-break: break-all, so in Safari the run
+   stayed on one line and ended in an ellipsis. */
+.ex-hashes { display: block; max-height: 1lh; overflow: hidden; white-space: normal; line-break: anywhere; }
+/* A text that fills its cell from edge to edge (ADR-0830), as an accounting format's symbol at the start and amount at the
+   end do: two parts, and between them the repeated characters that fit, or nothing where the character is a space. Its
+   spaces are the format's own padding, so they are kept. */
+.ex-filled { display: flex; white-space: pre; }
+.ex-filled-text { flex: none; }
+.ex-filled > [data-ex-text]::before { content: attr(data-ex-text); }
+/* Its first line alone: the browser breaks the run where no further whole character fits, so none is cut. */
+.ex-filled-run { flex: 1 1 0; min-width: 0; max-height: 1lh; overflow: hidden; line-break: anywhere; text-align: right; white-space: normal; }
+/* A wrapped cell (ADR-0872): its lines are broken by the core, a line break between each and the next, so none is
+   broken again here and none is wider than the cell. Its pitch is a Geometry Token, and how far down the first line
+   starts is written on the cell: level with the text beside it. A text with more lines than its row has room for runs
+   its last one on, where the ellipsis cuts it. */
+.ex-cell.ex-wrapped { white-space: pre; line-height: var(--ex-line-pitch); padding-top: var(--ex-lines-top); }
+.ex-wrapped > .ex-row-toggle { margin-top: calc(-1 * var(--ex-lines-top)); }
+/* A text placed in the middle or at the bottom of a row taller than the others (ADR-0873): how far below its place in
+   a row of the grid's height its line stands, written on the cell by the core. Lines are placed by their own top. */
+.ex-cell.ex-placed:not(.ex-wrapped) { padding-top: var(--ex-cell-shift); }
+.ex-wrapped.ex-placed > .ex-row-toggle { margin-top: calc(var(--ex-cell-shift) - var(--ex-lines-top)); }
+/* The piece of a text that runs over the empty cells beside its own (ADR-0874): the text's whole box, moved by the
+   distance between the two cells, of which the cell shows the part inside it. Its place, its width and the side its text
+   stands at are written on it by the core. A cell that holds nothing holds no text either: its piece is painted from an
+   attribute. Where a text runs on into the next cell there is no gridline between the two, a Border recorded there
+   aside; while the text is edited, the editor holds it and its pieces are not shown. */
+:where(.ex-cell.ex-overhung) { position: relative; }
+.ex-overhang { position: absolute; top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.ex-overhang[data-ex-text]::before { content: attr(data-ex-text); }
+.ex-cell.ex-overhung-on:not(.ex-overhang-edited) { --ex-column-rule-color: transparent; }
+.ex-overhang-edited > .ex-overhang { visibility: hidden; }
+/* A Merged Cell (ADR-0877): each painted cell of it holds the merge's text in the merge's whole box, moved by the distance
+   between the two as a text's that runs over cells is, and shows the part inside it. No gridline is drawn between its
+   cells. A scrollable cell is transparent over its row, which paints the row's rule, so one merged down stands on the
+   grid's own ground and paints the rule on its last row alone, as a Pinned Column's cell does on every one. */
+:where(.ex-cell.ex-merged) { position: relative; }
+.ex-cell.ex-merged-on { --ex-column-rule-color: transparent; }
+:where(.ex-cell.ex-merged-rows, .ex-cell.ex-repeated) {
+    --ex-row-rule: linear-gradient(to top, var(--ex-row-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent var(--ex-rule-dp, 1px));
+    background-color: var(--ex-background, Canvas);
+    background-image: var(--ex-row-rule), var(--ex-split, none);
+}
+.ex-cell.ex-merged-down, .ex-cell.ex-repeated-on { --ex-row-rule: none; }
+/* A Value Run in a column that shows repeated values once (ADR-0878) stands on that ground too, over its row's stripe and rule,
+   with the rule on the run's last row alone. No stripe on a Pinned Column's either, whose cells paint their row's for themselves:
+   at that rule's specificity, after it, and before the grounds that carry meaning. */
+.ex-row-stripe .ex-pinned:where(.ex-repeated) { --ex-tint: linear-gradient(transparent, transparent); }
+.ex-merged-text {
+    box-sizing: border-box;
+    padding-left: var(--ex-cell-padding-x, 8px);
+    padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp));
+}
+.ex-merged-lines { white-space: pre; }
+/* What the drawings of a Merged Cell are placed in, the whole of it: a Data Bar runs its width, a mark stands in its corner. */
+.ex-merged-drawing { position: absolute; box-sizing: border-box; padding: 0 var(--ex-cell-padding-x, 8px); line-height: var(--ex-cell-line); pointer-events: none; }
+/* A run of # stays one line of it. */
+.ex-merged-text.ex-hashes { white-space: normal; }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry
@@ -253,13 +366,19 @@
    cell that takes its own pointer, because it starts a different gesture. Its width is a
    hit target, a Geometry Token from Grid Metrics (ADR-0027/0028; UX-1). */
 .ex-resize-grip { position: absolute; top: 0; right: 0; width: var(--ex-resize-grip-width); height: 100%; cursor: col-resize; pointer-events: auto; }
+/* The grip on a Row Heading's lower edge (ADR-0871): the heading's own hit target, as wide as
+   a header's grip is, and the one part of a painted row's heading that takes the pointer. */
+.ex-row-resize-grip { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--ex-resize-grip-width); cursor: row-resize; pointer-events: auto; }
 /* The guide a resize drags (ADR-0016) and the reorder drop indicator (ADR-0011):
    painted, never laid out — their colours are Visual Tokens (ADR-0029). Their width is a
    Geometry Token, drawn as a rule is (--ex-rule-dp, ADR-0090): rounded down to the Device
    Pixel and never under one, so whole Device Pixels at every scale and zoom. C# puts their
    left edge on a Device Pixel (UX-1). */
 .ex-resize-guide, .ex-drop-indicator { position: absolute; top: 0; bottom: 0; width: max(var(--ex-dp), round(down, var(--ex-column-guide-width), var(--ex-dp))); z-index: 7; pointer-events: none; }
-.ex-resize-guide { background: var(--ex-resize-guide-color, rgba(60, 120, 216, 0.7)); }
+/* A row's guide (ADR-0871) lies across the grid's box beside the scroller, so it adds nothing to
+   what scrolls. Its thickness is the column guide's. */
+.ex-row-resize-guide { position: absolute; left: 0; height: max(var(--ex-dp), round(down, var(--ex-column-guide-width), var(--ex-dp))); z-index: 7; pointer-events: none; }
+.ex-resize-guide, .ex-row-resize-guide { background: var(--ex-resize-guide-color, rgba(60, 120, 216, 0.7)); }
 .ex-drop-indicator { background: var(--ex-drop-indicator-color, rgba(60, 120, 216, 0.9)); }
 /* The sort indicator is painted from the same attribute the accessibility tree reads
    (ADR-0033), so the two cannot disagree. A glyph, not a class: the stable class list
@@ -283,9 +402,21 @@
    room at its end. Text is not given it: an ellipsis is its decided overflow, and the pixel would
    only move where. --ex-number-dp is what a cell gives: a Device Pixel on a number's, nothing on any
    other, set on every cell so that a grid inside a cell inherits none. A right border's rule gives
-   its width back out of what is left (AppearanceStyles). */
-.ex-cell { --ex-number-dp: 0px; }
-.ex-cell-numeric { --ex-number-dp: var(--ex-dp); padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp)); }
+   its width back out of what is left (AppearanceStyles).
+   What else stands beside the text is added to the same two paddings, each nothing unless the cell has it: its
+   indent, on the side its text is aligned to, written on the cell by the core (ADR-0873), and a Cell Button's band
+   (ADR-0734). */
+.ex-cell {
+    --ex-number-dp: 0px;
+    --ex-indent-left: 0px;
+    --ex-indent-right: 0px;
+    --ex-button-room: 0px;
+    padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-indent-left));
+    padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp) + var(--ex-indent-right) + var(--ex-button-room));
+}
+/* A number keeps the spaces its format gives it, which line up the digits of a column: the room of a closing bracket, a
+   fraction's empty places (ADR-0830). They were already charged to its width (ADR-0016). */
+.ex-cell-numeric { --ex-number-dp: var(--ex-dp); white-space: pre; }
 /* A Header Group's rectangle (ADR-0032): a caption over its members, centred, on the
    header's own ground. Absolutely positioned from the geometry, so it stands whether
    or not its leaves are in the DOM; cost is per rectangle (ADR-0008's economy). Its
@@ -307,6 +438,11 @@
    one tier up: a group is entirely pinned or entirely scrollable (ADR-0032). */
 .ex-header-groups-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 6; }
 .ex-header-groups-pinned .ex-header-group { pointer-events: none; }
+/* A button drawn on a ground of the grid's keeps it while it is hovered, focused or pressed, letters and ground together
+   (ADR-1010): a page's own `button:hover` outranks one class, and would lay its ground under letters the class still says.
+   Before every rule of such a button, so that a state of its own, a hover shade among them, still paints over it. */
+:is(.ex-header-group-toggle, .ex-row-toggle, .ex-menu-button, .ex-cross, .ex-group-chip-remove, .ex-builder-open, .ex-calendar-turn,
+.ex-copy-notice-cancel, .ex-empty-clear):is(:hover, :focus, :active) { background: transparent; color: inherit; }
 /* A Header Group's toggle (ADR-0400 section 7): a button of the grid's own at the rectangle's
    left, as tall as the tier, its box the --ex-header-group-toggle-width Geometry Token the core
    emits, so the label's room is the rectangle less it. Its picture is a token: a CSS image
@@ -348,12 +484,13 @@
    both. Every cell of its column keeps the toggle's place in its padding, the width the core
    charges the column for, and the button stands in it, floated so that text aligned to the
    right still leaves it at the left. */
-.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
+/* One toggle's width further in for each level the row stands in (ADR-0860), the room the core charges it. */
+.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-indent-left)); }
 .ex-row-toggle {
     position: relative;
     float: left;
     width: var(--ex-header-group-toggle-width, 20px);
-    height: var(--ex-row-height);
+    height: var(--ex-cell-line, var(--ex-row-height));
     margin: 0 0 0 calc(-1 * var(--ex-header-group-toggle-width, 20px));
     padding: 0;
     border: 0;
@@ -365,17 +502,85 @@
 /* A Cell Button (ADR-0734): a Consumer's drop-down at a value cell's right edge, as Excel draws
    AutoFilter's in a header row. It stands in the column menu's band, the same Geometry Tokens the
    core charges the cell's text for, so text keeps out from under it and a number that does not fit
-   beside it becomes ####. A square box the menu button's width, centred on the row, its picture the
+   beside it becomes ####. A square box the menu button's width, centred on the cell's first line, its picture the
    ▾, the funnel while what it opens filters, an arrow while its column is sorted, both side by side
    for both: told by shape, never by colour alone. Its look is three Visual Tokens. */
 :where(.ex-cell.ex-cell-button-cell) { position: relative; }
-.ex-cell.ex-cell-button-cell { padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)); }
-.ex-cell.ex-cell-numeric.ex-cell-button-cell {
-    padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px) - var(--ex-number-dp));
+.ex-cell.ex-cell-button-cell { --ex-button-room: calc(var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)); }
+/* A Cell Bar and a Cell Icon (ADR-0771): what the Consumer has drawn beside a cell's text. The bar
+   lies over the cell's whole ground, its Fill, its tints and its lines, and beneath the text, as the
+   Match Mark's ::before does, which it lies beneath in turn: an element and not one more image, which
+   every stack of a cell's grounds would have to restate. Its shares run over the cell less a small
+   inset, so it touches no line at the cell's edges. The colours and shares are the Consumer's data,
+   written inline by the core (ADR-0590), and no Visual Token names them. */
+:where(.ex-cell.ex-cell-bar-cell) { position: relative; isolation: isolate; }
+.ex-cell-bar, .ex-cell-bar-axis {
+    --ex-cell-bar-inset: 2px;
+    position: absolute;
+    z-index: -2;
+    box-sizing: border-box;
+    left: calc(var(--ex-cell-bar-inset) + var(--ex-cell-bar-from) * (100% - 2 * var(--ex-cell-bar-inset)));
+    pointer-events: none;
+}
+.ex-cell-bar {
+    top: var(--ex-cell-bar-inset);
+    bottom: calc(var(--ex-cell-bar-inset) + var(--ex-rule-dp, 1px));
+    right: calc(var(--ex-cell-bar-inset) + (1 - var(--ex-cell-bar-to)) * (100% - 2 * var(--ex-cell-bar-inset)));
+    background: var(--ex-cell-bar-color);
+    border: var(--ex-dp, 1px) solid var(--ex-cell-bar-border, transparent);
+    background-clip: border-box;
+    background-origin: border-box;
+}
+.ex-cell-bar[data-ex-fade="right"] { background-image: linear-gradient(to right, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
+.ex-cell-bar[data-ex-fade="left"] { background-image: linear-gradient(to left, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
+.ex-cell-bar-axis { top: 0; bottom: 0; border-left: var(--ex-dp, 1px) dashed var(--ex-cell-bar-color); }
+/* A Cell Sparkline (ADR-0956): over the bar and beneath the text, its box stretched over the cell while its lines keep their
+   thickness, or in a width of its own after the icon's place. The inset leaves a dot at its edge whole. */
+.ex-cell-sparkline {
+    --ex-cell-sparkline-inset: 4px;
+    position: absolute;
+    z-index: -2;
+    left: var(--ex-cell-sparkline-inset);
+    top: var(--ex-cell-sparkline-inset);
+    width: calc(100% - 2 * var(--ex-cell-sparkline-inset));
+    height: calc(100% - 2 * var(--ex-cell-sparkline-inset) - var(--ex-rule-dp, 1px));
+    overflow: visible;
+    pointer-events: none;
+}
+.ex-cell-icon-cell > .ex-cell-sparkline-beside { width: var(--ex-cell-sparkline-width); left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-sparkline-left)); }
+.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-sparkline-beside { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-sparkline-left)); }
+.ex-cell-sparkline > path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+/* The icon stands in the cell's left padding, widened by the room the core charges the cell's text
+   for, after a row's toggle where its cell has one. Beside no text it stands where the text would. */
+:where(.ex-cell.ex-cell-icon-cell) { position: relative; }
+.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-drawn-room, var(--ex-cell-icon-room, 20px)) + var(--ex-indent-left)); }
+.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-drawn-room, var(--ex-cell-icon-room, 20px)) + var(--ex-indent-left)); }
+.ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
+/* On the first line of the text beside it, however tall the row (ADR-0870), and wherever that text is placed in it
+   (ADR-0873). */
+.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2); left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
+.ex-cell-icon-cell.ex-placed > .ex-cell-icon { top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2 + var(--ex-cell-shift)); }
+.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0))); }
+.ex-cell-icon-alone { text-align: left; }
+/* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */
+.ex-cell-icon-alone > .ex-cell-icon { position: relative; top: calc(var(--ex-cell-icon-size, 16px) / 2 - 0.5ex); margin-top: calc(-1 * var(--ex-cell-icon-size, 16px)); }
+/* A Cell Mark (ADR-0775): a triangle in the cell's top-right corner, half its text's size, over what the
+   bar lies over and the bar itself, beneath the text, and inside the lines at the cell's edges. */
+:where(.ex-cell.ex-cell-mark-cell) { position: relative; isolation: isolate; }
+.ex-cell-mark {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: var(--ex-rule-dp, 1px);
+    width: 0.5em;
+    height: 0.5em;
+    background: var(--ex-cell-mark-color);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
 }
 .ex-cell-button {
     position: absolute;
-    top: 50%;
+    top: min(50%, calc(var(--ex-cell-line, var(--ex-row-height)) / 2));
     right: var(--ex-menu-button-inset, 6px);
     width: var(--ex-menu-button-width, 16px);
     height: var(--ex-menu-button-width, 16px);
@@ -389,6 +594,14 @@
     cursor: pointer;
     pointer-events: auto;
 }
+.ex-cell-button:is(:hover, :focus, :active) { background: var(--ex-cell-button-background, var(--ex-background, Canvas)); color: var(--ex-cell-button-color, var(--ex-color, CanvasText)); }
+/* One that stands beside the Focus (ADR-0774) is a piece of the selection layers: its place arrives inline, and it
+   takes its press for itself out of a layer that takes none. */
+.ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
+/* A header has no first line to stand by: one that spans tiers centres its caption, and the button beside it (ADR-0911). */
+.ex-header-button { top: 50%; }
+/* It stays beside its text where that stands lower in a taller row (ADR-0873). */
+.ex-placed > .ex-cell-button { top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2 + var(--ex-cell-shift)); }
 .ex-cell-button::after {
     content: "";
     position: absolute;
@@ -433,8 +646,9 @@
     pointer-events: auto;
 }
 .ex-hidden-mark-modified { background: var(--ex-state-modified-mark, rgba(106, 68, 166, 0.9)); }
-.ex-hidden-mark-error { background: var(--ex-state-error-color, #b3261e); }
-.ex-hidden-mark-stale { background: var(--ex-state-stale-color, #8a6d1f); }
+.ex-hidden-mark-generated { background: var(--ex-state-generated-mark, rgba(0, 121, 140, 0.95)); }
+.ex-hidden-mark-error { background: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
+.ex-hidden-mark-stale { background: var(--ex-state-stale-color, light-dark(#8a6d1f, color-mix(in srgb, #8a6d1f 55%, white))); }
 /* A missing cell's token is a faint tint, which on a 6px corner of the header cannot be seen: the
    mark takes the token's colour at full strength, so a closed group never looks like one hiding
    nothing (principle 1). */
@@ -452,7 +666,9 @@
    aria-checked — the one attribute assistive technology reads — so the stylesheet reads it
    too rather than a second, class-borne copy that could disagree. Sized in em, from the
    font-size Geometry Token the core already writes, so it scales with the Density and adds
-   no length of its own; the tick is painted, not laid out. */
+   no length of its own; the tick is painted, not laid out. An empty box's edge is its row's text
+   colour: the tick's colour is a ticked box's alone, or the edge would take it and be lost on the Canvas.
+   It holds a character of no width, so an empty box stands on the baseline a ticked one does. */
 .ex-mark {
     appearance: none;
     box-sizing: border-box;
@@ -464,13 +680,19 @@
     line-height: 1;
     border: var(--ex-action-border-width, 1px) solid var(--ex-mark-border-color, currentColor);
     background: var(--ex-mark-background, Canvas);
-    color: var(--ex-mark-checked-color, HighlightText);
+    color: inherit;
     cursor: pointer;
 }
-.ex-mark[aria-checked="true"], .ex-mark[aria-checked="mixed"] { background: var(--ex-mark-checked-background, Highlight); }
+.ex-mark:is(:hover, :focus, :active) { background: var(--ex-mark-background, Canvas); color: inherit; }
+.ex-mark[aria-checked="true"], .ex-mark[aria-checked="mixed"] { background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
+.ex-mark::before { content: "\200B"; }
 .ex-mark[aria-checked="true"]::after { content: "\2713"; }
 .ex-mark[aria-checked="mixed"]::after { content: "\2013"; }
 .ex-header .ex-mark { pointer-events: auto; }
+/* A cell's checkbox (ADR-0850): the mark's box, centred in its cell whatever the column aligns, over a cell whose text it
+   stands for. One its row takes no write on is thinned, and lets a press through to the cell, which it selects. */
+.ex-cell.ex-check-cell { text-align: center; }
+.ex-check:disabled { opacity: 0.45; pointer-events: none; cursor: default; }
 /* The button's own box comes from the action Geometry Tokens, which are what an Auto
    Action Column's width is measured from (ADR-0016/0028) — the pairing is structural,
    so the column cannot stop fitting its own buttons. */
@@ -538,6 +760,8 @@
 .ex-grid {
     --ex-dp: 1px;
     --ex-rule-dp: max(min(var(--ex-rule-width, 1px), var(--ex-dp)), round(down, var(--ex-rule-width, 1px), var(--ex-dp)));
+    /* The rule at the trailing Pinned Columns' edge (ADR-0857), which the block's first cell names in --ex-edge-rule. */
+    --ex-trailing-edge: inset var(--ex-rule-dp, 1px) 0 var(--ex-pinned-trailing-rule-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
 }
 @media (min-resolution: 1.1dppx) { .ex-grid { --ex-dp: calc(1px / 1.1); } }
 @media (min-resolution: 1.25dppx) { .ex-grid { --ex-dp: 0.8px; } }
@@ -567,7 +791,7 @@
    in, and the tone of its value. A state is something the grid was explicitly told; a role
    is something about its neighbours, a tone something a rule derived, and it is the state
    that must never be the one that disappears. */
-.ex-cell.ex-state-stale { color: var(--ex-state-stale-color, #8a6d1f); font-style: var(--ex-state-stale-style, italic); }
+.ex-cell.ex-state-stale { color: var(--ex-state-stale-color, light-dark(#8a6d1f, color-mix(in srgb, #8a6d1f 55%, white))); font-style: var(--ex-state-stale-style, italic); }
 /* Missing's tint is a cell's tint like a stripe's or a role's: named here, after them, so it
    wins, and painted beneath the lines by .ex-lined, which is declared before this block and
    would otherwise lose every layer it paints to this one. Over the row's rule a Pinned Column's
@@ -576,7 +800,13 @@
     --ex-tint: linear-gradient(var(--ex-state-missing-background, rgba(128, 128, 128, 0.10)), var(--ex-state-missing-background, rgba(128, 128, 128, 0.10)));
 }
 .ex-cell.ex-state-missing:not(.ex-lined) { background-image: var(--ex-tint), var(--ex-row-rule, none), var(--ex-split, none); }
-.ex-cell.ex-state-error { color: var(--ex-state-error-color, #b3261e); text-decoration: var(--ex-state-error-decoration, underline wavy); text-decoration-skip-ink: none; }
+/* The prefix is how Safari has a wave before 26.2: without it an Error is told by its colour alone. */
+.ex-cell.ex-state-error {
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
+    -webkit-text-decoration: var(--ex-state-error-decoration, underline wavy);
+    text-decoration: var(--ex-state-error-decoration, underline wavy);
+    text-decoration-skip-ink: none;
+}
 /* A corner mark rather than a fill: the value has been overridden, and the number itself
    is what the reader is here for. A triangle in the top right corner, where Excel marks a
    cell that carries a note: the cell's ::after, out of flow, so it costs no element in the
@@ -600,12 +830,28 @@
     clip-path: polygon(0 0, 100% 0, 100% 100%);
     pointer-events: none;
 }
+/* A value an AI wrote (ADR-0893): a four-pointed star where the Modified mark stands, so that the two
+   are told apart by their shape and not by their colour alone. */
+:where(.ex-cell.ex-state-generated) { position: relative; }
+.ex-cell.ex-state-generated::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 9px;
+    height: 9px;
+    background: var(--ex-state-generated-mark, rgba(0, 121, 140, 0.95));
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+    pointer-events: none;
+}
+/* A cell with a Cell Mark too: that one keeps the corner, where every cell's stands, and the state's stands
+   beside it, so that neither hides the other (ADR-0775). */
+.ex-cell.ex-cell-mark-cell:is(.ex-state-modified, .ex-state-generated)::after { right: calc(0.5em + 3px); }
 /* The Change Highlight (ADR-0068): the Consumer said the cell's shown value changed less than
-   ChangeHighlightDuration ago. One colour, whichever way the value moved: by default a 40%
-   tint of the system colour Mark over the cell's own ground (ADR-0029). Mark itself stays pure
-   yellow on a dark page while the text turns light, which leaves the value unreadable
-   (measured in Chromium, 2026-10-01); the tint reads at about 5:1 there and 20:1 on a light
-   page. The class comes and goes in one step and nothing here transitions or animates: rows
+   ChangeHighlightDuration ago. One colour, whichever way the value moved: by default a light
+   tint of the family's blue over the cell's own ground, a paler blue and more of it on a dark
+   page (ADR-0029, ADR-0068's note of 2026-12-26); black reads at 18:1 on the one over white, and
+   white at 13:1 on the other over #121212. The class comes and goes in one step and nothing here transitions or animates: rows
    are recycled, and a fade would run from another row's colour to this one's (ADR-0027 P8).
 
    A tint, so a background IMAGE over the Pinned Column's opaque ground, as every tint is
@@ -621,25 +867,25 @@
    and after .ex-lined, so at equal specificity each rule here wins the cell it names. The
    overlays paint above every cell, so no mark hides a selection, the Focus or a band. */
 .ex-cell.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-split, none);
 }
 .ex-row-stripe .ex-pinned.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-tint), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-tint), var(--ex-split, none);
 }
 .ex-row-group .ex-cell.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-tint), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-tint), var(--ex-split, none);
 }
 .ex-row-total .ex-cell.ex-changed {
-    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-split, none);
+    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-split, none);
 }
 .ex-cell.ex-state-missing.ex-changed:not(.ex-lined) {
-    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-split, none);
+    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-split, none);
 }
 /* A marked cell with lines paints .ex-lined's layers with the mark among them: one more layer,
    so one more size and position, whole and at the origin as the grounds are. */
 .ex-cell.ex-lined.ex-changed {
     background-image: var(--ex-line-t, none), var(--ex-line-r, none), var(--ex-line-b, none), var(--ex-line-l, none),
-        linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))),
+        linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))),
         var(--ex-tint, none), var(--ex-cover-r, none), var(--ex-cover-b, none),
         linear-gradient(to left, var(--ex-column-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent 0),
         var(--ex-row-rule, none), var(--ex-split, none);
@@ -651,7 +897,7 @@
 .ex-row-total .ex-cell.ex-lined.ex-changed, .ex-cell.ex-lined.ex-state-missing.ex-changed {
     background-image: var(--ex-line-t, none), var(--ex-line-r, none), var(--ex-line-b, none), var(--ex-line-l, none),
         var(--ex-tint, none),
-        linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))),
+        linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))),
         var(--ex-cover-r, none), var(--ex-cover-b, none),
         linear-gradient(to left, var(--ex-column-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent 0),
         var(--ex-row-rule, none), var(--ex-split, none);
@@ -718,6 +964,10 @@
    the ground underneath; the tints layer on top, and a cell's lines on top of them. */
 .ex-pinned { position: sticky; z-index: 2; background-color: var(--ex-pinned-background, Canvas); }
 .ex-header .ex-pinned { z-index: 5; background-color: var(--ex-header-background, Canvas); }
+/* The rule on the edge the trailing Pinned Columns meet the scrolling ones at (ADR-0857), as a band of
+   Pinned Rows has one: a right-aligned figure cut there keeps its first digits, and must be seen to be cut.
+   The block's first cell, header, filter and group name it inline; an inset shadow, never a border. */
+.ex-header .ex-pinned, .ex-header-group { box-shadow: var(--ex-edge-rule, 0 0 transparent); }
 /* The Row Headings and their corner (ADR-0050): first in each row's flow and in the
    header's, held at the Viewport's left edge over everything that scrolls or is pinned —
    a selection passing sideways goes under them, as it goes under a Pinned Column. Their
@@ -776,6 +1026,206 @@
     box-shadow: inset calc(0px - var(--ex-rule-width, 1px)) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
 .ex-formula-bar-text { flex: 1 1 auto; min-width: 0; }
+/* The Search Box (ADR-0852): a band above the header with one field. Its place and its height arrive inline, as the
+   Formula Bar's do. The glass before the words and the cross after them are drawn, not pictures. */
+.ex-search-box {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-search-glass {
+    flex: 0 0 auto;
+    position: relative;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.5em;
+    opacity: 0.65;
+}
+.ex-search-glass::before, .ex-search-glass::after { content: ''; position: absolute; }
+.ex-search-glass::before { inset: 0 25% 25% 0; border: 0.12em solid; border-radius: 50%; }
+.ex-search-glass::after { left: 60%; top: 74%; width: 42%; border-top: 0.14em solid; transform: rotate(45deg); }
+.ex-search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    background: transparent;
+    border: none;
+    outline: none;
+    text-overflow: ellipsis;
+}
+.ex-search-field::placeholder { color: inherit; opacity: 0.65; }
+.ex-search-box:focus-within { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
+.ex-cross {
+    flex: 0 0 auto;
+    align-self: stretch;
+    position: relative;
+    width: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+}
+.ex-cross[hidden] { display: none; }
+.ex-cross:hover { opacity: 1; }
+.ex-cross::before, .ex-cross::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.8em;
+    border-top: 0.12em solid;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.ex-cross::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* The Filter Builder (ADR-0855). Its band looks as the Search Box's does, beside it or alone: the button, the conditions in
+   one line, and the cross that takes them away. */
+.ex-builder-band {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-search-box + .ex-builder-band { box-shadow: inset var(--ex-rule-width, 1px) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-builder-open {
+    flex: 0 0 auto;
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.ex-builder-open:hover:not(:disabled) { text-decoration: underline; }
+.ex-builder-open:disabled { opacity: 0.5; cursor: default; }
+.ex-builder-open:focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
+.ex-builder-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Its panel: a line for each condition, and a group's lines under its own first one, set in behind a rule. */
+.ex-builder { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 4px; }
+.ex-builder-tree { overflow: auto; min-height: 48px; }
+.ex-builder-group { display: flex; flex-direction: column; gap: 6px; }
+.ex-builder-group .ex-builder-group { padding-left: 10px; border-left: 2px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-builder-head, .ex-builder-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The fields' and the buttons' edges are said here, because a page's reset (MudBlazor's is one) takes the browser's away and
+   leaves a field nobody can see. */
+.ex-builder select, .ex-builder input, .ex-builder button:not(.ex-cross) {
+    font: inherit;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 2px 6px;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+}
+.ex-builder select { padding: 2px; }
+.ex-builder option, .ex-builder optgroup { color: CanvasText; background: Canvas; }
+.ex-builder :is(select, input, button):focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-builder [aria-invalid] { border-color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
+.ex-builder .ex-builder-combinator { font-weight: 600; }
+.ex-builder .ex-builder-value { flex: 1 1 8em; }
+.ex-builder-kept { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-builder .ex-cross { margin-left: auto; padding: 0; height: 1.6em; align-self: auto; }
+.ex-builder-message { flex: 1 0 100%; contain: inline-size; margin: 0; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
+/* The Column Panel (ADR-0856): the list scrolls and not the popover, so OK and Cancel stay in sight. */
+.ex-popover-body:has(> .ex-builder, > .ex-column-panel) { display: flex; flex-direction: column; min-height: 0; }
+.ex-column-panel { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 4px; width: 20em; max-width: 100%; box-sizing: border-box; }
+.ex-column-panel-search, .ex-column-panel .ex-popover-actions button {
+    font: inherit;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 2px 6px;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+}
+.ex-column-panel :is(input, button):focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-column-panel-all { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.ex-column-panel-check { flex: 0 0 auto; margin: 0; }
+.ex-column-panel-check[aria-disabled="true"] { opacity: 0.45; }
+.ex-column-panel-list {
+    overflow: auto;
+    flex: 0 1 auto;
+    min-height: 48px;
+    border-top: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+    border-bottom: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-column-panel-head { padding: 4px 6px 0; font-size: 0.85em; opacity: 0.75; }
+.ex-column-panel-none { padding: 8px 6px; opacity: 0.75; }
+.ex-column-panel-row { display: flex; align-items: center; position: relative; padding: 1px 0 1px calc(var(--ex-column-panel-depth, 0) * 1.25em); }
+.ex-column-panel-group { font-weight: 600; }
+.ex-column-panel-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.ex-column-panel-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-column-panel-handle { flex: 0 0 auto; align-self: stretch; width: 18px; cursor: grab; touch-action: none; opacity: 0.55; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) center / 5px 5px content-box; padding: 6px 4px; box-sizing: border-box; }
+.ex-column-panel-still .ex-column-panel-handle { visibility: hidden; }
+.ex-column-panel .ex-column-panel-move { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; margin: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
+.ex-column-panel .ex-column-panel-move:hover:not(:disabled) { background: var(--ex-row-hover-background, rgba(128, 128, 128, 0.06)); color: inherit; }
+.ex-column-panel .ex-column-panel-move:disabled { opacity: 0.25; }
+.ex-column-panel-move::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: translateY(2px) rotate(45deg); }
+.ex-column-panel-down::before { transform: translateY(-2px) rotate(225deg); }
+.ex-column-panel-dragging { cursor: grabbing; user-select: none; }
+.ex-column-panel-dragging .ex-column-panel-handle { cursor: grabbing; }
+.ex-column-panel-held { opacity: 0.5; }
+.ex-column-panel-before::after, .ex-column-panel-after::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--ex-drop-indicator-color, rgba(60, 120, 216, 0.9)); }
+.ex-column-panel-before::after { top: -1px; }
+.ex-column-panel-after::after { bottom: -1px; }
+/* The Filter Row (ADR-0853): under the header and held there with it, one field over each column. Its place and its height
+   arrive inline; its cells are the header's cells' widths, and a Pinned Column's is held as its header is. */
+.ex-filter-row {
+    position: sticky;
+    z-index: 4;
+    display: flex;
+    background: var(--ex-header-background, Canvas);
+    color: var(--ex-header-color, inherit);
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-filter-row .ex-pinned { z-index: 5; background-color: var(--ex-header-background, Canvas); background-image: inherit; }
+.ex-filter-cell { flex: 0 0 auto; display: flex; box-sizing: border-box; padding: 3px 4px; }
+.ex-filter-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 4px;
+    font: inherit;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+    outline: none;
+    text-overflow: ellipsis;
+}
+select.ex-filter-field { padding: 0; }
+.ex-filter-field[hidden] { display: none; }
+.ex-filter-field:read-only:not(select) { cursor: pointer; opacity: 0.8; }
+.ex-filter-field:focus { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-filter-field[aria-invalid] { border-color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); outline: 1px solid var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); outline-offset: -1px; }
+.ex-filter-field option { color: CanvasText; background: Canvas; }
 /* The text field's padding is the coloured text's beside it too (ADR-0057): one rule, so the
    two cannot drift. */
 .ex-name-box, .ex-formula-bar-text, .ex-reference-text.ex-reference-text-bar { padding: 0 var(--ex-cell-padding-x, 8px); }
@@ -786,6 +1236,7 @@
     position: static;
     z-index: auto;
     outline: none;
+    padding-top: 0;
     line-height: inherit;
     background: transparent;
     color: inherit;
@@ -796,7 +1247,78 @@
 .ex-formula-bar > .ex-editor:focus,
 .ex-formula-bar > .ex-editor:focus-within { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
 .ex-name-box-form { display: contents; }
-.ex-row-heading { z-index: 4; }
+/* The Group Panel (ADR-0862): a band above the header, the columns grouped by as chips on it, outermost first. Its place
+   and its height arrive inline, as the Formula Bar's do. More chips than it has room for scroll sideways. */
+.ex-group-panel {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    overflow: auto hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    user-select: none;
+    background: var(--ex-group-panel-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
+    box-shadow: inset 0 calc(0px - var(--ex-rule-width, 1px)) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-group-panel-empty { opacity: 0.7; }
+.ex-group-chip {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    box-sizing: border-box;
+    height: calc(100% - 6px);
+    padding-left: 0.6em;
+    border: var(--ex-rule-width, 1px) solid var(--ex-group-chip-border-color, rgba(128, 128, 128, 0.45));
+    border-radius: var(--ex-group-chip-radius, 4px);
+    background: var(--ex-group-chip-background, transparent);
+    color: inherit;
+    cursor: grab;
+}
+/* The one before stands outside it. */
+.ex-group-chip + .ex-group-chip { margin-left: 1.5em; position: relative; }
+.ex-group-chip + .ex-group-chip::before {
+    content: "";
+    position: absolute;
+    left: -1.1em;
+    width: 0.4em;
+    height: 0.4em;
+    border: solid currentColor;
+    border-width: 0.1em 0.1em 0 0;
+    transform: rotate(45deg);
+    opacity: 0.6;
+}
+.ex-group-chip-remove {
+    position: relative;
+    align-self: stretch;
+    width: 24px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+}
+.ex-group-chip-remove:hover { opacity: 1; }
+.ex-group-chip-remove::before, .ex-group-chip-remove::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.65em;
+    border-top: 0.1em solid currentColor;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.ex-group-chip-remove::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* While a column is held over it: the panel is ringed, and a bar stands where the column would go. */
+.ex-group-panel-drop { outline: 2px solid var(--ex-drop-indicator-color, Highlight); outline-offset: -2px; }
+.ex-group-chip-before { box-shadow: -3px 0 0 var(--ex-drop-indicator-color, Highlight); }
+.ex-group-chip-after { box-shadow: 3px 0 0 var(--ex-drop-indicator-color, Highlight); }
+/* A row's label stands in the middle of its height, whatever that is, as Excel's does (ADR-0870). */
+.ex-row-heading { z-index: 4; align-content: center; }
 .ex-headings-corner { z-index: 7; }
 /* Selection is painted as overlay rectangles, never as a class on the selected cells
    (ADR-0008): a tint and a box per range in each layer it reaches (ADR-0206), so what it costs
@@ -952,7 +1474,8 @@
    The line remains one overlay rectangle per run, above the Headings.
    The marked letters are text, which needs 4.5:1 where a line needs 3:1, so they read their own token,
    --ex-heading-mark-color, before the line's (ADR-0029's note of 2026-11-09): a Wrapper whose Focus
-   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. */
+   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. Where
+   nothing names a mark's colour they are the header's, whose ground is under their shade (ADR-1010). */
 .ex-heading-state { display: none; }
 /* Rows or columns the Consumer leaves out beside a heading (ADR-0731) are marked on that edge with a
    rule twice a heading rule's width, as Excel's double line marks hidden rows and columns. The edges
@@ -971,11 +1494,11 @@
 }
 .ex-header-cell.ex-heading-marked {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-header-background, Canvas)));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-row:where(:has(+ .ex-heading-state.ex-heading-marked)) > .ex-row-heading {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-heading-background, var(--ex-header-background, Canvas))));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-header-cell.ex-heading-whole {
     background-color: var(--ex-heading-mark-whole-background, color-mix(in srgb, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)) 20%, var(--ex-header-background, Canvas)));
@@ -1092,7 +1615,7 @@
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-cell-button, .ex-editor, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-row-panel-slot, .ex-cell-button, .ex-editor, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }
@@ -1114,7 +1637,53 @@
    (ADR-0330 section 10) — is painted the same way while the root names it (data-ex-work): it, too,
    holds every input behind it, and an Escape cancels it. */
 .ex-pasting, .ex-grid[data-ex-work] { cursor: var(--ex-pasting-cursor, progress); }
-.ex-pasting::after, .ex-grid[data-ex-work]::after { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: var(--ex-pasting-bar, Highlight); pointer-events: none; z-index: 10; }
+.ex-pasting::after, .ex-grid[data-ex-work]::after { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))); pointer-events: none; z-index: 10; }
+/* A copy under way (ADR-0980): the same pointer, and a bar along the same edge, filled as far as the copy has come and
+   left as its bare track where nobody can say how far that is. */
+.ex-copying { cursor: var(--ex-pasting-cursor, progress); }
+.ex-copy-bar { position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: color-mix(in srgb, var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))) 30%, transparent); pointer-events: none; z-index: 10; }
+.ex-copy-bar-done { width: 0; height: 100%; background: var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))); }
+/* The Copy Notice: under the header, over the first rows, whose place it does not move. It says how far a copy has come and
+   what became of it, in a message's own tokens. Nothing in it moves (ADR-0027 P8). Its place from the top arrives inline
+   from the core. Only its button takes a press; the rest lets it through to the cell below. */
+.ex-copy-notice { position: absolute; left: 0; right: 0; z-index: 12; display: flex; justify-content: center; padding: 0 16px; box-sizing: border-box; pointer-events: none; cursor: default; }
+.ex-copy-notice-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 6px 12px;
+    background: var(--ex-copy-notice-background, var(--ex-header-background, Canvas));
+    color: var(--ex-copy-notice-color, var(--ex-header-color, inherit));
+    outline: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+    line-height: 1.4;
+}
+.ex-copy-notice-words { min-width: 0; font-variant-numeric: tabular-nums; }
+.ex-copy-notice-refused .ex-copy-notice-box { color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
+.ex-copy-notice-cancel {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 3px;
+    padding: 1px 8px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.ex-copy-notice-cancel[hidden] { display: none; }
+.ex-copy-notice-cancel:hover { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; }
+.ex-copy-notice-cancel > kbd { font: inherit; font-size: 0.85em; background: none; color: inherit; }
+/* A finger has no Escape to press, and wants a taller button (ADR-0700). */
+@media (pointer: coarse) {
+    .ex-copy-notice-cancel { min-height: 44px; min-width: 44px; padding-left: 16px; padding-right: 16px; justify-content: center; }
+    .ex-copy-notice-cancel > kbd { display: none; }
+}
 /* The scrollbar's look, by token rather than by reaching the internal element
    (ADR-0029). The grid always draws its own bar: in Chrome and Edge any rule on
    ::-webkit-scrollbar makes the bar a custom one, and a custom bar paints no native
@@ -1194,13 +1763,18 @@
 .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state)) {
     padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px));
 }
+/* A Header Button (ADR-0911): a Consumer's drop-down at a header's right, with the Cell Button's look (ADR-0734), in the
+   same band the ▾ stands in. A Header Group keeps its caption out from under it on that side alone. */
+.ex-header-cell:has(> .ex-header-button), .ex-header-group:has(> .ex-header-button) {
+    padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px));
+}
 /* The compact header (ADR-0500), which the core marks on the band: the ▾ and the marks of the
    column's Sort and filter share one Header Box, the button's own box, which stands inside the
    cell's right padding. The label's room ends where the box begins, at every moment alike, so
    nothing the column comes to hold, and no pointer, moves or cuts a label that fitted: the band
    below is the one the Auto header estimate adds past the cell's padding (headerBoxRoomPx). A
    standard header's band wears no mark, and none of these rules reaches it. */
-.ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state)) {
+.ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state, .ex-header-button)) {
     padding-right: max(var(--ex-cell-padding-x, 8px), calc(var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)));
 }
 /* The sort mark moves into the box, so the cell paints none after its label. */
@@ -1267,7 +1841,7 @@
     flex-direction: column;
     gap: 4px;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
 /* The editing dialog (ADR-0045 Q11, ADR-0700 section 9): an edit begun by touch is typed here rather than over its
@@ -1287,7 +1861,7 @@
     flex-direction: column;
     gap: 8px;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
     user-select: text;
@@ -1300,6 +1874,8 @@
     font-size: max(16px, 1em);
     line-height: normal;
 }
+/* A text of lines has room for a few there, and Enter breaks one (ADR-0879). */
+.ex-edit-dialog .ex-editor.ex-editor-framed.ex-editor-lines { height: 7.5em; padding-block: 8px; }
 /* A Chrome's own field (the cellEditor slot) fills the framed box, so its text and its own line stand across the
    whole touch target rather than at the top of it (ADR-0700 section 9). */
 .ex-edit-dialog .ex-editor.ex-editor-framed:not(input, textarea) { display: flex; }
@@ -1313,7 +1889,7 @@
 /* Drawn whole here, so that a page's reset of its own buttons does not leave two bare words. */
 .ex-edit-dialog-button {
     font: inherit;
-    color: inherit;
+    color: var(--ex-color, inherit);
     background: var(--ex-background, ButtonFace);
     border: var(--ex-rule-width, 1px) solid color-mix(in srgb, currentColor 60%, transparent);
     min-height: 44px;
@@ -1321,6 +1897,7 @@
     padding: 0 16px;
     cursor: pointer;
 }
+.ex-edit-dialog-button:is(:hover, :focus, :active) { background: var(--ex-background, ButtonFace); color: var(--ex-color, inherit); }
 /* Apply on a Fill by touch, before the handle has reached past the source (ADR-0700 section 11). */
 .ex-edit-dialog-button:disabled { opacity: 0.5; cursor: default; }
 /* A cell's message (ADR-0034): the same popover machinery, carrying a sentence rather
@@ -1343,12 +1920,45 @@
     color: var(--ex-message-color, var(--ex-header-color, inherit));
     outline: var(--ex-message-outline, 1px solid color-mix(in srgb, currentColor 45%, transparent));
 }
+/* The whole text of a cell or a header that is cut (ADR-0859): the message's box, over many lines where it needs them,
+   and cut again, visibly, where a value is longer than anyone reads in a tip. */
+.ex-message.ex-full-text { white-space: pre-line; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; line-clamp: 12; }
+/* What stands where no row does (ADR-0859), in the box the rows would fill: the words let every press through to the
+   grid, and the button takes its own. */
+.ex-empty {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    text-align: center;
+    pointer-events: none;
+}
+.ex-empty-words { opacity: 0.75; }
+.ex-empty-clear {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: var(--ex-rule-width, 1px) solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 4px;
+    padding: 2px 12px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+/* While a Formula elsewhere is pointed at this grid, a press clears no filter of it (ADR-0058). */
+.ex-pointed-at > .ex-empty > .ex-empty-clear { pointer-events: none; }
+.ex-pointed-at > .ex-copy-notice .ex-copy-notice-cancel { pointer-events: none; }
+.ex-empty-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; }
 /* An error's message: what an editor is held with, a Reject or a refusal, and what a
    cell in the Error state says (ADR-0034's note of 2026-12-08). The core says which
-   with this class; the error token colours it, as it colours the cell. */
+   with this class; the error token colours it, as it colours the cell. Its ground is a frame's and
+   dark where the page is, so with no token the red is lighter there: #b3261e on it is 3 to 1. */
 .ex-message.ex-message-error {
-    color: var(--ex-state-error-color, #b3261e);
-    outline: 1px solid var(--ex-state-error-color, #b3261e);
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
+    outline: 1px solid currentColor;
 }
 /* The notices a page holding another version's files calls for (ADR-0123): the script refused,
    shown in place of the rows, and a stylesheet that is not the one a product's root was built
@@ -1366,8 +1976,8 @@
     padding: 0 var(--ex-cell-padding-x, 8px);
     line-height: var(--ex-row-height, 28px);
     background: var(--ex-background, Canvas);
-    color: var(--ex-state-error-color, #b3261e);
-    outline: 1px solid var(--ex-state-error-color, #b3261e);
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
+    outline: 1px solid var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
     outline-offset: -1px;
     user-select: text;
 }
@@ -1405,8 +2015,11 @@
     padding-top: 4px;
     border-top: var(--ex-rule-width, 1px) solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
-.ex-popover button { font: inherit; text-align: left; padding: 2px var(--ex-action-padding-x, 6px); cursor: pointer; }
-.ex-popover button:disabled { cursor: default; opacity: 0.5; }
+/* A page's reset may lay its buttons out as flex boxes and centre them (MudBlazor's is one), where text-align says nothing. */
+.ex-popover button { font: inherit; text-align: left; justify-content: flex-start; padding: 2px var(--ex-action-padding-x, 6px); cursor: pointer; }
+/* A command that cannot be taken is the popover's own text at half strength on the popover's own ground: thinned over the
+   browser's face for a disabled button, or a page's, it read 1.4:1 (ADR-1010). */
+.ex-popover button:disabled { cursor: default; opacity: 0.5; background: transparent; color: inherit; }
 /* In a bounded popover the value list is what gives (ADR-0040): it shrinks, to a floor
    that still shows a couple of entries, and scrolls, so the search above it and the
    actions below stay in view. The floor is the panel's own layout, not the grid's geometry:
@@ -1414,13 +2027,19 @@
 .ex-popover-list { max-height: 240px; min-height: 48px; flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; }
 .ex-popover-actions { display: flex; gap: 4px; justify-content: flex-end; flex-shrink: 0; }
 /* "(Select All)" is a button with the checkbox role, because a native checkbox's mixed state
-   is a property only script can set (ADR-0009/0021). Its box is drawn from aria-checked. */
-.ex-popover .ex-select-all { padding-left: 0; background: none; border: 0; }
+   is a property only script can set (ADR-0009/0021). Its box is drawn from aria-checked. It stands
+   on the popover's own ground, so it takes the popover's own colour: a page that paints its buttons
+   by the element, white on a fill, would leave white letters here with no fill beneath them. */
+.ex-popover .ex-select-all { padding-left: 0; background: none; border: 0; color: inherit; }
 .ex-select-all::before { display: inline-block; width: 1.2em; }
 .ex-select-all[aria-checked="true"]::before { content: "\2611"; }
 .ex-select-all[aria-checked="false"]::before { content: "\2610"; }
 .ex-select-all[aria-checked="mixed"]::before { content: "\25A3"; }
 .ex-popover-join { display: flex; gap: 12px; }
+/* The words beside a control are the popover's text on the popover's ground, whatever colour the page gives its own labels
+   (ADR-1010). Named one by one, so that what a Consumer or a Chrome puts in a popover keeps the page's. */
+.ex-popover-list > label, .ex-popover-join > label, .ex-popover-form > label, .ex-popover-find-body > label,
+.ex-width-form-label, .ex-column-panel-label, .ex-column-panel-all { color: inherit; }
 /* The popover's Tab-wrap sentinels (ADR-0039/0044): focusable, and nothing else. Absolute,
    so they take no place in the popover's flex column and add no gap to it. */
 .ex-focus-wrap { position: absolute; width: 0; height: 0; overflow: hidden; outline: none; }
@@ -1430,10 +2049,27 @@
 /* Column width… (ADR-0581): a field, the refusal under it when a width is refused, then OK and
    Cancel. The field is the width a few digits take; the message wraps under it. */
 .ex-width-form { display: flex; flex-direction: column; gap: 4px; max-width: 16em; }
-.ex-width-form-field { font: inherit; width: 8em; }
-.ex-width-form-message { margin: 0; color: var(--ex-state-error-color, #b3261e); }
+.ex-width-form-field {
+    font: inherit;
+    width: 8em;
+    /* Said here, since a page's reset takes a native field's border away. */
+    padding: 2px 4px;
+    border: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-width-form-message { margin: 0; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-width-form-actions { display: flex; gap: 4px; justify-content: flex-end; }
-.ex-popover .ex-width-form-actions button { text-align: center; }
+.ex-popover .ex-width-form-actions button { text-align: center; justify-content: center; }
+/* The form of a Computed Column (ADR-0894): the width form, wider, its fields the whole of it, and a button for each column
+   a formula may read, in as many lines as they take, up to a few. */
+.ex-computed-form { width: 22em; max-width: 100%; }
+.ex-computed-form .ex-width-form-field { box-sizing: border-box; width: 100%; }
+.ex-computed-form-columns { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7em; overflow-y: auto; }
+.ex-popover .ex-computed-form-columns button {
+    width: auto;
+    padding: 1px 8px;
+    border: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+    border-radius: 999px;
+}
 /* The find panel (ADR-0055): its contents a column like the other popovers'. The outcome line
    keeps its height when empty, so the panel does not jump when a step says "no match". */
 .ex-popover-find-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
@@ -1467,7 +2103,7 @@
 }
 .ex-find-all-where { flex: 0 0 auto; }
 .ex-find-all-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-.ex-find-all-active { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-find-all-active { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
 /* The Cell Editor (ADR-0010): one input floated over the focused cell, never inside a
    row. Its box is the cell's exactly (ADR-0028); font and line height come from the
    same tokens the cells read, so the text does not jump when editing starts. The coloured
@@ -1478,7 +2114,7 @@
 .ex-editor,
 .ex-reference-text.ex-reference-text-cell {
     position: absolute;
-    z-index: 3;
+    z-index: 4;
     box-sizing: border-box;
     margin: 0;
     padding: 0 var(--ex-cell-padding-x, 8px);
@@ -1492,10 +2128,39 @@
    scroll to follow the row, so the editor stays open, holding the keyboard, at its column on the
    first painted row — and neither seen nor pressed there, over a cell that is not its own. */
 .ex-editor.ex-editor-away,
+.ex-editor.ex-editor-unseen,
 .ex-reference-text.ex-editor-away { opacity: 0; pointer-events: none; }
 .ex-editor {
     outline: var(--ex-editor-outline, 2px solid Highlight);
     outline-offset: -1px;
+}
+/* Text on lines is painted as the font its lines were counted by was read, whatever the page around it sets (ADR-0872,
+   ADR-0630): a spacing, a stretch or a case the reading did not have would paint a line wider than it was charged. */
+.ex-cell.ex-wrapped, .ex-editor-lines, textarea.ex-editor, .ex-reference-text-lines {
+    letter-spacing: normal;
+    word-spacing: normal;
+    font-stretch: normal;
+    font-feature-settings: normal;
+    font-variation-settings: normal;
+    font-kerning: normal;
+    text-transform: none;
+    text-autospace: no-autospace;
+}
+/* An editor whose text stands on lines (ADR-0879): a text area, whose lines stand where a wrapped cell's do and
+   break in its cell's width. Its height is written inline, counted by the core; past the room there is it scrolls,
+   without a scrollbar, which would take a strip of the width its lines were counted in. */
+.ex-editor-lines, textarea.ex-editor {
+    line-height: var(--ex-line-pitch);
+    padding-top: var(--ex-lines-top);
+}
+textarea.ex-editor, .ex-editor textarea {
+    display: block;
+    resize: none;
+    overflow: auto;
+    scrollbar-width: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-autospace: no-autospace;
 }
 /* An edit whose keyboard is elsewhere is told apart (ADR-0018 section 6, ED-27): while DOM focus
    is outside the grid's root, the Cell Editor's outline is 1px wide, in the style and colour
@@ -1511,7 +2176,7 @@
 .ex-grid[data-ex-pending-commit] { cursor: progress; }
 :is(.ex-viewport, .ex-pinned-rows) .ex-editor[aria-busy="true"] { outline-style: dashed; }
 /* The pinned editor's zero-size sticky anchor — the pinned selection layer's trick. */
-.ex-editor-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 3; }
+.ex-editor-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 4; }
 /* The Keyboard Field (ADR-0080), which holds the keyboard on a grid that edits while no edit is
    open, so that an IME has a text field to start in. Its box is the Cell Editor's, written inline
    from the same arithmetic, in a zero-size layer that rides the pinned editor's sticky anchor over
@@ -1520,8 +2185,10 @@
    Focus cell, with the composition in it. The script marks it composing, and keeps the mark until
    the keyboard leaves it for the editor the composition opened. Its own focus ring is never drawn:
    the root's says the grid holds the keyboard (above). */
-.ex-key-field-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
-.ex-key-field-layer.ex-key-field-held { position: sticky; }
+.ex-key-field-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
+/* Held at the Viewport's left edge alone: with a `top` it would stick downwards too, and in a grid scrolled down
+   it stood a Viewport's height below its cell (ADR-0080's note of 2026-12-25). */
+.ex-key-field-layer.ex-key-field-held { position: sticky; top: auto; }
 .ex-key-field { opacity: 0; caret-color: transparent; outline: none; pointer-events: none; }
 .ex-key-field.ex-key-field-composing {
     opacity: 1;
@@ -1567,10 +2234,20 @@
     text-align: left;
     white-space: pre;
     pointer-events: none;
+    /* Against the root's none, though nothing selects it: WebKit paints no custom highlight over text that
+       cannot be selected, so in Safari the References below were drawn uncoloured. */
+    user-select: text;
     visibility: hidden;
 }
 .ex-reference-text-line { height: 100%; overflow: hidden; }
 .ex-reference-text-line::after { content: ""; display: inline-block; width: 100%; }
+/* Beneath a text area (ADR-0879) the coloured text breaks where the field breaks it and scrolls down with it: the same
+   rules as textarea.ex-editor's above, the padding inside what scrolls as a text area's is. A text that ends in a line
+   break has a last line with nothing on it. */
+.ex-reference-text.ex-reference-text-lines { white-space: pre-wrap; overflow-wrap: anywhere; text-autospace: no-autospace; }
+.ex-reference-text.ex-reference-text-cell.ex-reference-text-lines { line-height: var(--ex-line-pitch); padding-top: 0; }
+.ex-reference-text-cell.ex-reference-text-lines > .ex-reference-text-line { box-sizing: border-box; padding-top: var(--ex-lines-top); }
+.ex-reference-text-lines > .ex-reference-text-line::after { content: "\200b"; display: inline; width: auto; }
 /* The colours of the layer's References (ADR-0057, note of 2026-10-01). The editor listener colours
    them with the CSS Custom Highlight API, over the layer's one run: one highlight per colour, per
    pointed shade and for the pointed ground, each named for its grid, and the grid's own generated
@@ -1646,9 +2323,30 @@
     display: flex;
     flex-direction: column;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
+/* A column's choices in the editing dialog (ADR-0850), under its field: as tall as the field is made for a finger, and
+   scrolled past a few of them, so the dialog's buttons stay in reach over a software keyboard. */
+.ex-completion.ex-completion-framed { position: static; flex: 0 1 auto; min-height: 44px; max-height: 176px; }
+.ex-completion-framed .ex-completion-item { line-height: 44px; font-size: max(16px, 1em); flex: none; }
+/* The calendar under a date's editor (ADR-0851), in the list's box. A day is a row's height either way, a finger's in the
+   editing dialog, so the box adds no length of its own. The day chosen wears a mark's colours; today a rule about it. */
+.ex-calendar { --ex-calendar-day: var(--ex-row-height); user-select: none; cursor: default; }
+.ex-completion.ex-completion-framed.ex-calendar { --ex-calendar-day: 44px; max-height: none; align-self: center; }
+.ex-calendar-head { display: flex; align-items: center; flex: none; }
+.ex-calendar-title { flex: 1; text-align: center; font-weight: 600; }
+.ex-calendar-turn { width: var(--ex-calendar-day); height: var(--ex-calendar-day); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ex-calendar-week { display: grid; grid-template-columns: repeat(7, var(--ex-calendar-day)); justify-content: center; }
+.ex-calendar-name, .ex-calendar-day { height: var(--ex-calendar-day); line-height: var(--ex-calendar-day); text-align: center; white-space: nowrap; }
+.ex-calendar-name { font-size: 0.8em; overflow: hidden; }
+.ex-calendar-day { cursor: pointer; }
+.ex-calendar-other { opacity: 0.6; }
+.ex-calendar-day[aria-disabled="true"] { opacity: 0.45; }
+.ex-calendar-day[aria-disabled="true"] { cursor: default; text-decoration: line-through; }
+.ex-calendar-day[aria-current="date"] { outline: 1px solid currentColor; outline-offset: -3px; }
+.ex-calendar-day[data-ex-day]:not([aria-disabled="true"], [aria-selected="true"]):hover, .ex-calendar-turn:hover { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
+.ex-calendar-day[aria-selected="true"] { opacity: 1; background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
 .ex-completion-list { display: flex; flex-direction: column; }
 .ex-completion-item {
     padding: 0 var(--ex-cell-padding-x, 8px);
@@ -1658,7 +2356,7 @@
     text-overflow: ellipsis;
     cursor: default;
 }
-.ex-completion-selected { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-completion-selected { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
 .ex-completion-hint {
     padding: 0 var(--ex-cell-padding-x, 8px);
     line-height: var(--ex-row-height);
@@ -1702,7 +2400,8 @@
 /* The Error Count (ADR-0381 section 3's note of 2026-11-01): a button in the status line, pressed
    to step to the next error, in the error colour while it counts any. */
 .ex-error-count { white-space: nowrap; }
-.ex-error-count-some { color: var(--ex-state-error-color, #b3261e); }
+/* On the strip's own ground, not on the face a page gives its buttons, which the red cannot be read against (ADR-1010). */
+.ex-error-count-some, .ex-error-count-some:is(:hover, :focus, :active) { background: transparent; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-summary-menu { display: flex; flex-direction: column; align-items: stretch; min-width: 12em; }
 .ex-summary-menu-item {
     font: inherit;
@@ -1713,11 +2412,12 @@
     justify-content: flex-start;
     align-items: center;
     text-align: left;
-    background: none;
     border: 0;
     padding: 2px var(--ex-cell-padding-x, 8px) 2px 0;
     cursor: pointer;
 }
+/* The ground and the colour together, above a page's own `button:hover`, so that neither stands without the other. */
+.ex-summary-menu > .ex-summary-menu-item { background: none; color: inherit; }
 .ex-summary-menu-tick { display: inline-block; width: 1.4em; text-align: center; }
 /* The live region (ADR-0033): visually hidden, present to assistive technology. The
    classic clip recipe rather than display:none, which would silence it entirely. */
@@ -1747,7 +2447,7 @@
 /* The column rule, transparent by default (ADR-0029): an inset shadow on the cell's
    right edge — painted, never a border. A Modified cell's mark is its ::after, so it
    takes nothing from the rule and the rule nothing from it (ADR-0006). */
-.ex-cell { box-shadow: inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-column-rule-color, transparent); }
+.ex-cell { box-shadow: inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-column-rule-color, transparent), var(--ex-edge-rule, 0 0 transparent); }
 /* Alignment is a closed enum painted as interned classes (ADR-0016/0029). Last in the
    file, so an explicit alignment beats the numeric derivation and a Header Group's
    centred default at equal specificity. */
@@ -1758,6 +2458,9 @@
    system colours, because the browser discards the background images and tints above.
    No state may rely on a discarded layer alone, and no two may collapse together. */
 @media (forced-colors: active) {
+    /* The bar where a column would go in the Group Panel is a shadow, which these colours drop: the chip's edge says it. */
+    .ex-group-chip-before { border-left-color: Highlight; }
+    .ex-group-chip-after { border-right-color: Highlight; }
     /* The Change Highlight (ADR-0068): its ground is an image, which forced colours discard, so
        it is restated as an outline. That is painted and not laid out, as the states' outlines
        are, and dashed, which no state's is. Declared before the states: on a cell that carries a
@@ -1781,11 +2484,22 @@
     /* An error's message is told from a description as its cell is from its neighbours. */
     .ex-message.ex-message-error { color: LinkText; outline-color: LinkText; }
     .ex-cell.ex-state-modified { outline: 1px solid Highlight; outline-offset: -2px; }
+    .ex-cell.ex-state-generated::after { forced-color-adjust: none; background: CanvasText; }
     /* A Header Group's toggle and its Hidden Mark keep their pictures (ADR-0400 section 7): the
        toggle's icon in ButtonText and the mark's shape in Highlight, so neither disappears. */
     .ex-header-group-toggle::before, .ex-row-toggle::before { forced-color-adjust: none; background-color: ButtonText; }
     .ex-cell-button { forced-color-adjust: none; background: ButtonFace; box-shadow: inset 0 0 0 1px ButtonText; color: ButtonText; }
     .ex-cell-button::after { background-color: ButtonText; }
+    /* A Cell Bar keeps its length as an outline and gives up its fill, so the text over it stays
+       legible; its axis is a border, which forced colours keep (ADR-0771). An icon keeps its colours. */
+    .ex-cell-bar, .ex-cell-bar[data-ex-fade] { background: none; border-color: CanvasText; }
+    .ex-cell-icon { forced-color-adjust: none; }
+    /* A Cell Sparkline is read by its shape alone, so it takes the reader's colour (ADR-0956). */
+    .ex-cell-sparkline { forced-color-adjust: none; }
+    .ex-cell-sparkline > path[stroke] { stroke: CanvasText; }
+    .ex-cell-sparkline > path:not([stroke]) { fill: CanvasText; }
+    /* A Cell Mark is one shape of one colour, so it takes the reader's (ADR-0775). */
+    .ex-cell-mark { forced-color-adjust: none; background: CanvasText; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a
        filtered column under either display (ADR-0501), and a compact header's arrows (ADR-0500). */
     .ex-header-cell[data-ex-filtered] > :is(.ex-menu-button, .ex-header-state)::after,
@@ -1833,6 +2547,12 @@
     .ex-focus-row { outline: 1px dotted Highlight; outline-offset: -1px; }
     .ex-focus-column { outline: 1px dotted Highlight; outline-offset: -1px; }
     .ex-hover-row { outline: 1px dotted GrayText; outline-offset: -1px; }
+    /* How far a copy has come stays told from how far it has to go (ADR-0980): the track is a line's ground, the done part
+       the system's own mark. The notice's edge is a border, its shadow being discarded. */
+    .ex-copy-bar { background: Canvas; }
+    .ex-copy-bar-done { background: Highlight; }
+    .ex-copy-notice-box { background: Canvas; color: CanvasText; outline-color: CanvasText; }
+    .ex-copy-notice-refused .ex-copy-notice-box { color: LinkText; }
     /* The chosen action stays tellable from its neighbours, which keep their own
        ButtonBorder (ADR-0037). */
     .ex-action-chosen { outline-color: Highlight; }

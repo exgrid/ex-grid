@@ -2,17 +2,19 @@
 // ExPivot's Script Core in a DOM emulation (layer 2, ADR-0350 section 13). What the grid paints is the core's,
 // tested there: here the grid is a stand-in that records what the pivot hands it, and the tests judge what the
 // pivot decides — what it asks, which answer it shows, what the Field List draws and marks, what it refuses.
+import { Temporal } from 'temporal-polyfill';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellTextMetrics, GridPresentationDefaults, systemClock } from '@ex-grid/core';
+import { CellTextMetrics, GridPresentationDefaults, gridHeaderRequiredPx, systemClock } from '@ex-grid/core';
 import type {
-    CellPosition, CopyPlan, GridCommand, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
+    CellPosition, CopyPlan, GridCommand, GridHeaderButton, GridHeaderPlace, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
 } from '@ex-grid/core';
 import {
-    FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setLabelFilter, setValueFilter,
-    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal,
+    FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setGrouping, setLabelFilter, setValueFilter,
+    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotTimeLevel, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal, type PivotValueFieldInput,
     type PivotReportSource, type PivotSlicing,
     type PivotServerNotice, type PivotSource,
 } from '@ex-grid/pivot-engine';
+import { columnLabelsGroup } from '../src/header-dropdowns';
 import { findAllInReport, findInReport } from '../src/report-find';
 import { browserPivotLocale } from '../src/browser-locale';
 import { defined, elementAt } from '../src/must';
@@ -24,6 +26,10 @@ import { operandNumber } from '../src/panels';
 import { PartElements } from '../src/parts';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 import { PivotView, type PivotFailedEvent, type PivotSelectionChangedEvent, type PivotViewOptions } from '../src/pivot-view';
+import type { PivotOfferedAggregation } from '../src/custom-aggregations';
+import type { PivotFieldFolder } from '../src/field-folders';
+import type { PivotSavedReport } from '../src/saved-reports';
+import { timelinePeriods } from '../src/timeline';
 
 interface Trade {
     readonly region: string;
@@ -104,6 +110,19 @@ interface Placed {
     readonly version: number;
 }
 
+/** Hears how far a copy has come, and does nothing with it. */
+const untold = (): void => undefined;
+const askedMore = (): never => { throw new Error('The pivot asks a Selection nothing but its Focus.'); };
+
+/** A Selection of the Focus's cell alone, or an empty one. */
+function selectionAt(focus: CellPosition | undefined): GridSelection {
+    const range = focus === undefined ? undefined : { topRow: focus.row, leftColumn: focus.column, rowCount: 1, columnCount: 1 };
+    return {
+        ranges: range === undefined ? [] : [range], isEmpty: focus === undefined, focus, extent: focus, focusRange: range, focusSpan: undefined, cellCount: focus === undefined ? 0 : 1,
+        contains: askedMore, coversColumn: askedMore, coversRow: askedMore, wholeColumns: askedMore, equals: askedMore,
+    };
+}
+
 /** The grids as the pivot sees them: the report's, by the options it was last handed, and each details grid. */
 class GridStandIn {
     options: GridOptions<PivotDisplayRow> | undefined;
@@ -111,6 +130,8 @@ class GridStandIn {
     destroyed = false;
     readonly details: DetailsGrid[] = [];
     readonly placed: Placed[] = [];
+    /** Where the user's Focus stands in the report's grid, as the grid would say it. */
+    focus: CellPosition | undefined;
     /** The element the report's grid was mounted into. */
     element: HTMLElement | undefined;
     /** The Input Root the report's grid found as it was mounted, as the real grid looks for it once. */
@@ -132,13 +153,24 @@ class GridStandIn {
                 return true;
             },
             placeMatch: () => { throw new Error('The pivot places no match.'); },
-            readView: () => { throw new Error('The pivot reads no view.'); },
+            // Read of the report's grid alone, for the Focus a column Item's toggle was pressed with (ADR-0781).
+            readView: () => {
+                if (element !== this.element) throw new Error('The pivot reads no view of a details grid.');
+                return { rowSequenceVersion: 0, selection: selectionAt(this.focus), scrollTopPx: 0, scrollLeftPx: 0 };
+            },
             writePointedText: () => { throw new Error('The pivot writes no pointed text.'); },
             takeBackPointedText: () => { throw new Error('The pivot takes back no pointed text.'); },
             showViewWith: () => { throw new Error('The pivot shows no view.'); },
             showNewView: () => { throw new Error('The pivot shows no new view.'); },
             readEditText: () => { throw new Error('The pivot reads no edit text.'); },
-            focus: () => { throw new Error('The pivot focuses no grid.'); },
+            search: () => { throw new Error('The pivot searches no grid.'); },
+            commitEdit: () => { throw new Error('The pivot commits no edit of its grid from outside.'); },
+            openColumnPanel: () => { throw new Error('The pivot opens no Column Panel of its grid.'); },
+            focus: () => {
+                // The report's grid alone, once what a header's dropdown opened has closed (ADR-0912).
+                if (element !== this.element) throw new Error('The pivot focuses no details grid.');
+                element.focus();
+            },
             keyName: () => { throw new Error('The pivot names no key.'); },
             openPopover: () => { throw new Error('The pivot opens no popover.'); },
             closePopover: () => { throw new Error('The pivot closes no popover.'); },
@@ -279,6 +311,9 @@ async function refusedDrop(root: HTMLElement): Promise<HTMLElement> {
     return notice;
 }
 
+// Two Value Fields, which bring Σ Values.
+const twoValues: readonly PivotValueFieldInput[] = [{ field: 'Amount' }, { field: 'Amount', aggregation: 'count' }];
+
 const byRegion: PivotLayout = createPivotLayout({ rows: ['Region'], values: ['Amount'] });
 
 function field(root: HTMLElement, name: string): HTMLElement {
@@ -293,6 +328,11 @@ function area(root: HTMLElement, name: string): HTMLElement {
     return box;
 }
 
+/** The captions of an Area's entries, in the order the pane shows them. */
+function entries(root: HTMLElement, name: string): readonly (string | null)[] {
+    return [...area(root, name).querySelectorAll('.ex-pivot-entry-caption')].map(caption => caption.textContent);
+}
+
 function drag(target: Element, type: string): void {
     // The emulation's DragEvent carries no DataTransfer of its own, as a browser's does.
     const event = new DragEvent(type, { bubbles: true, cancelable: true });
@@ -305,6 +345,22 @@ function tick(root: HTMLElement, name: string): void {
     if (box === null) throw new Error('The field has no tick box.');
     box.checked = !box.checked;
     box.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** The report's column headers, the column fields' caption over the label columns aside (ADR-0912): each Header Group's label with its toggle's state, over the leaf headers it stands on. */
+function columnHeads(grid: GridStandIn): { readonly groups: readonly string[]; readonly leaves: readonly string[] } {
+    const { headerGroups, columns, pinnedColumnCount } = grid.current;
+    return {
+        groups: defined(headerGroups, 'the Header Groups').filter(({ id, label }) => id !== columnLabelsGroup && label !== '').map(({ label, columns: members, expanded }) =>
+            `${expanded === undefined ? '' : expanded ? '\u2212' : '+'}${label}/${members.length}`),
+        leaves: columns.slice(pinnedColumnCount).map(column => defined(column.header, 'a leaf header')),
+    };
+}
+
+function toggleColumnItem(grid: GridStandIn, label: string, focusColumn?: string): void {
+    const { id, expanded } = defined(grid.current.headerGroups?.find(group => group.label === label), `the Header Group '${label}'`);
+    if (id === undefined || expanded === undefined) throw new Error(`The Header Group '${label}' draws no toggle.`);
+    defined(grid.current.onHeaderGroupToggled, 'what hears the toggles')({ id, expanded: !expanded, ...(focusColumn === undefined ? {} : { focusColumn }) });
 }
 
 describe('ExPivot\'s report', () => {
@@ -344,14 +400,149 @@ describe('ExPivot\'s report', () => {
         expect(grid.inputRoot).toBe(root);
     });
 
-    it('ADR-0059: the column Items stand as Header Groups over the value columns, never over the labels', async () => {
+    it('ADR-0059: the column Items stand as Header Groups over the value columns, and over the labels only the column fields\' caption', async () => {
         const { grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
         await settled();
         const groups = grid.current.headerGroups;
         if (groups === undefined) throw new Error('The grid was handed Header Groups.');
-        expect(groups.map(group => group.label)).toEqual(['Credit', 'FX', 'Rates', 'Grand Total']);
+        const [captions, ...items] = groups;
+        expect(captions).toMatchObject({ id: columnLabelsGroup, label: 'Column Labels', columns: ['row-labels'], tier: 1, tierSpan: 1 });
+        expect(items.map(group => group.label)).toEqual(['Credit', 'FX', 'Rates', 'Grand Total']);
         const labels = new Set(grid.current.columns.slice(0, grid.current.pinnedColumnCount).map(column => column.name));
-        for (const group of groups) for (const column of group.columns) expect(labels.has(column)).toBe(false);
+        for (const group of items) for (const column of group.columns) expect(labels.has(column)).toBe(false);
+    });
+
+    it('ADR-0781: an outer column Item collapses from its Header Group\'s toggle to one column under it, headed by the group alone, and expands again', async () => {
+        const changed: PivotLayout[] = [];
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        // Neither a subtotal's column nor the grand total's stands for an Item to open or close.
+        const open = { groups: ['\u2212EU/2', '\u2212US/2'], leaves: ['Credit', 'Rates', 'EU Total', 'FX', 'Rates', 'US Total', 'Grand Total'] };
+        expect(columnHeads(grid)).toEqual(open);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        // The Item's label is its group's, at its field's tier, and the leaf header under it stands empty, as in Excel.
+        expect(columnHeads(grid)).toEqual({ groups: ['\u2212US/2', '+EU/1'], leaves: ['', 'FX', 'Rates', 'US Total', 'Grand Total'] });
+        expect(changed).toHaveLength(1);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual(open);
+        expect(changed).toHaveLength(2);
+    });
+
+    it('ADR-0781: under several Value Fields a collapsed column Item heads its Value Fields\' columns, and the innermost field\'s Items draw no toggle', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
+        await settled();
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['+EU/2', 'FX/2', 'Rates/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: Array.from({ length: 5 }, () => ['Sum of Amount', 'Count of Amount']).flat(),
+        });
+    });
+
+    it('ADR-0782: Σ Values over the column fields heads each Value Field\'s block with its caption, which draws no toggle, and an Item toggled in one collapses in all', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], valuesPosition: 0, values: twoValues }) });
+        await settled();
+        const block = ['Credit', 'Rates', 'EU Total', 'FX', 'Rates', 'US Total'];
+        expect(columnHeads(grid)).toEqual({
+            groups: ['\u2212EU/2', '\u2212US/2', 'Sum of Amount/6', '\u2212EU/2', '\u2212US/2', 'Count of Amount/6'],
+            leaves: [...block, ...block, 'Total Sum of Amount', 'Total Count of Amount'],
+        });
+        const ids = (): readonly string[] => defined(grid.current.headerGroups, 'the Header Groups').flatMap(group => (group.id === undefined ? [] : [group.id]));
+        expect(new Set(ids().filter(id => id !== columnLabelsGroup)).size).toBe(4);
+        const names = grid.current.columns.map(column => column.name);
+        expect(new Set(names).size).toBe(names.length);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['\u2212US/2', 'Sum of Amount/4', '\u2212US/2', 'Count of Amount/4', '+EU/1', '+EU/1'],
+            leaves: ['', 'FX', 'Rates', 'US Total', '', 'FX', 'Rates', 'US Total', 'Total Sum of Amount', 'Total Count of Amount'],
+        });
+        expect(new Set(ids().filter(id => id !== columnLabelsGroup)).size).toBe(4);
+    });
+
+    it('ADR-0782: an Item above Σ Values collapses to a column for each Value Field, and its field\'s toggle is found under the tier Σ Values takes', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], valuesPosition: 1, values: twoValues }) });
+        await settled();
+        const captions = ['Sum of Amount', 'Count of Amount'];
+        expect(columnHeads(grid)).toEqual({
+            groups: ['Sum of Amount/2', 'Count of Amount/2', '\u2212EU/4', 'EU Total/2', 'Sum of Amount/2', 'Count of Amount/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: ['Credit', 'Rates', 'Credit', 'Rates', ...captions, 'FX', 'Rates', 'FX', 'Rates', ...captions, ...captions],
+        });
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['+EU/2', 'Sum of Amount/2', 'Count of Amount/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: [...captions, 'FX', 'Rates', 'FX', 'Rates', ...captions, ...captions],
+        });
+    });
+
+    it('ADR-0781: a collapsed Item\'s column is as wide as its label and toggle ask, which an Auto width does not charge', async () => {
+        const long = { region: 'A region with a long name', desk: 'FX', amount: 1 };
+        const source = new RecordPivotSource([long, { ...long, desk: 'Rates' }], [
+            pivotRecordField<typeof long>({ name: 'Region', type: 'text', value: trade => trade.region }),
+            pivotRecordField<typeof long>({ name: 'Desk', type: 'text', value: trade => trade.desk }),
+            pivotRecordField<typeof long>({ name: 'Amount', type: 'number', value: trade => trade.amount }),
+        ]);
+        const { grid } = mount({ source, layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), showHeaderDropdowns: false });
+        await settled();
+        expect(grid.current.columns.map(column => column.width)).toEqual([undefined, undefined, undefined, undefined]);
+        toggleColumnItem(grid, long.region);
+        await settled();
+        const needed = Math.ceil(gridHeaderRequiredPx(long.region, { menuButton: false, sortable: false, toggle: true }));
+        expect(grid.current.columns.map(column => column.width)).toEqual([{ auto: true, minPx: needed, maxPx: 400 }, undefined]);
+    });
+
+    it('ADR-0781, spine rule 6: two presses of one painted toggle collapse the Item once', async () => {
+        const changed: PivotLayout[] = [];
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        toggleColumnItem(grid, 'EU');
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid).groups).toEqual(['\u2212US/2', '+EU/1']);
+        expect(changed).toHaveLength(1);
+    });
+
+    it('ADR-0781, ADR-0400 section 9: the Focus keeps its row and its column through a column Item\'s toggle, and goes to the Item\'s first column where its own went', async () => {
+        const booked = [
+            { region: 'EU', desk: 'FX', book: 'B1', amount: 1 }, { region: 'EU', desk: 'Rates', book: 'B2', amount: 2 },
+            { region: 'US', desk: 'FX', book: 'B3', amount: 3 }, { region: 'US', desk: 'Rates', book: 'B3', amount: 4 },
+        ];
+        const source = new RecordPivotSource(booked, [
+            pivotRecordField<typeof booked[0]>({ name: 'Region', type: 'text', value: trade => trade.region }),
+            pivotRecordField<typeof booked[0]>({ name: 'Desk', type: 'text', value: trade => trade.desk }),
+            pivotRecordField<typeof booked[0]>({ name: 'Book', type: 'text', value: trade => trade.book }),
+            pivotRecordField<typeof booked[0]>({ name: 'Amount', type: 'number', value: trade => trade.amount }),
+        ]);
+        const { grid } = mount({ source, layout: createPivotLayout({ rows: ['Desk'], columns: ['Region', 'Book'], values: ['Amount'] }) });
+        await settled();
+        const names = (): readonly string[] => grid.current.columns.map(column => column.name);
+        const bring = async (): Promise<void> => {
+            await settled();
+            await grid.current.source?.needRange({ start: 0, count: 10 });
+        };
+        // On EU's second Book, which goes with its Item: to EU's one column.
+        grid.focus = { row: 1, column: 2 };
+        toggleColumnItem(grid, 'EU', names()[2]);
+        await bring();
+        expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 1, column: 1 }]);
+        // On the grand total's column, which stays, wherever it stands now.
+        const total = names().length - 1;
+        grid.focus = { row: 0, column: total };
+        toggleColumnItem(grid, 'EU', names()[total]);
+        await bring();
+        expect(grid.placed.at(-1)?.focus).toEqual({ row: 0, column: names().length - 1 });
+        expect(names().length - 1).toBeGreaterThan(total);
+        // With no Focus, nothing is placed.
+        grid.focus = undefined;
+        toggleColumnItem(grid, 'EU');
+        await bring();
+        expect(grid.placed).toHaveLength(2);
     });
 
     it('ADR-0005: a value cell copies its own number, not the text it shows', async () => {
@@ -506,6 +697,21 @@ describe('ExPivot\'s report', () => {
         await grid.current.source?.needRange({ start: 0, count: 10 });
         expect((await grid.texts()).map(row => row[0])).toEqual(['EU', 'Rates', 'US', 'FX', 'B4', 'Rates', 'Grand Total']);
         expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 5, column: 0 }]);
+    });
+
+    it('ADR-0782, ADR-0050: an Item toggled in one Value Field\'s block collapses in all, and keeps the Focus in the block it was toggled in', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], valuesAxis: 'rows', valuesPosition: 0, values: twoValues }) });
+        await settled();
+        const block = ['EU', 'Credit', 'Rates', 'US', 'FX', 'Rates'];
+        expect((await grid.texts()).map(row => row[0]))
+            .toEqual(['Sum of Amount', ...block, 'Count of Amount', ...block, 'Total Sum of Amount', 'Total Count of Amount']);
+        (await grid.paint(8, 0)).button().click();
+        await settled();
+        await grid.current.source?.needRange({ start: 0, count: 20 });
+        const collapsed = ['EU', 'US', 'FX', 'Rates'];
+        expect((await grid.texts()).map(row => row[0]))
+            .toEqual(['Sum of Amount', ...collapsed, 'Count of Amount', ...collapsed, 'Total Sum of Amount', 'Total Count of Amount']);
+        expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 6, column: 0 }]);
     });
 
     const gestures: readonly (readonly [string, () => Event])[] = [
@@ -784,7 +990,7 @@ describe('ExPivot\'s copy (ADR-0152)', () => {
         await settled();
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
-        const copied = await answer({ plan: across(3), withHeaders: true, rowSequenceVersion: version }, new AbortController().signal);
+        const copied = await answer({ plan: across(3), withHeaders: true, rowSequenceVersion: version }, new AbortController().signal, untold);
         if (copied.kind !== 'write') throw new Error(copied.sentence);
         expect(copied.text.split('\r\n')[0]).toBe('1.23456789\t1.23457E+11\tGrand Total');
         expect(copied.html).toContain('<th>1.23456789012345</th><th>123456789012.345</th><th>Grand Total</th>');
@@ -796,7 +1002,7 @@ describe('ExPivot\'s copy (ADR-0152)', () => {
         await settled();
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
-        expect(await answer({ plan: across(1), withHeaders: false, rowSequenceVersion: version + 1 }, new AbortController().signal))
+        expect(await answer({ plan: across(1), withHeaders: false, rowSequenceVersion: version + 1 }, new AbortController().signal, untold))
             .toEqual({ kind: 'refuse', sentence: 'The data has changed — refresh.' });
     });
 });
@@ -1007,7 +1213,7 @@ describe('ExPivot\'s live data (ADR-0067)', () => {
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
         const plan = Object.freeze({ segments: [{ topRow: 0, leftColumn: 1, rowCount: 1, columnCount: 1 }], orientation: 'vertical', totalRows: 1, totalColumns: 1 } as const);
-        const copied = await answer({ plan, withHeaders: false, rowSequenceVersion: version }, new AbortController().signal);
+        const copied = await answer({ plan, withHeaders: false, rowSequenceVersion: version }, new AbortController().signal, untold);
         expect(copied.kind === 'refuse' ? copied.sentence : copied.text).toMatch(/^The report shows the data as of .+: Retry before copying\.$/u);
 
         // The data comes back under the cap with no notice: Retry asks for it.
@@ -1143,6 +1349,119 @@ describe('ExPivot\'s selection (ADR-0340)', () => {
     });
 });
 
+// Region in a folder inside another, which holds Desk; Amount in none.
+const inFolders: readonly PivotFieldFolder[] = [
+    { name: 'Trade', fields: ['Desk', 'Gone'], folders: [{ name: 'Where', fields: ['Region'] }] },
+    { name: 'Nothing here', fields: ['Gone too'] },
+];
+
+/** The rows the Field List shows: each with its level, a folder by its name, how it stands and its count. */
+function rowsShown(root: HTMLElement): readonly string[] {
+    return [...root.querySelectorAll<HTMLElement>('.ex-pivot-fields > li')].map(item => {
+        const level = item.getAttribute('aria-level');
+        const button = item.querySelector('.ex-pivot-folder-button');
+        const said = button === null
+            ? item.getAttribute('data-ex-field')
+            : `${button.getAttribute('aria-expanded') === 'true' ? '-' : '+'} ${[...button.children].slice(1).map(part => part.textContent).join(' ')}`;
+        return `${level === null ? '' : `${level} `}${String(said)}`;
+    });
+}
+
+function folder(root: HTMLElement, name: string): HTMLButtonElement {
+    const found = [...root.querySelectorAll<HTMLButtonElement>('.ex-pivot-folder-button')].find(button => button.querySelector('.ex-pivot-folder-caption')?.textContent === name);
+    if (found === undefined) throw new Error(`The Field List shows no folder '${name}'.`);
+    return found;
+}
+
+const foldered = (fieldFolders: unknown) => (): void => { mount({ source: local(), fieldFolders: fieldFolders as readonly PivotFieldFolder[] }); };
+
+describe('the Field List\'s folders (ADR-0910)', () => {
+    it('PV-109: folders stand closed over their fields, each with how many of them the report has, and a press opens one in place', async () => {
+        const { root } = mount({ source: local(), layout: byRegion, fieldFolders: inFolders });
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        const trade = folder(root, 'Trade');
+        expect(trade.parentElement?.classList.contains('ex-pivot-folder-used')).toBe(true);
+        expect(trade.lastElementChild?.getAttribute('aria-label')).toBe('1 of 2 fields in the report');
+        trade.focus();
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 + Where 1/1', '2 Desk', '1 Amount']);
+        // The button pressed is the one that stands, with the keyboard.
+        expect(document.activeElement).toBe(trade);
+        folder(root, 'Where').click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region', '2 Desk', '1 Amount']);
+        tick(root, 'Region');
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 - Trade 0/2', '2 - Where 0/1', '3 Region', '2 Desk', '1 Amount']);
+        expect(folder(root, 'Trade').parentElement?.classList.contains('ex-pivot-folder-used')).toBe(false);
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 + Trade 0/2', '1 Amount']);
+    });
+
+    it('PV-109: what the user opened or closed outlives the list handed in again, no folders leave the list flat, and no layout knows of one', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, update } = mountUpdated({ source: local(), layout: byRegion, fieldFolders: [{ name: 'Trade', open: true, fields: ['Desk', 'Region'] }], onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 Desk', '2 Region', '1 Amount']);
+        folder(root, 'Trade').click();
+        update({ fieldFolders: [{ name: 'Trade', open: true, fields: ['Region', 'Desk'] }] });
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        folder(root, 'Trade').click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 Region', '2 Desk', '1 Amount']);
+        update({ fieldFolders: [] });
+        expect(rowsShown(root)).toEqual(['Region', 'Desk', 'Amount']);
+        await settled();
+        expect(changed).toEqual([]);
+    });
+
+    it('PV-109: a field Group… made stands beside the field it groups, in its folder', async () => {
+        const grouped: PivotLayout = createPivotLayout({
+            rows: ['Years (Joined)', 'Joined'],
+            groups: [{ kind: 'date', name: 'Years (Joined)', field: 'Joined', unit: 'year' }, { kind: 'date', name: 'Joined', field: 'Joined', unit: 'month' }],
+        });
+        const { root } = mount({ source: peopleSource(), layout: grouped, fieldFolders: [{ name: 'When', open: true, fields: ['Joined'] }] });
+        await settled();
+        const shown = rowsShown(root);
+        expect(shown[0]).toBe('1 - When 2/2');
+        expect(shown.slice(1, 3).toSorted()).toEqual(['2 Joined', '2 Years (Joined)']);
+    });
+
+    it('PV-110: a search opens every folder that holds what it leaves, keeps all of a folder whose name it leaves, and puts them back as they stood', async () => {
+        const { root } = mount({ source: local(), layout: byRegion, fieldFolders: inFolders });
+        await settled();
+        const typed = onPage(root.querySelector<HTMLInputElement>('.ex-pivot-search'), 'the search');
+        typeInto(typed, 'reg');
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region']);
+        // A folder the search holds open does not close under a press, and says so.
+        const trade = folder(root, 'Trade');
+        expect(trade.getAttribute('aria-disabled')).toBe('true');
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region']);
+        typeInto(typed, 'trade');
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region', '2 Desk']);
+        typeInto(typed, 'amo');
+        expect(rowsShown(root)).toEqual(['1 Amount']);
+        typeInto(typed, '');
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        expect(folder(root, 'Trade').hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('PV-111: folders handed by a script are checked where they arrive, and a list refused leaves the pivot as it was', () => {
+        expect(foldered('Trade')).toThrow('fieldFolders is a list of folders');
+        expect(foldered([{ fields: ['Desk'] }])).toThrow('has a name');
+        expect(foldered([{ name: 'A' }, { name: 'A' }])).toThrow("beside each other are named 'A'");
+        expect(foldered([{ name: 'A', fields: ['Desk'] }, { name: 'B', folders: [{ name: 'A', fields: ['Desk'] }] }])).toThrow("The field 'Desk' stands in two places");
+        expect(foldered([{ name: 'A', fields: 'Desk' }])).toThrow('names its fields in a list');
+        expect(foldered([{ name: 'A', open: 'yes' }])).toThrow('open is a boolean');
+        const nested = (depth: number): PivotFieldFolder => depth === 1 ? { name: 'In', fields: ['Desk'] } : { name: 'In', folders: [nested(depth - 1)] };
+        expect(foldered([nested(5)])).not.toThrow();
+        expect(foldered([nested(6)])).toThrow('at most 5 deep');
+        const { root, update } = mountUpdated({ source: local(), fieldFolders: inFolders });
+        expect(() => { update({ fieldFolders: [{ name: '' }] }); }).toThrow('has a name');
+        expect(rowsShown(root)).toEqual(['1 + Trade 0/2', '1 Amount']);
+    });
+});
+
 describe('ExPivot\'s Field List', () => {
     it('ADR-0061: a tick places the field, and the layout is raised once the report shows it', async () => {
         const changed: PivotLayout[] = [];
@@ -1222,6 +1541,39 @@ describe('ExPivot\'s Field List', () => {
         drag(root.querySelector('.ex-pivot-fields') ?? root, 'drop');
         await settled();
         expect(changed[0]?.rows.map(p => p.field)).toEqual(['Region']);
+    });
+
+    it('ADR-0782: a drop past Σ Values goes inside its blocks, one on it goes before it, and Σ Values itself is dropped anywhere in its Area', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        const items = (): NodeListOf<HTMLElement> => area(root, 'rows').querySelectorAll<HTMLElement>('.ex-pivot-entry');
+        drag(field(root, 'Desk'), 'dragstart');
+        drag(area(root, 'rows'), 'dragenter');
+        // Nothing stands after the end: no entry is marked as the one it goes before.
+        expect(area(root, 'rows').querySelector('.ex-pivot-drop-before')).toBeNull();
+        drag(area(root, 'rows'), 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(1);
+        expect((await grid.texts()).map(row => row[0]).slice(0, 9))
+            .toEqual(['EU', 'Sum of Amount', 'Credit', 'Rates', 'Count of Amount', 'Credit', 'Rates', 'EU Sum of Amount', 'EU Count of Amount']);
+
+        const desk = defined(items()[2], 'Desk\'s entry');
+        const values = defined(items()[1], 'Σ Values\' entry');
+        drag(desk, 'dragstart');
+        drag(values, 'dragenter');
+        expect(values.classList.contains('ex-pivot-drop-before')).toBe(true);
+        drag(values, 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+
+        drag(defined(items()[2], 'Σ Values\' entry'), 'dragstart');
+        drag(defined(items()[0], 'Region\'s entry'), 'dragenter');
+        drag(defined(items()[0], 'Region\'s entry'), 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Σ Values', 'Region', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(0);
     });
 
     it('ADR-0061: what a drag starts on stays in the page while the pane marks the drag, or the browser ends the drag at once', async () => {
@@ -1518,7 +1870,7 @@ function layoutButton(root: HTMLElement): HTMLButtonElement {
 }
 
 describe('ExPivot\'s menus (ADR-0061)', () => {
-    it('ADR-0061: Layout opens Excel\'s Design choices under their headings, the current ones marked and a choice that changes nothing disabled', async () => {
+    it('ADR-0061, ADR-0882: Layout opens Excel\'s Design choices under their headings, the current ones marked and a choice that changes nothing disabled', async () => {
         const { root } = mount({ source: local(), layout: byRegion });
         await settled();
         const button = layoutButton(root);
@@ -1528,7 +1880,7 @@ describe('ExPivot\'s menus (ADR-0061)', () => {
         const frame = menu(root);
         expect(frame.parentElement?.className).toBe('ex-pivot-toolbar-anchor');
         expect(frame.className).toBe('ex-pivot-popup ex-pivot-popup-overlay ex-pivot-popup-end');
-        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout']);
+        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout', 'Filters per Field', 'Format']);
         const compact = command(root, 'Show in Compact Form');
         expect(compact.getAttribute('role')).toBe('menuitemradio');
         expect(compact.getAttribute('aria-checked')).toBe('true');
@@ -1676,13 +2028,57 @@ describe('ExPivot\'s menus (ADR-0061)', () => {
         expect(heard).toBe(0);
     });
 
-    it('ADR-0061: Σ Values moves only between Rows and Columns', async () => {
-        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
+    it('ADR-0061, ADR-0782: Σ Values moves among the fields of its Area and between Rows and Columns, never to another', async () => {
+        const changed: PivotLayout[] = [];
+        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
         await settled();
-        const values = root.querySelector<HTMLButtonElement>('.ex-pivot-entry-values .ex-pivot-entry-button');
-        values?.click();
-        const labels = [...menu(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-menu-item')].map(item => [item.textContent, item.disabled]);
-        expect(labels).toEqual([['Move to Row Labels', false], ['Move to Column Labels', true]]);
+        const open = (): void => { entryButton(root, 'rows', entries(root, 'rows').indexOf('Σ Values')).click(); };
+        const offered = (): readonly (string | null)[] => [...menu(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-menu-item')].filter(item => !item.disabled).map(item => item.textContent);
+        open();
+        expect([...menu(root).querySelectorAll('.ex-pivot-menu-item')].map(item => item.textContent))
+            .toEqual(['Move Up', 'Move Down', 'Move to Beginning', 'Move to End', 'Move to Row Labels', 'Move to Column Labels']);
+        expect(offered()).toEqual(['Move Up', 'Move to Beginning', 'Move to Column Labels']);
+
+        command(root, 'Move Up').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(1);
+        // The keyboard follows it to where it went.
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 1));
+
+        open();
+        expect(offered()).toEqual(['Move Up', 'Move Down', 'Move to Beginning', 'Move to End', 'Move to Column Labels']);
+        command(root, 'Move to Beginning').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Σ Values', 'Region', 'Desk']);
+
+        open();
+        command(root, 'Move to End').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+        expect(changed.at(-1)?.valuesPosition).toBeUndefined();
+    });
+
+    it('ADR-0782: a field\'s menu counts Σ Values among its Area\'s entries, and a move between Areas leaves an innermost one innermost', async () => {
+        const changed: PivotLayout[] = [];
+        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        command(root, 'Move to Row Labels').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+        expect(changed.at(-1)?.valuesPosition).toBeUndefined();
+
+        // Down from just above it is into its blocks.
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Move Down').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 2));
+        entryButton(root, 'rows', 2).click();
+        expect([command(root, 'Move Up').disabled, command(root, 'Move Down').disabled]).toEqual([false, true]);
+        // Region has Items under it still, and Desk, inside the blocks, has none.
+        expect(command(root, 'Collapse Entire Field').disabled).toBe(true);
     });
 });
 
@@ -1712,6 +2108,22 @@ function panelText(root: HTMLElement, index = 0): HTMLInputElement | undefined {
 /** The open panel's `index`th list. */
 function panelList(root: HTMLElement, index = 0): HTMLSelectElement | undefined {
     return panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')[index];
+}
+
+/** A Custom Aggregation as a Consumer offers it (ADR-0888). */
+const perDeal = { name: 'Per deal', expression: { divide: ['sum', 'count'] }, numberFormat: '0.0' } as const;
+/** What "Summarize value field by" lists after the thirteen Aggregations. */
+const summarizeBy = (root: HTMLElement): readonly string[] => [...defined(panelList(root), 'the first list').options].map(option => `${option.disabled ? '-' : ''}${option.text}`).slice(13);
+const openSettings = (root: HTMLElement): void => {
+    entryButton(root, 'values', 0).click();
+    command(root, 'Value Field Settings…').click();
+};
+const offering = (customAggregations: unknown) => (): void => { mount({ source: local(), customAggregations: customAggregations as readonly PivotOfferedAggregation[] }); };
+
+/** Value Field Settings…' lists after the Aggregation and Show Values As, each by its label, its choice and its options. */
+function baseLists(root: HTMLElement): (readonly [string | null | undefined, string, readonly string[]])[] {
+    return [...panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')].slice(2)
+        .map(select => [select.parentElement?.querySelector('span')?.textContent, select.value, [...select.options].map(option => option.textContent)]);
 }
 
 function press(root: HTMLElement, className: string): void {
@@ -1767,6 +2179,18 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(changed).toHaveLength(0);
     });
 
+    // Safari tells the Escape that lets a conversion go after compositionend: isComposing false, and the code 229.
+    it('ADR-0080: the Escape an IME lets a composition go with keeps the panel it is typed in open', async () => {
+        const { root } = mount({ source: local(), layout: byRegion });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Field Settings…').click();
+        for (const isComposing of [true, false]) {
+            panel(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing, keyCode: 229 }));
+            expect(root.querySelector('.ex-pivot-popup')).not.toBeNull();
+        }
+    });
+
     it('ADR-0061: OK with nothing changed asks nothing, and the entry pressed under a panel opens its menu in the panel\'s place', async () => {
         const changed: PivotLayout[] = [];
         const { root } = mount({ source: local(), layout: byRegion, onLayoutChanged: event => changed.push(event.layout) });
@@ -1783,6 +2207,147 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(menu(root).getAttribute('aria-label')).toBe('Options for Sum of Amount');
         await settled();
         expect(changed).toHaveLength(0);
+    });
+
+    it('ADR-0913 (PV-117): Conditional Formatting… adds, edits, moves and deletes a Value Field\'s rules, which OK applies as one change and the grid paints', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, view, grid } = mount({ source: local(), layout: byRegion, onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        expect(grid.options?.cellAppearance).toBeUndefined();
+        const open = (): void => {
+            entryButton(root, 'values', 0).click();
+            command(root, 'Conditional Formatting…').click();
+        };
+        const rules = (): readonly (string | null)[] => [...panel(root).querySelectorAll('.ex-pivot-format-rule')].map(rule => `${rule.getAttribute('aria-pressed') === 'true' ? '> ' : ''}${rule.textContent}`);
+        const button = (label: string): HTMLButtonElement => defined([...panel(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-format-command')].find(({ textContent }) => textContent === label), label);
+        const list = (label: string): HTMLSelectElement => defined(panel(root).querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`) ?? undefined, label); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        const box = (label: string): HTMLInputElement => defined(panel(root).querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) ?? undefined, label); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+
+        open();
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Conditional Formatting: Sum of Amount');
+        expect(panel(root).querySelector('.ex-pivot-format-rules')?.textContent).toBe('No rules yet.');
+        expect(document.activeElement).toBe(button('New Rule'));
+        button('New Rule').click();
+        expect(rules()).toEqual(['> is greater than … (Light Red Fill with Dark Red Text)']);
+        press(root, 'ex-pivot-ok');
+        expect(panel(root).querySelector('.ex-pivot-refusal')?.textContent).toBe('Enter a number.');
+        const operand = box('Number');
+        operand.focus();
+        typeInto(operand, '1,000');
+        // The box being typed in stays the one it was, and holds the keyboard.
+        expect(box('Number')).toBe(operand);
+        expect(document.activeElement).toBe(operand);
+        expect(panel(root).querySelector('.ex-pivot-refusal')).toBeNull();
+        button('New Rule').click();
+        const kind = list('Rule type');
+        kind.focus();
+        choose(kind, 'dataBar');
+        expect(document.activeElement).toBe(kind);
+        expect(rules()).toEqual(['> Data bar', 'is greater than 1,000 (Light Red Fill with Dark Red Text)']);
+        expect(button('Move Up').disabled).toBe(true);
+        button('Move Down').focus();
+        button('Move Down').click();
+        expect(rules()).toEqual(['is greater than 1,000 (Light Red Fill with Dark Red Text)', '> Data bar']);
+        // At the end of the list the button is disabled, and the keyboard goes to the rule it moved.
+        expect(document.activeElement?.textContent).toBe('Data bar');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(1);
+        expect(view.shownLayout.values[0]?.conditionalFormats).toEqual([
+            { kind: 'cell', comparison: 'greaterThan', operand: 1000, look: { fontColour: '#9C0006', fill: '#FFC7CE' } },
+            { kind: 'dataBar', colour: '#638EC6', negativeColour: '#FF0000' },
+        ]);
+        expect(grid.options?.cellAppearance).toBeTypeOf('function');
+
+        // Opened again and closed with OK, nothing changed; a rule deleted leaves the other, and the last one leaves none.
+        open();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(1);
+        open();
+        button('Delete Rule').click();
+        expect(rules()).toEqual(['> Data bar']);
+        button('Delete Rule').click();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(2);
+        expect(view.shownLayout.values[0]).not.toHaveProperty('conditionalFormats');
+        expect(grid.options?.cellAppearance).toBeUndefined();
+    });
+
+    it('ADR-0913 (PV-117): a rule not touched keeps the digits its box does not show, and Value Field Settings… keeps the rules', async () => {
+        const rule = { kind: 'cell', comparison: 'between', operand: 0.1234567890123456, operand2: 1, look: { bold: true } } as const;
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', aggregation: 'sum', conditionalFormats: [rule, { kind: 'iconSet', set: '3Arrows' }] }] }) });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Conditional Formatting…').click();
+        const [between, icons] = panel(root).querySelectorAll<HTMLElement>('.ex-pivot-format-rule');
+        expect(between?.textContent).toBe('is between 0.123456789012346 and 1 (Custom Format)');
+        icons?.click();
+        choose(defined(panel(root).querySelector<HTMLSelectElement>('select[aria-label="Icon set"]') ?? undefined, 'the icon set'), '5Arrows'); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        expect(panel(root).querySelectorAll('.ex-pivot-text')).toHaveLength(4);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]?.conditionalFormats?.[0]).toEqual(rule);
+        expect(view.shownLayout.values[0]?.conditionalFormats?.[1]).toMatchObject({ set: '5Arrows', steps: [20, 40, 60, 80].map(value => ({ at: 'percent', value })) });
+        openSettings(root);
+        typeInto(panelText(root), 'Total');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toMatchObject({ caption: 'Total', conditionalFormats: [{ kind: 'cell' }, { kind: 'iconSet' }] });
+    });
+
+    it('ADR-0888 (PV-103): the Custom Aggregations offered on the field stand after the thirteen, and one chosen brings its caption and its number format into the layout', async () => {
+        const { root, view } = mount({ source: local(), layout: byRegion, customAggregations: [perDeal, { name: 'Another\'s', expression: 'sum', fields: ['Desk'] }] });
+        await settled();
+        openSettings(root);
+        expect(summarizeBy(root)).toEqual(['Per deal']);
+        choose(panelList(root), 'custom:Per deal');
+        const [caption, format] = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-text')];
+        expect([caption?.value, format?.value]).toEqual(['Per deal of Amount', '0.0']);
+        // Back on an Aggregation, the Value Field has the format it had.
+        choose(panelList(root), 'max');
+        expect([caption?.value, format?.value]).toEqual(['Max of Amount', '']);
+        choose(panelList(root), 'custom:Per deal');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values).toEqual([{
+            field: 'Amount', aggregation: 'sum', customAggregation: { name: 'Per deal', expression: { divide: ['sum', 'count'] } }, showValuesAs: 'noCalculation', numberFormat: '0.0',
+        }]);
+        openSettings(root);
+        expect(panelList(root)?.value).toBe('custom:Per deal');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+    });
+
+    it('ADR-0888 (PV-103): one the layout carries stays chosen where the list no longer offers it, and is told from another of its name', async () => {
+        const layout = createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', customAggregation: { name: 'Per deal', expression: 'average' } }] });
+        const { root, view, update } = mountUpdated({ source: local(), layout });
+        await settled();
+        openSettings(root);
+        expect([summarizeBy(root), panelList(root)?.value]).toEqual([['Per deal'], 'held']);
+        press(root, 'ex-pivot-cancel');
+        update({ customAggregations: [perDeal] });
+        openSettings(root);
+        expect([summarizeBy(root), panelList(root)?.value]).toEqual([['Per deal', 'Per deal (as saved)'], 'held']);
+        press(root, 'ex-pivot-ok');
+        expect(view.shownLayout).toBe(layout);
+    });
+
+    it('ADR-0888, ADR-0066 (PV-104): one whose Aggregations the source does not answer is offered and never chosen, the reason said', async () => {
+        const { root } = mount({ source: server(), layout: byRegion, customAggregations: [perDeal, { name: 'Range', expression: { subtract: ['max', 'min'] } }] });
+        await settled();
+        openSettings(root);
+        expect(summarizeBy(root)).toEqual(['Per deal', '-Range']);
+        expect([...panel(root).querySelectorAll('.ex-pivot-not-offered')].at(-1)?.textContent).toBe('The source does not answer Max.');
+    });
+
+    it('ADR-0888: customAggregations handed by a script are checked where they arrive', () => {
+        expect(offering([perDeal, perDeal])).toThrow("Two Custom Aggregations are named 'Per deal'");
+        expect(offering([{ name: 'Wrong', expression: { ratio: ['sum', 'count'] } }])).toThrow('ADR-0888');
+        expect(offering([{ name: 'Wrong', expression: () => 1 }])).toThrow('ADR-0888');
+        expect(offering([{ ...perDeal, fields: 'Amount' }])).toThrow('in a list');
+        expect(offering([{ ...perDeal, numberFormat: '' }])).toThrow('has a number format that is empty');
     });
 
     it('ADR-0061: in Value Field Settings… a caption the user has not written follows the Aggregation, and OK applies them', async () => {
@@ -1833,6 +2398,230 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(options.find(option => option.value === 'average')?.disabled).toBe(true);
         expect(options.find(option => option.value === 'count')?.disabled).toBe(false);
         expect([...panel(root).querySelectorAll('.ex-pivot-not-offered')].map(note => note.textContent)).toContain('The source does not answer Average.');
+    });
+
+    it('ADR-0780: Show Values As offers a Base Field and a Base Item only where the calculation takes them, and OK says them', async () => {
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        expect(baseLists(root)).toEqual([]);
+        choose(panelList(root, 1), 'runningTotalIn');
+        const fieldsListed = ['Base field', 'Region', ['Region', 'Desk', 'Amount']];
+        expect(baseLists(root)).toEqual([fieldsListed]);
+        expect(panel(root).querySelector('.ex-pivot-sample')?.textContent).toBe('Sample: -1234.5678');
+        choose(panelList(root, 1), 'percentDifferenceFrom');
+        await settled();
+        expect(baseLists(root)).toEqual([fieldsListed, ['Base item', 'previous', ['(previous)', '(next)', 'EU', 'US']]]);
+        expect(panel(root).querySelector('.ex-pivot-sample')?.textContent).toBe('Sample: 12.34%');
+        choose(panelList(root, 3), 'text:US');
+        // Another Base Field's Items are its own, and an Item chosen of the field before it is chosen again.
+        choose(panelList(root, 2), 'Desk');
+        await settled();
+        expect(baseLists(root)[1]).toEqual(['Base item', 'previous', ['(previous)', '(next)', 'Credit', 'FX', 'Rates']]);
+        const keyboard = panelList(root, 3);
+        keyboard?.focus();
+        choose(keyboard, 'text:RATES');
+        expect(document.activeElement).toBe(keyboard);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toEqual({
+            field: 'Amount', aggregation: 'sum', showValuesAs: 'percentDifferenceFrom', baseField: 'Desk', baseItem: { kind: 'text', value: 'Rates' },
+        });
+
+        // Opened again, it shows what the Value Field says; a calculation that takes neither says neither.
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        await settled();
+        expect(baseLists(root).map(([, chosen]) => chosen)).toEqual(['Desk', 'text:RATES']);
+        choose(panelList(root, 1), 'index');
+        expect(baseLists(root)).toEqual([]);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toEqual({ field: 'Amount', aggregation: 'sum', showValuesAs: 'index' });
+    });
+
+    it('ADR-0780: while the Base Field\'s Items are on their way the Item chosen stays listed, and why they cannot be listed is said under it', async () => {
+        const behind = local();
+        let answer: (() => void) | undefined;
+        const source: PivotSource = {
+            fields: behind.fields,
+            features: behind.features,
+            aggregate: (query, signal) => behind.aggregate(query, signal),
+            details: (query, signal) => behind.details(query, signal),
+            items: async (query, signal) => {
+                if (query.field === 'Amount') return PivotItemPage.refused({ kind: 'unknownField', message: 'Amount is not listed here.' });
+                await new Promise<void>(resolve => { answer = resolve; });
+                return behind.items(query, signal);
+            },
+        };
+        const layout = createPivotLayout({
+            rows: ['Desk'], values: [{ field: 'Amount', showValuesAs: 'differenceFrom', baseField: 'Desk', baseItem: { kind: 'text', value: 'FX' } }],
+        });
+        const { root } = mount({ source, layout });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        await settled();
+        const note = (): string | null | undefined => panel(root).querySelector('.ex-pivot-note:not(.ex-pivot-not-offered)')?.textContent;
+        expect([baseLists(root)[1], note()]).toEqual([['Base item', 'text:FX', ['(previous)', '(next)', 'FX']], 'Loading…']);
+        defined(answer, 'the Items asked for')();
+        await settled();
+        expect([baseLists(root)[1], note()]).toEqual([['Base item', 'text:FX', ['(previous)', '(next)', 'Credit', 'FX', 'Rates']], undefined]);
+        choose(panelList(root, 2), 'Amount');
+        await settled();
+        expect(baseLists(root)[1]).toEqual(['Base item', 'previous', ['(previous)', '(next)']]);
+        expect(note()).toBe('The source refused to answer: Amount is not listed here.');
+        press(root, 'ex-pivot-cancel');
+    });
+});
+
+/** Presses the dropdown the report's grid was told to draw at `place`, as the grid does (ADR-0911). */
+function pressHeader(grid: GridStandIn, place: GridHeaderPlace): void {
+    if (headerButton(grid, place) === undefined) throw new Error('The header carries no dropdown.');
+    defined(grid.current.onHeaderButtonPress, 'what hears the dropdowns')({ place, box: { leftPx: 0, rightPx: 120, topPx: 24, bottomPx: 48 } });
+}
+
+function headerButton(grid: GridStandIn, place: GridHeaderPlace): GridHeaderButton | undefined {
+    return defined(grid.current.headerButton, 'the dropdowns')(place);
+}
+
+function openPopup(root: HTMLElement): HTMLElement {
+    const frame = root.querySelector<HTMLElement>('.ex-pivot-popup');
+    if (frame === null) throw new Error('Nothing is open.');
+    return frame;
+}
+
+const commandsShown = (root: HTMLElement): readonly (string | null | undefined)[] =>
+    [...root.querySelectorAll('.ex-pivot-popup .ex-pivot-menu-item')].map(item => item.lastChild?.textContent);
+/** The blank Header Group beside the caption, over the columns from `from` on. */
+const spacer = (grid: GridStandIn, from: number) => ({ label: '', columns: grid.current.columns.slice(from).map(column => column.name), tier: 1, tierSpan: 1 });
+const rowLabels = { column: 'row-labels' };
+const columnLabels = { group: columnLabelsGroup };
+const sortsAndFilters = ['Sort A to Z', 'Sort Z to A', 'Clear Filter', 'Label Filters…', 'Value Filters…', 'Top 10…', 'Filter…'];
+
+describe('The dropdowns on the report\'s headers (ADR-0912)', () => {
+    it('PV-112 ADR-0912: Row Labels opens the sort and filter commands under the header, with the Field List hidden, and the keyboard goes back to the grid', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }), showFieldList: false });
+        await settled();
+        expect(headerButton(grid, rowLabels)).toEqual({ label: 'Options for Row Labels', expanded: false, filtered: false });
+        pressHeader(grid, rowLabels);
+        expect(commandsShown(root)).toEqual(sortsAndFilters);
+        const frame = openPopup(root);
+        expect(frame.closest<HTMLElement>('.ex-pivot-header-anchor')?.getAttribute('style')).toBe('left: 0px; top: 48px;');
+        expect(headerButton(grid, rowLabels)?.expanded).toBe(true);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(document.activeElement).toBe(grid.element);
+        expect((await grid.texts()).map(row => row[0])).toEqual(['Rates', 'FX', 'Credit', 'Grand Total']);
+        expect(headerButton(grid, rowLabels)).toMatchObject({ sorted: 'descending', filtered: false, expanded: false });
+
+        pressHeader(grid, rowLabels);
+        command(root, 'Label Filters…').click();
+        expect(panel(root).classList.contains('ex-pivot-popup-overlay')).toBe(true);
+        typeInto(panelText(root), 'FX');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows[0]?.labelFilter).toEqual({ comparison: 'equals', value: 'FX' });
+        expect(headerButton(grid, rowLabels)).toMatchObject({ sorted: 'descending', filtered: true });
+        expect(document.activeElement).toBe(grid.element);
+    });
+
+    it('PV-112 ADR-0912: a dropdown of several fields says which one its commands are for, and another is chosen in place', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        pressHeader(grid, rowLabels);
+        expect(commandsShown(root)).toEqual(['Region', 'Desk', ...sortsAndFilters]);
+        expect(root.querySelector('.ex-pivot-popup .ex-pivot-menu-heading')?.textContent).toBe('Select field');
+        const headings = (): readonly (string | null)[] => [...root.querySelectorAll('.ex-pivot-popup .ex-pivot-menu-heading')].map(heading => heading.textContent);
+        expect(headings()).toEqual(['Select field', 'Region']);
+        const frame = root.querySelector('.ex-pivot-popup');
+        command(root, 'Desk').click();
+        expect(root.querySelector('.ex-pivot-popup')).toBe(frame);
+        expect([command(root, 'Region').getAttribute('aria-checked'), command(root, 'Desk').getAttribute('aria-checked')]).toEqual(['false', 'true']);
+        expect(headings()).toEqual(['Select field', 'Desk']);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ sort }) => sort.direction)).toEqual(['ascending', 'descending']);
+    });
+
+    it('PV-113 ADR-0912: Column Labels stands over the label columns for the column fields, and the other forms carry one dropdown a field', async () => {
+        const layout = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'] });
+        const { root, view, grid } = mount({ source: local(), layout });
+        await settled();
+        expect(grid.current.headerGroups).toEqual([{ id: columnLabelsGroup, label: 'Column Labels', columns: ['row-labels'], tier: 1, tierSpan: 1 }, spacer(grid, 1)]);
+        pressHeader(grid, columnLabels);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(grid.headers).toEqual(['Row Labels', 'Rates', 'FX', 'Credit', 'Grand Total']);
+
+        view.update({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'], form: 'tabular' }) });
+        await settled();
+        expect(headerButton(grid, { column: 'row:Region' })?.label).toBe('Options for Region');
+        pressHeader(grid, { column: 'row:Desk' });
+        expect(commandsShown(root)).toEqual(sortsAndFilters);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ sort }) => sort.direction)).toEqual(['ascending', 'descending']);
+    });
+
+    it('ADR-0912: the column fields\' caption is their own in the tabular form, and with no label column stands over the first value column', async () => {
+        const { view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'], form: 'tabular' }) });
+        await settled();
+        expect(grid.current.headerGroups?.map(group => group.label)).toEqual(['Desk', '']);
+        view.update({ source: local(), layout: createPivotLayout({ columns: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        const [first] = grid.current.columns;
+        expect(grid.current.headerGroups).toEqual([{ id: columnLabelsGroup, label: 'Column Labels', columns: [first?.name], tier: 1, tierSpan: 1 }, spacer(grid, 1)]);
+        expect(headerButton(grid, columnLabels)?.label).toBe('Options for Column Labels');
+    });
+
+    it('PV-114 ADR-0912: with showHeaderDropdowns off the report has no dropdown and no caption tier', async () => {
+        const options = { source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'] }) };
+        const { root, view, grid } = mount(options);
+        await settled();
+        pressHeader(grid, rowLabels);
+        view.update({ ...options, showHeaderDropdowns: false });
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect([grid.current.headerGroups, grid.current.headerButton, grid.current.onHeaderButtonPress]).toEqual([[], undefined, undefined]);
+        expect(() => { view.update({ ...options, showHeaderDropdowns: 'no' as never }); }).toThrow('showHeaderDropdowns is true or false.');
+    });
+
+    it('PV-114 ADR-0912, spine rule 6: with Defer Layout Update ticked a header\'s change reaches the report at once and the pending layout with it, and nothing else of the pending layout moves', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        setDeferred(root, true);
+        tick(root, 'Region');
+        pressHeader(grid, rowLabels);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ field: name, sort }) => [name, sort.direction])).toEqual([['Desk', 'descending']]);
+        setDeferred(root, false);
+        await settled();
+        expect(view.shownLayout.rows.map(({ field: name, sort }) => [name, sort.direction])).toEqual([['Desk', 'descending'], ['Region', 'ascending']]);
+    });
+
+    it('ADR-0912: a menu closes on Escape, on a press on the report behind it and when the report leaves its layout, and the Field List\'s menu takes its place', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        const shown = (): boolean => root.querySelector('.ex-pivot-popup') !== null;
+        pressHeader(grid, rowLabels);
+        openPopup(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        expect([shown(), document.activeElement === grid.element]).toEqual([false, true]);
+        pressHeader(grid, rowLabels);
+        root.querySelector<HTMLElement>('.ex-pivot-backdrop')?.click();
+        expect(shown()).toBe(false);
+        pressHeader(grid, rowLabels);
+        view.update({ source: local(), layout: byRegion });
+        await settled();
+        expect(shown()).toBe(false);
+        pressHeader(grid, rowLabels);
+        entryButton(root, 'rows', 0).click();
+        expect(root.querySelectorAll('.ex-pivot-popup')).toHaveLength(1);
+        expect(root.querySelector('.ex-pivot-field-list .ex-pivot-popup')).not.toBeNull();
+        expect(headerButton(grid, rowLabels)?.expanded).toBe(false);
     });
 });
 
@@ -1908,6 +2697,252 @@ describe('ExPivot\'s Label Filters… (ADR-0641)', () => {
         command(root, 'Clear Filter').click();
         await settled();
         expect(view.shownLayout.rows[0]?.hiddenItems).toEqual([]);
+    });
+});
+
+interface Person {
+    readonly name: string;
+    readonly age: number | null;
+    readonly joined: string | null;
+}
+
+const people: readonly Person[] = [
+    { name: 'Ada', age: 18, joined: '2025-11-03' },
+    { name: 'Ben', age: 25, joined: '2026-01-15' },
+    { name: 'Cy', age: 31, joined: '2026-01-20' },
+    { name: 'Dee', age: 60, joined: '2026-02-01' },
+    { name: 'Eli', age: null, joined: null },
+];
+
+/** A source of people, whose ages and dates are grouped; one that groups no field where `groups` says so, and whose
+ * answers wait until the test lets them through where `held` takes them. */
+function peopleSource({ groups = true, held }: { readonly groups?: boolean; readonly held?: (() => void)[] } = {}): PivotSource {
+    const behind = new RecordPivotSource(people, [
+        pivotRecordField<Person>({ name: 'Name', type: 'text', value: person => person.name }),
+        pivotRecordField<Person>({ name: 'Age', type: 'number', value: person => person.age }),
+        pivotRecordField<Person>({ name: 'Joined', type: 'date', value: person => (person.joined === null ? null : Temporal.PlainDate.from(person.joined)) }),
+    ]);
+    const features = new PivotSourceFeatures(behind.features.aggregations, false, false, false, true, groups);
+    return new FetchingPivotSource(behind.fields, features, {
+        aggregate: async (query, signal) => {
+            // The question a report asks places its fields; the one Group… starts from has the values' extremes alone, or two groups of a field.
+            if (held !== undefined && query.values.some(value => value.parts.includes('extremes'))) await new Promise<void>(resolve => { held.push(resolve); });
+            return behind.aggregate(query, signal);
+        },
+        details: (query, signal) => behind.details(query, signal),
+        items: (query, signal) => behind.items(query, signal),
+    });
+}
+
+function tickUnit(root: HTMLElement, name: string): void {
+    const row = [...panel(root).querySelectorAll('.ex-pivot-group-units label')].find(label => label.textContent === name);
+    const box = row?.querySelector('input');
+    if (box === null || box === undefined) throw new Error(`Group… offers no '${name}'.`);
+    box.click();
+}
+
+async function openGroup(root: HTMLElement, at: string, index = 0): Promise<void> {
+    entryButton(root, at, index).click();
+    command(root, 'Group…').click();
+    await settled();
+}
+
+describe('ExPivot\'s Group… and Ungroup (ADR-0783)', () => {
+    const byAge = createPivotLayout({ rows: ['Age'], values: [{ field: 'Name', aggregation: 'count' }] });
+    const byJoined = createPivotLayout({ rows: ['Joined'], values: [{ field: 'Name', aggregation: 'count' }] });
+
+    it('PV-72: Group… opens on the smallest and the largest number and a width of a power of ten, and OK puts the field in ranges', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        const frame = panel(root);
+        expect(frame.getAttribute('aria-label')).toBe('Group…');
+        expect(frame.querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Age)');
+        expect([...frame.querySelectorAll('.ex-pivot-row span')].map(label => label.textContent)).toEqual(['Starting at', 'Ending at', 'By']);
+        expect([0, 1, 2].map(i => panelText(root, i)?.value)).toEqual(['18', '60', '10']);
+        expect(document.activeElement).toBe(panelText(root, 0));
+        typeInto(panelText(root, 0), '0');
+        typeInto(panelText(root, 1), '');
+        typeInto(panelText(root, 2), '20');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        await settled();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'range', name: 'Age', field: 'Age', width: 20, start: 0 }]);
+        expect(await grid.texts()).toEqual([['0-19', '1'], ['20-39', '2'], ['60-79', '1'], ['(blank)', '1'], ['Grand Total', '5']]);
+    });
+
+    it('PV-72: a box that holds no number, a width that is not above 0 and an end before the start are said in the panel, and nothing is grouped', async () => {
+        const { root, view } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        const said = (): string | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        typeInto(panelText(root, 0), 'ten');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a number.');
+        typeInto(panelText(root, 0), '80');
+        expect(said()).toBeUndefined();
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('The end is before the start.');
+        typeInto(panelText(root, 0), '0');
+        typeInto(panelText(root, 2), '0');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a number above 0.');
+        typeInto(panelText(root, 1), '9e15');
+        typeInto(panelText(root, 2), '0.1');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Numbers this large are not told apart in ranges this narrow.');
+        expect(view.shownLayout).toEqual(byAge);
+    });
+
+    it('PV-72: OK pressed before the smallest and the largest value are known groups once they are, and a box typed in keeps what was typed', async () => {
+        const held: (() => void)[] = [];
+        const { root, view } = mount({ source: peopleSource({ held }), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        expect(panel(root).querySelector('.ex-pivot-note')?.textContent).toBe('Loading…');
+        typeInto(panelText(root, 0), '10');
+        press(root, 'ex-pivot-ok');
+        expect(panel(root).querySelector('.ex-pivot-refusal')).toBeNull();
+        elementAt(held, 0)();
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'range', name: 'Age', field: 'Age', width: 10, start: 10, end: 60 }]);
+    });
+
+    it('PV-72: dates open on Months from the first day to the last, a larger unit is a field before it, and Group… opens again on what it set', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byJoined });
+        await settled();
+        await openGroup(root, 'rows');
+        const boxes = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')];
+        expect(boxes.map(box => [box.type, box.value, box.disabled])).toEqual([['date', '2025-11-03', false], ['date', '2026-02-01', false], ['text', '1', true]]);
+        const units = [...panel(root).querySelectorAll<HTMLLabelElement>('.ex-pivot-group-units label')];
+        expect(units.map(unit => unit.textContent)).toEqual(['Seconds', 'Minutes', 'Hours', 'Days', 'Months', 'Quarters', 'Years']);
+        expect(units.filter(unit => unit.querySelector('input')?.checked === true).map(unit => unit.textContent)).toEqual(['Months']);
+        tickUnit(root, 'Years');
+        typeInto(boxes[0], '');
+        typeInto(boxes[1], '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.groups).toEqual([
+            { kind: 'date', name: 'Years (Joined)', field: 'Joined', unit: 'year' }, { kind: 'date', name: 'Joined', field: 'Joined', unit: 'month' },
+        ]);
+        expect((await grid.texts()).map(row => row[0])).toEqual(['2025', 'Nov', '2026', 'Jan', 'Feb', '(blank)', '(blank)', 'Grand Total']);
+        // The Field List has the field Group… made beside the source's.
+        expect(field(root, 'Years (Joined)').querySelector('input')?.checked).toBe(true);
+
+        await openGroup(root, 'rows', 0);
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Joined)');
+        expect([...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')].map(box => box.value)).toEqual(['', '', '1']);
+        // Years, whose entry the panel stands under, no longer chosen: the keyboard goes to the field it was made of.
+        tickUnit(root, 'Years');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows.map(placement => placement.field)).toEqual(['Joined']);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+    });
+
+    it('PV-72: a number of days is taken for Days alone, and no unit chosen is said', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byJoined, locale: 'en-US' });
+        await settled();
+        await openGroup(root, 'rows');
+        const said = (): string | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        tickUnit(root, 'Months');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Choose at least one unit.');
+        tickUnit(root, 'Days');
+        const [start, end, days] = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')];
+        expect(days?.disabled).toBe(false);
+        typeInto(days, '1.5');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a whole number of days, from 1 to 32,767.');
+        typeInto(days, '7');
+        typeInto(start, '');
+        typeInto(end, '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'date', name: 'Joined', field: 'Joined', unit: 'day', days: 7 }]);
+        expect((await grid.texts()).map(row => row[0])).toEqual([
+            '11/3/2025 - 11/9/2025', '1/12/2026 - 1/18/2026', '1/19/2026 - 1/25/2026', '1/26/2026 - 2/1/2026', '(blank)', 'Grand Total',
+        ]);
+    });
+
+    it('PV-72: Ungroup takes the groups away, and is disabled where there are none; text and Booleans have neither command', async () => {
+        const grouped = setGrouping(byJoined, 'Joined', { kind: 'date', units: ['year', 'month'] }, peopleSource().fields);
+        const { root, view } = mount({ source: peopleSource(), layout: grouped });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Ungroup').click();
+        await settled();
+        expect(view.shownLayout).toEqual(byJoined);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        entryButton(root, 'rows', 0).click();
+        expect(command(root, 'Ungroup').disabled).toBe(true);
+
+        const byName = mount({ source: peopleSource(), layout: createPivotLayout({ rows: ['Name'], values: ['Age'] }) });
+        await settled();
+        entryButton(byName.root, 'rows', 0).click();
+        expect(() => command(byName.root, 'Group…')).toThrow('no command');
+    });
+
+    it('PV-73: Group… is disabled over a source that groups no field, and a layout that asks for groups is refused, saying so', async () => {
+        const bare = mount({ source: peopleSource({ groups: false }), layout: byAge });
+        await settled();
+        entryButton(bare.root, 'rows', 0).click();
+        expect(command(bare.root, 'Group…').disabled).toBe(true);
+
+        const asking = mount({ source: peopleSource({ groups: false }), layout: setGrouping(byAge, 'Age', { kind: 'range', width: 10 }, peopleSource().fields) });
+        await settled();
+        expect(asking.root.querySelector('.ex-pivot-refusal-notice')?.textContent).toContain('The source groups no field');
+    });
+
+    it('PV-72: the report\'s Context Menu groups and ungroups the row field a label is of, in the pane', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byAge, showFieldList: false });
+        await settled();
+        expect((await contextMenu(grid, 0, 1)).map(each => each.id)).not.toContain('group');
+        const menu0 = await contextMenu(grid, 0, 0);
+        expect(menu0.map(each => [each.id, each.enabled]).filter(([id]) => id === 'group' || id === 'ungroup')).toEqual([['group', true], ['ungroup', false]]);
+        run(menu0, 'group');
+        await settled();
+        // The panel stands in the Field List, which it shows.
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Age)');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect((await grid.texts()).map(row => row[0])).toEqual(['18-27', '28-37', '58-60', '(blank)', 'Grand Total']);
+        run(await contextMenu(grid, 0, 0), 'ungroup');
+        await settled();
+        expect(view.shownLayout).toEqual(byAge);
+    });
+
+    it('PV-71: Show Details names a range as the report labels it, and holds the records in it', async () => {
+        const heard: PivotShowDetailsEvent[] = [];
+        const layout = setGrouping(byAge, 'Age', { kind: 'range', width: 20 }, peopleSource().fields);
+        const { grid } = mount({ source: peopleSource(), layout, onShowDetails: event => heard.push(event) });
+        await settled();
+        await doubleClick(grid, 1, 1);
+        const event = defined(heard[0], 'the records heard');
+        expect([event.title, event.rowItems]).toEqual(['Details: 20-39', [{ field: 'Age', item: '20-39' }]]);
+        expect((await event.records(0, 10)).records.map(record => record.values[0])).toEqual(['Ben', 'Cy']);
+    });
+
+    it('PV-71: Filter… lists the groups once a field is in them, never the Items it had', async () => {
+        const { root } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        const listed = async (): Promise<readonly string[]> => {
+            entryButton(root, 'rows', 0).click();
+            command(root, 'Filter…').click();
+            await settled();
+            const items = [...panel(root).querySelectorAll('.ex-pivot-item')].map(item => item.textContent).slice(1);
+            press(root, 'ex-pivot-cancel');
+            return items;
+        };
+        expect(await listed()).toEqual(['18', '25', '31', '60', '(blank)']);
+        await openGroup(root, 'rows');
+        typeInto(panelText(root, 0), '');
+        typeInto(panelText(root, 1), '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(await listed()).toEqual(['10-19', '20-29', '30-39', '60-69', '(blank)']);
     });
 });
 
@@ -2414,6 +3449,342 @@ describe('ExPivot\'s Defer Layout Update (ADR-0061)', () => {
     });
 });
 
+interface Visit {
+    readonly shop: string;
+    readonly on: Temporal.PlainDate;
+}
+
+// Nine days of early 2026, one visit each and two on the last of February.
+const visits: readonly Visit[] = ['2026-01-05', '2026-01-31', '2026-02-01', '2026-02-14', '2026-02-28', '2026-02-28', '2026-03-01', '2026-03-10', '2026-03-31']
+    .map((day, i) => ({ shop: i % 2 === 0 ? 'Kyoto' : 'Osaka', on: Temporal.PlainDate.from(day) }));
+
+function visitsSource(): RecordPivotSource<Visit> {
+    return new RecordPivotSource(visits, [
+        pivotRecordField<Visit>({ name: 'Shop', type: 'text', value: visit => visit.shop }),
+        pivotRecordField<Visit>({ name: 'On', type: 'date', value: visit => visit.on }),
+    ]);
+}
+
+async function dayLabels(grid: GridStandIn): Promise<readonly (string | undefined)[]> {
+    return (await grid.texts()).map(row => row[0]);
+}
+
+function mountUpdated(options: PivotViewOptions): { readonly root: HTMLElement; readonly view: PivotView; readonly update: (more: Partial<PivotViewOptions>, without?: readonly string[]) => void } {
+    const { root, view } = mount(options);
+    let now = options;
+    return {
+        root, view, update: (more, without = []) => {
+            now = Object.fromEntries(Object.entries({ ...now, ...more }).filter(([name]) => !without.includes(name))) as unknown as PivotViewOptions;
+            view.update(now);
+        },
+    };
+}
+
+function reportsButton(root: HTMLElement): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>('.ex-pivot-reports-button');
+    if (button === null) throw new Error('The toolbar has no Reports.');
+    return button;
+}
+
+// What the open menu offers: each command's words, without the mark painted before them, and whether it is the current one.
+function menuOffers(root: HTMLElement): (string | undefined | null)[][] {
+    return [...root.querySelectorAll('.ex-pivot-popup [role^=menuitem]')].map(each => [each.textContent.replace(/^✓/, ''), each.getAttribute('aria-checked')]);
+}
+
+describe('ExPivot\'s Saved Reports (ADR-0887)', () => {
+    const regions = createPivotLayout({ rows: ['Region'], values: ['Amount'] });
+    const desks = createPivotLayout({ rows: ['Desk'], values: ['Amount'] });
+    const reports = [{ name: 'By region', layout: regions }, { name: 'By desk', layout: desks }];
+
+    it('ADR-0887 (PV-97): Reports lists what the Consumer hands, marks the report on screen by what its layout says, and opens another', async () => {
+        const { root, view, update } = mountUpdated({ source: local(), layout: regions });
+        await settled();
+        expect(root.querySelector('.ex-pivot-reports-button')).toBeNull();
+        update({ savedReports: reports });
+        reportsButton(root).click();
+        expect(menuOffers(root)).toEqual([['By region', 'true'], ['By desk', 'false']]);
+        command(root, 'By desk').click();
+        await settled();
+        expect([view.shownLayout, document.activeElement]).toEqual([desks, reportsButton(root)]);
+        // Changed since, none is the one on screen.
+        update({ layout: createPivotLayout({ rows: ['Desk'], columns: ['Region'], values: ['Amount'] }) });
+        await settled();
+        reportsButton(root).click();
+        expect(menuOffers(root).map(([, checked]) => checked)).toEqual(['false', 'false']);
+        // The list taken away takes its button and its menu with it, and the keyboard stays in the pivot.
+        update({}, ['savedReports']);
+        expect([root.querySelector('.ex-pivot-reports-button'), root.querySelector('.ex-pivot-popup')]).toEqual([null, null]);
+        expect(document.activeElement).toBe(root.querySelector('.ex-pivot-field-list-toggle'));
+    });
+
+    it('ADR-0887 (PV-98): two reports saved before the list comes back are two operations, neither lost, each with the layout on screen', async () => {
+        const saved: PivotSavedReport[] = [];
+        const { root, view } = mountUpdated({ source: local(), layout: regions, savedReports: [], onSaveReport: report => { saved.push(report); } });
+        await settled();
+        for (const name of ['One', '  Two ']) {
+            reportsButton(root).click();
+            expect(menuOffers(root).map(([words]) => words)).toEqual(['No saved reports', 'Save Report As…']);
+            command(root, 'Save Report As…').click();
+            typeInto(panelText(root), name);
+            press(root, 'ex-pivot-ok');
+        }
+        expect(saved).toEqual([{ name: 'One', layout: view.shownLayout }, { name: 'Two', layout: view.shownLayout }]);
+    });
+
+    it('ADR-0887 (PV-98): only the report on screen is offered to delete, and its layout stays there', async () => {
+        const deleted: string[] = [];
+        const { root, view, update } = mountUpdated({ source: local(), layout: desks, savedReports: reports, onDeleteReport: ({ name }) => { deleted.push(name); } });
+        await settled();
+        reportsButton(root).click();
+        command(root, 'Delete “By desk”').click();
+        update({ savedReports: reports.slice(0, 1) });
+        expect([deleted, view.shownLayout]).toEqual([['By desk'], desks]);
+        reportsButton(root).click();
+        expect(menuOffers(root)).toEqual([['By region', 'false']]);
+    });
+
+    it('ADR-0887 (PV-97): a report over a field the data no longer has is said by name and not opened, and names given twice are refused', async () => {
+        const refused: string[] = [];
+        const old = createPivotLayout({ rows: ['Book'], values: ['Amount'] });
+        const { root, view, update } = mountUpdated({ source: local(), layout: regions, savedReports: [{ name: 'Old', layout: old }], onRefused: ({ message }) => { refused.push(message); } });
+        await settled();
+        reportsButton(root).click();
+        command(root, 'Old').click();
+        await settled();
+        expect([refused, view.shownLayout]).toEqual([['“Old” cannot be opened: the data has no field “Book”.'], regions]);
+        expect(root.querySelector('.ex-pivot-refusal-notice')?.textContent).toBe(refused[0]);
+        expect(() => { update({ savedReports: [...reports, elementAt(reports, 0)] }); }).toThrow('Two Saved Reports are named \'By region\'');
+        expect(() => { update({ savedReports: [{ name: ' ', layout: desks }] }); }).toThrow('not blank');
+    });
+
+    it('ADR-0887, ADR-0061: under Defer Layout Update a report opened replaces the pending layout too', async () => {
+        const { root, view } = mountUpdated({ source: local(), layout: regions, savedReports: reports });
+        await settled();
+        deferBox(root).click();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Field').click();
+        reportsButton(root).click();
+        command(root, 'By desk').click();
+        await settled();
+        expect(view.shownLayout).toEqual(desks);
+        expect(entryButton(root, 'rows', 0).textContent).toContain('Desk');
+    });
+});
+
+describe('ExPivot\'s empty cells and Items with no data (ADR-0885)', () => {
+    const byDesk = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'], grandTotalRow: false, grandTotalColumn: false });
+
+    it('ADR-0885 (PV-90): Empty Cells… opens in the Layout menu\'s place, and OK shows its text where the report has no value, and nowhere else', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: byDesk });
+        await settled();
+        const before = await grid.texts();
+        expect(before.flat()).toContain('');
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        expect(document.activeElement).toBe(panelText(root));
+        typeInto(panelText(root), '-');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.emptyCells).toBe('-');
+        expect(await grid.texts()).toEqual(before.map(row => row.map(text => (text === '' ? '-' : text))));
+        expect(document.activeElement).toBe(layoutButton(root));
+        // Opened again it holds the text, and emptied, the cells are empty again.
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        expect(panelText(root)?.value).toBe('-');
+        typeInto(panelText(root), '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.emptyCells).toBeUndefined();
+        expect(await grid.texts()).toEqual(before);
+    });
+
+    it('ADR-0885 (PV-90): a text with a tab is refused in words and changes nothing, and Escape hands the keyboard back to Layout', async () => {
+        const { root, view } = mount({ source: local(), layout: byDesk });
+        await settled();
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        typeInto(panelText(root), 'a\tb');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-refusal')?.textContent).toBe('What an empty cell shows is one line, without a tab.');
+        panelText(root)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(root.querySelector('.ex-pivot-backdrop')).toBeNull();
+        expect(document.activeElement).toBe(layoutButton(root));
+        expect(view.shownLayout).toEqual(byDesk);
+    });
+
+    it('ADR-0885 (PV-91): a row field\'s menu shows its Items with no data under each parent and hides them again, and offers neither under a Value Filter', async () => {
+        const nested = createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'], grandTotalRow: false });
+        const { root, view, grid } = mount({ source: local(), layout: nested });
+        await settled();
+        const before = await grid.texts();
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Show Items with No Data').click();
+        await settled();
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 1));
+        expect(before.map(([label]) => label)).toEqual(['EU', 'Credit', 'Rates', 'US', 'FX', 'Rates']);
+        expect(await grid.texts()).toEqual([['EU', '30'], ['Credit', '20'], ['FX', ''], ['Rates', '10'], ['US', '12'], ['Credit', ''], ['FX', '7'], ['Rates', '5']]);
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Hide Items with No Data').click();
+        await settled();
+        expect(await grid.texts()).toEqual(before);
+        expect(view.shownLayout).toEqual(nested);
+
+        const filtered = mount({ source: local(), layout: createPivotLayout({ rows: [{ field: 'Region', valueFilter: { value: 0, comparison: 'top', operand: 1, basis: 'items' } }], values: ['Amount'] }) });
+        await settled();
+        entryButton(filtered.root, 'rows', 0).click();
+        expect(command(filtered.root, 'Show Items with No Data').disabled).toBe(true);
+    });
+});
+
+describe('ExPivot\'s Date Filters… and several filters on a field (ADR-0882)', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    const byDay = createPivotLayout({ rows: ['On'], values: [{ field: 'Shop', aggregation: 'count' }] });
+
+    it('ADR-0882 (PV-84): Date Filters… is offered for a field of dates alone, takes the keyboard on equal to, and OK filters its days', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: createPivotLayout({ ...byDay, columns: ['Shop'] }), locale: 'en-US' });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        expect([...menu(root).querySelectorAll('button')].map(button => button.textContent)).not.toContain('Date Filters…');
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        const frame = panel(root);
+        expect(frame.getAttribute('aria-label')).toBe('Date Filters…');
+        expect(frame.querySelector('.ex-pivot-panel-title')?.textContent).toBe('Date Filter (On)');
+        expect(document.activeElement).toBe(panelList(root));
+        expect(panelText(root)?.type).toBe('date');
+        choose(panelList(root), '3');
+        typeInto(panelText(root), '2026-02-01');
+        press(root, 'ex-pivot-ok');
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'beforeOrEqual', value: '2026-02-01' });
+        expect(await dayLabels(grid)).toEqual(['1/5/2026', '1/31/2026', '2/1/2026', 'Grand Total']);
+        expect(field(root, 'On').querySelector('.ex-pivot-filtered-mark')).not.toBeNull();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+    });
+
+    it('ADR-0882 (PV-84): a period asks for no day, a between for two, and OK with a day missing or an end before its start says so and changes nothing', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byDay, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        const refusal = (): string | null | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        choose(panelList(root), '6');
+        press(root, 'ex-pivot-ok');
+        expect(refusal()).toBe('Enter a date.');
+        typeInto(panelText(root, 0), '2026-03-01');
+        expect(refusal()).toBeUndefined();
+        typeInto(panelText(root, 1), '2026-02-01');
+        press(root, 'ex-pivot-ok');
+        expect(refusal()).toBe('The end is before the start.');
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        choose(panelList(root), '16');
+        expect(refusal()).toBeUndefined();
+        expect(panelText(root)).toBeUndefined();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await grid.texts()).toEqual([['2/1/2026', '1'], ['2/14/2026', '1'], ['2/28/2026', '2'], ['Grand Total', '4']]);
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        expect(panelList(root)?.value).toBe('16');
+    });
+
+    it('ADR-0882 (PV-84): in Filters the band says the Date Filter in words, and Clear Filter takes it away', async () => {
+        const layout = createPivotLayout({ filters: [{ field: 'On', dateFilter: { comparison: 'between', value: '2026-02-14', value2: '2026-03-01' } }], rows: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] });
+        const { root, view, grid } = mount({ source: visitsSource(), layout, locale: 'en-US' });
+        await settled();
+        expect(bandButton(root, 'On').textContent).toBe('between 2/14/2026 and 3/1/2026▾');
+        expect(bandButton(root, 'On').classList.contains('ex-pivot-filter-active')).toBe(true);
+        expect(await grid.texts()).toEqual([['Kyoto', '2'], ['Osaka', '2'], ['Grand Total', '4']]);
+        entryButton(root, 'filters', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+        expect(bandButton(root, 'On').textContent).toBe('(All)▾');
+
+        const formatted = new RecordPivotSource(visits, [pivotRecordField<Visit>({ name: 'On', type: 'date', format: 'yyyy-MM-dd', value: visit => visit.on })]);
+        const own = mount({ source: formatted, layout: createPivotLayout({ filters: [{ field: 'On', dateFilter: { comparison: 'after', value: '2026-02-14' } }] }), locale: 'en-US' });
+        await settled();
+        expect(bandButton(own.root, 'On').textContent).toBe('after 2026-02-14▾');
+    });
+
+    it('ADR-0882 (PV-84): a report told from the clock is asked again at midnight, and one told from the Consumer\'s day is not', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'], now: new Date(2026, 1, 28, 23, 59, 30) });
+        const layout = createPivotLayout({ ...byDay, rows: [{ field: 'On', dateFilter: { comparison: 'thisMonth' } }] });
+        const clock = mount({ source: visitsSource(), layout, locale: 'en-US' });
+        const source = visitsSource();
+        const told = mount({ source, layout, locale: 'en-US', today: '2026-02-28' });
+        const february = ['2/1/2026', '2/14/2026', '2/28/2026', 'Grand Total'];
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(await dayLabels(clock.grid)).toEqual(february);
+        expect(await dayLabels(told.grid)).toEqual(february);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(await dayLabels(clock.grid)).toEqual(['3/1/2026', '3/10/2026', '3/31/2026', 'Grand Total']);
+        expect(await dayLabels(told.grid)).toEqual(february);
+        told.view.update({ source, layout, locale: 'en-US', today: '2026-03-01' });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(await dayLabels(told.grid)).toEqual(['3/1/2026', '3/10/2026', '3/31/2026', 'Grand Total']);
+    });
+
+    it('ADR-0882 (PV-85): the Layout menu lets a field carry several filters, last month and the largest at once, and holds that on while one does', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byDay, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        layoutButton(root).click();
+        expect(command(root, 'Allow One Filter per Field').getAttribute('aria-checked')).toBe('true');
+        command(root, 'Allow Multiple Filters per Field').click();
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        choose(panelList(root), '16');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Top 10…').click();
+        typeInto(panelText(root), '1');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.multipleFilters).toBe(true);
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await grid.texts()).toEqual([['2/28/2026', '2'], ['Grand Total', '2']]);
+        layoutButton(root).click();
+        expect(command(root, 'Allow One Filter per Field').disabled).toBe(true);
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.valueFilter).toBeUndefined();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        layoutButton(root).click();
+        command(root, 'Allow One Filter per Field').click();
+        await settled();
+        expect(view.shownLayout.multipleFilters).toBeUndefined();
+    });
+
+    it('ADR-0881, ADR-0882 (PV-85): where a field carries several filters a slicer\'s press stands beside its Date Filter, and its Clear takes both', async () => {
+        const layout = createPivotLayout({ ...byDay, multipleFilters: true, rows: [{ field: 'On', slicer: 'buttons', dateFilter: { comparison: 'lastMonth' } }] });
+        const { root, view, grid } = mount({ source: visitsSource(), layout, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        await settled();
+        expect(slicerItems(root, 'On').filter(item => item.startsWith('☑'))).toEqual(['☑ 2/1/2026', '☑ 2/14/2026', '☑ 2/28/2026']);
+        pressItem(root, 'On', '2/14/2026');
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await dayLabels(grid)).toEqual(['2/14/2026', 'Grand Total']);
+        slicerControl(root, 'On', 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        expect(view.shownLayout.rows[0]?.hiddenItems).toEqual([]);
+    });
+});
+
 describe('ExPivot\'s report filter band (ADR-0061)', () => {
     it('ADR-0061: each field in Filters stands in the band with what it shows, and its Filter… opens over the report and applies there', async () => {
         const { root, view } = mount({ source: local(), layout: createPivotLayout({ filters: ['Region'], rows: ['Desk'], values: ['Amount'] }) });
@@ -2491,6 +3862,342 @@ describe('ExPivot\'s report filter band (ADR-0061)', () => {
         entryButton(root, 'rows', 0).click();
         command(root, 'Move to Report Filter').click();
         expect(bandButton(root, 'Region').textContent).toBe('(All)▾');
+    });
+});
+
+/** The buttons of a field's slicer, `☑` for an Item the report shows. */
+function slicerItems(root: HTMLElement, caption: string): string[] {
+    return [...slicerBox(root, caption).querySelectorAll('.ex-pivot-slicer-item')]
+        .map(button => `${button.getAttribute('aria-pressed') === 'true' ? '☑' : '☐'} ${button.textContent}`);
+}
+
+function slicerBox(root: HTMLElement, caption: string): HTMLElement {
+    const box = [...root.querySelectorAll<HTMLElement>('.ex-pivot-slicer')].find(slicer => slicer.getAttribute('aria-label') === caption);
+    if (box === undefined) throw new Error(`No slicer of '${caption}' stands.`);
+    return box;
+}
+
+function slicerItem(root: HTMLElement, caption: string, label: string): HTMLButtonElement {
+    const found = [...slicerBox(root, caption).querySelectorAll<HTMLButtonElement>('.ex-pivot-slicer-item')].find(button => button.textContent === label);
+    if (found === undefined) throw new Error(`The slicer of '${caption}' has no '${label}'.`);
+    return found;
+}
+
+function slicerControl(root: HTMLElement, caption: string, label: string): HTMLButtonElement {
+    const found = slicerBox(root, caption).querySelector<HTMLButtonElement>(`.ex-pivot-slicer-button[aria-label="${label}"]`);
+    if (found === null) throw new Error(`The slicer of '${caption}' has no '${label}'.`);
+    return found;
+}
+
+function pressItem(root: HTMLElement, caption: string, label: string, held: MouseEventInit = {}): void {
+    slicerItem(root, caption, label).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...held }));
+}
+
+/** A key pressed where the keyboard is. */
+function pressKey(key: string): void {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
+function hiddenIn(view: PivotView, fieldName: string): readonly (string | undefined)[] | undefined {
+    const layout = view.shownLayout;
+    return [...layout.filters, ...layout.rows, ...layout.columns].find(placement => placement.field === fieldName)?.hiddenItems.map(item => item.value);
+}
+
+describe('ExPivot\'s slicers (ADR-0881)', () => {
+    const sliced = createPivotLayout({ filters: [{ field: 'Desk', slicer: 'buttons' }], rows: ['Region'], values: ['Amount'] });
+
+    it('ADR-0881: a slicer stands above the report with a button for each Item, and takes its field out of the report filter band', async () => {
+        const { root } = mount({ source: local(), layout: sliced });
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☑ Credit', '☑ FX', '☑ Rates']);
+        expect(root.querySelector('.ex-pivot-slicers')?.nextElementSibling?.classList.contains('ex-pivot-sheet')).toBe(true);
+        expect(root.querySelector('.ex-pivot-filters')).toBeNull();
+        expect(slicerControl(root, 'Desk', 'Clear Filter').getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('ADR-0881: a press shows one Item, Ctrl adds and takes away, Shift shows a run, and Clear Filter shows them all', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        pressItem(root, 'Desk', 'FX');
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Credit', 'Rates']);
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☑ FX', '☐ Rates']);
+        pressItem(root, 'Desk', 'Rates', { ctrlKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Credit']);
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'Rates', { shiftKey: true });
+        pressItem(root, 'Desk', 'FX', { shiftKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Rates']);
+        slicerControl(root, 'Desk', 'Clear Filter').click();
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual([]);
+    });
+
+    it('ADR-0881, spine rule 6: presses faster than the report each act on the one before', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'FX', { metaKey: true });
+        pressItem(root, 'Desk', 'Credit', { metaKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Rates', 'Credit']);
+    });
+
+    it('ADR-0881: Multi-Select adds and takes away with no key held, and the last Item taken away shows them all', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        const multi = slicerControl(root, 'Desk', 'Multi-Select');
+        multi.click();
+        expect(multi.getAttribute('aria-pressed')).toBe('true');
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'FX');
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☐ FX', '☑ Rates']);
+        pressItem(root, 'Desk', 'Rates');
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual([]);
+    });
+
+    it('ADR-0881: a slicer of a row field shows what its Label Filter hides, and a press takes the filter\'s place whatever key is held', async () => {
+        const { root, view } = mount({
+            source: local(), layout: createPivotLayout({ rows: [{ field: 'Desk', slicer: 'buttons', labelFilter: { comparison: 'equals', value: 'FX' } }], values: ['Amount'] }),
+        });
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☑ FX', '☐ Rates']);
+        pressItem(root, 'Desk', 'Credit', { ctrlKey: true });
+        await settled();
+        expect(view.shownLayout.rows[0]?.labelFilter).toBeUndefined();
+        expect(hiddenIn(view, 'Desk')).toEqual(['FX', 'Rates']);
+    });
+
+    it('ADR-0881: a field\'s menu adds its slicer and takes it away, and the filter stays', async () => {
+        const { root, view } = mount({ source: local(), layout: byRegion });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Add as Slicer').click();
+        await settled();
+        pressItem(root, 'Region', 'US');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Slicer').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-slicers')).toBeNull();
+        expect(hiddenIn(view, 'Region')).toEqual(['EU']);
+    });
+
+    it('ADR-0881: the arrow keys, Home and End move among the Items, one of which Tab reaches; the keyboard stays on its Item as the report changes', async () => {
+        const { root } = mount({ source: local(), layout: sliced });
+        await settled();
+        const tabbed = (): (string | null)[] => [...slicerBox(root, 'Desk').querySelectorAll<HTMLElement>('.ex-pivot-slicer-item')].filter(item => item.tabIndex === 0).map(item => item.textContent);
+        expect(tabbed()).toEqual(['Credit']);
+        slicerItem(root, 'Desk', 'Credit').focus();
+        pressKey('ArrowDown');
+        expect(document.activeElement?.textContent).toBe('FX');
+        pressKey('End');
+        pressKey('ArrowDown');
+        expect(document.activeElement?.textContent).toBe('Rates');
+        pressKey('Home');
+        pressKey('ArrowUp');
+        expect(document.activeElement?.textContent).toBe('Credit');
+        pressItem(root, 'Desk', 'Credit');
+        await settled();
+        expect(document.activeElement?.textContent).toBe('Credit');
+        expect(tabbed()).toEqual(['Credit']);
+    });
+
+    it('ADR-0881: a field of more Items than a slicer draws says so, and draws none', async () => {
+        const many = Array.from({ length: 1001 }, (_, i) => ({ region: `R${i}`, desk: 'FX', amount: 1 }));
+        const { root } = mount({ source: new RecordPivotSource(many, fields), layout: createPivotLayout({ filters: [{ field: 'Region', slicer: 'buttons' }], values: ['Amount'] }) });
+        await settled();
+        expect(slicerBox(root, 'Region').querySelector('.ex-pivot-slicer-note')?.textContent).toBe('Too many items for a slicer. Use Filter….');
+        expect(slicerItems(root, 'Region')).toEqual([]);
+    });
+});
+
+/** The tiles of a field's timeline by their names, `☑` for a period the report shows whole, `◪` for one it shows in part. */
+function timelineTiles(root: HTMLElement, caption: string): string[] {
+    return [...slicerBox(root, caption).querySelectorAll('.ex-pivot-timeline-tile')].map(tile => {
+        const pressed = tile.getAttribute('aria-pressed');
+        return `${pressed === 'true' ? '☑' : pressed === 'mixed' ? '◪' : '☐'} ${tile.getAttribute('aria-label')}`;
+    });
+}
+
+function pressLevel(root: HTMLElement, caption: string, level: string): void {
+    const select = slicerBox(root, caption).querySelector('select');
+    if (select === null) throw new Error(`The timeline of '${caption}' has no level.`);
+    select.value = level;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function timelineSaid(root: HTMLElement): string | null | undefined {
+    return slicerBox(root, 'On').querySelector('.ex-pivot-timeline-said')?.textContent;
+}
+
+function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
+    return new PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0, ...init });
+}
+
+function periods(level: PivotTimeLevel, from: string, to: string): string[] | undefined {
+    return timelinePeriods(level, { from, to })?.map(period => `${period.from} ${period.to}`);
+}
+
+describe('ExPivot\'s timelines (ADR-0883)', () => {
+    const byMonth = createPivotLayout({ filters: [{ field: 'On', slicer: 'months' }], rows: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] });
+
+    it('ADR-0883 (PV-86): a timeline has a tile for each month the data runs over, and a press shows that month by the field\'s Date Filter', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        expect(root.querySelector('.ex-pivot-filters')).toBeNull();
+        expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☑ Mar 2026']);
+        expect([...slicerBox(root, 'On').querySelectorAll('.ex-pivot-timeline-heading')].map(heading => heading.textContent)).toEqual(['2026']);
+        expect(timelineSaid(root)).toBe('All Periods');
+        expect(slicerControl(root, 'On', 'Clear Filter').getAttribute('aria-disabled')).toBe('true');
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-02-01', value2: '2026-02-28' });
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+        expect(timelineSaid(root)).toBe('between 2/1/2026 and 2/28/2026');
+        expect((await grid.texts()).at(-1)).toEqual(['Grand Total', '4']);
+        slicerControl(root, 'On', 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+    });
+
+    it('ADR-0883 (PV-86): Shift, Ctrl or Multi-Select shows the run from the period pressed last, and presses faster than the report each count', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        pressItem(root, 'On', 'Mar');
+        pressItem(root, 'On', 'Jan', { shiftKey: true });
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-01-01', value2: '2026-03-31' });
+        // The run keeps its start.
+        pressItem(root, 'On', 'Feb', { ctrlKey: true });
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☑ Mar 2026']);
+        pressItem(root, 'On', 'Jan');
+        slicerControl(root, 'On', 'Multi-Select').click();
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+    });
+
+    it('ADR-0883 (PV-86): dragged over with a mouse, the run is marked on the way and shown when it is let go, and a finger drags nothing', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        const marked = (): (string | null)[] => [...slicerBox(root, 'On').querySelectorAll('.ex-pivot-timeline-dragged')].map(tile => tile.textContent);
+        slicerItem(root, 'On', 'Jan').dispatchEvent(pointer('pointerdown', { pointerType: 'touch' }));
+        slicerItem(root, 'On', 'Feb').dispatchEvent(pointer('pointerover', { pointerType: 'touch' }));
+        expect(marked()).toEqual([]);
+        slicerItem(root, 'On', 'Jan').dispatchEvent(pointer('pointerdown'));
+        slicerItem(root, 'On', 'Feb').dispatchEvent(pointer('pointerover'));
+        expect(marked()).toEqual(['Jan', 'Feb']);
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+        document.dispatchEvent(pointer('pointerup'));
+        expect(marked()).toEqual([]);
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-01-01', value2: '2026-02-28' });
+    });
+
+    it('ADR-0883 (PV-87): the level is the layout\'s, changes no figure, and a period shown in part says so', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US', onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        pressLevel(root, 'On', 'quarters');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['◪ Quarter 1 2026']);
+        expect(changed.at(-1)?.filters[0]).toMatchObject({ slicer: 'quarters', dateFilter: { comparison: 'between' } });
+        pressLevel(root, 'On', 'years');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['◪ 2026']);
+        pressLevel(root, 'On', 'days');
+        await settled();
+        const days = timelineTiles(root, 'On');
+        expect([days.length, days[0], days.at(-1)]).toEqual([86, '☐ 1/5/2026', '☐ 3/31/2026']);
+        expect(days.filter(day => day.startsWith('☑'))).toHaveLength(28);
+        slicerItem(root, 'On', '14').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'equals', value: '2026-01-14' });
+    });
+
+    it('ADR-0883 (PV-87): a timeline shows a period told from today, and says when another filter is carried', async () => {
+        const layout = createPivotLayout({ filters: [{ field: 'On', slicer: 'months', dateFilter: { comparison: 'lastMonth' } }], values: [{ field: 'Shop', aggregation: 'count' }] });
+        const { root } = mount({ source: visitsSource(), layout, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+        expect(timelineSaid(root)).toBe('Last Month');
+        const { root: hiding } = mount({
+            source: visitsSource(), locale: 'en-US',
+            layout: createPivotLayout({ filters: [{ field: 'On', slicer: 'months', hiddenItems: [{ kind: 'date', value: '2026-01-05T00:00:00' }] }], values: [{ field: 'Shop', aggregation: 'count' }] }),
+        });
+        await settled();
+        expect(timelineTiles(hiding, 'On')).toEqual(['◪ Jan 2026', '◪ Feb 2026', '◪ Mar 2026']);
+        expect(timelineSaid(hiding)).toBe('(Multiple Items)');
+    });
+
+    it('ADR-0883 (PV-86): a field of dates alone is offered a timeline, by its menu, and it leaves with its field\'s filter kept', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: createPivotLayout({ rows: ['On'], columns: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] }), locale: 'en-US' });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        expect([...menu(root).querySelectorAll('button')].map(button => button.textContent)).not.toContain('Add as Timeline');
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Add as Timeline').click();
+        await settled();
+        pressItem(root, 'On', 'Jan');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Timeline').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-slicers')).toBeNull();
+        expect(view.shownLayout.rows[0]).toMatchObject({ dateFilter: { comparison: 'between' } });
+        expect(view.shownLayout.rows[0]?.slicer).toBeUndefined();
+    });
+
+    it('ADR-0883: the arrow keys move among the tiles, one of which Tab reaches', async () => {
+        const { root } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        const jan = slicerItem(root, 'On', 'Jan');
+        jan.focus();
+        pressKey('ArrowRight');
+        expect(document.activeElement).toBe(slicerItem(root, 'On', 'Feb'));
+        expect(jan.tabIndex).toBe(-1);
+        pressKey('End');
+        expect(document.activeElement).toBe(slicerItem(root, 'On', 'Mar'));
+    });
+
+    it('ADR-0883 (PV-87): a field with more dates than are listed asks the source where they run, and one with no dates says so', async () => {
+        const moments = Array.from({ length: 10_001 }, (_, i) => ({ shop: 'Kyoto', on: Temporal.PlainDateTime.from('2026-01-31T00:00:00').add({ minutes: i * 9 }) }));
+        const momentSource = new RecordPivotSource(moments, [
+            pivotRecordField<(typeof moments)[number]>({ name: 'Shop', type: 'text', value: visit => visit.shop }),
+            pivotRecordField<(typeof moments)[number]>({ name: 'On', type: 'date', value: visit => visit.on }),
+        ]);
+        const { root } = mount({ source: momentSource, layout: byMonth, locale: 'en-US' });
+        await vi.waitFor(() => { expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☑ Mar 2026', '☑ Apr 2026']); });
+        const empty = new RecordPivotSource<Visit>([], [
+            pivotRecordField<Visit>({ name: 'Shop', type: 'text', value: visit => visit.shop }), pivotRecordField<Visit>({ name: 'On', type: 'date', value: visit => visit.on }),
+        ]);
+        const { root: none } = mount({ source: empty, layout: byMonth, locale: 'en-US' });
+        await settled();
+        expect(slicerBox(none, 'On').querySelector('.ex-pivot-slicer-note')?.textContent).toBe('No dates.');
+    });
+});
+
+describe('A timeline\'s periods (ADR-0883)', () => {
+    it('ADR-0883 (PV-87): they run from the one that holds the first day to the one that holds the last, leap days and short months in them', () => {
+        expect(periods('years', '2023-05-05', '2024-01-01')).toEqual(['2023-01-01 2023-12-31', '2024-01-01 2024-12-31']);
+        expect(periods('quarters', '2023-12-31', '2024-04-01')).toEqual(['2023-10-01 2023-12-31', '2024-01-01 2024-03-31', '2024-04-01 2024-06-30']);
+        expect(periods('months', '2024-01-31', '2024-02-01')).toEqual(['2024-01-01 2024-01-31', '2024-02-01 2024-02-29']);
+        expect(periods('days', '2024-02-29', '2024-03-01')).toEqual(['2024-02-29 2024-02-29', '2024-03-01 2024-03-01']);
+        expect(periods('months', '9999-11-30', '9999-12-31')).toEqual(['9999-11-01 9999-11-30', '9999-12-01 9999-12-31']);
+    });
+
+    it('ADR-0883 (PV-87): more periods than a timeline draws are none, never the first of them', () => {
+        expect(timelinePeriods('days', { from: '2000-01-01', to: '2010-12-13' })).toHaveLength(4000);
+        expect(timelinePeriods('days', { from: '2000-01-01', to: '2010-12-14' })).toBeUndefined();
     });
 });
 
@@ -2706,7 +4413,7 @@ describe('ExPivot\'s Context Menu (ADR-0036, ADR-0059)', () => {
         await settled();
         const commands = await contextMenu(grid, 0, 3);
         expect(labelled(grid, commands)).toEqual([
-            'Sort Smallest to Largest', 'Sort Largest to Smallest', 'Show Details', 'Value Field Settings…', 'Remove "Region"', 'Show Field List',
+            'Sort Smallest to Largest', 'Sort Largest to Smallest', 'Show Details', 'Value Field Settings…', 'Conditional Formatting…', 'Remove "Region"', 'Show Field List',
         ]);
         run(commands, 'sort-largest-to-smallest');
         await settled();
@@ -3217,6 +4924,28 @@ describe('ExPivot\'s Chrome slots (ADR-0390)', () => {
         root.remove();
     });
 
+    it('ADR-0410 section 5: a control owed the keyboard still takes it after closing contents handed the keyboard to the grid', () => {
+        const root = document.createElement('div');
+        document.body.append(root);
+        const parts = new PartElements(root);
+        const grid = document.createElement('div');
+        grid.tabIndex = 0;
+        const entry = document.createElement('button');
+        root.append(grid, entry);
+        parts.focus('entry');
+        parts.keepingOwed(() => { grid.focus(); });
+        const meanwhile = document.activeElement;
+        parts.handInControl('entry', entry);
+        const given = document.activeElement;
+        // Moved by the user, it is the user's.
+        parts.focus('later');
+        grid.focus();
+        parts.handInControl('later', entry);
+        expect([meanwhile === grid, given === entry, document.activeElement === grid]).toEqual([true, true, true]);
+        parts.dispose();
+        root.remove();
+    });
+
     it('ADR-0350 section 6: the document is heard only while a control is owed the keyboard, and not once it is given', () => {
         const root = document.createElement('div');
         document.body.append(root);
@@ -3610,5 +5339,130 @@ describe('the Field List by touch (ADR-0045 Q8/Q12, ADR-0700 section 13)', () =>
         const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1 });
         handle.dispatchEvent(down);
         expect([down.defaultPrevented, root.querySelector('.ex-pivot-dragging')]).toEqual([false, null]);
+    });
+});
+
+/** What the page holds, or a failure naming it. */
+function onPage<T>(found: T | null, what: string): T {
+    if (found === null) throw new Error(`${what} is not on the page.`);
+    return found;
+}
+
+/** An element of the page beside the pivot, as a side panel's. */
+function sidePanel(): HTMLElement {
+    const place = document.createElement('aside');
+    document.body.append(place);
+    return place;
+}
+
+const fieldListIn = (within: HTMLElement): HTMLElement | null => within.querySelector<HTMLElement>('.ex-pivot-field-list');
+
+describe('A Field List at its place on the page (ADR-0784)', () => {
+    it('PV-75: the Field List stands in the place given and changes the report from there; taken back, the same list stands beside the report', async () => {
+        const place = sidePanel();
+        const options: PivotViewOptions = { source: local(), layout: byRegion };
+        const { root, view } = mount({ ...options, fieldListPlace: place });
+        await settled();
+        const list = onPage(fieldListIn(place), 'the Field List');
+        expect([fieldListIn(root), list.classList.contains('ex-pivot-field-list-placed')]).toEqual([null, true]);
+        tick(place, 'Desk');
+        await settled();
+        expect(rowFields(view.shownLayout)).toEqual(['Region', 'Desk']);
+        const typedIn = onPage(place.querySelector<HTMLInputElement>('.ex-pivot-search'), 'the search');
+        typedIn.focus();
+        typedIn.value = 'Reg';
+        view.update({ ...options });
+        expect([fieldListIn(place), fieldListIn(root) === list, list.classList.contains('ex-pivot-field-list-placed')]).toEqual([null, true, false]);
+        expect([document.activeElement === typedIn, typedIn.value]).toEqual([true, 'Reg']);
+    });
+
+    it('PV-75: a field menu there takes and gives back the keyboard, and a press or focus elsewhere in the pivot closes it', async () => {
+        const place = sidePanel();
+        const { root } = mount({ source: local(), layout: byRegion, fieldListPlace: place });
+        await settled();
+        entryButton(place, 'rows', 0).click();
+        expect(menu(place).contains(document.activeElement)).toBe(true);
+        menu(place).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(entryButton(place, 'rows', 0));
+        entryButton(place, 'rows', 0).click();
+        layoutButton(root).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(place.querySelector('.ex-pivot-popup')).toBeNull();
+        entryButton(place, 'rows', 0).click();
+        field(place, 'Desk').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(place.querySelector('.ex-pivot-popup')).toBeNull();
+        // A press on the list closes a menu open from the Pivot Toolbar, whose backdrop a drawer may stand above.
+        layoutButton(root).click();
+        expect(menu(root)).toBeDefined();
+        field(place, 'Desk').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+    });
+
+    it('PV-75: an entry dragged from there onto the report is removed, and a drag that goes to neither leaves no Area marked', async () => {
+        const place = sidePanel();
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }), fieldListPlace: place });
+        await settled();
+        const entry = defined(place.querySelectorAll('.ex-pivot-entry')[1], 'the second entry');
+        drag(entry, 'dragstart');
+        drag(area(place, 'columns'), 'dragenter');
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(1);
+        const leave = new DragEvent('dragleave', { bubbles: true });
+        Object.defineProperty(leave, 'relatedTarget', { value: document.body });
+        area(place, 'columns').dispatchEvent(leave);
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(0);
+        drag(area(place, 'columns'), 'dragenter');
+        const sheet = onPage(root.querySelector('.ex-pivot-sheet'), 'the report');
+        drag(sheet, 'dragenter');
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(0);
+        drag(sheet, 'drop');
+        await settled();
+        expect(rowFields(view.shownLayout)).toEqual(['Region']);
+    });
+
+    it('PV-76: while its place is not on the page the Field List stands nowhere; what the report opens in it waits for the place, then takes the keyboard', async () => {
+        const shown: boolean[] = [];
+        const options: PivotViewOptions = {
+            source: peopleSource(), layout: createPivotLayout({ rows: ['Age'], values: [{ field: 'Name', aggregation: 'count' }] }),
+            onShowFieldListChanged: event => { shown.push(event.shown); },
+        };
+        const { root, view, grid } = mount({ ...options, showFieldList: false, fieldListPlace: null });
+        await settled();
+        expect(document.querySelector('.ex-pivot-field-list')).toBeNull();
+        run(await contextMenu(grid, 0, 0), 'group');
+        await settled();
+        expect(shown).toEqual([true]);
+        const place = sidePanel();
+        view.update({ ...options, showFieldList: true, fieldListPlace: place });
+        expect(panel(place).getAttribute('aria-label')).toBe('Group…');
+        expect(document.activeElement).toBe(panelText(place, 0));
+        // The drawer closed: what stood open in the list went with it, and the keyboard is the pivot's.
+        view.update({ ...options, showFieldList: false, fieldListPlace: null });
+        expect(document.activeElement).toBe(root.querySelector('.ex-pivot-field-list-toggle'));
+        view.update({ ...options, showFieldList: true, fieldListPlace: place });
+        expect([fieldListIn(place) === null, place.querySelector('.ex-pivot-popup')]).toEqual([false, null]);
+    });
+
+    it('PV-77: a place inside the pivot, around it, in another document or no element at all is refused by name, and nothing moves', async () => {
+        const options: PivotViewOptions = { source: local(), layout: byRegion };
+        const { root, view } = mount(options);
+        await settled();
+        const other = document.implementation.createHTMLDocument('');
+        expect(() => { view.update({ ...options, fieldListPlace: onPage(root.querySelector<HTMLElement>('.ex-pivot-sheet'), 'the report') }); }).toThrow('is inside it');
+        expect(() => { view.update({ ...options, fieldListPlace: document.body }); }).toThrow('holds the pivot');
+        expect(() => { view.update({ ...options, fieldListPlace: other.createElement('div') }); }).toThrow('own document');
+        expect(() => { view.update({ ...options, fieldListPlace: 'aside' as unknown as HTMLElement }); }).toThrow('is the element');
+        expect(fieldListIn(root)).not.toBeNull();
+    });
+
+    it('PV-77: a pivot destroyed takes its Field List from the place and leaves the rest of it', async () => {
+        const place = sidePanel();
+        const { view } = mount({ source: local(), layout: byRegion, fieldListPlace: place });
+        const other = mount({ source: local(), fieldListPlace: place });
+        await settled();
+        expect(place.children).toHaveLength(2);
+        view.destroy();
+        expect(place.children).toHaveLength(1);
+        tick(place, 'Desk');
+        await settled();
+        expect(rowFields(other.view.shownLayout)).toEqual(['Desk']);
     });
 });

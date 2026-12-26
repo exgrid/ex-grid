@@ -1,0 +1,38 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="() => SetHeight(48)">Make row 8 48 points tall</button>
+    <button type="button" @onclick="() => SetHeight(null)">Fit row 8 to its text</button>
+    <span>@Recorded</span>
+</div>
+
+@* The placement commands are the Home tab's Alignment group: a row of its own holds them beside the default one. *@
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="540" ViewportWidth="ViewportSize.Stretch">
+    <ToolbarContent>
+        <DefaultToolbarRow />
+        <ToolbarRow Label="Placement" KeyTip="P">
+            <AlignTopItem /><AlignMiddleItem /><AlignBottomItem />
+            <ToolbarSeparator />
+            <DecreaseIndentItem /><IncreaseIndentItem /><WrapTextItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet>
+
+@code {
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = DeskCommentary.Document();
+
+    // Only heights set by hand are recorded. The rows of wrapped text stand as tall as it, and nothing says so.
+    private string Recorded => $"Heights recorded: {string.Join(", ", _document.RowHeights.Runs.Select(Said))}.";
+
+    private static string Said(SheetRowHeightRun run) =>
+        run.First == run.Last ? $"row {run.First + 1}, {run.Height} pt" : $"rows {run.First + 1} to {run.Last + 1}, {run.Height} pt";
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task SetHeight(double? points) => _sheet!.DoAsync(SheetEdit.SetRowHeight(CellRange.Parse("8:8"), points));
+}

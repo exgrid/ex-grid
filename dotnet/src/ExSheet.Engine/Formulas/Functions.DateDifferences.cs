@@ -38,17 +38,23 @@ internal static partial class FunctionLibrary
         basis = Math.Truncate(basis);
         if (basis < 0 || basis > 4) return Operand.Of(ErrorValue.Num);
         if (start > end) (start, end) = (end, start);
+        var (days, year) = YearFraction(start, end, (int)basis);
+        return Operand.Of(Value.FromNumber(days / year));
+    }
+
+    /// <summary>The days from <paramref name="start"/> to an end not before it, and the days of a year, under a basis from 0 to 4.</summary>
+    private static (int Days, double Year) YearFraction(int start, int end, int basis)
+    {
         var first = DateSerial.ToDate(start);
         var last = DateSerial.ToDate(end);
-        var result = basis switch
+        return basis switch
         {
-            0 => ThirtyDayCount(first, last, european: false) / 360.0,
-            1 => (end - start) / ActualYearLength(first, last),
-            2 => (end - start) / 360.0,
-            3 => (end - start) / 365.0,
-            _ => ThirtyDayCount(first, last, european: true) / 360.0,
+            0 => (ThirtyDayCount(first, last, european: false), 360),
+            1 => (end - start, ActualYearLength(first, last)),
+            2 => (end - start, 360),
+            3 => (end - start, 365),
+            _ => (ThirtyDayCount(first, last, european: true), 360),
         };
-        return Operand.Of(Value.FromNumber(result));
     }
 
     /// <summary>

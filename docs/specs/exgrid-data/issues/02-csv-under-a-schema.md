@@ -6,7 +6,7 @@ Status: done
 Snapshot's columns, under a Schema the Consumer declares.
 
 - **Quoting** follows RFC 4180.
-- **The separator** is a comma, a tab or a semicolon.
+- **The separator** is a comma, a tab or a semicolon, and since 2026-12-26 a pipe (ADR-0064).
 - **The header row** is optional. When there is one, it is matched per declared column: a missing
   column is refused by name, and an undeclared one is skipped.
 - **Per column**, the Schema gives the kind; the decimal point, the thousands separator or a culture;

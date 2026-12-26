@@ -13,9 +13,15 @@ file layer of the Ex family's `.xlsx` support: ExSheet maps a workbook to its ow
   as `OpenAsync` reads them, then each worksheet — so a browser application keeps painting while a
   large file is read.
 - **A file it cannot read faithfully is refused by name**, and nothing of it is read: not a zip,
-  a workbook with macros (`.xlsm`), a binary workbook (`.xlsb`), an Excel 97–2003 workbook
-  (`.xls`), an encrypted workbook, Strict Open XML, a part that declares a DTD, a part that is not
+  an Excel add-in (`.xlam`), a binary workbook (`.xlsb`), an Excel 97–2003 workbook
+  (`.xls`), a protected workbook without its password, Strict Open XML, a part that declares a DTD, a part that is not
   well-formed, and a file past the size or cell-count limit.
+
+- **A workbook with macros (`.xlsm`, `.xltm`) is read without them.** Its VBA project is never
+  opened; `HasMacros` says that the file holds one.
+- **A workbook protected with a password is read with it** (`XlsxReadOptions.Password`), as Excel 2007 and later
+  encrypt one: AES, under Agile or Standard encryption. `XlsxRefusal.Encrypted` says that a password is needed,
+  `WrongPassword` that it is not the one, `UnsupportedEncryption` that none would help. Nothing is written encrypted.
 
 > **`ExGrid.Data.Xlsx` ships beside `ExGrid.Data`, at the same version.** While the version is
 > `0.x`, the API may change from one version to the next; each version's
@@ -33,6 +39,46 @@ dotnet add package ExGrid.Data.Xlsx
 ```
 
 Add `--prerelease` for a prerelease, a version with a suffix such as `-rc.1`.
+
+## A table in one call
+
+```csharp
+await ExportXlsx.WriteAsync(table, stream, new()
+{
+    SheetName = "Trades",
+    TableName = "Trades",                                     // an Excel Table, with filter buttons
+    NumberFormats = new Dictionary<string, string> { ["Pv"] = "#,##0.00" },
+}, token);
+```
+
+`table` is an `ExportTable` of `ExGrid.Data`: your own columns over your own rows, or an ExGrid grid's whole result
+(`GridTable.ReadAsync(source, columns)` in `ExGrid`). Numbers, dates and booleans are cells of their own kind, text is text,
+the headers are bold and frozen, and each column is as wide as what it holds. What a worksheet cannot hold refuses the write
+by name (`ExportException`) before a byte is written.
+
+## A worksheet as data
+
+```csharp
+var schema = new XlsxSchema(
+[
+    new XlsxSchemaColumn("Account", SnapshotKind.Text),
+    new XlsxSchemaColumn("Balance", SnapshotKind.Decimal),
+    new XlsxSchemaColumn("Opened", SnapshotKind.Date) { Header = "Opened on" },
+])
+{
+    Table = "Accounts",                 // an Excel Table; or Sheet = "2026", Range = "B3:F200"
+    BlankText = ["n/a", "#N/A"],
+    RecordKey = "Account",
+};
+
+Snapshot snapshot = await schema.ReadAsync(stream, new XlsxReadOptions { Progress = progress }, token);
+```
+
+A Schema is declared as `ExGrid.Data`'s `CsvSchema` is, and nothing is guessed. A cell is read as what it is: a number held as text,
+a number that no date format shows in a Date column, an Error Value that `BlankText` does not name and a Formula with no saved
+Value refuse the read, naming the row, the column and the cell (`SnapshotException`). So do an empty row among the records and an
+Excel Table's totals row, because reading past either would add what is no record. A workbook already open (`XlsxReader`) is read
+the same way, so an application can list its `Sheets` first and let the user choose.
 
 ## Reading
 
@@ -53,15 +99,19 @@ while (await sheet.ReadAsync())
 
 `OpenAsync` reads the workbook part (the sheets in order, the one shown, the 1904 date system and
 the defined names), the shared strings, the styles and the theme. `OpenSheet` then reads one
-worksheet's cells: its column widths come first, and `OtherElements` lists what else it holds
-(merged cells, conditional formatting, notes, print settings, extensions and the rest), none of which
+worksheet's cells: its column widths come first, `ConditionalFormats` holds its conditional
+formatting and `DataValidations` its data validation once every cell is read, and `OtherElements` lists what else it holds
+(hyperlinks, print settings, extensions and the rest), none of which
 is read: each comes as an `XlsxElement` with its attributes, its text and its first children, enough
 for the program reading the file to judge whether it holds anything that matters to it.
+`ReadTables` answers a worksheet's Excel Tables: each one's name, range, columns, totals row and style.
+`ReadComments` reads what a worksheet says about its cells: its notes, and its threads of comments with who
+wrote each and when. `AddNote` and `AddCommentThread` write them, in the parts Excel has for them.
 
 A stream that cannot seek — a browser's `IBrowserFile` stream, a request body — is copied into
-memory first, as far as the size limit allows. An Excel 97–2003 or encrypted file is told apart
-by its header and directory alone: only those sectors are read, and a stream that cannot seek is
-read no further than the last of them.
+memory first, as far as the size limit allows. An Excel 97–2003 file, or a protected one whose
+password is not given, is told apart by its header and directory: a stream that cannot seek is
+read no further than the last sector they need. A protected file is decrypted into memory whole.
 
 ### Limits
 
@@ -72,6 +122,9 @@ an application raises them for files it trusts.
 |---|---|---|
 | `MaxUncompressedBytes` | 1 GiB | every part's uncompressed bytes, as the zip declares them; a part is never read past what it declares |
 | `MaxCells` | 10,000,000 | the cells of every worksheet, as they are read |
+
+A protected file says how often its password is hashed, up to the format's own 10,000,000 times (Excel writes 100,000). A
+server that opens files from outside passes a cancellation token with a time limit.
 
 ### Styles and colours
 
@@ -112,6 +165,3 @@ positions.Write(new XlsxCell(0, 1, XlsxCellType.SharedString, null, Text: "PV"))
 positions.Write(new XlsxCell(1, 0, XlsxCellType.SharedString, null, Text: "EMEA"));
 positions.Write(new XlsxCell(1, 1, XlsxCellType.Number, "1000000.25"));
 ```
-
-The reader does not read a table part yet: a worksheet's `tableParts` is among the elements it keeps
-unread.

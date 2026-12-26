@@ -52,7 +52,8 @@
     /* The marked Heading's letters are text, which needs 4.5:1 against both shades above where the line needs
        3:1 (ADR-0029's note of 2026-11-09): the primary darkened to an OKLCH lightness of at most 0.42, hue and
        chroma kept. The dark scheme lightens it, below. */
-    --ex-heading-mark-color: oklch(from var(--mud-palette-primary) min(l, 0.42) c h);
+    --mud-ex-ink: oklch(from var(--mud-palette-primary) min(l, 0.42) c h);
+    --ex-heading-mark-color: var(--mud-ex-ink);
     --ex-grid-focus-outline: 2px solid var(--mud-ex-strong);
     --ex-editor-background: var(--mud-palette-surface);
     --ex-editor-color: var(--mud-palette-text-primary);
@@ -60,19 +61,35 @@
     --ex-placeholder-background: var(--mud-palette-skeleton);
     --ex-resize-guide-color: var(--mud-palette-primary);
     --ex-drop-indicator-color: var(--mud-palette-primary);
+    /* A Group Panel's chip is a filled one (ADR-0862). */
+    --ex-group-chip-background: var(--mud-palette-action-default-hover);
+    --ex-group-chip-border-color: transparent;
+    --ex-group-chip-radius: 16px;
     /* The Size Tip (ADR-0052): the colours MudBlazor gives its own tooltips, which read in
        both schemes; a tooltip draws no outline. */
     --ex-size-tip-background: var(--mud-palette-gray-darker);
     --ex-size-tip-color: var(--mud-palette-dark-text);
     --ex-size-tip-outline: none;
     /* Tone (ADR-0006): a loss in the palette's error, a gain in its success. The
-       Consumer's rule says which cell; the palette says which colour. */
-    --ex-tone-negative-color: var(--mud-palette-error);
-    --ex-tone-positive-color: var(--mud-palette-success);
-    /* Cell State (ADR-0006): the palette's own error and info. */
-    --ex-state-error-color: var(--mud-palette-error);
+       Consumer's rule says which cell; the palette says which colour.
+       A figure is text, which needs 4.5:1 (ADR-1010), and MudBlazor's own error and success are
+       made to be filled: as letters its green read 2.2:1 on the surface and its red 3.7:1. Each is
+       darkened to an OKLCH lightness of at most 0.44, hue and chroma kept, which holds 4.5:1 for any
+       hue at any lightness on the surface, on a stripe, and on either under the Change Highlight or
+       the selection. The dark scheme lightens them, below. */
+    --mud-ex-loss: oklch(from var(--mud-palette-error) min(l, 0.44) c h);
+    --mud-ex-gain: oklch(from var(--mud-palette-success) min(l, 0.44) c h);
+    --ex-tone-negative-color: var(--mud-ex-loss);
+    --ex-tone-positive-color: var(--mud-ex-gain);
+    /* Quiet text, a caption, a hint or a Stale figure: the palette's text mixed 82% into the surface.
+       The palette's secondary text falls to 4.2:1 (ExPivot's Stale Report has mixed its own so since
+       ADR-0067). */
+    --mud-ex-quiet: color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface));
+    /* Cell State (ADR-0006): the palette's own error, as text, and info. */
+    --ex-state-error-color: var(--mud-ex-loss);
     --ex-state-modified-mark: var(--mud-palette-info);
-    --ex-state-stale-color: var(--mud-palette-text-secondary);
+    --ex-state-generated-mark: var(--mud-palette-tertiary);
+    --ex-state-stale-color: var(--mud-ex-quiet);
     --ex-state-missing-background: var(--mud-palette-background-gray);
     /* A Header Group's toggle (ADR-0400 section 7): Material's ChevronRight while the group is collapsed and its
        ExpandMore while it is open, the icons MudBlazor's own expansion panels and tree view draw, in an icon
@@ -81,14 +98,14 @@
     --ex-header-group-expanded-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'/%3E%3C/svg%3E");
     --ex-header-group-toggle-color: var(--mud-palette-action-default);
     /* The Change Highlight (ADR-0068): one colour, whichever way the value moved. The palette's
-       warning, a highlighter's amber, which is none of the colours above: not the selection's
-       primary, the Modified mark's info, or the tones' success and error. Translucent, so the
-       value reads through it. At 0.25, over MudBlazor's default surfaces, the default text keeps
-       8.3:1 in the light scheme and 4.5:1 in the dark one; 0.3 fell to 4.2:1 there. */
-    --ex-change-highlight-background: rgba(var(--mud-palette-warning-rgb), 0.25);
+       info, a blue in MudBlazor's own themes, as the core's default is: not the selection's primary,
+       nor the tones' success and error. The Modified mark is that colour too, whole and in a corner,
+       so it shows on the tint. Translucent, so the value reads through it: at 0.16, over MudBlazor's
+       default surfaces, the default text keeps 8.4:1 in the light scheme and 5.6:1 in the dark one. */
+    --ex-change-highlight-background: rgba(var(--mud-palette-info-rgb), 0.16);
     /* The Match Mark (ADR-0332 §4): the matches in view in the palette's secondary, and the current
        match in its tertiary, more strongly, so the two read apart and neither reads as the
-       selection's primary or the Change Highlight's warning. Translucent beneath the text, which
+       selection's primary or the Change Highlight's info. Translucent beneath the text, which
        keeps its colour. */
     --ex-match-mark-fill: rgba(var(--mud-palette-secondary-rgb), 0.22);
     --ex-match-mark-current-fill: rgba(var(--mud-palette-tertiary-rgb), 0.45);
@@ -141,10 +158,18 @@
         /* At least 0.87, its chroma held to 0.1, which the browser's gamut would otherwise clip back toward
            the dark: 4.5:1 for any primary against the shades over the default dark surface, which it cleared
            when they were lighter and clears further now they are darker (5.9:1). */
-        --ex-heading-mark-color: oklch(from var(--mud-palette-primary) max(l, 0.87) min(c, 0.1) h);
+        --mud-ex-ink: oklch(from var(--mud-palette-primary) max(l, 0.87) min(c, 0.1) h);
         --mud-ex-heading-ground: color-mix(in srgb, black 30%, var(--mud-palette-surface));
         --ex-heading-mark-background: var(--mud-ex-heading-ground);
         --ex-heading-mark-whole-background: color-mix(in srgb, var(--mud-palette-primary) 20%, var(--mud-ex-heading-ground));
+        /* A loss and a gain (ADR-1010): at least 0.86, the chroma held to 0.12 for the same reason. MudBlazor's dark
+           stripe is the text's white at 20%, on which no red reads 4.5:1 and the plain text itself reads 4.1:1, so
+           a stripe here is as strong as the palette says and no stronger than 8%. The two together hold 4.5:1 for
+           any hue on the default dark surface, on a stripe, and on either under the Change Highlight or the
+           selection. */
+        --mud-ex-loss: oklch(from var(--mud-palette-error) max(l, 0.86) min(c, 0.12) h);
+        --mud-ex-gain: oklch(from var(--mud-palette-success) max(l, 0.86) min(c, 0.12) h);
+        --ex-row-stripe-background: rgb(from var(--mud-palette-table-striped) r g b / min(alpha, 0.08));
     }
 }
 .mud-ex-grid.mud-ex-grid-square {
@@ -172,6 +197,17 @@
     border-color: var(--mud-palette-lines-inputs);
 }
 :where(.mud-ex-grid .ex-action:hover) { background-image: linear-gradient(var(--mud-palette-action-default-hover), var(--mud-palette-action-default-hover)); }
+/* A Board's own buttons under a view, which hand rows on or have an AI fill a column in (ADR-0340, ADR-0893): MudBlazor's reset
+   takes a native button's border and ground away, and left words nobody would take for a button. */
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask) {
+    padding: 3px 9px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+}
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask):hover { background-image: linear-gradient(var(--mud-palette-action-default-hover), var(--mud-palette-action-default-hover)); }
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 .mud-ex-grid .mud-ex-grid-toolbar {
     padding-left: 8px;
     padding-right: 8px;
@@ -225,6 +261,8 @@
     line-height: inherit;
     background: transparent;
     color: inherit;
+}
+.mud-ex-grid .ex-name-box .mud-ex-name-box {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -251,23 +289,36 @@
 .mud-ex-grid .mud-ex-completion-list { padding: 0; }
 .mud-ex-grid .mud-ex-completion-item {
     padding: 0 var(--ex-cell-padding-x, 8px);
-    line-height: var(--ex-row-height);
     white-space: nowrap;
     cursor: pointer;
+    line-height: var(--ex-row-height);
 }
+/* The item is a flex box, so its height is its label's, and the typography's own line height would win. */
+.mud-ex-grid .mud-ex-completion-item > .mud-typography { font-size: inherit; line-height: inherit; }
+/* In the touch editor's frame a choice is a finger's target, as the core's own is (ADR-0850, ADR-0262). */
+.mud-ex-grid .ex-completion-framed .mud-ex-completion-item { line-height: 44px; font-size: max(16px, 1em); }
 /* The chosen candidate, in the primary colour as mud-selected-item paints it: over the Script Core the
    script marks it aria-selected in the browser as the arrows move the choice (ADR-0410). */
-.mud-ex-grid .mud-ex-completion-item[aria-selected="true"] { color: var(--mud-palette-primary); }
+.mud-ex-grid .mud-ex-completion-item[aria-selected="true"] { color: var(--mud-ex-ink); }
 .mud-ex-grid .mud-ex-completion-hint {
     padding: 0 var(--ex-cell-padding-x, 8px);
     line-height: var(--ex-row-height);
     white-space: nowrap;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet);
     border-top: 1px solid var(--mud-palette-lines-default);
 }
 /* The loading bar, where the core places its loading seam (ADR-0010). */
 .mud-ex-grid .mud-ex-grid-loading {
     height: 4px;
+}
+/* A popover stands on the palette's surface, whatever the header is painted (ADR-1010). The grid gives it the header's ground and
+   colour, and MudBlazor's controls inside write the theme's own colours, which are made for the palette's surface: beside a header in the
+   primary a menu's letters read 1.0 to 1.7 to 1. The second selector is a grid that takes the Chrome with no Paper
+   around it. */
+.mud-ex-grid .ex-popover,
+.ex-popover:has(.mud-ex-grid-menu, .mud-ex-grid-filter, .mud-ex-grid-find) {
+    --ex-header-background: var(--mud-palette-surface);
+    --ex-header-color: var(--mud-palette-text-primary);
 }
 /* The menus' items (ADR-0010/0036): MudButtons laid out as a Material menu — each label at
    the start, in sentence case rather than a button's capitals. Scoped to the menu's own
@@ -316,7 +367,7 @@
 .mud-ex-grid-filter-native-label {
     font-family: var(--mud-typography-caption-family);
     font-size: var(--mud-typography-caption-size);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet);
 }
 .mud-ex-grid-filter-native-select {
     font: inherit;
@@ -344,7 +395,7 @@
 .mud-ex-grid .ex-width-form-label {
     font-family: var(--mud-typography-caption-family);
     font-size: var(--mud-typography-caption-size);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet);
 }
 .mud-ex-grid .ex-width-form-field {
     color: var(--mud-palette-text-primary);
@@ -361,20 +412,20 @@
 .mud-ex-grid .ex-width-form-message {
     font-family: var(--mud-typography-caption-family);
     font-size: var(--mud-typography-caption-size);
-    color: var(--mud-palette-error);
+    color: var(--mud-ex-loss);
 }
 .mud-ex-grid .ex-width-form-actions button {
     font-family: var(--mud-typography-button-family);
     font-size: var(--mud-typography-button-size);
     font-weight: var(--mud-typography-button-weight);
     text-transform: var(--mud-typography-button-text-transform);
-    color: var(--mud-ex-strong);
+    color: var(--mud-ex-ink);
     background: none;
     border: 0;
     border-radius: var(--mud-default-borderradius);
     padding: 6px 8px;
 }
-.mud-ex-grid .ex-width-form-actions button:hover { background-color: rgba(var(--mud-palette-primary-rgb), 0.08); }
+.mud-ex-grid .ex-width-form-actions button:hover { background-color: rgba(var(--mud-palette-primary-rgb), 0.08); color: var(--mud-ex-ink); }
 
 /* The find panel (ADR-0055): the filter panel's column, with no list to give way; its actions
    share the filter panel's rule above. The outcome line keeps its height when empty, so the

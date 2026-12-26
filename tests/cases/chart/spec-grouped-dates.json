@@ -1,0 +1,183 @@
+{
+  "about": "A Chart Spec whose dates stand in the years and months under them (ADR-0946).",
+  "kind": "chart",
+  "tables": {
+    "nav": {
+      "day": [
+        {
+          "date": "2026-06-30"
+        },
+        {
+          "date": "2026-07-31"
+        },
+        {
+          "date": "2026-08-31"
+        },
+        {
+          "date": "2026-09-30"
+        },
+        {
+          "date": "2026-10-30"
+        },
+        {
+          "date": "2026-11-30"
+        },
+        {
+          "date": "2026-12-24"
+        }
+      ],
+      "value": [
+        100,
+        101,
+        103,
+        102,
+        104,
+        105,
+        107
+      ]
+    },
+    "desks": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX"
+      ],
+      "pnl": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0946: a spec asks for its dates in groups",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "grouped": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.grouped",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0946: a chart that asks for none has none",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.grouped",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0946: they are there or not",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "grouped": "month"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.grouped",
+        "message": "axis.grouped is true or false."
+      }
+    },
+    {
+      "name": "ADR-0946: names are refused at the key, and told where theirs are named",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "grouped": true
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.grouped",
+        "message": "axis.grouped: Grouped ticks stand in the years and months of their dates, and the axis places labels: its groups are named by the labels' own."
+      }
+    },
+    {
+      "name": "ADR-0946: dates down the side are refused at the key",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "grouped": true,
+          "down": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.grouped",
+        "message": "axis.grouped: Grouped ticks have their years and months under them, and these positions run down the side: each date is written in full there."
+      }
+    }
+  ]
+}

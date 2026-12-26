@@ -58,6 +58,7 @@ export interface SheetOperationStepped {
 export class SheetHistory {
     readonly #done: SheetOperation[] = [];
     readonly #undone: SheetOperation[] = [];
+    #movedBefore = false;
 
     get canUndo(): boolean { return this.#done.length > 0; }
 
@@ -80,6 +81,26 @@ export class SheetHistory {
         return true;
     }
 
+    /** Whether the operation that began with `first` is on the stack, done or undone. */
+    holds(first: WorkbookStep): boolean {
+        return [...this.#done, ...this.#undone].some(operation => operation.steps[0] === first);
+    }
+
+    /** Whether the operation that began with `first` is done, and the cells it named are where it named them: no
+     * operation since moved any. */
+    stands(first: WorkbookStep): boolean {
+        const index = this.#done.findIndex(operation => operation.steps[0] === first);
+        return index !== -1 && !this.#done.slice(index + 1).some(operation => operation.steps.some(step => step.movesCells));
+    }
+
+    /** Adds `step`, done now, to the operation that began with `first` and {@link stands}, so one undo of it puts back both. */
+    extend(first: WorkbookStep, step: WorkbookStep): void {
+        const index = this.#done.findIndex(operation => operation.steps[0] === first);
+        const operation = this.#done[index];
+        if (operation === undefined) throw new RangeError('Internal: an operation is extended while it is done.');
+        this.#done[index] = new SheetOperation([...operation.steps, step], operation.from, operation.ranges);
+    }
+
     undo(): SheetOperationStepped | undefined {
         const operation = this.#done.pop();
         if (operation === undefined) return undefined;
@@ -96,7 +117,14 @@ export class SheetHistory {
         return { operation, changes };
     }
 
-    clear(): void {
+    /** Whether an operation done, and not undone, moved cells (ADR-0804); one no longer on the stack counts still. */
+    get cellsMoved(): boolean {
+        return this.#movedBefore || this.#done.some(operation => operation.steps.some(step => step.movesCells));
+    }
+
+    /** Empties the stack; `another`, for another Workbook. */
+    clear(another = false): void {
+        this.#movedBefore = !another && this.cellsMoved;
         this.#done.length = 0;
         this.#undone.length = 0;
     }

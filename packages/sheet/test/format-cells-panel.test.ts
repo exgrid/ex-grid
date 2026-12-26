@@ -3,10 +3,12 @@
 // (ADR-0050 item 16). What each choice means is the draft's, tested in format-cells-draft.test.ts; here, that Ctrl+1
 // opens it over the Selection, that its controls set the draft, and that OK sets what was touched as one step while
 // Cancel, Escape and a moved Selection set nothing.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CellAddress, Culture, SheetEdit, Workbook } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { SheetWords } from '../src/sheet-words';
+import { fontsLikeABrowser } from './fonts-like-a-browser';
 
 const mounted: SheetHandle[] = [];
 
@@ -107,7 +109,7 @@ describe('Format Cells (ADR-0071)', () => {
         expect(panel.closest('.ex-popover')?.getAttribute('aria-label')).toBe('Format Cells');
         expect(document.activeElement?.textContent).toBe('Number');
         expect(labelled(panel, 'General').checked).toBe(true);
-        expect(labelled(panel, 'Accounting').disabled).toBe(true);
+        expect(labelled(panel, 'Special').disabled).toBe(true);
         choose(labelled(panel, 'Percentage'));
         typeInto(labelled(panel, 'Decimal places'), '1');
         submit(panel);
@@ -116,6 +118,32 @@ describe('Format Cells (ADR-0071)', () => {
         await vi.waitFor(() => { expect(cellText(element, 0, 0)).toBe('50.0%'); });
         sheet.undo();
         await vi.waitFor(() => { expect(cellText(element, 0, 0)).toBe('0.5'); });
+    });
+
+    it('ADR-0873: the Alignment tab sets the vertical alignment, the indent, with Left, and Wrap text; a field that holds no indent sets nothing', async () => {
+        const browser = fontsLikeABrowser((_text, sizePx) => sizePx / 2);
+        onTestFinished(() => { browser.restore(); });
+        const { element, sheet } = await opened({ A1: 'note' });
+        const panel = panelOf(element);
+        button(panel, 'Alignment').click();
+        const vertical = panel.querySelector<HTMLSelectElement>('.ex-format-cells-vertical');
+        const horizontal = panel.querySelector<HTMLSelectElement>('.ex-format-cells-alignment');
+        if (vertical === null || horizontal === null) throw new Error('The Alignment tab draws no list.');
+        expect([...vertical.options].map(option => option.textContent)).toEqual(['Top', 'Centre', 'Bottom']);
+        expect([vertical.value, labelled(panel, 'Indent').value, labelled(panel, 'Wrap text').checked]).toEqual(['bottom', '0', false]);
+        vertical.value = 'top';
+        vertical.dispatchEvent(new Event('change', { bubbles: true }));
+        typeInto(labelled(panel, 'Indent'), '251');
+        // The browser refuses an OK over a field past its most, and the draft took nothing from it.
+        expect([labelled(panel, 'Indent').max, horizontal.value]).toEqual(['250', 'general']);
+        typeInto(labelled(panel, 'Indent'), '2');
+        expect(horizontal.value).toBe('left');
+        choose(labelled(panel, 'Wrap text'));
+        submit(panel);
+        const { alignment, placement } = sheet.workbook.shown.getCellFormat(CellAddress.parse('A1'));
+        expect([alignment, placement.verticalAlignment, placement.indent, placement.wrap]).toEqual(['left', 'top', 2, true]);
+        sheet.undo();
+        expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).placement.wrap).toBe(false);
     });
 
     it('ADR-0071: Cancel and Escape set nothing, and the next opening shows the tab last shown', async () => {

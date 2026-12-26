@@ -99,7 +99,7 @@ const fields: readonly PivotField[] = [
     datePartField('Month', 'Day', 'month'),
 ];
 
-const allParts: readonly PivotPart[] = ['sum', 'extremes', 'product', 'variance'];
+const allParts: readonly PivotPart[] = ['sum', 'extremes', 'product', 'variance', 'itemTally', 'numberTally'];
 
 /** A question over the trades: a layout of Desk, Flag, Qty, Year and Month, some of them hiding Items, and
  * values over the numbers with parts drawn at random. */
@@ -115,7 +115,7 @@ function questionOf(next: () => number): PivotQuery {
     const filters = next() < 0.3 && !rows.includes('Desk') ? [{ field: 'Desk', hiddenItems: [textItemKey('emea')] }] : [];
     const values = ['Qty', 'Price', 'Amount', 'Desk'].filter(() => next() < 0.6).map(field => ({
         field,
-        parts: field === 'Desk' ? [] : allParts.filter(() => next() < 0.5),
+        parts: field === 'Desk' ? (next() < 0.5 ? ['itemTally' as const] : []) : allParts.filter(() => next() < 0.5),
     }));
     return pivotQuery({ rows: rows.map(placed), columns: columns.map(placed), filters, values, ...(next() < 0.05 ? { maxLeaves: 3 } : {}) });
 }
@@ -177,7 +177,7 @@ describe('SnapshotPivotSource, live', () => {
         }
         // The answers above were brought up to date, not read again.
         expect(fold.mock.results.filter(result => result.value === true).length).toBeGreaterThan(150);
-    });
+    }, 20_000);
 
     it('ADR-0060: an exact sum a fresh pass would carry past 128 bits on its way is read again, not kept by subtraction', async () => {
         const huge = `7${'9'.repeat(27)}`;

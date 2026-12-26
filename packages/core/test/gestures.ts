@@ -41,7 +41,7 @@ function gesture(selection: Selection, step: Step, extent: GridExtent): Selectio
     if ('selectWholeColumns' in step) return selection.selectWholeColumns(extent);
     if ('selectWholeRows' in step) return selection.selectWholeRows(extent);
     if ('collapseToFocus' in step) return selection.collapseToFocus(extent);
-    if ('focusOn' in step) return selection.focusOn(at('focusOn'));
+    if ('focusOn' in step) return selection.focusOn(at('focusOn'), extent);
     if ('extendToColumn' in step) {
         return selection.extendToColumn(step['extendToColumn'] as number, extent, int('focusRowIfEmpty'));
     }

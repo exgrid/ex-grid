@@ -1,0 +1,25 @@
+{
+  "about": "A formula over one row (ADR-0894), the language of ADR-0802's Computed Columns for a grid's own rows: what it reads and why it is refused, what a row comes to, in decimals without trailing zeros, null a Blank; and its columns written by other names. The columns are the numbers 'revenue', 'cost', 'p&l [net]' and the text 'desk'. The answers are worked out by hand.",
+  "kind": "rowFormula",
+  "cases": [
+    { "name": "ADR-0894: revenue less cost, each row its own", "text": "=[@revenue]-[@cost]", "reads": ["revenue", "cost"], "rows": [[{ "revenue": "10.5", "cost": "4.25" }, "6.25"], [{ "revenue": "1", "cost": "1.00" }, "0"], [{ "revenue": "-3", "cost": "2" }, "-5"]] },
+    { "name": "ADR-0894: decimals, never doubles: 100 times 1.15 less 115 is 0", "text": "=100*[@revenue]-[@cost]", "reads": ["revenue", "cost"], "rows": [[{ "revenue": "1.15", "cost": "115" }, "0"]] },
+    { "name": "ADR-0894: a Blank it reads, and a divisor of 0, leave a Blank", "text": "=([@revenue]-[@cost])/[@revenue]", "reads": ["revenue", "cost"], "rows": [[{ "revenue": null, "cost": "1" }, null], [{ "revenue": "1", "cost": null }, null], [{ "revenue": "0", "cost": "1" }, null], [{ "revenue": "4", "cost": "1" }, "0.75"], [{ "revenue": "3", "cost": "2" }, "0.3333333333333333333333333333"]] },
+    { "name": "ADR-0894: an answer no decimal holds is a Blank", "text": "=[@revenue]*[@cost]", "reads": ["revenue", "cost"], "rows": [[{ "revenue": "79228162514264337593543950335", "cost": "2" }, null], [{ "revenue": "79228162514264337593543950335", "cost": "1" }, "79228162514264337593543950335"]] },
+    { "name": "ADR-0894: a sign binds tightest, and spaces count for nothing", "text": "= -[@revenue] * 2 + [@cost] ", "reads": ["revenue", "cost"], "rows": [[{ "revenue": "3", "cost": "1" }, "-5"]] },
+    { "name": "ADR-0894: a column read twice is one it reads", "text": "=[@cost]*[@cost]", "reads": ["cost"], "rows": [[{ "cost": "1.5" }, "2.25"]] },
+    { "name": "ADR-0894: a name with characters the language uses", "text": "=[@p&l '[net']]*2", "reads": ["p&l [net]"], "rows": [[{ "p&l [net]": "2" }, "4"]] },
+    { "name": "ADR-0894: a column that is not there is refused", "text": "=[@profit]", "says": "it reads column 'profit', which is not there", "refusal": { "reason": "unknown-column", "name": "profit" } },
+    { "name": "ADR-0894: a column of text is refused", "text": "=[@desk]+1", "says": "it reads column 'desk', which holds no numbers", "refusal": { "reason": "not-a-number", "name": "desk" } },
+    { "name": "ADR-0894: a formula begins with =", "text": "[@cost]", "says": "it is written as a formula, beginning with '='", "refusal": { "reason": "not-a-formula" } },
+    { "name": "ADR-0894: a formula reads a column", "text": "=1+1", "says": "it reads no column", "refusal": { "reason": "no-column" } },
+    { "name": "ADR-0894: a division by a number that is 0 is refused", "text": "=[@cost]/(1-1)", "says": "it divides by 0", "refusal": { "reason": "zero-divisor" } },
+    { "name": "ADR-0894: a parenthesis left open is refused", "text": "=([@cost]", "says": "it has a parenthesis that is not closed", "refusal": { "reason": "open-parenthesis" } },
+    { "name": "ADR-0894: a function is refused by its name", "text": "=sum([@cost])", "says": "it calls SUM; a computed column adds, subtracts, multiplies and divides. A sheet view takes Excel's functions", "refusal": { "reason": "function", "name": "SUM" } },
+    { "name": "ADR-0894: a whole column is refused", "text": "=[cost]", "says": "it reads the whole of column 'cost'; a computed column reads its own row, [@cost]", "refusal": { "reason": "whole-column", "name": "cost" } },
+    { "name": "ADR-0894: what cannot be read is refused where it stands", "text": "=[@cost] % 2", "says": "it cannot be read at character 10: '%'", "refusal": { "reason": "unread", "at": 10 } },
+    { "name": "ADR-0894: a formula that ends too soon is refused at its end", "text": "=[@cost]-", "says": "it cannot be read at character 10: its formula ends there", "refusal": { "reason": "unread", "at": 10 } },
+    { "name": "ADR-0894: columns are written by other names, escaped, and a name may take the brackets off", "rename": "=[@revenue] - [@[cost]]*[@p&l '[net']]+[@other]", "names": { "revenue": "Revenue (USD)", "cost": "Cost #1", "p&l [net]": "pnl" }, "renamed": "=[@Revenue (USD)] - [@Cost '#1]*[@pnl]+[@other]" },
+    { "name": "ADR-0894: what is no reference stays as it was written", "rename": "=[cost]+[@]+[@cost", "names": { "cost": "x" }, "renamed": "=[cost]+[@]+[@cost" }
+  ]
+}

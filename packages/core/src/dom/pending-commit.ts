@@ -7,6 +7,8 @@
 import { isA } from './any-window';
 import { showCaret } from './caret-shown';
 import { ownStepInputs } from './edit-history';
+import { isImeKey } from './ime-key';
+import type { OpenEdit } from './open-edit';
 
 /** The input events the root holds while a commit is pending. A key, a press, a drag and what follows a press, typed
  * text and a composition, and the clipboard's three commands. A move with no button down is the hover's, and passes. */
@@ -60,7 +62,7 @@ export function heldInputOf(event: Event): HeldInput {
  * (ADR-0380 section 3, ADR-0240 section 12). */
 export function cancelsPending(event: Event): boolean {
     if (!isA(event, 'KeyboardEvent') || event.type !== 'keydown') return false;
-    return event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.isComposing;
+    return event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !isImeKey(event);
 }
 
 /**
@@ -324,10 +326,15 @@ export function keyDefault(field: HTMLInputElement | HTMLTextAreaElement, key: K
             if (isA(field, 'HTMLTextAreaElement') || field.list !== null) return 'lost';
             return reach(to);
         }
+        // In a text area, the start or the end of the line the text itself breaks: where its layout wraps one is not read.
         case 'Home':
-            return plain || word ? reach(0) : 'none';
-        case 'End':
-            return plain || word ? reach(value.length) : 'none';
+            if (!plain && !word) return 'none';
+            return reach(word ? 0 : value.slice(0, moving).lastIndexOf('\n') + 1);
+        case 'End': {
+            if (!plain && !word) return 'none';
+            const ends = word ? -1 : value.indexOf('\n', moving);
+            return reach(ends === -1 ? value.length : ends);
+        }
         default: {
             // A character: Control and Alt together type one, as AltGr does, and Option alone does where Command is
             // the primary key (ADR-0010).
@@ -435,4 +442,60 @@ export function selectionOf(field: HTMLInputElement | HTMLTextAreaElement, edge:
     const at = edge === 'start' ? field.selectionStart : field.selectionEnd;
     if (at === null) throw new Error('A text field that takes text has a selection, and this one has none.');
     return at;
+}
+
+/** A commit whose answer is out (ADR-0380 section 3): a verdict, or the Consumer's to an intent, answered as a
+ * promise. */
+export interface PendingCommit<Row> {
+    /** What the root's `data-ex-pending-commit` says while it stands. */
+    readonly stamp: number;
+    /** Handed to the answer as its signal, and aborted when the user cancels. */
+    readonly controller: AbortController;
+    /** The editor standing read-only with the text, or none: a paste's, or a fill's once its editor is down. */
+    readonly edit: OpenEdit<Row> | undefined;
+    /** The verdict's answer, before any intent was raised, or the Consumer's to one. The rows or columns handed over
+     * under the latter are the commit's own doing, as they are while a handler runs (ADR-0142), so they do not take
+     * its editor away. `rows` is a write waiting for the rows of its target that the Window does not hold, to ask
+     * them whether their cells are Editable (ADR-0520 section 4): no intent is raised yet. */
+    readonly phase: 'verdict' | 'intent' | 'work' | 'step' | 'rows';
+    /** The input whose handler made the commit, taken again once it lands: its gesture keeps its meaning. */
+    readonly trigger: HeldInput | undefined;
+    /** The inputs made meanwhile, in the order they were made. */
+    readonly held: HeldInput[];
+    /** What a cancel says, and what it takes back. */
+    readonly cancelled: () => void;
+    /** Whether the Consumer's handler answers a cancel ({@link GridEditIntent.answersCancel}, ED-34), asked as the
+     * Escape comes: an Escape then aborts the signal and the commit stays pending until the handler says whether the
+     * cancel came in time. */
+    readonly answersCancel?: () => boolean;
+    /** Says that a cancel the handler answered came after the write was made: `landed` where it stands, false where
+     * the handler refused it, which its refusal says. */
+    readonly answeredBeforeCancel?: (landed: boolean) => void;
+    /** An Escape aborted the signal of a handler that answers a cancel, and its answer is awaited. */
+    cancelling?: true;
+    /** A paste's or a fill's intent, which has no editor to say it is pending: the root says it is under way, as a paste
+     * read over a circuit did (ADR-0240 section 12). */
+    readonly underWay?: true;
+    /** The text field that held the keyboard, read-only while the answer is out, where it is not the editor. */
+    readonly stilled: HTMLInputElement | HTMLTextAreaElement | undefined;
+}
+
+/** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
+export type PendingDetails<Row> =
+    Pick<PendingCommit<Row>, 'controller' | 'edit' | 'phase' | 'cancelled' | 'underWay' | 'answersCancel' | 'answeredBeforeCancel'>;
+
+/**
+ * The turn of work placed in the Input Order, handed to that work (ADR-0240 section 6). Work placed through it runs at
+ * once, inside that turn, rather than after the inputs held behind it: the inputs made meanwhile wait behind both. It
+ * is how work whose turn is held while it asks something else — an adapter's handler running in another runtime —
+ * places what that handler asks for as part of it, where placing it in the order would wait for the turn it belongs
+ * to.
+ */
+export interface GridTurn {
+    /** Runs `handling` at once, inside this turn, as the grid's `inOrder` runs work in its own turn.
+     * @throws Error This turn's work has ended. */
+    inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
+    /** Runs `handling` at once, inside this turn, cancellable by Escape as the grid's `cancellableInOrder` makes it.
+     * @throws Error This turn's work has ended, or cancellable work's handling is being called. */
+    cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
 }

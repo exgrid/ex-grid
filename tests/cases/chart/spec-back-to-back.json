@@ -1,0 +1,823 @@
+{
+  "about": "Bars back to back as a Chart Spec asks for them (ADR-0955): a series mirrored whole, the values of a split that are, what the tool answers, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0955: beside split, the values named run the other way, and the answer says which",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Put"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "oi/Call",
+            "oi/Put"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "mirrored",
+          "is": [
+            false,
+            true
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "backToBack",
+          "is": [
+            true,
+            true
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            1500,
+            800,
+            260
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "Open interest. Strike, 95 to 105. Left axis, 0 to 2000 and the other way 0 to 2000. Call: maximum 1300 at 105. Put (mirrored): maximum 1500 at 95. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a series of a column of its own is mirrored whole",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "m",
+            "name": "Men",
+            "kind": "amount",
+            "data": "ages",
+            "x": "age",
+            "y": "men"
+          },
+          {
+            "id": "w",
+            "name": "Women",
+            "kind": "amount",
+            "data": "ages",
+            "x": "age",
+            "y": "women",
+            "mirrored": true
+          }
+        ]
+      },
+      "tables": {
+        "ages": {
+          "age": [
+            "0-19",
+            "20-39",
+            "40-59"
+          ],
+          "men": [
+            40,
+            60,
+            55
+          ],
+          "women": [
+            38,
+            62,
+            58
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "mirrored",
+          "is": [
+            false,
+            true
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            38,
+            62,
+            58
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: on an axis with bins two counts of one table stand back to back",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "bins": {
+            "width": 10
+          }
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Trades",
+            "kind": "amount",
+            "data": "trades",
+            "x": "pnl",
+            "split": "book",
+            "mirrored": [
+              "B"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "trades": {
+          "desk": [
+            "Rates",
+            "Rates",
+            "Credit"
+          ],
+          "trade": [
+            "a",
+            "b",
+            "c"
+          ],
+          "pnl": [
+            5,
+            12,
+            3
+          ],
+          "book": [
+            "A",
+            "B",
+            "A"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "mirrored",
+          "is": [
+            false,
+            true
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "Open interest. X, 0 to 20 in bins of 10. Left axis, 0 to 2 and the other way 0 to 1. A: maximum 2 at 0 – 10. B (mirrored): maximum 1 at 10 – 20. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing. 3 values in 2 bins of 10, each from its lower edge up to its upper one."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a value named that no row holds is said, with those there are",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Puts"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "mirrored",
+          "is": [
+            false,
+            false
+          ]
+        },
+        {
+          "at": "definition.notes",
+          "is": [
+            "No row's \"side\" is \"Puts\": it holds \"Call\", \"Put\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: false is the chart without it",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": false
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "mirrored",
+          "is": [
+            false,
+            false
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "backToBack",
+          "is": [
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: another kind has no bars to run the other way",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Volatility",
+            "kind": "level",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Put"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].mirrored",
+        "message": "series[0].mirrored belongs to an amount, whose bars it runs the other way from zero: kind \"level\" has none that start there."
+      }
+    },
+    {
+      "name": "ADR-0955: it is true, false or a list",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": "Put"
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].mirrored",
+        "message": "series[0].mirrored is true or false, or beside split a list of its values whose bars run the other way, such as [\"Put\"]."
+      }
+    },
+    {
+      "name": "ADR-0955: a list of none is refused",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": []
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].mirrored",
+        "message": "series[0].mirrored is true or false, or beside split a list of its values whose bars run the other way, such as [\"Put\"]."
+      }
+    },
+    {
+      "name": "ADR-0955: a list names values as text",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Call",
+              3
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].mirrored[1]",
+        "message": "series[0].mirrored[1] is text: a value of split, as the series is named by it."
+      }
+    },
+    {
+      "name": "ADR-0955: a list is of the values of split",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "m",
+            "name": "Men",
+            "kind": "amount",
+            "data": "ages",
+            "x": "age",
+            "y": "men"
+          },
+          {
+            "id": "w",
+            "name": "Women",
+            "kind": "amount",
+            "data": "ages",
+            "x": "age",
+            "y": "women",
+            "mirrored": [
+              "Women"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "ages": {
+          "age": [
+            "0-19",
+            "20-39",
+            "40-59"
+          ],
+          "men": [
+            40,
+            60,
+            55
+          ],
+          "women": [
+            38,
+            62,
+            58
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[1].mirrored",
+        "message": "series[1].mirrored lists values of split, and series[1] names no column in split: say true for a series that runs the other way whole."
+      }
+    },
+    {
+      "name": "ADR-0955: a stack of both ways is refused with the values in it",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Put"
+            ],
+            "stack": "All"
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'All' has 'Put', which is mirrored, and 'Call', which is not: a stack runs one way."
+      }
+    },
+    {
+      "name": "ADR-0955: a limit on the values is refused where it stands",
+      "spec": {
+        "version": 1,
+        "title": "Open interest",
+        "axis": {
+          "values": "numbers",
+          "title": "Strike"
+        },
+        "series": [
+          {
+            "id": "oi",
+            "name": "Open interest",
+            "kind": "amount",
+            "data": "chain",
+            "x": "strike",
+            "y": "contracts",
+            "split": "side",
+            "mirrored": [
+              "Put"
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 1000
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands at a value, on bars that stand back to back, as 'Put' is mirrored: it does not say on which side."
+      }
+    },
+    {
+      "name": "ADR-0955: a part, whose places are names, is not mirrored",
+      "spec": {
+        "version": 1,
+        "title": "Whole",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Whole",
+            "kind": "part",
+            "data": "chain",
+            "levels": [
+              "side",
+              "strike"
+            ],
+            "y": "contracts",
+            "mirrored": true
+          }
+        ]
+      },
+      "tables": {
+        "chain": {
+          "strike": [
+            95,
+            95,
+            100,
+            100,
+            105,
+            105
+          ],
+          "side": [
+            "Call",
+            "Put",
+            "Call",
+            "Put",
+            "Call",
+            "Put"
+          ],
+          "contracts": [
+            340,
+            1500,
+            900,
+            800,
+            1300,
+            260
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].mirrored",
+        "message": "series[0].mirrored is not a part's, which is a value and its place among the names: it says levels, y, colour, key and format."
+      }
+    }
+  ]
+}

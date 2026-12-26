@@ -130,23 +130,6 @@ function rowWidth(row: PivotReportRow, column: number, metrics: PivotLabelMetric
     return estimateLabelPx(metrics, label.text ?? '') + (roundHalfToEven(metrics.fullWidthPx) * levels); // oxlint-disable-line ex-grid/no-stand-in-default -- a label with a button and no text is the button's width alone, as the C# engine measures it
 }
 
-/** The widest label of each label column, every row measured, yielding between pieces of rows. */
-export function* labelWidthSteps(report: PivotReport, metrics: PivotLabelMetrics): Generator<void, readonly number[]> {
-    const widths = report.labelColumns.map(() => 0);
-    const size = Math.max(1, Math.floor(pieceUnits / 4));
-    for (let from = 0; from < report.rows.length; from += size) {
-        if (from > 0) yield;
-        const to = Math.min(report.rows.length, from + size);
-        for (let r = from; r < to; r++) {
-            const row = elementAt(report.rows, r);
-            for (let column = 0; column < widths.length; column++) {
-                widths[column] = Math.max(elementAt(widths, column), rowWidth(row, column, metrics));
-            }
-        }
-    }
-    return Object.freeze(widths);
-}
-
 /** The rows one computation's result changed: those it added or relabelled, and the keys of those it took away. */
 export interface LabelBatch {
     readonly labels: readonly PivotReportRow[];

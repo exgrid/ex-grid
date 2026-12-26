@@ -141,7 +141,9 @@
             ],
             "candles": [],
             "whiskers": [],
-            "bands": []
+            "bands": [],
+            "bars": [],
+            "boxes": [], "spans": []
           }
         },
         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -11,14 +12,49 @@ namespace ExPivot.Engine;
 /// </summary>
 public static class PivotLayoutJson
 {
-    /// <summary>The version this writer writes for a layout with no Label or Value Filter, which
-    /// every reader reads.</summary>
+    /// <summary>The version this writer writes for a layout that says nothing a later version added,
+    /// which every reader reads.</summary>
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// with a Label or Value Filter (ADR-0641): a reader of version 1 refuses it, where it would
-    /// otherwise show the report unfiltered.</summary>
-    public const int NewestVersion = 2;
+    /// with Conditional Formats (ADR-0913): a reader of an earlier version refuses it, where it would
+    /// otherwise show every figure alike.</summary>
+    public const int NewestVersion = 8;
+
+    // A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
+    private const int CustomAggregationVersion = 7;
+
+    // A layout that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an
+    // earlier version would leave rows out.
+    private const int EmptyCellsVersion = 6;
+
+    // A Date Filter, or a layout that lets a field carry several filters (ADR-0882): a reader of an
+    // earlier version would show the report unfiltered.
+    private const int DateFiltersVersion = 5;
+
+    // A layout that groups a field (ADR-0783): a reader of an earlier version would show every number
+    // or date by itself.
+    private const int GroupsVersion = 4;
+
+    // A slicer has no version of its own (ADR-0881): a reader that knows none shows the same figures,
+    // under the same filter.
+
+    // A layout that places Σ Values (ADR-0782): a reader of an earlier version would show it innermost.
+    private const int ValuesPositionVersion = 3;
+
+    // A Label or Value Filter's version (ADR-0641): a reader of version 1 refuses it, where it would
+    // otherwise show the report unfiltered.
+    private const int FiltersVersion = 2;
+
+    private static int VersionOf(PivotLayout layout)
+        => layout.Values.Any(value => value.ConditionalFormats.Count > 0) ? NewestVersion
+            : layout.Values.Any(value => value.CustomAggregation is not null) ? CustomAggregationVersion
+            : layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? EmptyCellsVersion
+            : layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? DateFiltersVersion
+            : layout.Groups.Count > 0 ? GroupsVersion
+            : layout.ValuesPosition is not null ? ValuesPositionVersion
+            : layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? FiltersVersion
+            : Version;
 
     /// <summary>The layout as JSON.</summary>
     public static string Write(PivotLayout layout)
@@ -28,13 +64,20 @@ public static class PivotLayoutJson
         using (var json = new Utf8JsonWriter(buffer))
         {
             json.WriteStartObject();
-            json.WriteNumber("version", layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? NewestVersion : Version);
+            json.WriteNumber("version", VersionOf(layout));
             json.WriteString("form", Name(layout.Form));
             json.WriteString("valuesAxis", layout.ValuesAxis == PivotAxis.Rows ? "rows" : "columns");
+            if (layout.ValuesPosition is { } position)
+                json.WriteNumber("valuesPosition", position);
             json.WriteBoolean("subtotalsAtTop", layout.SubtotalsAtTop);
             json.WriteBoolean("grandTotalRow", layout.GrandTotalRow);
             json.WriteBoolean("grandTotalColumn", layout.GrandTotalColumn);
             json.WriteBoolean("repeatItemLabels", layout.RepeatItemLabels);
+            if (layout.MultipleFilters)
+                json.WriteBoolean("multipleFilters", true);
+            if (layout.EmptyCells is not null)
+                json.WriteString("emptyCells", layout.EmptyCells);
+            PivotFieldGroupJson.WriteGroups(json, layout.Groups);
             WritePlacements(json, "filters", layout.Filters);
             WritePlacements(json, "rows", layout.Rows);
             WritePlacements(json, "columns", layout.Columns);
@@ -43,13 +86,43 @@ public static class PivotLayoutJson
             {
                 json.WriteStartObject();
                 json.WriteString("field", value.Field);
-                json.WriteString("aggregation", Name(value.Aggregation));
+                // The Aggregation is not read beside a Custom Aggregation, and is not written as though it were.
+                if (value.CustomAggregation is { } custom)
+                {
+                    json.WriteStartObject("customAggregation");
+                    json.WriteString("name", custom.Name);
+                    json.WritePropertyName("expression");
+                    custom.Expression.Write(json);
+                    json.WriteEndObject();
+                }
+                else
+                {
+                    json.WriteString("aggregation", Name(value.Aggregation));
+                }
                 if (value.Caption is not null)
                     json.WriteString("caption", value.Caption);
                 if (value.ShowValuesAs != PivotShowValuesAs.NoCalculation)
                     json.WriteString("showValuesAs", Name(value.ShowValuesAs));
+                if (value.BaseField is not null)
+                    json.WriteString("baseField", value.BaseField);
+                if (value.BaseItem is { Item: { } baseItem })
+                {
+                    json.WritePropertyName("baseItem");
+                    WriteKey(json, baseItem);
+                }
+                else if (value.BaseItem is not null)
+                {
+                    json.WriteString("baseItem", value.BaseItem == PivotBaseItem.Previous ? "previous" : "next");
+                }
                 if (value.NumberFormat is not null)
                     json.WriteString("numberFormat", value.NumberFormat);
+                if (value.ConditionalFormats.Count > 0)
+                {
+                    json.WriteStartArray("conditionalFormats");
+                    foreach (var rule in value.ConditionalFormats)
+                        PivotConditionalFormatJson.Write(json, rule);
+                    json.WriteEndArray();
+                }
                 json.WriteEndObject();
             }
             json.WriteEndArray();
@@ -73,15 +146,55 @@ public static class PivotLayoutJson
             throw new FormatException("A Pivot Layout is a JSON object.");
         if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number)
             throw new FormatException("A Pivot Layout names its version.");
-        if (!version.TryGetInt32(out var number) || (number != Version && number != NewestVersion))
-            throw new NotSupportedException($"A Pivot Layout of version {version.GetRawText()} cannot be read; this reader reads versions {Version} and {NewestVersion}.");
+        if (!version.TryGetInt32(out var number) || number is < Version or > NewestVersion)
+            throw new NotSupportedException($"A Pivot Layout of version {version.GetRawText()} cannot be read; this reader reads versions {Version} to {NewestVersion}.");
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("labelFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'labelFilter'.");
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("valueFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'valueFilter'.");
 
+        if (number < DateFiltersVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("dateFilter", out _))))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'dateFilter'.");
+        if (number < DateFiltersVersion && root.TryGetProperty("multipleFilters", out _))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
+        if (number < CustomAggregationVersion && Array(root, "values").Any(value => value.TryGetProperty("customAggregation", out _)))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'customAggregation'.");
+        if (number < NewestVersion && Array(root, "values").Any(value => value.TryGetProperty("conditionalFormats", out _)))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'conditionalFormats'.");
+        if (number < EmptyCellsVersion && root.TryGetProperty("emptyCells", out _))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'emptyCells'.");
+        if (number < EmptyCellsVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'showItemsWithNoData'.");
+        var emptyCells = OptionalString(root, "emptyCells");
+        if (emptyCells?.AsSpan().IndexOfAny('\r', '\n', '\t') >= 0)
+            throw new FormatException("'emptyCells' is one line of text, without a tab.");
+        var several = Boolean(root, "multipleFilters", false);
+
+        int? valuesPosition = null;
+        if (root.TryGetProperty("valuesPosition", out var position))
+        {
+            if (number < ValuesPositionVersion)
+                throw new FormatException($"A Pivot Layout of version {number} has no 'valuesPosition'.");
+            if (position.ValueKind != JsonValueKind.Number || !position.TryGetInt32(out var place) || place < 0)
+                throw new FormatException("'valuesPosition' is a whole number from 0.");
+            valuesPosition = place;
+        }
+
+        var groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray();
+        if (groups.Length > 0 && number < GroupsVersion)
+            throw new FormatException($"A Pivot Layout of version {number} has no 'groups'.");
+        try
+        {
+            PivotFieldGroups.Checked(groups, nameof(json));
+        }
+        catch (ArgumentException error)
+        {
+            throw new FormatException($"A Pivot Layout's 'groups' cannot be: {Sentence(error)}", error);
+        }
+
         var layout = new PivotLayout
         {
+            Groups = groups,
             Form = Parse(root, "form", ParseForm, PivotReportForm.Compact),
             ValuesAxis = Parse(root, "valuesAxis", text => text switch
             {
@@ -89,13 +202,16 @@ public static class PivotLayoutJson
                 "rows" => PivotAxis.Rows,
                 _ => throw Unknown("valuesAxis", text),
             }, PivotAxis.Columns),
+            ValuesPosition = valuesPosition,
             SubtotalsAtTop = Boolean(root, "subtotalsAtTop", true),
             GrandTotalRow = Boolean(root, "grandTotalRow", true),
             GrandTotalColumn = Boolean(root, "grandTotalColumn", true),
             RepeatItemLabels = Boolean(root, "repeatItemLabels", false),
-            Filters = ReadPlacements(root, "filters"),
-            Rows = ReadPlacements(root, "rows"),
-            Columns = ReadPlacements(root, "columns"),
+            MultipleFilters = several,
+            EmptyCells = emptyCells,
+            Filters = ReadPlacements(root, "filters", several),
+            Rows = ReadPlacements(root, "rows", several),
+            Columns = ReadPlacements(root, "columns", several),
             Values = Array(root, "values").Select(ReadValue).ToArray(),
         };
         return layout;
@@ -143,6 +259,20 @@ public static class PivotLayoutJson
                     json.WriteString("basis", Name(basis));
                 json.WriteEndObject();
             }
+            if (placement.DateFilter is { } date)
+            {
+                json.WriteStartObject("dateFilter");
+                json.WriteString("comparison", Name(date.Comparison));
+                if (date.Value is { } day)
+                    json.WriteString("value", DayText(day));
+                if (date.Value2 is { } last)
+                    json.WriteString("value2", DayText(last));
+                json.WriteEndObject();
+            }
+            if (placement.Slicer is not null)
+                json.WriteString("slicer", placement.Slicer.ToString()!.ToLowerInvariant());
+            if (placement.ShowItemsWithNoData)
+                json.WriteBoolean("showItemsWithNoData", true);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -154,17 +284,20 @@ public static class PivotLayoutJson
             return;
         json.WriteStartArray(name);
         foreach (var key in keys)
-        {
-            json.WriteStartObject();
-            json.WriteString("kind", Name(key.Kind));
-            if (key.Value is not null)
-                json.WriteString("value", key.Value);
-            json.WriteEndObject();
-        }
+            WriteKey(json, key);
         json.WriteEndArray();
     }
 
-    private static PivotFieldPlacement[] ReadPlacements(JsonElement root, string name)
+    private static void WriteKey(Utf8JsonWriter json, PivotItemKey key)
+    {
+        json.WriteStartObject();
+        json.WriteString("kind", Name(key.Kind));
+        if (key.Value is not null)
+            json.WriteString("value", key.Value);
+        json.WriteEndObject();
+    }
+
+    private static PivotFieldPlacement[] ReadPlacements(JsonElement root, string name, bool several)
         => Array(root, name).Select(element =>
         {
             var placement = new PivotFieldPlacement(String(element, "field"))
@@ -199,18 +332,74 @@ public static class PivotLayoutJson
                 var value2 = OptionalString(label, "value2");
                 if (two != (value2 is not null))
                     throw new FormatException($"A 'labelFilter' that is {Name(comparison)} has {(two ? "two operands" : "one operand")}.");
-                if (placement.HiddenItems.Count > 0)
+                if (!several && placement.HiddenItems.Count > 0)
                     throw new FormatException("A field has 'hiddenItems' or a 'labelFilter', not both.");
                 placement = placement with { LabelFilter = new PivotLabelFilter(comparison, value, value2) };
             }
             if (ReadValueFilter(element) is { } valueFilter)
             {
-                if (placement.LabelFilter is not null || placement.HiddenItems.Count > 0)
+                if (!several && (placement.LabelFilter is not null || placement.HiddenItems.Count > 0))
                     throw new FormatException("A field with a 'valueFilter' has no 'hiddenItems' and no 'labelFilter'.");
                 placement = placement with { ValueFilter = valueFilter };
             }
+            if (ReadDateFilter(element) is { } dateFilter)
+            {
+                if (!several && placement.FiltersCarried > 0)
+                    throw new FormatException("A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'.");
+                placement = placement with { DateFilter = dateFilter };
+            }
+            if (OptionalString(element, "slicer") is { } slicer)
+                placement = placement with
+                {
+                    Slicer = slicer switch
+                    {
+                        "buttons" => PivotSlicer.Buttons,
+                        "years" => PivotSlicer.Years,
+                        "quarters" => PivotSlicer.Quarters,
+                        "months" => PivotSlicer.Months,
+                        "days" => PivotSlicer.Days,
+                        _ => throw new FormatException($"'{slicer}' is not a slicer this reader knows."),
+                    },
+                };
+            if (Boolean(element, "showItemsWithNoData", false))
+                placement = placement with { ShowItemsWithNoData = true };
             return placement;
         }).ToArray();
+
+    private static PivotDateFilter? ReadDateFilter(JsonElement element)
+    {
+        if (!element.TryGetProperty("dateFilter", out var json))
+            return null;
+        if (json.ValueKind != JsonValueKind.Object)
+            throw new FormatException("'dateFilter' is an object.");
+        var comparison = System.Array.IndexOf(DateComparisons, String(json, "comparison")) is >= 0 and var at
+            ? (PivotDateComparison)at
+            : throw Unknown("comparison", String(json, "comparison"));
+        var (value, value2) = (OptionalString(json, "value"), OptionalString(json, "value2"));
+        try
+        {
+            PivotDateFilter.CheckOperands(comparison, value is not null, value2 is not null);
+            return new PivotDateFilter(comparison, value is null ? null : Day(value), value2 is null ? null : Day(value2));
+        }
+        catch (ArgumentException error)
+        {
+            throw new FormatException($"A 'dateFilter' that cannot be: {Sentence(error)}", error);
+        }
+    }
+
+    private static string DayText(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
+
+    private static DateOnly Day(string text)
+        => DateReading.TryExact(text, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day) ? DateOnly.FromDateTime(day)
+            : throw new ArgumentException($"'{text}' is not a day, which is written yyyy-MM-dd (ADR-0882).");
+
+    private const string DayFormat = "yyyy-MM-dd";
+
+    private static readonly string[] DateComparisons = [.. Enum.GetNames<PivotDateComparison>().Select(name => JsonNamingPolicy.CamelCase.ConvertName(name))];
+
+    internal static string Name(PivotDateComparison comparison)
+        => Enum.IsDefined(comparison) ? DateComparisons[(int)comparison]
+            : throw new ArgumentOutOfRangeException(nameof(comparison), comparison, "Unknown Date Filter comparison.");
 
     private static PivotValueFilter? ReadValueFilter(JsonElement element)
     {
@@ -250,26 +439,65 @@ public static class PivotLayoutJson
     }
 
     // An ArgumentException's own sentence, without the parameter's name and value .NET appends to it.
-    private static string Sentence(ArgumentException error)
+    internal static string Sentence(ArgumentException error)
         => error.Message.IndexOf(" (Parameter '", StringComparison.Ordinal) is >= 0 and var cut ? error.Message[..cut] : error.Message;
 
     private static PivotItemKey[] ReadKeys(JsonElement element, string name)
-        => Array(element, name).Select(key =>
-        {
-            var kind = Parse(key, "kind", ParseKind, PivotItemKind.Blank);
-            string? value = key.TryGetProperty("value", out var text)
-                ? text.ValueKind == JsonValueKind.String ? text.GetString() : throw new FormatException("An Item's 'value' is a string.")
-                : null;
-            return new PivotItemKey(kind, value);
-        }).ToArray();
+        => Array(element, name).Select(ReadKey).ToArray();
+
+    private static PivotItemKey ReadKey(JsonElement key)
+    {
+        var kind = Parse(key, "kind", ParseKind, PivotItemKind.Blank);
+        string? value = key.TryGetProperty("value", out var text)
+            ? text.ValueKind == JsonValueKind.String ? text.GetString() : throw new FormatException("An Item's 'value' is a string.")
+            : null;
+        return new PivotItemKey(kind, value);
+    }
+
+    // A Base Item (ADR-0780): previous, next, or an Item's key as hiddenItems writes one.
+    private static PivotBaseItem? ReadBaseItem(JsonElement element)
+        => !element.TryGetProperty("baseItem", out var value) ? null
+            : value.ValueKind == JsonValueKind.Object ? PivotBaseItem.Of(ReadKey(value))
+            : value.ValueKind == JsonValueKind.String && value.GetString() is { } place && place is "previous" or "next"
+                ? place == "previous" ? PivotBaseItem.Previous : PivotBaseItem.Next
+            : throw new FormatException("A 'baseItem' is previous, next or an Item.");
 
     private static PivotValueField ReadValue(JsonElement element)
-        => new(String(element, "field"), Parse(element, "aggregation", ParseAggregation, PivotAggregation.Sum))
+    {
+        var value = new PivotValueField(String(element, "field"), Parse(element, "aggregation", ParseAggregation, PivotAggregation.Sum))
         {
+            CustomAggregation = ReadCustomAggregation(element),
             Caption = OptionalString(element, "caption"),
             ShowValuesAs = Parse(element, "showValuesAs", ParseShowValuesAs, PivotShowValuesAs.NoCalculation),
+            BaseField = OptionalString(element, "baseField"),
+            BaseItem = ReadBaseItem(element),
             NumberFormat = OptionalString(element, "numberFormat"),
+            ConditionalFormats = [.. Array(element, "conditionalFormats").Select(PivotConditionalFormatJson.Read)],
         };
+        return value.BaseProblem is { } problem ? throw new FormatException(problem) : value;
+    }
+
+    // A Custom Aggregation (ADR-0888): one this reader cannot evaluate whole is refused, and says why.
+    private static PivotCustomAggregation? ReadCustomAggregation(JsonElement element)
+    {
+        if (!element.TryGetProperty("customAggregation", out var value))
+            return null;
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new FormatException("'customAggregation' is an object.");
+        if (element.TryGetProperty("aggregation", out _))
+            throw new FormatException("A Value Field has an 'aggregation' or a 'customAggregation', not both.");
+        var name = String(value, "name");
+        try
+        {
+            return new PivotCustomAggregation(name, value.TryGetProperty("expression", out var expression)
+                ? PivotExpression.Read(expression)
+                : throw new FormatException("An expression is a number, the name of an Aggregation, or an object of one member (ADR-0888)."));
+        }
+        catch (Exception error) when (error is ArgumentException or FormatException)
+        {
+            throw new FormatException($"A 'customAggregation' cannot be: {error.Message}", error);
+        }
+    }
 
     private static IEnumerable<JsonElement> Array(JsonElement element, string name)
     {
@@ -328,6 +556,7 @@ public static class PivotLayoutJson
         (PivotAggregation.Max, "max"), (PivotAggregation.Min, "min"), (PivotAggregation.Product, "product"),
         (PivotAggregation.CountNumbers, "countNumbers"), (PivotAggregation.StdDev, "stdDev"),
         (PivotAggregation.StdDevp, "stdDevp"), (PivotAggregation.Var, "var"), (PivotAggregation.Varp, "varp"),
+        (PivotAggregation.DistinctCount, "distinctCount"), (PivotAggregation.Median, "median"),
     ];
 
     internal static string Name(PivotAggregation aggregation)
@@ -347,23 +576,19 @@ public static class PivotLayoutJson
 
     private static PivotAggregation ParseAggregation(string text) => AggregationNamed(text) ?? throw Unknown("aggregation", text);
 
-    private static string Name(PivotShowValuesAs showAs) => showAs switch
-    {
-        PivotShowValuesAs.NoCalculation => "noCalculation",
-        PivotShowValuesAs.PercentOfGrandTotal => "percentOfGrandTotal",
-        PivotShowValuesAs.PercentOfColumnTotal => "percentOfColumnTotal",
-        PivotShowValuesAs.PercentOfRowTotal => "percentOfRowTotal",
-        _ => throw new ArgumentOutOfRangeException(nameof(showAs), showAs, "Unknown Show Values As."),
-    };
+    private static readonly string[] ShowValuesAsNames =
+    [
+        "noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal", "percentOf", "percentOfParentRowTotal",
+        "percentOfParentColumnTotal", "percentOfParentTotal", "differenceFrom", "percentDifferenceFrom", "runningTotalIn",
+        "percentRunningTotalIn", "rankSmallestToLargest", "rankLargestToSmallest", "index",
+    ];
 
-    private static PivotShowValuesAs ParseShowValuesAs(string text) => text switch
-    {
-        "noCalculation" => PivotShowValuesAs.NoCalculation,
-        "percentOfGrandTotal" => PivotShowValuesAs.PercentOfGrandTotal,
-        "percentOfColumnTotal" => PivotShowValuesAs.PercentOfColumnTotal,
-        "percentOfRowTotal" => PivotShowValuesAs.PercentOfRowTotal,
-        _ => throw Unknown("showValuesAs", text),
-    };
+    private static string Name(PivotShowValuesAs showAs)
+        => Enum.IsDefined(showAs) ? ShowValuesAsNames[(int)showAs]
+            : throw new ArgumentOutOfRangeException(nameof(showAs), showAs, "Unknown Show Values As.");
+
+    private static PivotShowValuesAs ParseShowValuesAs(string text)
+        => System.Array.IndexOf(ShowValuesAsNames, text) is >= 0 and var index ? (PivotShowValuesAs)index : throw Unknown("showValuesAs", text);
 
     private static readonly string[] Comparisons =
     [

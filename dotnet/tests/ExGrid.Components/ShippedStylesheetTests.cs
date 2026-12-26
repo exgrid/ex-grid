@@ -33,9 +33,9 @@ public class ShippedStylesheetTests
     {
         // The Definition of Done states this verification as a grep, and this is that
         // grep: `vertical-align`, and the two `align-items` values that would push a
-        // label to the top or the bottom of its box. Centring is what a fixed row height
-        // leaves as the only sensible answer (ADR-0013), so an option to move it would be
-        // a knob that either does nothing or argues for unfixing the height.
+        // label to the top or the bottom of its box. Where a cell's text stands in a taller row
+        // is the core's arithmetic, written on the cell (ADR-0873): a rule beside it would move
+        // the text away from its editor.
         var forbidden = new Regex(@"vertical-align|align-items:\s*(start|end|flex-start|flex-end|baseline)",
             RegexOptions.IgnoreCase);
 
@@ -147,7 +147,7 @@ public class ShippedStylesheetTests
         // Every band of the row's rule reads it: at 1.5 device pixels Chrome's software rasteriser
         // drew two rows where its GPU one drew one, which a Mac never shows.
         var bands = Regex.Matches(css, @"linear-gradient\(to top, var\(--ex-row-rule-color[^;]*");
-        Assert.Equal(3, bands.Count);
+        Assert.Equal(4, bands.Count);
         Assert.All(bands, band =>
         {
             Assert.Contains("0 var(--ex-rule-dp, 1px), transparent var(--ex-rule-dp, 1px))", band.Value, StringComparison.Ordinal);
@@ -261,12 +261,16 @@ public class ShippedStylesheetTests
 
         // Every element the stylesheet gives a pointer of its own is among them, so a press on any
         // reaches the rows or the header, which hand it over (ADR-0058); a control added later that
-        // takes its own pointer fails here until it is.
+        // takes its own pointer fails here until it is. The button over a grid with no rows stands beside the
+        // scroller, not in it, and has a rule of its own (ADR-0859), as the Copy Notice's has (ADR-0980).
+        Assert.Matches(new Regex(@"\.ex-pointed-at > \.ex-empty > \.ex-empty-clear \{\s*pointer-events: none;\s*\}"), css);
+        Assert.Matches(new Regex(@"\.ex-pointed-at > \.ex-copy-notice \.ex-copy-notice-cancel \{\s*pointer-events: none;\s*\}"), css);
         var own = rules
             .Where(rule => Regex.IsMatch(rule.Body, @"pointer-events:\s*auto"))
             .SelectMany(rule => rule.Selectors)
             .Select(selector => selector.Split(' ')[^1])
             .Distinct()
+            .Where(selector => selector is not (".ex-empty-clear" or ".ex-copy-notice-cancel"))
             .Order(StringComparer.Ordinal)
             .ToList();
         Assert.Equal(own, controls);

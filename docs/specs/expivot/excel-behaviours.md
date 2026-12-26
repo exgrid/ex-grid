@@ -35,8 +35,8 @@ cell.
    over no numbers, which is so over text and not over blanks.)*
 6. **Product over no numbers.** ExPivot shows an empty cell where there are no values, and Product
    over values none of which is a number shows 0. *Unverified in both halves.*
-7. **An empty cell stays empty**, never 0, unless "For empty cells show" is set — which ExPivot
-   does not offer.
+7. **An empty cell stays empty**, never 0, unless "For empty cells show" is set, which ExPivot
+   offers as a text of the layout (ADR-0885).
 8. **A subtotal and a grand total are aggregated from the records**, not from the rows above them:
    an Average's total is the average of every record, and a Count's grand total counts records.
 9. **Compact form**: the one label column headed "Row Labels", each level indented one step, the
@@ -153,5 +153,136 @@ cell.
 38. **One filter a field, again**: a Value Filter replaces a Label Filter or unticked Items and the
     reverse; a field moved to Filters drops it; removing the Value Field it reads removes it, and
     removing an earlier Value Field moves it with the one it reads.
+
+## Added by ADR-0780 (the rest of Show Values As)
+
+39. **% of Parent Row Total and % of Parent Column Total** divide by the value one level up on that axis, a grand
+    total being 100.00%. **% of Parent Total** divides by the value at the Base Field's Item, and shows nothing at a
+    total above it.
+40. **Difference From** shows the value less the Base Item's, a missing value counting as zero beside one that is
+    there. It shows nothing at the Base Item itself, at the first Item for (previous) and at the last for (next), and
+    where both are missing.
+41. **% Difference From** is empty in the same places as Difference From. **% Of** is 100.00% there. Where the value is
+    missing and its Base Item's is not, both show `#NULL!`; where the Base Item's is missing, both show nothing; where
+    the Base Item's is zero, both show `#DIV/0!`.
+42. **A Base Item that is not in the report under the same parent**, or that is hidden, gives `#N/A` in every cell
+    compared with it.
+43. **Running Total In** starts again under every parent, follows the order the report shows, repeats the total so far
+    where a value is missing, and is empty before the first value and at every total above the Base Field's Items.
+44. **A running total of averages** adds the averages the cells show, and one of counts the counts.
+45. **% Running Total In** is the running total over the last one of the same parent, so the last Item is 100.00%.
+46. **Rank** gives values alike the same rank and the next value the next number (1, 2, 2, 3), leaves a missing value
+    empty, and ranks under each parent apart.
+47. **Index** is ((value in cell) × (grand total of grand totals)) / ((grand row total) × (grand column total)), in
+    General.
+48. **A Base Field that is in neither Rows nor Columns** gives `#N/A` in every cell, totals included. **A sort by a
+    Value Field** shown as any of these orders by the value under the calculation.
+
+## Added by ADR-0781 (collapsing one column Item)
+
+49. **A collapsed column Item** keeps its label, with `+` beside it, in the row of its own field, and the rows of the
+    fields below it are empty over its column. Its subtotal's column goes, and its one column shows the subtotal.
+50. **Collapsing an Item that stands under several parents** collapses it under all of them, on the columns as on the
+    rows.
+
+## Added by ADR-0782 (Σ Values at any position)
+
+51. **Σ Values above other row fields** puts a row with each Value Field's caption under the Item above, and the fields
+    below are laid out under each caption. The caption's row has no values and no `+` or `−`.
+52. **An Item above Σ Values** has one subtotal for each Value Field, at the bottom of its group whatever the choice of
+    top or bottom: "East Sum of Amount". An Item below Σ Values has one, at the top or the bottom as chosen:
+    "Widget Total".
+53. **The grand totals** are one row or column for each Value Field, "Total Sum of Amount", together after the last
+    block and not at the end of each.
+54. **Σ Values above other column fields** puts each Value Field's caption over its columns, with no `+` or `−`. In the
+    Outline and Tabular forms the row captions stand in a column of their own, headed "Values", where Σ Values stands
+    among the fields.
+55. **Collapsing an Item** below Σ Values collapses it under every Value Field.
+56. **In the pane** Σ Values can be dragged to any place in Rows or Columns, and its menu offers Move Up, Move Down, Move
+    to Beginning and Move to End. A field ticked, or sent to the Area by its menu, goes above an innermost Σ Values. When
+    the second-to-last Value Field leaves and one comes back, Σ Values stands innermost.
+
+## Added by ADR-0783 (Group…)
+
+57. **Whole numbers in ranges** are labelled `0-9`, `10-19`, and numbers with a fraction among them `0-10`, `10-20`; a
+    number on a bound is in the range that starts there. The last range ends at the end and holds it: 0 to 100 by 10 ends
+    with `90-100`.
+58. **What lies outside** the start and the end is in `<0` and `>100`, first and last; dates in `<1/1/2026` and
+    `>12/31/2026`. A Blank is `(blank)`.
+59. **Group… opens** on the field's smallest and largest value and a width of a power of ten, and on months for dates.
+    How Excel picks the width is not documented; the reading is the power of ten that makes at most about ten ranges.
+60. **Two units of a field of dates**: the smallest takes the field's place, and each larger one is a field of its own,
+    before it, which the pane lists. In the English edition of 365 they are called `Years (Date)` and `Months (Date)`; in
+    older editions `Years` and `Quarters`. The Japanese names are `年 (日付)` and the like.
+61. **Units but the year put every year's together**: `Jan` adds up every January; a day is `1-Jan`, an hour `12 AM`, a
+    minute and a second `:00`.
+62. **Days by a number** make ranges of dates, `1/5/2026 - 1/11/2026`, and only Days alone takes a number.
+63. **A field that holds text**, or a Blank in Excel's older editions, cannot be grouped: "Cannot group that selection."
+    ExPivot keeps Blanks as `(blank)`.
+64. **Grouping a field** clears its filter and its collapsed Items. **Ungroup** takes the larger units' fields out of the
+    report and the pane with it, and keeps the field where it stood.
+
+## Added by ADR-0880 (Distinct Count and Median)
+
+65. **Distinct Count**, which Excel offers on a PivotTable of the Data Model alone, reads text ignoring case and is
+    captioned `Distinct Count of Product`. It counts Blank as one more value; ExPivot counts none, on purpose. To read:
+    the caption and the list's word in the English editions and the Japanese one, and what a field of Blanks alone shows.
+
+## Added by ADR-0881 (Slicers)
+
+66. **A press** on a slicer's button shows that Item only; Ctrl adds or takes away, Shift takes the run from the last
+    pressed, and Multi-Select makes a plain press add or take away. Taking the last shown Item away shows them all.
+67. **Clear Filter** in a slicer is greyed while nothing is filtered. On a field with a Label Filter, a press replaces it.
+68. **The words**: `Multi-Select`, `Clear Filter`; in the Japanese edition `複数選択`, `フィルターのクリア`, and
+    `スライサーとして追加` in the pane's menu.
+
+## Added by ADR-0882 (Date Filters, several filters on a field)
+
+69. **Date Filters** on a field of dates with times: `Equals` a day keeps an Item later that day with *Whole Days* ticked.
+    `Between` includes both days. `(blank)` passes `Does Not Equal` and `Not Between` alone.
+70. **This Week** runs from Sunday to Saturday, in the Japanese edition too. `Year to Date` includes today.
+71. **Allow multiple filters per field** ticked: a Date Filter of last month and Top 10 on one field keep ten days of last
+    month. What unticking the box does while a field carries two filters.
+72. **The words** of the Date Filters menu in the Japanese edition: `今四半期`, `次の四半期`, `今年の初めから今日まで`.
+
+## Added by ADR-0883 (Timelines)
+
+73. **A Timeline's tiles** run from the first of the data's first year to the end of its last, or from its first period.
+74. **Shift and Ctrl** on a Timeline: both stretch the run, and from which end. The filter it writes, read in *Date Filters*.
+75. **The words** in the Japanese edition: `タイムラインの挿入`, `すべての期間`, and the four levels.
+
+## Added by ADR-0885 (empty cells, Items with no data)
+
+76. **Show items with no data** on Months under Quarters lays out all twelve under each quarter. On a field in groups it lays
+    out `<start` and `>end` too, which ExPivot does only when a record is in them.
+77. **For empty cells show** a `0`: Copy and Paste gives a number or a text, and no total changes. Whether a group's own row,
+    its subtotal at the bottom, shows it.
+78. **The words** in the Japanese edition: `データのないアイテムを表示する`, `空白セルに表示する値`.
+
+## Added by ADR-0889 (a report as a PivotTable of Excel's own)
+
+79. **Opening the file**: no repair is offered, the PivotTable is computed at once, and in Protected View it stands as the cells
+    written until editing is enabled. The definition holds no `rowItems` or `colItems` and the cache no records.
+80. **The cells after it is computed** are where the file had them, in the three forms, with report filters, several Value Fields and
+    no column field; the frozen panes still fit, and the figures are the report's.
+81. **The filters written** stand in their menus: a Label Filter that compares, over a field of numbers; a Date Filter's days and its
+    periods; a Value Filter and Top 10 naming the right Value Field; two on one field.
+82. **Show Values As** stands in Value Field Settings with its Base Field and Item, *(previous)* and *(next)* included, and the ones
+    Excel 2010 added: % of Parent, % Running Total, the ranks, Index.
+83. **Collapsed Items, hidden Items and a report filter's one Item** stand as written, and an Item added to `Data` appears after Refresh.
+84. **A date part's labels** keep the calendar's order after Refresh.
+
+## Added by ADR-0912 (the dropdowns on a report's headers)
+
+85. **Row Labels ▾ with two row fields**: which field "Select field" stands on at first, and whether choosing one keeps the menu open. The
+    picture on the button for A to Z chosen by hand, which ExPivot draws as no order. With Defer Layout Update ticked, whether the
+    dropdowns can be opened at all.
+
+## Added by ADR-0913 (conditional formatting)
+
+86. **All cells showing "Sum of Revenue" values**: whether Excel's scale takes the subtotals and grand totals in, which ExPivot leaves
+    out unless the rule says all cells, and what a rule on a collapsed Item's cell does.
+87. **Top 10% and the average** over a Value Field: which figures they count, those of hidden Items and of empty cells above all.
+88. **Under Show Values As**, whether a rule judges the percentage shown or the figure beneath it.
 
 ## Comments

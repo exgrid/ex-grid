@@ -1,0 +1,37 @@
+{
+  "name": "@ex-grid/pivot-chart",
+  "version": "0.0.0-dev",
+  "description": "The chart of an ExPivot report, as ExPivot.Chart makes it: the report's rows as positions, its columns and Value Fields as series, its totals left out, its figures in their number formats, as a Chart Definition @ex-grid/chart draws. Reads a report source and follows it as the layout and the data move.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/exgrid/ex-grid.git",
+    "directory": "packages/pivot-chart"
+  },
+  "homepage": "https://ex-grid.com/",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/index.js.map",
+    "dist/index.d.ts"
+  ],
+  "dependencies": {
+    "@ex-grid/chart": "0.0.0-dev",
+    "@ex-grid/core": "0.0.0-dev",
+    "@ex-grid/data": "0.0.0-dev",
+    "@ex-grid/pivot-engine": "0.0.0-dev"
+  },
+  "scripts": {
+    "build": "node ../../tools/scripts/build.mjs",
+    "api": "node ../../tools/scripts/build.mjs --local",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

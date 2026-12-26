@@ -41,6 +41,8 @@ here. `FILTER`, `UNIQUE`, `SORT` and the other functions built for arrays need i
   moves with A1 on an insertion or a deletion, as any Reference does.
 - **The `@` operator is refused on entry,** as an unknown syntax is. Implicit intersection stays
   refused: no Formula silently takes one Value of a range.
+  *(2026-12-24: `@` is read now, [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md). It says in the text that
+  one Value is taken, which is what this kept. Without it a Formula spills, as decided here.)*
 - **A spilled cell in the editor.** Selecting a cell of a spill range shows the anchor's Formula in
   the Formula Bar, dimmed, as Excel does: the Formula is not that cell's, and it is not edited
   there. Typing into a spilled cell enters an Entry there, as typing into any cell does, and the
@@ -77,6 +79,11 @@ as the Anchor is. The text settles it where the array is References the text nam
 given an array where it wants one Value, as `=LEN(A1:A3)` — nothing spills, and the cells its array would
 cover read as blank: a Known limitation of `0.1.0` (ADR-0202). Where something stands in the way of the
 known shape, the Anchor is `#SPILL!`, as Excel's array of that shape would be.)*
+
+*(2026-12-24: **functions are lifted**, by one pass in the evaluator rather than one for each function:
+[ADR-0836](./0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md).
+What the two notes above say of a function given an array holds where that ADR still refuses, and `=LEN(A1:A3)`
+is now a shape the text settles.)*
 
 ## What becomes Excel's answer
 
@@ -132,7 +139,7 @@ neither a key they search nor what they return. Where a function's reading of it
 `CHOOSE`, `IFERROR` or `IFNA` given it, another of the five — the Formula is `#VALUE!`. The refusal is the Formula's,
 not an Error Value the call returns, so `IFERROR` cannot catch it and `COUNTA` cannot count it, as a Formula that
 meets `#CIRC!` is `#CIRC!` (ADR-0047); SORT-034, 035, 038, 039, UNIQUE-021 to 023, FILTER-014 and TRANSPOSE-007 ask.
-`LEN` is not yet lifted (above), so UNIQUE-019 stays `#VALUE!` where Excel gives 2.)*
+`LEN` is not yet lifted (above), so UNIQUE-019 stays `#VALUE!` where Excel gives 2 (2 here too since 2026-12-24, ADR-0836).)*
 
 *(2026-10-14, after run 18a: **the kept blank is read as a blank cell's by the aggregates, `COUNTA`, `IF` and
 `SORT`.** Excel's `AVERAGE` and `MIN` passed over the blank `FILTER`, `TRANSPOSE` and `UNIQUE` kept (FILTER-014,
@@ -145,6 +152,9 @@ UNIQUE-023: 1), so it counts a kept blank given as one Value too. `IF` handed `S
 as a key sorted it last, as a blank cell's (SORT-038: 7), so `SORT` takes a kept blank in its array as a blank,
 and the other four functions' by generalisation. The rest above stays refused: `CHOOSE`, `IFERROR` and `IFNA` given
 it, `MATCH` and `XLOOKUP` over an array that holds it where they read it, and the other array functions given it.)*
+
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) section 6.)* **A Merged Cell in a spill's way makes it `#SPILL!`**, as an Entry there does and whether or not it holds one, and an
+array entered in a Merged Cell is `#SPILL!` too. Merging cells an array spills into is refused.
 
 ## Considered options
 

@@ -14,7 +14,9 @@ export const gridCommandIds = Object.freeze({
     hide: 'hide',
     /** Pins the columns up to this one. */
     pin: 'pin',
-    /** Unpins all columns. */
+    /** Pins this column and those after it at the right edge (ADR-0857). */
+    pinTrailing: 'pin-trailing',
+    /** Unpins all columns, at both edges. */
     unpin: 'unpin',
     /** Sizes the column to fit what the Window holds (ADR-0016). */
     sizeToFit: 'size-to-fit',
@@ -24,6 +26,22 @@ export const gridCommandIds = Object.freeze({
     moveRight: 'move-right',
     /** Opens the Column width form, where a width is typed (ADR-0581). */
     columnWidth: 'column-width',
+    /** Groups the rows by the column, inside those they are grouped by already; shown on a grid that hears a grouping
+     * (ADR-0862). */
+    groupBy: 'group-by',
+    /** Takes the column out of those the rows are grouped by; shown in place of {@link gridCommandIds.groupBy} on one of them
+     * (ADR-0862). */
+    ungroup: 'ungroup',
+    /** Opens the form of a new Computed Column, after this one (ADR-0894); shown where its answer is heard. */
+    addComputedColumn: 'add-computed-column',
+    /** Opens the form of this Computed Column (ADR-0894); shown on one, where a change is heard. */
+    editComputedColumn: 'edit-computed-column',
+    /** Asks for this Computed Column to be taken away (ADR-0894); shown on one, where a change is heard, and disabled while
+     * another Computed Column of the grid reads it. */
+    removeComputedColumn: 'remove-computed-column',
+    /** Opens the Column Panel, which shows, hides and orders every column in one place; shown where the grid is given
+     * `columnChoices` (ADR-0856). */
+    columns: 'columns',
     /** Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click (ADR-0700
      * section 10). */
     selectColumn: 'select-column',
@@ -48,6 +66,17 @@ export const gridCommandIds = Object.freeze({
     /** Clears the Selection's contents, as Delete does (ADR-0054, ADR-0700 section 14). Shown while touch is the input, on
      * a grid that hears a clear. */
     clear: 'clear',
+    /** Adds rows above the ones selected, on a grid that takes them (ADR-0858). */
+    insertRowsAbove: 'insert-rows-above',
+    /** Adds rows below the ones selected. */
+    insertRowsBelow: 'insert-rows-below',
+    /** Deletes the rows selected, on a grid that takes it. */
+    deleteRows: 'delete-rows',
+    /** Opens the Row height form, where a height is typed (ADR-0871): shown on a grid that hears a row's height. */
+    rowHeight: 'row-height',
+    /** Gives the row back the height it needs, as a double click on its heading's edge does (ADR-0871): shown on a grid that
+     * hears a row's height. */
+    fitRowHeight: 'fit-row-height',
 } as const);
 
 /**
@@ -71,6 +100,18 @@ export const gridLabelIds = Object.freeze({
     nameBox: 'name-box',
     /** The Formula Bar's text field. */
     formulaBar: 'formula-bar',
+    /** The Group Panel, the band that holds the columns the rows are grouped by (ADR-0862). */
+    groupPanel: 'group-panel',
+    /** What the Group Panel says while it holds none (ADR-0862). */
+    groupPanelEmpty: 'group-panel-empty',
+    /** A Group Panel's button that takes a column out; `{label}` is the column's header (ADR-0862). */
+    groupPanelRemove: 'group-panel-remove',
+    /** The Search Box's field, and its placeholder (ADR-0852). */
+    searchBox: 'search-box',
+    /** The Search Box's button that empties it (ADR-0852). */
+    searchBoxClear: 'search-box-clear',
+    /** A field of the Filter Row: `{label}` is its column's header (ADR-0853). */
+    filterRowField: 'filter-row-field',
     /** A header's ▾, which opens the column menu (ADR-0044). */
     columnMenu: 'column-menu',
     /** A header's ▾ on a column the Filter holds a spec for, which shows the filter's mark under either Header
@@ -82,6 +123,8 @@ export const gridLabelIds = Object.freeze({
     headerGroupExpand: 'header-group-expand',
     /** An expanded Header Group's toggle, its group's label at `{label}` (ADR-0400 section 8). */
     headerGroupCollapse: 'header-group-collapse',
+    /** What the Row Panel under a row is, the row's own text at `{label}` (ADR-0876 section 8). */
+    rowPanel: 'row-panel',
     /** The Cell Editor's field, the edited column's header at `{column}` and the row's number in the result at `{row}`
      * (ADR-0580). */
     cellEditor: 'cell-editor',

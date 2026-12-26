@@ -7,43 +7,60 @@
 // Tables, the name, the format a Formula gives on entry, column widths, insertion and deletion, steps, the
 // clipboard and the fill.
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, horizontalAlignments, TextPlacement, type CellDisplay, type HorizontalAlignment, type NormalFont, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
+import { mostCellsWritten, tooManyCellsRefusal } from './cells-written';
+import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
+import { ConditionalJudge, type ShownDrawing } from './conditional-judge';
+import { itemMatches, valuesMatch, type DataValidation } from './data-validation';
+import { Annotations, type AnnotatedCell, type CellAnnotation } from './annotation';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
 import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
+import type { CustomFunctionCall, DeclaredCustomFunction } from './custom-function';
 import { Entry } from './entry';
 import { entryText } from './entry-text';
-import { completeFormula, formulaReferences, type FormulaCompletion, type FormulaReference, type LinkedTableColumn } from './formula-entry';
+import { completeFormula, formulaHintAt, formulaReferences, type ArgumentHint, type FormulaCompletion, type FormulaReference, type LinkedTableColumn } from './formula-entry';
 import { FormulaSyntaxError } from './formula-syntax-error';
 import { atFifteenDigits } from './formulas/arithmetic';
 import type { CellReader, SheetDay, SheetMoment } from './formulas/cell-reader';
+import { bindNames, namesRead, stoodFor } from './formulas/defined-name';
+import { readStructuredReference } from './formulas/lexer';
+import type { StructuredReference } from './formulas/structured-reference';
 import { drawOf } from './formulas/draws';
 import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
-import { rewriteStructuredReferences } from './formulas/formula-text';
+import { rewriteNames, rewriteStructuredReferences } from './formulas/formula-text';
+import type { CustomAnswer } from './formulas/functions/custom';
 import { knownShape } from './formulas/known-shape';
-import type { Node } from './formulas/nodes';
+import { childrenOf, computesARange, ErrorNode, takesOneByPlace, type Node } from './formulas/nodes';
 import { Operand } from './formulas/operand';
 import { Area, type Reference } from './formulas/reference';
+import { wrapReference } from './formulas/reference-shift';
 import { StructuralEdit } from './formulas/structural-edit';
 import { textEqualityKey } from './formulas/text-order';
 import { ValueArray } from './formulas/value-array';
 import { defined, elementAt, unreachable } from './must';
 import { abbreviatedMonthNamesOf, NumberFormat } from './number-format';
 import { generalFitted, generalLimit, isGeneralScientific } from './number-text';
+import { overlap, type Judging, type PastedPart } from './ranged-rule';
 import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
 import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
 import { OutlineLevels } from './outline-levels';
+import { MergedCells } from './merged-cells';
+import { SheetRowHeights } from './row-heights';
 import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
 import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
+import type { UnreadMark } from './unread-formula';
 import { Value, type ErrorValue, type ValueKind } from './value';
-import type { SheetRename, Workbook } from './workbook';
+import { absoluteReference, cellsOf, columnIndexOf, overlaps, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
+import type { HeldNames, SheetRename, TableRoom, Workbook } from './workbook';
+import { atOnce } from '../../shared/src/in-slices';
 
 /** A typed text for a cell. */
 export type TypedCell = readonly [CellAddress, string];
@@ -63,6 +80,44 @@ export interface RewrittenEntry {
     readonly address: CellAddress;
     readonly entry: Entry;
 }
+
+/** What a Sheet holds over its cells and not in them: its Conditional Formats (ADR-0770), its Data Validations (ADR-0773) and its Annotations (ADR-0776). @internal */
+export interface SheetRules {
+    readonly formats: readonly ConditionalFormat[];
+    readonly validations: readonly DataValidation[];
+    readonly annotations: Annotations;
+}
+
+/** A Sheet's rules as they were before an operation rewrote them. @internal */
+export interface RewrittenRules {
+    readonly sheet: Sheet;
+    readonly rules: SheetRules;
+}
+
+/** What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the lists of rules. @internal */
+export interface Rewritten {
+    readonly entries: RewrittenEntry[];
+    readonly rules: RewrittenRules[];
+}
+
+/** A Sheet as the Formulas of Conditional Formats read it, with nothing staged. @internal */
+interface SettledReader {
+    readonly reader: StagedReader;
+    readonly evaluator: Evaluator;
+    /** What reading a rectangle of the Sheet taints a Formula with, by the rectangle's corners. */
+    readonly taints: Map<string, Taint>;
+    /** The Sheet's rules' Formulas with the Defined Names they read bound (ADR-0832). */
+    readonly bound: Map<Node, Node>;
+}
+
+/** Every Sheet of a Workbook as its Conditional Formats' Formulas read it, until the Workbook changes. @internal */
+export interface SettledReaders {
+    readonly reads: ReadState;
+    readonly bySheet: ReadonlyMap<Sheet, SettledReader>;
+}
+
+/** What a Formula that reads a cell takes from it, whatever it computes; `undefined` for nothing. */
+type Taint = '#CIRC!' | '#GETTING_DATA' | 'refused' | undefined;
 
 /** Which way a fill extends its source (ADR-0050): along one axis, away from the source. */
 export type FillDirection = 'down' | 'right' | 'up' | 'left';
@@ -151,12 +206,16 @@ export class Cell {
     borders: CellBorders | undefined;
     /** The cell's own record of Locked; `undefined` when it takes its row's or column's (ADR-0650). */
     locked: boolean | undefined;
+    /** The cell's own Text Placement; `undefined` when it takes its row's or column's (ADR-0873). */
+    placement: TextPlacement | undefined;
     /** For an Anchor, the array its Formula computed (ADR-0125); `undefined` for a result of one Value. */
     array: ValueArray | undefined;
     /** For an Anchor: whether the last layout found its Spill Range in the way, so that it shows `#SPILL!`. */
     spillBlocked = false;
     /** For a cell of a Spill Range, the Anchor whose array gives its Value; it holds no Entry of its own. */
     spilledFrom: CellAddress | undefined;
+    /** Whether its Formula was computed from the Value of an Unread Cell, directly or through others (ADR-0835). */
+    readsUnread = false;
 
     readonly address: CellAddress;
 
@@ -167,7 +226,7 @@ export class Cell {
     /** Whether the cell records any part of a Cell Format of its own. */
     get isFormatted(): boolean {
         return this.numberFormat !== undefined || this.alignment !== undefined || this.font !== undefined || this.fill !== undefined || this.borders !== undefined
-            || this.locked !== undefined;
+            || this.locked !== undefined || this.placement !== undefined;
     }
 
     get isEmpty(): boolean {
@@ -177,7 +236,7 @@ export class Cell {
     /** What the cell shows over `inherited`: each part its own, else the level's. */
     over(inherited: CellFormat): CellFormat {
         return new CellFormat(this.numberFormat ?? inherited.numberFormat, this.alignment ?? inherited.alignment, this.font ?? inherited.font,
-            this.fill ?? inherited.fill, this.borders ?? inherited.borders, this.locked ?? inherited.locked);
+            this.fill ?? inherited.fill, this.borders ?? inherited.borders, this.locked ?? inherited.locked, this.placement ?? inherited.placement);
     }
 
     /** Records the Cell Format `other` records of its own, and nothing else of it. */
@@ -188,17 +247,19 @@ export class Cell {
         this.fill = other.fill;
         this.borders = other.borders;
         this.locked = other.locked;
+        this.placement = other.placement;
     }
 
     /** Records each part `change` sets as `shown` has it, and nothing where `inherited` gives the same; whether anything changed. */
     take(change: CellFormatChange, shown: CellFormat, inherited: CellFormat): boolean {
-        const was = new CellState(undefined, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked);
+        const was = new CellState(undefined, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked, this.placement);
         if (change.numberFormat !== undefined) this.numberFormat = own(shown.numberFormat, inherited.numberFormat);
-        if (change.alignment !== undefined) this.alignment = own(shown.alignment, inherited.alignment);
+        if (change.setsAlignment) this.alignment = own(shown.alignment, inherited.alignment);
         if (change.setsFont) this.font = own(shown.font, inherited.font);
         if (change.fill !== undefined) this.fill = own(shown.fill, inherited.fill);
         if (change.setsBorders) this.borders = own(shown.borders, inherited.borders);
         if (change.locked !== undefined) this.locked = own(shown.locked, inherited.locked);
+        if (change.setsPlacement) this.placement = own(shown.placement, inherited.placement);
         return !was.sameFormat(this);
     }
 }
@@ -225,6 +286,10 @@ export interface StructuralOutcome {
     readonly rowsBefore: ReadonlyMap<number, AxisFormat>;
     readonly columnsBefore: ReadonlyMap<number, AxisFormat>;
     readonly widthsBefore: ReadonlyMap<number, SheetColumnWidth>;
+    /** The heights set by hand before the edit (ADR-0873). */
+    readonly heightsBefore: SheetRowHeights;
+    /** The Merged Cells before the edit (ADR-0877). */
+    readonly mergedBefore: MergedCells;
     readonly rewrittenElsewhere: readonly RewrittenEntry[];
     /** The Frozen Panes before the edit and after it, as rows then columns (ADR-0730 section 2). */
     readonly frozenBefore: readonly [number, number];
@@ -237,6 +302,20 @@ export interface StructuralOutcome {
     /** The AutoFilter and the rows it filters before the edit and after it (ADR-0733 section 5). */
     readonly autoFilterBefore: AutoFilterState;
     readonly autoFilterAfter: AutoFilterState;
+    /** The Conditional Formats of each Sheet whose list the edit rewrote, before it (ADR-0770 section 4). */
+    readonly rulesBefore: readonly RewrittenRules[];
+    /** The Workbook's Defined Names before (ADR-0832). */
+    readonly namesBefore: HeldNames;
+}
+
+/** One value a list's drop-down offers (ADR-0773 section 4). */
+export interface ValidationChoice {
+    /** What is shown: the item as written, or the source's cell as it shows itself. */
+    readonly text: string;
+    /** What choosing it enters: what the item reads as if typed, or the source's Value. */
+    readonly value: Value;
+    /** The Number Format it comes with, General for none: given to a General cell it is entered in. */
+    readonly format: NumberFormat;
 }
 
 /** A Sheet's AutoFilter and the rows it leaves out, as one state. @internal */
@@ -251,17 +330,51 @@ export interface FillLevels {
     readonly levels: readonly { readonly index: number; readonly level: AxisFormat }[];
 }
 
-/** What a fill writes, or why it is refused, and then nothing. @internal */
 /** What a sort writes, or why it is refused (ADR-0732). @internal */
 export interface SortPlan {
     readonly refusal: SheetRefusal | undefined;
     readonly states: readonly AddressedState[];
+    /** The row each row that moves is put on, by the row it came from. */
+    readonly rows: ReadonlyMap<number, number>;
 }
 
+/** What a fill writes, or why it is refused, and then nothing. @internal */
 export interface FillPlan {
     readonly refusal: SheetRefusal | undefined;
     readonly states: readonly AddressedState[];
     readonly levels: FillLevels | undefined;
+    /** The Sheet's Merged Cells once it is filled (ADR-0877). */
+    readonly merged: MergedCells;
+}
+
+/** What a paste of a block writes, or why it is refused, and then nothing (ADR-0877). @internal */
+export interface PastePlan {
+    readonly refusal: SheetRefusal | undefined;
+    readonly states: readonly AddressedState[];
+    /** The Sheet's Merged Cells once it is pasted. */
+    readonly merged: MergedCells;
+}
+
+/** How a merge is made (ADR-0877). */
+export interface MergeOptions {
+    /** Whether each row of a range is merged by itself, Excel's Merge Across; not, unless `true`. */
+    readonly across?: boolean;
+    /** Whether what each range shows is centred, as Excel's Merge & Center does; not, unless `true`. */
+    readonly center?: boolean;
+    /** Whether every Entry and Annotation but the ones kept may go; a merge that would discard one is refused (`mergeWouldDiscard`) unless `true`. */
+    readonly discardOthers?: boolean;
+}
+
+/** What a merge does, or why it is refused, and then nothing (ADR-0877). @internal */
+export interface MergePlan {
+    readonly refusal: SheetRefusal | undefined;
+    /** What each range is given of a Cell Format: the look of the cell kept, on every cell of it. */
+    readonly formats: readonly { readonly range: CellRange; readonly change: CellFormatChange }[];
+    readonly entries: readonly EntryOfCell[];
+    /** The Sheet's Merged Cells once they are merged. */
+    readonly merged: MergedCells;
+    /** Its Annotations then: the one each Merged Cell keeps, on its first cell. */
+    readonly annotations: Annotations;
 }
 
 /**
@@ -322,10 +435,26 @@ export class SheetBlock {
 /** The range the block was copied from. */
     readonly source: CellRange;
 
+    /** The Conditional Formats that applied to a cell of the range at the copy, first first, over all their ranges (ADR-0770 section 4). */
+    readonly conditionalFormats: readonly ConditionalFormat[];
+
+    /** The Data Validations that applied to a cell of the range at the copy, over all their ranges (ADR-0773 section 6). */
+    readonly dataValidations: readonly DataValidation[];
+
+    /** The Annotations on the cells of the range at the copy (ADR-0776 section 2). */
+    readonly annotations: readonly AnnotatedCell[];
+
+    /** The Merged Cells that lay wholly inside it, where they stood (ADR-0877): a paste makes them again. */
+    readonly mergedCells: readonly CellRange[];
+
     /** @internal */
-    constructor(source: CellRange, cells: readonly CellState[]) {
+    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [], annotations: Annotations.none }, mergedCells: readonly CellRange[] = []) {
         this.source = source;
         this.#cells = cells;
+        this.conditionalFormats = rules.formats;
+        this.dataValidations = rules.validations;
+        this.annotations = rules.annotations.list;
+        this.mergedCells = mergedCells;
     }
 
 /** How many rows the block holds. */
@@ -392,8 +521,18 @@ export class SheetCopy {
     }
 }
 
+/** The functions that draw (ADR-0180). */
+const drawingFunctions = new Set(['RAND', 'RANDBETWEEN', 'RANDARRAY']);
+
+/** The one of two taints a Formula that takes both shows: a cycle comes before a wait, and a wait before a refusal. */
+function worse(a: Taint, b: Taint): Taint {
+    if (a === '#CIRC!' || b === '#CIRC!') return '#CIRC!';
+    if (a === '#GETTING_DATA' || b === '#GETTING_DATA') return '#GETTING_DATA';
+    return a ?? b;
+}
+
 /** The functions whose answer can change while no cell their Formula names changes (ADR-0124). */
-const volatileFunctions = new Set(['NOW', 'OFFSET', 'INDIRECT', 'RAND', 'RANDBETWEEN']);
+const volatileFunctions = new Set(['NOW', 'OFFSET', 'INDIRECT', 'RAND', 'RANDBETWEEN', 'RANDARRAY']);
 
 /** The most passes one recalculation makes before it stops, for spills that keep moving each other (ADR-0125). */
 const mostPasses = 64;
@@ -403,6 +542,9 @@ const excelNamespace = 'xmlns:x="urn:schemas-microsoft-com:office:excel"';
 
 /** The format a number constant with `%` gives a Formula's result beside an unformatted operand: `0.0%`, as Excel was observed to give `=10+50%`. */
 const percentConstant = NumberFormat.parse('0.0%');
+
+/** How many cells a copy writes between two of its steps: a fraction of a millisecond's work. */
+const copiedCellsAStep = 500;
 
 const tableNamePattern = /^[A-Za-z_\\][A-Za-z0-9_.]{0,254}$/u;
 const rowColumnPattern = /^[Rr][0-9]*[Cc][0-9]*$|^[RrCc]$/u;
@@ -415,6 +557,8 @@ interface ReadState {
     met: ErrorValue | undefined;
     /** Whether a read has met a refusal while the Formula being computed was evaluated. */
     metRefusal: boolean;
+    /** Whether a read has met a Value an Unread Cell gave, directly or through others (ADR-0835). */
+    metUnread: boolean;
 }
 
 /** The cells of one Sheet as one recalculation reads them. */
@@ -429,6 +573,9 @@ class StagedReader implements CellReader {
 
     readonly reads: ReadState;
 
+    /** Whether each Formula computed stands on an Unread Cell's Value; `undefined` where the Workbook holds no Unread Cell (ADR-0835). */
+    readonly unread: Map<number, boolean> | undefined;
+
     readonly other: (name: string) => StagedReader | undefined;
 
     readonly span: (first: string, last: string) => readonly CellReader[] | undefined;
@@ -439,6 +586,7 @@ class StagedReader implements CellReader {
         onDemand: (address: CellAddress) => Value | undefined,
         arrays: Map<number, ValueArray | undefined>,
         reads: ReadState,
+        unread: Map<number, boolean> | undefined,
         other: (name: string) => StagedReader | undefined,
         span: (first: string, last: string) => readonly CellReader[] | undefined,
     ) {
@@ -447,6 +595,7 @@ class StagedReader implements CellReader {
         this.onDemand = onDemand;
         this.arrays = arrays;
         this.reads = reads;
+        this.unread = unread;
         this.other = other;
         this.span = span;
     }
@@ -459,7 +608,16 @@ class StagedReader implements CellReader {
             this.reads.met = value.error;
         }
         if (value?.isRefused === true) this.reads.metRefusal = true;
+        if (this.unread !== undefined && value !== undefined && !this.reads.metUnread) this.reads.metUnread = this.#standsOnUnread(address, this.unread);
         return value;
+    }
+
+    /** Whether a cell shows an Unread Cell's Value, or one computed from it: its own Formula's, or that of the array that fills it. */
+    #standsOnUnread(address: CellAddress, unread: ReadonlyMap<number, boolean>): boolean {
+        let cell = this.sheet.cellAt(address);
+        if (cell?.spilledFrom !== undefined) cell = this.sheet.cellAt(cell.spilledFrom);
+        if (cell?.entry?.formula === undefined) return false;
+        return cell.entry.unread !== undefined || (unread.get(cell.address.key) ?? cell.readsUnread);
     }
 
     nonBlankIn(area: Area): Iterable<CellAddress> {
@@ -486,8 +644,19 @@ class StagedReader implements CellReader {
         return this.sheet.workbook.tables.has(ignoreCaseKey(name));
     }
 
+    sheetTableCells(reference: StructuredReference): { readonly sheet: string; readonly area: Area } | ErrorValue | 'refused' | undefined {
+        const table = this.sheet.workbook.heldNames.tables.find(t => equalsIgnoreCase(t.name, reference.table));
+        if (table === undefined) return undefined;
+        const cells = cellsOf(table, reference, undefined, undefined);
+        return cells instanceof CellRange ? { sheet: table.sheet.name, area: absoluteReference(cells, undefined).area } : cells;
+    }
+
     formulaAt(address: CellAddress): Node | undefined {
         return this.sheet.formulaShownAt(address);
+    }
+
+    ownFormulaAt(address: CellAddress): string | undefined {
+        return this.sheet.getEntry(address)?.formula;
     }
 
     resolve(sheetName: string | undefined): CellReader | undefined {
@@ -508,6 +677,22 @@ class StagedReader implements CellReader {
 
     draw(cell: CellAddress, place: number): bigint | undefined {
         return this.sheet.draw(cell, place);
+    }
+
+    customFunction(name: string): DeclaredCustomFunction | undefined {
+        return this.sheet.workbook.customFunction(name);
+    }
+
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer {
+        return this.sheet.workbook.runCustom(custom, call);
+    }
+
+    customFailed(custom: DeclaredCustomFunction, cell: CellAddress | undefined, error: unknown): void {
+        this.sheet.workbook.customFailed({ name: custom.name, sheet: this.sheet.name, cell: defined(cell, 'the calling Formula\'s cell'), error });
+    }
+
+    waits(): void {
+        if (this.reads.met !== '#CIRC!') this.reads.met = '#GETTING_DATA';
     }
 
     /** The Anchor's array as this pass computed it, or as it stood; `#REF!` when it does not spill (ADR-0125). */
@@ -563,6 +748,9 @@ export class Sheet {
 
     readonly #cells = new Map<number, Cell>();
 
+    /** How many leading columns any cell that holds, or ever held, a Value lies in. */
+    #valueColumnCount = 0;
+
     /** For each cell, the Formula cells that name it by a single-cell Reference. */
     readonly #cellDependents = new Map<number, Set<number>>();
 
@@ -587,8 +775,18 @@ export class Sheet {
     /** The widths recorded on columns, and the kind of each, by column (ADR-0046). */
     #columnWidths = new Map<number, SheetColumnWidth>();
 
+    /** The heights set by hand on rows (ADR-0873). */
+    #rowHeights = SheetRowHeights.none;
+
+    /** The Merged Cells (ADR-0877). */
+    #merged = MergedCells.none;
+
     /** The Formula cells that call a volatile function. */
     readonly #volatileFormulas = new Set<number>();
+
+    /** For each name called that Excel has no function of, the Formula cells that call it (ADR-0843): a Custom Function's
+     * readers, whether it is declared yet or not. */
+    readonly #customCallers = new Map<string, Set<number>>();
 
     /** The moment read at the start of the recalculation under way. */
     #moment: SheetMoment | undefined;
@@ -599,11 +797,20 @@ export class Sheet {
     /** The Formula cells that call SUBTOTAL or AGGREGATE, which hiding a row computes again (ADR-0731). */
     readonly #subtotalReaders = new Set<number>();
 
-    /** The Formula cells that call `RAND` or `RANDBETWEEN`. */
+    /** The Formula cells that call `RAND`, `RANDBETWEEN` or `RANDARRAY`. */
     readonly #randomReaders = new Set<number>();
 
     /** For each table name, declared or not, read without regard to case, the Formula cells that name it. */
     readonly #tableReaders = new Map<string, Set<number>>();
+
+    /** The Unread Cells (ADR-0835). */
+    readonly #unreadCells = new Set<number>();
+
+    /** The Formula cells that read a name no `LET` binds, defined or not, which a change of the Defined Names reads again (ADR-0832). */
+    readonly #nameReaders = new Set<number>();
+
+    /** For each Formula cell that reads a Defined Name, the Formula with its names bound (ADR-0832). */
+    readonly #bound = new Map<number, Node>();
 
     #cultureListNames: Set<string> | undefined;
 
@@ -628,6 +835,12 @@ export class Sheet {
     /** The AutoFilter and the rows it leaves out (ADR-0733). */
     #autoFilter: SheetAutoFilter | undefined;
     #filteredRows = HiddenPositions.none;
+
+    /** The Conditional Formats, first first (ADR-0770), and what they show, until a Value or a rule changes. */
+    #conditionalFormats: readonly ConditionalFormat[] = [];
+    #dataValidations: readonly DataValidation[] = [];
+    #annotations: Annotations = Annotations.none;
+    #judge: { readonly version: number; readonly judge: ConditionalJudge } | undefined;
 
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
     recalculationPasses = 0;
@@ -654,6 +867,11 @@ export class Sheet {
         this.#columnOutline = document.columnOutline;
         this.#autoFilter = document.autoFilter;
         this.#filteredRows = document.filteredRows;
+        this.#conditionalFormats = document.conditionalFormats.map(rule => rule.openedIn(this.culture));
+        this.#dataValidations = document.dataValidations;
+        this.#annotations = Annotations.of(document.annotations);
+        this.#rowHeights = document.rowHeights;
+        this.#merged = document.mergedCells;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -664,15 +882,17 @@ export class Sheet {
             for (let row = run.first; row <= run.last; row++) this.#rowFormats.set(row, this.#opened(run.level));
         }
         for (const cell of document.cells) {
+            if (cell.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
             if (cell.numberFormat === undefined && cell.alignment === undefined && cell.font === undefined && cell.fill === undefined && cell.borders === undefined
-                && cell.locked === undefined) continue;
+                && cell.locked === undefined && cell.placement === undefined) continue;
             const held = new Cell(cell.address);
             held.numberFormat = cell.numberFormat?.openedIn(this.culture);
             held.alignment = cell.alignment;
-            held.font = cell.font;
+            held.font = cell.font?.under(this.workbook.normalFont);
             held.fill = cell.fill;
             held.borders = cell.borders;
             held.locked = cell.locked;
+            held.placement = cell.placement;
             this.#cells.set(cell.address.key, held);
         }
     }
@@ -684,7 +904,10 @@ export class Sheet {
     }
 
     #opened(level: AxisFormat): AxisFormat {
-        return level.numberFormat === undefined ? level : level.replacing({ numberFormat: level.numberFormat.openedIn(this.culture) });
+        if (level.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
+        const parts = { ...(level.numberFormat === undefined ? {} : { numberFormat: level.numberFormat.openedIn(this.culture) }),
+            ...(level.font === undefined ? {} : { font: level.font.under(this.workbook.normalFont) }) };
+        return 'numberFormat' in parts || 'font' in parts ? level.replacing(parts) : level;
     }
 
     /** The Sheet as a Sheet Document declaring `tables` (ADR-0046, ADR-0047, ADR-0048, ADR-0049, ADR-0071). @internal */
@@ -694,7 +917,7 @@ export class Sheet {
         const cells = [...this.#cells.values()]
             .filter(c => c.entry !== undefined || c.isFormatted)
             .toSorted((a, b) => a.address.compareTo(b.address))
-            .map(c => new SheetDocumentCell(c.address, c.entry, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked));
+            .map(c => new SheetDocumentCell(c.address, c.entry, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked, c.placement));
         return { cells, columns: runs(this.#columnFormats), rows: runs(this.#rowFormats), columnWidths: this.#widthRuns() };
     }
 
@@ -723,6 +946,16 @@ export class Sheet {
         return [...this.#cells.values()].filter(c => c.value !== undefined).map(c => c.address);
     }
 
+    /** How many leading columns may hold a Value: no cell past them does. It is where a walk along a row stops, so it
+     * never falls while the Sheet stands, whatever is cleared or deleted. */
+    get valueColumnCount(): number {
+        return this.#valueColumnCount;
+    }
+
+    #reachColumn(address: CellAddress, value: Value | undefined): void {
+        if (value !== undefined && address.column >= this.#valueColumnCount) this.#valueColumnCount = address.column + 1;
+    }
+
     /** The cell's Value, or `undefined` for a blank cell. */
     getValue(address: CellAddress): Value | undefined {
         return this.#cells.get(address.key)?.value;
@@ -743,18 +976,30 @@ export class Sheet {
     /**
      * What the cell shows: its Value formatted by its number format under the Sheet's culture, with its alignment
      * resolved (ADR-0046/0047). Without a width, at no particular width — a number in General in full, at fifteen
-     * significant digits. With a width, in a column `width` characters wide (ADR-0047, ADR-0016): General is fitted
+     * significant digits. The Number Format is the one its Conditional Formats show, where one sets it (ADR-0770). With a width, in a column `width` characters wide (ADR-0047, ADR-0016): General is fitted
      * as Excel's General fits it, and a number in any other format whose text is longer cannot be shown.
      */
     getDisplay(address: CellAddress, width?: number): CellDisplay {
         const characters = width === undefined ? undefined : charactersOf(width);
         const value = this.#cells.get(address.key)?.value;
         if (value === undefined) {
-            return { text: '', alignment: resolveAlignment(this.getAlignment(address), undefined), isNumber: false, cannotShow: false, colour: undefined };
+            return { text: '', alignment: resolveAlignment(this.getAlignment(address), undefined), isNumber: false, cannotShow: false, colour: undefined, fill: undefined };
         }
-        const format = this.getNumberFormat(address);
-        const { text, cannotShow, colour } = characters === undefined ? format.format(value, this.culture) : format.formatIn(value, this.culture, characters);
-        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
+        const format = this.getLook(address).numberFormat ?? this.getNumberFormat(address);
+        const { text, cannotShow, colour, fill } = characters === undefined ? format.format(value, this.culture) : format.formatIn(value, this.culture, characters);
+        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour, fill };
+    }
+
+    /**
+     * What the cell shows, written under `culture` rather than the Sheet's own: its Value, computed under the Sheet's
+     * culture, formatted as {@link Sheet.getDisplay} formats it at no particular width. For whoever says a cell's figure
+     * elsewhere than on the Sheet, as a Board says it to an AI (ADR-0761, ADR-0800).
+     */
+    getDisplayIn(address: CellAddress, culture: Culture): CellDisplay {
+        const value = this.#cells.get(address.key)?.value;
+        if (value === undefined) return this.getDisplay(address);
+        const { text, cannotShow, colour, fill } = (this.getLook(address).numberFormat ?? this.getNumberFormat(address)).format(value, culture);
+        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour, fill };
     }
 
     /** Takes text as the user typed it into a cell, read under the Sheet's culture, and recalculates. @internal */
@@ -781,15 +1026,20 @@ export class Sheet {
     /** Excel's Ctrl+Enter (ADR-0050 item 5): `typed` read as entered in `enteredAt`, written into every cell of `cells`. @internal */
     enterInto(cells: readonly CellAddress[], enteredAt: CellAddress, typed: string): SheetChange {
         const entered = this.#readTyped(enteredAt, typed, false).entry;
-        if (entered?.isFormula !== true) return this.enterMany(cells.map(cell => [cell, typed] as const), false);
+        // Of a Merged Cell, its first cell (ADR-0877).
+        const written = cells.filter(cell => !this.#merged.isCovered(cell));
+        if (entered?.isFormula !== true) return this.enterMany(written.map(cell => [cell, typed] as const), false);
         const entries: [CellAddress, Entry | undefined][] = [];
-        for (const cell of cells) entries.push([cell, entered.movedBy(cell.row - enteredAt.row, cell.column - enteredAt.column)]);
+        for (const cell of written) entries.push([cell, entered.movedBy(cell.row - enteredAt.row, cell.column - enteredAt.column)]);
         return this.#writeTyped(entries, []);
     }
 
     /** One typed text read into `address`: its Entry, and the format typing it implies for a General cell, if any. */
     #readTyped(address: CellAddress, text: string, pasted: boolean): { entry: Entry | undefined; implied: NumberFormat | undefined } {
         if (text.length === 0 || text.startsWith('=')) {
+            // An Unread Cell's own text given back leaves it as it is (ADR-0835).
+            const held = this.#cells.get(address.key)?.entry;
+            if (held?.unread !== undefined && held.formula === text) return { entry: held, implied: undefined };
             let entry: Entry | undefined;
             try {
                 entry = Entry.parse(text, this.culture);
@@ -797,7 +1047,7 @@ export class Sheet {
                 if (!pasted || !(e instanceof FormulaSyntaxError)) throw e;
                 entry = Entry.fromValue(Value.fromText(text));
             }
-            return { entry: entry === undefined ? undefined : this.inDeclaredCase(this.inOwnName(entry)), implied: undefined };
+            return { entry: entry === undefined ? undefined : this.inDeclaredCase(this.inOwnName(entry), address), implied: undefined };
         }
         // A date or a percentage typed into a General cell gives the cell its format, as in Excel.
         const parsed = parseConstantWithFormat(text, this.culture);
@@ -809,7 +1059,7 @@ export class Sheet {
             if (!pasted || !(e instanceof FormulaSyntaxError)) throw e;
             signed = undefined;
         }
-        if (signed !== undefined) return { entry: this.inDeclaredCase(this.inOwnName(signed)), implied: undefined };
+        if (signed !== undefined) return { entry: this.inDeclaredCase(this.inOwnName(signed), address), implied: undefined };
         // A plain number typed into a cell that shows percentages is read as a percentage (LVL-015, ADR-0047 second run). Only typed.
         if (!pasted && value.kind === 'number' && this.getNumberFormat(address).isPercent && isPlainNumber(text, this.culture)) {
             value = Value.fromNumber(value.number / 100);
@@ -857,11 +1107,6 @@ export class Sheet {
         return cell;
     }
 
-    /** Sets or clears one cell's Entry, and recalculates. @internal */
-    setEntry(address: CellAddress, entry: Entry | undefined): SheetChange {
-        return this.setEntries([[address, entry]]);
-    }
-
     /** Sets or clears several cells' Entries as one change, with one recalculation. A later pair for the same cell wins. @internal */
     setEntries(entries: Iterable<EntryOfCell>): SheetChange {
         const changed = new Set<number>();
@@ -886,7 +1131,56 @@ export class Sheet {
         return this.#recalculate(new SheetCellSet([...changed].map(key => new SheetCell(this, CellAddress.fromKey(key)))), rows);
     }
 
-    #register(formulaCell: CellAddress, formula: Node): void {
+    /** The Formula of a cell as it is computed: with the Defined Names it reads bound (ADR-0832). */
+    #computed(formulaCell: CellAddress, formula: Node): Node {
+        return this.#bound.get(formulaCell.key) ?? formula;
+    }
+
+    /** Binds the Defined Names a Formula reads, as the Workbook defines them now (ADR-0832). */
+    #bindNames(formulaCell: CellAddress, formula: Node): Node {
+        this.#bound.delete(formulaCell.key);
+        if (namesRead(formula).length === 0 && [...formula.structuredReferences()].every(r => this.workbook.tables.has(ignoreCaseKey(r.structured.table)))) {
+            this.#nameReaders.delete(formulaCell.key);
+            return formula;
+        }
+        this.#nameReaders.add(formulaCell.key);
+        const text = defined(this.#cells.get(formulaCell.key)?.entry?.formula, 'the Formula\'s text');
+        const bound = this.#withNames(text, formulaCell);
+        if (bound === undefined) return formula;
+        this.#bound.set(formulaCell.key, bound);
+        return bound;
+    }
+
+    /** The text of the Formula of `at`, or of a rule, read with the Defined Names it reads bound, or `undefined` where it reads none that is defined. */
+    #withNames(text: string, at: CellAddress, isRule = false): Node | undefined {
+        try {
+            return bindNames(text, {
+                sheet: this, row: at.row, isRule,
+                find: (name, qualifier, from) => this.workbook.findName(name, qualifier, from),
+                table: name => this.workbook.tableRead(name, this, at),
+            });
+        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- names nested deeper than the engine computes: the Formula is refused, as one typed so deep is (ADR-0832)
+            if (!(e instanceof FormulaSyntaxError)) throw e;
+            return ErrorNode.refusal;
+        }
+    }
+
+    /** Reads again every Formula that reads a name, after the Defined Names changed: the cells to compute (ADR-0832). @internal */
+    rebindNames(): SheetCell[] {
+        const readers = [...this.#nameReaders].map(key => CellAddress.fromKey(key));
+        for (const address of readers) {
+            const entry = this.#cells.get(address.key)?.entry;
+            if (entry !== undefined) this.#reregister(address, entry);
+        }
+        return readers.map(address => new SheetCell(this, address));
+    }
+
+    #register(formulaCell: CellAddress, typed: Node): void {
+        if (this.#cells.get(formulaCell.key)?.entry?.unread !== undefined) {
+            this.#unreadCells.add(formulaCell.key);
+            this.workbook.hasHeldUnread = true;
+        }
+        const formula = this.#bindNames(formulaCell, typed);
         const areas: Area[] = [];
         const remote: Reference[] = [];
         for (const reference of formula.references()) {
@@ -913,17 +1207,29 @@ export class Sheet {
             this.#registerRemote(formulaCell, remote);
         }
         this.#registerTableReaders(formulaCell, formula);
+        // What a range computed in the Formula covers is known as it is computed, as OFFSET's is (ADR-0834).
+        if (computesARange(formula)) this.#volatileFormulas.add(formulaCell.key);
         // The calls read once: a chain of a hundred thousand Formulas registers each (recalculation.json).
         for (const call of formula.calls()) {
-            if (call.function === undefined) continue;
+            if (call.function === undefined) {
+                const key = ignoreCaseKey(call.name);
+                const callers = this.#customCallers.get(key);
+                if (callers === undefined) this.#customCallers.set(key, new Set([formulaCell.key]));
+                else callers.add(formulaCell.key);
+                continue;
+            }
             if (call.name === 'TODAY') this.#todayReaders.add(formulaCell.key);
             if (volatileFunctions.has(call.name)) this.#volatileFormulas.add(formulaCell.key);
-            if (call.name === 'RAND' || call.name === 'RANDBETWEEN') this.#randomReaders.add(formulaCell.key);
+            if (drawingFunctions.has(call.name)) this.#randomReaders.add(formulaCell.key);
             if (call.name === 'SUBTOTAL' || call.name === 'AGGREGATE') this.#subtotalReaders.add(formulaCell.key);
         }
     }
 
-    #unregister(formulaCell: CellAddress, formula: Node): void {
+    #unregister(formulaCell: CellAddress, typed: Node): void {
+        const formula = this.#computed(formulaCell, typed);
+        this.#bound.delete(formulaCell.key);
+        this.#nameReaders.delete(formulaCell.key);
+        this.#unreadCells.delete(formulaCell.key);
         for (const reference of formula.references()) {
             const area = reference.area;
             if (this.isLocal(reference) && area.isSingleCell) {
@@ -937,6 +1243,14 @@ export class Sheet {
         this.#unregisterTableReaders(formulaCell, formula);
         this.#todayReaders.delete(formulaCell.key);
         this.#volatileFormulas.delete(formulaCell.key);
+        if (this.#customCallers.size > 0) {
+            for (const call of formula.calls()) {
+                if (call.function !== undefined) continue;
+                const key = ignoreCaseKey(call.name);
+                const callers = this.#customCallers.get(key);
+                if (callers?.delete(formulaCell.key) === true && callers.size === 0) this.#customCallers.delete(key);
+            }
+        }
         this.#randomReaders.delete(formulaCell.key);
         this.#subtotalReaders.delete(formulaCell.key);
     }
@@ -1100,14 +1414,19 @@ export class Sheet {
 
     /** Forgets and rebuilds the dependency graph from every Formula held. @internal */
     rebuildDependencies(): void {
+        this.workbook.forgetLooks();
         this.#cellDependents.clear();
         this.#areaPrecedents.clear();
         for (const formulaCell of this.#remoteReferences.keys()) this.#unregisterRemote(CellAddress.fromKey(formulaCell));
         this.#tableReaders.clear();
         this.#todayReaders.clear();
         this.#volatileFormulas.clear();
+        this.#customCallers.clear();
         this.#randomReaders.clear();
         this.#subtotalReaders.clear();
+        this.#nameReaders.clear();
+        this.#unreadCells.clear();
+        this.#bound.clear();
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
             if (parsed !== undefined) this.#register(cell.address, parsed);
@@ -1119,7 +1438,7 @@ export class Sheet {
     /** The cell's Cell Format as it shows: each part the cell's own, else its row's, else its column's, else the part's default (ADR-0047, ADR-0071, SH-38). */
     getCellFormat(address: CellAddress): CellFormat {
         const recorded = this.#ownFormat(address);
-        return new CellFormat(recorded.numberFormat, recorded.alignment, recorded.font, recorded.fill, this.getBorders(address), recorded.locked);
+        return new CellFormat(recorded.numberFormat, recorded.alignment, recorded.font, recorded.fill, this.getBorders(address), recorded.locked, recorded.placement);
     }
 
     /** The cell's Cell Format as it records it, cell over row over column, its Borders its own four sides. */
@@ -1160,6 +1479,64 @@ export class Sheet {
         return this.#cells.get(address.key)?.locked ?? this.#rowFormats.get(address.row)?.locked ?? this.#columnFormats.get(address.column)?.locked ?? true;
     }
 
+    /** The cell's Text Placement, as it takes effect: cell over row over column (ADR-0873). */
+    getTextPlacement(address: CellAddress): TextPlacement {
+        return this.#cells.get(address.key)?.placement ?? this.#rowFormats.get(address.row)?.placement ?? this.#columnFormats.get(address.column)?.placement
+            ?? TextPlacement.default;
+    }
+
+    /**
+     * The cells that wrap and hold text (ADR-0873), in no particular order: what an automatic row is as tall as. With
+     * `rows`, only those of the rows it holds.
+     */
+    *wrappedTexts(rows?: ReadonlySet<number>): Generator<{ readonly address: CellAddress; readonly text: string }> {
+        for (const { address, value, placement } of this.#cellsOf(rows)) {
+            if (value?.kind !== 'text' || !(placement ?? this.getTextPlacement(address)).wrap) continue;
+            const { text } = this.getDisplay(address);
+            if (text !== '') yield { address, text };
+        }
+    }
+
+    /**
+     * The largest size of a Font on each row that has one larger than the Normal Font's, in points (ADR-0875): the row's own
+     * record, whether or not it holds anything, and each cell it holds. A size a whole column records counts on the rows that
+     * hold something in it. With `rows`, only the rows it holds.
+     */
+    largestFontSizes(rows?: ReadonlySet<number>): ReadonlyMap<number, number> {
+        const normal = this.workbook.normalFont.size;
+        const largest = new Map<number, number>();
+        const take = (row: number, size: number | undefined): void => {
+            if (size !== undefined && size > (largest.get(row) ?? normal)) largest.set(row, size);
+        };
+        for (const [row, level] of this.#rowFormats) if (rows?.has(row) !== false) take(row, level.font?.size);
+        // A cell without a Font of its own has its row's, counted above, or its column's.
+        const columnHasSize = [...this.#columnFormats.values()].some(({ font }) => font?.size !== undefined);
+        for (const { address, font } of this.#cellsOf(rows)) {
+            if (font !== undefined) take(address.row, font.size);
+            else if (columnHasSize) take(address.row, this.getFont(address).size);
+        }
+        return largest;
+    }
+
+    /** The typefaces the Sheet's columns, rows and cells name, each once (ADR-0875). @internal */
+    namedFonts(): ReadonlySet<string> {
+        const names = new Set<string>();
+        const take = (font: CellFont | undefined): void => { if (font?.name !== undefined) names.add(font.name); };
+        for (const level of this.#columnFormats.values()) take(level.font);
+        for (const level of this.#rowFormats.values()) take(level.font);
+        for (const cell of this.#cells.values()) take(cell.font);
+        return names;
+    }
+
+    // The cells held, or those of `rows`: a few rows are read row by row, so an edit does not walk every cell the Sheet holds.
+    *#cellsOf(rows: ReadonlySet<number> | undefined): Generator<Cell> {
+        if (rows !== undefined && rows.size * columnCount < this.#cells.size) {
+            for (const row of rows) for (const { key } of this.cellsIn(new Area(row, 0, row, columnCount - 1))) yield defined(this.#cells.get(key), 'a cell held');
+            return;
+        }
+        for (const cell of this.#cells.values()) if (rows?.has(cell.address.row) !== false) yield cell;
+    }
+
     /** Locked as the whole row records it, or `undefined` when it records none (ADR-0650). */
     getRowLocked(row: number): boolean | undefined {
         return this.#rowFormats.get(checkRow(row))?.locked;
@@ -1168,6 +1545,300 @@ export class Sheet {
     /** Locked as the whole column records it, or `undefined` when it records none (ADR-0650). */
     getColumnLocked(column: number): boolean | undefined {
         return this.#columnFormats.get(checkColumn(column))?.locked;
+    }
+
+    // ---- Conditional Formats (Sheet.ConditionalFormats.cs; ADR-0770) ----
+
+    /** The Sheet's Conditional Formats, in the order of their precedence, the first first (ADR-0770). Change them through a `SheetEdit`. */
+    get conditionalFormats(): readonly ConditionalFormat[] {
+        return this.#conditionalFormats;
+    }
+
+    /**
+     * What the Sheet's Conditional Formats show on the cell, by the Values as they stand (ADR-0770 section 2): each part
+     * from the first rule that holds on it and sets the part. `ConditionalLook.none` for a cell none holds on.
+     */
+    getLook(address: CellAddress): ConditionalLook {
+        return this.#conditionalFormats.length === 0 ? ConditionalLook.none : this.#judgeNow().lookAt(address);
+    }
+
+    /**
+     * What the Sheet's Conditional Formats draw in the cell besides its text, by the Values as they stand (ADR-0772 section
+     * 4): the first Data Bar's bar and the first Icon Set's icon, and whether the number is shown with them. `undefined`
+     * for a cell in which none draws.
+     */
+    getShownDrawing(address: CellAddress): ShownDrawing | undefined {
+        return this.#conditionalFormats.length === 0 ? undefined : this.#judgeNow().drawingAt(address);
+    }
+
+    #judgeNow(): ConditionalJudge {
+        const { looksVersion } = this.workbook;
+        if (this.#judge?.version !== looksVersion) {
+            this.#judge = { version: looksVersion, judge: new ConditionalJudge(this, this.#conditionalFormats) };
+        }
+        return this.#judge.judge;
+    }
+
+    /**
+     * The Cell Format the cell is painted with: `getCellFormat`, under the parts its Conditional Formats show (ADR-0770
+     * section 3). A line a look sets on a side shows on that edge over the lines recorded there, read the same from either
+     * cell; the upper cell's, or the left one's, where both looks set one.
+     */
+    getShownFormat(address: CellAddress): CellFormat {
+        const recorded = this.getCellFormat(address);
+        if (this.#conditionalFormats.length === 0) return recorded;
+        const look = this.getLook(address);
+        const above = address.row > 0 ? this.getLook(new CellAddress(address.row - 1, address.column)).bottom : undefined;
+        const below = address.row < rowCount - 1 ? this.getLook(new CellAddress(address.row + 1, address.column)).top : undefined;
+        const before = address.column > 0 ? this.getLook(new CellAddress(address.row, address.column - 1)).right : undefined;
+        const after = address.column < columnCount - 1 ? this.getLook(new CellAddress(address.row, address.column + 1)).left : undefined;
+        const { font, borders } = recorded;
+        return new CellFormat(look.numberFormat ?? recorded.numberFormat, recorded.alignment,
+            font.with({ colour: look.fontColour, bold: look.bold, italic: look.italic, underline: look.underline, strikethrough: look.strikethrough }),
+            look.fill ?? recorded.fill,
+            new CellBorders({
+                top: above ?? look.top ?? borders.top, bottom: look.bottom ?? below ?? borders.bottom,
+                left: before ?? look.left ?? borders.left, right: look.right ?? after ?? borders.right,
+            }),
+            recorded.locked, recorded.placement);
+    }
+
+    /** Puts `rules` in place of the Sheet's: whether any was another. What they show may change on any row. @internal */
+    putConditionalFormats(rules: readonly ConditionalFormat[]): SheetChange {
+        const now = this.#conditionalFormats;
+        if (now === rules || (now.length === rules.length && now.every((rule, i) => rule.equals(elementAt(rules, i))))) return SheetChange.none;
+        this.#conditionalFormats = rules;
+        this.#judge = undefined;
+        this.workbook.forgetLooks();
+        return SheetChange.none.reformattingUnnamedRows();
+    }
+
+    /** Whether what a rule shows can move on a row no change names, since it reads beyond the row (ADR-0770 section 3). @internal */
+    get looksReachOtherRows(): boolean {
+        return this.#conditionalFormats.some(readsBeyondItsRow);
+    }
+
+    /** Whether a Conditional Format's Formula calls a volatile function, a Custom Function declared so among them (ADR-0843). */
+    get #hasVolatileRules(): boolean {
+        const custom = this.workbook.volatileCustomFunctions;
+        return this.#conditionalFormats.some(rule => rule.formulas.some(formula => [...this.#boundRule(formula).calls()]
+            .some(call => (call.function === undefined ? custom.includes(ignoreCaseKey(call.name)) : volatileFunctions.has(call.name)))));
+    }
+
+    /** The Values of the cells in `ranges` that are not blank, each cell once, in row-major order. @internal */
+    valuesIn(ranges: readonly CellRange[]): Value[] {
+        const keys = new Set<number>();
+        for (const range of ranges) {
+            for (const address of this.cellsIn(new Area(range.first.row, range.first.column, range.last.row, range.last.column))) keys.add(address.key);
+        }
+        return [...keys].toSorted((a, b) => a - b).map(key => this.#cells.get(key)?.value).filter(value => value !== undefined);
+    }
+
+    /**
+     * What a rule's Formula answers for the cell at `at`, its relative References moved `rows` down and `columns` across
+     * from where they are written; `undefined` where it waits for data, meets a cycle or is refused.
+     *
+     * @internal
+     */
+    ruleAnswer(formula: Judging, at: CellAddress, rows: number, columns: number): Value | undefined {
+        const read = this.#ruleOperand(formula, at, rows, columns, (evaluator, computed) => (isMulti(computed) ? evaluator.toArray(computed).at(0, 0) : evaluator.scalarOf(computed)));
+        return read === undefined || read.value?.isRefused === true ? undefined : read.value ?? Value.fromNumber(0);
+    }
+
+    // What `read` makes of what a rule's Formula evaluates to for the cell at `at`; `undefined` where it waits, or reads a cell in a cycle or refused.
+    #ruleOperand<T>(rule: Judging, at: CellAddress, rows: number, columns: number, read: (evaluator: Evaluator, computed: Operand) => T): { readonly value: T } | undefined {
+        const readers = this.workbook.settledReaders();
+        const { evaluator } = defined(readers.bySheet.get(this), 'a Sheet\'s reader');
+        const formula = this.#boundRule(rule);
+        if (this.#waits(formula)) return undefined;
+        for (const written of formula.references()) {
+            if (Sheet.#taintOfRule(readers, this, wrapReference(written, rows, columns)) !== undefined) return undefined;
+        }
+        // What a Reference a function computes reads is met as it is read (ADR-0124).
+        Object.assign(readers.reads, { met: undefined, metRefusal: false });
+        evaluator.self = at;
+        evaluator.offset = { rows, columns };
+        const value = read(evaluator, evaluator.evaluateResult(formula));
+        const { met, metRefusal } = readers.reads;
+        return met !== undefined || metRefusal ? undefined : { value };
+    }
+
+    // A rule's Formula with the Defined Names it reads bound, kept until the Workbook changes: every cell of a rule asks (ADR-0832).
+    #boundRule({ formula, node }: Judging): Node {
+        const { bound } = defined(this.workbook.settledReaders().bySheet.get(this), 'a Sheet\'s reader');
+        const known = bound.get(node);
+        if (known !== undefined) return known;
+        const read = namesRead(node).length === 0 ? node : this.#withNames(formula, new CellAddress(0, 0), true) ?? node;
+        bound.set(node, read);
+        return read;
+    }
+
+    // What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads `$A$1:$A$9999`.
+    static #taintOfRule(readers: SettledReaders, sheet: Sheet, reference: Reference): Taint {
+        const named = reference.isThreeD
+            ? sheet.workbook.span(defined(reference.sheetName, 'a span\'s first Sheet'), defined(reference.lastSheetName, 'a span\'s last Sheet'))
+            : [sheet.sheetNamed(reference.sheetName)];
+        let taint: Taint;
+        for (const target of named ?? []) { // oxlint-disable-line ex-grid/no-stand-in-default -- a span an end of which no Sheet has reads no Sheet (ADR-0331 §7)
+            if (target === undefined) continue;
+            const { reader, taints } = defined(readers.bySheet.get(target), 'a Sheet\'s reader');
+            const { row1, column1, row2, column2 } = reference.area;
+            const key = `${String(row1)}:${String(column1)}:${String(row2)}:${String(column2)}`;
+            if (!taints.has(key)) taints.set(key, Sheet.#taintOfArea(reader, reference.area));
+            taint = worse(taint, taints.get(key));
+        }
+        return taint;
+    }
+
+    // ---- Data Validations (Sheet.DataValidations.cs; ADR-0773) ----
+
+    /** The Sheet's Data Validations, no cell in two of them (ADR-0773). Change them through a `SheetEdit`. */
+    get dataValidations(): readonly DataValidation[] {
+        return this.#dataValidations;
+    }
+
+    /** The Data Validation of the cell at `address`, or `undefined` for a cell with none (ADR-0773). */
+    dataValidationAt(address: CellAddress): DataValidation | undefined {
+        return this.#dataValidations.find(validation => validation.covers(address));
+    }
+
+    /**
+     * Whether what the cell at `address` holds breaks its Data Validation, by the Values as they stand (ADR-0773 sections 2 and
+     * 5): what Circle Invalid Data marks. Not for a cell with none, nor while the cell or its rule waits for data. What an
+     * entry would break is `Workbook.judgeEntry`'s.
+     */
+    breaksValidation(address: CellAddress): boolean {
+        const validation = this.dataValidationAt(address);
+        if (validation === undefined || validation.rule.kind === 'any') return false;
+        const value = this.getValue(address);
+        if (value === undefined && validation.ignoreBlank) return false;
+        if (value?.isRefused === true || (value?.isError === true && (value.error === '#GETTING_DATA' || value.error === '#CIRC!'))) return false;
+        const { rule, corner } = validation;
+        const rows = address.row - corner.row;
+        const columns = address.column - corner.column;
+        if (rule.kind === 'list') return value === undefined || !rule.items.some(item => itemMatches(item, value, this.culture));
+        if (rule.kind === 'listFrom') {
+            const values = this.#sourceValues(validation, address);
+            return values !== undefined && (value === undefined || !values.some(({ value: each }) => valuesMatch(each, value)));
+        }
+        // Microsoft's IgnoreBlank: a blank cell named as an operand lets everything in.
+        if (validation.ignoreBlank && validation.operands.some(operand => this.#namesBlank(operand, rows, columns))) return false;
+        const answer = this.ruleAnswer(defined(validation.judged, 'the Formula of a rule judged on each cell'), address, rows, columns);
+        return answer !== undefined && !(answer.kind === 'boolean' ? answer.boolean : answer.kind === 'number' && answer.number !== 0);
+    }
+
+    /**
+     * What the drop-down of the cell at `address` offers (ADR-0773 section 4): the items of its list, or the values its source
+     * names now, blanks left out; `undefined` for a cell whose Data Validation is no list, or while the source waits for data.
+     */
+    validationChoices(address: CellAddress): readonly ValidationChoice[] | undefined {
+        const validation = this.dataValidationAt(address);
+        if (validation?.rule.kind === 'list') {
+            return validation.rule.items.map(item => {
+                const { value, implied } = parseConstantWithFormat(item, this.culture);
+                return Object.freeze({ text: item, value, format: implied ?? NumberFormat.general });
+            });
+        }
+        return validation?.rule.kind === 'listFrom' ? this.#sourceValues(validation, address) : undefined;
+    }
+
+    // The values a list's source names for the cell at `address`, in order, as its cells show them; `undefined` where it waits.
+    #sourceValues(validation: DataValidation, address: CellAddress): readonly ValidationChoice[] | undefined {
+        const source = defined(validation.source, 'the source of a list read from cells');
+        const node = stoodFor(this.#boundRule(source));
+        const rows = address.row - validation.corner.row;
+        const columns = address.column - validation.corner.column;
+        const read = this.#ruleOperand(source, address, rows, columns, (evaluator, computed): readonly ValidationChoice[] => {
+            if (computed.kind === 'area') {
+                const owner = computed.cells instanceof StagedReader ? computed.cells.sheet : this;
+                return [...owner.cellsIn(computed.area)].toSorted((a, b) => a.compareTo(b)).map(cell => owner.#choiceAt(cell)).filter(choice => choice !== undefined);
+            }
+            const values = evaluator.toArray(computed);
+            // A spill read through A1# is cells too, and shown as they are.
+            const spill = computed.isSpillRange && node.kind === 'reference' ? wrapReference(node.reference, rows, columns) : undefined;
+            const owner = spill === undefined ? undefined : this.sheetNamed(spill.sheetName);
+            const choices: ValidationChoice[] = [];
+            for (let r = 0; r < values.rows; r++) {
+                for (let c = 0; c < values.columns; c++) {
+                    const value = values.at(r, c);
+                    if (value === undefined) continue;
+                    const cell = spill === undefined || owner === undefined ? undefined : owner.#choiceAt(new CellAddress(spill.row1 + r, spill.column1 + c));
+                    choices.push(cell ?? Object.freeze({ text: NumberFormat.general.format(value, this.culture).text, value, format: NumberFormat.general }));
+                }
+            }
+            return choices;
+        });
+        return read?.value;
+    }
+
+    // A cell as a list offers it: its Value, as the cell shows it; `undefined` for a blank.
+    #choiceAt(address: CellAddress): ValidationChoice | undefined {
+        const value = this.getValue(address);
+        if (value === undefined || (value.kind === 'text' && value.text === '')) return undefined;
+        const display = this.getDisplay(address);
+        return Object.freeze({ text: display.cannotShow ? value.toString() : display.text, value, format: this.getNumberFormat(address) });
+    }
+
+    // Whether an operand is a Reference to one cell, and that cell is blank.
+    #namesBlank(judging: Judging, rows: number, columns: number): boolean {
+        const operand = stoodFor(this.#boundRule(judging));
+        if (operand.kind !== 'reference' || operand.reference.isThreeD || operand.reference.shape !== 'cell' || operand.reference.spilled) return false;
+        const reference = wrapReference(operand.reference, rows, columns);
+        const owner = this.sheetNamed(reference.sheetName);
+        return owner !== undefined && owner.getValue(new CellAddress(reference.row1, reference.column1)) === undefined;
+    }
+
+    /** The Sheet's rules, as one state. @internal */
+    get rules(): SheetRules {
+        return { formats: this.#conditionalFormats, validations: this.#dataValidations, annotations: this.#annotations };
+    }
+
+    /** Puts `rules` in place of the Sheet's: what `putConditionalFormats`, `putDataValidations` and `putAnnotations` do. @internal */
+    putRules(rules: SheetRules): SheetChange {
+        return SheetChange.merge([this.putConditionalFormats(rules.formats), this.putDataValidations(rules.validations), this.putAnnotations(rules.annotations)]);
+    }
+
+    // ---- Annotations (Sheet.Annotations.cs; ADR-0776) ----
+
+    /** The Sheet's Notes and Comment Threads, by row and then by column (ADR-0776). Change them through a `SheetEdit`. */
+    get annotations(): readonly AnnotatedCell[] {
+        return this.#annotations.list;
+    }
+
+    /** The Note or the Comment Thread on the cell at `address`, or `undefined` for a cell with neither (ADR-0776). */
+    annotationAt(address: CellAddress): CellAnnotation | undefined {
+        return this.#annotations.at(address);
+    }
+
+    /** Puts `annotations` in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may. @internal */
+    putAnnotations(annotations: Annotations): SheetChange {
+        if (this.#annotations.equals(annotations)) return SheetChange.none;
+        this.#annotations = annotations;
+        return SheetChange.none.reformattingUnnamedRows();
+    }
+
+    /** Puts `validations` in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may. @internal */
+    putDataValidations(validations: readonly DataValidation[]): SheetChange {
+        const now = this.#dataValidations;
+        if (now === validations || (now.length === validations.length && now.every((each, i) => each.equals(elementAt(validations, i))))) return SheetChange.none;
+        this.#dataValidations = validations;
+        return SheetChange.none.reformattingUnnamedRows();
+    }
+
+    /** Every Sheet of `workbook` as a Formula outside its cells reads it: the Values published, with nothing staged. @internal */
+    static settledReadersOf(workbook: Workbook): SettledReaders {
+        const reads: ReadState = { met: undefined, metRefusal: false, metUnread: false };
+        const bySheet = new Map<Sheet, SettledReader>();
+        for (const sheet of workbook.sheets) {
+            const reader = new StagedReader(sheet, new Map(), () => undefined, new Map(), reads, undefined,
+                name => {
+                    const other = workbook.find(name);
+                    return other === undefined ? undefined : bySheet.get(other)?.reader;
+                },
+                (first, last) => workbook.span(first, last)?.map(s => defined(bySheet.get(s), 'a Sheet\'s reader').reader));
+            bySheet.set(sheet, { reader, evaluator: new Evaluator(reader, sheet.culture), taints: new Map(), bound: new Map() });
+        }
+        return { reads, bySheet };
     }
 
     // ---- Frozen Panes (Sheet.FrozenPanes.cs; ADR-0730) ----
@@ -1504,7 +2175,7 @@ export class Sheet {
 
     /** The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650). @internal */
     protectedRefusal(): SheetRefusal {
-        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats, its column widths and its rows and columns stay as they are.`);
+        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its notes and comments, its column widths, its row heights and its rows and columns stay as they are.`);
     }
 
     /** Why a Protected Sheet refuses a sort, which Excel's refuses on a protected sheet unless it allows sorting (ADR-0732). @internal */
@@ -1637,6 +2308,7 @@ export class Sheet {
      * Any other range sets its cells.
      */
     #applyCellFormatOn(range: CellRange, change: CellFormatChange): CellFormatOutcome {
+        if (change.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
         const rowsBefore = new Map(this.#rowFormats);
         const columnsBefore = new Map(this.#columnFormats);
         const wholeColumns = range.isWholeColumns;
@@ -1649,24 +2321,25 @@ export class Sheet {
         for (const address of touched) if (!shownBefore.has(address.key)) shownBefore.set(address.key, this.#ownFormat(address));
         if (wholeColumns) {
             if (wholeRows) {
-                for (const row of this.#rowFormats.keys()) setAxis(this.#rowFormats, row, underWholeSheet(defined(this.#rowFormats.get(row), 'a row\'s level'), change));
+                for (const row of this.#rowFormats.keys()) setAxis(this.#rowFormats, row, underWholeSheet(defined(this.#rowFormats.get(row), 'a row\'s level'), change, this.workbook.normalFont));
             }
             for (let column = range.first.column; column <= range.last.column; column++) {
                 // Nothing lies under a column: a part at its default records nothing. The whole Sheet has no outer edge (the twelfth run, case 15).
                 const level = this.#columnFormats.get(column) ?? AxisFormat.empty;
-                const next = change.applyTo(level.over(defaultCellFormat), wholeRows ? PlaceInRange.inside : new PlaceInRange(false, false, column === range.first.column, column === range.last.column));
+                const next = change.applyTo(level.over(defaultCellFormat), wholeRows ? PlaceInRange.inside : new PlaceInRange(false, false, column === range.first.column, column === range.last.column),
+                    this.workbook.normalFont);
                 setAxis(this.#columnFormats, column, level.with(change, next, defaultCellFormat));
             }
         } else {
             // General, General alignment or no Fill on a row is recorded only where a column's would otherwise show through.
             const columnLevels = [...this.#columnFormats.values()];
             const formatted = change.numberFormat !== undefined && columnLevels.some(f => f.numberFormat !== undefined);
-            const aligned = change.alignment !== undefined && columnLevels.some(f => f.alignment !== undefined);
+            const aligned = change.setsAlignment && columnLevels.some(f => f.alignment !== undefined);
             const filled = change.fill !== undefined && columnLevels.some(f => f.fill !== undefined);
             const locks = change.locked !== undefined && columnLevels.some(f => f.locked !== undefined);
             for (let row = range.first.row; row <= range.last.row; row++) {
                 const level = this.#rowFormats.get(row) ?? AxisFormat.empty;
-                const next = change.applyTo(level.over(defaultCellFormat), new PlaceInRange(row === range.first.row, row === range.last.row, false, false));
+                const next = change.applyTo(level.over(defaultCellFormat), new PlaceInRange(row === range.first.row, row === range.last.row, false, false), this.workbook.normalFont);
                 const recorded = level.with(change, next, defaultCellFormat);
                 setAxis(this.#rowFormats, row, new AxisFormat(
                     formatted ? next.numberFormat : recorded.numberFormat,
@@ -1674,7 +2347,8 @@ export class Sheet {
                     recorded.font,
                     filled ? next.fill : recorded.fill,
                     recorded.borders,
-                    locks ? next.locked : recorded.locked));
+                    locks ? next.locked : recorded.locked,
+                    recorded.placement));
             }
         }
         return this.#formatCells(touched, change, range, shownBefore, { rows: rowsBefore, columns: columnsBefore });
@@ -1694,7 +2368,8 @@ export class Sheet {
         } else {
             for (const cell of this.#cells.values()) if (cell.address.row >= range.first.row && cell.address.row <= range.last.row) touched.push(cell.address);
             for (const [column, level] of this.#columnFormats) {
-                if (!(change.setsFont && level.font !== undefined) && !(borders !== undefined && level.borders !== undefined)) continue;
+                if (!(change.setsFont && level.font !== undefined) && !(borders !== undefined && level.borders !== undefined)
+                    && !(change.setsPlacement && level.placement !== undefined) && !(change.turnsLeft && level.alignment !== undefined)) continue;
                 for (let row = range.first.row; row <= range.last.row; row++) touched.push(new CellAddress(row, column));
             }
             if (borders !== undefined && !samePart(borders.left, borders.insideVertical)) {
@@ -1718,7 +2393,7 @@ export class Sheet {
             if (before.has(address.key)) continue;
             before.set(address.key, { address, state: this.#stateAt(address).recorded });
             const shown = shownBefore?.get(address.key) ?? this.#ownFormat(address);
-            const next = change.applyTo(shown, range === undefined ? PlaceInRange.alone : PlaceInRange.of(range, address));
+            const next = change.applyTo(shown, range === undefined ? PlaceInRange.alone : PlaceInRange.of(range, address), this.workbook.normalFont);
             let cell = this.#cells.get(address.key);
             const existing = cell !== undefined;
             cell ??= new Cell(address);
@@ -1906,8 +2581,9 @@ export class Sheet {
      */
     static recalculateWorkbook(workbook: Workbook, changed: SheetCellSet, initiator: Sheet, initiatorRows: Set<number>): Map<Sheet, SheetChange> {
         // Read once, so every NOW of the Workbook in one recalculation answers the same moment.
-        const moment = workbook.nowSource?.();
+        const moment = workbook.readMoment();
         for (const sheet of workbook.sheets) sheet.#moment = moment;
+        workbook.forgetLooks();
         const rows = new Map<Sheet, Set<number>>(workbook.sheets.map(s => [s, s === initiator ? initiatorRows : new Set<number>()]));
         const changes = new Map<Sheet, SheetChange[]>(workbook.sheets.map(s => [s, []]));
         const add = (pass: Map<Sheet, SheetChange>): void => {
@@ -1949,7 +2625,7 @@ export class Sheet {
         // 1. Everything the change can reach, and every volatile Formula, whatever the change (ADR-0124).
         const dirty = new SheetCellSet(changed);
         if (withVolatile) {
-            for (const sheet of workbook.sheets) for (const key of sheet.#volatileFormulas) dirty.add(new SheetCell(sheet, CellAddress.fromKey(key)));
+            for (const sheet of workbook.sheets) for (const cell of sheet.#volatileCells()) dirty.add(cell);
         }
         const queue: SheetCell[] = [...dirty];
         for (let head = 0; head < queue.length; head++) {
@@ -1992,7 +2668,10 @@ export class Sheet {
         // A Reference a volatile function computes is read as it stands after this recalculation: a cell still to
         // compute is computed first, on demand, and a Formula that reaches itself that way is #CIRC! (ADR-0124).
         const inProgress = new SheetCellSet();
-        const reads: ReadState = { met: undefined, metRefusal: false };
+        const reads: ReadState = { met: undefined, metRefusal: false, metUnread: false };
+        // What stands on an Unread Cell's Value is followed only where the Workbook holds one (ADR-0835).
+        const holdsUnread = workbook.sheets.some(s => s.#unreadCells.size > 0);
+        const unread = new Map<Sheet, Map<number, boolean>>(workbook.sheets.map(s => [s, new Map()]));
         const readers = new Map<Sheet, { reader: StagedReader; evaluator: Evaluator }>();
 
         // One Formula, once: in dependency order, or first, on demand, when a computed Reference reads it before its turn.
@@ -2004,14 +2683,16 @@ export class Sheet {
             inProgress.add(target);
             const { reader, evaluator } = defined(readers.get(sheet), 'a Sheet\'s reader');
             const anchor = defined(sheet.#cells.get(address.key), 'the Formula\'s cell');
-            const node = defined(anchor.entry?.parsed, 'the cell\'s Formula');
+            const node = sheet.#computed(address, defined(anchor.entry?.parsed, 'the cell\'s Formula'));
             const outer = evaluator.self;
             evaluator.self = address;
             // The outer Formula's reads so far are its own; this one's start from none.
             const outerMet = reads.met;
             const outerMetRefusal = reads.metRefusal;
+            const outerMetUnread = reads.metUnread;
             reads.met = undefined;
             reads.metRefusal = false;
+            reads.metUnread = false;
             let value: Value;
             const tainted = sheet.#taint(node, reader);
             const sheetArrays = arraysOf(sheet);
@@ -2040,7 +2721,7 @@ export class Sheet {
             }
             // A refused Anchor whose array's shape its text settles spills refusals over that shape (2026-10-13, decided with the user).
             if (value.isRefused) {
-                const shape = knownShape(node, r => sheet.sheetNamed(r.sheetName) !== undefined);
+                const shape = knownShape(node, r => sheet.sheetNamed(r.sheetName) !== undefined, name => workbook.customFunction(name) !== undefined);
                 if (shape !== undefined && (shape.rows > 1 || shape.columns > 1)) {
                     const refusals = new ValueArray(shape.rows, shape.columns);
                     for (let r = 0; r < shape.rows; r++) {
@@ -2052,6 +2733,8 @@ export class Sheet {
             }
             reads.met = outerMet;
             reads.metRefusal = outerMetRefusal;
+            defined(unread.get(sheet), 'a Sheet\'s Formulas that read an Unread Cell').set(address.key, reads.metUnread);
+            reads.metUnread = outerMetUnread;
             evaluator.self = outer;
             inProgress.delete(target);
             sheetStaged.set(address.key, value);
@@ -2066,7 +2749,7 @@ export class Sheet {
                     const cell = new SheetCell(sheet, address);
                     return formulas.has(cell) ? compute(cell) : undefined;
                 },
-                arraysOf(sheet), reads,
+                arraysOf(sheet), reads, holdsUnread ? unread.get(sheet) : undefined,
                 name => {
                     const other = workbook.find(name);
                     return other === undefined ? undefined : readers.get(other)?.reader;
@@ -2096,14 +2779,15 @@ export class Sheet {
         // 3. Publish, all at once.
         const result = new Map<Sheet, SheetChange>();
         for (const sheet of workbook.sheets) {
-            const change = sheet.#publish(stagedOf(sheet), arraysOf(sheet), recalculatedOf(sheet), defined(rows.get(sheet), 'a Sheet\'s rows'));
+            const change = sheet.#publish(stagedOf(sheet), arraysOf(sheet), recalculatedOf(sheet), defined(rows.get(sheet), 'a Sheet\'s rows'), defined(unread.get(sheet), 'a Sheet\'s Formulas that read an Unread Cell'));
             if (change !== undefined) result.set(sheet, change);
         }
         return result;
     }
 
     /** Publishes what a pass computed on this Sheet: the Anchors' arrays, then every staged Value. `undefined` when the pass neither reached the Sheet nor holds rows for it. */
-    #publish(staged: Map<number, Value | undefined>, arrays: Map<number, ValueArray | undefined>, recalculated: CellAddress[], rows: Set<number>): SheetChange | undefined {
+    #publish(staged: Map<number, Value | undefined>, arrays: Map<number, ValueArray | undefined>, recalculated: CellAddress[], rows: Set<number>,
+        unread: ReadonlyMap<number, boolean>): SheetChange | undefined {
         if (staged.size === 0 && arrays.size === 0 && recalculated.length === 0 && rows.size === 0) return undefined;
         for (const [key, array] of arrays) {
             const anchor = this.#cells.get(key);
@@ -2113,11 +2797,19 @@ export class Sheet {
             }
         }
         const valueChanges: CellAddress[] = [];
+        // A mark that comes or goes is painted again whatever the Value did (ADR-0835).
+        for (const [key, reads] of unread) {
+            const cell = this.#cells.get(key);
+            if (cell === undefined || cell.readsUnread === reads) continue;
+            cell.readsUnread = reads;
+            for (let r = 0; r < (cell.array?.rows ?? 1); r++) rows.add(cell.address.row + r); // oxlint-disable-line ex-grid/no-stand-in-default -- a result of one Value is shown in one row
+        }
         for (const [key, value] of staged) {
             const cell = this.#cells.get(key);
             const old = cell?.value;
             if (cell !== undefined) {
                 cell.value = value;
+                this.#reachColumn(cell.address, value);
                 if (cell.isEmpty) this.#cells.delete(key);
             }
             if (!Value.unchanged(old, value)) {
@@ -2138,8 +2830,7 @@ export class Sheet {
      * ADR-0180). A cycle comes before a wait, and a wait before a refusal.
      */
     #taint(node: Node, reader: StagedReader): Value | undefined {
-        let gettingData = this.#readsWaitingTable(node) || this.#waitsForToday(node) || this.#waitsForNow(node) || this.#waitsForSeed(node);
-        let refused = this.#readsRefusingTable(node);
+        let taint: Taint = this.#waits(node) ? '#GETTING_DATA' : this.#readsRefusingTable(node) ? 'refused' : undefined;
         for (const reference of node.references()) {
             // A 3D Reference reads its rectangle on every Sheet of its span (ADR-0331 §7).
             let targets: readonly CellReader[];
@@ -2150,17 +2841,27 @@ export class Sheet {
                 targets = one === undefined ? [] : [one];
             }
             for (const target of targets) {
-                if (!(target instanceof StagedReader)) continue;
-                for (const address of target.sheet.cellsIn(reference.area)) {
-                    const value = target.read(address);
-                    if (value?.isError !== true) continue;
-                    if (value.error === '#CIRC!') return value;
-                    if (value.error === '#GETTING_DATA') gettingData = true;
-                    if (value.isRefused) refused = true;
-                }
+                if (target instanceof StagedReader) taint = worse(taint, Sheet.#taintOfArea(target, reference.area));
             }
+            if (taint === '#CIRC!') break;
         }
-        return gettingData ? Value.fromError('#GETTING_DATA') : refused ? Value.refusal : undefined;
+        return taint === undefined ? undefined : taint === 'refused' ? Value.refusal : Value.fromError(taint);
+    }
+
+    /** Whether a Formula waits for a Linked Table's rows, the Sheet Day, the moment or the seed. */
+    #waits(node: Node): boolean {
+        return this.#readsWaitingTable(node) || this.#waitsForToday(node) || this.#waitsForNow(node) || this.#waitsForSeed(node);
+    }
+
+    static #taintOfArea(target: StagedReader, area: Area): Taint {
+        let taint: Taint;
+        for (const address of target.sheet.cellsIn(area)) {
+            const value = target.read(address);
+            if (value?.isError !== true) continue;
+            if (value.error === '#CIRC!') return '#CIRC!';
+            taint = worse(taint, value.error === '#GETTING_DATA' ? '#GETTING_DATA' : value.isRefused ? 'refused' : undefined);
+        }
+        return taint;
     }
 
     // ---- Spilled arrays (Sheet.Spill.cs) ----
@@ -2175,6 +2876,7 @@ export class Sheet {
         const set = (cell: Cell, value: Value | undefined): void => {
             if (Value.unchanged(cell.value, value)) return;
             cell.value = value;
+            this.#reachColumn(cell.address, value);
             changed.push(cell.address);
         };
         const claimed = new Map<number, { anchor: CellAddress; value: Value }>();
@@ -2189,6 +2891,15 @@ export class Sheet {
             const origin = anchor.address;
             // Past the Sheet's edge, Excel's or the Workbook's size (ADR-0460), it is #SPILL! as Excel's is.
             let blocked = !this.workbook.size.holds(origin, array.rows, array.columns);
+            // Nor does an array spill into a table, or in one (ADR-0833).
+            if (!blocked) {
+                const spill = new CellRange(origin, new CellAddress(origin.row + array.rows - 1, origin.column + array.columns - 1));
+                blocked = this.workbook.heldNames.tables.some(t => t.sheet === this && overlaps(t.range, spill));
+            }
+            // An array of several cells lies over no Merged Cell, its Anchor's among them (ADR-0877).
+            if (!blocked && !this.#merged.isEmpty && (array.rows > 1 || array.columns > 1)) {
+                blocked = this.#merged.touching(new CellRange(origin, new CellAddress(origin.row + array.rows - 1, origin.column + array.columns - 1))).length > 0;
+            }
             for (let r = 0; r < array.rows && !blocked; r++) {
                 for (let c = 0; c < array.columns && !blocked; c++) {
                     if (r === 0 && c === 0) continue;
@@ -2222,6 +2933,22 @@ export class Sheet {
         return changed;
     }
 
+    /**
+     * What the cell at `address` shows that the engine did not compute, or could not show as the file it came from does
+     * (ADR-0835): an Unread Cell's saved Value, a Value computed from one, or a Value whose Number Format the engine does not
+     * read. `undefined` for every other cell, and for one that shows nothing.
+     */
+    unreadMark(address: CellAddress): UnreadMark | undefined {
+        const cell = this.#cells.get(address.key);
+        if (cell?.value === undefined) return undefined;
+        const source = cell.spilledFrom === undefined ? cell : this.#cells.get(cell.spilledFrom.key);
+        const reason = source?.entry?.unread?.reason;
+        if (source !== undefined && reason !== undefined) return { kind: 'formula', reason, anchor: source.address.toString() };
+        if (source?.entry?.formula !== undefined && source.readsUnread) return { kind: 'dependent' };
+        const format = this.getNumberFormat(address);
+        return format.isUnread && cell.value.kind === 'number' ? { kind: 'numberFormat', code: format.code } : undefined;
+    }
+
     /** The Anchor whose array gives a cell its Value, or `undefined` for a cell no array spills into (ADR-0125). */
     spilledFrom(address: CellAddress): CellAddress | undefined {
         return this.#cells.get(address.key)?.spilledFrom;
@@ -2234,9 +2961,39 @@ export class Sheet {
         return this.#moment;
     }
 
-    /** Whether any Formula of this Sheet calls a volatile function. @internal */
+    /** Whether any Formula of this Sheet, a Conditional Format's among them, calls a volatile function. @internal */
     get hasVolatileFormulas(): boolean {
-        return this.#volatileFormulas.size > 0;
+        return this.#volatileFormulas.size > 0 || this.#hasVolatileRules || this.workbook.volatileCustomFunctions.some(key => this.#customCallers.has(key));
+    }
+
+    /** The Formula cells of this Sheet that call a volatile function, a Custom Function declared so among them. */
+    #volatileCells(): SheetCell[] {
+        return [
+            ...[...this.#volatileFormulas].map(key => new SheetCell(this, CellAddress.fromKey(key))),
+            ...this.workbook.calledAtEveryChange.flatMap(key => this.customCallers(key)),
+        ];
+    }
+
+    /** The Formula cells of this Sheet that call the function of that name, folded, which Excel does not have (ADR-0843). @internal */
+    customCallers(key: string): SheetCell[] {
+        const callers = this.#customCallers.get(key);
+        return callers === undefined ? [] : [...callers].map(cell => new SheetCell(this, CellAddress.fromKey(cell)));
+    }
+
+    /** What each Formula of this Sheet that calls a declared Custom Function shows, in address order: one Value, or the array it spills. @internal */
+    customResults(): { readonly cell: CellAddress; readonly rows: readonly (readonly Value[])[] }[] {
+        const cells = new Set([...this.#customCallers].filter(([key]) => this.workbook.customFunction(key) !== undefined).flatMap(([, callers]) => [...callers]));
+        return [...cells].map(key => CellAddress.fromKey(key)).toSorted((a, b) => a.compareTo(b)).flatMap(address => {
+            const cell = defined(this.#cells.get(address.key), 'a Formula\'s cell');
+            const value = defined(cell.value, 'a Formula\'s Value');
+            if (value.isError && value.error === '#CIRC!') return [];
+            const { array } = cell;
+            if (array === undefined) return [{ cell: address, rows: [[value]] }];
+            return [{
+                cell: address,
+                rows: Array.from({ length: array.rows }, (_, r) => Array.from({ length: array.columns }, (__, c) => array.at(r, c) ?? Value.fromNumber(0))),
+            }];
+        });
     }
 
     /** One recalculation of `cells`, on any Sheet of the Workbook, started from this Sheet, with every volatile Formula: what it changed here. @internal */
@@ -2262,7 +3019,7 @@ export class Sheet {
         return [...this.#subtotalReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
     }
 
-    /** The Formula cells of this Sheet that call `RAND` or `RANDBETWEEN`. @internal */
+    /** The Formula cells of this Sheet that call `RAND`, `RANDBETWEEN` or `RANDARRAY`. @internal */
     get randomReaders(): SheetCell[] {
         return [...this.#randomReaders].map(key => new SheetCell(this, CellAddress.fromKey(key)));
     }
@@ -2292,26 +3049,98 @@ export class Sheet {
     /**
      * Completion for the Formula being typed (ADR-0051, ADR-0058): the declared functions and the Workbook's Linked
      * Tables whose names begin with the name at the caret, the columns of one of its tables after `Table[`, and an
-     * argument's values where it takes one of a fixed list (`completeFormula`).
+     * argument's values where it takes one of a fixed list (`completeFormula`). `at` is the cell the Formula is typed in,
+     * whose table its brackets may read with no name before them (ADR-0833).
      */
-    complete(text: string, caret: number): FormulaCompletion | undefined {
+    complete(text: string, caret: number, at?: CellAddress): FormulaCompletion | undefined {
         const tables = [...this.workbook.tables.values()].toSorted((a, b) => a.order - b.order);
         return completeFormula(text, caret, tables.map(t => t.name),
-            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns);
+            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions, this.workbook.namesOffered(this),
+            this.workbook.heldNames.tables.map(t => ({ name: t.name, columns: t.columns, holdsFormula: t.sheet === this && at !== undefined && t.range.contains(at) })));
+    }
+
+    /** The argument hint for the Formula being typed (`formulaHintAt`), the Workbook's Custom Functions among the functions it knows (ADR-0843). */
+    hint(text: string, caret: number): ArgumentHint | undefined {
+        return formulaHintAt(text, caret, this.workbook.customFunctions);
     }
 
     /**
      * The References in the Formula being edited (ADR-0057), a qualifier naming this Sheet by its name as it is now
      * (`formulaReferences`). A structured reference is kept only when its Linked Table is declared with that
      * column: one naming a table or a column that is not names nothing, as a Reference to another Sheet does not. A
-     * declared table still waiting for its data is kept.
+     * declared table still waiting for its data is kept. One that reads a Sheet Table on this Sheet names its cells
+     * (ADR-0833); `at` is the cell the Formula is typed in, whose row `[@Revenue]` reads.
      */
-    references(text: string): readonly FormulaReference[] {
-        return formulaReferences(text, this.#name).filter(r => r.linkedColumn === undefined || this.#isDeclared(r.linkedColumn));
+    references(text: string, at?: CellAddress): readonly FormulaReference[] {
+        const tableCells = (written: string): CellRange | undefined => {
+            const reference = readStructuredReference(written, 0)?.reference;
+            const table = reference === undefined ? undefined
+                : this.workbook.heldNames.tables.find(t => t.sheet === this && (reference.table.length > 0 ? equalsIgnoreCase(t.name, reference.table) : at !== undefined && t.range.contains(at)));
+            const cells = reference === undefined || table === undefined ? undefined : cellsOf(table, reference, this, at?.row);
+            return cells instanceof CellRange ? cells : undefined;
+        };
+        return formulaReferences(text, this.#name, tableCells).filter(r => r.linkedColumn === undefined || this.#isDeclared(r.linkedColumn));
     }
 
     #isDeclared(column: LinkedTableColumn): boolean {
         return this.workbook.tables.get(ignoreCaseKey(column.table))?.columnIndex.has(ignoreCaseKey(column.column)) === true;
+    }
+
+    // ---- Sheet Tables (Sheet.Tables.cs; ADR-0833) ----
+
+    /** The Sheet's tables, in the order they were defined. Define and change one through `Workbook.do`. */
+    get tables(): readonly SheetTable[] {
+        return this.workbook.heldNames.tables.filter(t => t.sheet === this).map(withoutHolder);
+    }
+
+    /** What a header cell names its column: a text as it is, any other Value as it shows, and nothing for a blank. @internal */
+    headerText(address: CellAddress): string | undefined {
+        const entry = this.getEntry(address);
+        if (entry === undefined) return undefined;
+        const { value, shown } = this.autoFilterCell(address);
+        return value?.kind === 'text' ? value.text : shown;
+    }
+
+    /** What a cell records, its Entry and its own Cell Format. @internal */
+    recordedAt(address: CellAddress): CellState {
+        return this.#stateAt(address).recorded;
+    }
+
+    /** Whether a cell records any part of a Cell Format of its own. @internal */
+    isFormatted(address: CellAddress): boolean {
+        return this.#cells.get(address.key)?.isFormatted === true;
+    }
+
+    /** Whether a cell of `range` holds a constant. @internal */
+    holdsConstant(range: CellRange): boolean {
+        for (const address of range.cells()) if (this.getEntry(address)?.isFormula === false) return true;
+        return false;
+    }
+
+    /** Whether a cell of `range` is of a Spill Range, or anchors an array of several. @internal */
+    holdsSpill(range: CellRange): boolean {
+        for (const cell of this.#cells.values()) {
+            if ((cell.spilledFrom !== undefined || (cell.array !== undefined && cell.array.rows * cell.array.columns > 1)) && range.contains(cell.address)) return true;
+        }
+        return false;
+    }
+
+    /** The blank rows below `table` and the blank columns beside it, where `touched` reaches the first of them. @internal */
+    roomBeside(table: HeldTable, touched: readonly CellRange[]): TableRoom {
+        const { first, last } = table.range;
+        const { size } = this.workbook;
+        const reaches = (top: number, left: number, right: number): boolean => right >= left && touched.some(r => r.first.row <= top && r.last.row >= top && r.first.column <= right && r.last.column >= left);
+        const below = !table.hasTotals && last.row + 1 < size.rows && reaches(last.row + 1, first.column, last.column);
+        const beside = table.hasHeaders && last.column + 1 < size.columns && reaches(first.row, last.column + 1, last.column + 1);
+        if (!below && !beside) return { rows: 0, columns: 0 };
+        let row = size.rows;
+        let column = size.columns;
+        for (const { address, entry, value } of this.#cells.values()) {
+            if (entry === undefined && value === undefined) continue;
+            if (address.row > last.row && address.column >= first.column && address.column <= last.column) row = Math.min(row, address.row);
+            if (address.column > last.column && address.row >= first.row && address.row <= last.row) column = Math.min(column, address.column);
+        }
+        return { rows: below ? row - last.row - 1 : 0, columns: beside ? column - last.column - 1 : 0 };
     }
 
     // ---- Linked Tables (Sheet.LinkedTables.cs) ----
@@ -2444,7 +3273,8 @@ export class Sheet {
     }
 
     /** Whether a Linked Table's column holds a refusal (ADR-0047; 2026-10-12, decided with the user). @internal */
-    columnHoldsRefusal(name: string, column: string): boolean {
+    columnHoldsRefusal(name: string, column: string | undefined): boolean {
+        if (column === undefined) return false;
         const table = this.workbook.tables.get(ignoreCaseKey(name));
         if (table?.data === undefined) return false;
         const index = table.columnIndex.get(ignoreCaseKey(column));
@@ -2453,14 +3283,14 @@ export class Sheet {
 
     #readsRefusingTable(node: Node): boolean {
         for (const reference of node.structuredReferences()) {
-            if (this.columnHoldsRefusal(reference.table, reference.column)) return true;
+            if (this.columnHoldsRefusal(reference.structured.table, reference.structured.columnAlone)) return true;
         }
         return false;
     }
 
     #readsWaitingTable(node: Node): boolean {
         for (const reference of node.structuredReferences()) {
-            const table = this.workbook.tables.get(ignoreCaseKey(reference.table));
+            const table = this.workbook.tables.get(ignoreCaseKey(reference.structured.table));
             if (table !== undefined && table.data === undefined) return true;
         }
         return false;
@@ -2556,14 +3386,33 @@ export class Sheet {
             q => (other(q) ? this.#name : q));
     }
 
-    /** A typed Formula with every structured reference to a declared Linked Table written in the declared case (ticket 180). The same instance when nothing changes. @internal */
-    inDeclaredCase(entry: Entry): Entry {
+    /** A typed Formula with every Defined Name in it written in the case it is defined in, as Excel writes it (ADR-0832). The same instance when nothing changes. */
+    #inDefinedCase(entry: Entry): Entry {
+        if (entry.formula === undefined || entry.parsed === undefined) return entry;
+        const spelled = new Map<number, string>();
+        for (const name of namesRead(entry.parsed)) {
+            const held = this.workbook.findName(name.name, name.sheetName, this);
+            const spelling = held?.name ?? (name.sheetName === undefined && !name.called ? this.workbook.findTable(name.name)?.table.name : undefined);
+            if (spelling !== undefined) spelled.set(name.position, spelling);
+        }
+        const rewritten = spelled.size === 0 ? entry.formula : rewriteNames(entry.formula, spelled);
+        return rewritten === entry.formula ? entry : Entry.fromFormula(rewritten);
+    }
+
+    /** A typed Formula with every structured reference to a declared Linked Table, and every Defined Name, written in the declared case (ticket 180, ADR-0832). The same instance when nothing changes. @internal */
+    inDeclaredCase(typed: Entry, address: CellAddress): Entry {
+        const entry = this.#inDefinedCase(typed);
         const formula = entry.formula;
         if (entry.parsed === undefined || formula?.includes('[') !== true) return entry;
-        const rewritten = rewriteStructuredReferences(formula, (table, column) => {
-            const declared = this.workbook.tables.get(ignoreCaseKey(table));
-            const index = declared?.columnIndex.get(ignoreCaseKey(column));
-            return declared === undefined || index === undefined ? undefined : { table: declared.name, column: defined(declared.columns[index], 'a column') };
+        const rewritten = rewriteStructuredReferences(formula, reference => {
+            const table = this.workbook.tableRead(reference.table, this, address);
+            if (table !== undefined) return reference.of(table.name, column => table.columns[columnIndexOf(table, column)] ?? column).write();
+            // Excel refuses one that names no table outside every table; there is nothing it could read (ADR-0833).
+            if (reference.table.length === 0) throw new FormulaSyntaxError(formula, 0, `${reference.write()} names no table, and ${address.toString()} is in none.`);
+            const declared = this.workbook.tables.get(ignoreCaseKey(reference.table));
+            const column = reference.columnAlone;
+            const index = column === undefined ? undefined : declared?.columnIndex.get(ignoreCaseKey(column));
+            return declared === undefined || index === undefined ? undefined : reference.of(declared.name, () => defined(declared.columns[index], 'a column')).write();
         });
         return rewritten === formula ? entry : Entry.fromFormula(rewritten);
     }
@@ -2588,12 +3437,12 @@ export class Sheet {
         return list;
     }
 
-    /** The Formula cells with a qualified Reference. @internal */
+    /** The Formula cells with a qualified Reference, or that read a name (ADR-0832). @internal */
     qualifiedFormulas(): CellAddress[] {
         const list: CellAddress[] = [];
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
-            if (parsed !== undefined && [...parsed.references()].some(r => r.sheetName !== undefined)) list.push(cell.address);
+            if (parsed !== undefined && (this.#nameReaders.has(cell.address.key) || [...parsed.references()].some(r => r.sheetName !== undefined))) list.push(cell.address);
         }
         return list;
     }
@@ -2645,7 +3494,13 @@ export class Sheet {
                     return undefined;
                 case 'boolean':
                 case 'error':
+                case 'array':
                 case 'intersection':
+                case 'invoke':
+                case 'lambda':
+                case 'range':
+                case 'union':
+                case 'single':
                 case 'let':
                 case 'missing':
                 case 'name':
@@ -2780,6 +3635,291 @@ export class Sheet {
             .filter(address => this.#cells.get(address.key)?.entry !== undefined);
     }
 
+    // ---- Row heights (Sheet.RowHeight.cs; ADR-0873) ----
+
+    /** The heights set by hand on the Sheet's rows, in points (ADR-0873); a row in none is automatic, as tall as what it shows. */
+    get rowHeights(): SheetRowHeights {
+        return this.#rowHeights;
+    }
+
+    /** Sets the height of every row `rows` spans, in points; `undefined` makes them automatic again. @internal */
+    setRowHeight(rows: CellRange, height: number | undefined): SheetChange {
+        return this.putRowHeights(this.#rowHeights.set(rows.first.row, rows.last.row, height));
+    }
+
+    /** Puts every row's height to `heights`, and says whether that changed one. @internal */
+    putRowHeights(heights: SheetRowHeights): SheetChange {
+        if (this.#rowHeights.equals(heights)) return SheetChange.none;
+        this.#rowHeights = heights;
+        return SheetChange.rowsResized;
+    }
+
+    // The heights after an insertion or deletion of rows, as the columns' widths go with theirs (ADR-0046).
+    #heightsAfter(edit: StructuralEdit, formatInserted: boolean): SheetRowHeights {
+        const now = this.#rowHeights;
+        if (edit.axis !== 'rows') return now;
+        return edit.isInsert ? now.inserted(edit.start, edit.count, formatInserted).within(rowCount - 1) : now.deleted(edit.start, edit.count);
+    }
+
+    // ---- Merged Cells (Sheet.Merge.cs; ADR-0877) ----
+
+    /**
+     * The Sheet's Merged Cells (CONTEXT.md, Merged Cell; ADR-0877): none unless merged. `SheetEdit.mergeCells` and
+     * `SheetEdit.unmergeCells` change them, insertions and deletions move them, and the Sheet Document records them.
+     */
+    get mergedCells(): MergedCells {
+        return this.#merged;
+    }
+
+    /** Puts the Merged Cells to `merged`, every spilled array laid out again against them, and says what that changed. @internal */
+    putMergedCells(merged: MergedCells): SheetChange {
+        if (this.#merged.equals(merged)) return SheetChange.none;
+        this.#merged = merged;
+        const anchors = new SheetCellSet(this.anchors);
+        return anchors.size === 0 ? SheetChange.cellsMerged : SheetChange.merge([this.recalculateCells(anchors), SheetChange.cellsMerged]);
+    }
+
+    // The Merged Cells after an insertion or deletion.
+    #mergedAfter(edit: StructuralEdit): MergedCells {
+        return edit.isInsert ? this.#merged.inserted(edit.axis, edit.start, edit.count, this.#edgeOf(edit.axis)) : this.#merged.deleted(edit.axis, edit.start, edit.count);
+    }
+
+    /** The refusal of an Entry written into the first of `cells` that is covered, or `undefined` where none is. @internal */
+    coveredRefusal(cells: Iterable<CellAddress>): SheetRefusal | undefined {
+        if (this.#merged.isEmpty) return undefined;
+        for (const cell of cells) {
+            const merged = this.#merged.at(cell);
+            if (merged !== undefined && !merged.first.equals(cell)) {
+                return new SheetRefusal('mergedCellCovered', `${cell.toString()} is covered by the Merged Cell ${merged.toString()}, which holds its Entry in ${merged.first.toString()}.`, cell);
+            }
+        }
+        return undefined;
+    }
+
+    // Why `range` cannot be written over: it holds a part of a Merged Cell and not the whole.
+    static #cutRefusal(merged: MergedCells, range: CellRange, what: string): SheetRefusal | undefined {
+        const cut = merged.cutBy(range);
+        return cut === undefined ? undefined : new SheetRefusal('cutsMergedCell', `${what} ${range.toString()} would cut the Merged Cell ${cut.toString()}.`);
+    }
+
+    // Why the Merged Cells `made` cannot be made: one lies over a Sheet Table's cells, each of which is a field of a record
+    // (ADR-0877 section 2, ADR-0833).
+    #tableRefusal(made: readonly CellRange[], what: string): SheetRefusal | undefined {
+        for (const { name, sheet, range } of made.length === 0 ? [] : this.workbook.heldNames.tables) {
+            const over = sheet === this ? made.find(each => overlaps(each, range)) : undefined;
+            if (over !== undefined) return new SheetRefusal('mergeOverTable', `${what} would make the Merged Cell ${over.toString()} over the table '${name}', whose cells stay apart.`);
+        }
+        return undefined;
+    }
+
+    // Why the Merged Cells `made` cannot be made by an edit that merges as it writes: one lies over a table, or would cover
+    // an Annotation, which no reader would then see (ADR-0877 section 1, ADR-0776).
+    #madeRefusal(made: readonly CellRange[], what: string): SheetRefusal | undefined {
+        const overTable = this.#tableRefusal(made, what);
+        if (overTable !== undefined) return overTable;
+        const { list } = this.#annotations;
+        for (const { address } of made.length === 0 ? [] : list) {
+            const over = made.find(range => range.contains(address) && !range.first.equals(address));
+            if (over !== undefined) return new SheetRefusal('mergeWouldDiscard', `${what} would cover the Annotation on ${address.toString()} with the Merged Cell ${over.toString()}.`, address);
+        }
+        return undefined;
+    }
+
+    /** What merging `ranges` does (ADR-0877), or why it is refused. @internal */
+    planMerge(ranges: readonly CellRange[], options: MergeOptions): MergePlan {
+        const refused = (refusal: SheetRefusal): MergePlan => ({ refusal, formats: [], entries: [], merged: this.#merged, annotations: this.#annotations });
+        const formats: { range: CellRange; change: CellFormatChange }[] = [];
+        const entries: EntryOfCell[] = [];
+        const lost: CellAddress[] = [];
+        const notes: AnnotatedCell[] = [];
+        let losesNote = false;
+        const given = options.across === true ? ranges.flatMap(range => this.#rowsAcross(range)) : ranges;
+        const shared = MergedCells.sharing(given);
+        if (shared !== undefined) return refused(new SheetRefusal('cutsMergedCell', `${shared[0].toString()} and ${shared[1].toString()} share a cell, and both cannot be merged.`));
+        for (const range of given) {
+            const cut = Sheet.#cutRefusal(this.#merged, range, 'Merging');
+            if (cut !== undefined) return refused(cut);
+            const held = this.#entriesAndSpills(range);
+            if (range.cellCount > 1 && held.spilled !== undefined) {
+                return refused(new SheetRefusal('mergeCutsArray', `${held.spilled.toString()} is part of a Spill Range; you can't merge a part of an array.`));
+            }
+            const overTable = this.#tableRefusal(range.cellCount > 1 ? [range] : [], 'Merging it');
+            if (overTable !== undefined) return refused(overTable);
+            const [kept, ...others] = held.entries;
+            const look = this.#ownFormat(kept ?? range.first);
+            if (range.cellCount > 1) {
+                const { font, placement } = look;
+                formats.push({ range, change: new CellFormatChange({
+                    numberFormat: look.numberFormat, alignment: options.center === true ? 'center' : look.alignment, fontColour: font.colour, bold: font.bold, italic: font.italic,
+                    underline: font.underline, strikethrough: font.strikethrough, fontName: font.name ?? this.workbook.normalFont.name, fontSize: font.size ?? this.workbook.normalFont.size,
+                    fill: look.fill, locked: look.locked, verticalAlignment: placement.verticalAlignment, wrap: placement.wrap, indent: placement.indent,
+                }) });
+                // The Annotation of the Entry kept goes with it; without one, the first there is stays (ADR-0776).
+                const annotated = this.#annotations.within(range).list;
+                const note = annotated.find(({ address }) => kept?.equals(address) === true) ?? annotated[0];
+                if (note !== undefined) notes.push({ address: range.first, annotation: note.annotation });
+                losesNote ||= annotated.length > 1;
+                const losing = new Map([...others, ...annotated.filter(each => each !== note).map(({ address }) => address)].map(address => [address.key, address]));
+                lost.push(...[...losing.values()].toSorted((a, b) => a.compareTo(b)));
+                if (kept !== undefined && !kept.equals(range.first)) entries.push([kept, undefined], [range.first, this.getEntry(kept)]);
+                for (const other of others) entries.push([other, undefined]);
+            } else if (options.center === true) {
+                formats.push({ range, change: new CellFormatChange({ alignment: 'center' }) });
+            }
+        }
+        const [first] = lost;
+        if (first !== undefined && options.discardOthers !== true) {
+            const holds = `A Merged Cell holds one Entry${losesNote ? ' and one Annotation' : ''}`;
+            return refused(new SheetRefusal('mergeWouldDiscard', lost.length === 1
+                ? `${holds}, and merging would discard the one in ${first.toString()}.`
+                : `${holds}, and merging would discard ${String(lost.length)}, the first in ${first.toString()}.`, first));
+        }
+        const merging = given.filter(range => range.cellCount > 1);
+        return { refusal: undefined, formats, entries, merged: this.#merged.without(given).adding(merging), annotations: this.#annotations.without(merging).with(notes) };
+    }
+
+    // Each row of `range` by itself: down to the last row that holds anything where it is whole columns, as a sort's rows end (ADR-0732).
+    #rowsAcross(range: CellRange): CellRange[] {
+        let last = range.last.row;
+        if (range.isWholeColumns) {
+            last = -1;
+            for (const cell of this.#cells.values()) if (range.contains(cell.address)) last = Math.max(last, cell.address.row);
+        }
+        const rows: CellRange[] = [];
+        for (let row = range.first.row; row <= last; row++) rows.push(new CellRange(new CellAddress(row, range.first.column), new CellAddress(row, range.last.column)));
+        return rows;
+    }
+
+    // The cells of `range` that hold an Entry, in reading order, and the first of its cells that is part of a Spill Range.
+    #entriesAndSpills(range: CellRange): { readonly entries: readonly CellAddress[]; readonly spilled: CellAddress | undefined } {
+        const entries: CellAddress[] = [];
+        let spilled: CellAddress | undefined;
+        for (const address of this.cellsIn(new Area(range.first.row, range.first.column, range.last.row, range.last.column))) {
+            const cell = defined(this.#cells.get(address.key), 'a held cell');
+            const array = cell.array;
+            if ((cell.spilledFrom !== undefined || (array !== undefined && !cell.spillBlocked && (array.rows > 1 || array.columns > 1)))
+                && (spilled === undefined || address.compareTo(spilled) < 0)) spilled = address;
+            if (cell.entry !== undefined) entries.push(address);
+        }
+        return { entries: entries.toSorted((a, b) => a.compareTo(b)), spilled };
+    }
+
+    /**
+     * What pasting `block` over each of `targets`, whole multiples of it, writes (ADR-0877), or why it is refused. A target
+     * is one range, or with `leavesOut` the runs of its rows shown, the others left out (ADR-0733 section 5). @internal
+     */
+    planPaste(block: SheetBlock, targets: readonly (readonly CellRange[])[], leavesOut = false): PastePlan {
+        const refused = (refusal: SheetRefusal): PastePlan => ({ refusal, states: [], merged: this.#merged });
+        let merged = this.#merged;
+        // A later range's state replaces an earlier one's where it stood.
+        const states = new Map<number, AddressedState>();
+        const single = block.source.cellCount === 1;
+        for (const given of targets) {
+            let target = given;
+            const [only] = given;
+            if (single && given.length === 1 && only?.cellCount === 1) {
+                // One cell goes into the Merged Cells it is pasted over, and they stay as they are.
+                const at = merged.at(only.first);
+                if (at !== undefined) {
+                    const covered = this.coveredRefusal([only.first]);
+                    if (covered !== undefined) return refused(covered);
+                    target = [at];
+                }
+            }
+            for (const run of target) {
+                const cut = merged.touching(run).find(each => !holdsRange(run, each) && !(single && leavesOut && this.#takesInFirst(target, each)));
+                if (cut !== undefined) return refused(Sheet.#cutRefusal(merged, run, 'Pasting over') ?? Sheet.#leftOutCut(`Pasting over ${run.toString()}`, cut));
+            }
+            if (single) {
+                for (const placed of target.flatMap(run => [...tiles(block, run)])) {
+                    const state = Sheet.#placedState(block, placed);
+                    states.set(placed.key, { address: placed, state: merged.isCovered(placed) ? state.withEntry(undefined) : state });
+                }
+                continue;
+            }
+            for (const run of target) merged = merged.cleared(run);
+            const made: CellRange[] = [];
+            for (const part of partsOver(block, target)) {
+                const { source, origin } = part;
+                for (const placed of Sheet.#placePart(block, part)) states.set(placed.address.key, placed);
+                for (const each of block.mergedCells) {
+                    if (each.last.row < source.first.row || each.first.row > source.last.row) continue;
+                    if (!holdsRange(source, each)) return refused(Sheet.#leftOutCut('Pasting it', each));
+                    made.push(movedBy(each, origin.row - source.first.row, origin.column - source.first.column));
+                }
+            }
+            const whyNot = this.#madeRefusal(made, `Pasting over ${target.join(', ')}`);
+            if (whyNot !== undefined) return refused(whyNot);
+            merged = merged.adding(made);
+        }
+        return { refusal: undefined, states: [...states.values()], merged };
+    }
+
+    // Whether one Value pasted over the runs `target` goes into the Merged Cell `merged` once, in its first cell: every row of
+    // it that is not written is one nobody sees (ADR-0877 section 6).
+    #takesInFirst(target: readonly CellRange[], merged: CellRange): boolean {
+        return target.some(run => run.contains(merged.first))
+            && this.#hiddenRows.shownRowsOf(merged).flatMap(rows => this.#filteredRows.shownRowsOf(rows)).every(rows => target.some(run => holdsRange(run, rows)));
+    }
+
+    // Refused by name where a Merged Cell's rows would come apart over rows an AutoFilter leaves out (ADR-0733 section 5).
+    static #leftOutCut(what: string, merged: CellRange): SheetRefusal {
+        return new SheetRefusal('cutsMergedCell', `${what} would cut the Merged Cell ${merged.toString()}, some of whose rows are left out.`);
+    }
+
+    // The states one part of a pasted block writes.
+    static *#placePart(block: SheetBlock, { source, origin }: PastedPart): Generator<AddressedState> {
+        const { first } = block.source;
+        const rows = origin.row - source.first.row;
+        const columns = origin.column - source.first.column;
+        for (let row = source.first.row; row <= source.last.row; row++) {
+            for (let column = source.first.column; column <= source.last.column; column++) {
+                const state = block.at(row - first.row, column - first.column);
+                yield { address: new CellAddress(row + rows, column + columns), state: state.withEntry(state.entry?.movedBy(rows, columns)) };
+            }
+        }
+    }
+
+    // The one cell of a block of one, as a paste writes it at `at`.
+    static #placedState(block: SheetBlock, at: CellAddress): CellState {
+        const state = block.at(0, 0);
+        return state.withEntry(state.entry?.movedBy(at.row - block.source.first.row, at.column - block.source.first.column));
+    }
+
+    // The Merged Cells once `source` is filled over `target`, `length` rows or columns at a time (ADR-0877), or why it is refused.
+    // One in the rows `leftOut` is neither made nor taken away, and one partly in them would be cut.
+    #mergedByFill(source: CellRange, target: CellRange, vertical: boolean, length: number, leftOut: HiddenPositions): MergedCells | SheetRefusal {
+        if (this.#merged.isEmpty) return this.#merged;
+        const cut = Sheet.#cutRefusal(this.#merged, source, 'Filling from') ?? Sheet.#cutRefusal(this.#merged, target, 'Filling');
+        if (cut !== undefined) return cut;
+        const made: CellRange[] = [];
+        const first = vertical ? target.first.row - source.first.row : target.first.column - source.first.column;
+        const count = vertical ? target.rowCount : target.columnCount;
+        const patterns = this.#merged.touching(source);
+        const start = vertical ? source.first.row : source.first.column;
+        for (let by = Math.floor(first / length) * length; by < first + count; by += length) {
+            for (const pattern of patterns) {
+                // Where its copy lies along the fill, counted from the target's first row or column.
+                const from = (vertical ? pattern.first.row : pattern.first.column) - start + by - first;
+                const to = (vertical ? pattern.last.row : pattern.last.column) - start + by - first;
+                if (to < 0 || from >= count) continue;
+                if (from < 0 || to >= count) {
+                    return new SheetRefusal('cutsMergedCell', `Filling ${target.toString()} would cut the Merged Cell ${pattern.toString()} it repeats: fill whole copies of ${source.toString()}.`);
+                }
+                const copy = movedBy(pattern, vertical ? by : 0, vertical ? 0 : by);
+                if (leftOut.hasAll(copy.first.row, copy.last.row)) continue;
+                if (leftOut.hasAny(copy.first.row, copy.last.row)) return Sheet.#leftOutCut(`Filling ${target.toString()}`, copy);
+                made.push(copy);
+            }
+        }
+        const kept = new Set(made.map(String));
+        const other = this.#merged.touching(target).find(merged => !kept.has(merged.toString()) && !leftOut.hasAll(merged.first.row, merged.last.row));
+        if (other !== undefined) {
+            return new SheetRefusal('cutsMergedCell', `Filling ${target.toString()} would go over the Merged Cell ${other.toString()}, which ${source.toString()} does not repeat.`);
+        }
+        return this.#madeRefusal(made, `Filling ${target.toString()}`) ?? this.#merged.without(made).adding(made);
+    }
+
     // ---- Insertion and deletion (Sheet.Structure.cs) ----
 
     /** Inserts `count` rows at `row` (ADR-0046/0047). @internal */
@@ -2805,6 +3945,10 @@ export class Sheet {
     /** Whether `edit` would be refused, and why; nothing changes either way. @internal */
     checkStructural(edit: StructuralEdit): SheetRefusal | undefined {
         edit.validate();
+        for (const table of this.workbook.heldNames.tables) {
+            const why = table.sheet === this ? whyNotRestructured(table, edit) : undefined;
+            if (why !== undefined) return new SheetRefusal('tableKeepsRows', why);
+        }
         if (!edit.isInsert) return undefined;
         for (const cell of this.#cells.values()) {
             // Only an Entry stops an insertion, as in Excel.
@@ -2813,6 +3957,13 @@ export class Sheet {
             // Pushed past Excel's edge, or past the Workbook's size (ADR-0460).
             if (moved === undefined || !this.workbook.size.contains(moved)) {
                 return new SheetRefusal('entriesWouldLeaveSheet', `${capitalise(edit.describe())} would push ${cell.address.toString()}, which holds an Entry, off the Sheet.`);
+            }
+        }
+        // Nor is what somebody wrote about a cell dropped without a word (ADR-0776 section 2).
+        for (const { address } of this.#annotations.list) {
+            const moved = edit.move(address);
+            if (moved === undefined || !this.workbook.size.contains(moved)) {
+                return new SheetRefusal('entriesWouldLeaveSheet', `${capitalise(edit.describe())} would push ${address.toString()}, which has a note or a comment, off the Sheet.`);
             }
         }
         return undefined;
@@ -2844,10 +3995,13 @@ export class Sheet {
         const rowsBefore = new Map(this.#rowFormats);
         const columnsBefore = new Map(this.#columnFormats);
         const widthsBefore = this.columnWidthsNow();
+        const heightsBefore = this.#rowHeights;
+        const mergedBefore = this.#merged;
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const outlineBefore = edit.axis === 'rows' ? this.#rowOutline : this.#columnOutline;
         const autoFilterBefore = this.autoFilterState;
+        const rulesBefore = this.#restructureRules(edit);
         const dropped: AddressedState[] = [];
         const rewritten: { address: CellAddress; entry: Entry }[] = [];
         const moved: Cell[] = [];
@@ -2863,7 +4017,9 @@ export class Sheet {
             let entry = cell.entry;
             const parsed = entry?.parsed;
             // ROW() and COLUMN() read their own cell's place, which a move changes without a word of the Formula's.
-            if (parsed !== undefined && !to.equals(cell.address) && readsOwnPlace(parsed)) dirty.add(to.key);
+            if (parsed !== undefined && !to.equals(cell.address) && readsOwnPlace(this.#computed(cell.address, parsed))) dirty.add(to.key);
+            // What a Defined Name stands for may have moved underneath it (ADR-0832).
+            if (this.#nameReaders.has(cell.address.key)) dirty.add(to.key);
             if (entry !== undefined && parsed !== undefined) {
                 const mapped = Entry.rewrite(entry, r => edit.map(r, this));
                 if (mapped !== entry) {
@@ -2878,12 +4034,18 @@ export class Sheet {
             const movedCell = new Cell(to);
             movedCell.entry = entry;
             movedCell.value = entry === undefined ? undefined : cell.value;
+            movedCell.readsUnread = cell.readsUnread;
+            this.#reachColumn(to, movedCell.value);
             if (cell.array !== undefined) dirty.add(to.key);
             movedCell.takeFormatOf(cell);
             moved.push(movedCell);
         }
 
+        const namesBefore = this.workbook.heldNames;
         const elsewhere = this.#rewriteElsewhere(edit);
+        const names = this.workbook.mapNames(r => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r));
+        this.workbook.holdNames(names.tables.some(t => t.sheet === this)
+            ? { ...names, tables: names.tables.map(t => (t.sheet === this ? restructured(t, edit) : t)).filter(t => t !== undefined) } : names);
         const elsewhereBefore = new Map<Sheet, Map<number, CellState>>();
         for (const r of elsewhere.rewritten) if (!elsewhereBefore.has(r.sheet)) elsewhereBefore.set(r.sheet, r.sheet.snapshot());
 
@@ -2892,6 +4054,8 @@ export class Sheet {
         if (edit.isInsert && formatInserted && edit.start > 0) this.#formatInserted(edit, moved);
         this.#shiftAxisFormats(edit, formatInserted);
         this.#shiftColumnWidths(edit, formatInserted);
+        const resized = this.putRowHeights(this.#heightsAfter(edit, formatInserted));
+        this.#merged = this.#mergedAfter(edit);
         const frozenAfter = this.#frozenAfter(edit);
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         const hiddenAfter = this.#hiddenAfter(edit);
@@ -2901,6 +4065,7 @@ export class Sheet {
         this.setAutoFilterState(autoFilterAfter);
         this.rebuildDependencies();
         for (const r of elsewhere.rewritten) r.sheet.#reregister(r.address, r.entry);
+        for (const other of this.workbook.sheets) if (other !== this) elsewhere.dirty.addAll(other.rebindNames());
         const changed = new SheetCellSet([...dirty].map(key => new SheetCell(this, CellAddress.fromKey(key))));
         changed.addAll(elsewhere.dirty);
         // A volatile Formula is recalculated whatever the change (ADR-0124).
@@ -2908,13 +4073,34 @@ export class Sheet {
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         for (const [other, snapshot] of elsewhereBefore) this.workbook.collect(other, other.diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
+        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)), resized,
+            this.#merged.equals(mergedBefore) ? SheetChange.none : SheetChange.cellsMerged])
             .reformattingUnnamedRows();
         return {
-            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
+            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore, mergedBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
-            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter,
+            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore,
         };
+    }
+
+    /** What an insertion or deletion does to the rules of this Sheet, and to the Formulas of every other's (ADR-0770 section 4, ADR-0773 section 6): each list it changed, as it was. */
+    #restructureRules(edit: StructuralEdit): RewrittenRules[] {
+        const before: RewrittenRules[] = [];
+        const elsewhere = (r: Reference): Reference | undefined => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r);
+        for (const sheet of this.workbook.sheets) {
+            const { rules } = sheet;
+            const after: SheetRules = sheet === this
+                ? {
+                    formats: rules.formats.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
+                    validations: rules.validations.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
+                    annotations: rules.annotations.moved(address => edit.move(address)),
+                }
+                : { formats: rules.formats.map(rule => rule.rewritten(elsewhere)), validations: rules.validations.map(rule => rule.rewritten(elsewhere)), annotations: rules.annotations };
+            if (sameInstances(after.formats, rules.formats) && sameInstances(after.validations, rules.validations) && after.annotations === rules.annotations) continue;
+            before.push({ sheet, rules });
+            this.workbook.collect(sheet, sheet.putRules(after));
+        }
+        return before;
     }
 
     /** What an insertion or deletion on this Sheet does to the Formulas of the Workbook's other Sheets (ADR-0331, ADR-0046). Nothing changes yet. */
@@ -2965,7 +4151,11 @@ export class Sheet {
         const refusal = this.check(edit);
         if (refusal !== undefined) throw new SheetRefusedError(refusal);
         // However many steps the edit takes, it is one change (ADR-0180).
-        return this.asOneChange(() => edit.apply(this));
+        return this.asOneChange(() => {
+            const { done: step, followed } = this.workbook.followingTables(this, edit, () => edit.apply(this));
+            return followed === undefined ? step : new SheetStep(step.sheet, SheetChange.merge([step.change, followed.change]),
+                () => SheetChange.merge([followed.undo(), step.undo()]), () => SheetChange.merge([step.redo(), followed.redo()]));
+        });
     }
 
     /** Whether `do` would refuse `edit` as the Sheet stands, and why. @internal */
@@ -2993,12 +4183,14 @@ export class Sheet {
                 const inherited = this.#inherited(address).borders;
                 for (const row of rowsAcross(address, cell.borders ?? inherited, state.borders ?? inherited)) rows.add(row);
             }
+            if (state.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
             cell.numberFormat = state.numberFormat;
             cell.alignment = state.alignment;
             cell.font = state.font;
             cell.fill = state.fill;
             cell.borders = state.borders;
             cell.locked = state.locked;
+            cell.placement = state.placement;
             rows.add(address.row);
             if (!existing) this.#cells.set(address.key, cell);
             else if (cell.isEmpty && cell.value === undefined) this.#cells.delete(address.key);
@@ -3019,9 +4211,12 @@ export class Sheet {
         const before = this.snapshot();
         const shownBefore = this.#shownSnapshot();
         const widthsBefore = this.columnWidthsNow();
+        const heightsBefore = this.#rowHeights;
+        const mergedNow = this.#merged;
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const autoFilterNow = this.autoFilterState;
+        const rulesNow = this.workbook.sheets.map(sheet => ({ sheet, rules: sheet.rules }));
         const recalculated = [...this.restructure(edit.inverse, false).change.recalculated];
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made since
         // is the user's later choice, and stands (ADR-0730 section 2).
@@ -3036,12 +4231,19 @@ export class Sheet {
         this.#rowFormats = new Map(outcome.rowsBefore);
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);
+        this.#rowHeights = outcome.heightsBefore;
+        recalculated.push(...this.putMergedCells(outcome.mergedBefore).recalculated);
         const states: AddressedState[] = [];
         for (const { address, entry } of outcome.rewritten) states.push({ address, state: this.#stateAt(address).recorded.withEntry(entry) });
         for (const d of outcome.dropped) states.push({ address: d.address, state: d.state.recorded });
         recalculated.push(...this.restore(states).recalculated);
         recalculated.push(...this.#putBackElsewhere(outcome.rewrittenElsewhere).recalculated);
-        return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
+        // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
+        for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putRules(rules));
+        recalculated.push(...this.workbook.setNames(this, outcome.namesBefore).recalculated);
+        return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)),
+            this.#rowHeights.equals(heightsBefore) ? SheetChange.none : SheetChange.rowsResized,
+            this.#merged.equals(mergedNow) ? SheetChange.none : SheetChange.cellsMerged])
             .reformattingUnnamedRows();
     }
 
@@ -3049,9 +4251,18 @@ export class Sheet {
 
     /** Copies a rectangle (ADR-0048): its Entries for a paste inside ExSheet, and its Values for anywhere else. A rectangle holding a `#GETTING_DATA` Value is refused whole (ADR-0049). */
     copy(range: CellRange): SheetCopy {
+        return atOnce(this.copying(range));
+    }
+
+    /** Copies as `copy` does, a step at a time, for one too large for a single task (ADR-0980): each step answers how many of
+     * the range's cells are written. The Sheet must not change between two of them ({@link Workbook.beforeChange}). @internal */
+    *copying(range: CellRange): Generator<number, SheetCopy> {
         const area = new Area(range.first.row, range.first.column, range.last.row, range.last.column);
         let waiting: CellAddress | undefined;
+        let looked = 0;
         for (const address of this.cellsIn(area)) {
+            looked += 1;
+            if (looked % copiedCellsAStep === 0) yield 0;
             const value = this.getValue(address);
             if (value?.isError === true && value.error === '#GETTING_DATA' && (waiting === undefined || address.compareTo(waiting) < 0)) waiting = address;
         }
@@ -3059,6 +4270,8 @@ export class Sheet {
             return new SheetCopy(new SheetRefusal('waitingForData',
                 `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA); a copy would carry a wait that means nothing where it lands.`), undefined, undefined, undefined);
         }
+        const mergedCells = this.#merged.touching(range).filter(merged => range.contains(merged.first) && range.contains(merged.last));
+        const firsts = new Map(mergedCells.map(merged => [merged.first.key, merged] as const));
         const states: CellState[] = [];
         let text = '';
         let html = `<table ${excelNamespace}>`;
@@ -3067,19 +4280,25 @@ export class Sheet {
             for (let column = range.first.column; column <= range.last.column; column++) {
                 const address = new CellAddress(row, column);
                 states.push(this.#spilledState(address, range) ?? this.#carriedState(address));
+                if (states.length % copiedCellsAStep === 0) yield states.length;
                 if (column > range.first.column) text += '\t';
                 const value = this.getValue(address);
                 const raw = value?.toString() ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- a blank cell copies as no text, as Excel's does (ADR-0005)
                 const display = this.getDisplay(address);
                 // What a cell that cannot be shown holds is its Value, never the #### it paints (ADR-0016).
                 text += quoteForTsv(display.cannotShow ? raw : display.text);
-                html += cellHtml(value, raw, this.getNumberFormat(address));
+                // A covered cell is part of the one whose span reaches it, and has no cell of its own in the table (ADR-0877).
+                const over = firsts.size === 0 || firsts.has(address.key) ? undefined : this.#merged.at(address);
+                if (over !== undefined && firsts.has(over.first.key)) continue;
+                html += cellHtml(value, raw, this.getNumberFormat(address), firsts.get(address.key));
             }
             text += '\r\n';
             html += '</tr>';
         }
         html += '</table>';
-        return new SheetCopy(undefined, new SheetBlock(range, states), text, html);
+        const inRange = (rule: { readonly ranges: readonly CellRange[] }): boolean => rule.ranges.some(each => overlap(each, range) !== undefined);
+        const rules = { formats: this.#conditionalFormats.filter(inRange), validations: this.#dataValidations.filter(inRange), annotations: this.#annotations.within(range) };
+        return new SheetCopy(undefined, new SheetBlock(range, states, rules, mergedCells), text, html);
     }
 
     /** A spilled cell as a copy carries it (ADR-0125); `undefined` for a cell no array spills into. */
@@ -3138,45 +4357,56 @@ export class Sheet {
         let firstColumn = Number.MAX_SAFE_INTEGER;
         let lastColumn = -1;
         let spilled: CellAddress | undefined;
+        let unread: CellAddress | undefined;
         for (const address of this.cellsIn(area)) {
             const cell = defined(this.#cells.get(address.key), 'a held cell');
             const array = cell.array;
             const spills = cell.spilledFrom !== undefined || (array !== undefined && !cell.spillBlocked && (array.rows > 1 || array.columns > 1));
             if (spills && (spilled === undefined || address.compareTo(spilled) < 0)) spilled = address;
+            if (cell.entry?.unread !== undefined && (unread === undefined || address.compareTo(unread) < 0)) unread = address;
             lastRow = Math.max(lastRow, address.row);
             firstColumn = Math.min(firstColumn, address.column);
             lastColumn = Math.max(lastColumn, address.column);
         }
         if (spilled !== undefined) {
-            return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [] };
+            return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [], rows: new Map() };
+        }
+        if (unread !== undefined) {
+            return { refusal: new SheetRefusal('sortMovesUnread', `${unread.toString()} holds a Formula ExSheet cannot compute, and the Value the file saved for it is for its place alone.`, unread), states: [], rows: new Map() };
         }
         const top = range.first.row + (options.header === true ? 1 : 0);
         const rows: number[] = [];
         // Rows the Sheet hides, and rows its AutoFilter leaves out, keep their places (ADR-0733 section 5).
         for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row) && !this.#filteredRows.has(row)) rows.push(row);
         if (rows.length === 0) {
-            return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [] };
+            return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [], rows: new Map() };
+        }
+        const sorted = this.#merged.touching(new CellRange(new CellAddress(top, range.first.column), new CellAddress(lastRow, range.last.column)))[0];
+        if (sorted !== undefined) {
+            return { refusal: new SheetRefusal('cutsMergedCell', `${range.toString()} holds the Merged Cell ${sorted.toString()}, and a sort would move its rows apart.`), states: [], rows: new Map() };
         }
         const keys = levels.map(level => ({ values: rows.map(row => this.getValue(new CellAddress(row, level.column))), descending: level.descending }));
         for (const [i, { values }] of keys.entries()) {
             const at = values.findIndex(value => value?.isError === true && value.error === '#GETTING_DATA');
             if (at >= 0) {
                 const waiting = new CellAddress(elementAt(rows, at), elementAt(levels, i).column);
-                return { refusal: new SheetRefusal('waitingForData', `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA), so where its row goes is not known.`), states: [] };
+                return { refusal: new SheetRefusal('waitingForData', `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA), so where its row goes is not known.`), states: [], rows: new Map() };
             }
         }
         const order = sortOrder(keys, rows.length, options.caseSensitive === true);
         const states: AddressedState[] = [];
+        const moved = new Map<number, number>();
         order.forEach((from, i) => {
             const source = elementAt(rows, from);
             const target = elementAt(rows, i);
             if (source === target) return;
+            moved.set(source, target);
             const cells: CellState[] = [];
             for (let column = firstColumn; column <= lastColumn; column++) cells.push(this.#carriedState(new CellAddress(source, column)));
             const block = new SheetBlock(new CellRange(new CellAddress(source, firstColumn), new CellAddress(source, lastColumn)), cells);
             states.push(...Sheet.place(block, new CellAddress(target, firstColumn)));
         });
-        return { refusal: undefined, states };
+        return { refusal: undefined, states, rows: moved };
     }
 
     // ---- The fill (Sheet.Fill.cs) ----
@@ -3189,7 +4419,7 @@ export class Sheet {
         const fillTarget = Sheet.fillTargetOf(source, target, direction);
         // A fill dragged as far as the edge stops there; one asked past it is refused, never cut (ADR-0460).
         const pastEdge = this.pastSize([fillTarget]);
-        if (pastEdge !== undefined) return { refusal: pastEdge, states, levels: undefined };
+        if (pastEdge !== undefined) return { refusal: pastEdge, states, levels: undefined, merged: this.#merged };
         const adjacent = vertical
             ? fillTarget.first.column === source.first.column && fillTarget.last.column === source.last.column
               && (forward ? fillTarget.first.row === source.last.row + 1 : fillTarget.last.row === source.first.row - 1)
@@ -3198,7 +4428,7 @@ export class Sheet {
         if (!adjacent) {
             return {
                 refusal: new SheetRefusal('fillShapeNotSupported', `A fill ${direction} from ${source.toString()} extends it along one axis; ${fillTarget.toString()} does not.`),
-                states, levels: undefined,
+                states, levels: undefined, merged: this.#merged,
             };
         }
 
@@ -3206,32 +4436,44 @@ export class Sheet {
         const count = vertical ? fillTarget.rowCount : fillTarget.columnCount;
         // Lines that run the whole axis: a fill down from whole rows, or across from whole columns.
         const wholeAxis = vertical ? source.isWholeRows : source.isWholeColumns;
-        const single = source.first.equals(source.last);
-        const held: Cell[] = [];
+        const merged = this.#mergedByFill(source, fillTarget, vertical, length, leftOut);
+        if (merged instanceof SheetRefusal) return { refusal: merged, states, levels: undefined, merged: this.#merged };
+        // One Merged Cell is one cell of the pattern, whatever it spans (ADR-0877).
+        const single = source.first.equals(source.last) || this.#merged.at(source.first)?.equals(source) === true;
+        const filled: Cell[] = [];
         for (const cell of this.#cells.values()) {
             if (cell.entry !== undefined && source.contains(cell.address)) {
-                held.push(cell);
-                if (held.length === 2) break;
+                filled.push(cell);
+                if (filled.length === 2) break;
             }
         }
         // The source's one Entry, a number: it goes on as a series from a source of several cells.
-        const loneNumber = !single && held.length === 1 && held[0]?.entry?.constant?.kind === 'number';
+        const loneNumber = !single && filled.length === 1 && filled[0]?.entry?.constant?.kind === 'number';
         // Every cell of a source of several cells holds a number, so a line of one cell copies its own.
         let allNumbers = !single && !wholeAxis;
         for (let r = 0; r < source.rowCount && allNumbers; r++) {
             for (let c = 0; c < source.columnCount && allNumbers; c++) {
-                allNumbers = this.#stateAt(new CellAddress(source.first.row + r, source.first.column + c)).recorded.entry?.constant?.kind === 'number';
+                const at = new CellAddress(source.first.row + r, source.first.column + c);
+                allNumbers = this.#merged.isCovered(at) || this.#stateAt(at).recorded.entry?.constant?.kind === 'number';
             }
         }
-        for (const line of this.#linesToFill(source, fillTarget, vertical, wholeAxis)) {
-            if (!vertical && leftOut.has(source.first.row + line)) continue;
+        const lines = this.#linesToFill(source, fillTarget, vertical, wholeAxis).filter(line => vertical || !leftOut.has(source.first.row + line));
+        // Each line writes every cell along it but those in a row left out. Judged before one is planned (ADR-0050 item 10).
+        const along = vertical ? leftOut.shownRowsOf(fillTarget).reduce((sum, rows) => sum + rows.rowCount, 0) : count;
+        if (lines.length * along > mostCellsWritten) {
+            return { refusal: tooManyCellsRefusal(`Filling ${fillTarget.toString()}`), states, levels: undefined, merged: this.#merged };
+        }
+        for (const line of lines) {
             const sourceAt = (i: number): CellAddress => vertical
                 ? new CellAddress(source.first.row + i, source.first.column + line)
                 : new CellAddress(source.first.row + line, source.first.column + i);
             // Position along the axis relative to the source's first cell: 0..length-1 is the source.
             const cells = Array.from({ length }, (_, i) => this.#carriedState(sourceAt(i)));
-            const { rule, refusal } = this.#fillRule(cells, sourceAt, copyOnly, wholeAxis, single, loneNumber, allNumbers);
-            if (refusal !== undefined) return { refusal, states: [], levels: undefined };
+            // The pattern is the line's cells less the covered ones, which take nothing but a Cell Format (ADR-0877).
+            const held = cells.map((_, i) => i).filter(i => !this.#merged.isCovered(sourceAt(i)));
+            const places = new Map(held.map((i, place) => [i, place] as const));
+            const { rule, refusal } = this.#fillRule(held.map(i => elementAt(cells, i)), place => sourceAt(elementAt(held, place)), copyOnly, wholeAxis, single, loneNumber, allNumbers);
+            if (refusal !== undefined) return { refusal, states: [], levels: undefined, merged: this.#merged };
             for (let k = 0; k < count; k++) {
                 const x = forward ? length + k : -1 - k;
                 if (vertical && leftOut.has(source.first.row + x)) continue;
@@ -3239,10 +4481,12 @@ export class Sheet {
                     ? new CellAddress(source.first.row + x, source.first.column + line)
                     : new CellAddress(source.first.row + line, source.first.column + x);
                 const i = ((x % length) + length) % length;
-                states.push({ address: at, state: defined(cells[i], 'a source cell').withEntry(rule(x, i, at)) });
+                const place = places.get(i);
+                const entry = place === undefined ? undefined : rule(Math.floor(x / length) * held.length + place, place, at);
+                states.push({ address: at, state: defined(cells[i], 'a source cell').withEntry(entry) });
             }
         }
-        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count, leftOut) : undefined };
+        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count, leftOut) : undefined, merged };
     }
 
     /** The cells a fill writes: `target` may be given as the extension alone, or as the whole extended range. @internal */
@@ -3287,6 +4531,39 @@ export class Sheet {
         return new SheetStep(this, change,
             s => s.#putLevelsAndCells(rowsBefore, columnsBefore, before, false),
             s => s.#putLevelsAndCells(rowsAfter, columnsAfter, after, false));
+    }
+
+    /**
+     * Makes the Sheet record what `document` does of its cells, the formats of its rows and columns and the widths set on
+     * its columns, as one step; a width an entry widened a column to stays where the document gives none. What a document
+     * records besides is not looked at. @internal
+     */
+    revise(document: SheetDocument): SheetStep {
+        const [rowsBefore, columnsBefore] = [new Map(this.#rowFormats), new Map(this.#columnFormats)];
+        const [rowsAfter, columnsAfter] = [new Map<number, AxisFormat>(), new Map<number, AxisFormat>()];
+        for (const run of document.rows) for (let row = run.first; row <= run.last; row++) rowsAfter.set(row, this.#opened(run.level));
+        for (const run of document.columns) for (let column = run.first; column <= run.last; column++) columnsAfter.set(column, this.#opened(run.level));
+        const held = new Map([...this.#cells.values()].filter(cell => cell.entry !== undefined || cell.isFormatted).map(cell => [cell.address.key, cell.address]));
+        const states: AddressedState[] = [];
+        for (const cell of document.cells) {
+            held.delete(cell.address.key);
+            const state = new CellState(cell.entry, undefined, cell.numberFormat?.openedIn(this.culture), cell.alignment, cell.font, cell.fill, cell.borders, cell.locked, cell.placement);
+            if (!state.sameRecord(this.#stateAt(cell.address).recorded)) states.push({ address: cell.address, state });
+        }
+        // What is left the document does not hold.
+        for (const address of held.values()) states.push({ address, state: CellState.blank });
+        const before = this.record(states.map(state => state.address));
+        const widthsBefore = this.columnWidthsNow();
+        const widthsAfter = new Map([...widthsBefore].filter(([, width]) => width.kind === 'widenedByEntry'));
+        for (const run of document.columnWidths) {
+            for (let column = run.first; column <= run.last; column++) widthsAfter.set(column, new SheetColumnWidth(run.width, run.kind));
+        }
+        const put = (rows: ReadonlyMap<number, AxisFormat>, columns: ReadonlyMap<number, AxisFormat>, cells: readonly AddressedState[], widths: ReadonlyMap<number, SheetColumnWidth>): SheetChange => {
+            const change = this.#putLevelsAndCells(rows, columns, cells, false);
+            return new SheetChange(change.valueChanges, change.recalculated, change.rows, this.restoreColumnWidths(widths).columns, change.reformatsUnnamedRows);
+        };
+        return new SheetStep(this, put(rowsAfter, columnsAfter, states, widthsAfter),
+            () => put(rowsBefore, columnsBefore, before, widthsBefore), () => put(rowsAfter, columnsAfter, states, widthsAfter));
     }
 
     /** Puts the row and column levels as given, then the cells, each settled against those levels when `settle`, as one change. */
@@ -3414,7 +4691,7 @@ export class Sheet {
 const directlyAskedCells = 4096;
 
 function stateOf(c: Cell): CellState {
-    return new CellState(c.entry, c.value, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked);
+    return new CellState(c.entry, c.value, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked, c.placement);
 }
 
 function settled(state: CellState, inherited: CellFormat): CellState {
@@ -3425,7 +4702,40 @@ function settled(state: CellState, inherited: CellFormat): CellState {
         fill: state.fill !== undefined && state.fill.equals(inherited.fill) ? undefined : state.fill,
         borders: state.borders !== undefined && state.borders.equals(inherited.borders) ? undefined : state.borders,
         locked: state.locked !== undefined && state.locked === inherited.locked ? undefined : state.locked,
+        placement: state.placement?.equals(inherited.placement) === true ? undefined : state.placement,
     });
+}
+
+/** The top-left cell of each copy of `block` that fills `target`. @internal */
+export function* tiles(block: SheetBlock, target: CellRange): Generator<CellAddress> {
+    for (let row = target.first.row; row <= target.last.row; row += block.rowCount) {
+        for (let column = target.first.column; column <= target.last.column; column += block.columnCount) yield new CellAddress(row, column);
+    }
+}
+
+/** The parts of `block` laid over one target, the runs of rows it writes (ADR-0733 section 5): the whole block each time, but
+ * where a run ends inside it. @internal */
+export function* partsOver(block: SheetBlock, target: readonly CellRange[]): Generator<PastedPart> {
+    const { first: corner, last: end } = block.source;
+    let laid = 0;
+    for (const { first, last } of target) {
+        for (let row = first.row; row <= last.row;) {
+            const from = laid % block.rowCount;
+            const rows = Math.min(block.rowCount - from, last.row - row + 1);
+            const source = new CellRange(new CellAddress(corner.row + from, corner.column), new CellAddress(corner.row + from + rows - 1, end.column));
+            for (let column = first.column; column <= last.column; column += block.columnCount) yield { source, origin: new CellAddress(row, column) };
+            row += rows;
+            laid += rows;
+        }
+    }
+}
+
+function holdsRange(outer: CellRange, inner: CellRange): boolean {
+    return outer.contains(inner.first) && outer.contains(inner.last);
+}
+
+function movedBy(range: CellRange, rows: number, columns: number): CellRange {
+    return new CellRange(new CellAddress(range.first.row + rows, range.first.column + columns), new CellAddress(range.last.row + rows, range.last.column + columns));
 }
 
 function resolveAlignment(alignment: HorizontalAlignment, kind: ValueKind | undefined): Exclude<HorizontalAlignment, 'general'> {
@@ -3451,8 +4761,6 @@ function stillBlocked(anchor: Cell, array: ValueArray): boolean {
 function edge(upperOrLeft: BorderLine, lowerOrRight: BorderLine): BorderLine {
     return upperOrLeft.isNone ? lowerOrRight : upperOrLeft;
 }
-
-const horizontalAlignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
 
 function checkAlignment(alignment: HorizontalAlignment): HorizontalAlignment {
     if (!horizontalAlignments.includes(alignment)) throw new RangeError(`Not an alignment: ${alignment}.`);
@@ -3486,14 +4794,15 @@ function combined(parts: readonly CellFormatOutcome[]): CellFormatOutcome {
 }
 
 /** A row's level when a change is set on the whole Sheet (the twelfth Windows run, case 15). */
-function underWholeSheet(level: AxisFormat, change: CellFormatChange): AxisFormat {
+function underWholeSheet(level: AxisFormat, change: CellFormatChange, normal: NormalFont): AxisFormat {
     return new AxisFormat(
         change.numberFormat === undefined ? level.numberFormat : undefined,
-        change.alignment === undefined ? level.alignment : undefined,
-        change.setsFont && level.font !== undefined ? change.applyToFont(level.font) : level.font,
+        change.alignment !== undefined || level.alignment === undefined ? undefined : change.applyToAlignment(level.alignment),
+        change.setsFont && level.font !== undefined ? change.applyToFont(level.font, normal) : level.font,
         change.fill === undefined ? level.fill : undefined,
         change.setsBorders && level.borders !== undefined ? defined(change.borders, 'the Borders set').applyTo(level.borders, PlaceInRange.inside) : level.borders,
-        change.locked === undefined ? level.locked : undefined);
+        change.locked === undefined ? level.locked : undefined,
+        change.setsPlacement && level.placement !== undefined ? change.applyToPlacement(level.placement) : level.placement);
 }
 
 function setAxis(levels: Map<number, AxisFormat>, index: number, level: AxisFormat): void {
@@ -3531,7 +4840,7 @@ function runs(levels: ReadonlyMap<number, AxisFormat>): SheetDocumentAxisFormat[
         if (last !== undefined && last.last === index - 1 && last.level.equals(level)) last.last = index;
         else list.push({ first: index, last: index, level });
     }
-    return list.map(r => new SheetDocumentAxisFormat(r.first, r.last, r.level.numberFormat, r.level.alignment, r.level.font, r.level.fill, r.level.borders, r.level.locked));
+    return list.map(r => new SheetDocumentAxisFormat(r.first, r.last, r.level.numberFormat, r.level.alignment, r.level.font, r.level.fill, r.level.borders, r.level.locked, r.level.placement));
 }
 
 /** The levels recorded on the rows or columns `first` to `last`, each with how many of them record it; those recording nothing are counted under the empty level. */
@@ -3565,7 +4874,7 @@ function callsToday(node: Node): boolean {
 }
 
 function callsRandom(node: Node): boolean {
-    return [...node.calls()].some(call => call.function !== undefined && (call.name === 'RAND' || call.name === 'RANDBETWEEN'));
+    return [...node.calls()].some(call => call.function !== undefined && drawingFunctions.has(call.name));
 }
 
 function sameStrings(a: readonly string[], b: readonly string[]): boolean {
@@ -3621,32 +4930,15 @@ function exactMatchIdentity(value: Value): { kind: ValueKind; number: number; te
 /** The tables a Formula reads: those its structured references name, and every bare name it holds (TABLE-024), each once without regard to case. */
 function tablesRead(formula: Node): string[] {
     const names = new Set<string>();
-    for (const reference of formula.structuredReferences()) names.add(ignoreCaseKey(reference.table));
+    for (const reference of formula.structuredReferences()) names.add(ignoreCaseKey(reference.structured.table));
     for (const name of bareNames(formula)) names.add(ignoreCaseKey(name));
     return [...names];
 }
 
-/** The names a Formula holds that no `LET` binds, which a Linked Table's name could be. */
+/** The names a Formula holds that no `LET` or `LAMBDA` binds, which a Linked Table's name could be. */
 function bareNames(node: Node): string[] {
-    switch (node.kind) {
-        case 'name': return node.binding === undefined ? [node.name] : [];
-        case 'intersection': return [...bareNames(node.left), ...bareNames(node.right)];
-        case 'parentheses': return bareNames(node.inner);
-        case 'unary': return bareNames(node.operand);
-        case 'percent': return bareNames(node.operand);
-        case 'binary': return [...node.operands()].flatMap(bareNames);
-        case 'function': return node.arguments.flatMap(bareNames);
-        case 'let': return [...node.bindings.flatMap(b => bareNames(b.value)), ...bareNames(node.calculation)];
-        case 'number':
-        case 'text':
-        case 'boolean':
-        case 'error':
-        case 'missing':
-        case 'reference':
-        case 'structuredReference':
-            return [];
-        default: throw new Error(`Internal: ${String((node as { kind: unknown }).kind)} is no kind of node.`);
-    }
+    if (node.kind === 'name') return node.binding === undefined ? [node.name] : [];
+    return childrenOf(node).flatMap(bareNames);
 }
 
 function isTableName(name: string): boolean {
@@ -3672,7 +4964,13 @@ function simple(node: Node): boolean {
             return (node.name === 'MIN' || node.name === 'MAX' || node.name === 'SUM') && node.arguments.every(a => a.kind === 'reference' || a.kind === 'number');
         case 'boolean':
         case 'error':
+        case 'array':
         case 'intersection':
+        case 'invoke':
+        case 'lambda':
+        case 'range':
+        case 'union':
+        case 'single':
         case 'let':
         case 'missing':
         case 'name':
@@ -3694,7 +4992,13 @@ function isPercentConstant(node: Node): boolean {
         case 'boolean':
         case 'error':
         case 'function':
+        case 'array':
         case 'intersection':
+        case 'invoke':
+        case 'lambda':
+        case 'range':
+        case 'union':
+        case 'single':
         case 'let':
         case 'missing':
         case 'name':
@@ -3726,19 +5030,22 @@ function capitalise(text: string): string {
     return toUpperInvariant(text.charAt(0)) + text.slice(1);
 }
 
-/** Whether a Formula calls `ROW()` or `COLUMN()` with no argument: its Value is its own cell's place. */
+/** Whether a Formula calls `ROW()` or `COLUMN()` with no argument, or takes one Value with `@`: its Value follows its own cell's place. */
 function readsOwnPlace(formula: Node): boolean {
-    return [...formula.calls()].some(call => call.function !== undefined && (call.name === 'ROW' || call.name === 'COLUMN') && call.arguments.length === 0);
+    return [...formula.calls()].some(call => call.function !== undefined && (call.name === 'ROW' || call.name === 'COLUMN') && call.arguments.length === 0)
+        || takesOneByPlace(formula);
 }
 
 /**
  * One cell of the `text/html` flavour, in Excel's own markup (ADR-0048): a number carries its unformatted Value in
  * `x:num`, and a cell whose format is not General carries the format code in `mso-number-format`.
  */
-function cellHtml(value: Value | undefined, raw: string, format: NumberFormat): string {
+function cellHtml(value: Value | undefined, raw: string, format: NumberFormat, merged: CellRange | undefined): string {
     let html = '<td';
+    if (merged !== undefined && merged.columnCount > 1) html += ` colspan="${String(merged.columnCount)}"`;
+    if (merged !== undefined && merged.rowCount > 1) html += ` rowspan="${String(merged.rowCount)}"`;
     if (value?.kind === 'number') html += ` x:num="${raw}"`;
-    if (!format.isGeneral) html += ` style='mso-number-format:"${cssFormatCode(format.code)}"'`;
+    if (!format.isGeneral && !format.isUnread) html += ` style='mso-number-format:"${cssFormatCode(format.code)}"'`;
     return `${html}>${escapeHtml(raw)}</td>`;
 }
 
@@ -3877,4 +5184,9 @@ function listKey(name: string): string {
 
 function sameAutoFilterState(a: AutoFilterState, b: AutoFilterState): boolean {
     return (a.filter === undefined ? b.filter === undefined : a.filter.equals(b.filter)) && a.filtered.equals(b.filtered);
+}
+
+/** Whether two lists hold the same instances in the same order. @internal */
+export function sameInstances<T>(a: readonly T[], b: readonly T[]): boolean {
+    return a.length === b.length && a.every((each, i) => each === b[i]);
 }

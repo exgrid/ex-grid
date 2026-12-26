@@ -1,10 +1,15 @@
 // What one series draws, in the axes' units, before any pixel (ADR-0253): a Level's points joined only to
 // their neighbours, a step's levels with filled and open ends, a gap where a value is missing.
+import { barsOf, type DrawnBar } from './bars';
+import { boxesOf, type DrawnBox } from './distributions';
+import { stairsOf } from './held';
+import { walkBars } from './walks';
 import type { ChartAxis, ChartPoint, ChartSeries, IntervalBound, Segment, SeriesInterval, SeriesSampler } from './model';
 import { elementAt, unreachable } from './must';
 import { bitDecrement } from './numbers';
 import { colourBand, colourRun, sizeShare, valueRange } from './point-scales';
 import { candlesOf, type DrawnCandle } from './price-ranges';
+import { spansOf, type DrawnSpan } from './spans';
 import { toNumber, yearsBetween } from './values';
 
 /** A point of a drawn line, in the axes' own units: the horizontal position and the height. */
@@ -62,15 +67,21 @@ export interface SeriesDrawing {
     readonly whiskers: readonly DrawnWhisker[];
     /** A Level's Interval drawn as a band: each run of neighbours that all have one (ADR-0303). */
     readonly bands: readonly (readonly DrawnWhisker[])[];
+    /** An Amount's bars (ADR-0750), or a Change's (ADR-0751). */
+    readonly bars: readonly DrawnBar[];
+    /** A Distribution's boxes (ADR-0907). */
+    readonly boxes: readonly DrawnBox[];
+    /** A Span series' Spans (ADR-0908). */
+    readonly spans: readonly DrawnSpan[];
 }
 
 /** A drawing of these lines and markers, and nothing else. */
 export function seriesDrawing(lines: readonly (readonly DrawnPoint[])[], markers: readonly DrawnMarker[],
-    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands'>> = {}): SeriesDrawing {
-    const { candles = [], whiskers = [], bands = [] } = more;
+    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars' | 'boxes' | 'spans'>> = {}): SeriesDrawing {
+    const { candles = [], whiskers = [], bands = [], bars = [], boxes = [], spans = [] } = more;
     return Object.freeze({
         lines: Object.freeze(lines), markers: Object.freeze(markers),
-        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
+        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars), boxes: Object.freeze(boxes), spans: Object.freeze(spans),
     });
 }
 
@@ -102,7 +113,7 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
     switch (series.kind) {
         case 'level':
             return series.sampler === undefined
-                ? withInterval(level(series.points, series.segments, true), series)
+                ? series.held !== undefined ? heldLevel(series, from, to) : withInterval(level(series.points, series.segments, true), series)
                 : level(sample(series.sampler, series.segments, from, to, pixels, quotes, axis.effectiveScale === 'logarithmic'), series.segments, false);
         case 'priceRange':
             return seriesDrawing([], [], { candles: candlesOf(series, from, to, 'row') });
@@ -112,6 +123,32 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return steps(series, axis);
         case 'observation':
             return observations(series);
+        case 'amount':
+            return seriesDrawing([], [], { bars: [...barsOf([series], []).values()].flat() });
+        case 'change':
+            return seriesDrawing([], [], { bars: walkBars(series) });
+        case 'profile':
+            // Its rows stand at no position: `Profiles` lays them out (ADR-0949).
+            return seriesDrawing([], []);
+        case 'part':
+            // Its parts stand along no axis: `PartLayout` places them (ADR-0950).
+            return seriesDrawing([], []);
+        case 'flow':
+            // Its flows run between names: `FlowLayout` places them (ADR-0951).
+            return seriesDrawing([], []);
+        case 'stage':
+            // Its bars are as wide as their values, on no axis: `StageLayout` places them (ADR-0952).
+            return seriesDrawing([], []);
+        case 'node':
+            // The chart chooses where each stands: `TreeLayout` and `NetworkLayout` place them (ADR-0954).
+            return seriesDrawing([], []);
+        case 'task':
+            // Its rows are down the page: `TaskLayout` places them (ADR-0962).
+            return seriesDrawing([], []);
+        case 'distribution':
+            return seriesDrawing([], [], { boxes: boxesOf(series) });
+        case 'span':
+            return seriesDrawing([], [], { spans: spansOf(series) });
         default:
             return unreachable(series.kind);
     }
@@ -226,6 +263,11 @@ function level(points: readonly ChartPoint[], segments: readonly Segment[], with
     return seriesDrawing(lines, markers);
 }
 
+// The stairs of a Level that holds its value (ADR-0944), cut where the range is, and a marker at each of its own points.
+const heldLevel = (series: ChartSeries, from: number, to: number): SeriesDrawing =>
+    seriesDrawing(stairsOf(series, from, to).map(run => Object.freeze(run.flatMap(p => (p.y === null ? [] : [point(p.x, toNumber(p.y))])))),
+        series.points.flatMap(p => (p.y === null ? [] : [marker(p.x, toNumber(p.y), true)])));
+
 // A boundary strictly between two neighbours: the line is not joined across it, where the Consumer's
 // method changes and a forward may jump (ADR-0257).
 const crosses = (g: Segment, a: number, b: number): boolean => (a < g.from && g.from < b) || (a < g.to && g.to < b);
@@ -240,8 +282,7 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
         if (y === null) {
             continue;
         }
-        const hasInterval = preceding ? i > 0 : i < p.length - 1;
-        if (!hasInterval) {
+        if (!hasInterval(series, i)) {
             // A rate at the edge holds at its own instant only; an amount there is refused when the
             // definition is made.
             markers.push(marker(elementAt(p, i).x, toNumber(y), true));
@@ -253,7 +294,7 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
         const [own, other] = preceding ? [b, a] : [a, b];
         markers.push(marker(own, h, true));
         const neighbour = preceding ? i - 1 : i + 1;
-        const continuous = elementAt(p, neighbour).y !== null && neighbourHeight(series, axis, neighbour, preceding) === h;
+        const continuous = elementAt(p, neighbour).y !== null && heightOfPoint(series, axis, neighbour) === h;
         if (!continuous) {
             markers.push(marker(other, h, false));
         }
@@ -261,12 +302,14 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
     return seriesDrawing(lines, markers);
 }
 
-// The height the neighbour's own level takes at the shared end; at an edge with no interval the value
-// itself, which an amount never has there.
-function neighbourHeight(series: ChartSeries, axis: ChartAxis, i: number, preceding: boolean): number {
-    const hasInterval = preceding ? i > 0 : i < series.points.length - 1;
-    return hasInterval ? stepHeight(series, axis, i) : toNumber(valueAt(series.points, i));
+/** The height the point `i` is drawn at: its value, or an amount's per year over the interval it stands for. */
+export function heightOfPoint(series: ChartSeries, axis: ChartAxis, i: number): number {
+    return hasInterval(series, i) ? stepHeight(series, axis, i) : toNumber(valueAt(series.points, i));
 }
+
+/** Whether a step's point `i` has an interval to stand for, which one at the data's edge does not. */
+export const hasInterval = (series: ChartSeries, i: number): boolean => (series.kind === 'rateOverInterval' || series.kind === 'amountPerPeriod')
+    && (series.step === 'preceding' ? i > 0 : i < series.points.length - 1);
 
 // An Observation's points, each a marker of its own and none joined (ADR-0290); a point missing its value
 // is no marker. Its interval's bounds are one a row (ADR-0304).

@@ -80,6 +80,10 @@ public static class GridQueryEngine
     /// a Blank: what a grouping gathers rows by (ADR-0710). A text still compares without regard to case.</summary>
     internal static object? ComparedValue<TRow>(ColumnInfo<TRow> column, TRow row) => NormalizeCell(column, column.Value(row));
 
+    /// <summary>What <see cref="ComparedValue{TRow}"/> answers for a row holding
+    /// <paramref name="value"/>, for a group named by its values rather than met among the rows (ADR-0801).</summary>
+    internal static object? ComparedPathValue<TRow>(ColumnInfo<TRow> column, object? value) => Normalize(column, value, ReadFromPath);
+
     /// <summary>The order of <see cref="OrderOf{TRow}"/>: a row's sort keys, extracted and
     /// normalised once, compared with another row's level by level.</summary>
     internal sealed class RowOrder<TRow>
@@ -186,44 +190,88 @@ public static class GridQueryEngine
     private sealed record PreparedColumn<TRow>(
         ColumnInfo<TRow> Column,
         FilterCombinator Combinator,
-        IReadOnlyList<PreparedClause> Clauses);
+        IReadOnlyList<PreparedClause> Clauses) : PreparedCondition<TRow>;
 
-    private static List<PreparedColumn<TRow>> Prepare<TRow>(
+    private abstract record PreparedCondition<TRow>;
+
+    /// <summary>A Search checked once: its words, and the columns whose shown text is looked in.</summary>
+    private sealed record PreparedSearch<TRow>(string[] Words, ColumnInfo<TRow>[] Columns);
+
+    private sealed record PreparedFilter<TRow>(List<PreparedColumn<TRow>> Columns, PreparedSearch<TRow>? Search, PreparedGroup<TRow>? Where);
+
+    /// <summary>A group of conditions checked once (ADR-0855).</summary>
+    private sealed record PreparedGroup<TRow>(FilterCombinator Combinator, PreparedCondition<TRow>[] Conditions) : PreparedCondition<TRow>;
+
+    private static PreparedFilter<TRow> Prepare<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridFilter filter)
+        => new(PrepareColumns(columns, filter), filter.Search is { } search ? PrepareSearch(columns, search) : null,
+            filter.Where is { } where ? PrepareGroup(columns, where, 1) : null);
+
+    private static PreparedGroup<TRow> PrepareGroup<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, FilterGroup group, int depth)
+    {
+        if (depth > FilterGroup.MaxDepth)
+            throw new InvalidOperationException($"The Filter's groups stand more than {FilterGroup.MaxDepth} deep (ADR-0855).");
+        if (group.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
+            throw new InvalidOperationException($"A group of conditions has an unknown combinator ({(int)group.Combinator}).");
+        if (group.Conditions is not { Count: > 0 })
+            throw new InvalidOperationException("A group of conditions holds no condition. Leave the group out of the Filter instead (ADR-0855).");
+        return new(group.Combinator, [.. group.Conditions.Select<FilterCondition, PreparedCondition<TRow>>(condition => condition switch
+        {
+            FilterGroup inner => PrepareGroup(columns, inner, depth + 1),
+            ColumnCondition { Column: not null, Spec: not null } one => PrepareColumn(columns, one.Column, one.Spec),
+            _ => throw new InvalidOperationException("A condition is on a column, with its spec, or is a group of conditions (ADR-0855)."),
+        })]);
+    }
+
+    private static PreparedSearch<TRow> PrepareSearch<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridSearch search)
+    {
+        string[] words = [.. search.Words];
+        if (words.Length == 0)
+            throw new InvalidOperationException("A Search needs a word to look for. Remove the Search from the Filter instead (ADR-0852).");
+        if (search.Columns is not { Count: > 0 })
+            throw new InvalidOperationException("A Search names the columns it looks in, at least one (ADR-0852).");
+        // A column the source is not told of, or that carries no value, is skipped, as Find skips it.
+        return new(words, [.. search.Columns.Distinct(StringComparer.Ordinal)
+            .Select(name => columns.GetValueOrDefault(name)).OfType<ColumnInfo<TRow>>().Where(column => column.IsQueryable)]);
+    }
+
+    private static List<PreparedColumn<TRow>> PrepareColumns<TRow>(
         Dictionary<string, ColumnInfo<TRow>> columns, GridFilter filter)
     {
         // Columns combine with And (ADR-0009). The Opaque Filter is ignored (ADR-0023).
         var prepared = new List<PreparedColumn<TRow>>(filter.Columns.Count);
         foreach (var (name, spec) in filter.Columns)
+            prepared.Add(PrepareColumn(columns, name, spec));
+        return prepared;
+    }
+
+    private static PreparedColumn<TRow> PrepareColumn<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, string name, FilterSpec spec)
+    {
+        var column = Resolve(columns, name);
+        if (spec.Clauses is not { Count: > 0 })
+            throw new InvalidOperationException(
+                $"The filter on column '{column.Name}' has no clauses. Remove the column from the Filter instead.");
+        if (spec.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
+            throw new InvalidOperationException(
+                $"The filter on column '{column.Name}' has an unknown combinator ({(int)spec.Combinator}).");
+
+        var clauses = new List<PreparedClause>(spec.Clauses.Count);
+        foreach (var clause in spec.Clauses)
         {
-            var column = Resolve(columns, name);
-            if (spec.Clauses is not { Count: > 0 })
+            if (!FilterOperators.AllowedFor(column.Type).Contains(clause.Operator))
                 throw new InvalidOperationException(
-                    $"The filter on column '{column.Name}' has no clauses. Remove the column from the Filter instead.");
-            if (spec.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
-                throw new InvalidOperationException(
-                    $"The filter on column '{column.Name}' has an unknown combinator ({(int)spec.Combinator}).");
+                    $"Operator {clause.Operator} is not allowed on column '{column.Name}' ({column.Type}).");
+            ValidateOperands(column, clause);
 
-            var clauses = new List<PreparedClause>(spec.Clauses.Count);
-            foreach (var clause in spec.Clauses)
+            clauses.Add(clause.Operator switch
             {
-                if (!FilterOperators.AllowedFor(column.Type).Contains(clause.Operator))
-                    throw new InvalidOperationException(
-                        $"Operator {clause.Operator} is not allowed on column '{column.Name}' ({column.Type}).");
-                ValidateOperands(column, clause);
-
-                clauses.Add(clause.Operator switch
-                {
-                    FilterOperator.IsBlank or FilterOperator.IsNotBlank
-                        => new PreparedClause(clause.Operator, null, null),
-                    FilterOperator.In => PrepareIn(column, clause),
-                    _ => new PreparedClause(clause.Operator, NormalizeOperand(column, clause.Value!), null),
-                });
-            }
-
-            prepared.Add(new PreparedColumn<TRow>(column, spec.Combinator, clauses));
+                FilterOperator.IsBlank or FilterOperator.IsNotBlank
+                    => new PreparedClause(clause.Operator, null, null),
+                FilterOperator.In => PrepareIn(column, clause),
+                _ => new PreparedClause(clause.Operator, NormalizeOperand(column, clause.Value!), null),
+            });
         }
 
-        return prepared;
+        return new PreparedColumn<TRow>(column, spec.Combinator, clauses);
     }
 
     private static PreparedClause PrepareIn<TRow>(ColumnInfo<TRow> column, FilterClause clause)
@@ -248,25 +296,65 @@ public static class GridQueryEngine
         return new PreparedClause(FilterOperator.In, null, operands, set, operands.Contains(null));
     }
 
-    private static bool Matches<TRow>(TRow row, List<PreparedColumn<TRow>> prepared)
+    private static bool Matches<TRow>(TRow row, PreparedFilter<TRow> prepared)
     {
-        foreach (var (column, combinator, clauses) in prepared)
+        foreach (var column in prepared.Columns)
         {
-            // Held to the declared type eagerly at extraction, not lazily inside whichever
-            // operator happens to compare — the same data must be accepted or refused
-            // regardless of operator (ADR-0023).
-            var cell = NormalizeCell(column, column.Value(row));
-            var matches = combinator switch
-            {
-                FilterCombinator.And => clauses.All(clause => MatchesClause(column, cell, clause)),
-                FilterCombinator.Or => clauses.Any(clause => MatchesClause(column, cell, clause)),
-                _ => throw new ArgumentOutOfRangeException(nameof(prepared), combinator, null),
-            };
-            if (!matches)
+            if (!Holds(row, column))
                 return false;
         }
 
-        return true;
+        return (prepared.Where is not { } where || Holds(row, where)) && (prepared.Search is not { } search || Found(row, search));
+    }
+
+    private static bool Holds<TRow>(TRow row, PreparedGroup<TRow> group)
+        => group.Combinator == FilterCombinator.And
+            ? group.Conditions.All(condition => Holds(row, condition))
+            : group.Conditions.Any(condition => Holds(row, condition));
+
+    private static bool Holds<TRow>(TRow row, PreparedCondition<TRow> condition) => condition switch
+    {
+        PreparedGroup<TRow> group => Holds(row, group),
+        PreparedColumn<TRow> column => Holds(row, column),
+        _ => throw new InvalidOperationException("Internal: a condition of no kind was prepared."),
+    };
+
+    private static bool Holds<TRow>(TRow row, PreparedColumn<TRow> prepared)
+    {
+        var (column, combinator, clauses) = prepared;
+        // Held to the declared type eagerly at extraction, not lazily inside whichever
+        // operator happens to compare — the same data must be accepted or refused
+        // regardless of operator (ADR-0023).
+        var cell = NormalizeCell(column, column.Value(row));
+        return combinator switch
+        {
+            FilterCombinator.And => clauses.All(clause => MatchesClause(column, cell, clause)),
+            FilterCombinator.Or => clauses.Any(clause => MatchesClause(column, cell, clause)),
+            _ => throw new ArgumentOutOfRangeException(nameof(prepared), combinator, null),
+        };
+    }
+
+    // Each word stands in the shown text of some column (ADR-0852).
+    private static bool Found<TRow>(TRow row, PreparedSearch<TRow> search)
+    {
+        var (words, columns) = search;
+        Span<bool> found = words.Length <= 64 ? stackalloc bool[words.Length] : new bool[words.Length];
+        var left = words.Length;
+        foreach (var column in columns)
+        {
+            var text = column.TextOf(row);
+            if (text.Length == 0)
+                continue;
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (found[i] || !text.Contains(words[i], StringComparison.OrdinalIgnoreCase))
+                    continue;
+                found[i] = true;
+                if (--left == 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     private static bool MatchesClause<TRow>(ColumnInfo<TRow> column, object? cell, PreparedClause clause)
@@ -422,13 +510,18 @@ public static class GridQueryEngine
 
     // ---- Value normalisation (declared type is the law — ADR-0002, ADR-0023) ----
 
+    // Where a value held to its column's type was read, as a refusal of it says.
+    private const string ReadFromCell = "the value accessor returned";
+    private const string ReadFromFilter = "the filter value";
+    private const string ReadFromPath = "the path of a group holds";
+
     private static object? NormalizeCell<TRow>(ColumnInfo<TRow> column, object? value)
-        => Normalize(column, value, isOperand: false);
+        => Normalize(column, value, ReadFromCell);
 
     private static object NormalizeOperand<TRow>(ColumnInfo<TRow> column, object value)
-        => Normalize(column, value, isOperand: true)!;
+        => Normalize(column, value, ReadFromFilter)!;
 
-    private static object? Normalize<TRow>(ColumnInfo<TRow> column, object? value, bool isOperand)
+    private static object? Normalize<TRow>(ColumnInfo<TRow> column, object? value, string from)
     {
         if (value is null)
             return null;
@@ -448,7 +541,7 @@ public static class GridQueryEngine
             case ColumnType.Date when value is DateTime or DateTimeOffset or DateOnly:
                 return value.GetType() == DateClrType(column.DateType)
                     ? value
-                    : throw Mismatch(column, value, isOperand, $"is not the column's declared {column.DateType}");
+                    : throw Mismatch(column, value, from, $"is not the column's declared {column.DateType}");
             case ColumnType.Number:
                 return value switch
                 {
@@ -461,14 +554,14 @@ public static class GridQueryEngine
                     ushort whole => (decimal)whole,
                     uint whole => (decimal)whole,
                     ulong whole => (decimal)whole,
-                    float f when !float.IsFinite(f) => throw Mismatch(column, value, isOperand, "is not a finite number"),
-                    double f when !double.IsFinite(f) => throw Mismatch(column, value, isOperand, "is not a finite number"),
-                    float f => ToDecimalChecked(column, f, isOperand),
-                    double f => ToDecimalChecked(column, f, isOperand),
-                    _ => throw Mismatch(column, value, isOperand, null),
+                    float f when !float.IsFinite(f) => throw Mismatch(column, value, from, "is not a finite number"),
+                    double f when !double.IsFinite(f) => throw Mismatch(column, value, from, "is not a finite number"),
+                    float f => ToDecimalChecked(column, f, from),
+                    double f => ToDecimalChecked(column, f, from),
+                    _ => throw Mismatch(column, value, from, null),
                 };
             default:
-                throw Mismatch(column, value, isOperand, null);
+                throw Mismatch(column, value, from, null);
         }
     }
 
@@ -480,7 +573,7 @@ public static class GridQueryEngine
         _ => throw new ArgumentOutOfRangeException(nameof(declared), declared, null),
     };
 
-    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, double value, bool isOperand)
+    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, double value, string from)
     {
         try
         {
@@ -489,16 +582,16 @@ public static class GridQueryEngine
             // non-zero value that converts to 0m would silently pass Equals 0 and tie
             // with true zeros — quietly flattened, on a grid that displays risk numbers.
             if (converted == 0m && value != 0)
-                throw Mismatch(column, value, isOperand, "is too small in magnitude for a Number to represent");
+                throw Mismatch(column, value, from, "is too small in magnitude for a Number to represent");
             return converted;
         }
         catch (OverflowException)
         {
-            throw Mismatch(column, value, isOperand, "is outside the range a Number can represent");
+            throw Mismatch(column, value, from, "is outside the range a Number can represent");
         }
     }
 
-    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, float value, bool isOperand)
+    private static object ToDecimalChecked<TRow>(ColumnInfo<TRow> column, float value, string from)
     {
         // Cast the float directly: widening to double first manufactures phantom digits
         // ((decimal)(double)0.1f is 0.100000001490116) that break equality and ordering.
@@ -506,21 +599,20 @@ public static class GridQueryEngine
         {
             var converted = DecimalReading.Of(value);
             if (converted == 0m && value != 0)
-                throw Mismatch(column, value, isOperand, "is too small in magnitude for a Number to represent");
+                throw Mismatch(column, value, from, "is too small in magnitude for a Number to represent");
             return converted;
         }
         catch (OverflowException)
         {
-            throw Mismatch(column, value, isOperand, "is outside the range a Number can represent");
+            throw Mismatch(column, value, from, "is outside the range a Number can represent");
         }
     }
 
     private static InvalidOperationException Mismatch<TRow>(
-        ColumnInfo<TRow> column, object value, bool isOperand, string? reason)
+        ColumnInfo<TRow> column, object value, string from, string? reason)
     {
-        var role = isOperand ? "the filter value" : "the value accessor returned";
         reason ??= "contradicts the declared type";
         return new InvalidOperationException(
-            $"Column '{column.Name}' ({column.Type}): {role} '{value}' ({value.GetType().Name}) {reason}.");
+            $"Column '{column.Name}' ({column.Type}): {from} '{value}' ({value.GetType().Name}) {reason}.");
     }
 }

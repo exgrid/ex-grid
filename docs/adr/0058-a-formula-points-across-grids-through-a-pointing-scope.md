@@ -313,6 +313,16 @@ ninth run's Part B asks Excel; a reading it contradicts is corrected here.
   this section, decide with the user how a key of several columns (or a range of columns) is pointed
   at, and **do not make the test pass by changing its expectation**. A test skipped until a decision
   is made would stay silent. These do not.
+- *(Note of 2026-12-24, [ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md).)*
+  **The second watch failed as it was meant to**: the grammar reads `Xva[[A]:[B]]`, because a Sheet
+  Table is read by it. Pointing at several columns of a **Linked Table** together stays out for now, and
+  a press still writes one column. Two reasons. What this section says above of a table's order still
+  holds: the Pointing Scope's grid does not show which columns lie next to each other in the declared
+  order, so a press could write a range that holds columns the user does not see beside it. And the
+  engine reads a Linked Table by one column at a time, so that each Formula waits for, and is computed
+  again for, only what it reads (ADR-0049). It can be added later without changing what is written
+  today: a Scope that writes one column goes on writing it. The test now watches what is left of the
+  refusal: a range of a Linked Table's columns is not computed (`#NAME?`, refused).
 
 ## A key of several columns *(2026-10-03, decided with the user)*
 

@@ -37,6 +37,7 @@
     <PackageReference Include="ExPivot" Version="$(ExGridVersion)" />
     <PackageReference Include="ExPivot.MudBlazor" Version="$(ExGridVersion)" />
     <PackageReference Include="ExPivot.Xlsx" Version="$(ExGridVersion)" />
+    <PackageReference Include="ExPivot.Chart" Version="$(ExGridVersion)" />
     <PackageReference Include="ExChart.Engine" Version="$(ExGridVersion)" />
     <PackageReference Include="ExChart" Version="$(ExGridVersion)" />
     <PackageReference Include="ExChart.MudBlazor" Version="$(ExGridVersion)" />

@@ -1,0 +1,144 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A workbook protected with a password opened in ExSheet with it, and refused by name without it or with another; a save writes no password (ADR-1006).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-1006: a protected workbook is refused as encrypted while no password is given, and as a wrong password for another, so that the application asks for it",
+      "steps": [
+        {
+          "open": {
+            "protected": {
+              "book": {
+                "sheetData": "<row r=\"1\"><c r=\"A1\"><v>2</v></c><c r=\"B1\"><f>A1*21</f><v>42</v></c></row>"
+              }
+            },
+            "password": "Tiger 7"
+          },
+          "expect": {
+            "refused": {
+              "reason": "file",
+              "sheet": null,
+              "cell": null,
+              "held": null,
+              "message": "The file is protected with a password, and none was given.",
+              "fileRefusal": "encrypted"
+            }
+          }
+        },
+        {
+          "open": {
+            "protected": {
+              "book": {
+                "sheetData": "<row r=\"1\"><c r=\"A1\"><v>2</v></c><c r=\"B1\"><f>A1*21</f><v>42</v></c></row>"
+              }
+            },
+            "password": "Tiger 7"
+          },
+          "options": {
+            "password": "tiger 7"
+          },
+          "expect": {
+            "refused": {
+              "reason": "file",
+              "sheet": null,
+              "cell": null,
+              "held": null,
+              "message": "The password is not the one the file is protected with. Capital and small letters are told apart.",
+              "fileRefusal": "wrongPassword"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-1006: with its password it opens as the workbook inside it does, and what is saved from it has none",
+      "steps": [
+        {
+          "open": {
+            "protected": {
+              "book": {
+                "sheetData": "<row r=\"1\"><c r=\"A1\"><v>2</v></c><c r=\"B1\"><f>A1*21</f><v>42</v></c></row>"
+              }
+            },
+            "password": "Tiger 7"
+          },
+          "options": {
+            "password": "Tiger 7"
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 2
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=A1*21"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "save": {},
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 2
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=A1*21"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

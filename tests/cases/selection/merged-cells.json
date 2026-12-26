@@ -1,0 +1,346 @@
+{
+  "about": "A Selection over Merged Cells (ADR-0877 section 3): each is one cell to it, a range of cells holds them whole, and whole columns and rows pressed on a Heading stay what was pressed. The Script Core's alone, as its Selection is.",
+  "kind": "scriptSelection",
+  "extent": [10, 8],
+  "cases": [
+    {
+      "name": "ADR-0877 §3 (VZ-80): a press on any cell of a Merged Cell selects all of it, with the Focus on its first",
+      "merged": "A2:C2",
+      "steps": [
+        { "click": "C2" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2", "focusSpan": "A2:C2", "focusRange": "A2:C2", "isOneCell": true} },
+        { "click": "D2" },
+        { "expect": {"ranges": "D2", "focus": "D2", "focusSpan": "D2", "isOneCell": true} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): an arrow leaves by the edge it points to, on the column it came by",
+      "merged": "A2:C2",
+      "steps": [
+        { "click": "B1" },
+        { "move": "down" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2"} },
+        { "move": "down" },
+        { "expect": {"ranges": "B3", "focus": "B3"} },
+        { "move": "up" },
+        { "move": "up" },
+        { "expect": {"ranges": "B1"} },
+        { "move": "down" },
+        { "move": "right" },
+        { "expect": {"ranges": "D2"} },
+        { "move": "left" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): and on the row it came by",
+      "merged": "B2:B5",
+      "steps": [
+        { "click": "A4" },
+        { "move": "right" },
+        { "expect": {"ranges": "B2:B5", "focus": "B2"} },
+        { "move": "right" },
+        { "expect": {"ranges": "C4"} },
+        { "move": "left" },
+        { "move": "down" },
+        { "expect": {"ranges": "B6"} },
+        { "move": "up" },
+        { "move": "up" },
+        { "expect": {"ranges": "B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): after a press it goes on along the first cell's row and column",
+      "merged": "B2:C3",
+      "steps": [
+        { "click": "C3" },
+        { "move": "down" },
+        { "expect": {"ranges": "B4"} },
+        { "click": "C3" },
+        { "move": "right" },
+        { "expect": {"ranges": "D2"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a Merged Cell at the grid's edge is where an arrow stops, and what it came by stays",
+      "merged": "A9:C10",
+      "steps": [
+        { "click": "B8" },
+        { "move": "down" },
+        { "move": "down" },
+        { "expect": {"ranges": "A9:C10"} },
+        { "move": "up" },
+        { "expect": {"ranges": "B8"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a drag over a part of a Merged Cell takes all of it, and of every other it then reaches",
+      "merged": "B2:C2,C3:C5",
+      "steps": [
+        { "click": "B1" },
+        { "extendTo": "B2" },
+        { "expect": {"ranges": "B1:C2", "focus": "B1"} },
+        { "extendTo": "B3" },
+        { "expect": {"ranges": "B1:C5", "focus": "B1"} },
+        { "extendTo": "B1" },
+        { "expect": {"ranges": "B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Shift with a press, from a Merged Cell, holds it whole on either side",
+      "merged": "B3:C4",
+      "steps": [
+        { "click": "B3" },
+        { "extendTo": "A1" },
+        { "expect": {"ranges": "A1:C4", "focus": "B3", "focusSpan": "B3:C4", "isOneCell": false} },
+        { "extendTo": "D6" },
+        { "expect": {"ranges": "B3:D6", "focus": "B3"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Shift with an arrow goes on until the range changes, and back the way it came",
+      "merged": "A2:C4",
+      "steps": [
+        { "click": "B1" },
+        { "extend": "down" },
+        { "expect": {"ranges": "A1:C4", "focus": "B1"} },
+        { "extend": "down" },
+        { "expect": {"ranges": "A1:C5"} },
+        { "extend": "up" },
+        { "expect": {"ranges": "A1:C4"} },
+        { "extend": "up" },
+        { "expect": {"ranges": "B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): where nothing further changes it, the range stays",
+      "merged": "A2:C2",
+      "steps": [
+        { "click": "B1" },
+        { "extend": "down" },
+        { "extend": "left" },
+        { "expect": {"ranges": "A1:C2", "focus": "B1"} },
+        { "extend": "right" },
+        { "expect": {"ranges": "A1:D2"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Shift with an arrow from a Merged Cell goes past its edge at once, either way",
+      "merged": "B3:C4",
+      "steps": [
+        { "click": "B3" },
+        { "extend": "down" },
+        { "expect": {"ranges": "B3:C5"} },
+        { "extend": "up" },
+        { "expect": {"ranges": "B3:C4"} },
+        { "extend": "up" },
+        { "expect": {"ranges": "B2:C4", "focus": "B3"} },
+        { "extend": "left" },
+        { "expect": {"ranges": "A2:C4"} },
+        { "extend": "right" },
+        { "expect": {"ranges": "B2:C4"} },
+        { "extend": "right" },
+        { "expect": {"ranges": "B2:D4"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a Merged Cell is passed in one press however tall it is",
+      "extent": [100000, 8],
+      "merged": [[1, 1, 99999, 1]],
+      "steps": [
+        { "click": "A1" },
+        { "extend": "down" },
+        { "extend": "down" },
+        { "expect": {"ranges": "A1:A3"} },
+        { "extend": "right" },
+        { "expect": {"ranges": [[0, 0, 100000, 2]]} },
+        { "extend": "up" },
+        { "extend": "up" },
+        { "expect": {"ranges": "A1:B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Ctrl with an arrow leaves by the edge, and with Shift draws the range on from there",
+      "merged": "A3:C3",
+      "steps": [
+        { "click": "B1" },
+        { "moveToEdge": "down", "answer": "B3" },
+        { "expect": {"ranges": "A3:C3", "focus": "A3"} },
+        { "moveToEdge": "down", "answer": "B7" },
+        { "expect": {"ranges": "B7"} },
+        { "click": "A3" },
+        { "extendToEdge": "right", "answer": "F3" },
+        { "expect": {"ranges": "A3:F3", "focus": "A3"} },
+        { "click": "B1" },
+        { "extendToEdge": "down", "answer": "B3" },
+        { "expect": {"ranges": "A1:C3", "focus": "B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Page Down leaves a Merged Cell taller than the Viewport",
+      "merged": "A2:A8",
+      "steps": [
+        { "click": "A1" },
+        { "moveByViewport": 3 },
+        { "expect": {"ranges": "A2:A8"} },
+        { "moveByViewport": 3 },
+        { "expect": {"ranges": "A10"} },
+        { "moveByViewport": -3 },
+        { "expect": {"ranges": "A2:A8"} },
+        { "extendByViewport": 1 },
+        { "expect": {"ranges": "A2:A9"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Enter and Tab inside a range visit a Merged Cell once, forward and back",
+      "merged": "A1:B1,A3:A4",
+      "steps": [
+        { "click": "A1" },
+        { "extendTo": "B5" },
+        { "expect": {"ranges": "A1:B5"} },
+        { "cycle": "enter", "focuses": ["A2", "A3", "A5", "B2", "B3", "B4", "B5", "A1"] },
+        { "cycle": "shift+enter", "focuses": ["B5", "B4", "B3", "B2", "A5", "A3", "A2", "A1"] },
+        { "cycle": "tab", "focuses": ["A2", "B2", "A3", "B3", "B4", "A5", "B5", "A1"] },
+        { "cycle": "shift+tab", "focuses": ["B5", "A5", "B4", "B3", "A3", "B2", "A2", "A1"] }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Enter on one Merged Cell moves on from it, as on one cell",
+      "merged": "A2:C3",
+      "steps": [
+        { "click": "B1" },
+        { "cycle": "enter" },
+        { "expect": {"ranges": "A2:C3"} },
+        { "cycle": "enter" },
+        { "expect": {"ranges": "B4"} },
+        { "cycle": "shift+enter" },
+        { "cycle": "tab" },
+        { "expect": {"ranges": "D3"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Ctrl with a press adds a Merged Cell whole and takes it out whole",
+      "merged": "B2:C3",
+      "steps": [
+        { "click": "A1" },
+        { "toggleRange": "C3" },
+        { "expect": {"ranges": "A1,B2:C3", "focus": "B2", "focusSpan": "B2:C3"} },
+        { "toggleRange": "C2" },
+        { "expect": {"ranges": "A1", "focus": "A1"} },
+        { "click": "A1" },
+        { "extendTo": "D4" },
+        { "toggleRange": "C3" },
+        { "expect": {"ranges": "A4:D4,D2:D3,A2:A3,A1:D1", "focus": "A1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): what is left of a range whose cell is taken out cuts no Merged Cell",
+      "merged": "D3:D4",
+      "steps": [
+        { "click": "A1" },
+        { "extendTo": "D4" },
+        { "toggleRange": "C4" },
+        { "expect": {"ranges": "A4:B4,A3:C3,A1:D2,D3:D4", "focus": "A1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a press on a Heading takes its column alone, with the Focus on a cell the column holds",
+      "merged": "A2:C2,B4:B5",
+      "steps": [
+        { "selectColumn": 1, "focusRow": 0 },
+        { "expect": {"ranges": [[0, 1, 10, 1]], "focus": "B1"} },
+        { "selectColumn": 1, "focusRow": 1 },
+        { "expect": {"ranges": [[0, 1, 10, 1]], "focus": "B3"} },
+        { "selectColumn": 1, "focusRow": 4 },
+        { "expect": {"ranges": [[0, 1, 10, 1]], "focus": "B4", "focusSpan": "B4:B5"} },
+        { "selectColumn": 0, "focusRow": 1 },
+        { "expect": {"ranges": [[0, 0, 10, 1]], "focus": "A2", "focusSpan": "A2:C2"} },
+        { "extendToColumn": 2, "focusRowIfEmpty": 0 },
+        { "expect": {"ranges": [[0, 0, 10, 3]], "focus": "A2"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): and so a press on a Row Heading, added by Ctrl or not",
+      "merged": "B1:B3",
+      "steps": [
+        { "selectRow": 1, "focusColumn": 1 },
+        { "expect": {"ranges": [[1, 0, 1, 8]], "focus": "C2"} },
+        { "toggleRow": 2, "focusColumn": 0 },
+        { "expect": {"ranges": [[1, 0, 1, 8], [2, 0, 1, 8]], "focus": "A3"} },
+        { "toggleRow": 1, "focusColumn": 0 },
+        { "expect": {"ranges": [[2, 0, 1, 8]], "focus": "A3"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Enter and Tab in whole columns pass over the cells a Merged Cell of another column covers",
+      "merged": "A2:C2",
+      "steps": [
+        { "selectColumn": 1, "focusRow": 0 },
+        { "cycle": "enter", "focuses": ["B3", "B4"] },
+        { "cycle": "shift+enter", "focuses": ["B3", "B1", "B10"] }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Ctrl+Space and Shift+Space hold whole Merged Cells",
+      "merged": "A2:C2",
+      "steps": [
+        { "click": "B5" },
+        { "selectWholeColumns": true },
+        { "expect": {"ranges": [[0, 0, 10, 3]], "focus": "B5"} },
+        { "click": "B1" },
+        { "selectWholeRows": true },
+        { "expect": {"ranges": "A1:H1", "focus": "B1"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a placement grows, a cell and a list alike, and whole columns placed do not",
+      "merged": "A2:C2,E5:F6",
+      "steps": [
+        { "place": "B1:B2", "focus": "B1" },
+        { "expect": {"ranges": "A1:C2", "focus": "B1"} },
+        { "place": "C2", "focus": "C2" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2"} },
+        { "placeRanges": "B2,F6:G6", "focus": "F6" },
+        { "expect": {"ranges": "A2:C2,E5:G6", "focus": "E5", "focusSpan": "E5:F6"} },
+        { "place": [0, 1, 10, 1], "focus": "B3" },
+        { "expect": {"ranges": [[0, 1, 10, 1]], "focus": "B3"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): Ctrl+. goes round the corners once each",
+      "merged": "A1:C1",
+      "steps": [
+        { "click": "A1" },
+        { "extendTo": "C4" },
+        { "nextCorner": true, "focuses": ["C4", "A4", "A1"] }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): a Find step lands on a Merged Cell by its first cell",
+      "merged": "B2:C3",
+      "steps": [
+        { "click": "A1" },
+        { "extendTo": "D4" },
+        { "focusOn": "B2" },
+        { "expect": {"ranges": "A1:D4", "focus": "B2", "focusSpan": "B2:C3"} }
+      ]
+    },
+    {
+      "name": "ADR-0877 §3 (VZ-80): cells merged and unmerged under a Selection refit it, and whole columns stay",
+      "steps": [
+        { "click": "A2" },
+        { "extendTo": "B2" },
+        { "refit": "A2:C2" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2", "focusSpan": "A2:C2", "isOneCell": true} },
+        { "refit": "" },
+        { "expect": {"ranges": "A2:C2", "focus": "A2", "focusSpan": "A2", "isOneCell": false} },
+        { "selectColumn": 1, "focusRow": 4 },
+        { "refit": "A2:C2" },
+        { "expect": {"ranges": [[0, 1, 10, 1]], "focus": "B5"} },
+        { "click": "B5" },
+        { "refit": "A1:B9" },
+        { "expect": {"ranges": "A1:B9", "focus": "A1"} }
+      ]
+    }
+  ]
+}

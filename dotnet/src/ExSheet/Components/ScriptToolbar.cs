@@ -14,6 +14,10 @@ internal sealed class ScriptToolbar
     /// <summary>The Script Core's name of each of ExSheet's own items.</summary>
     private static readonly IReadOnlyDictionary<Type, string> Commands = new Dictionary<Type, string>
     {
+        [typeof(FontNameItem)] = "fontName",
+        [typeof(FontSizeItem)] = "fontSize",
+        [typeof(IncreaseFontSizeItem)] = "increaseFontSize",
+        [typeof(DecreaseFontSizeItem)] = "decreaseFontSize",
         [typeof(BoldItem)] = "bold",
         [typeof(ItalicItem)] = "italic",
         [typeof(UnderlineItem)] = "underline",
@@ -21,9 +25,16 @@ internal sealed class ScriptToolbar
         [typeof(FontColourItem)] = "fontColour",
         [typeof(FillItem)] = "fill",
         [typeof(BordersItem)] = "borders",
+        [typeof(AlignTopItem)] = "alignTop",
+        [typeof(AlignMiddleItem)] = "alignMiddle",
+        [typeof(AlignBottomItem)] = "alignBottom",
         [typeof(AlignLeftItem)] = "alignLeft",
         [typeof(AlignCenterItem)] = "alignCenter",
         [typeof(AlignRightItem)] = "alignRight",
+        [typeof(DecreaseIndentItem)] = "decreaseIndent",
+        [typeof(IncreaseIndentItem)] = "increaseIndent",
+        [typeof(WrapTextItem)] = "wrapText",
+        [typeof(MergeCellsItem)] = "mergeCells",
         [typeof(NumberFormatItem)] = "numberFormat",
         [typeof(PercentItem)] = "percent",
         [typeof(CommaItem)] = "comma",
@@ -31,6 +42,9 @@ internal sealed class ScriptToolbar
         [typeof(FreezePanesItem)] = "freezePanes",
         [typeof(SortItem)] = "sort",
         [typeof(FilterItem)] = "filter",
+        [typeof(ConditionalFormatItem)] = "conditionalFormat",
+        [typeof(DataValidationItem)] = "dataValidation",
+        [typeof(CommentsItem)] = "comments",
     };
 
     /// <summary>The KeyTip of the one row the items stand in when they stand in no <see cref="ToolbarRow"/>: Excel's

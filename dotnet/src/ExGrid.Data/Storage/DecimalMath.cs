@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace ExGrid.Data.Storage;
 
 /// <summary>
@@ -59,6 +61,49 @@ internal static class DecimalMath
             scale--;
         }
         return new decimal((int)(uint)magnitude, (int)(uint)(magnitude >> 32), 0, negative, (byte)scale);
+    }
+
+    /// <summary>The decimal <paramref name="scaled"/> × 10^-<paramref name="scale"/> is, at that many places, trailing zeros
+    /// and all.</summary>
+    public static decimal AtScale(long scaled, int scale)
+    {
+        var magnitude = scaled < 0 ? (ulong)(-(scaled + 1)) + 1 : (ulong)scaled;
+        return new decimal((int)(uint)magnitude, (int)(uint)(magnitude >> 32), 0, scaled < 0, (byte)scale);
+    }
+
+    /// <summary>
+    /// <paramref name="numerator"/> ÷ <paramref name="divisor"/>, whole numbers of any width, as a decimal divides: at the
+    /// most decimal places 96 bits hold, to 28, the last rounded once, half to even; false where even the whole part is too
+    /// wide. The caller has checked that the divisor is not 0.
+    /// </summary>
+    public static bool TryRatio(BigInteger numerator, BigInteger divisor, out decimal ratio)
+    {
+        const int MostPlaces = 28;
+        var by = BigInteger.Abs(divisor);
+        var quotient = BigInteger.DivRem(BigInteger.Abs(numerator) * BigInteger.Pow(10, MostPlaces), by, out var remainder);
+        var negative = numerator.Sign * divisor.Sign < 0;
+        for (var dropped = 0; dropped <= MostPlaces; dropped++)
+        {
+            var kept = quotient;
+            // What is given up against half of the place kept, and whether anything was left below it already.
+            var (rest, place, below) = (remainder, by, false);
+            if (dropped > 0)
+            {
+                place = BigInteger.Pow(10, dropped);
+                kept = BigInteger.DivRem(quotient, place, out rest);
+                below = !remainder.IsZero;
+            }
+            var half = (rest * 2).CompareTo(place);
+            if (half > 0 || (half == 0 && (below || !kept.IsEven)))
+                kept += 1;
+            if (kept >> 96 != 0)
+                continue;
+            var magnitude = (UInt128)kept;
+            ratio = new decimal((int)(uint)magnitude, (int)(uint)(magnitude >> 32), (int)(uint)(magnitude >> 64), negative, (byte)(MostPlaces - dropped));
+            return true;
+        }
+        ratio = 0m;
+        return false;
     }
 
     private static long[] CreatePow10()

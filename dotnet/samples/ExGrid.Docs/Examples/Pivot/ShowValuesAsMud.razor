@@ -11,6 +11,10 @@
         <MudSelectItem Value="PivotShowValuesAs.PercentOfColumnTotal">% of Column Total</MudSelectItem>
         <MudSelectItem Value="PivotShowValuesAs.PercentOfRowTotal">% of Row Total</MudSelectItem>
         <MudSelectItem Value="PivotShowValuesAs.NoCalculation">No Calculation</MudSelectItem>
+        @if (!Shares.Contains(_layout.Values[1].ShowValuesAs))
+        {
+            <MudSelectItem Value="_layout.Values[1].ShowValuesAs">As chosen in Value Field Settings…</MudSelectItem>
+        }
     </MudSelect>
 }
 else
@@ -40,6 +44,13 @@ else
             },
         ],
     };
+
+    // What the list offers. A calculation the user chose in Value Field Settings… beyond these is offered as it stands.
+    private static readonly PivotShowValuesAs[] Shares =
+    [
+        PivotShowValuesAs.PercentOfGrandTotal, PivotShowValuesAs.PercentOfColumnTotal, PivotShowValuesAs.PercentOfRowTotal,
+        PivotShowValuesAs.NoCalculation,
+    ];
 
     // The layout is immutable: the Value Field changed is a new one, in a new layout. A choice that arrives as the
     // user removes the field goes with the select it was made in.

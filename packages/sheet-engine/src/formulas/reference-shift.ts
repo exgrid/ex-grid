@@ -15,11 +15,16 @@ export function shiftReference(reference: Reference, rows: number, columns: numb
     if (reference.shape === 'rows') [c1, c2] = [reference.column1, reference.column2];
     if (!inside(r1, rowCount) || !inside(r2, rowCount) || !inside(c1, columnCount) || !inside(c2, columnCount)) return undefined;
 
+    return ordered(reference, r1, r2, c1, c2);
+}
+
+/** The Reference at these places, written from its top-left corner: `A$1:A3` copied down past row 1 is written from its top, `A$1` first only while it is on top. */
+function ordered(reference: Reference, row1: number, row2: number, column1: number, column2: number): Reference {
+    let [r1, r2, c1, c2] = [row1, row2, column1, column2];
     let r1Absolute = reference.row1Absolute;
     let r2Absolute = reference.row2Absolute;
     let c1Absolute = reference.column1Absolute;
     let c2Absolute = reference.column2Absolute;
-    // A$1:A3 copied down past row 1 is written from its top: A$1 stays first only while it is on top.
     if (r2 < r1) [r1, r1Absolute, r2, r2Absolute] = [r2, r2Absolute, r1, r1Absolute];
     if (c2 < c1) [c1, c1Absolute, c2, c2Absolute] = [c2, c2Absolute, c1, c1Absolute];
     return reference.with({
@@ -30,4 +35,24 @@ export function shiftReference(reference: Reference, rows: number, columns: numb
 
 function inside(position: number, size: number): boolean {
     return position >= 0 && position < size;
+}
+
+function wrapped(at: number, by: number, size: number): number {
+    return (((at + by) % size) + size) % size;
+}
+
+/**
+ * The Reference moved as `shiftReference` moves it, wrapping at the Sheet's edges: what a relative Reference of a
+ * Conditional Format's Formula names from another cell the rule applies to (ADR-0770). One above row 1 is counted from
+ * the last row, as Excel's is.
+ */
+export function wrapReference(reference: Reference, rows: number, columns: number): Reference {
+    if (rows === 0 && columns === 0) return reference;
+    let r1 = reference.row1Absolute ? reference.row1 : wrapped(reference.row1, rows, rowCount);
+    let r2 = reference.row2Absolute ? reference.row2 : wrapped(reference.row2, rows, rowCount);
+    let c1 = reference.column1Absolute ? reference.column1 : wrapped(reference.column1, columns, columnCount);
+    let c2 = reference.column2Absolute ? reference.column2 : wrapped(reference.column2, columns, columnCount);
+    if (reference.shape === 'columns') [r1, r2] = [reference.row1, reference.row2];
+    if (reference.shape === 'rows') [c1, c2] = [reference.column1, reference.column2];
+    return ordered(reference, r1, r2, c1, c2);
 }

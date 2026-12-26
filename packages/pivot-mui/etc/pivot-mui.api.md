@@ -8,12 +8,26 @@ import { CSSProperties } from 'react';
 import { ExPivotChrome } from '@ex-grid/pivot-react';
 import { ExPivotProps } from '@ex-grid/pivot-react';
 import { ReactElement } from 'react';
+import { Ref } from 'react';
 
 // @public
 export function MuiPivot(props: MuiPivotProps): ReactElement;
 
 // @public
 export const muiPivotChrome: Omit<ExPivotChrome, 'grid'>;
+
+// @public
+export function MuiPivotFieldList(props: MuiPivotFieldListProps): ReactElement;
+
+// @public
+export interface MuiPivotFieldListProps {
+    readonly className?: string;
+    readonly elevation?: number;
+    readonly ref: Ref<HTMLDivElement>;
+    readonly square?: boolean;
+    readonly style?: CSSProperties;
+    readonly variant?: 'elevation' | 'outlined';
+}
 
 // @public
 export type MuiPivotProps = ExPivotProps & {

@@ -62,6 +62,15 @@ Column it does not, and ADR-0071 recorded that as owed. Read against the code (`
   went is the tint's `::before` and its `z-index`, and the range's `isolation`. The scrollable layer's
   `z-index: auto` on the Paper stays, since the tint's group is the Viewport only while that layer makes
   no stacking context of its own.)*
+  *(Changed, 2026-12-25: the layer's children are no longer plain; each multiplies too, inside the layer's
+  group. WebKit blends a layer that paints nothing of its own only where something inside it blends, so in
+  Safari a coloured shade was laid over a pinned Fill and a pinned line: a black line came out (0, 0, 102)
+  under `rgba(0, 0, 255, 0.4)`, and yellow (153, 153, 102) where (153, 153, 0) is right. The black shade
+  hid it, being the same either way. In Chrome one wash alone paints as before, because multiplied over an
+  empty group it is plain; two that overlap now come to what they do in the scrollable layer, which over
+  one group's source-over they did not quite. It costs Chrome nothing that shows: 27 composited layers either
+  way, and frames of 16.5 ms at the median, 23 at the 95th percentile, scrolling a shaded frozen column, before
+  and after.)*
 - **The bands multiply on the Paper too**, on both sides (decided with the user): "on the Paper every wash
   multiplies and a line stays as drawn". Over white nothing changes, and ExSheet turns on neither band
   itself.

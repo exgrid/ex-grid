@@ -7,8 +7,12 @@ namespace ExPivot.Engine;
 // overlay of the nodes and child lists the updates since wrote. A version shares everything an
 // update did not write; it reaches no preceding version, and nothing writes the initial tree.
 internal sealed class ComputationAxis(AxisNode[] initial, ImmutableDictionary<int, AxisNode> nodes,
-    ImmutableDictionary<int, ImmutableList<int>> children)
+    ImmutableDictionary<int, ImmutableList<int>> children, int size)
 {
+    /// <summary>How many ids its nodes take, from 0: more than there are nodes where an update took some
+    /// away.</summary>
+    public int Size { get; } = size;
+
     public AxisNode Node(int id) => nodes.TryGetValue(id, out var node) ? node : initial[id];
 
     public IReadOnlyList<AxisNode> ChildrenOf(int node)
@@ -74,7 +78,7 @@ internal sealed class ComputationAxis(AxisNode[] initial, ImmutableDictionary<in
         public HashSet<int> Changed { get; } = [];
         public HashSet<int> Removed { get; } = [];
         public AxisNode Root => Node(0);
-        public ComputationAxis Freeze() => new(_initial, _nodes, _children);
+        public ComputationAxis Freeze() => new(_initial, _nodes, _children, _next);
         public void Begin() { Changed.Clear(); Removed.Clear(); }
 
         private AxisNode Node(int id) => _nodes.TryGetValue(id, out var node) ? node : _initial[id];

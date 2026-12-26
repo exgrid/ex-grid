@@ -2,14 +2,14 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Overview"
-          Lead="Line, step and point charts of the data your application shows, drawn as SVG by Blazor. Hand ExChart a definition in your data's terms; it draws each series as what it is, and refuses rather than draws something that only looks right.">
+          Lead="Line, step, bar and point charts of the data your application shows, drawn as SVG by Blazor. Hand ExChart a definition in your data's terms; it draws each series as what it is, and refuses rather than draws something that only looks right.">
 
     <DocsSection Title="A first chart">
         <p>
             A <code>ChartDefinition</code> is an axis and its series. Each series has an id, a name, a
             Series Kind and its points; hand the definition to <code>ExChart</code> with a size. Move over the
             plot to read every series at that date, click a legend entry to hide it, and drag across the plot
-            to narrow the range. Under MudBlazor, <code>MudChartChrome.Default</code> draws the toolbar and the
+            to narrow the range, or <a href="exchart/tooltip#zooming-and-moving">zoom it</a> with <kbd>Ctrl</kbd> and the wheel. Under MudBlazor, <code>MudChartChrome.Default</code> draws the toolbar and the
             context menu with MudBlazor's controls, and the theme's Primary, Secondary and Tertiary colour the
             first three series.
         </p>
@@ -50,7 +50,7 @@
         </DocsFigure>
     </DocsSection>
 
-    <DocsSection Title="Two ways to make a chart">
+    <DocsSection Title="Three ways to make a chart">
         <ul>
             <li>
                 <strong>On its own</strong>, from a definition the page builds, as above.
@@ -60,6 +60,11 @@
                 and the chart keeps following the rows it was made from. See
                 <a href="exchart/grid">From the grid</a>.
             </li>
+            <li>
+                <strong>From a pivot</strong>: <code>ExPivot.Chart</code> (<code>@@ex-grid/pivot-chart</code>) makes a
+                pivot report's chart, and keeps it with the layout and the data. See
+                <a href="expivot/chart">Chart a report</a>.
+            </li>
         </ul>
     </DocsSection>
 
@@ -67,7 +72,7 @@
         <ul>
             <li>
                 <strong>Every series says what it is.</strong> A level is joined by a line, a rate over an
-                interval is a step, an amount per period is drawn per year. A series without a Series Kind is
+                interval is a step, an amount per period is drawn per year, an amount is a bar from zero, a change a bar from where the last one ended. A series without a Series Kind is
                 refused, not drawn with a default. See <a href="exchart/series">Series and axes</a>.
             </li>
             <li>
@@ -103,6 +108,11 @@
             for its pixels, asked again when the range narrows, and what it answers crosses to the browser as a
             definition.
         </p>
+        <p>
+            Until their script has attached, the element each is drawn in is empty and marked <code>aria-busy="true"</code> and
+            <code>data-ex-mounting="chart"</code>. A test or a macro waits until nothing on the page is mounting before it looks for a chart
+            (see <MudLink Href="exgrid/selection">the grid</MudLink>).
+        </p>
         <DocsExample Builtin="typeof(ScriptCoreChart)" Mud="typeof(ScriptCoreChartMud)" Files="@(["Examples/Chart/ChartData.cs"])" />
         <p>
             Its <code>Chrome</code> draws the toolbar and the context menu in Razor.
@@ -111,7 +121,7 @@
             the browser, so a command, a range typed in Chart Filters and applied, and the axis switch never wait on
             the circuit, and a file is saved inside the click that asked for it. The downloads are a button group
             beside the other commands, and Chart Filters' ends are typed in the axis' own writing, a date as
-            <code>yyyy-MM-dd</code>, or chosen from a list of the categories on a category axis; what the chart cannot
+            <code>yyyy-MM-dd</code>, with its time as <code>yyyy-MM-dd HH:mm</code> where the chart has times, or chosen from a list of the categories on a category axis; what the chart cannot
             read is said under them. A Chrome of your own implements <code>ScriptSlots</code> and the
             <code>Toolbar(ChartToolbarView)</code> and <code>Menu(ChartMenuView)</code>, and marks each control with a <code>ChartScriptSlotAttributes</code> attribute: a command's id,
             the range's two ends, Apply and the axis switch. It writes no handler for them, and binds no value to the

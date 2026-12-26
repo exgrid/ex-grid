@@ -174,6 +174,10 @@ export type FillDecision =
     | { readonly refused: true; readonly reason: 'targetNotEditable'; readonly column: number }
     | { readonly refused: true; readonly reason: Exclude<PasteRefusalReason, 'targetNotEditable'> };
 
+/** The most cells of rows in hand a copy writes at once, on the browser's own copy event (ADR-0980): about a tenth of a second
+ * on a slow machine. A copy of more is a Large Copy, made a part at a time, so the grid goes on answering. */
+export const mostCellsAtOnce = 20_000;
+
 /**
  * The default copy cap, in cells, the unit of the status display's count (ADR-0014). A safety valve, not
  * a daily path (ADR-0005); exactly at the cap still copies.
@@ -252,7 +256,7 @@ export function planPaste(
     // One value fills every selected cell, the bulk-entry shape and the only paste a disjoint target takes
     // (ADR-0011, ADR-0014); one value of plain text goes into one cell, as in Excel.
     if (isSingleCell(source)) {
-        if (plainTextOnly && target.cellCount > 1) {
+        if (plainTextOnly && !target.isOneCell) {
             const corner = target.topLeftOfRangeMadeLast;
             if (corner === undefined) {
                 throw new Error('Internal: a selection of more than one cell has a range made last.');
@@ -266,7 +270,8 @@ export function planPaste(
         return refuse('disjointTarget');
     }
     const only = elementAt(target.ranges, 0);
-    if (rangeCellCount(only) === 1) {
+    // A Merged Cell alone is one cell, and a block is laid from its first (ADR-0877).
+    if (target.isOneCell) {
         return spillWithin === undefined
             ? refuse('singleCellTarget')
             : planSpill(only.topRow, only.leftColumn, source, columnIsEditable, spillWithin);

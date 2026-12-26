@@ -18,8 +18,10 @@
 // built-in one.
 
 import type { SheetToolbarChoice } from './sheet-choices';
+import type { SheetToolbarCommand } from './sheet-words';
 import { preventDefault, setAttr, setStyle } from './dom-attributes';
 import { SlottedToolbarItem, type SheetToolbarContent, type SheetToolbarIcon, type SheetToolbarItemKind, type SheetToolbarItemShown, type SheetToolbarItemSlot } from './sheet-toolbar-slot';
+import { isImeKey } from './ime-key';
 
 export type { SheetToolbarIcon } from './sheet-toolbar-slot';
 
@@ -27,6 +29,8 @@ export type { SheetToolbarIcon } from './sheet-toolbar-slot';
 export interface SheetToolbarItem {
     /** Stable within the toolbar: the element's id is made from it, so the item the keyboard is on stays named. */
     readonly key: string;
+    /** Which of ExSheet's own items it is, which a stylesheet reads from its `data-ex-item`; `undefined` for a Consumer's button. */
+    readonly command: SheetToolbarCommand | undefined;
     /** A split control's face does what it shows and its arrow opens its list; a menu opens its list. */
     readonly kind: SheetToolbarItemKind;
     readonly name: string;
@@ -92,13 +96,22 @@ const svgOpen = '<svg class="ex-sheet-toolbar-icon" viewBox="0 0 16 16" aria-hid
  * text's. A Chrome without pictures of its own draws these.
  */
 export const sheetToolbarPictures: Readonly<Record<SheetToolbarIcon, string>> = Object.freeze({
+    increaseFontSize: '<path stroke-width="1.5" d="M1.5 13.5 6 3l4.5 10.5M3 10h6M11 5.5l2-2.5 2 2.5"/>',
+    decreaseFontSize: '<path stroke-width="1.5" d="M2.5 13.5 6 5l3.5 8.5M3.75 10.5h4.5M11 3l2 2.5L15 3"/>',
     bold: '<path stroke-width="2" d="M4.5 2.5h4a2.75 2.75 0 0 1 0 5.5h-4zM4.5 8h4.75a2.75 2.75 0 0 1 0 5.5H4.5z"/>',
     italic: '<path stroke-width="1.5" d="M7 2.5h6M3 13.5h6M10 2.5 6 13.5"/>',
     underline: '<path stroke-width="1.5" d="M4.5 2v5.5a3.5 3.5 0 0 0 7 0V2M3 14.5h10"/>',
     strikethrough: '<path stroke-width="1.5" d="M11 4.5C11 3.2 9.7 2.2 8 2.2S5 3.2 5 4.5c0 1.4 1.2 2.2 3 2.6M5 11.5c0 1.3 1.3 2.3 3 2.3s3-1 3-2.3M2 8.5h12"/>',
+    alignTop: '<path stroke-width="1.5" d="M2 2.5h12M4.5 6h7M4.5 9.5h7"/>',
+    alignMiddle: '<path stroke-width="1.5" d="M2 8h12M4.5 4.5h7M4.5 11.5h7"/>',
+    alignBottom: '<path stroke-width="1.5" d="M4.5 6.5h7M4.5 10h7M2 13.5h12"/>',
     alignLeft: '<path stroke-width="1.5" d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8"/>',
     alignCenter: '<path stroke-width="1.5" d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8"/>',
     alignRight: '<path stroke-width="1.5" d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8"/>',
+    decreaseIndent: '<path stroke-width="1.5" d="M2 3h12M8.5 6.5H14M8.5 10H14M2 13.5h12M5 6 2.5 8.25 5 10.5"/>',
+    increaseIndent: '<path stroke-width="1.5" d="M2 3h12M8.5 6.5H14M8.5 10H14M2 13.5h12M2.5 6 5 8.25 2.5 10.5"/>',
+    wrapText: '<path stroke-width="1.5" d="M2 3h12M2 7.5h9.75a2.25 2.25 0 0 1 0 4.5H8.5M2 12h3.5M10.25 10 8.25 12l2 2"/>',
+    mergeCells: '<path stroke-width="1.5" d="M2 2.5h12v11H2zM2 5.5h12M2 10.5h12M8 2.5v3M8 10.5v3M4 8h2.5M12 8H9.5M5.5 6.9 6.75 8 5.5 9.1M10.5 6.9 9.25 8l1.25 1.1"/>',
     percent: '<path stroke-width="1.5" d="M3 13 13 3"/><circle cx="4.5" cy="4.5" r="1.75" stroke-width="1.25"/><circle cx="11.5" cy="11.5" r="1.75" stroke-width="1.25"/>',
     formatCells: '<path stroke-width="1.25" d="M2 2.5h12v11H2zM2 5.5h12M5 5.5v8"/><path stroke-width="1.25" d="M8 9h4M8 11.5h3"/>',
     comma: '<circle cx="8" cy="9" r="1.5" fill="currentColor" stroke="none"/><path stroke-width="1.5" d="M9.4 9.2c0 2.2-.8 3.6-2.4 4.6"/>',
@@ -127,6 +140,12 @@ interface BuiltInDrawn {
 }
 
 type Drawn = BuiltInDrawn | SlottedToolbarItem;
+
+// What a stylesheet tells an item by: its kind, and which of ExSheet's own it is.
+function markItem(element: HTMLElement, item: SheetToolbarItem): void {
+    element.dataset['exKind'] = item.kind;
+    if (item.command !== undefined) element.dataset['exItem'] = item.command;
+}
 
 // The KeyTips standing: the rows' letters, or one row's items' letters; and the letters typed at that level so far.
 interface KeyTips {
@@ -444,7 +463,7 @@ export class SheetToolbar {
             }
             if (slotted !== undefined) {
                 slotted.element.id = id;
-                slotted.element.dataset['exKind'] = item.kind;
+                markItem(slotted.element, item);
                 this.#drawn.set(item.key, slotted);
                 return slotted;
             }
@@ -480,7 +499,7 @@ export class SheetToolbar {
             drawn = { element: face, buttons: [face], face, kind: item.kind, picture: undefined, content: undefined, unmount: undefined, badge: undefined, declinedBy };
         }
         drawn.element.id = id;
-        drawn.element.dataset['exKind'] = item.kind;
+        markItem(drawn.element, item);
         this.#drawn.set(item.key, drawn);
         return drawn;
     }
@@ -594,7 +613,7 @@ export class SheetToolbar {
     }
 
     readonly #onKey = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.target !== this.band) return;
+        if (isImeKey(event) || event.target !== this.band) return;
         if (this.#keyTips !== undefined) {
             event.preventDefault();
             event.stopPropagation();

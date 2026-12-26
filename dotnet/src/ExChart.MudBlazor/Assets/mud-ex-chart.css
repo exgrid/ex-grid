@@ -16,8 +16,25 @@
     --ex-chart-colour-2: var(--mud-palette-tertiary);
     --ex-chart-text: var(--mud-palette-text-primary);
     --ex-chart-background: var(--mud-palette-surface);
-    --ex-chart-error: var(--mud-palette-error);
+    /* What a chart writes in them is text, so they are held to 4.5:1 as the grid Wrapper holds a loss and a gain
+       (ADR-1010), and quiet text is the palette's text mixed 82% into the surface. Said again here, since a Chart
+       Dock may stand outside the grid's paper. */
+    --mud-ex-chart-loss: oklch(from var(--mud-palette-error) min(l, 0.44) c h);
+    --mud-ex-chart-gain: oklch(from var(--mud-palette-success) min(l, 0.44) c h);
+    --ex-chart-error: var(--mud-ex-chart-loss);
+    --ex-chart-negative: var(--mud-ex-chart-loss);
+    --ex-chart-positive: var(--mud-ex-chart-gain);
+    --ex-chart-muted: color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface));
     --ex-font-family: var(--mud-typography-default-family);
+}
+
+/* MudBlazor says which scheme it paints only through the variable below (mud-ex-grid.css). */
+@container style(--mud-native-html-color-scheme: dark) {
+    .mud-ex-grid,
+    .mud-ex-chart {
+        --mud-ex-chart-loss: oklch(from var(--mud-palette-error) max(l, 0.86) min(c, 0.12) h);
+        --mud-ex-chart-gain: oklch(from var(--mud-palette-success) max(l, 0.86) min(c, 0.12) h);
+    }
 }
 
 .mud-ex-chart-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: 4px; }
@@ -37,7 +54,7 @@
 .mud-ex-chart-native-label {
     font-family: var(--mud-typography-caption-family);
     font-size: var(--mud-typography-caption-size);
-    color: var(--mud-palette-text-secondary);
+    color: var(--ex-chart-muted);
 }
 .mud-ex-chart-native-field {
     font: inherit;
@@ -49,6 +66,9 @@
 }
 .mud-ex-chart-native-field:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; }
 .mud-ex-chart-menu { display: flex; flex-direction: column; padding: 4px 0; }
+/* An alert's ground and icon are the severity's, and its words the text's own colour (ADR-1010). */
+.mud-ex-chart-dock-refusal.mud-alert,
+.mud-ex-chart-filter-error.mud-alert { color: var(--mud-palette-text-primary); }
 .mud-ex-chart-menu .mud-button-root { justify-content: flex-start; text-transform: none; border-radius: 0; }
 
 /* The Chart Dock (ADR-0258): the grid and a panel of charts beside it or below it, never over it. */

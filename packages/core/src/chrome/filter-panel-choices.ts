@@ -10,7 +10,7 @@
 import type { ColumnType } from '../query/columns';
 import { dateIdentity } from '../query/dates';
 import { filterOperatorsFor, type FilterClause, type FilterCombinator, type FilterOperator, type FilterSpec } from '../query/filter';
-import { foldCase } from '../query/text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 import type { DistinctValues } from '../source/grid-source';
 
 /** What "(Select All)" shows over the values a list shows (ADR-0009, 2026-09-26). */

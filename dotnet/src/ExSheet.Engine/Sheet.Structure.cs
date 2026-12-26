@@ -13,7 +13,8 @@ public sealed partial class Sheet
     /// moves with its own four sides, so the first new row's top shows the line the row above
     /// records on its bottom, and a line on the top of the row that moved down moves with it (the
     /// twelfth Windows run, cases 10 to 12). Rows inserted at the top take nothing. A Cell Format
-    /// recorded on a row moves with it, and one pushed off the bottom edge is dropped. A Reference
+    /// recorded on a row moves with it, and one pushed off the bottom edge is dropped; so does a height
+    /// set by hand on one, and the new rows take that of the row above them (ADR-0873). A Reference
     /// whose cells are pushed off the bottom edge is cut at it, or becomes <c>#REF!</c> when none of
     /// its cells remain, as in Excel.
     /// </summary>
@@ -60,6 +61,8 @@ public sealed partial class Sheet
         Dictionary<int, AxisFormat> RowsBefore,
         Dictionary<int, AxisFormat> ColumnsBefore,
         Dictionary<int, SheetColumnWidth> WidthsBefore,
+        SheetRowHeights HeightsBefore,
+        MergedCells MergedBefore,
         IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> RewrittenElsewhere,
         (int Rows, int Columns) FrozenBefore,
         (int Rows, int Columns) FrozenAfter,
@@ -67,12 +70,18 @@ public sealed partial class Sheet
         HiddenPositions HiddenAfter,
         OutlineLevels OutlineBefore,
         AutoFilterState AutoFilterBefore,
-        AutoFilterState AutoFilterAfter);
+        AutoFilterState AutoFilterAfter,
+        IReadOnlyList<(Sheet Sheet, SheetRules Rules)> RulesBefore,
+        HeldNames NamesBefore);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
     {
         edit.Validate();
+        foreach (var table in Workbook.Held.Tables)
+        {
+            if (table.Sheet == this && SheetTables.WhyNotRestructured(table, edit) is { } why) return new SheetRefusal(SheetRefusalReason.TableKeepsRows, why);
+        }
         if (!edit.IsInsert) return null;
         foreach (var cell in _cells.Values)
         {
@@ -82,6 +91,15 @@ public sealed partial class Sheet
             {
                 return new SheetRefusal(SheetRefusalReason.EntriesWouldLeaveSheet,
                     $"{Capitalise(edit.Describe())} would push {cell.Address}, which holds an Entry, off the Sheet.");
+            }
+        }
+        // Nor is what somebody wrote about a cell dropped without a word (ADR-0776 section 2).
+        foreach (var cell in _annotations.List)
+        {
+            if (edit.Move(cell.Address) is null)
+            {
+                return new SheetRefusal(SheetRefusalReason.EntriesWouldLeaveSheet,
+                    $"{Capitalise(edit.Describe())} would push {cell.Address}, which has a note or a comment, off the Sheet.");
             }
         }
         return null;
@@ -126,10 +144,13 @@ public sealed partial class Sheet
         var rowsBefore = new Dictionary<int, AxisFormat>(_rowFormats);
         var columnsBefore = new Dictionary<int, AxisFormat>(_columnFormats);
         var widthsBefore = ColumnWidthsNow();
+        var heightsBefore = RowHeights;
+        var mergedBefore = MergedCells;
         var frozenBefore = (FrozenRows, FrozenColumns);
         var hiddenBefore = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var outlineBefore = edit.Axis == Formulas.SheetAxis.Rows ? RowOutline : ColumnOutline;
         var autoFilterBefore = CurrentAutoFilterState;
+        var rulesBefore = RestructureRules(edit);
         var dropped = new List<(CellAddress, CellState)>();
         var rewritten = new List<(CellAddress, Entry)>();
         var moved = new List<Cell>();
@@ -145,7 +166,9 @@ public sealed partial class Sheet
             }
             var entry = cell.Entry;
             // ROW() and COLUMN() read their own cell's place, which a move changes without a word of the Formula's.
-            if (entry?.Parsed is { } own && to != cell.Address && ReadsOwnPlace(own)) dirty.Add(to);
+            if (entry?.Parsed is { } own && to != cell.Address && ReadsOwnPlace(Computed(cell.Address, own))) dirty.Add(to);
+            // What a Defined Name stands for may have moved underneath it (ADR-0832).
+            if (_nameReaders.Contains(cell.Address)) dirty.Add(to);
             if (entry?.Parsed is { } parsed)
             {
                 var mapped = ReferenceRewriter.Rewrite(entry, r => edit.Map(r, this));
@@ -162,13 +185,17 @@ public sealed partial class Sheet
                 }
                 entry = mapped;
             }
-            var movedCell = new Cell(to) { Entry = entry, Value = entry is null ? null : cell.Value };
+            var movedCell = new Cell(to) { Entry = entry, Value = entry is null ? null : cell.Value, ReadsUnread = cell.ReadsUnread };
             if (cell.Array is not null) dirty.Add(to);
             movedCell.TakeFormatOf(cell);
             moved.Add(movedCell);
         }
 
+        var namesBefore = Workbook.Held;
         var elsewhere = RewriteElsewhere(edit);
+        var names = Workbook.MapNames(r => r.SheetName is { } qualifier && IsThisSheet(qualifier) ? edit.Map(r, this) : r);
+        Workbook.HoldNames(names.Tables.Any(t => t.Sheet == this)
+            ? names with { Tables = [.. names.Tables.Select(t => t.Sheet == this ? SheetTables.Restructured(t, edit) : t).OfType<HeldTable>()] } : names);
         var elsewhereBefore = elsewhere.Rewritten.Select(r => r.Sheet).Distinct().ToDictionary(o => o, o => o.Snapshot());
 
         _cells.Clear();
@@ -176,6 +203,8 @@ public sealed partial class Sheet
         if (edit.IsInsert && formatInserted && edit.Start > 0) FormatInserted(edit, moved);
         ShiftAxisFormats(edit, formatInserted);
         ShiftColumnWidths(edit, formatInserted);
+        var resized = PutRowHeights(HeightsAfter(edit, formatInserted));
+        MergedCells = MergedAfter(edit);
         var frozenAfter = FrozenAfter(edit);
         (FrozenRows, FrozenColumns) = frozenAfter;
         var hiddenAfter = HiddenAfter(edit);
@@ -185,6 +214,7 @@ public sealed partial class Sheet
         SetAutoFilterState(autoFilterAfter);
         RebuildDependencies();
         foreach (var (other, address, entry, _) in elsewhere.Rewritten) other.Reregister(address, entry);
+        foreach (var other in Workbook.Sheets.Where(o => o != this)) elsewhere.Dirty.UnionWith(other.RebindNames());
         var changed = dirty.Select(a => new SheetCell(this, a)).ToHashSet();
         changed.UnionWith(elsewhere.Dirty);
         // A volatile Formula is recalculated whatever the change, an insertion's or a deletion's
@@ -193,10 +223,11 @@ public sealed partial class Sheet
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         foreach (var (other, snapshot) in elsewhereBefore) Workbook.Collect(other, other.Diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
+        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)), resized,
+            MergedCells.Equals(mergedBefore) ? SheetChange.None : SheetChange.CellsMerged])
             .ReformattingUnnamedRows();
-        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
-            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter);
+        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore, mergedBefore,
+            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore);
     }
 
     /// <summary>
@@ -256,7 +287,7 @@ public sealed partial class Sheet
         return change;
     }
 
-    /// <summary>Whether a Formula calls <c>ROW()</c> or <c>COLUMN()</c> with no argument: its Value is its own cell's place.</summary>
+    /// <summary>Whether a Formula calls <c>ROW()</c> or <c>COLUMN()</c> with no argument, or takes one Value with <c>@</c>: its Value follows its own cell's place.</summary>
     private static bool ReadsOwnPlace(Formulas.Node formula) =>
-        formula.Calls.Any(call => call.Function is not null && call.Name is "ROW" or "COLUMN" && call.Arguments.Count == 0);
+        formula.Calls.Any(call => call.Function is not null && call.Name is "ROW" or "COLUMN" && call.Arguments.Count == 0) || Formulas.Node.TakesOneByPlace(formula);
 }

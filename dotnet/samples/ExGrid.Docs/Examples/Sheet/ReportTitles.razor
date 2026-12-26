@@ -1,0 +1,24 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<div class="d-flex gap-2 mb-3">
+    <button type="button" @onclick="Write">Write in D1</button>
+    <button type="button" @onclick="Clear">Clear D1</button>
+</div>
+
+<ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true"
+         ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = QuarterReport.Document();
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    // The title runs up to the first cell that holds something, and over it again once it is empty.
+    private Task Write() => _sheet!.DoAsync(SheetEdit.Enter(CellAddress.Parse("D1"), "Draft"));
+
+    private Task Clear() => _sheet!.DoAsync(SheetEdit.Clear([CellRange.Parse("D1")]));
+}

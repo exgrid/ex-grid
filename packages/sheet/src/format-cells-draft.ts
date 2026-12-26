@@ -1,24 +1,25 @@
-// What Format Cells opens on, and what the user has touched since (ADR-0071, SH-45), the counterpart of C#'s
-// FormatCellsDraft and FormatCellsSpread: the rules every Chrome's Format Cells sets its controls by, so that
-// what a choice means and what OK sets are ExSheet's under every Chrome.
+// What Format Cells opens on, and what the user has touched since (ADR-0071, SH-45): the rules every Chrome's
+// Format Cells sets its controls by, a Blazor one's too (ADR-0410), so that what a choice means and what OK sets
+// are ExSheet's under every Chrome.
 //
-// The draft is the dialog's state while it is open, changed in place by each choice as the C# draft is: a
-// Chrome reads it after each call. What it hands out — the change OK sets, the lists it offers — is frozen.
+// The draft is the dialog's state while it is open, changed in place by each choice: a Chrome reads it after each
+// call. What it hands out — the change OK sets, the lists it offers — is frozen.
 
 import {
-    BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, NumberFormat,
+    BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, NumberFormat, isFontName, maxIndent,
     type BorderLineStyle, type CellColour, type CellFont, type CellFormat, type Culture, type HorizontalAlignment,
-    type NumberFormatReading, type Sheet,
+    type NormalFont, type NumberFormatReading, type Sheet, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import { automaticColour, colourFromRgb } from './cell-colour';
 import { currencySymbolOf } from './culture-facts';
+import { fontSizeShown, fontSizeTyped, offeredFontNames, sameFontName } from './font-choices';
 import {
     formatCellsOffer, isDisabledCategory,
     type BorderEdge, type BorderPreset, type ColourTarget, type FontStyle, type NumberFormatCategory,
 } from './format-cells-offer';
 import { unreachable } from './must';
 import {
-    currencyCode, currencyNegativeStyles, customTypesIn, dateTypes, defaultPlaces, mostDecimalPlaces, numberCode,
+    accountingCode, currencyCode, currencyNegativeStyles, customTypesIn, dateTypes, dateTypesIn, defaultPlaces, fractionTypes, mostDecimalPlaces, numberCode,
     numberNegativeStyles, percentageCode, recogniseNumberFormat, scientificCode, timeTypes, type RecognisedNumberFormat,
 } from './number-format-codes';
 import { SheetWords, type FormatCellsRefusal } from './sheet-words';
@@ -35,9 +36,16 @@ type EdgeLines = Record<BorderEdge, BorderLine | undefined>;
  */
 interface FormatCellsSpread {
     readonly fontStyleDiffers: boolean;
+    /** Whether the typeface, and whether the size, differs across the Selection (ADR-0875 section 5). */
+    readonly fontNameDiffers: boolean;
+    readonly fontSizeDiffers: boolean;
     readonly fillDiffers: boolean;
     /** Whether Locked differs across the Selection (ADR-0650 section 9). */
     readonly lockedDiffers: boolean;
+    /** Whether Wrap text differs across the Selection (ADR-0873 section 5). */
+    readonly wrapDiffers: boolean;
+    /** Whether the Selection is Merged Cells (ADR-0877), or `undefined` where a part of it is. */
+    readonly merged: boolean | undefined;
     readonly edges: Readonly<EdgeLines>;
     readonly insideHorizontal: boolean;
     readonly insideVertical: boolean;
@@ -84,8 +92,13 @@ function spreadOf(sheet: Sheet, ranges: readonly CellRange[]): FormatCellsSpread
     };
     return {
         fontStyleDiffers: new Set(shown.map(format => `${format.font.bold}|${format.font.italic}`)).size > 1,
+        fontNameDiffers: new Set(shown.map(format => format.font.name?.toLowerCase())).size > 1,
+        fontSizeDiffers: new Set(shown.map(format => format.font.size)).size > 1,
         fillDiffers: distinct(shown.map(format => format.fill)).length > 1,
         lockedDiffers: new Set(shown.map(format => format.locked)).size > 1,
+        wrapDiffers: new Set(shown.map(format => format.placement.wrap)).size > 1,
+        merged: ranges.every(range => sheet.mergedCells.at(range.first)?.equals(range) === true) ? true
+            : ranges.some(range => sheet.mergedCells.touching(range).length > 0) ? undefined : false,
         edges: {
             top: edgeLine('top'), insideHorizontal: edgeLine('insideHorizontal'), bottom: edgeLine('bottom'),
             left: edgeLine('left'), insideVertical: edgeLine('insideVertical'), right: edgeLine('right'),
@@ -132,16 +145,17 @@ function emphasisOf(style: FontStyle): { readonly bold: boolean; readonly italic
  * What Format Cells opens on, and what the user has touched since (ADR-0071, SH-45).
  *
  * It opens on the Focus cell's Cell Format. A part that differs across the Selection is shown as Excel shows it
- * (the eleventh Windows run, case 24): the Font style empty (`fontStyle` is `undefined`), a Fill as No Colour,
- * and an edge as a grey dotted line (`edgeLine` is `undefined`). Every other part shows the Focus cell's. A
+ * (the eleventh Windows run, case 24): the Font style empty (`fontStyle` is `undefined`), the Font and its Size empty
+ * (`fontName` and `fontSize` are `undefined`), a Fill as No Colour, and an edge as a grey dotted line (`edgeLine` is
+ * `undefined`). Every other part shows the Focus cell's. A
  * range's outer edges show as they are drawn, a neighbour's line where the cell records none (the fourteenth run,
  * case 13); an edge inside a range shows the cells' own sides.
  *
  * `change` names only the parts the user touched, so OK leaves every other part as each cell has it; with
  * nothing touched it is empty, and OK sets nothing. An edge shown from a neighbour and left alone writes nothing;
  * taken away, it is cleared on both sides, as clearing an edge is (SH-45; the seventeenth Windows run, h10). A
- * choice that cannot be set — a Custom code ExSheet does not read, More Colours text that is not a colour — is
- * held as `refusal`, by name, and OK sets nothing until it is put right.
+ * choice that cannot be set — a Custom code ExSheet does not read, a size that is none, More Colours text that is not a
+ * colour — is held as `refusal`, by name, and OK sets nothing until it is put right.
  */
 export class FormatCellsDraft {
     readonly #culture: Culture;
@@ -151,9 +165,18 @@ export class FormatCellsDraft {
     readonly #colourText = new Map<ColourTarget, string>();
     readonly #colourRefusals = new Map<ColourTarget, FormatCellsRefusal>();
     #customTypes: readonly string[] | undefined;
+    readonly #normal: NormalFont;
+    readonly #offeredFontNames: () => readonly string[];
+    #fontNames: readonly string[] | undefined;
 
     #numberTouched = false;
     #alignmentTouched = false;
+    #verticalTouched = false;
+    #wrapTouched = false;
+    #indentTouched = false;
+    #mergedTouched = false;
+    #fontNameTouched = false;
+    #fontSizeTouched = false;
     #fontStyleTouched = false;
     #underlineTouched = false;
     #strikethroughTouched = false;
@@ -167,6 +190,18 @@ export class FormatCellsDraft {
     #negativeNumber = 0;
     #typeCode = '';
     #alignment: HorizontalAlignment;
+    #verticalAlignment: VerticalAlignment;
+    #wrap: boolean | undefined;
+    #indent: number;
+    #merged: boolean | undefined;
+    // The typeface's name and the size chosen, or shown while neither is touched; `undefined` where they differ. What was
+    // typed last stands beside each, with why it cannot be set.
+    #fontName: string | undefined;
+    #fontSize: number | undefined;
+    #fontNameText: string | undefined;
+    #fontSizeText: string | undefined;
+    #fontNameRefusal: FormatCellsRefusal | undefined;
+    #fontSizeRefusal: FormatCellsRefusal | undefined;
     #fontStyle: FontStyle | undefined;
     #underline: boolean;
     #strikethrough: boolean;
@@ -183,14 +218,22 @@ export class FormatCellsDraft {
     /** Whether a selected range spans more than one column, so that it has an edge inside it between columns. */
     readonly hasInsideVertical: boolean;
 
-    private constructor(opening: CellFormat, spread: FormatCellsSpread, culture: Culture) {
+    private constructor(opening: CellFormat, spread: FormatCellsSpread, culture: Culture, normal: NormalFont, offered: () => readonly string[]) {
         this.#culture = culture;
+        this.#normal = normal;
+        this.#offeredFontNames = offered;
+        this.#fontName = spread.fontNameDiffers ? undefined : opening.font.name ?? normal.name;
+        this.#fontSize = spread.fontSizeDiffers ? undefined : opening.font.size ?? normal.size;
         this.opening = opening;
         this.hasInsideHorizontal = spread.insideHorizontal;
         this.hasInsideVertical = spread.insideVertical;
         this.#openingNumber = recogniseNumberFormat(opening.numberFormat, culture);
         this.#restoreNumber(this.#openingNumber);
         this.#alignment = opening.alignment;
+        this.#verticalAlignment = opening.placement.verticalAlignment;
+        this.#wrap = spread.wrapDiffers ? undefined : opening.placement.wrap;
+        this.#indent = opening.placement.indent;
+        this.#merged = spread.merged;
         this.#fontStyle = spread.fontStyleDiffers ? undefined : styleOf(opening.font);
         this.#underline = opening.font.underline;
         this.#strikethrough = opening.font.strikethrough;
@@ -206,10 +249,13 @@ export class FormatCellsDraft {
     /**
      * Format Cells' draft over the ranges, opening on the Focus cell (ADR-0071): what differs across the ranges is
      * read from what the Sheet records (`Sheet.getCellFormats`), so a Selection of whole columns opens as quickly
-     * as one cell.
+     * as one cell. `fontNames` is the Consumer's list of typefaces to offer (`SheetOptions.fontNames`), or `undefined`
+     * for ExSheet's own (ADR-0875).
      */
-    static open(sheet: Sheet, focus: CellAddress, ranges: readonly CellRange[]): FormatCellsDraft {
-        return new FormatCellsDraft(sheet.getCellFormat(focus), spreadOf(sheet, ranges), sheet.culture);
+    static open(sheet: Sheet, focus: CellAddress, ranges: readonly CellRange[], fontNames?: readonly string[]): FormatCellsDraft {
+        const { culture, workbook } = sheet;
+        return new FormatCellsDraft(sheet.getCellFormat(focus), spreadOf(sheet, ranges), culture, workbook.normalFont,
+            () => offeredFontNames(workbook, culture, fontNames));
     }
 
     // ---- Number ----
@@ -234,7 +280,7 @@ export class FormatCellsDraft {
         return this.#negativeNumber;
     }
 
-    /** The Date or Time format chosen, or the Custom code as typed; empty under any other category. */
+    /** The Date, Time or Fraction format chosen, or the Custom code as typed; empty under any other category. */
     get typeCode(): string {
         return this.#typeCode;
     }
@@ -255,17 +301,18 @@ export class FormatCellsDraft {
         }
     }
 
-    /** The formats the chosen category lists: Date's, Time's, or the codes Custom starts from. */
+    /** The formats the chosen category lists: Date's, Time's, Fraction's, or the codes Custom starts from. */
     get types(): readonly string[] {
         switch (this.#category) {
-            case 'date': return dateTypes;
+            case 'date': return dateTypesIn(this.#culture);
             case 'time': return timeTypes;
+            case 'fraction': return fractionTypes;
             case 'custom': {
                 const listed = this.#listedCustomTypes();
                 const opening = this.#openingNumber;
                 return opening.category === 'custom' && !listed.includes(opening.type) ? Object.freeze([opening.type, ...listed]) : listed;
             }
-            case 'general': case 'number': case 'currency': case 'accounting': case 'percentage': case 'fraction':
+            case 'general': case 'number': case 'currency': case 'accounting': case 'percentage':
             case 'scientific': case 'text': case 'special':
                 return Object.freeze([]);
             default: return unreachable(this.#category);
@@ -278,14 +325,14 @@ export class FormatCellsDraft {
         return this.#customTypes;
     }
 
-    /** The Sheet culture's currency symbol, which Currency writes. */
+    /** The Sheet culture's currency symbol, which Currency and Accounting write. */
     get currencySymbol(): string {
         return currencySymbolOf(this.#culture);
     }
 
     /** Whether the chosen category takes decimal places. */
     get takesDecimalPlaces(): boolean {
-        return this.#category === 'number' || this.#category === 'currency' || this.#category === 'percentage' || this.#category === 'scientific';
+        return this.#category === 'number' || this.#category === 'currency' || this.#category === 'accounting' || this.#category === 'percentage' || this.#category === 'scientific';
     }
 
     /**
@@ -298,10 +345,10 @@ export class FormatCellsDraft {
             case 'general': return NumberFormat.general.code;
             case 'number': return numberCode(this.#decimalPlaces, this.#thousandsSeparator, this.#negativeNumber);
             case 'currency': return currencyCode(this.#decimalPlaces, this.#negativeNumber, this.#culture);
+            case 'accounting': return accountingCode(this.#decimalPlaces, this.#culture);
             case 'percentage': return percentageCode(this.#decimalPlaces);
             case 'scientific': return scientificCode(this.#decimalPlaces);
             case 'text': return '@';
-            case 'accounting':
             case 'date':
             case 'time':
             case 'fraction':
@@ -343,6 +390,7 @@ export class FormatCellsDraft {
         this.#negativeNumber = 0;
         this.#typeCode = category === 'date' ? firstOf(dateTypes)
             : category === 'time' ? firstOf(timeTypes)
+                : category === 'fraction' ? firstOf(fractionTypes)
                 : category === 'custom' ? shown : '';
     }
 
@@ -370,7 +418,7 @@ export class FormatCellsDraft {
         this.#negativeNumber = index;
     }
 
-    /** Chooses a Date or Time format, or types the Custom code. */
+    /** Chooses a Date, Time or Fraction format, or types the Custom code. */
     setType(code: string): void {
         if (typeof code !== 'string') throw new TypeError('A format code is text.');
         this.#numberTouched = true;
@@ -391,7 +439,128 @@ export class FormatCellsDraft {
         this.#alignment = alignment;
     }
 
+    /** The vertical alignment (ADR-0873): the Focus cell's, until the user sets it. */
+    get verticalAlignment(): VerticalAlignment {
+        return this.#verticalAlignment;
+    }
+
+    /** Sets the vertical alignment. */
+    setVerticalAlignment(alignment: VerticalAlignment): void {
+        if (!formatCellsOffer.verticalAlignments.includes(alignment)) throw new TypeError(`'${alignment}' is not a vertical alignment.`);
+        this.#verticalTouched = true;
+        this.#verticalAlignment = alignment;
+    }
+
+    /** Whether the text wraps (ADR-0873): the Selection's, until the user sets it; `undefined`, shown as a mixed checkbox,
+     * while it differs across the Selection. */
+    get wrap(): boolean | undefined {
+        return this.#wrap;
+    }
+
+    /** Sets wrapping on or off. */
+    setWrap(wrap: boolean): void {
+        this.#wrapTouched = true;
+        this.#wrap = wrap;
+    }
+
+    /** Whether the cells are merged (ADR-0877): the Selection's, until the user sets it; `undefined`, shown as a mixed checkbox,
+     * where a part of it is. */
+    get merged(): boolean | undefined {
+        return this.#merged;
+    }
+
+    /** Merges each selected range, or makes its Merged Cells its cells again, with OK. */
+    setMerged(merged: boolean): void {
+        this.#mergedTouched = true;
+        this.#merged = merged;
+    }
+
+    /** What OK does to which cells are merged, beside {@link FormatCellsDraft.change}: `undefined` where the user set nothing. */
+    get mergeChange(): boolean | undefined {
+        return this.#mergedTouched ? this.#merged : undefined;
+    }
+
+    /** The indent (ADR-0873): the Focus cell's, until the user sets it. */
+    get indent(): number {
+        return this.#indent;
+    }
+
+    /** Sets the indent, a whole number from 0 to 250. One above 0 sets Left with it where the alignment is neither Left
+     * nor Right, as Excel's dialog does: under General and Centre an indent moves nothing. */
+    setIndent(indent: number): void {
+        if (!Number.isInteger(indent) || indent < 0 || indent > maxIndent) throw new RangeError(`An indent is a whole number from 0 to ${String(maxIndent)}, not ${String(indent)}.`);
+        this.#indentTouched = true;
+        this.#indent = indent;
+        if (indent > 0 && this.#alignment !== 'left' && this.#alignment !== 'right') this.setAlignment('left');
+    }
+
     // ---- Font ----
+
+    /** The typeface's name (ADR-0875), the Normal Font's among them; `undefined`, shown empty, while it differs across the
+     * Selection or the box was emptied. */
+    get fontName(): string | undefined {
+        return this.#fontName;
+    }
+
+    /** The size, in points; `undefined`, shown empty, while it differs across the Selection or the box was emptied. */
+    get fontSize(): number | undefined {
+        return this.#fontSize;
+    }
+
+    /** The typefaces the Font tab lists, as `words` name them: the Normal Font, then the others offered. */
+    fontNames(words: SheetWords): readonly string[] {
+        this.#fontNames ??= this.#offeredFontNames();
+        return Object.freeze([words.normalFontName(this.#normal.name), ...this.#fontNames]);
+    }
+
+    /** What the Font box shows: the text typed into it, or the typeface's name, `Normal (Calibri)` for the Normal Font's. */
+    fontNameText(words: SheetWords): string {
+        if (this.#fontNameText !== undefined) return this.#fontNameText;
+        if (this.#fontName === undefined) return '';
+        return sameFontName(this.#fontName, this.#normal.name) ? words.normalFontName(this.#normal.name) : this.#fontName;
+    }
+
+    /**
+     * Reads the Font box: a typeface's name, or one of `fontNames`. An empty box sets nothing, as in Excel; a name longer
+     * than 31 characters is `fontNameRefusal`.
+     */
+    setFontNameText(text: string, words: SheetWords): void {
+        const typed = text.trim();
+        const isNormal = sameFontName(typed, words.normalFontName(this.#normal.name));
+        const name = isNormal ? this.#normal.name : typed;
+        this.#fontNameText = text;
+        this.#fontNameTouched = typed !== '' && isFontName(name);
+        this.#fontName = this.#fontNameTouched ? name : undefined;
+        this.#fontNameRefusal = typed === '' || this.#fontNameTouched ? undefined : Object.freeze({ kind: 'notAFontName', text });
+    }
+
+    /** Why the Font box's name cannot be set, or `undefined` when it can. */
+    get fontNameRefusal(): FormatCellsRefusal | undefined {
+        return this.#fontNameRefusal;
+    }
+
+    /** What the Size box shows: the text typed into it, or the size as the Sheet's culture writes it. */
+    get fontSizeText(): string {
+        if (this.#fontSizeText !== undefined) return this.#fontSizeText;
+        return this.#fontSize === undefined ? '' : fontSizeShown(this.#fontSize, this.#culture);
+    }
+
+    /**
+     * Reads the Size box: a number of points from 1 to 409, set at the nearest half point as Excel sets it. An empty box sets
+     * nothing, as in Excel; any other text is `fontSizeRefusal`.
+     */
+    setFontSizeText(text: string): void {
+        const size = fontSizeTyped(text, this.#culture);
+        this.#fontSizeText = text;
+        this.#fontSizeTouched = size !== undefined;
+        this.#fontSize = size;
+        this.#fontSizeRefusal = size !== undefined || text.trim() === '' ? undefined : Object.freeze({ kind: 'notAFontSize', text });
+    }
+
+    /** Why the Size box's text cannot be set, or `undefined` when it can. */
+    get fontSizeRefusal(): FormatCellsRefusal | undefined {
+        return this.#fontSizeRefusal;
+    }
 
     /** The Font style; `undefined`, shown empty, while bold or italic differs across the Selection. */
     get fontStyle(): FontStyle | undefined {
@@ -452,20 +621,26 @@ export class FormatCellsDraft {
     }
 
     /**
-     * Whether the Font is Excel's Normal font as ExSheet has it — the colour Automatic, and neither bold, italic,
-     * underline nor strikethrough — which the Font tab's Normal font box shows checked (ADR-0071, 2026-10-02).
-     * False while bold or italic differs across the Selection.
+     * Whether the Font is Excel's Normal font as ExSheet has it — the Normal Font's typeface and size (ADR-0875), the colour
+     * Automatic, and neither bold, italic, underline nor strikethrough — which the Font tab's Normal font box shows checked
+     * (ADR-0071, 2026-10-02). False while any of the first four differs across the Selection.
      */
     get isNormalFont(): boolean {
-        return this.#fontStyle === 'regular' && !this.#underline && !this.#strikethrough && this.#fontColour.isAutomatic;
+        return this.#fontName !== undefined && sameFontName(this.#fontName, this.#normal.name) && this.#fontSize === this.#normal.size
+            && this.#fontStyle === 'regular' && !this.#underline && !this.#strikethrough && this.#fontColour.isAutomatic;
     }
 
     /**
      * The Font tab's Normal font box, checked (ADR-0071, 2026-10-02): every part of the Font set to its default and
      * touched, so OK records them on each selected cell over a row's or a column's Font, as Excel writes its Normal
-     * style's font. ExSheet has no Normal style: a typeface and a size stay out.
+     * style's font.
      */
     setNormalFont(): void {
+        this.#fontName = this.#normal.name;
+        this.#fontSize = this.#normal.size;
+        this.#fontNameTouched = this.#fontSizeTouched = true;
+        this.#fontNameText = this.#fontSizeText = undefined;
+        this.#fontNameRefusal = this.#fontSizeRefusal = undefined;
         this.setFontStyle('regular');
         this.setUnderline(false);
         this.setStrikethrough(false);
@@ -643,11 +818,13 @@ export class FormatCellsDraft {
 
     /**
      * Why OK cannot set what Format Cells shows, by name, or `undefined` when it can: a Custom code ExSheet does
-     * not read, or More Colours text that is not a colour. `SheetWords.formatCellsRefusal` words it.
+     * not read, a typeface's name too long, a size that is none, or More Colours text that is not a colour.
+     * `SheetWords.formatCellsRefusal` words it.
      */
     get refusal(): FormatCellsRefusal | undefined {
         const number = this.#numberTouched ? this.numberFormatRefusal : undefined;
-        if (number !== undefined) return number;
+        const first = number ?? this.#fontNameRefusal ?? this.#fontSizeRefusal;
+        if (first !== undefined) return first;
         for (const refusal of this.#colourRefusals.values()) return refusal;
         return undefined;
     }
@@ -666,6 +843,11 @@ export class FormatCellsDraft {
         return new CellFormatChange({
             numberFormat: read !== undefined && 'format' in read ? read.format : undefined,
             alignment: this.#alignmentTouched ? this.#alignment : undefined,
+            verticalAlignment: this.#verticalTouched ? this.#verticalAlignment : undefined,
+            wrap: this.#wrapTouched ? this.#wrap : undefined,
+            indent: this.#indentTouched ? this.#indent : undefined,
+            fontName: this.#fontNameTouched ? this.#fontName : undefined,
+            fontSize: this.#fontSizeTouched ? this.#fontSize : undefined,
             bold: emphasis?.bold,
             italic: emphasis?.italic,
             underline: this.#underlineTouched ? this.#underline : undefined,

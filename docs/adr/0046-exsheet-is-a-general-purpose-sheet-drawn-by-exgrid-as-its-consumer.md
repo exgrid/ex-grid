@@ -86,6 +86,10 @@ does not, and this is a known difference from Excel**, not an omission. Heights 
 rewriting ADR-0013: a prefix sum over a million rows, and every piece of geometry that relies on
 the multiplication. A Consumer who asks for this is the trigger to reopen it, with measurements.
 
+*(2026-12-24, asked for by the user: reopened, with measurements, by [ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)
+for ExGrid and [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) for a Sheet. A row may have a height of its own, set by hand in points or as tall as its wrapped text, and the known difference is gone. The paragraph
+above is kept as it was written. What the next one says of the full extent holds, a Sheet's heights now being summed.)*
+
 **A Sheet shows Excel's full extent: 1,048,576 rows × 16,384 columns**, held sparsely. The browser
 can scroll 2^25 px, and ExGrid refuses a result taller than that by name rather than clipping it
 (VZ-8). 1,048,576 rows fit at any row height up to 31 px; the default is 28 px. **A row height at
@@ -137,6 +141,8 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
   written.)*
 - **Merged cells are not supported.** A merge is a cell that is not a rectangle of one, and
   Selection is rectangles in index space (ADR-0011).
+  *(2026-12-24, asked for by the user: replaced by [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md). A merge is itself a rectangle in index space, so a
+  Selection of rectangles holds one whole. The bullet is kept as it was written.)*
 - **What the first version holds**, beyond this ADR's own decisions:
 
   | | First version | Later | Why later |
@@ -147,6 +153,9 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
   | Hiding rows and columns | ✓ | | built since [ADR-0731](./0731-a-sheets-hidden-rows-and-columns-are-document-data-and-the-grid-is-shown-the-rest.md) (2026-12-22): rows and columns hidden as Excel's are, recorded in the Sheet's document and its `.xlsx`, the grid shown the rest. *(Before: Later, "Selection and copy across hidden cells need rules of their own".)* |
   | Sort (rewriting cells) | ✓ | | built since [ADR-0732](./0732-a-sheet-sorts-as-excels-sort-command-does-rewriting-the-rows-of-a-range-as-one-step.md) (2026-12-22): Excel's Sort A to Z, Sort Z to A and Sort dialog, rewriting the rows of a range as one step. *(Before: Later, with AutoFilter, as "ExSheet's own commands, above".)* |
   | AutoFilter (hiding rows) | ✓ | | built since [ADR-0733](./0733-a-sheets-autofilter-is-document-data-and-filters-rows-the-grid-is-not-shown.md) (2026-12-22): Excel's AutoFilter, a button in each header cell ([ADR-0734](./0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)), value lists and Text and Number Filters, recorded in the Sheet's document and its `.xlsx`, the rows it leaves out not shown to the grid. *(Before: Later, as "ExSheet's own command, above".)* |
+  | Conditional formatting | ✓ | | built since [ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md) (2026-12-24): Excel's rules that colour a cell, and colour scales, recorded in the Sheet's document and its `.xlsx`. Data bars and icon sets since [ADR-0772](./0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md). *(Before: not a row of this table; ADR-0071 listed it as not in it.)* |
+  | Data validation | ✓ | | built since [ADR-0773](./0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md) (2026-12-24): what may be typed into a cell, its Input Message, its Error Alert and the drop-down of a list, as Excel's, recorded in the Sheet's document and its `.xlsx`. *(Before: not a row of this table.)* |
+  | Notes and comments | ✓ | | built since [ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md) (2026-12-24): the note and the comment thread of a cell, with its replies and whether it is resolved, as Excel's, marked in the cell's corner and recorded in the Sheet's document and its `.xlsx`. A pane that lists them all, and a note kept open over the Sheet, wait for being asked for. *(Before: not a row of this table.)* |
   | Find and replace | ✓ | | built since [ADR-0332](./0332-find-reaches-every-product-replace-is-a-write-asked-of-the-consumer-and-the-matches-in-view-are-marked.md) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
   | Protecting cells | ✓ | | built since [ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) (2026-12-15): cells are Locked and a Sheet is protected, as in Excel, without a password. *(Before: Later, because `Editable` was per column; ADR-0520 made it ask the row.)* |
   | Several Sheets (a workbook) | ✓ | | built since [ADR-0331](./0331-exsheet-holds-a-workbook-of-sheets-behind-sheet-tabs.md) *(Before: Later; the row had not followed, corrected 2026-12-22.)* |
@@ -174,6 +183,8 @@ rather than two ExSheets sharing one. The section is kept as it was written.)*
 - **Long text does not overflow into empty neighbours; it is cut with an ellipsis.** This is a
   known difference from Excel. A truncated text is visibly truncated, so it is the safe side, and
   painting across cell boundaries would reach outside the row's own cells.
+  *(2026-12-24: replaced by [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md), asked for by the user. A text runs over the empty cells beside it, as in Excel, each cell painting its own piece of it, and
+  is cut with the ellipsis only where a cell that holds something stops it.)*
 - **A Sheet has a name**, `Sheet1` by default, recorded in the Sheet Document. A Reference
   qualified with it resolves; any other qualifier is `#REF!` until there are several Sheets.
 - **An inserted row takes the formatting of the row above it, and an inserted column that of the

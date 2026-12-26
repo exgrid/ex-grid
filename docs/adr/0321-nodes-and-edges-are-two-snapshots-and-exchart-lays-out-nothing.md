@@ -34,3 +34,13 @@ says it.
 - Node and edge series join the Chart Spec's schema in its first version (ADR-0320).
 - Thinning ([ADR-0254](0254-past-the-plots-pixels-a-series-is-thinned-to-its-minimum-and-maximum.md)) does not apply to edges; a chart with more edges than the plot can show is a
   question for when one is measured, not answered here.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a treemap is laid out by the chart. What was decided here stands for what says something: where a node lies may be a price or a date, so it is a column. Where a rectangle lies in a treemap says nothing, as where a slice lies in a circle does not, and no table has it
+to hand in.
+
+*Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Sankey diagram is laid out by the chart too, for the reason a treemap is: a name stands in the column its flows bring it to, and where in the column says nothing. The nodes and edges decided here have a place that says something, and still have it handed in.
+
+*Note of 2026-12-25, [ADR-0953](./0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* a chord diagram is laid out by the chart as well, since its names stand around a ring in the axis' own order, and the place on it says nothing more.
+
+*Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* names that edges join, as in an organization chart or a network of counterparties, are laid out by the chart where their place says nothing: they are Nodes, a Series Kind of their own. An Observation's nodes and edges are what they were, a lattice among them: their places are
+columns, and ExChart computes no layout for places that say something.

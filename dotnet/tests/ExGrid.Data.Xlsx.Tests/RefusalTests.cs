@@ -62,7 +62,7 @@ public class RefusalTests
         Assert.Equal(-1, part.ReadByte());
     }
 
-    [Fact] // ADR-0330 §4: an encrypted workbook is told from a legacy one by its header and directory alone, never by reading the file whole, whether its stream seeks or not
+    [Fact] // ADR-0330 §4: a file no password opens is told from a legacy one by its header and directory alone, never by reading the file whole, whether its stream seeks or not
     public async Task An_ole_file_is_classified_without_being_read_whole()
     {
         byte[] Padded(byte[] ole) => [.. ole, .. new byte[4 << 20]];
@@ -74,8 +74,8 @@ public class RefusalTests
         var b = await Assert.ThrowsAsync<XlsxException>(async () => await XlsxReader.OpenAsync(forward, cancellationToken: Token));
         var c = await Assert.ThrowsAsync<XlsxException>(async () => await XlsxReader.OpenAsync(legacy, cancellationToken: Token));
 
-        Assert.Equal(XlsxRefusal.Encrypted, a.Reason);
-        Assert.Equal(XlsxRefusal.Encrypted, b.Reason);
+        Assert.Equal(XlsxRefusal.UnsupportedEncryption, a.Reason);
+        Assert.Equal(XlsxRefusal.UnsupportedEncryption, b.Reason);
         Assert.Equal(XlsxRefusal.Legacy, c.Reason);
         // The header, the FAT and two directory sectors: a few sectors of the 4 MiB.
         Assert.InRange(seeking.BytesRead, 1, 4 * 512 + 8);

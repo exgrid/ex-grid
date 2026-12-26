@@ -1,0 +1,4190 @@
+{
+  "about": "A Chart Spec's split of a long table into a series a value, and a series' look (ADR-0811): the values' order, names, identities, colours and rows; two rows at one position refused in the data's words; a line's pattern, a marker's shape, and another series' colour.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0811: a split draws a series a value of its column, in the order the data first shows them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "pnl/Rates",
+            "pnl/FX"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            1,
+            2
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            10,
+            20,
+            30
+          ]
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        },
+        {
+          "at": "answer.text",
+          "has": "FX: maximum 30 at 2026-10-03."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: with more than one series in the spec, each value is named with the series it is of",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          },
+          {
+            "id": "var",
+            "name": "VaR",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "var",
+            "split": "desk",
+            "panel": "VaR"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "P&L · Rates",
+            "P&L · FX",
+            "VaR · Rates",
+            "VaR · FX"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a value keeps its colour in every split, and the second split of a panel is dashed",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          },
+          {
+            "id": "plan",
+            "name": "Plan",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "plan",
+            "split": "desk"
+          },
+          {
+            "id": "var",
+            "name": "VaR",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "var",
+            "split": "desk",
+            "panel": "VaR"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "keys.colour",
+          "is": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "keys.lineStyle",
+          "is": [
+            null,
+            null,
+            "dashed",
+            "dashed",
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a split's own line pattern is every value's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk",
+            "line": "dotted"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "keys.lineStyle",
+          "is": [
+            "dotted",
+            "dotted"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a split's interval goes with its rows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk",
+            "interval": {
+              "lower": "lo",
+              "upper": "hi",
+              "meaning": "95% CI"
+            }
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.interval.bounds",
+          "map": "lower",
+          "is": [
+            0,
+            1
+          ]
+        },
+        {
+          "at": "definition.series.1.interval.bounds",
+          "map": "upper",
+          "is": [
+            11,
+            21,
+            31
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a row whose split has no value is drawn as (blank), an empty text with it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "gaps",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "gaps": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "desk": [
+            "FX",
+            null,
+            "Rates",
+            ""
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "pnl/FX",
+            "pnl/(blank)",
+            "pnl/Rates"
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            2,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: whole numbers split as they are written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "kinds",
+            "x": "day",
+            "y": "pnl",
+            "split": "year"
+          }
+        ]
+      },
+      "tables": {
+        "kinds": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "year": [
+            2025,
+            2026,
+            2025,
+            2026
+          ],
+          "strike": [
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            },
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            }
+          ],
+          "expiry": [
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            },
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            }
+          ],
+          "live": [
+            true,
+            false,
+            true,
+            false
+          ],
+          "at": [
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            }
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "2025",
+            "2026"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: decimals split as they are written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "kinds",
+            "x": "day",
+            "y": "pnl",
+            "split": "strike"
+          }
+        ]
+      },
+      "tables": {
+        "kinds": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "year": [
+            2025,
+            2026,
+            2025,
+            2026
+          ],
+          "strike": [
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            },
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            }
+          ],
+          "expiry": [
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            },
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            }
+          ],
+          "live": [
+            true,
+            false,
+            true,
+            false
+          ],
+          "at": [
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            }
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "1.1",
+            "1.05"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: days split as dates",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "kinds",
+            "x": "day",
+            "y": "pnl",
+            "split": "expiry"
+          }
+        ]
+      },
+      "tables": {
+        "kinds": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "year": [
+            2025,
+            2026,
+            2025,
+            2026
+          ],
+          "strike": [
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            },
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            }
+          ],
+          "expiry": [
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            },
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            }
+          ],
+          "live": [
+            true,
+            false,
+            true,
+            false
+          ],
+          "at": [
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            }
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "2026-10-05",
+            "2026-10-06"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: true and false split as they are written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "kinds",
+            "x": "day",
+            "y": "pnl",
+            "split": "live"
+          }
+        ]
+      },
+      "tables": {
+        "kinds": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "year": [
+            2025,
+            2026,
+            2025,
+            2026
+          ],
+          "strike": [
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            },
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            }
+          ],
+          "expiry": [
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            },
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            }
+          ],
+          "live": [
+            true,
+            false,
+            true,
+            false
+          ],
+          "at": [
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            }
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "True",
+            "False"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a time of day does not split",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "kinds",
+            "x": "day",
+            "y": "pnl",
+            "split": "at"
+          }
+        ]
+      },
+      "tables": {
+        "kinds": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "year": [
+            2025,
+            2026,
+            2025,
+            2026
+          ],
+          "strike": [
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            },
+            {
+              "decimal": "1.1"
+            },
+            {
+              "decimal": "1.05"
+            }
+          ],
+          "expiry": [
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            },
+            {
+              "date": "2026-10-05"
+            },
+            {
+              "date": "2026-10-06"
+            }
+          ],
+          "live": [
+            true,
+            false,
+            true,
+            false
+          ],
+          "at": [
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            },
+            {
+              "dateTime": "2026-10-01T09:30:00"
+            }
+          ],
+          "pnl": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].split",
+        "startsWith": "series[0].split: row 1 of \"kinds\" holds 10/01/2026 09:30:00, a time of day;"
+      }
+    },
+    {
+      "name": "ADR-0811: a split over no rows stands as its series, with no points",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "none",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "none": {
+          "day": [],
+          "desk": [],
+          "pnl": []
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "pnl"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "P&L"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "count": true,
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: an observation's values take a marker each beside their colour, and a point its own label and tooltip",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "split": "sector",
+            "label": "name",
+            "tooltip": [
+              "w"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "Bank",
+            "Auto"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "keys.marker",
+          "is": [
+            "Bank",
+            "Auto"
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "name",
+          "is": [
+            "n2",
+            "n4"
+          ]
+        },
+        {
+          "at": "definition.series.1.details.0.values",
+          "is": [
+            "2",
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a price range splits into the candles of each value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "bars",
+            "x": "day",
+            "high": "h",
+            "low": "l",
+            "close": "c",
+            "split": "index"
+          }
+        ]
+      },
+      "tables": {
+        "bars": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "index": [
+            "N",
+            "S",
+            "N",
+            "S"
+          ],
+          "h": [
+            3,
+            30,
+            4,
+            40
+          ],
+          "l": [
+            1,
+            10,
+            2,
+            20
+          ],
+          "c": [
+            2,
+            20,
+            3,
+            30
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "N",
+            "S"
+          ]
+        },
+        {
+          "at": "definition.series.1.bars",
+          "map": "close",
+          "is": [
+            20,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a labels axis is shared by a split's values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "labels",
+            "x": "book",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "labels": {
+          "book": [
+            "A",
+            "A",
+            "B"
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "pnl": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "x",
+          "is": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811, ADR-0750: an amount splits into bars beside one another, a value's rows in any order of the labels",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "desks": {
+          "month": [
+            "Jan",
+            "Jan",
+            "Feb",
+            "Feb"
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "FX",
+            "Rates"
+          ],
+          "pnl": [
+            4,
+            -1,
+            2,
+            3
+          ],
+          "plan": [
+            3,
+            1,
+            1,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "keys.colour",
+          "is": [
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            4,
+            3
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            -1,
+            2
+          ]
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811, ADR-0750: an amount in a stack splits into the parts of it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "tables": {
+        "desks": {
+          "month": [
+            "Jan",
+            "Jan",
+            "Feb",
+            "Feb"
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "FX",
+            "Rates"
+          ],
+          "pnl": [
+            4,
+            -1,
+            2,
+            3
+          ],
+          "plan": [
+            3,
+            1,
+            1,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "name",
+          "is": [
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a second split of bars in a panel has colours of its own, for a bar has no pattern to tell it by",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk"
+          },
+          {
+            "id": "plan",
+            "name": "Plan",
+            "kind": "amount",
+            "data": "desks",
+            "x": "month",
+            "y": "plan",
+            "split": "desk"
+          },
+          {
+            "id": "line",
+            "name": "Line",
+            "kind": "level",
+            "data": "desks",
+            "x": "month",
+            "y": "plan",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "desks": {
+          "month": [
+            "Jan",
+            "Jan",
+            "Feb",
+            "Feb"
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "FX",
+            "Rates"
+          ],
+          "pnl": [
+            4,
+            -1,
+            2,
+            3
+          ],
+          "plan": [
+            3,
+            1,
+            1,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "keys.colour",
+          "is": [
+            "Rates",
+            "FX",
+            "Plan · Rates",
+            "Plan · FX",
+            "Rates",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series.4.name",
+          "is": "Line · Rates"
+        },
+        {
+          "at": "definition.series",
+          "map": "keys.lineStyle",
+          "is": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811, ADR-0751: a change splits into a walk a value, each with the sum asked for after its last row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "change",
+            "data": "walks",
+            "x": "cause",
+            "y": "pnl",
+            "split": "desk",
+            "sum": "Total"
+          }
+        ]
+      },
+      "tables": {
+        "walks": {
+          "cause": [
+            "Carry",
+            "Carry",
+            "Rates",
+            "Rates"
+          ],
+          "desk": [
+            "Swaps",
+            "Bonds",
+            "Swaps",
+            "Bonds"
+          ],
+          "pnl": [
+            4,
+            1,
+            -2,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Carry",
+            "Rates",
+            "Total"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            4,
+            -2,
+            null
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "x",
+          "is": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "at": "definition.series.1.points.2.part",
+          "is": "sum"
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: an amount draws no line to pattern",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "line": "dashed"
+          }
+        ]
+      },
+      "tables": {
+        "desks": {
+          "month": [
+            "Jan",
+            "Jan",
+            "Feb",
+            "Feb"
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "FX",
+            "Rates"
+          ],
+          "pnl": [
+            4,
+            -1,
+            2,
+            3
+          ],
+          "plan": [
+            3,
+            1,
+            1,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line is a line's pattern, and kind \"amount\" is drawn as bars."
+      }
+    },
+    {
+      "name": "ADR-0811: a change draws no marker to shape",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "change",
+            "data": "walks",
+            "x": "cause",
+            "y": "pnl",
+            "split": "desk",
+            "marker": "square"
+          }
+        ]
+      },
+      "tables": {
+        "walks": {
+          "cause": [
+            "Carry",
+            "Carry",
+            "Rates",
+            "Rates"
+          ],
+          "desk": [
+            "Swaps",
+            "Bonds",
+            "Swaps",
+            "Bonds"
+          ],
+          "pnl": [
+            4,
+            1,
+            -2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].marker",
+        "message": "series[0].marker is a point's shape, and kind \"change\" is drawn as bars."
+      }
+    },
+    {
+      "name": "ADR-0811: two rows of a line at one position are refused in the data's words, naming split",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"daily\" both stand at 2026-10-01, and a level holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0811: two rows of one value at one position are refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "book"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"daily\" both stand at 2026-10-01 with book \"A\", and a level holds one value a position: split by a column that tells them apart, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0811: rows of a labels axis at one label are refused by the label",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 3 of \"daily\" both stand at Rates, and a level holds one value a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0811: an observation's rows may meet at a position",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y"
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.points",
+          "count": true,
+          "is": 4
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: fifty values are drawn",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "fifty",
+            "x": "n",
+            "y": "pnl",
+            "split": "trade"
+          }
+        ]
+      },
+      "tables": {
+        "fifty": {
+          "n": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "trade": [
+            "T0",
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T11",
+            "T12",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T18",
+            "T19",
+            "T20",
+            "T21",
+            "T22",
+            "T23",
+            "T24",
+            "T25",
+            "T26",
+            "T27",
+            "T28",
+            "T29",
+            "T30",
+            "T31",
+            "T32",
+            "T33",
+            "T34",
+            "T35",
+            "T36",
+            "T37",
+            "T38",
+            "T39",
+            "T40",
+            "T41",
+            "T42",
+            "T43",
+            "T44",
+            "T45",
+            "T46",
+            "T47",
+            "T48",
+            "T49"
+          ],
+          "pnl": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "count": true,
+          "is": 50
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: more than fifty values are refused, saying how many there are",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "many",
+            "x": "n",
+            "y": "pnl",
+            "split": "trade"
+          }
+        ]
+      },
+      "tables": {
+        "many": {
+          "n": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "trade": [
+            "T0",
+            "T1",
+            "T2",
+            "T3",
+            "T4",
+            "T5",
+            "T6",
+            "T7",
+            "T8",
+            "T9",
+            "T10",
+            "T11",
+            "T12",
+            "T13",
+            "T14",
+            "T15",
+            "T16",
+            "T17",
+            "T18",
+            "T19",
+            "T20",
+            "T21",
+            "T22",
+            "T23",
+            "T24",
+            "T25",
+            "T26",
+            "T27",
+            "T28",
+            "T29",
+            "T30",
+            "T31",
+            "T32",
+            "T33",
+            "T34",
+            "T35",
+            "T36",
+            "T37",
+            "T38",
+            "T39",
+            "T40",
+            "T41",
+            "T42",
+            "T43",
+            "T44",
+            "T45",
+            "T46",
+            "T47",
+            "T48",
+            "T49",
+            "T50"
+          ],
+          "pnl": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split: \"trade\" of \"many\" holds 51 values, and a split draws at most 50 series: name a column of fewer values, or narrow the rows first."
+      }
+    },
+    {
+      "name": "ADR-0811: a split names a column the table has",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "Desk"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split: \"daily\" has no column \"Desk\"; its columns are day, desk, book, pnl, var, lo, hi, plan."
+      }
+    },
+    {
+      "name": "ADR-0811: a split is not said beside edges",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "split": "sector",
+            "key": "key",
+            "edges": {
+              "data": "joins",
+              "from": "a",
+              "to": "b"
+            }
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "joins": {
+          "a": [
+            "a"
+          ],
+          "b": [
+            "b"
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].edges",
+        "message": "series[0].edges is not said beside split: an edge joins nodes of one series."
+      }
+    },
+    {
+      "name": "ADR-0811: a split is not said beside a colour read from a column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "split": "sector",
+            "colour": {
+              "column": "w",
+              "scale": "sequential"
+            }
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour is not said beside split: each value of the split has a colour of its own."
+      }
+    },
+    {
+      "name": "ADR-0811: a split is not said beside a size read from a column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "split": "sector",
+            "size": {
+              "column": "w"
+            }
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].size",
+        "message": "series[0].size is not said beside split: each value would be drawn on a size scale of its own."
+      }
+    },
+    {
+      "name": "ADR-0811: a series says its line's pattern, its marker's shape and whose colour it takes",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a"
+          },
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "b",
+            "line": "dashed",
+            "marker": "diamond",
+            "colourAs": "w"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.keys",
+          "is": null
+        },
+        {
+          "at": "definition.series.1.keys.colour",
+          "is": "w"
+        },
+        {
+          "at": "definition.series.1.keys.lineStyle",
+          "is": "dashed"
+        },
+        {
+          "at": "definition.series.1.keys.marker",
+          "is": "diamond"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a line's pattern alone leaves the series its own colour",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a",
+            "line": "dashed"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.keys.colour",
+          "is": "w"
+        },
+        {
+          "at": "definition.series.0.keys.marker",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a pattern there is none of is refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a",
+            "line": "wavy"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line \"wavy\" is not known: it is one of solid, dashed, dotted, dashDotted."
+      }
+    },
+    {
+      "name": "ADR-0811: a shape there is none of is refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a",
+            "marker": "star"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].marker",
+        "message": "series[0].marker \"star\" is not known: it is one of circle, square, diamond, triangle."
+      }
+    },
+    {
+      "name": "ADR-0811: a colour's name is no series, and is refused rather than drawn as another colour",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a"
+          },
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "b",
+            "colourAs": "red"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[1].colourAs",
+        "message": "series[1].colourAs \"red\" is no series of this chart: it names the id of the series whose colour it takes, one of w, p."
+      }
+    },
+    {
+      "name": "ADR-0811: a colour is taken from the series whose it is",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a"
+          },
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "b",
+            "colourAs": "w"
+          },
+          {
+            "id": "q",
+            "name": "Q",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "b",
+            "colourAs": "p"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[2].colourAs",
+        "message": "series[2].colourAs \"p\" takes its own colour from \"w\": name the series whose colour it is."
+      }
+    },
+    {
+      "name": "ADR-0811: a split series gives no colour",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          },
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a",
+            "colourAs": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        },
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[1].colourAs",
+        "message": "series[1].colourAs \"pnl\" is a split series, whose values each have a colour of their own."
+      }
+    },
+    {
+      "name": "ADR-0811: a split series takes no colour",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "w",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a"
+          },
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk",
+            "colourAs": "w"
+          }
+        ]
+      },
+      "tables": {
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        },
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[1].colourAs",
+        "message": "series[1].colourAs is not said beside split: each value of the split has a colour of its own."
+      }
+    },
+    {
+      "name": "ADR-0811: a price range draws no line to pattern",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "bars",
+            "x": "day",
+            "high": "h",
+            "low": "l",
+            "close": "c",
+            "line": "dashed"
+          }
+        ]
+      },
+      "tables": {
+        "bars": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "index": [
+            "N",
+            "S",
+            "N",
+            "S"
+          ],
+          "h": [
+            3,
+            30,
+            4,
+            40
+          ],
+          "l": [
+            1,
+            10,
+            2,
+            20
+          ],
+          "c": [
+            2,
+            20,
+            3,
+            30
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line is a line's pattern, and a priceRange draws none."
+      }
+    },
+    {
+      "name": "ADR-0811: a price range draws no marker to shape",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "i",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "bars",
+            "x": "day",
+            "high": "h",
+            "low": "l",
+            "close": "c",
+            "marker": "square"
+          }
+        ]
+      },
+      "tables": {
+        "bars": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "index": [
+            "N",
+            "S",
+            "N",
+            "S"
+          ],
+          "h": [
+            3,
+            30,
+            4,
+            40
+          ],
+          "l": [
+            1,
+            10,
+            2,
+            20
+          ],
+          "c": [
+            2,
+            20,
+            3,
+            30
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].marker",
+        "message": "series[0].marker is a point's shape, and a priceRange draws candles."
+      }
+    },
+    {
+      "name": "ADR-0811: an observation without edges draws no line to pattern",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "line": "dashed"
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line is a line's pattern, and an observation without edges draws none."
+      }
+    },
+    {
+      "name": "ADR-0811: an observation's edges take a pattern",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "data": "names",
+            "x": "x",
+            "y": "y",
+            "line": "dashed",
+            "key": "key",
+            "edges": {
+              "data": "joins",
+              "from": "a",
+              "to": "b"
+            }
+          }
+        ]
+      },
+      "tables": {
+        "names": {
+          "x": [
+            1,
+            1,
+            2,
+            3
+          ],
+          "y": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "sector": [
+            "Bank",
+            "Auto",
+            "Bank",
+            "Auto"
+          ],
+          "name": [
+            "n1",
+            "n2",
+            "n3",
+            "n4"
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "w": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "joins": {
+          "a": [
+            "a"
+          ],
+          "b": [
+            "b"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.keys.lineStyle",
+          "is": "dashed"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a split's identity met again is refused",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "day",
+            "y": "pnl",
+            "split": "desk"
+          },
+          {
+            "id": "pnl/FX",
+            "name": "W",
+            "kind": "level",
+            "data": "wide",
+            "x": "day",
+            "y": "a"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-02"
+            },
+            {
+              "date": "2026-10-03"
+            }
+          ],
+          "desk": [
+            "Rates",
+            "FX",
+            "Rates",
+            "FX",
+            "FX"
+          ],
+          "book": [
+            "A",
+            "A",
+            "A",
+            "B",
+            "B"
+          ],
+          "pnl": [
+            1,
+            10,
+            2,
+            20,
+            30
+          ],
+          "var": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "lo": [
+            0,
+            9,
+            1,
+            19,
+            29
+          ],
+          "hi": [
+            2,
+            11,
+            3,
+            21,
+            31
+          ],
+          "plan": [
+            1,
+            11,
+            2,
+            19,
+            31
+          ]
+        },
+        "wide": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "a": [
+            1,
+            2
+          ],
+          "b": [
+            2,
+            3
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[1].id",
+        "message": "series[1].id \"pnl/FX\" is series[0]'s too: each series needs an identity of its own."
+      }
+    },
+    {
+      "name": "ADR-0811: a line-style or a marker key that is a slot's own name takes it wherever it stands, and any other the next",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "dashed",
+              "marker": "triangle"
+            }
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "Before",
+              "marker": "m1"
+            }
+          },
+          {
+            "id": "c",
+            "name": "C",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "dotted",
+              "marker": "circle"
+            }
+          },
+          {
+            "id": "d",
+            "name": "D",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "After",
+              "marker": "m2"
+            }
+          },
+          {
+            "id": "e",
+            "name": "E",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "dashDotted",
+              "marker": "square"
+            }
+          },
+          {
+            "id": "f",
+            "name": "F",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "keys": {
+              "colour": "x",
+              "lineStyle": "solid",
+              "marker": "diamond"
+            }
+          }
+        ]
+      },
+      "appearance": {},
+      "expect": [
+        {
+          "at": "0.a",
+          "is": {
+            "colour": 0,
+            "lineStyle": 1,
+            "marker": 3,
+            "shape": "triangle"
+          }
+        },
+        {
+          "at": "0.b",
+          "is": {
+            "colour": 0,
+            "lineStyle": 0,
+            "marker": 0,
+            "shape": "circle"
+          }
+        },
+        {
+          "at": "0.c",
+          "is": {
+            "colour": 0,
+            "lineStyle": 2,
+            "marker": 0,
+            "shape": "circle"
+          }
+        },
+        {
+          "at": "0.d",
+          "is": {
+            "colour": 0,
+            "lineStyle": 1,
+            "marker": 1,
+            "shape": "square"
+          }
+        },
+        {
+          "at": "0.e",
+          "is": {
+            "colour": 0,
+            "lineStyle": 3,
+            "marker": 1,
+            "shape": "square"
+          }
+        },
+        {
+          "at": "0.f",
+          "is": {
+            "colour": 0,
+            "lineStyle": 0,
+            "marker": 2,
+            "shape": "diamond"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a series read through a Chart Source says its pattern, its shape and whose colour it takes",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "n",
+            "y": "pnl"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "data": "daily",
+            "x": "n",
+            "y": "pnl",
+            "line": "dashed",
+            "marker": "square",
+            "colourAs": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "n": [
+            0,
+            1,
+            2
+          ],
+          "pnl": [
+            1,
+            2,
+            3
+          ],
+          "desk": [
+            "FX",
+            "FX",
+            "Rates"
+          ]
+        }
+      },
+      "sources": {
+        "pixels": 100,
+        "versions": {
+          "daily": [
+            1,
+            1
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.1.keys.colour",
+          "is": "pnl"
+        },
+        {
+          "at": "definition.series.1.keys.lineStyle",
+          "is": "dashed"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0811: a split needs every row, and is refused before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "pnl",
+            "name": "P&L",
+            "kind": "level",
+            "data": "daily",
+            "x": "n",
+            "y": "pnl",
+            "split": "desk"
+          }
+        ]
+      },
+      "tables": {
+        "daily": {
+          "n": [
+            0,
+            1,
+            2
+          ],
+          "pnl": [
+            1,
+            2,
+            3
+          ],
+          "desk": [
+            "FX",
+            "FX",
+            "Rates"
+          ]
+        }
+      },
+      "sources": {
+        "pixels": 100,
+        "versions": {
+          "daily": [
+            1
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.",
+        "asked": 0
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 import type { SnapshotDecimal } from '@ex-grid/data';
 import { decimalPartsOf } from '../query/numbers';
 import { customDate } from './custom-date-format';
-import { customDecimal, customDouble, type NumberCulture } from './custom-number-format';
+import { customDecimal, customDouble, type NumberCulture } from '../../../shared/src/custom-number-format';
 import { formatCulture } from './format-culture';
 
 /** What reading a format code answers: the format, or the reason it cannot be read, a phrase that completes

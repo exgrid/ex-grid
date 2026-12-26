@@ -66,7 +66,8 @@ internal static class PointScales
     /// <summary>How many bands a colour is drawn in; the stylesheet's heat and diverge tokens, as the surface's (ADR-0310).</summary>
     public const int BandCount = 9;
 
-    private const double BarWidth = 12;
+    /// <summary>A colour bar's width.</summary>
+    public const double BarWidth = 12;
 
     /// <summary>The largest marker's radius, against a line's height.</summary>
     public static double MaxRadius(double lineHeight) => lineHeight * 0.6;
@@ -76,13 +77,20 @@ internal static class PointScales
 
     public static bool Keyed(ChartSeries s) => s.ColourBy is not null || s.SizeBy is not null;
 
+    // What writes a size or a colour: that of a Node, or of an Amount or a Level on a map, is its value, and one read from a column of its own has no code.
+    private static string? OwnCode(ChartSeries s) => s.Kind is SeriesKind.Node or SeriesKind.Amount or SeriesKind.Level ? s.FormatCode : null;
+
     /// <summary>The width of the column the keys take at the plot's right, or 0 when no visible series has one.</summary>
     public static double ColumnWidth(IEnumerable<ChartSeries> visible, ChartMetrics m)
     {
         var keyed = visible.Where(Keyed).ToList();
         if (keyed.Count == 0) return 0;
-        var label = keyed.SelectMany(s => new[] { s.ColourBy is { } c ? Run(c) : (0, 0), (0, Range(s.SizeBy?.Values ?? [])?.Hi ?? 0) })
-            .SelectMany(r => new[] { r.Item1, r.Item2 }).Max(v => m.EffectiveTextWidth(Number(v)));
+        var label = keyed.SelectMany(s =>
+        {
+            var (from, to) = s.ColourBy is { } c ? Run(c) : (0, 0);
+            var largest = Range(s.SizeBy?.Values ?? [])?.Hi ?? 0;
+            return new[] { TickWriting.Within(from, to - from, OwnCode(s)), TickWriting.Within(to, to - from, OwnCode(s)), TickWriting.Within(largest, largest, OwnCode(s)) };
+        }).Max(m.EffectiveTextWidth);
         var titles = keyed.SelectMany(s => new[] { s.ColourBy?.Title, s.SizeBy?.Title }).OfType<string>().Max(t => m.EffectiveTextWidth(t));
         return Gap(m) + Math.Max(titles, Math.Max(BarWidth, 2 * MaxRadius(m.LineHeight)) + m.Padding / 2 + label) + m.Padding;
     }
@@ -123,6 +131,18 @@ internal static class PointScales
     /// <summary>A value's radius as a share of the largest: its area in proportion to the value.</summary>
     public static double Share(double max, double value) => max > 0 ? Math.Sqrt(value / max) : 1;
 
+    /// <summary>The ticks of a colour bar in <paramref name="box"/> over <paramref name="run"/>, about <paramref name="count"/> of them and the centre always among them, written through <paramref name="code"/> where the values have one.</summary>
+    public static EquatableList<KeyTick> BarTicks((double From, double To) run, double? centre, Box box, int count, string? code = null)
+    {
+        var (from, to) = run;
+        var (min, max, step) = TickLayout.Nice(from, to, count);
+        var values = TickLayout.Steps(min, max, step).Where(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from)).ToList();
+        if (centre is { } mid && !values.Contains(mid)) values.Add(mid);
+        var digits = TickWriting.OfStep(step, from, to);
+        return values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from),
+            v == centre ? TickWriting.Within(v, to - from, code) : TickWriting.Write(v, digits, code))).ToEquatableList();
+    }
+
     /// <summary>The keys of the visible series, stacked down the column at <paramref name="x"/>.</summary>
     public static (List<ColourKey> Colours, List<SizeKey> Sizes) Keys(IEnumerable<ChartSeries> visible, double x, double top, double height, ChartMetrics m)
     {
@@ -138,11 +158,7 @@ internal static class PointScales
                 var barTop = y + lh;
                 var barHeight = Math.Max(4 * lh, Math.Min(10 * lh, height - (barTop - top) - lh));
                 var box = new Box(x, barTop, BarWidth, barHeight);
-                var (min, max, step) = TickLayout.Nice(from, to, 4);
-                var values = TickLayout.Steps(min, max, step).Where(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from)).ToList();
-                if (c.Centre is { } mid && !values.Contains(mid)) values.Add(mid);
-                var ticks = values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from), Number(v))).ToEquatableList();
-                colours.Add(new ColourKey(s.Id, c.Title, from, to, ticks, c.Centre is not null, box));
+                colours.Add(new ColourKey(s.Id, c.Title, from, to, BarTicks((from, to), c.Centre, box, 4, OwnCode(s)), c.Centre is not null, box));
                 y = barTop + barHeight + lh;
             }
             if (s.SizeBy is { } z)
@@ -157,7 +173,7 @@ internal static class PointScales
                     values.AddRange(TickLayout.Steps(step, max, step).Where(v => v <= hi).TakeLast(3));
                 }
                 if (values.Count == 0) values.Add(hi);
-                var entries = values.Select(v => new SizeEntry(v, Number(v), Math.Max(0.75, rMax * Share(hi, v)))).ToEquatableList();
+                var entries = values.Select(v => new SizeEntry(v, TickWriting.Within(v, hi, OwnCode(s)), Math.Max(0.75, rMax * Share(hi, v)))).ToEquatableList();
                 var boxHeight = entries.Sum(e => Math.Max(2 * e.Radius, lh) + lh / 4);
                 sizes.Add(new SizeKey(s.Id, z.Title, entries, new Box(x, y + lh, 2 * rMax, boxHeight)));
                 y += lh + boxHeight + lh;
@@ -182,7 +198,19 @@ internal static class PointScales
     public static string? Refusal(ChartSeries s)
     {
         if (!Keyed(s)) return null;
-        if (s.Kind != SeriesKind.Observation)
+        if (s is { Kind: SeriesKind.Profile, SizeBy: not null })
+            return $"'{s.Name}' takes a size from a column, and a row of a Profile series is a line or many dots, which have none.";
+        if (s is { Kind: SeriesKind.Part, SizeBy: not null })
+            return $"'{s.Name}' takes a size from a column, and a Part's size is its value.";
+        if (s.Kind == SeriesKind.Flow)
+            return $"'{s.Name}' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'.";
+        if (s.Kind == SeriesKind.Stage)
+            return $"'{s.Name}' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'.";
+        if (s.Kind == SeriesKind.Node)
+            return $"'{s.Name}' takes a colour or a size from a column, and a Node's size is its value and its colour its series'.";
+        if (s.Kind == SeriesKind.Task)
+            return $"'{s.Name}' takes a colour or a size from a column, and a task's length is the time it takes and its colour its series'.";
+        if (s.Kind is not (SeriesKind.Observation or SeriesKind.Profile or SeriesKind.Part))
             return $"'{s.Name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.";
         if (s.ColourBy is { } c)
         {
@@ -201,6 +229,4 @@ internal static class PointScales
         }
         return null;
     }
-
-    internal static string Number(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 }

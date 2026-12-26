@@ -4,7 +4,7 @@
 // Shared Script's host's and each product's kinds' (their own tests); what the views draw is the Script Core's.
 import { describe, expect, it } from 'vitest';
 import type { BoardHandle, BoardMounts, BoardOptions, ShapedRow } from '@ex-grid/board';
-import type { ChartHandle, ChartOptions } from '@ex-grid/chart';
+import type { ChartHandle, ChartOptions, SurfaceHandle, SurfaceOptions } from '@ex-grid/chart';
 import type { GridHandle } from '@ex-grid/core';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { attach, type DotNetHandle, type DrawBoard, type WireAttach, type WireRazorSlots } from '../src/blazor-board';
@@ -28,7 +28,7 @@ class FakeDotNet implements DotNetHandle {
 
 function attachJson(razorSlots: WireRazorSlots | null): string {
     const init: WireAttach = {
-        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, circuit: false, board: boardJson, data: {}, sent: [], sources: {}, diff: null, diffsSent: 0, razorSlots,
+        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, ai: null, hears: [] }, circuit: false, board: boardJson, data: {}, sent: [], sources: {}, diff: null, diffsSent: 0, razorSlots,
     };
     return JSON.stringify(init);
 }
@@ -81,6 +81,7 @@ function drawing(grid: Holds, pivot: Holds, slots: HTMLElement[], drawnWith: Boa
                 } as unknown as PivotHandle;
             },
             chart: () => { throw new Error('The Board draws no chart here.'); },
+            sheet: () => { throw new Error('The Board draws no sheet here.'); },
         };
         const mounts = withViews(family);
         const gridElement = document.createElement('div');
@@ -99,6 +100,8 @@ function drawing(grid: Holds, pivot: Holds, slots: HTMLElement[], drawnWith: Boa
         return handle;
     };
 }
+
+const none = (): never => { throw new Error('The Board draws a surface alone here.'); };
 
 describe('A Board\'s Razor slots', () => {
     it('ADR-0410: each kind of view is dressed with the slots .NET names, the report grids with those .NET names for them, the same Chrome for the Board\'s life', async () => {
@@ -120,7 +123,7 @@ describe('A Board\'s Razor slots', () => {
         const [gridMade, pivotMade, gridAgain, pivotAgain] = viewsGiven.map(given => given.chrome);
         expect(gridAgain).toBe(gridMade);
         expect(pivotAgain).toBe(pivotMade);
-        await board.update(JSON.stringify({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [] }), []);
+        await board.update(JSON.stringify({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, ai: null, hears: [] }, sent: [] }), []);
         expect(drawnWith).toHaveLength(1);
         board.dispose();
     });
@@ -157,6 +160,30 @@ describe('A Board\'s Razor slots', () => {
         board.dispose();
     });
 
+    it('ADR-0969: a 3D surface is dressed with the chart\'s slots, made and updated with the same Chrome', async () => {
+        const given: SurfaceOptions[] = [];
+        const draw: DrawBoard = (root, options, withViews) => {
+            const { surface: mount } = withViews({
+                grid: none, pivot: none, sheet: none, chart: none,
+                surface: (_element, surfaceOptions) => {
+                    given.push(surfaceOptions);
+                    return { update: (next: SurfaceOptions) => { given.push(next); }, svgText: () => '<svg/>' } as unknown as SurfaceHandle;
+                },
+            });
+            if (mount === undefined || options.chrome?.chart === undefined) throw new Error('The Board was handed no mount for surfaces, or no chart Chrome.');
+            const handed: SurfaceOptions = { definition: undefined as never, chrome: options.chrome.chart };
+            const surface = mount(root, handed);
+            surface.update(handed);
+            // What the surface itself answers still reaches it.
+            expect(surface.svgText()).toBe('<svg/>');
+            return { update: () => undefined, destroy: () => undefined, bound: undefined };
+        };
+        const board = await attach(document.createElement('div'), new FakeDotNet(), attachJson({ grid: [], pivot: [], pivotGrid: [], chart: ['toolbar'] }), [], draw);
+        expect(given.map(options => (options.chrome === undefined ? null : Object.keys(options.chrome)))).toEqual([['toolbar'], ['toolbar']]);
+        expect(given[1]?.chrome).toBe(given[0]?.chrome);
+        board.dispose();
+    });
+
     it('ADR-0410: a chart\'s slots cross apart from the pivot\'s of the same name, and hold nothing, as ExChart\'s own adapter holds nothing', async () => {
         const dotnet = new FakeDotNet();
         const drawnWith: BoardOptions[] = [];
@@ -167,6 +194,7 @@ describe('A Board\'s Razor slots', () => {
             const mounts = withViews({
                 grid: () => { throw new Error('The Board draws no grid here.'); },
                 pivot: () => { throw new Error('The Board draws no pivot here.'); },
+                sheet: () => { throw new Error('The Board draws no sheet here.'); },
                 chart: (element, chartOptions) => {
                     chartsGiven.push(chartOptions);
                     const slot = document.createElement('div');

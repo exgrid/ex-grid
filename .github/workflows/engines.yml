@@ -1,0 +1,148 @@
+# Layer 3 in the engines a pull request is not judged in, beside Chromium's (ci.yml, hunt.yml): WebKit, Safari's, and
+# Firefox, once a week (ADR-0017, "Desktop Safari" and "Desktop Firefox"): each behaviour spec on the React host and each Blazor
+# spec on the WebAssembly host, once. Chrome's and Edge's whole run of the week is ci.yml's, so all four are run whole
+# every week. Gates nothing, as the Hunt does (hunt.yml): what it finds is a defect to fix. What a pull request is refused
+# for is the check of the browser's features, `npm run compat` (ci.yml).
+#
+# Playwright's own builds, on Linux: not Safari on a Mac, whose scroll bars, fonts, clipboard permission and input methods
+# only that Mac has, and not a desktop's Firefox.
+#
+# A pull request that changes this workflow, or how the suite reaches an engine, runs one small spec file a host, once,
+# so the jobs are seen to work: every push repeats it, and the runners are every pull request's.
+name: Browser engines
+
+on:
+  schedule:
+    # Saturday 17:11 UTC, the night to Sunday in Tokyo, when nobody waits for a runner.
+    - cron: '11 17 * * 6'
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: 'Spec files to run, space-separated; empty for all of layer 3'
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/engines.yml
+      - tests/browser/playwright.config.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engines-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  # A pull request's two: one the React host runs and one the WebAssembly host runs.
+  SPECS: ${{ github.event_name == 'pull_request' && 'harness-reading.spec.mjs harness.spec.mjs' || inputs.specs || '' }}
+  # How long a shard's run may take, in ms: 60 minutes of the job's 80.
+  RUN_BUDGET: 3600000
+
+jobs:
+  hosts:
+    name: Layer 3's hosts, published in Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
+
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
+
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: engines-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 3
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
+
+  layer3:
+    name: ${{ matrix.project }} against ${{ matrix.hosting }}, shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 2 }} (Linux)
+    needs: hosts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      # Never more than four of the organization's runners at once, however many engines the matrix holds.
+      max-parallel: 4
+      matrix:
+        project: [webkit, firefox]
+        hosting: [react, wasm]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1, 2]') }}
+    env:
+      EXGRID_HOSTING: ${{ matrix.hosting }}
+      EXGRID_SHARD: ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 2 }}
+      # The differential test's seed drawn by this run, beside its fixed ones (ADR-0240 §8).
+      EXGRID_DIFF_SEED: ${{ github.run_id }}
+    steps:
+      # Every file but the filed records, as in ci.yml's layer 3.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
+
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: engines-hosts
+              path: hosts
+
+      # The build the workspace's Playwright drives, and what it needs of the system.
+      - name: Playwright's build of the engine
+        working-directory: tests/browser
+        run: npx playwright install --with-deps ${{ matrix.project }}
+
+      - name: Which tests this shard takes
+        id: shard
+        working-directory: tests/browser
+        shell: bash
+        run: |
+          tests=$(node shard-files.mjs ${SPECS})
+          echo "tests=${tests}" >> "$GITHUB_OUTPUT"
+          if [ -z "${tests}" ] && [ -z "${SPECS}" ]; then
+            echo "Shard ${EXGRID_SHARD} of all of layer 3 takes no test: the sharding is broken, not empty." >&2
+            exit 1
+          elif [ -z "${tests}" ]; then
+            echo "Shard ${EXGRID_SHARD} of \`${SPECS}\` takes no test." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Layer 3 in ${{ matrix.project }}, in four lanes
+        if: steps.shard.outputs.tests != ''
+        working-directory: tests/browser
+        env:
+          EXGRID_HOSTS: ${{ github.workspace }}/hosts
+        run: >
+          ./lanes.sh 4
+          ./counted-run.sh 1 ${{ steps.shard.outputs.tests }} ${{ matrix.project == 'firefox' && '--project=firefox --project=firefox-window' || '--project=webkit' }}
+          --global-timeout=${RUN_BUDGET}
+
+      - name: Keep the run's records
+        if: always() && steps.shard.outputs.tests != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.project }}-${{ matrix.hosting }}-${{ matrix.shard }}
+          path: |
+            verification/
+            tests/browser/test-results/
+          if-no-files-found: ignore
+          retention-days: 30

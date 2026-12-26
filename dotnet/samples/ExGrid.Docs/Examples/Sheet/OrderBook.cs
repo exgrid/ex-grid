@@ -29,6 +29,107 @@ public static class OrderBook
         return workbook.ToDocument(sheet);
     }
 
+    /// <summary>The same orders with three rules on their Sheet, the first one first.</summary>
+    public static SheetDocument RuledDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        workbook.Do(sheet, SheetEdit.SetConditionalFormats([
+            // Units of 12 or fewer: Excel's Light Red Fill with Dark Red Text.
+            new ConditionalFormat([CellRange.Parse("D2:D11")], new CellCondition(ConditionOperator.LessThanOrEqual, "=12"), LightRed),
+            // Each Amount in a colour between red, yellow and green, by where it stands among the ten.
+            new ConditionalFormat([AmountCells], new ColourScaleCondition([
+                ColourScalePoint.Min(CellColour.FromRgb(0xF8696B)),
+                ColourScalePoint.Percentile(50, CellColour.FromRgb(0xFFEB84)),
+                ColourScalePoint.Max(CellColour.FromRgb(0x63BE7B)),
+            ])),
+            // A Formula is written for the ranges' first cell, A2, and follows each cell from there: the whole order in bold.
+            new ConditionalFormat([CellRange.Parse("A2:C11")], new FormulaCondition("=$B2=\"North\""), new ConditionalLook { Bold = true }),
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>The same orders with room for three more, the products on the list in H, and what may be typed into each column.</summary>
+    public static SheetDocument ValidatedDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        string[] products = ["Products", "Apples", "Pears", "Plums", "Cherries"];
+        for (var row = 0; row < products.Length; row++)
+            workbook.Do(sheet, SheetEdit.Enter(new CellAddress(row, 7), products[row]));
+        workbook.Do(sheet, SheetEdit.SetDataValidations([
+            // A list written out in the rule.
+            new DataValidation([CellRange.Parse("B2:B14")], new ListRule(["North", "South", "East", "West"])),
+            // A list read from cells: what H2:H5 hold when it opens.
+            new DataValidation([CellRange.Parse("C2:C14")], new ListFromRule("=$H$2:$H$5")),
+            UnitsUpTo(100),
+            // A Warning asks whether to go on, and Yes enters the price.
+            new DataValidation([CellRange.Parse("E2:E14")], new NumberRule(ValidationNumberKind.Decimal, ConditionOperator.LessThanOrEqual, "=10"))
+            {
+                ErrorAlert = new ValidationAlert(ValidationAlertStyle.Warning, "Price", "The highest price on the list is 10."),
+            },
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>What the Units may be: a whole number from 1 to <paramref name="most"/>, said as a cell is selected and again when it is not.</summary>
+    public static DataValidation UnitsUpTo(int most) => new(
+        [CellRange.Parse("D2:D14")], new NumberRule(ValidationNumberKind.Whole, ConditionOperator.Between, "=1", FormattableString.Invariant($"={most}")))
+    {
+        InputMessage = new ValidationMessage("Units", FormattableString.Invariant($"A whole number from 1 to {most}.")),
+        ErrorAlert = new ValidationAlert(ValidationAlertStyle.Stop, "Units", FormattableString.Invariant($"One order holds 1 to {most} units.")),
+    };
+
+    /// <summary>What the Units may be, as the line above the Sheet reads it from the document.</summary>
+    public static string UnitsSaid(SheetDocument document) =>
+        document.DataValidations.FirstOrDefault(validation => validation.Covers(CellAddress.Parse("D2"))) switch
+        {
+            { InputMessage.Text: { Length: > 0 } text } => $"Units: {text}",
+            { } => "Units: a rule with no Input Message.",
+            null => "Units: anything.",
+        };
+
+    /// <summary>The same orders as they come back from a review: a Note on one figure, a question with its answer on another, and one that is resolved.</summary>
+    public static SheetDocument ReviewedDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        var (mai, ken) = (new CommentAuthor("Mai Ito"), new CommentAuthor("Ken Sato"));
+        static DateTimeOffset At(int day, int hour, int minute) => new(2026, 12, day, hour, minute, 0, TimeSpan.Zero);
+        workbook.Do(sheet, SheetEdit.SetAnnotations([
+            // A Note begins with its author's name on a line of its own, as Excel's does; the name it is signed with stands beside the text.
+            new AnnotatedCell(CellAddress.Parse("D5"), new CellNote("Mai Ito:\nCounted twice.", "Mai Ito")),
+            // The first Comment asks, and the others answer it.
+            new AnnotatedCell(CellAddress.Parse("E4"), new CommentThread([
+                new CellComment(ken, At(21, 9, 5), "Is this before the discount?"),
+                new CellComment(mai, At(21, 9, 40), "Yes. The invoice says 4.50."),
+            ])),
+            new AnnotatedCell(CellAddress.Parse("C3"), new CommentThread([new CellComment(mai, At(18, 15, 20), "Capital A?")], isResolved: true)),
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>What is said on the Sheet, as the line above it counts it from the document.</summary>
+    public static string ReviewSaid(SheetDocument document)
+    {
+        var threads = document.Annotations.Select(cell => cell.Annotation).OfType<CommentThread>().ToList();
+        return $"Notes: {document.Annotations.Count - threads.Count}. Open threads: {threads.Count(thread => !thread.IsResolved)}. Resolved: {threads.Count(thread => thread.IsResolved)}.";
+    }
+
+    /// <summary>The Amounts, F2:F11.</summary>
+    public static CellRange AmountCells { get; } = CellRange.Parse("F2:F11");
+
+    /// <summary>Excel's Light Red Fill with Dark Red Text.</summary>
+    public static ConditionalLook LightRed { get; } = new()
+    {
+        Fill = CellFill.Solid(CellColour.FromRgb(0xFFC7CE)), FontColour = CellColour.FromRgb(0x9C0006),
+    };
+
+    /// <summary>Where the Sheet's rules apply, the first one first, as the line above the Sheet says it.</summary>
+    public static string RulesSaid(SheetDocument document) => document.ConditionalFormats.Count == 0
+        ? "No rules."
+        : $"Rules, the first one first: {string.Join("; ", document.ConditionalFormats.Select(rule => string.Join(" ", rule.Ranges)))}.";
+
     private static Workbook Build()
     {
         var workbook = new Workbook(CultureInfo.GetCultureInfo("en-US"));

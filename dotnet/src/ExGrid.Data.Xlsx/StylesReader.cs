@@ -9,22 +9,24 @@ internal static class StylesReader
     /// <summary>The first Number Format id a styles part defines for itself; the ones below it are built in.</summary>
     internal const int FirstCustomNumberFormat = 164;
 
-    public static XlsxStyles Read(Package package, string part)
+    /// <summary>The styles, and the differential formats a worksheet's conditional formats paint with.</summary>
+    public static (XlsxStyles Styles, IReadOnlyList<DifferentialFormatRead> Differential) Read(Package package, string part)
     {
         var numberFormats = new Dictionary<int, string>();
         var fonts = new List<XlsxFont>();
         var fills = new List<XlsxFill>();
         var borders = new List<XlsxBorder>();
         var cellFormats = new List<XlsxCellFormat>();
+        List<DifferentialFormatRead> differential = [];
         List<uint>? indexed = null;
         using var xml = package.OpenXml(part);
         if (xml is null)
-            return XlsxStyles.Default;
+            return (XlsxStyles.Default, []);
         try
         {
             xml.MoveToContent();
             if (xml.IsEmptyElement)
-                return XlsxStyles.Default;
+                return (XlsxStyles.Default, []);
             var depth = xml.Depth;
             xml.Read();
             while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == depth))
@@ -58,6 +60,9 @@ internal static class StylesReader
                     case "cellXfs":
                         foreach (var _ in Children(xml, "xf"))
                             cellFormats.Add(ReadCellFormat(xml, part));
+                        break;
+                    case "dxfs":
+                        differential = [.. WholeElement.Read(xml).Children.Where(c => c.Name == "dxf").Select(ConditionalFormatRead.Differential)];
                         break;
                     case "colors":
                         indexed = ReadIndexedColors(xml, part);
@@ -101,7 +106,7 @@ internal static class StylesReader
                     $"The cell format {i} names the Number Format {f.NumberFormatId}, which the styles do not hold."), part);
             }
         }
-        return new XlsxStyles(numberFormats, fonts, fills, borders, cellFormats, indexed);
+        return (new XlsxStyles(numberFormats, fonts, fills, borders, cellFormats, indexed), differential);
     }
 
     /// <summary>

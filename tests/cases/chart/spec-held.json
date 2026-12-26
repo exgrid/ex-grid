@@ -1,0 +1,208 @@
+{
+  "about": "What a Chart Spec asks of a level that stays as it is between its points, and of the two sides of an order book (ADR-0944): what is added up, the middle, which rows a point is of, what is said, and what is refused, each saying what to write instead.",
+  "kind": "chart",
+  "near": 1e-09,
+  "tables": {
+    "px": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-07"}, {"date": "2026-10-08"}, {"date": "2026-10-09"}, {"date": "2026-10-12"}], "n": [1, 2, 3, 4, 5, 6, 7, 8], "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"], "open": [9.5, 10, 11, 13, 12, 15, 14, 18], "high": [10.5, 11.5, 13.5, 13, 15.5, 15.5, 18.5, 18], "low": [9, 10, 11, 11.5, 12, 13.5, 14, 16.5], "close": [10, 11, 13, 12, 15, 14, 18, 17], "volume": [100, 200, 150, 300, 250, 100, 400, 200], "blank": [null, null, null, null, null, null, null, null]},
+    "none": {"on": [], "close": []},
+    "desks": {"desk": ["Rates", "Credit"], "region": ["EU", "US"], "usd": [5, 3]},
+    "rates": {"on": [{"date": "2026-01-02"}, {"date": "2026-03-19"}, {"date": "2026-06-18"}], "rate": [4.5, 4.25, 4], "site": ["A", "B", "A"], "tag": ["quoted", "quoted", "planned"]},
+    "book": {"side": ["bid", "ask", "bid", "ask", "ask", "bid", "trade"], "price": [100.2, 100.4, 100.1, 100.6, 100.4, 100.2, null], "size": [5, 4, 3, 8, 1, 2.5, null], "venue": ["X", "X", "Y", "X", "Y", "Y", "X"]},
+    "bids": {"price": [100.1, 100.2, 90], "size": [3, 7.5, 1]},
+    "asks": {"price": [100.4, 100.6, 120], "size": [5, 8, 2]},
+    "bad": {"price": [100, 99], "size": [5, -1]},
+    "nobook": {"side": [], "price": [], "size": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0944: a level says until when each of its values holds",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate", "held": "following"}]},
+      "expect": [
+        {"at": "definition.series.0.held", "is": "following"},
+        {"at": "definition.series.0.kind", "is": "level"},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0944: or since when, in a stack and split",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate", "held": "preceding", "stack": "All", "split": "site"}]},
+      "expect": [
+        {"at": "definition.series", "map": "held", "is": ["preceding", "preceding"]},
+        {"at": "definition.series", "map": "stack", "is": ["All", "All"]}
+      ]
+    },
+    {
+      "name": "ADR-0944: one that says nothing holds nothing",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate"}]},
+      "expect": [
+        {"at": "definition.series.0.held", "is": null}
+      ]
+    },
+    {
+      "name": "ADR-0944: the two sides of a book are added up from their best prices, the rows of each named by a column",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "expect": [
+        {"at": "definition.series", "map": "id", "is": ["bids", "asks"]},
+        {"at": "definition.series", "map": "held", "is": ["preceding", "following"]},
+        {"at": "definition.series", "map": "stack", "is": ["bids", "asks"]},
+        {"at": "definition.series.0.points", "map": "x", "is": [100.1, 100.2]},
+        {"at": "definition.series.0.points", "map": "y", "is": [10.5, 7.5]},
+        {"at": "definition.series.1.points", "map": "x", "is": [100.4, 100.6]},
+        {"at": "definition.series.1.points", "map": "y", "is": [5, 13]},
+        {"at": "definition.referenceLines", "count": true, "is": 1},
+        {"at": "definition.referenceLines.0.name", "is": "Middle 100.3"},
+        {"at": "definition.referenceLines.0.axis", "is": "positions"},
+        {"at": "remarks", "is": ["Bids and Asks: at each price, what is bid at it or higher, or offered at it or lower, added up from the best one. Best bid 100.2, best ask 100.4, spread 0.2."]}
+      ]
+    },
+    {
+      "name": "ADR-0944: a table for each side needs no column that names them, and prices too far from the best are counted",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "bids", "x": "price", "y": "size", "depth": {"of": "bids", "within": 0.05}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "asks", "x": "price", "y": "size", "depth": {"of": "asks", "within": 0.05}}]},
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [10.5, 7.5]},
+        {"at": "definition.series.1.points", "map": "y", "is": [5, 13]},
+        {"at": "remarks.0", "has": " Not drawn: 2 prices further than 5% from the best."}
+      ]
+    },
+    {
+      "name": "ADR-0944: one side alone has no middle",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "expect": [
+        {"at": "definition.referenceLines", "empty": true},
+        {"at": "remarks", "is": ["Asks: at each price, what is offered at it or lower, added up from the best one. Best ask 100.4, and nothing is bid."]}
+      ]
+    },
+    {
+      "name": "ADR-0944: two books in one panel are each side said alone, since nothing says which face each other",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}, {"id": "bids2", "name": "Bids 2", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks2", "name": "Asks 2", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "expect": [
+        {"at": "definition.referenceLines", "empty": true},
+        {"at": "remarks", "count": true, "is": 4}
+      ]
+    },
+    {
+      "name": "ADR-0944: two books in two panels have a middle each, in their own",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}, {"id": "bids2", "name": "Bids 2", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}, "panel": "Other"}, {"id": "asks2", "name": "Asks 2", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}, "panel": "Other"}]},
+      "expect": [
+        {"at": "definition.referenceLines", "map": "panel", "is": ["", "Other"]},
+        {"at": "remarks", "count": true, "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0944: a side nothing is on now is drawn as none, and said, since the next look may hold some",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "offer"}}}]},
+      "expect": [
+        {"at": "definition.series.1.points", "empty": true},
+        {"at": "remarks", "is": ["No row's \"side\" is \"offer\": it holds \"bid\", \"ask\", \"trade\".", "Bids and Asks: at each price, what is bid at it or higher, added up from the best one. Best bid 100.2, and nothing is offered."]}
+      ]
+    },
+    {
+      "name": "ADR-0944: a book checked over no rows is two series of none",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "nobook", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "nobook", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "expect": [
+        {"at": "definition.series", "count": true, "is": 2},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0944: the depth is written, drawn and stood where its series says",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}, "format": "0.00", "panel": "Book", "axis": "right", "colourAs": "asks"}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "expect": [
+        {"at": "definition.series.0.formatCode", "is": "0.00"},
+        {"at": "definition.series.0.panel", "is": "Book"},
+        {"at": "definition.series.0.axis", "is": "right"},
+        {"at": "definition.series.0.keys.colour", "is": "asks"}
+      ]
+    },
+    {
+      "name": "ADR-0944: a point of the depth is of the rows at its price, on its side",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}}}]},
+      "points": [{"seriesId": "bids", "position": 100.2}, {"seriesId": "asks", "position": 100.4}, {"seriesId": "bids", "position": 100.4}],
+      "expect": [
+        {"at": "rows.0", "is": {"data": "book", "rows": [0, 5]}},
+        {"at": "rows.1", "is": {"data": "book", "rows": [1, 4]}},
+        {"at": "rows.2", "is": {"data": "book", "rows": []}}
+      ]
+    },
+    {
+      "name": "ADR-0944: a value is held one of two ways",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate", "held": "linear"}]},
+      "refused": {"path": "series[0].held", "message": "series[0].held \"linear\" is not known: it is one of preceding, following."}
+    },
+    {
+      "name": "ADR-0944: a rate over an interval says it in step",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "rateOverInterval", "data": "rates", "x": "on", "y": "rate", "held": "following"}]},
+      "refused": {"path": "series[0].held", "message": "series[0].held is a level's, which keeps its value until the next one; a series of kind \"rateOverInterval\" does not, and says which interval its value is of in step."}
+    },
+    {
+      "name": "ADR-0944: trades hold nothing",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "observation", "data": "rates", "x": "on", "y": "rate", "held": "following"}]},
+      "refused": {"path": "series[0].held", "message": "series[0].held is a level's, which keeps its value until the next one; a series of kind \"observation\" does not."}
+    },
+    {
+      "name": "ADR-0944: nothing lies between two names",
+      "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "d", "name": "D", "kind": "level", "data": "desks", "x": "desk", "y": "usd", "held": "following"}]},
+      "refused": {"path": "series[0].held", "message": "series[0].held is over what lies between two positions, and axis.values \"labels\" has nothing between two names."}
+    },
+    {
+      "name": "ADR-0944: a depth is an object",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": "bids"}]},
+      "refused": {"path": "series[0].depth", "message": "series[0].depth is a JSON object: the side of the order book its rows are, such as {\"of\": \"bids\"}."}
+    },
+    {
+      "name": "ADR-0944: a side is one of two",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "both", "name": "Both", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "both", "where": {"column": "side", "equals": "bid"}}}]},
+      "refused": {"path": "series[0].depth.of", "message": "series[0].depth.of \"both\" is not known: it is one of bids, asks."}
+    },
+    {
+      "name": "ADR-0944: a depth is a level",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "amount", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}]},
+      "refused": {"path": "series[0].depth", "message": "series[0].depth is what is bid or offered up to a price, which is a level, and kind \"amount\" is another number."}
+    },
+    {
+      "name": "ADR-0944: a depth stands at prices",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate", "depth": {"of": "bids"}}]},
+      "refused": {"path": "series[0].depth", "message": "series[0].depth stands at prices, and axis.values is \"dates\": it is read along numbers."}
+    },
+    {
+      "name": "ADR-0944: what a side is not beside is refused with what to write",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}, "split": "side"}]},
+      "refused": {"path": "series[0].split", "message": "series[0].split is left out beside depth: write a series for each side, and name its rows in depth.where."}
+    },
+    {
+      "name": "ADR-0944: a side needs no held of its own",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}, "held": "following"}]},
+      "refused": {"path": "series[0].held", "message": "series[0].held is left out beside depth, which says it: what is bid or offered up to a price holds until the next one."}
+    },
+    {
+      "name": "ADR-0944: a distance is a share",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}, "within": 2}}]},
+      "refused": {"path": "series[0].depth.within", "message": "series[0].depth.within is a share of the best price between 0 and 1, such as 0.02 for the prices within two percent of it."}
+    },
+    {
+      "name": "ADR-0944: two sides are drawn to one distance",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}, "within": 0.01}}, {"id": "asks", "name": "Asks", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "asks", "where": {"column": "side", "equals": "ask"}, "within": 0.02}}]},
+      "refused": {"path": "series[1].depth.within", "message": "series[1].depth.within is not what series[0].depth.within is: both sides of a book are drawn to one distance from the best price, or one looks thinner than it is."}
+    },
+    {
+      "name": "ADR-0944: a quantity below zero is no side",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "bad", "x": "price", "y": "size", "depth": {"of": "bids"}}]},
+      "refused": {"path": "series[0].depth", "message": "series[0].depth: \"Bids\" has -1 in its bids at 99: a quantity is not below zero, and the side is not said by its sign."}
+    },
+    {
+      "name": "ADR-0944: an order without a price has no place",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids"}}]},
+      "refused": {"path": "series[0].x", "message": "series[0].x: row 7 of \"book\" has no position; a point needs one across."}
+    },
+    {
+      "name": "ADR-0944: a heat map has no stairs",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "r", "name": "Policy rate", "kind": "level", "data": "rates", "x": "on", "y": "rate", "held": "following"}], "heatMap": {}},
+      "refused": {"path": "series[0].held", "message": "series[0].held is not said beside heatMap: a cell is of one position and holds nothing beyond it."}
+    },
+    {
+      "name": "ADR-0944: nor a book",
+      "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "bids", "name": "Bids", "kind": "level", "data": "book", "x": "price", "y": "size", "depth": {"of": "bids", "where": {"column": "side", "equals": "bid"}}}], "heatMap": {}},
+      "refused": {"path": "series[0].depth", "message": "series[0].depth is not said beside heatMap: a cell is of one position and holds nothing beyond it."}
+    }
+  ]
+}

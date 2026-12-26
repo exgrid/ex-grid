@@ -16,12 +16,7 @@ internal sealed class CsvPlan
         Columns = columns;
         BlankTexts = blankTexts;
         KeyOrdinal = key;
-        Separator = schema.Separator switch
-        {
-            CsvSeparator.Comma => (byte)',',
-            CsvSeparator.Tab => (byte)'\t',
-            _ => (byte)';',
-        };
+        Form = CsvForm.Of(schema.Separator, schema.Quote, schema.Comment, schema.SkipEmptyLines);
     }
 
     public CsvSchema Schema { get; }
@@ -34,7 +29,8 @@ internal sealed class CsvPlan
     /// <summary>The Record Key's place among the columns, or -1.</summary>
     public int KeyOrdinal { get; }
 
-    public byte Separator { get; }
+    /// <summary>How the file's bytes are cut into records.</summary>
+    public CsvForm Form { get; }
 
     /// <summary>Checks <paramref name="schema"/> and copies what it declares, so that a list changed
     /// while the file is read changes nothing.</summary>
@@ -45,9 +41,15 @@ internal sealed class CsvPlan
         if (schema.Columns is null || schema.Columns.Count == 0)
             throw Wrong("A Schema declares at least one column.");
         if (!Enum.IsDefined(schema.Separator))
-            throw Wrong($"The separator {(int)schema.Separator} is not one a CSV is read with: a comma, a tab or a semicolon.");
+            throw Wrong($"The separator {(int)schema.Separator} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.");
         if (schema.Encoding is null)
             throw Wrong("The Schema declares no encoding.");
+        if (!Enum.IsDefined(schema.Quote))
+            throw Wrong($"The quote {(int)schema.Quote} is not one a CSV is read with: a double quote, a single one or none.");
+        if (CsvForm.CommentRefusal(schema.Comment, schema.Separator) is { } comment)
+            throw Wrong(comment);
+        if (schema.SkipLines < 0)
+            throw Wrong($"The lines skipped at the top of the file are counted from 0, not {schema.SkipLines}.");
         var schemaBlanks = Texts(schema.BlankText, "The Schema's blank texts") ?? [];
 
         var columns = schema.Columns.ToArray();
@@ -88,7 +90,7 @@ internal sealed class CsvPlan
                     CheckNumber(column);
                     break;
                 case SnapshotKind.Date:
-                    CheckDate(column);
+                    CheckDate(name, column.DateFormats, column.Culture ?? CultureInfo.InvariantCulture);
                     break;
                 case SnapshotKind.Boolean:
                     CheckBoolean(column, blankTexts[i]);
@@ -123,21 +125,23 @@ internal sealed class CsvPlan
             throw Wrong($"Column '{column.Name}' reads its decimal point and its thousands separator alike, as '{point}' and '{thousands}'.");
     }
 
-    private static void CheckDate(CsvColumn column)
+    /// <summary>Checks the formats column <paramref name="name"/> declares its dates are written in.</summary>
+    /// <exception cref="ArgumentException">There are none, or one cannot be read.</exception>
+    internal static void CheckDate(string name, IReadOnlyList<string>? formats, CultureInfo declared)
     {
-        if (column.DateFormats is null)
+        if (formats is null)
             return;
-        if (column.DateFormats.Count == 0)
-            throw Wrong($"Column '{column.Name}' declares no date format.");
-        var culture = HeldCulture.Of(column.Culture ?? CultureInfo.InvariantCulture);
-        foreach (var format in column.DateFormats)
+        if (formats.Count == 0)
+            throw Wrong($"Column '{name}' declares no date format.");
+        var culture = HeldCulture.Of(declared);
+        foreach (var format in formats)
         {
             if (string.IsNullOrEmpty(format))
-                throw Wrong($"Column '{column.Name}' declares an empty date format.");
+                throw Wrong($"Column '{name}' declares an empty date format.");
             if (!DateFormat.IsValid(format, culture, out var why))
-                throw Wrong($"Column '{column.Name}' declares the date format '{format}', which .NET cannot read: {why}");
+                throw Wrong($"Column '{name}' declares the date format '{format}', which .NET cannot read: {why}");
             if (DateFormat.TakenFromToday(format, culture) is { } today)
-                throw Wrong($"Column '{column.Name}' declares the date format '{format}': {today}.");
+                throw Wrong($"Column '{name}' declares the date format '{format}': {today}.");
         }
     }
 

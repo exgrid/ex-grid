@@ -124,6 +124,9 @@ function expectFocusReadable(measured, where) {
     expect(focus.bottom, `${where}: the Focus is behind the horizontal scrollbar or cut off`).toBeLessThanOrEqual(client.bottom + 1);
 }
 
+/** Why the two tests that need a gutter skip in WebKit. */
+const THIN_BARS = 'MudBlazor asks for thin scrollbars, which WebKit lays over the content: there is no gutter to keep clear of';
+
 /**
  * A scrollbar that takes no space makes every readable-area assertion trivially true
  * (AGENTS.md: the gutter trap; scrollbar.spec.mjs guards the same way), so the tests
@@ -135,7 +138,8 @@ function expectScrollbarsOccupyLayout(measured) {
     expect(measured.gutter.height, message).toBeGreaterThan(0);
 }
 
-test('WR-7: a grid in a tab that was hidden paints correctly once its tab is shown (ADR-0028) @blazor', async ({ page }) => {
+test('WR-7: a grid in a tab that was hidden paints correctly once its tab is shown (ADR-0028) @blazor', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', THIN_BARS);
     await open(page);
 
     // The premise: the History grid was mounted while its tab was hidden — its box had
@@ -171,12 +175,14 @@ test('WR-7: a grid in a tab that was hidden paints correctly once its tab is sho
 
     // End: the last column, whole, against the readable edge — not under the vertical
     // scrollbar, whose width the grid could only know from the browser's report.
+    // To a Device Pixel: the box is a fraction of a pixel wide here, the client box is told in
+    // whole pixels, and Firefox puts a scroll offset on a step of its own (481.4 for 481.67).
     await page.keyboard.press('End');
     await expect(gridElement(history(page))).toHaveAttribute('aria-activedescendant', new RegExp(`-r2c${LAST_COLUMN}$`));
     await expect.poll(async () => {
         const now = await geometry(history(page), 2);
-        return now.focus[0] ? now.focus[0].right - now.client.right : undefined;
-    }, { message: 'the last column meets the readable edge' }).toBeCloseTo(0, 0);
+        return now.focus[0] ? Math.abs(now.focus[0].right - now.client.right) : undefined;
+    }, { message: 'the last column meets the readable edge, to a Device Pixel' }).toBeLessThan(1);
     expectFocusReadable(await geometry(history(page), 2), 'after End');
 
     // Ctrl+End: the far corner, clear of both scrollbars.
@@ -184,12 +190,13 @@ test('WR-7: a grid in a tab that was hidden paints correctly once its tab is sho
     await expect(gridElement(history(page))).toHaveAttribute('aria-activedescendant', new RegExp(`-r299c${LAST_COLUMN}$`));
     await expect.poll(async () => {
         const now = await geometry(history(page), 2);
-        return now.focus[0] ? now.focus[0].bottom - now.client.bottom : undefined;
-    }, { message: 'the last row meets the readable bottom edge' }).toBeCloseTo(0, 0);
+        return now.focus[0] ? Math.abs(now.focus[0].bottom - now.client.bottom) : undefined;
+    }, { message: 'the last row meets the readable bottom edge, to a Device Pixel' }).toBeLessThan(1);
     expectFocusReadable(await geometry(history(page), 2), 'after Ctrl+End');
 });
 
-test('WR-7: a Drawer toggle resizes the Stretch grid and its geometry follows (ADR-0028) @blazor', async ({ page }) => {
+test('WR-7: a Drawer toggle resizes the Stretch grid and its geometry follows (ADR-0028) @blazor', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', THIN_BARS);
     await open(page);
     await expect(page.locator('#drawer-status')).toHaveText('Drawer: open');
     // The widths below are the baseline every later one is checked against, so they are taken
@@ -447,7 +454,7 @@ test('WR-5 (setup): /features?chrome=mud runs its grids under MudGridChrome, and
     await expect(popover).toHaveCount(0);
 });
 
-test("WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blazor", async ({ page }) => {
+test("WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no row (ADR-0038/0030/1010, RR-1) @blazor", async ({ page }) => {
     await open(page);
 
     // The stripe the grid paints and the colour MudBlazor's own striped tables paint,
@@ -509,7 +516,9 @@ test("WR-6: Striped paints the palette's table-stripe colour in both schemes, an
     await expect(page.locator('#dark-status')).toHaveText('Dark: True');
 
     const dark = await colours();
-    expect(dark.token).toBe(dark.palette);
+    // MudBlazor's own dark stripe is white at 20%, on which its text reads 4.1 to 1: at most 8% of it is taken (ADR-1010).
+    expect(dark.palette).toBe('rgba(255, 255, 255, 0.2)');
+    expect(dark.token).toBe('color(srgb 1 1 1 / 0.08)');
     expect(dark.token, 'the stripe recoloured with the scheme').not.toBe(light.token);
     expect(dark.rowImage).toContain(dark.token);
     const after = await positions(page).evaluate((root) => [...root.querySelectorAll('.ex-row')]

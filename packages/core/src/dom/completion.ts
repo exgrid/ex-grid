@@ -79,6 +79,8 @@ export interface CompletionGeometry {
     /** The edited cell's left edge in the Viewport, and its top below the header band. */
     readonly cellLeftPx: number;
     readonly cellTopPx: number;
+    /** The edited cell's height: its row's own where the source names one (ADR-0870). */
+    readonly cellHeightPx: number;
 }
 
 /**
@@ -93,7 +95,8 @@ export function completionPlace(at: CompletionGeometry): CompletionPlace | undef
         return room < rowHeightPx ? undefined : { leftPx: at.nameBoxWidthPx, topPx: barPx, roomPx: room, above: false };
     }
     const cellTop = clamp(bandHeightPx + at.cellTopPx, bandHeightPx, visibleHeightPx);
-    const below = clamp(cellTop + rowHeightPx, 0, visibleHeightPx);
+    // Beneath the whole cell, however much of a tall one is scrolled under the header band.
+    const below = clamp(Math.max(cellTop + rowHeightPx, bandHeightPx + at.cellTopPx + at.cellHeightPx), 0, visibleHeightPx);
     const roomBelow = visibleHeightPx - below;
     // Above, the room reaches the top of the grid's box, the Formula Bar's band included.
     const roomAbove = barPx + cellTop;

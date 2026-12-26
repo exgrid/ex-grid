@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ExChart.Engine;
 using global::ExGrid.Chrome;
 using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
@@ -18,7 +19,7 @@ internal enum Mounted
 }
 
 /// <summary>What a component hands its drawing: its options as JSON, and its definition with the generation that names it.</summary>
-internal readonly record struct DrawingState(string Options, string Definition, int Generation);
+internal readonly record struct DrawingState(string Options, Drawn Definition, int Generation);
 
 /// <summary>
 /// The browser's half of a component, as <see cref="ExChart"/> and <see cref="ExSurface"/> both hold it (ADR-0370
@@ -47,9 +48,10 @@ internal sealed class ScriptMount(
     private IJSObjectReference? _handle;
     private DotNetObjectReference<ScriptBridge>? _bridge;
     private bool _attaching;
-    // What the browser holds: the options as last sent, and the generation of the definition.
-    private string? _sentOptions;
-    private int _sentGeneration;
+    // What the browser holds: the state as last sent.
+    private DrawingState? _sent;
+    // The outlines of the map the browser was last sent, which it keeps for the charts after on the same map (ADR-0961).
+    private IReadOnlyList<MapOutline>? _sentOutlines;
 
     /// <summary>The calls the browser makes into .NET, in the order it made them, a call too large for a message of its
     /// own among them (ADR-0005).</summary>
@@ -66,7 +68,8 @@ internal sealed class ScriptMount(
     /// built-in words (ADR-0123). A <paramref name="refusal"/> is said in the chart's
     /// place, in a box of the chart's own <paramref name="width"/> and <paramref name="height"/> under its tokens, and
     /// the root is hidden beside it, as a spec its sources cannot answer is (ADR-0344): beside the root, whose children
-    /// are the Script Core's. <paramref name="busy"/> marks the root Busy while an answer is awaited.
+    /// are the Script Core's. <paramref name="busy"/> marks the root Busy while an answer is awaited. Until the script has
+    /// attached, the root is Busy whatever is awaited and says that it is mounting (A11Y-20's note of 2026-12-26).
     /// </summary>
     public void Render(RenderTreeBuilder builder, Action<ElementReference> capture, string? refusal = null, bool busy = false,
         double width = 0, double height = 0)
@@ -87,14 +90,18 @@ internal sealed class ScriptMount(
         if (Refused)
             builder.AddAttribute(8, "class", "ex-chart");
         builder.AddAttribute(9, "hidden", refusal is not null && !Refused);
-        builder.AddAttribute(10, "aria-busy", busy && !Refused ? "true" : null);
-        builder.AddElementReferenceCapture(11, capture);
+        // Written and lifted here alone, not by the script as the other products' are: a chart that reads a source is Busy
+        // before, during and after its attach, by the same attribute.
+        var mounting = _handle is null && !Refused;
+        builder.AddAttribute(10, "aria-busy", mounting || (busy && !Refused) ? "true" : null);
+        builder.AddAttribute(11, "data-ex-mounting", mounting ? "chart" : null);
+        builder.AddElementReferenceCapture(12, capture);
         if (Refused)
         {
-            builder.OpenElement(12, "p");
-            builder.AddAttribute(13, "class", "ex-chart-script-notice");
-            builder.AddAttribute(14, "role", "alert");
-            builder.AddContent(15, BuiltInCommandLabels.For(ReloadNoticeLabelIds.Script));
+            builder.OpenElement(13, "p");
+            builder.AddAttribute(14, "class", "ex-chart-script-notice");
+            builder.AddAttribute(15, "role", "alert");
+            builder.AddContent(16, BuiltInCommandLabels.For(ReloadNoticeLabelIds.Script));
             builder.CloseElement();
         }
         builder.CloseElement();
@@ -102,12 +109,12 @@ internal sealed class ScriptMount(
 
     /// <summary>
     /// Attaches the drawing with <paramref name="function"/>, handing it the state as it stands once the module is
-    /// loaded, and then whatever changed while the attach was on its way. True when the script was refused, and the
-    /// root must render again to say so.
+    /// loaded, and then whatever changed while the attach was on its way. True when the root must render again: the
+    /// drawing stands, so nothing is mounting any more, or the script was refused, which the root says.
     /// </summary>
     public async Task<bool> StartAsync(ResourceAssetCollection assets, ElementReference root, string function, Func<DrawingState> state)
     {
-        var mounted = await AttachAsync(assets, root, function, () => Compose(state(), withDefinition: true));
+        var mounted = await AttachAsync(assets, root, function, () => Compose(state(), "definition", d => d.Whole));
         if (mounted == Mounted.Attached)
         {
             // A slot the chart mounted as it attached may have been drawn already, before there was a chart to hand it to.
@@ -115,7 +122,7 @@ internal sealed class ScriptMount(
             await SendAsync(state());
         }
         Refused = mounted == Mounted.Refused;
-        return Refused;
+        return mounted != Mounted.Gone;
     }
 
     /// <summary>Hands the browser the options if they changed since it last heard them, and the definition if the
@@ -124,12 +131,23 @@ internal sealed class ScriptMount(
     {
         if (_handle is not { } handle || Disposed)
             return;
-        var moved = state.Generation != _sentGeneration;
-        if (state.Options == _sentOptions && !moved)
+        var moved = !ReferenceEquals(state.Definition, _sent?.Definition);
+        if (state.Options == _sent?.Options && !moved)
             return;
+        // What came since alone, where the browser has what it came to (ADR-0938).
+        var since = moved && _sent is { } held ? state.Definition.Since(held.Definition) : null;
         try
         {
-            await handle.InvokeVoidAsync("update", Compose(state, moved));
+            if (since is null)
+            {
+                await handle.InvokeVoidAsync("update", Compose(state, "definition", d => moved ? d.Whole : null));
+                return;
+            }
+            var isTaken = await handle.InvokeAsync<bool>("updateBy", Compose(state, "updates", _ => since));
+            // None was there to update, a script of the Consumer's having been refused in the chart's place: it is drawn again whole, as another definition would
+            // be, unless a later update has been sent, whose own answer says the same.
+            if (!isTaken && !Disposed && _sent is { } last && ReferenceEquals(last.Definition, state.Definition))
+                await handle.InvokeVoidAsync("update", Compose(last, "definition", d => d.Whole));
         }
         // The circuit is gone, and the drawing with it (ADR-0451).
         catch (Exception ex) when (ClosingCircuit.Ended(ex, Disposed))
@@ -137,9 +155,10 @@ internal sealed class ScriptMount(
         }
     }
 
-    private string Compose(DrawingState state, bool withDefinition)
+    // The options, and under `name` what of the definition crosses, null for nothing.
+    private string Compose(DrawingState state, string name, Func<Drawn, string?> written)
     {
-        _sentOptions = state.Options;
+        _sent = state;
         return ChartWire.Json(json =>
         {
             json.WriteStartObject();
@@ -147,12 +166,17 @@ internal sealed class ScriptMount(
             json.WriteBoolean("circuit", !OperatingSystem.IsBrowser());
             json.WritePropertyName("options");
             json.WriteRawValue(state.Options);
-            if (withDefinition)
+            if (written(state.Definition) is { } definition)
             {
-                json.WritePropertyName("definition");
-                json.WriteRawValue(state.Definition);
+                if (state.Definition.Outlines is { } outlines && !(ReferenceEquals(outlines, _sentOutlines) || _sentOutlines is not null && outlines.SequenceEqual(_sentOutlines)))
+                {
+                    json.WritePropertyName("outlines");
+                    ChartWire.WriteOutlines(json, outlines);
+                    _sentOutlines = outlines;
+                }
+                json.WritePropertyName(name);
+                json.WriteRawValue(definition);
                 json.WriteNumber("generation", state.Generation);
-                _sentGeneration = state.Generation;
             }
             json.WriteEndObject();
         });

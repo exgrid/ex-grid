@@ -63,22 +63,39 @@
     }
     else if (View.Conditions is { } form)
     {
-        @Operator(form, form.First, "first", Mud("MudDataGrid_Operator"))
-        @if (form.First.TakesOperand)
+        @if (form.Periods.Count > 0)
         {
-            @Operand(form.First, "first", _firstOpens)
+            <label class="mud-ex-grid-filter-native">
+                <span class="mud-ex-grid-filter-native-label">@form.PeriodLabel</span>
+                <select class="mud-ex-grid-filter-native-select" @attributes="@Marked(ScriptSlotAttributes.FilterPeriod, "", ScriptSlotAttributes.FilterFocus, "first")">
+                    <option value="" selected="@(form.Period is null)">@Own(MudExGridWords.NoSecondCondition, View.Words.None)</option>
+                    @foreach (var period in form.Periods)
+                    {
+                        <option value="@period.Id" selected="@(form.Period == period.Id)">@period.Label</option>
+                    }
+                </select>
+            </label>
         }
-        @* A second condition, joined by And or Or, as Excel's Custom AutoFilter (ADR-0009). *@
-        <MudRadioGroup T="FilterCombinator" Value="form.Combinator" Class="mud-ex-grid-filter-join">
-            <MudRadio T="FilterCombinator" Value="FilterCombinator.And" Dense="true" Size="Size.Small"
-                      UserAttributes="@Marked(ScriptSlotAttributes.FilterJoin, "and")">@Own(MudExGridWords.JoinAnd, View.Words.And)</MudRadio>
-            <MudRadio T="FilterCombinator" Value="FilterCombinator.Or" Dense="true" Size="Size.Small"
-                      UserAttributes="@Marked(ScriptSlotAttributes.FilterJoin, "or")">@Own(MudExGridWords.JoinOr, View.Words.Or)</MudRadio>
-        </MudRadioGroup>
-        @Operator(form, form.Second, "second", MudExGridWords.Own(Chrome, MudExGridWords.SecondCondition))
-        @if (form.Second is { TakesOperand: true } second)
+        @* A period is the whole condition (ADR-0854). *@
+        @if (form.Period is null)
         {
-            @Operand(second, "second", _secondOpens)
+            @Operator(form, form.First, "first", Mud("MudDataGrid_Operator"))
+            @if (form.First.TakesOperand)
+            {
+                @Operand(form.First, "first", _firstOpens)
+            }
+            @* A second condition, joined by And or Or, as Excel's Custom AutoFilter (ADR-0009). *@
+            <MudRadioGroup T="FilterCombinator" Value="form.Combinator" Class="mud-ex-grid-filter-join">
+                <MudRadio T="FilterCombinator" Value="FilterCombinator.And" Dense="true" Size="Size.Small"
+                          UserAttributes="@Marked(ScriptSlotAttributes.FilterJoin, "and")">@Own(MudExGridWords.JoinAnd, View.Words.And)</MudRadio>
+                <MudRadio T="FilterCombinator" Value="FilterCombinator.Or" Dense="true" Size="Size.Small"
+                          UserAttributes="@Marked(ScriptSlotAttributes.FilterJoin, "or")">@Own(MudExGridWords.JoinOr, View.Words.Or)</MudRadio>
+            </MudRadioGroup>
+            @Operator(form, form.Second, "second", MudExGridWords.Own(Chrome, MudExGridWords.SecondCondition))
+            @if (form.Second is { TakesOperand: true } second)
+            {
+                @Operand(second, "second", _secondOpens)
+            }
         }
     }
     @* OK before Cancel, as Excel orders them; Cancel, never disabled, is the last control Shift+Tab wraps to. *@
@@ -144,12 +161,12 @@
         => ScriptSlotMarkup.Marked(attribute, value, other, otherValue);
 
     /// <summary>A condition's operator: a native select in MudBlazor's outline, whose choice the script reads in the
-    /// browser. The second's empty option is "(none)". The first is the panel's first control.</summary>
+    /// browser. The second's empty option is "(none)". The first is the panel's first control where no period is offered.</summary>
     private RenderFragment Operator(GridFilterConditionsView form, GridFilterConditionView? condition, string which, string label) => __builder =>
     {
         <label class="mud-ex-grid-filter-native">
             <span class="mud-ex-grid-filter-native-label">@label</span>
-            <select class="mud-ex-grid-filter-native-select" @attributes="@(which == "first"
+            <select class="mud-ex-grid-filter-native-select" @attributes="@(which == "first" && form.Periods.Count == 0
                         ? Marked(ScriptSlotAttributes.FilterOperator, which, ScriptSlotAttributes.FilterFocus, "first")
                         : Marked(ScriptSlotAttributes.FilterOperator, which))">
                 @if (which == "second")

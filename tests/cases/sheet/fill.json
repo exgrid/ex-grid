@@ -356,6 +356,38 @@
       "steps": [
         { "do": { "enterInto": { "targets": ["A1:A2"], "at": "B1", "typed": "1" } }, "expect": { "throws": { "refusal": "argument" } } }
       ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): a text entered into the whole Sheet is refused by name before a cell is written, and nothing changes",
+      "steps": [
+        { "enter": { "A1": "1" } },
+        { "remember": "before" },
+        { "check": { "enterInto": { "targets": ["A1:XFD1048576"], "at": "B2", "typed": "7" } }, "expect": { "refusal": { "reason": "tooManyCells" } } },
+        { "do": { "enterInto": { "targets": ["A1:XFD1048576"], "at": "B2", "typed": "7" } }, "expect": { "throws": { "refusal": "refused", "reason": "tooManyCells" }, "picture": "before" } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): Ctrl+D over the whole Sheet is refused where two of its columns hold something, and nothing changes",
+      "steps": [
+        { "enter": { "A1": "1", "C1": "2" } },
+        { "remember": "before" },
+        { "check": { "fillCopy": { "source": "A1:XFD1", "target": "A2:XFD1048576", "direction": "down" } }, "expect": { "refusal": { "reason": "tooManyCells" } } },
+        { "do": { "fillCopy": { "source": "A1:XFD1", "target": "A2:XFD1048576", "direction": "down" } }, "expect": { "throws": { "refusal": "refused", "reason": "tooManyCells" }, "picture": "before" } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): the handle's fill is refused as the keys' is",
+      "steps": [
+        { "enter": { "A1": "1", "B1": "2" } },
+        { "check": { "fill": { "source": "A1:B1", "target": "A2:B1048576", "direction": "down" } }, "expect": { "refusal": { "reason": "tooManyCells" } } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): a line that holds nothing is not counted, so a fill over more cells than one edit writes goes through where it writes fewer",
+      "steps": [
+        { "enter": { "A1": "1" } },
+        { "do": { "fillCopy": { "source": "A1:XFD1", "target": "A2:XFD100", "direction": "down" } }, "expect": { "texts": { "A2": "1", "A100": "1" }, "entries": { "A101": null } } }
+      ]
     }
   ]
 }

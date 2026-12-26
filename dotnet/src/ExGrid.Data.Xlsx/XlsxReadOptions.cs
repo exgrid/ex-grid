@@ -6,7 +6,7 @@ namespace ExGrid.Data.Xlsx;
 /// time, yields between them so that a browser keeps painting, and reports its progress after each, as
 /// ExGrid.Data's loads do.
 /// </summary>
-public sealed class XlsxReadOptions
+public class XlsxReadOptions
 {
     /// <summary>
     /// The default for <see cref="MaxUncompressedBytes"/>: 1 GiB. Measured, a worksheet of <see cref="DefaultMaxCells"/> cells
@@ -24,6 +24,13 @@ public sealed class XlsxReadOptions
     /// <c>docs/specs/exsheet-xlsx</c>).
     /// </summary>
     public const long DefaultMaxCells = 10_000_000;
+
+    /// <summary>
+    /// The password a protected file is opened with (ADR-1006). A file protected with one is refused as
+    /// <see cref="XlsxRefusal.Encrypted"/> while this is null, and as <see cref="XlsxRefusal.WrongPassword"/> when it is another; a
+    /// file that is not protected is read as it is. It is kept nowhere: a file saved from what was read has none.
+    /// </summary>
+    public string? Password { get; init; }
 
     /// <summary>
     /// The uncompressed bytes the whole package may hold, every part counted, as its zip declares them. A
@@ -57,12 +64,12 @@ public sealed class XlsxReadOptions
 
 /// <summary>How far a read has come: the shared strings' part while <see cref="XlsxReader.OpenAsync"/> reads it, then the
 /// worksheets'.</summary>
-/// <param name="Sheet">The index of the worksheet being read, in the workbook's order, from zero; -1 while the shared
-/// strings are read.</param>
-/// <param name="Sheets">The worksheets the workbook holds.</param>
+/// <param name="Sheet">The index of the worksheet being read, in the workbook's order, from zero; -1 while a
+/// protected file is decrypted and while the shared strings are read.</param>
+/// <param name="Sheets">The worksheets the workbook holds; 0 while a protected file is decrypted.</param>
 /// <param name="Cells">The cells read so far, every worksheet counted.</param>
 /// <param name="Bytes">The worksheets' uncompressed bytes read so far; while <paramref name="Sheet"/> is -1, the shared
-/// strings'.</param>
+/// strings', or, of a protected file, those decrypted, 0 until its password is checked.</param>
 /// <param name="TotalBytes">The uncompressed bytes of every worksheet, as the zip declares them; while
-/// <paramref name="Sheet"/> is -1, the shared strings'.</param>
+/// <paramref name="Sheet"/> is -1, the shared strings', or a protected file's encrypted ones.</param>
 public readonly record struct XlsxProgress(int Sheet, int Sheets, long Cells, long Bytes, long TotalBytes);

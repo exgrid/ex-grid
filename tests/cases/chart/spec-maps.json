@@ -1,0 +1,1716 @@
+{
+  "about": "A map in a Chart Spec (ADR-0961): the outlines read from a table's GeoJSON and the places from columns, what the answer tells the AI, the names that are on no region among it, and what is refused.",
+  "kind": "chart",
+  "tables": {
+    "exposure": {
+      "country": [
+        "West",
+        "East",
+        "North"
+      ],
+      "change": [
+        0.02,
+        -0.01,
+        0.035
+      ],
+      "balance": [
+        120,
+        30,
+        60
+      ],
+      "region": [
+        "a",
+        "a",
+        "b"
+      ],
+      "when": [
+        "2026-01-05",
+        "2026-01-06",
+        "2026-01-07"
+      ]
+    },
+    "abroad": {
+      "country": [
+        "West",
+        "Eastern",
+        "North"
+      ],
+      "change": [
+        0.02,
+        -0.01,
+        null
+      ]
+    },
+    "sales": {
+      "city": [
+        "Port",
+        "Cape",
+        "Isle"
+      ],
+      "amount": [
+        90,
+        10,
+        40
+      ],
+      "lon": [
+        4,
+        15,
+        -5
+      ],
+      "lat": [
+        44,
+        51,
+        54
+      ]
+    },
+    "trades": {
+      "city": [
+        "Port",
+        "Cape",
+        "Port",
+        "Isle"
+      ],
+      "amount": [
+        50,
+        10,
+        40,
+        40
+      ],
+      "lon": [
+        4,
+        15,
+        4,
+        -5
+      ],
+      "lat": [
+        44,
+        51,
+        44,
+        54
+      ],
+      "other": [
+        4,
+        15,
+        5,
+        -5
+      ]
+    },
+    "borders": {
+      "country": [
+        "West",
+        "East",
+        "North",
+        null,
+        "Moved"
+      ],
+      "outline": [
+        "{\"type\":\"Polygon\",\"coordinates\":[[[0,40],[10,40],[10,50],[0,50],[0,40]]]}",
+        "{\"type\":\"MultiPolygon\",\"coordinates\":[[[[10,40],[20,40],[20,50],[10,50],[10,40]],[[12,42],[18,42],[18,46],[12,46],[12,42]]],[[[22,40],[24,40],[24,44],[22,44],[22,40]]]]}",
+        "{\"type\":\"Polygon\",\"coordinates\":[[[2,52],[18,52],[18,58],[2,58],[2,52]]]}",
+        "{\"type\":\"Polygon\",\"coordinates\":[[[-8,40],[-2,40],[-2,48],[-8,48],[-8,40]]]}",
+        null
+      ],
+      "code": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "broken": [
+        "{",
+        null,
+        null,
+        null,
+        null
+      ],
+      "point": [
+        "{\"type\":\"Point\",\"coordinates\":[1,2]}",
+        null,
+        null,
+        null,
+        null
+      ],
+      "same": [
+        "West",
+        "West",
+        "North",
+        null,
+        "x"
+      ]
+    },
+    "cities": {
+      "city": [
+        "Port",
+        "Cape",
+        "Isle",
+        "Nowhere",
+        null
+      ],
+      "lon": [
+        4,
+        15,
+        -5,
+        null,
+        1
+      ],
+      "lat": [
+        44,
+        51,
+        54,
+        1,
+        1
+      ],
+      "tall": [
+        144,
+        51,
+        54,
+        1,
+        1
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0961: the names of a column stand on the regions of a table of outlines",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change",
+            "format": "0.0%"
+          }
+        ],
+        "title": "Change"
+      },
+      "expect": [
+        {
+          "at": "definition.map.outlines",
+          "is": [
+            "West",
+            "East",
+            "North",
+            ""
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.map.outlines.1.rings",
+          "is": 3,
+          "count": true
+        },
+        {
+          "at": "definition.map.places",
+          "is": 0,
+          "count": true
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "West",
+            "East",
+            "North"
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "Change. A map of 3 names. Change, by colour from -1.0% to 3.5%: West 2.0%; East -1.0%; North 3.5%. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: a rate's colours diverge from a number written, under a title",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "centre": 0,
+          "title": "Change (%)"
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change",
+            "format": "0.0%"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.centre",
+          "is": 0
+        },
+        {
+          "at": "definition.map.title",
+          "is": "Change (%)"
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Change, by colour from -3.5% to 3.5% about 0.0%: West 2.0%; East -1.0%; North 3.5%. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: a level is the colour of its region and an amount a disc on it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          },
+          {
+            "id": "b",
+            "name": "Balance",
+            "kind": "amount",
+            "data": "exposure",
+            "x": "country",
+            "y": "balance"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "level",
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Change, by colour from -0.01 to 0.035: West 0.02; East -0.01; North 0.035. Balance, by the area of a disc: West 120; East 30; North 60. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: places come from a table of their own, a row without a position left out",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "cities",
+            "name": "city",
+            "longitude": "lon",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.places",
+          "is": [
+            {
+              "name": "Port",
+              "longitude": 4,
+              "latitude": 44
+            },
+            {
+              "name": "Cape",
+              "longitude": 15,
+              "latitude": 51
+            },
+            {
+              "name": "Isle",
+              "longitude": -5,
+              "latitude": 54
+            }
+          ]
+        },
+        {
+          "at": "definition.map.outlines",
+          "is": 0,
+          "count": true
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Sales, by the area of a disc: Port 90; Cape 10; Isle 40. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: or from the series' own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "sales",
+            "name": "city",
+            "longitude": "lon",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.places",
+          "is": [
+            "Port",
+            "Cape",
+            "Isle"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Sales, by the area of a disc: Port 90; Cape 10; Isle 40. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: a table may name one place in many rows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "trades",
+            "name": "city",
+            "longitude": "lon",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.places",
+          "is": [
+            "Port",
+            "Cape",
+            "Isle"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Sales, by the area of a disc: Port 90; Cape 10; Isle 40. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: places lie over outlines",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "places": {
+            "data": "cities",
+            "name": "city",
+            "longitude": "lon",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.outlines",
+          "is": 4,
+          "count": true
+        },
+        {
+          "at": "definition.map.places",
+          "is": 3,
+          "count": true
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 3 names. Sales, by the area of a disc: Port 90; Cape 10; Isle 40. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: the AI is told which names are on no region, and what the regions are called",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "abroad",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "A map of 2 of 3 names, all but Eastern. Change, by colour from -0.01 to 0.02: West 0.02; Eastern -0.01; North no value. Laid out at 800 by 400 pixels, where every name on the map is written. Names the map has and the chart does not: East. 1 name is not on the map, no outline and no place being called Eastern. Change has no value at North: hatched, or a hollow dot."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: and so where it joined on the wrong column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "code",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.outlines",
+          "is": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of none of its 3 names. Change, by colour from -0.01 to 0.035: West 0.02; East -0.01; North 0.035. No value is missing. Names the map has and the chart does not: 1, 2, 3, 4. None of the names is on the map, no outline and no place being called West, East, North."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: what the map shows is written in degrees",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "extent": [
+            0,
+            42,
+            8,
+            48
+          ]
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.map.extent",
+          "is": {
+            "west": 0,
+            "south": 42,
+            "east": 8,
+            "north": 48
+          }
+        },
+        {
+          "at": "answer.text",
+          "is": "A map of 2 of 3 names, all but North. Change, by colour from -0.01 to 0.035: West 0.02; East -0.01; North 0.035. Laid out at 800 by 400 pixels, where every name on the map is written. No value is missing. 1 name lies outside what the map shows: North."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: the names in the order of their values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "order": {
+            "by": "change",
+            "first": "largest"
+          }
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "North",
+            "West",
+            "East"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0961: a word",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": "world",
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map is an object of \"outlines\", a table with a region in each row, such as {\"data\": \"countries\", \"name\": \"country\", \"shape\": \"outline\"}, or of \"places\", one with a longitude and a latitude, or of both."
+      }
+    },
+    {
+      "name": "ADR-0961: nothing said of where",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {},
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map says where its names stand: in \"outlines\", a table with a region in each row, or in \"places\", one with a longitude and a latitude."
+      }
+    },
+    {
+      "name": "ADR-0961: a centre alone",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "centre": 0
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map says where its names stand: in \"outlines\", a table with a region in each row, or in \"places\", one with a longitude and a latitude."
+      }
+    },
+    {
+      "name": "ADR-0961: what map does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "projection": "mercator"
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.projection",
+        "message": "map.projection is not part of a Chart Spec: map takes outlines, places, centre, title, extent."
+      }
+    },
+    {
+      "name": "ADR-0961: outlines written into the spec",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": [
+            {
+              "name": "West",
+              "rings": []
+            }
+          ]
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines",
+        "message": "map.outlines is a JSON object, such as {\"data\": \"countries\", \"name\": \"country\", \"shape\": \"outline\"}."
+      }
+    },
+    {
+      "name": "ADR-0961: a table nobody returned",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "world",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines.data",
+        "message": "map.outlines.data \"world\" is not known: name a Data Handle a capability returned."
+      }
+    },
+    {
+      "name": "ADR-0961: a column the table does not have",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "geometry"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines.shape",
+        "message": "map.outlines.shape: \"borders\" has no column \"geometry\"; its columns are country, outline, code, broken, point, same."
+      }
+    },
+    {
+      "name": "ADR-0961: no column for the shape",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines.shape",
+        "message": "map.outlines.shape is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0961: what outlines does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline",
+            "key": "code"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines.key",
+        "message": "map.outlines.key is not part of a Chart Spec: map.outlines takes data, name, shape."
+      }
+    },
+    {
+      "name": "ADR-0961: a shape that is no text",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "code"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines.shape",
+        "message": "map.outlines.shape: row 1 of \"borders\" holds 1 in \"code\", and an outline is a text of GeoJSON."
+      }
+    },
+    {
+      "name": "ADR-0961: a shape that is no JSON",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "broken"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines",
+        "message": "map.outlines: Row 1 of \"borders\", 'West', is a region's outline in GeoJSON, and this text is no JSON."
+      }
+    },
+    {
+      "name": "ADR-0961: a shape that is a point",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "point"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines",
+        "message": "map.outlines: Row 1 of \"borders\", 'West', is a Point, and an outline is a Polygon or a MultiPolygon."
+      }
+    },
+    {
+      "name": "ADR-0961: two regions of one name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "same",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.outlines",
+        "message": "map.outlines: Two outlines of the map are named 'West', and a value stands on one. Leave the name out where a region has none of its own."
+      }
+    },
+    {
+      "name": "ADR-0961: places written into the spec",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": [
+            [
+              "Port",
+              4,
+              44
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.places",
+        "message": "map.places is a JSON object, such as {\"data\": \"offices\", \"name\": \"city\", \"longitude\": \"lon\", \"latitude\": \"lat\"}."
+      }
+    },
+    {
+      "name": "ADR-0961: places without a latitude",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "cities",
+            "name": "city",
+            "longitude": "lon"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.places.latitude",
+        "message": "map.places.latitude is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0961: a place in two places",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "trades",
+            "name": "city",
+            "longitude": "other",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.places.name",
+        "message": "map.places.name: rows 1 and 3 of \"trades\" are both called \"Port\" and stand at two places."
+      }
+    },
+    {
+      "name": "ADR-0961: a longitude that is a text",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "cities",
+            "name": "city",
+            "longitude": "city",
+            "latitude": "lat"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.places.longitude",
+        "message": "map.places.longitude: row 1 of \"cities\" holds \"Port\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0961: a latitude past the pole",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "places": {
+            "data": "cities",
+            "name": "city",
+            "longitude": "lon",
+            "latitude": "tall"
+          }
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Sales",
+            "kind": "amount",
+            "data": "sales",
+            "x": "city",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.places",
+        "message": "map.places: The place 'Port' has the position 4, 144: a latitude is from -90 to 90 degrees, and a longitude from -180 to 180 or a turn past it. A file in metres is to be written in degrees first (WGS 84)."
+      }
+    },
+    {
+      "name": "ADR-0961: a centre that is no number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "centre": "0"
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.centre",
+        "message": "map.centre is a number of the scale: the value the colours diverge from, such as 0."
+      }
+    },
+    {
+      "name": "ADR-0961: an extent of three numbers",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "extent": [
+            0,
+            42,
+            20
+          ]
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.extent",
+        "message": "map.extent is what the map shows, in degrees: its west, south, east and north, such as [-12, 35, 30, 60]."
+      }
+    },
+    {
+      "name": "ADR-0961: an extent of texts",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "extent": [
+            "0",
+            "42",
+            "20",
+            "48"
+          ]
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map.extent",
+        "message": "map.extent is what the map shows, in degrees: its west, south, east and north, such as [-12, 35, 30, 60]."
+      }
+    },
+    {
+      "name": "ADR-0961: an extent upside down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          },
+          "extent": [
+            0,
+            48,
+            20,
+            42
+          ]
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map: A map's extent ends where it begins, or before it: south is below north."
+      }
+    },
+    {
+      "name": "ADR-0961: two levels",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          },
+          {
+            "id": "other",
+            "name": "Other",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map: A name on a map has one colour, and 'Change' and 'Other' are both Levels: draw each on a map of its own."
+      }
+    },
+    {
+      "name": "ADR-0961: another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "change",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"change\" does not stand on a map: a level, such as a rate, is the colour of its region, and an amount, such as sales, a disc as large as it is."
+      }
+    },
+    {
+      "name": "ADR-0961: a split",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change",
+            "split": "region"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split is not said beside map, which draws one level and one amount, a value of each at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0961: a sum",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Balance",
+            "kind": "amount",
+            "data": "exposure",
+            "x": "country",
+            "y": "balance",
+            "sum": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum is not said beside map, which draws one level and one amount, a value of each at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0961: a stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Balance",
+            "kind": "amount",
+            "data": "exposure",
+            "x": "country",
+            "y": "balance",
+            "stack": "All"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is not said beside map, which draws one level and one amount, a value of each at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0961: an amount below zero",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Balance",
+            "kind": "amount",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "map",
+        "message": "map: 'Balance' is -0.01, and an Amount on a map is a disc, which has no size below zero: make it a Level, whose colours diverge from a centre."
+      }
+    },
+    {
+      "name": "ADR-0961: an axis of dates",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "when",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"dates\", and map has a place for each name of an axis of labels."
+      }
+    },
+    {
+      "name": "ADR-0961: an axis that runs down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said beside map: its names stand where they are, and along no axis."
+      }
+    },
+    {
+      "name": "ADR-0961: a Reference Line",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 0.01
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said beside map, which has no axis to read a value on: a level is a colour there, and an amount a disc."
+      }
+    },
+    {
+      "name": "ADR-0961: a pie",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said beside map, which has no axis to read a value on: a level is a colour there, and an amount a disc."
+      }
+    },
+    {
+      "name": "ADR-0961: a gauge as well",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        },
+        "series": [
+          {
+            "id": "change",
+            "name": "Change",
+            "kind": "level",
+            "data": "exposure",
+            "x": "country",
+            "y": "change"
+          }
+        ],
+        "gauge": {}
+      },
+      "refused": {
+        "path": "map",
+        "message": "map is not said beside gauge, which reads one series on dials."
+      }
+    },
+    {
+      "name": "ADR-0961: a surface",
+      "spec": {
+        "version": 1,
+        "surface": {},
+        "map": {
+          "outlines": {
+            "data": "borders",
+            "name": "country",
+            "shape": "outline"
+          }
+        }
+      },
+      "refused": {
+        "path": "map",
+        "message": "map belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    }
+  ]
+}

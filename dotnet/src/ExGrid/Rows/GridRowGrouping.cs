@@ -76,6 +76,13 @@ public sealed class GridRowGrouping<TRow>
     /// has none. Under the same rules as <see cref="GroupRow"/>.</summary>
     public Func<GridRowGroup<TRow>, TRow?>? SubtotalRow { get; init; }
 
+    /// <summary>The number by which sibling groups are ordered when a Sort names a column, given its name; null for a group
+    /// that has none, which stands last in both directions, as a Blank does (ADR-0801). For group rows whose figure is not a
+    /// value of the column's type, as a count in a column of text, which cannot be sorted by. Given, it is asked for every
+    /// column the Sort names but the one the level is grouped by, in place of the group row's own value there. Groups it
+    /// calls equal, to the fifteen digits a <c>double</c> is read to, stand by their own value. It must only read.</summary>
+    public Func<GridRowGroup<TRow>, string, double?>? OrderValue { get; init; }
+
     /// <summary>How many levels are open at first: every level unless given, 0 for none.</summary>
     public int? OpenLevels { get; init; }
 
@@ -92,11 +99,12 @@ public sealed class RowGroups<TRow>
     private readonly RowGroupArranger<TRow> _arranger;
     private readonly Action<Action> _change;
 
-    internal RowGroups(RowGroupArranger<TRow> arranger, Action<Action> change)
+    internal RowGroups(RowGroupArranger<TRow> arranger, Action<Action> change, Func<TRow, bool> isTrailing)
     {
         _arranger = arranger;
         _change = change;
         IsOpen = arranger.IsOpen;
+        DepthOf = row => isTrailing(row) ? 0 : arranger.DepthOf(row);
     }
 
     /// <summary>The columns grouped by, outermost first.</summary>
@@ -105,6 +113,11 @@ public sealed class RowGroups<TRow>
     /// <summary>Whether a group row's group is open, and null for a row that is not a group row. One delegate for the
     /// source's life, to hand to the grid.</summary>
     public Func<TRow, bool?> IsOpen { get; }
+
+    /// <summary>How deep a row this source shows stands, to hand to the grid's <c>RowDepth</c> (ADR-0860): a group row and a
+    /// subtotal row by their group's level, a row of the data one level inside its group, and a trailing row at 0. One
+    /// delegate for the source's life.</summary>
+    public Func<TRow, int> DepthOf { get; }
 
     /// <summary>Groups by other columns, or by none. What was open is forgotten: the groups are others.</summary>
     public void SetBy(IReadOnlyList<GridColumn<TRow>> by)
@@ -123,4 +136,22 @@ public sealed class RowGroups<TRow>
     /// <summary>Opens this many levels and closes the rest, as Excel's outline level buttons do: 0 closes every
     /// group.</summary>
     public void OpenLevels(int count) => _change(() => _arranger.OpenLevels(count));
+
+    /// <summary>The groups opened or closed one by one: those whose state is not the one the count of open levels gives them,
+    /// each by the values of its path, in the order it was opened or closed (ADR-0801): what a Consumer keeps to open them
+    /// again with <see cref="SetToggled"/>.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> Toggled => _arranger.Toggled;
+
+    /// <summary>Opens or closes, one by one, exactly the groups whose paths these are, over the levels open: a closed level's
+    /// are opened, an open level's closed, and every other group stands as its level does. A path no row of the data is under
+    /// is kept, and holds when one comes (ADR-0801).</summary>
+    /// <param name="paths">Each group's values from the outermost level down to its own, as <see cref="Toggled"/> answers
+    /// them.</param>
+    /// <exception cref="ArgumentException">A path is empty, or longer than the levels grouped by.</exception>
+    /// <exception cref="InvalidOperationException">A value is not of its column's type.</exception>
+    public void SetToggled(IEnumerable<IReadOnlyList<object?>> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        _change(() => _arranger.SetToggled(paths));
+    }
 }

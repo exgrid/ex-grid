@@ -10,12 +10,26 @@ import { ExPivotProps } from '@ex-grid/pivot-react';
 import { MantineRadius } from '@mantine/core';
 import { MantineShadow } from '@mantine/core';
 import { ReactElement } from 'react';
+import { Ref } from 'react';
 
 // @public
 export function MantinePivot(props: MantinePivotProps): ReactElement;
 
 // @public
 export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'>;
+
+// @public
+export function MantinePivotFieldList(props: MantinePivotFieldListProps): ReactElement;
+
+// @public
+export interface MantinePivotFieldListProps {
+    readonly className?: string;
+    readonly radius?: MantineRadius;
+    readonly ref: Ref<HTMLDivElement>;
+    readonly shadow?: MantineShadow;
+    readonly style?: CSSProperties;
+    readonly withBorder?: boolean;
+}
 
 // @public
 export type MantinePivotProps = ExPivotProps & {

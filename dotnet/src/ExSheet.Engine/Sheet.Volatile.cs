@@ -6,13 +6,16 @@ namespace ExSheet.Engine;
 public sealed partial class Sheet
 {
     /// <summary>The functions whose answer can change while no cell their Formula names changes.</summary>
-    private static readonly HashSet<string> VolatileFunctions = new(StringComparer.Ordinal) { "NOW", "OFFSET", "INDIRECT", "RAND", "RANDBETWEEN" };
+    private static readonly HashSet<string> VolatileFunctions = new(StringComparer.Ordinal) { "NOW", "OFFSET", "INDIRECT", "RAND", "RANDBETWEEN", "RANDARRAY" };
 
     /// <summary>The Formula cells that call a volatile function.</summary>
     private readonly HashSet<CellAddress> _volatileFormulas = [];
 
     /// <summary>The moment read at the start of the recalculation under way.</summary>
     private DateTime? _moment;
+
+    /// <summary>The moment <c>NOW</c> answers as the Sheet stands.</summary>
+    internal DateTime? Moment => _moment;
 
     /// <summary>Where the Workbook reads the current moment for <c>NOW</c> (<see cref="Workbook.NowSource"/>; ADR-0124).</summary>
     internal Func<DateTime?>? NowSource
@@ -21,8 +24,8 @@ public sealed partial class Sheet
         set => Workbook.NowSource = value;
     }
 
-    /// <summary>Whether any Formula of this Sheet calls a volatile function.</summary>
-    internal bool HasVolatileFormulas => _volatileFormulas.Count > 0;
+    /// <summary>Whether any Formula of this Sheet, a Conditional Format's among them, calls a volatile function.</summary>
+    internal bool HasVolatileFormulas => _volatileFormulas.Count > 0 || HasVolatileRules || Workbook.VolatileCustomFunctions.Any(_customCallers.ContainsKey);
 
     /// <summary>Recalculates the Workbook's volatile Formulas (<see cref="Workbook.RecalculateVolatile"/>): what it changed on this Sheet.</summary>
     internal SheetChange RecalculateVolatile() => Workbook.RecalculateVolatile().For(this);
@@ -32,7 +35,9 @@ public sealed partial class Sheet
 
     private void RegisterVolatile(CellAddress formulaCell, Node formula)
     {
-        if (formula.Calls.Any(call => call.Function is not null && VolatileFunctions.Contains(call.Name))) _volatileFormulas.Add(formulaCell);
+        if (formula.Calls.Any(call => call.Function is not null && VolatileFunctions.Contains(call.Name))
+            // What a range computed in the Formula covers is known as it is computed, as OFFSET's is (ADR-0834).
+            || Formulas.Node.ComputesARange(formula)) _volatileFormulas.Add(formulaCell);
     }
 
     /// <summary>Whether a Formula calls <c>NOW</c> while the moment is not known: it waits, whichever branch it takes.</summary>

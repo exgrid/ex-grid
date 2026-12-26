@@ -154,6 +154,13 @@ does, and a press Playwright dispatches reaches the page alone. ED-30 leaves the
 did, and the index and the Definition of Done's table hold no row now. The release check still reads them, so
 a row a later decision checks by hand is held as ADR-0208 says.
 
+*(2026-12-25: nothing is installed any more. The hosted runner (Windows Server 2025, image 20261213.340) has
+the Microsoft IME, its dictionary, MS Gothic and Yu Gothic as it comes, and the two capabilities took 17 to 28
+of the job's 26 to 39 minutes. With Japanese added to the user's languages and nothing else, the
+sixteen cases passed on the React host in Chrome and in Edge, four minutes after the job began
+([run](https://github.com/exgrid/ex-grid/actions/runs/51771651075)). The script installs the capability with the
+IME only where the IME's files are missing, and throws where they still are.)*
+
 What the job does not do as the Windows runs did, and why:
 
 - **Predictive input is off for every case,** not for k8 alone, and is not put back: the runner is thrown

@@ -5,6 +5,7 @@ npm install @ex-grid/chart-react          # charts
 npm install @ex-grid/board-react          # a Board of grids, pivots and charts
 npm install @ex-grid/sheet-xlsx           # a Workbook opened from and saved to .xlsx
 npm install @ex-grid/pivot-xlsx           # a pivot report written to .xlsx
+npm install @ex-grid/pivot-chart          # a pivot report's chart, which @ex-grid/chart-react draws
 npm install temporal-polyfill             # where the browser has no Temporal, for a date column's filter
 
 # In a Mantine application, each product's Wrapper as well

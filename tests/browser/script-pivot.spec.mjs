@@ -144,3 +144,76 @@ test('ADR-0410: MudPivotChrome draws the Script pivot\'s Show Details dialog, an
     }
     await expect(dialog).toHaveCount(0);
 });
+
+test('PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again and is deleted @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&reports=1');
+    const reports = page.getByRole('button', { name: 'Reports', exact: true });
+    const item = (name) => page.getByRole('menuitemradio', { name, exact: true });
+    await tick(page, 'Book').check();
+    await reports.click();
+    await page.getByRole('menuitem', { name: 'Save Report As…' }).click();
+    const panel = page.getByRole('dialog', { name: 'Save Report As…' });
+    await expect(panel.getByLabel('Report name')).toBeFocused();
+    await panel.getByLabel('Report name').pressSequentially('With books');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(reports).toBeFocused();
+
+    await reports.click();
+    await expect(item('With books')).toHaveAttribute('aria-checked', 'true');
+    await item('By region and desk').click();
+    await expect(page.locator('#script-pivot-layout')).toHaveText('Rows: Region, Desk');
+    await reports.click();
+    await item('With books').click();
+    await expect(page.locator('#script-pivot-layout')).toHaveText('Rows: Region, Desk, Book');
+    await reports.click();
+    await page.getByRole('menuitem', { name: 'Delete “With books”' }).click();
+    await circuitQuiet();
+    await reports.click();
+    await expect(item('By region and desk')).toHaveAttribute('aria-checked', 'false');
+    await expect(item('With books')).toHaveCount(0);
+});
+
+test('PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one is ticked @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&folders=1');
+    const folder = name => pane(page).getByRole('button', { name: new RegExp(`^${name}`) });
+    const region = pane(page).getByRole('checkbox', { name: 'Region', exact: true });
+    await expect(folder('Trade')).toHaveAttribute('aria-expanded', 'false');
+    await expect(region).toHaveCount(0);
+    await folder('Trade').click();
+    // The folder in it, opened by the keyboard, keeps the keyboard.
+    await folder('Where').focus();
+    await page.keyboard.press('Enter');
+    await expect(folder('Where')).toHaveAttribute('aria-expanded', 'true');
+    await expect(folder('Where')).toBeFocused();
+    const before = await region.isChecked();
+    await region.click();
+    await settled(report(page));
+    await circuitQuiet();
+    expect(await region.isChecked()).toBe(!before);
+    await expect(folder('Trade').getByRole('img')).toHaveText(before ? '0/1' : '1/1');
+});
+
+test('PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor\'s select, its number format written into the field, and every total is computed from its own records @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&custom=1');
+    const settings = async () => {
+        await pane(page).getByRole('button', { name: /^Options for / }).last().click();
+        await pivot(page).getByRole('menuitem', { name: 'Value Field Settings…' }).click();
+        return pivot(page).locator('.mud-ex-pivot-value-settings');
+    };
+    let panel = await settings();
+    await panel.locator('select.mud-ex-pivot-aggregation').selectOption('custom:Average');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await settled(report(page));
+    await circuitQuiet();
+    await expect(grandTotal(page)).toHaveText(/^-?\d+\.\d{3}$/);
+    const custom = await grandTotal(page).textContent();
+    panel = await settings();
+    await expect(panel.getByRole('textbox', { name: 'Number format' })).toHaveValue('0.000');
+    await expect(panel.locator('select.mud-ex-pivot-aggregation')).toHaveValue('custom:Average');
+    // Excel's own Average of the same records says the same figure in the same format.
+    await panel.locator('select.mud-ex-pivot-aggregation').selectOption('average');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await settled(report(page));
+    await circuitQuiet();
+    await expect(grandTotal(page)).toHaveText(custom);
+});

@@ -1,8 +1,8 @@
 import { automaticColor, indexedColor, rgbColor, themeColor, type XlsxColor, type XlsxElement } from '@ex-grid/data-xlsx';
 import { CellAddress, columnCount, rowCount } from '@ex-grid/sheet-engine';
-import { parseDouble } from './invariant';
+import { parseDouble } from '../../shared/src/invariant';
 import type { NotCarriedKind } from './open-report';
-import { trimWhiteSpace } from './text-casing';
+import { trimWhiteSpace } from '../../shared/src/text-casing';
 
 // What a worksheet's element the file layer does not read holds that the Open Report says (ADR-0330 §4), as ExSheet.Xlsx's
 // SheetElements says it: what changes how the Sheet looks or prints, or what else it held. Every file Excel writes carries
@@ -126,10 +126,16 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'phoneticPr':
         case 'ignoredErrors':
         case 'sheetCalcPr':
+        // The extension list's conditional formats and data validations are the file layer's to read, with the sheet's own
+        // (ADR-0770 section 6, ADR-0773 section 8).
+        case 'conditionalFormattings':
+        case 'dataValidations':
+        // The drawing of the notes, which the file layer reads with the notes themselves (ADR-0776 section 6).
+        case 'legacyDrawing':
             break;
         case 'sheetFormatPr': {
-            // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
-            if (isTrue(attribute('customHeight'))) add('rowHeights');
+            // Rows hidden by default (zeroHeight), and rows all given a height (customHeight), are carried as those rows',
+            // read by the file layer (ADR-0731 §1, ADR-0873 §6).
             // Excel's own base width is 8 characters, which the default 8.43 is; any other default is the Sheet's own.
             const base = attribute('baseColWidth');
             if (attribute('defaultColWidth') !== undefined || (base !== undefined && base !== '8')) add('defaultColumnWidth');
@@ -163,16 +169,11 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
             if (element.children.some(c => c.name === 'brk') || element.childrenCut) add('printSettings');
             break;
         case 'extLst':
-            // Each extension by what it holds: Excel 2010's conditional formatting, validation, sparklines, slicers.
+            // Each extension by what it holds: sparklines, slicers.
             for (const extension of element.children.filter(e => e.name === 'ext')) {
                 for (const held of extension.children) kinds.push(...elementNotCarried(held));
             }
             break;
-        case 'mergeCells': add('mergedCells'); break;
-        case 'conditionalFormatting':
-        case 'conditionalFormattings': add('conditionalFormatting'); break;
-        case 'dataValidations': add('dataValidation'); break;
-        case 'legacyDrawing': add('notesAndComments'); break;
         case 'hyperlinks': add('hyperlinks'); break;
         case 'drawing':
         case 'picture':
@@ -190,7 +191,7 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'protectedRanges': add('protection', 'ranges'); break;
         // The AutoFilter is the file layer's to read whole (ADR-0733 §1); a sort state kept beside it is not carried.
         case 'sortState': add('autoFilter', 'sortState'); break;
-        case 'tableParts': add('excelTable'); break;
+        case 'tableParts': break; // The Tables are read by their own parts (ADR-0833).
         case 'slicerList':
         case 'timelineRefs': add('slicers'); break;
         default: add('other', element.name); break;

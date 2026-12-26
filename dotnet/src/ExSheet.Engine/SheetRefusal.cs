@@ -80,6 +80,42 @@ public enum SheetRefusalReason
 
     /// <summary>A sort of a range that holds a cell of a Spill Range: part of an array cannot be changed (ADR-0732).</summary>
     SortCutsArray,
+
+    /// <summary>A Defined Name no Workbook can define, or that would stand for what it cannot (ADR-0832).</summary>
+    NameCannotBeDefined,
+
+    /// <summary>A Defined Name deleted that is not defined (ADR-0832).</summary>
+    NameNotDefined,
+
+    /// <summary>A Sheet Table no Workbook can hold (ADR-0833).</summary>
+    TableCannotBeDefined,
+
+    /// <summary>A Sheet Table renamed or made a range again that is not defined (ADR-0833).</summary>
+    TableNotDefined,
+
+    /// <summary>Rows deleted that would leave a Sheet Table without its header row or a row of data (ADR-0833).</summary>
+    TableKeepsRows,
+
+    /// <summary>A sort of a range that holds an Unread Cell: the Value the file saved for it is for its place alone (ADR-0835).</summary>
+    SortMovesUnread,
+
+    /// <summary>A merge of cells of which several hold an Entry, not told that the others may go (ADR-0877). The refusal names the first that would in <see cref="SheetRefusal.Cell"/>.</summary>
+    MergeWouldDiscard,
+
+    /// <summary>A merge over a cell of a Spill Range: part of an array cannot be merged (ADR-0877).</summary>
+    MergeCutsArray,
+
+    /// <summary>An Entry written into a covered cell of a Merged Cell, which holds its one Entry in its first (ADR-0877). The refusal names it in <see cref="SheetRefusal.Cell"/>.</summary>
+    MergedCellCovered,
+
+    /// <summary>A merge, a paste or a fill over a part of a Merged Cell, or a sort over one (ADR-0877).</summary>
+    CutsMergedCell,
+
+    /// <summary>A merge, or a paste or a fill that would merge, over a Sheet Table's cells (ADR-0877).</summary>
+    MergeOverTable,
+
+    /// <summary>A paste over ranges, a fill, or a text entered into ranges, that would write more cells than one whole column holds, 1,048,576 (ADR-0050).</summary>
+    TooManyCells,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>
@@ -87,7 +123,12 @@ public enum SheetRefusalReason
 /// <param name="Message">The refusal in words, naming what caused it.</param>
 public sealed record SheetRefusal(SheetRefusalReason Reason, string Message)
 {
-    /// <summary>The first Locked cell a refused write covers (<see cref="SheetRefusalReason.CellLocked"/>; ADR-0650); <see langword="null"/> for every other refusal.</summary>
+    /// <summary>
+    /// The first Locked cell a refused write covers (<see cref="SheetRefusalReason.CellLocked"/>; ADR-0650), the first Unread Cell
+    /// a refused sort would move (<see cref="SheetRefusalReason.SortMovesUnread"/>; ADR-0835), the first cell whose Entry a merge
+    /// would discard (<see cref="SheetRefusalReason.MergeWouldDiscard"/>), or the covered cell
+    /// (<see cref="SheetRefusalReason.MergedCellCovered"/>; ADR-0877); <see langword="null"/> for every other refusal.
+    /// </summary>
     public CellAddress? Cell { get; init; }
 }
 

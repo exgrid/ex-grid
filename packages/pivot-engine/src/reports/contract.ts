@@ -13,6 +13,7 @@ import type { PivotColumnRole, PivotRowRole } from '../layout/pivot-enums';
 import type { PivotLayout } from '../layout/pivot-layout';
 import type { PivotNumber } from '../cube/answer';
 import { layoutJudgedAs } from '../report/value-filter';
+import type { PivotConditionalScale } from '../report/conditional-scales';
 import type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel } from '../report/report';
 import type { PivotValue } from '../report/value';
 import type { PivotLabelMetrics } from './label-metrics';
@@ -33,6 +34,9 @@ export interface PivotReportSettings {
     readonly locale?: string;
     /** The report's words by id, for those the Consumer translates; English for the rest. */
     readonly words?: Readonly<Record<string, string>>;
+    /** The day a Date Filter's periods are told from, `yyyy-MM-dd`; the day on the source's clock when left out
+     * (ADR-0882). */
+    readonly today?: string;
     /** How long a change of the data stays marked for a cell first asked for after it, in milliseconds;
      * 1,000 when left out (ADR-0068). */
     readonly changeHighlightMs?: number;
@@ -122,6 +126,9 @@ export interface PivotReportMetadata {
      * Items, and the Item paths a Value Filter below the outermost field of an axis hides; empty for a layout
      * with no filter. The engine judged them: the records behind a cell leave them out. */
     readonly filteredItems: readonly PivotQueryField[];
+    /** The fields in Rows and Columns in ranges of numbers the data holds only whole ones of, by the names the layout places
+     * them by (ADR-0783): such a range reads `20-29`, and any other `20-30`. Absent where the source says of none. */
+    readonly wholeNumbers?: readonly string[];
     /** The settings it was laid out under. */
     readonly settings: PivotReportSettings;
     /** The whole report's row count, rows outside the Window included. */
@@ -138,6 +145,9 @@ export interface PivotReportMetadata {
     readonly valueCaptions: readonly string[];
     /** The widest label of each label column under the settings' label geometry, in pixels; none without it. */
     readonly labelWidths: readonly number[];
+    /** The numbers each Value Field's Conditional Formats turn on over the whole report (ADR-0913), the Value Fields in their
+     * order and each one's rules in theirs. Absent where the layout has no rule. */
+    readonly conditionalScales?: readonly PivotConditionalScale[];
     /** The changes the source still marks, newest first: a cell marked with one changed recently, and a
      * Consumer stamps each the first time it shows a Window listing it ({@link PivotChangeTimes}). A change
      * leaves the list once it is older than the settings' highlight duration, and never comes back. */

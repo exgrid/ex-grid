@@ -1,0 +1,1177 @@
+{
+  "kind": "sheetXlsx",
+  "note": "Defined Names through a file (ADR-0832): which are carried, which are listed with why, and how they are written.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0832 (SH-139): a name of the workbook and one of a Sheet's own are carried, and the Formulas that read them, whatever cell, range, constant or Formula they stand for",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "0.25"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "50"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "125",
+                    "formula": {
+                      "text": "A2*(1+TaxRate)"
+                    }
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "150",
+                    "formula": {
+                      "text": "SUM(金額)"
+                    }
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "15",
+                    "formula": {
+                      "text": "SUM(金額)*Fee"
+                    }
+                  },
+                  {
+                    "at": "B4",
+                    "type": "number",
+                    "value": "30",
+                    "formula": {
+                      "text": "Net"
+                    }
+                  },
+                  {
+                    "at": "B5",
+                    "type": "number",
+                    "value": "7",
+                    "formula": {
+                      "text": "Back!Local"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Back",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "7"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "7",
+                    "formula": {
+                      "text": "Local"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "TaxRate",
+                  "text": "Trades!$A$1"
+                },
+                {
+                  "name": "金額",
+                  "text": "Trades!$A$2:$A$3"
+                },
+                {
+                  "name": "Fee",
+                  "text": "0.1"
+                },
+                {
+                  "name": "Net",
+                  "text": "SUM(金額)*Fee*2"
+                },
+                {
+                  "name": "Local",
+                  "text": "Back!$A$1",
+                  "localSheet": 1
+                },
+                {
+                  "name": "Unread",
+                  "text": "Trades!$A:$A"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "TaxRate",
+                  "refersTo": "=Trades!$A$1"
+                },
+                {
+                  "name": "金額",
+                  "refersTo": "=Trades!$A$2:$A$3"
+                },
+                {
+                  "name": "Fee",
+                  "refersTo": "=0.1"
+                },
+                {
+                  "name": "Net",
+                  "refersTo": "=SUM(金額)*Fee*2"
+                },
+                {
+                  "name": "Local",
+                  "sheet": "Back",
+                  "refersTo": "=Back!$A$1"
+                },
+                {
+                  "name": "Unread",
+                  "refersTo": "=Trades!$A:$A"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=A2*(1+TaxRate)"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 100
+                    },
+                    {
+                      "at": "B2",
+                      "formula": "=SUM(金額)"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 50
+                    },
+                    {
+                      "at": "B3",
+                      "formula": "=SUM(金額)*Fee"
+                    },
+                    {
+                      "at": "B4",
+                      "formula": "=Net"
+                    },
+                    {
+                      "at": "B5",
+                      "formula": "=Back!Local"
+                    }
+                  ]
+                },
+                {
+                  "name": "Back",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 7
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=Local"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a hidden name is carried hidden, and a name that stands for an error is carried",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "0.25"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "50"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "0.25",
+                    "formula": {
+                      "text": "Rate"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Rate",
+                  "text": "Trades!$A$1",
+                  "hidden": true
+                },
+                {
+                  "name": "Gone",
+                  "text": "#REF!"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Rate",
+                  "refersTo": "=Trades!$A$1",
+                  "hidden": true
+                },
+                {
+                  "name": "Gone",
+                  "refersTo": "=#REF!"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=Rate"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 100
+                    },
+                    {
+                      "at": "A3",
+                      "number": 50
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a name is left out and listed with why: a relative Reference, another workbook, an Excel Table, itself, or a name left out",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "0.25"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "50"
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Rel",
+                  "text": "Trades!A1"
+                },
+                {
+                  "name": "Other",
+                  "text": "[1]Trades!$A$1"
+                },
+                {
+                  "name": "Table",
+                  "text": "Positions[PV]"
+                },
+                {
+                  "name": "Loop",
+                  "text": "Loop+1"
+                },
+                {
+                  "name": "Over",
+                  "text": "Rel*2"
+                },
+                {
+                  "name": "Kept",
+                  "text": "Trades!$A$1"
+                },
+                {
+                  "name": "Text",
+                  "text": "1+"
+                },
+                {
+                  "name": "Paper",
+                  "text": "_xlfn.LAMBDA(_xlpm.x,_xlpm.x*2)"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Kept",
+                  "refersTo": "=Trades!$A$1"
+                },
+                {
+                  "name": "Paper",
+                  "refersTo": "=LAMBDA(x,x*2)"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "A2",
+                      "number": 100
+                    },
+                    {
+                      "at": "A3",
+                      "number": 50
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Rel",
+                  "description": "The defined name 'Rel' (Trades!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
+                },
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Other",
+                  "description": "The defined name 'Other' ([1]Trades!$A$1) is not carried: it stands for a place in another workbook, which ExSheet cannot reach. No Formula carried reads it."
+                },
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Table",
+                  "description": "The defined name 'Table' (Positions[PV]) is not carried: it reads the Excel Table 'Positions', which is not carried. No Formula carried reads it."
+                },
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Loop",
+                  "description": "The defined name 'Loop' (Loop+1) is not carried: it reads a name that is not carried, or itself. No Formula carried reads it."
+                },
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Over",
+                  "description": "The defined name 'Over' (Rel*2) is not carried: it reads a name that is not carried, or itself. No Formula carried reads it."
+                },
+                {
+                  "kind": "definedName",
+                  "sheet": null,
+                  "detail": "Text",
+                  "description": "The defined name 'Text' (1+) is not carried: the engine cannot read what it stands for: The Formula '=1+' cannot be read at position 3: the Formula ends too early. No Formula carried reads it."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a Formula that reads a name through another left out is refused with the name's reason",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "0.25"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "50"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "1",
+                    "formula": {
+                      "text": "Over"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Rel",
+                  "text": "Trades!A1"
+                },
+                {
+                  "name": "Over",
+                  "text": "Rel*2"
+                }
+              ]
+            }
+          },
+          "options": {
+            "unreadCells": "refuse"
+          },
+          "expect": {
+            "refused": {
+              "reason": "definedName",
+              "sheet": "Trades",
+              "cell": "B1",
+              "held": "=Over",
+              "message": "Sheet 'Trades', cell B1 (=Over): The Formula reads the defined name 'Over', which is not carried: it reads a name that is not carried, or itself.",
+              "fileRefusal": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a function that only a name calls and the engine does not declare is listed once a Formula reads the name",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "0.25"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "50"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "1",
+                    "formula": {
+                      "text": "Odd"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Odd",
+                  "text": "NOSUCHFN(Trades!$A$1)"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Odd",
+                  "refersTo": "=NOSUCHFN(Trades!$A$1)"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=@Odd"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 100
+                    },
+                    {
+                      "at": "A3",
+                      "number": 50
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [],
+              "unsupportedFunctions": [
+                {
+                  "sheet": "Trades",
+                  "cell": "B1",
+                  "functions": [
+                    "NOSUCHFN"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-140): Defined Names are saved as Excel stores them, a Sheet's own by its Sheet, and open again as they were",
+      "sheets": [
+        "Trades",
+        "売上"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "0.25",
+              "A2": "100",
+              "A3": "50"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "TaxRate",
+              "refersTo": "=$A$1"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "金額",
+              "refersTo": "=$A$2:$A$3"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Top",
+              "refersTo": "=TAKE(SORT(金額,1,-1),1)"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Local",
+              "refersTo": "=$A$2",
+              "ofSheet": true
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Rate?.x",
+              "refersTo": "=TaxRate/2"
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "B1": "=A2*(1+TaxRate)",
+              "B2": "=SUM(金額)",
+              "B3": "=Top",
+              "B4": "=Rate?.x",
+              "B5": "=Local"
+            }
+          }
+        },
+        {
+          "on": "売上",
+          "do": {
+            "enter": {
+              "A1": "=Trades!Local*2"
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>0.25</v></c><c r=\"B1\" cm=\"1\"><f t=\"array\" ref=\"B1\">A2*(1+TaxRate)</f><v>125</v></c></row><row r=\"2\"><c r=\"A2\"><v>100</v></c><c r=\"B2\" cm=\"1\"><f t=\"array\" ref=\"B2\">SUM(金額)</f><v>150</v></c></row><row r=\"3\"><c r=\"A3\"><v>50</v></c><c r=\"B3\" cm=\"1\"><f t=\"array\" ref=\"B3\">Top</f><v>100</v></c></row><row r=\"4\"><c r=\"B4\" cm=\"1\"><f t=\"array\" ref=\"B4\">Rate?.x</f><v>0.125</v></c></row><row r=\"5\"><c r=\"B5\" cm=\"1\"><f t=\"array\" ref=\"B5\">Local</f><v>100</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" cm=\"1\"><f t=\"array\" ref=\"A1\">Trades!Local*2</f><v>200</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"売上\" sheetId=\"2\" r:id=\"rId2\" /></sheets><definedNames><definedName name=\"Local\" localSheetId=\"0\">Trades!$A$2</definedName><definedName name=\"Rate?.x\">TaxRate/2</definedName><definedName name=\"TaxRate\">Trades!$A$1</definedName><definedName name=\"Top\">_xlfn.TAKE(_xlfn._xlws.SORT(金額,1,-1),1)</definedName><definedName name=\"金額\">Trades!$A$2:$A$3</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Local",
+                  "sheet": "Trades",
+                  "refersTo": "=Trades!$A$2"
+                },
+                {
+                  "name": "Rate?.x",
+                  "refersTo": "=TaxRate/2"
+                },
+                {
+                  "name": "TaxRate",
+                  "refersTo": "=Trades!$A$1"
+                },
+                {
+                  "name": "Top",
+                  "refersTo": "=TAKE(SORT(金額,1,-1),1)"
+                },
+                {
+                  "name": "金額",
+                  "refersTo": "=Trades!$A$2:$A$3"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=A2*(1+TaxRate)"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 100
+                    },
+                    {
+                      "at": "B2",
+                      "formula": "=SUM(金額)"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 50
+                    },
+                    {
+                      "at": "B3",
+                      "formula": "=Top"
+                    },
+                    {
+                      "at": "B4",
+                      "formula": "=Rate?.x"
+                    },
+                    {
+                      "at": "B5",
+                      "formula": "=Local"
+                    }
+                  ]
+                },
+                {
+                  "name": "売上",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=Trades!Local*2"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-140): a name whose Formula a file cannot hold refuses the save, naming it",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "do": {
+            "defineName": {
+              "name": "Gone",
+              "refersTo": "=Nowhere!$A$1"
+            }
+          }
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "formula",
+              "sheet": null,
+              "cell": null,
+              "held": "=Nowhere!$A$1",
+              "message": "The Defined Name 'Gone' reads a Sheet the Workbook does not have, which Excel would read as another workbook's."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-140): a hidden name is saved hidden, and opens hidden again",
+      "steps": [
+        {
+          "workbook": {
+            "workbookVersion": 1,
+            "culture": "en-US",
+            "shown": "Trades",
+            "names": [
+              {
+                "name": "Rate",
+                "sheet": "Trades",
+                "refersTo": "=Trades!$A$1",
+                "hidden": true
+              }
+            ],
+            "sheets": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "number": 0.25
+                  },
+                  {
+                    "at": "B1",
+                    "formula": "=Rate"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /></sheets><definedNames><definedName name=\"Rate\" localSheetId=\"0\" hidden=\"1\">Trades!$A$1</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Rate",
+                  "sheet": "Trades",
+                  "refersTo": "=Trades!$A$1",
+                  "hidden": true
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 0.25
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=Rate"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 §2 (SH-245): rules that read a name are saved in the worksheet's own list, wherever the name's cells are, and open again reading it; a Formula that calls a name for a LAMBDA calls it again",
+      "sheets": [
+        "Trades",
+        "Lists"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Tokyo",
+              "A2": "London"
+            }
+          },
+          "on": "Lists"
+        },
+        {
+          "do": {
+            "enter": {
+              "B2": "5",
+              "B3": "15"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Cities",
+              "refersTo": "=Lists!$A$1:$A$2"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Limit",
+              "refersTo": "=10"
+            }
+          }
+        },
+        {
+          "do": {
+            "defineName": {
+              "name": "Double",
+              "refersTo": "=LAMBDA(x,x*2)"
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "C2": "=Double(B2)",
+              "C3": "=SUM(MAP(B2:B3,Double))"
+            }
+          }
+        },
+        {
+          "do": {
+            "setDataValidations": [
+              {
+                "ranges": [
+                  "A2:A9"
+                ],
+                "allow": {
+                  "kind": "listFrom",
+                  "source": "=Cities"
+                }
+              },
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "allow": {
+                  "kind": "custom",
+                  "formula": "=Double(B2)<100"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "cell",
+                  "operator": "greaterThan",
+                  "first": "=Limit"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/workbook.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"2\"><c r=\"B2\"><v>5</v></c><c r=\"C2\" cm=\"1\"><f t=\"array\" ref=\"C2\">Double(B2)</f><v>10</v></c></row><row r=\"3\"><c r=\"B3\"><v>15</v></c><c r=\"C3\" cm=\"1\"><f t=\"array\" ref=\"C3\">SUM(_xlfn.MAP(B2:B3,Double))</f><v>40</v></c></row></sheetData><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" operator=\"greaterThan\"><formula>Limit</formula></cfRule></conditionalFormatting><dataValidations count=\"2\"><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A9\"><formula1>Cities</formula1></dataValidation><dataValidation type=\"custom\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"B2:B9\"><formula1>Double(B2)&lt;100</formula1></dataValidation></dataValidations></worksheet>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Trades\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Lists\" sheetId=\"2\" r:id=\"rId2\" /></sheets><definedNames><definedName name=\"Cities\">Lists!$A$1:$A$2</definedName><definedName name=\"Double\">_xlfn.LAMBDA(_xlpm.x,_xlpm.x*2)</definedName><definedName name=\"Limit\">10</definedName></definedNames><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\" /></workbook>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Cities",
+                  "refersTo": "=Lists!$A$1:$A$2"
+                },
+                {
+                  "name": "Double",
+                  "refersTo": "=LAMBDA(x,x*2)"
+                },
+                {
+                  "name": "Limit",
+                  "refersTo": "=10"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "greaterThan",
+                        "first": "=Limit"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "allow": {
+                        "kind": "listFrom",
+                        "source": "=Cities"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "allow": {
+                        "kind": "custom",
+                        "formula": "=Double(B2)<100"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "B2",
+                      "number": 5
+                    },
+                    {
+                      "at": "C2",
+                      "formula": "=Double(B2)"
+                    },
+                    {
+                      "at": "B3",
+                      "number": 15
+                    },
+                    {
+                      "at": "C3",
+                      "formula": "=SUM(MAP(B2:B3,Double))"
+                    }
+                  ]
+                },
+                {
+                  "name": "Lists",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Tokyo"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "London"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -23,10 +23,41 @@ internal sealed class PivotCube
     internal ComputationAxis? ComputedRows { get; private init; }
     internal ComputationAxis? ComputedColumns { get; private init; }
     internal IReadOnlyList<AxisNode> ChildrenOf(AxisNode node, bool rows)
-        => (rows ? ComputedRows : ComputedColumns)?.ChildrenOf(node.Id) ?? node.Children;
+        => (rows ? _filledRows : _filledColumns)?.ChildrenOf(node.Id) ?? (rows ? ComputedRows : ComputedColumns)?.ChildrenOf(node.Id) ?? node.Children;
     internal AxisNode NodeOf(AxisNode node, bool rows)
-        => (rows ? ComputedRows : ComputedColumns)?.Node(node.Id) ?? node;
-    internal AxisNode RowNode(int id) => ComputedRows?.Node(id) ?? RowNodes[id];
+        => (rows ? _filledRows : _filledColumns)?.Holds(node.Id) == true ? node : (rows ? ComputedRows : ComputedColumns)?.Node(node.Id) ?? node;
+    internal AxisNode RowNode(int id) => _filledRows?.Holds(id) == true ? _filledRows.Node(id) : ComputedRows?.Node(id) ?? RowNodes[id];
+
+    // The Items with no data a report shows beside the answer's (ADR-0885), and the cube without them.
+    private FilledAxis? _filledRows;
+    private FilledAxis? _filledColumns;
+
+    /// <summary>The cube as its answer made it, for one whose trees hold Items with no data too
+    /// (ADR-0885); null for that cube itself.</summary>
+    internal PivotCube? Unfilled { get; private init; }
+
+    /// <summary>This cube with Items with no data in its trees (ADR-0885).</summary>
+    internal PivotCube Filled(FilledAxis rows, FilledAxis columns)
+        => new(Query, SourceVersion, IncludedRecordCount, Meta, RowRoot, ColumnRoot, RowNodes, ColumnNodes, Sources, _cells, _values)
+        {
+            WholeNumbers = WholeNumbers,
+            ComputedCells = ComputedCells,
+            ComputedRows = ComputedRows,
+            ComputedColumns = ComputedColumns,
+            RecordsIdentity = RecordsIdentity,
+            FieldsIdentity = FieldsIdentity,
+            AllItems = AllItems,
+            Unfilled = this,
+            _filledRows = rows,
+            _filledColumns = columns,
+        };
+
+    /// <summary>How many ids an axis's nodes take, from 0, without the Items with no data.</summary>
+    internal int NodeCount(bool rows) => (rows ? ComputedRows : ComputedColumns)?.Size ?? (rows ? RowNodes : ColumnNodes).Length;
+
+    /// <summary>Whether an outer Item has nothing to lay out under it: one with no data over a field that
+    /// shows only Items with data (ADR-0885).</summary>
+    internal bool IsBare(AxisNode node, bool rows) => (rows ? _filledRows : _filledColumns)?.IsBare(node) == true;
 
     /// <summary>The nodes the answer's trees were made of, by id: the root first. A computation's
     /// trees start as these, and nothing writes them (ADR-0153).</summary>
@@ -38,7 +69,7 @@ internal sealed class PivotCube
     internal PivotCube WithCells(string sourceVersion, long included, ComputationCells cells,
         ComputationAxis? rows = null, ComputationAxis? columns = null)
         => new(Query, sourceVersion, included, Meta, RowRoot, ColumnRoot, RowNodes, ColumnNodes, Sources, _cells, _values)
-            { ComputedCells = cells, ComputedRows = rows, ComputedColumns = columns };
+            { WholeNumbers = WholeNumbers, ComputedCells = cells, ComputedRows = rows, ComputedColumns = columns };
 
     /// <summary>The nodes a cube made for each leaf of its answer, in the answer's order: what a
     /// computation that keeps the cube up to date starts from (ADR-0153).</summary>
@@ -98,9 +129,17 @@ internal sealed class PivotCube
 
     /// <summary>Every Item of a field over all the records, for a cube built from records in the
     /// process; null for one built from a source's answer, whose Items are asked of the source.</summary>
-    internal Func<string, IReadOnlyList<ItemKey>>? AllItems { get; private init; }
+    internal AllItems? AllItems { get; private init; }
 
+    /// <summary>The source's fields, none in its groups: a layout's are <see cref="MetaFor"/>.</summary>
     internal IReadOnlyDictionary<string, FieldMeta> Meta { get; }
+
+    /// <summary>The groups the source found to hold whole numbers alone, by name (ADR-0783).</summary>
+    internal IReadOnlySet<string> WholeNumbers { get; private init; } = new HashSet<string>();
+
+    /// <summary>The metas of the fields <paramref name="layout"/> places: a grouped field's as its groups make it
+    /// (ADR-0783).</summary>
+    internal IReadOnlyDictionary<string, FieldMeta> MetaFor(PivotLayout layout) => FieldMeta.Under(Meta, layout.Groups, WholeNumbers.Contains);
 
     internal AxisNode RowRoot { get; }
 
@@ -131,7 +170,7 @@ internal sealed class PivotCube
         IReadOnlyDictionary<string, FieldMeta> meta,
         object? records = null,
         object? fields = null,
-        Func<string, IReadOnlyList<ItemKey>>? allItems = null)
+        AllItems? allItems = null)
         => Slicer.Run(BuildAsync(query, answer, meta, Slicer.Unsliced, records, fields, allItems));
 
     /// <summary>
@@ -146,14 +185,14 @@ internal sealed class PivotCube
         Slicer slicer,
         object? records = null,
         object? fields = null,
-        Func<string, IReadOnlyList<ItemKey>>? allItems = null,
+        AllItems? allItems = null,
         LeafNodes? leafNodes = null)
     {
         if (answer.Mismatch(query) is { } mismatch)
             throw new InvalidOperationException($"The answer does not answer the question: {mismatch} (ADR-0066).");
         if (answer.IsLevels)
             throw new InvalidOperationException("The answer holds Level Aggregates, which this engine does not lay a report out from; the TypeScript engine does (ADR-0370 section 3).");
-        foreach (var field in query.Placed.Select(f => f.Field).Concat(query.Values.Select(v => v.Field)))
+        foreach (var field in query.Placed.Select(f => query.Groups.Named(f.Field)?.Field ?? f.Field).Concat(query.Values.Select(v => v.Field)))
         {
             if (!meta.ContainsKey(field))
                 throw new InvalidOperationException($"The question names '{field}', and no Pivot Field of that name is declared (ADR-0060).");
@@ -177,7 +216,7 @@ internal sealed class PivotCube
         for (var v = 0; v < values.Length; v++)
         {
             var answered = answer.ValueColumns[v].Columns;
-            var columns = values[v] = new PartColumns(answer.ValueColumns[v].Parts, Math.Max(16, leafCount * 2));
+            var columns = values[v] = new PartColumns(answer.ValueColumns[v].Parts, Math.Max(16, leafCount * 2), answered.Figures);
             // A copy of memory: a piece of a few thousand cells is a moment's work.
             await slicer.ForAsync(leafCount, (from, to) => columns.CopyRange(answered, from, to), weight: 1).ConfigureAwait(false);
         }
@@ -246,6 +285,7 @@ internal sealed class PivotCube
             RecordsIdentity = records,
             FieldsIdentity = fields,
             AllItems = allItems,
+            WholeNumbers = answer.RowAxes.Concat(answer.ColumnAxes).Where(axis => axis.WholeNumbers).Select(axis => axis.Field).ToHashSet(StringComparer.Ordinal),
         };
     }
 
@@ -294,15 +334,21 @@ internal sealed class PivotCube
     public bool Holds(PivotLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        // The Items with no data are the report's, not the answer's (ADR-0885), and nothing here reads them.
+        if (!layout.Rows.Concat(layout.Columns).Concat(PivotQuery.Hiding(layout.Filters)).All(p => PivotFieldGroups.Same(p.Field, layout.Groups, Query.Groups)))
+            return false;
         if (!SameFields(layout.Rows, Query.Rows, ordered: true)
             || !SameFields(layout.Columns, Query.Columns, ordered: true)
             || !SameFields(PivotQuery.Hiding(layout.Filters), Query.Filters.Where(f => f.HiddenItems.Count > 0).ToArray(), ordered: false))
             return false;
         foreach (var value in layout.Values)
         {
-            var source = Array.IndexOf(Sources, value.Field);
-            if (source < 0 || !Enum.IsDefined(value.Aggregation) || !_values[source].Answers(value.Aggregation))
-                return false;
+            foreach (var (field, aggregation) in value.Reads)
+            {
+                var source = Array.IndexOf(Sources, field);
+                if (source < 0 || !Enum.IsDefined(aggregation) || !_values[source].Answers(aggregation))
+                    return false;
+            }
         }
         return true;
     }
@@ -316,7 +362,7 @@ internal sealed class PivotCube
             var mine = placements[i];
             var theirs = ordered ? held[i] : held.FirstOrDefault(f => f.Field == mine.Field);
             // A filter not yet judged holds no cube: the engine asks with what it hides (ADR-0641).
-            if (mine.LabelFilter is not null || mine.ValueFilter is not null)
+            if (mine.IsJudged)
                 return false;
             if (theirs is null || theirs.Field != mine.Field || !PivotQueryField.SameKeys(mine.HiddenItems, theirs.HiddenItems)
                 || !PivotQueryField.SamePaths(mine.HiddenPaths, theirs.HiddenPaths))
@@ -324,6 +370,13 @@ internal sealed class PivotCube
         }
         return true;
     }
+
+    /// <summary>A Value Field's figure where two nodes cross: its Aggregation's answer, or its Custom
+    /// Aggregation evaluated over the Aggregations it reads there (ADR-0888).</summary>
+    internal AggregateValue Read(AxisNode row, AxisNode column, PivotValueField value)
+        => value.CustomAggregation is { } custom
+            ? custom.Expression.Evaluate(value.Field, (field, aggregation) => Read(row, column, Array.IndexOf(Sources, field), aggregation))
+            : Read(row, column, Array.IndexOf(Sources, value.Field), value.Aggregation);
 
     /// <summary>An Aggregation of the field in Values <paramref name="source"/> where two nodes
     /// cross; empty where no included record carries both.</summary>
@@ -383,13 +436,6 @@ internal sealed class AxisNode
         }
         return child!;
     }
-
-    /// <summary>This node and every ancestor, root last.</summary>
-    public IEnumerable<AxisNode> SelfAndAncestors()
-    {
-        for (var node = this; node is not null; node = node.Parent)
-            yield return node;
-    }
 }
 
 /// <summary>One Item of one field: its key, and the value that labels it — a text Item's first
@@ -401,12 +447,7 @@ internal sealed class ItemRef
         Key = key;
         FirstValue = firstValue;
         PublicKey = publicKey ?? key.ToPublic();
-        KeyHash = PublicKey.GetHashCode();
     }
-
-    /// <summary>The hash of <see cref="PublicKey"/>, computed once per Item: every node under the
-    /// Item combines it into its <see cref="AxisNode.PathHash"/>.</summary>
-    public int KeyHash { get; }
 
     public ItemKey Key { get; }
 
@@ -445,8 +486,11 @@ internal sealed class ItemRef
 /// Items are labelled and ordered.</summary>
 internal sealed class FieldMeta
 {
-    public FieldMeta(PivotField field)
+    public FieldMeta(PivotField field, bool wholeNumbers = false)
     {
+        Field = field;
+        Grouping = field.Group?.Grouping;
+        WholeNumbers = wholeNumbers;
         Info = field.Info;
         Format = field.Format;
         DatePart = field.DatePart;
@@ -456,6 +500,16 @@ internal sealed class FieldMeta
             index.TryAdd(ItemKey.Of(field.ItemOrder[i]), i);
         DeclaredOrder = index;
     }
+
+    /// <summary>The declaration, or the field a group makes of one.</summary>
+    public PivotField Field { get; }
+
+    /// <summary>The groups its Items are, where the layout groups it (ADR-0783), or null.</summary>
+    public FieldGrouping? Grouping { get; }
+
+    /// <summary>Whether the source found every number of a grouped field whole: its ranges are then <c>0-9</c> and not
+    /// <c>0-10</c>.</summary>
+    public bool WholeNumbers { get; }
 
     public PivotFieldInfo Info { get; }
 
@@ -472,4 +526,28 @@ internal sealed class FieldMeta
     /// <summary>The metadata of every declared field, by name, refusing a name declared twice.</summary>
     public static IReadOnlyDictionary<string, FieldMeta> Of(IReadOnlyList<PivotField> fields)
         => PivotSource.Declared(fields).ToDictionary(pair => pair.Key, pair => new FieldMeta(pair.Value), StringComparer.Ordinal);
+
+    /// <summary>The metas of the fields a layout with these groups places, by name (ADR-0783).</summary>
+    /// <param name="metas">The source's fields'.</param>
+    /// <param name="groups">The layout's groups.</param>
+    /// <param name="wholeNumbers">Whether the source found every number of the group placed under a name whole.</param>
+    public static IReadOnlyDictionary<string, FieldMeta> Under(IReadOnlyDictionary<string, FieldMeta> metas, IReadOnlyList<PivotFieldGroup> groups, Func<string, bool> wholeNumbers)
+    {
+        if (groups.Count == 0)
+            return metas;
+        var under = new Dictionary<string, FieldMeta>(metas, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            if (metas.TryGetValue(group.Field, out var source))
+                under[group.Name] = new FieldMeta(source.Field.In(group), wholeNumbers(group.Name));
+        }
+        return under;
+    }
 }
+
+/// <summary>Every Item of a field a layout places, over all the data, and whether a grouped field's numbers are whole
+/// (ADR-0783).</summary>
+internal delegate FieldItems AllItems(string field, IReadOnlyList<PivotFieldGroup> groups);
+
+/// <summary>Every Item of a field, with what its labels turn on, or why its values are in no groups (ADR-0783).</summary>
+internal readonly record struct FieldItems(IReadOnlyList<ItemKey> Keys, bool WholeNumbers, PivotSourceRefusal? Refusal);

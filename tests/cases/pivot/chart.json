@@ -1,0 +1,1496 @@
+{
+  "about": "The chart of a Pivot Report (ADR-0752): a row with no row under it is a position and a column with no column under it a series for each Value Field, totals are left out, and figures are written in their number formats. A case names its data and its layout as a report case does and the chart's options, a Value Field's own under its caption, and is answered by the chart's title, its axis, its series and its notes, or by how it was refused. A point is its position, its figure, the figure as the series writes it, the Items of the cell it was read from, and that cell's value column. The answers are ExPivot.Chart's.",
+  "kind": "pivotChart",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0752 §3: a row Item is a position and a column Item a series, in the report's order; the grand totals are left out and an empty cell is no bar",
+      "layout": {"rows": [{"field": "Region"}], "columns": [{"field": "Product"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/text:APPLES",
+            "name": "Apples",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:APPLES",
+            "code": "#,##0",
+            "points": [[0, 130, "130", "Region=East, Product=Apples", 0], [2, 70, "70", "Region=West, Product=Apples", 0]]
+          },
+          {
+            "id": "0/text:PEARS",
+            "name": "Pears",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:PEARS",
+            "code": "#,##0",
+            "points": [[0, 50, "50", "Region=East, Product=Pears", 1], [1, 10, "10", "Region=North, Product=Pears", 1]]
+          },
+          {
+            "id": "0/text:PLUMS",
+            "name": "Plums",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:PLUMS",
+            "code": "#,##0",
+            "points": [[2, 20, "20", "Region=West, Product=Plums", 2], [3, 5, "5", "Region=(blank), Product=Plums", 2]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: the innermost Items are the positions, named with their outer ones, and the Compact form's group rows and grand total are left out",
+      "layout": {"rows": [{"field": "Region"}, {"field": "Product"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: subtotals at the bottom of the group are left out",
+      "layout": {
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}],
+        "subtotalsAtTop": false
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: the Outline form names the same positions",
+      "layout": {
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}],
+        "form": "outline"
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: the Tabular form names the same positions, an outer Item from its block's first row, and its subtotals are left out",
+      "layout": {
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}],
+        "form": "tabular"
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: Tabular labels repeated in every row name the same positions",
+      "layout": {
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}],
+        "form": "tabular",
+        "repeatItemLabels": true
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: a collapsed Item is one position, beside the expanded ones' Items",
+      "layout": {
+        "rows": [{"field": "Region", "toggledItems": [{"kind": "text", "value": "East"}]}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["East", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [[], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 180, "180", "Region=East", 0],
+              [1, 10, "10", "Region=North, Product=Pears", 0],
+              [2, 70, "70", "Region=West, Product=Apples", 0],
+              [3, 20, "20", "Region=West, Product=Plums", 0],
+              [4, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: column Items nest as row Items do, and their subtotals are left out",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE\u0001text:APPLES",
+            "name": "FALSE / Apples",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE\u0001text:APPLES",
+            "code": "#,##0",
+            "points": [[2, 70, "70", "Region=West, Online=FALSE, Product=Apples", 0]]
+          },
+          {
+            "id": "0/boolean:FALSE\u0001text:PEARS",
+            "name": "FALSE / Pears",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE\u0001text:PEARS",
+            "code": "#,##0",
+            "points": [[0, 50, "50", "Region=East, Online=FALSE, Product=Pears", 1], [1, 10, "10", "Region=North, Online=FALSE, Product=Pears", 1]]
+          },
+          {
+            "id": "0/boolean:TRUE\u0001text:APPLES",
+            "name": "TRUE / Apples",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE\u0001text:APPLES",
+            "code": "#,##0",
+            "points": [[0, 130, "130", "Region=East, Online=TRUE, Product=Apples", 3]]
+          },
+          {
+            "id": "0/boolean:TRUE\u0001text:PLUMS",
+            "name": "TRUE / Plums",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE\u0001text:PLUMS",
+            "code": "#,##0",
+            "points": [[2, 20, "20", "Region=West, Online=TRUE, Product=Plums", 4], [3, 5, "5", "Region=(blank), Online=TRUE, Product=Plums", 4]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3, §4: each Value Field is a series in a panel of its own, and Σ Values in Columns names no Item",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Quantity", "aggregation": "count", "caption": "Trades"}]
+      },
+      "expect": {
+        "title": "Sum of Amount, Trades",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0], [1, 10, "10", "Region=North", 0], [2, 90, "90", "Region=West", 0], [3, 5, "5", "Region=(blank)", 0]]
+          },
+          {
+            "id": "1/",
+            "name": "Trades",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "value 1",
+            "points": [[0, 3, "3", "Region=East", 1], [1, 1, "1", "Region=North", 1], [2, 2, "2", "Region=West", 1], [3, 1, "1", "Region=(blank)", 1]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: with column Items and several Value Fields a series is named by both, and an Item has one colour in every panel",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Quantity", "aggregation": "sum", "caption": "Pieces"}]
+      },
+      "expect": {
+        "title": "Sum of Amount, Pieces",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "code": "#,##0",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 0],
+              [1, 10, "10", "Region=North, Online=FALSE", 0],
+              [2, 70, "70", "Region=West, Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Online=TRUE", 2],
+              [2, 20, "20", "Region=West, Online=TRUE", 2],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 2]
+            ]
+          },
+          {
+            "id": "1/boolean:FALSE",
+            "name": "FALSE - Pieces",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:FALSE",
+            "points": [[0, 5, "5", "Region=East, Online=FALSE", 1], [1, 1, "1", "Region=North, Online=FALSE", 1], [2, 7, "7", "Region=West, Online=FALSE", 1]]
+          },
+          {
+            "id": "1/boolean:TRUE",
+            "name": "TRUE - Pieces",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:TRUE",
+            "points": [[0, 13, "13", "Region=East, Online=TRUE", 3], [2, 2, "2", "Region=West, Online=TRUE", 3], [3, 1, "1", "Region=(blank), Online=TRUE", 3]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: Σ Values in Rows makes no position of a Value Field",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Quantity", "aggregation": "sum", "caption": "Pieces"}],
+        "valuesAxis": "rows"
+      },
+      "expect": {
+        "title": "Sum of Amount, Pieces",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "code": "#,##0",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 0],
+              [1, 10, "10", "Region=North, Online=FALSE", 0],
+              [2, 70, "70", "Region=West, Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Online=TRUE", 1],
+              [2, 20, "20", "Region=West, Online=TRUE", 1],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 1]
+            ]
+          },
+          {
+            "id": "1/boolean:FALSE",
+            "name": "FALSE - Pieces",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:FALSE",
+            "points": [[0, 5, "5", "Region=East, Online=FALSE", 0], [1, 1, "1", "Region=North, Online=FALSE", 0], [2, 7, "7", "Region=West, Online=FALSE", 0]]
+          },
+          {
+            "id": "1/boolean:TRUE",
+            "name": "TRUE - Pieces",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:TRUE",
+            "points": [[0, 13, "13", "Region=East, Online=TRUE", 1], [2, 2, "2", "Region=West, Online=TRUE", 1], [3, 1, "1", "Region=(blank), Online=TRUE", 1]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: Σ Values in Rows in the Tabular form, over two row fields",
+      "layout": {
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Quantity", "aggregation": "sum", "caption": "Pieces"}],
+        "valuesAxis": "rows",
+        "form": "tabular"
+      },
+      "expect": {
+        "title": "Sum of Amount, Pieces",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Product",
+          "labels": ["Apples", "Pears", "Pears", "Apples", "Plums", "Plums"],
+          "groups": [["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 50, "50", "Region=East, Product=Pears", 0],
+              [2, 10, "10", "Region=North, Product=Pears", 0],
+              [3, 70, "70", "Region=West, Product=Apples", 0],
+              [4, 20, "20", "Region=West, Product=Plums", 0],
+              [5, 5, "5", "Region=(blank), Product=Plums", 0]
+            ]
+          },
+          {
+            "id": "1/",
+            "name": "Pieces",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "value 1",
+            "points": [
+              [0, 13, "13", "Region=East, Product=Apples", 0],
+              [1, 5, "5", "Region=East, Product=Pears", 0],
+              [2, 1, "1", "Region=North, Product=Pears", 0],
+              [3, 7, "7", "Region=West, Product=Apples", 0],
+              [4, 2, "2", "Region=West, Product=Plums", 0],
+              [5, 1, "1", "Region=(blank), Product=Plums", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: with no row field the one position is the grand total",
+      "layout": {"columns": [{"field": "Region"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/text:EAST",
+            "name": "East",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:EAST",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0]]
+          },
+          {
+            "id": "0/text:NORTH",
+            "name": "North",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:NORTH",
+            "code": "#,##0",
+            "points": [[0, 10, "10", "Region=North", 1]]
+          },
+          {
+            "id": "0/text:WEST",
+            "name": "West",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:WEST",
+            "code": "#,##0",
+            "points": [[0, 90, "90", "Region=West", 2]]
+          },
+          {
+            "id": "0/blank:",
+            "name": "(blank)",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column blank:",
+            "code": "#,##0",
+            "points": [[0, 5, "5", "Region=(blank)", 3]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: with neither row nor column Items a chart is one bar",
+      "layout": {"values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 285, "285", "", 0]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §3: with no Value Field there is nothing to draw",
+      "layout": {"rows": [{"field": "Region"}]},
+      "expect": {"title": "", "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]}, "series": [], "notes": []}
+    },
+    {
+      "name": "ADR-0752 §3: Hidden Items, a sort by a value and a Value Filter are the chart's too",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region",
+            "sort": {"direction": "descending", "byValue": 0},
+            "valueFilter": {"value": 0, "comparison": "greaterThan", "operand": 10}
+          }
+        ],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}],
+        "columns": [{"field": "Product", "hiddenItems": [{"kind": "text", "value": "Pears"}]}]
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "West"]},
+        "series": [
+          {
+            "id": "0/text:APPLES",
+            "name": "Apples",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:APPLES",
+            "code": "#,##0",
+            "points": [[0, 130, "130", "Region=East, Product=Apples", 0], [1, 70, "70", "Region=West, Product=Apples", 0]]
+          },
+          {
+            "id": "0/text:PLUMS",
+            "name": "Plums",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:PLUMS",
+            "code": "#,##0",
+            "points": [[1, 20, "20", "Region=West, Product=Plums", 1]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §4: a report filter that hides something is said, and one that hides nothing is not",
+      "layout": {
+        "filters": [
+          {"field": "Product", "hiddenItems": [{"kind": "text", "value": "Pears"}]},
+          {"field": "Online"},
+          {"field": "Quantity", "hiddenItems": [{"kind": "number", "value": "10"}]}
+        ],
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]
+      },
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 30, "30", "Region=East", 0], [1, 90, "90", "Region=West", 0], [2, 5, "5", "Region=(blank)", 0]]
+          }
+        ],
+        "notes": ["Filtered by Product, Quantity."]
+      }
+    },
+    {
+      "name": "ADR-0752 §4: a Value Field with no format is written in General, one Excel has a code for by that code, and one it has none for by the format itself",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "values": [
+          {"field": "Quantity", "aggregation": "average", "caption": "General"},
+          {"field": "Amount", "aggregation": "sum", "caption": "Accounting", "numberFormat": "#,##0.0;(#,##0.0)"},
+          {"field": "Quantity", "aggregation": "sum", "caption": "Exponent", "numberFormat": "0.0e+0"}
+        ]
+      },
+      "expect": {
+        "title": "General, Accounting, Exponent",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "General",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 6, "6", "Region=East", 0], [1, 1, "1", "Region=North", 0], [2, 4.5, "4.5", "Region=West", 0], [3, 1, "1", "Region=(blank)", 0]]
+          },
+          {
+            "id": "1/",
+            "name": "Accounting",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "value 1",
+            "code": "#,##0.0;\"(\"#,##0.0\")\"",
+            "points": [
+              [0, 180, "180.0", "Region=East", 1],
+              [1, 10, "10.0", "Region=North", 1],
+              [2, 90, "90.0", "Region=West", 1],
+              [3, 5, "5.0", "Region=(blank)", 1]
+            ]
+          },
+          {
+            "id": "2/",
+            "name": "Exponent",
+            "kind": "amount",
+            "panel": "value 2",
+            "colour": "value 2",
+            "points": [
+              [0, 18, "1.8e+1", "Region=East", 2],
+              [1, 1, "1.0e+0", "Region=North", 2],
+              [2, 9, "9.0e+0", "Region=West", 2],
+              [3, 1, "1.0e+0", "Region=(blank)", 2]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §4: an error value is not drawn and is counted, and an empty cell of a Level is a gap",
+      "layout": {
+        "rows": [{"field": "Group"}],
+        "values": [{"field": "Value", "aggregation": "average"}, {"field": "Value", "aggregation": "stdDev", "caption": "Spread"}]
+      },
+      "options": {"valueFields": {"Spread": {"kind": "level", "fromZero": false, "axis": "right"}}},
+      "data": "values",
+      "records": [["A", 1], ["A", 3], ["B", null], ["C", {"double": "NaN"}], ["C", 2], ["D", 7]],
+      "expect": {
+        "title": "Average of Value, Spread",
+        "axis": {"values": "labels", "title": "Group", "labels": ["A", "B", "C", "D"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Average of Value",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 2, "2", "Group=A", 0], [2, null, null, "Group=C", 0], [3, 7, "7", "Group=D", 0]]
+          },
+          {
+            "id": "1/",
+            "name": "Spread",
+            "kind": "level",
+            "panel": "value 1",
+            "axis": "right",
+            "fromZero": false,
+            "colour": "value 1",
+            "points": [
+              [0, 1.4142135623730951, "1.414213562", "Group=A", 1],
+              [1, null, null, "Group=B", 1],
+              [2, null, null, "Group=C", 1],
+              [3, null, null, "Group=D", 1]
+            ]
+          }
+        ],
+        "notes": ["3 figures are error values in the report and are not drawn."]
+      }
+    },
+    {
+      "name": "ADR-0752 §4: Value Fields that name one panel share it, and are told apart by the outline",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Amount", "aggregation": "max", "caption": "Largest"}]
+      },
+      "options": {"valueFields": {"Sum of Amount": {"panel": "money"}, "Largest": {"panel": "money"}}},
+      "expect": {
+        "title": "Sum of Amount, Largest",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE - Sum of Amount",
+            "kind": "amount",
+            "panel": "money",
+            "colour": "column boolean:FALSE",
+            "code": "#,##0",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 0],
+              [1, 10, "10", "Region=North, Online=FALSE", 0],
+              [2, 70, "70", "Region=West, Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE - Sum of Amount",
+            "kind": "amount",
+            "panel": "money",
+            "colour": "column boolean:TRUE",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Online=TRUE", 2],
+              [2, 20, "20", "Region=West, Online=TRUE", 2],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 2]
+            ]
+          },
+          {
+            "id": "1/boolean:FALSE",
+            "name": "FALSE - Largest",
+            "kind": "amount",
+            "panel": "money",
+            "colour": "column boolean:FALSE",
+            "lineStyle": "value 1",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 1],
+              [1, 10, "10", "Region=North, Online=FALSE", 1],
+              [2, 70, "70", "Region=West, Online=FALSE", 1]
+            ]
+          },
+          {
+            "id": "1/boolean:TRUE",
+            "name": "TRUE - Largest",
+            "kind": "amount",
+            "panel": "money",
+            "colour": "column boolean:TRUE",
+            "lineStyle": "value 1",
+            "points": [
+              [0, 100, "100", "Region=East, Online=TRUE", 3],
+              [2, 20, "20", "Region=West, Online=TRUE", 3],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 3]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §7: a Value Field not shown is left out",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}, {"field": "Quantity", "aggregation": "sum", "caption": "Pieces"}]
+      },
+      "options": {"valueFields": {"Pieces": {"shown": false}}},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0], [1, 10, "10", "Region=North", 0], [2, 90, "90", "Region=West", 0], [3, 5, "5", "Region=(blank)", 0]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §5: stacked, an empty cell counts as zero, so every Stack has the report's row total",
+      "layout": {"rows": [{"field": "Region"}], "columns": [{"field": "Product"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"stack": true},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/text:APPLES",
+            "name": "Apples",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Sum of Amount",
+            "colour": "column text:APPLES",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Product=Apples", 0],
+              [1, 0, "0", "Region=North, Product=Apples", 0],
+              [2, 70, "70", "Region=West, Product=Apples", 0],
+              [3, 0, "0", "Region=(blank), Product=Apples", 0]
+            ]
+          },
+          {
+            "id": "0/text:PEARS",
+            "name": "Pears",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Sum of Amount",
+            "colour": "column text:PEARS",
+            "code": "#,##0",
+            "points": [
+              [0, 50, "50", "Region=East, Product=Pears", 1],
+              [1, 10, "10", "Region=North, Product=Pears", 1],
+              [2, 0, "0", "Region=West, Product=Pears", 1],
+              [3, 0, "0", "Region=(blank), Product=Pears", 1]
+            ]
+          },
+          {
+            "id": "0/text:PLUMS",
+            "name": "Plums",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Sum of Amount",
+            "colour": "column text:PLUMS",
+            "code": "#,##0",
+            "points": [
+              [0, 0, "0", "Region=East, Product=Plums", 2],
+              [1, 0, "0", "Region=North, Product=Plums", 2],
+              [2, 20, "20", "Region=West, Product=Plums", 2],
+              [3, 5, "5", "Region=(blank), Product=Plums", 2]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §5: a percentage of the row adds up and is stacked; a percentage of the column and an average do not, are drawn beside and say so",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}],
+        "values": [
+          {"field": "Amount", "aggregation": "sum", "caption": "Of row", "showValuesAs": "percentOfRowTotal"},
+          {"field": "Amount", "aggregation": "sum", "caption": "Of column", "showValuesAs": "percentOfColumnTotal"},
+          {"field": "Amount", "aggregation": "average", "caption": "Average"}
+        ]
+      },
+      "options": {"stack": true},
+      "expect": {
+        "title": "Of row, Of column, Average",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE - Of row",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Of row",
+            "colour": "column boolean:FALSE",
+            "code": "0.00%",
+            "points": [
+              [0, 0.2777777777777778, "27.78%", "Region=East, Online=FALSE", 0],
+              [1, 1, "100.00%", "Region=North, Online=FALSE", 0],
+              [2, 0.7777777777777778, "77.78%", "Region=West, Online=FALSE", 0],
+              [3, 0, "0.00%", "Region=(blank), Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE - Of row",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Of row",
+            "colour": "column boolean:TRUE",
+            "code": "0.00%",
+            "points": [
+              [0, 0.7222222222222222, "72.22%", "Region=East, Online=TRUE", 3],
+              [1, 0, "0.00%", "Region=North, Online=TRUE", 3],
+              [2, 0.2222222222222222, "22.22%", "Region=West, Online=TRUE", 3],
+              [3, 1, "100.00%", "Region=(blank), Online=TRUE", 3]
+            ]
+          },
+          {
+            "id": "1/boolean:FALSE",
+            "name": "FALSE - Of column",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:FALSE",
+            "code": "0.00%",
+            "points": [
+              [0, 0.38461538461538464, "38.46%", "Region=East, Online=FALSE", 1],
+              [1, 0.07692307692307693, "7.69%", "Region=North, Online=FALSE", 1],
+              [2, 0.5384615384615384, "53.85%", "Region=West, Online=FALSE", 1]
+            ]
+          },
+          {
+            "id": "1/boolean:TRUE",
+            "name": "TRUE - Of column",
+            "kind": "amount",
+            "panel": "value 1",
+            "colour": "column boolean:TRUE",
+            "code": "0.00%",
+            "points": [
+              [0, 0.8387096774193549, "83.87%", "Region=East, Online=TRUE", 4],
+              [2, 0.12903225806451613, "12.90%", "Region=West, Online=TRUE", 4],
+              [3, 0.03225806451612903, "3.23%", "Region=(blank), Online=TRUE", 4]
+            ]
+          },
+          {
+            "id": "2/boolean:FALSE",
+            "name": "FALSE - Average",
+            "kind": "amount",
+            "panel": "value 2",
+            "colour": "column boolean:FALSE",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 2],
+              [1, 10, "10", "Region=North, Online=FALSE", 2],
+              [2, 70, "70", "Region=West, Online=FALSE", 2]
+            ]
+          },
+          {
+            "id": "2/boolean:TRUE",
+            "name": "TRUE - Average",
+            "kind": "amount",
+            "panel": "value 2",
+            "colour": "column boolean:TRUE",
+            "points": [
+              [0, 65, "65", "Region=East, Online=TRUE", 5],
+              [2, 20, "20", "Region=West, Online=TRUE", 5],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 5]
+            ]
+          }
+        ],
+        "notes": [
+          "Of column is not stacked: its figures do not add up across the columns.",
+          "Average is not stacked: its figures do not add up across the columns."
+        ]
+      }
+    },
+    {
+      "name": "ADR-0752 §5, §7: one Value Field is stacked on its own, and a Level never is",
+      "layout": {
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}],
+        "values": [
+          {"field": "Amount", "aggregation": "sum", "numberFormat": "N0"},
+          {"field": "Quantity", "aggregation": "sum", "caption": "Pieces"},
+          {"field": "Amount", "aggregation": "count", "caption": "Trades"}
+        ]
+      },
+      "options": {"kind": "level", "valueFields": {"Sum of Amount": {"kind": "amount", "stack": true}, "Pieces": {"stack": true}}},
+      "expect": {
+        "title": "Sum of Amount, Pieces, Trades",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Sum of Amount",
+            "colour": "column boolean:FALSE",
+            "code": "#,##0",
+            "points": [
+              [0, 50, "50", "Region=East, Online=FALSE", 0],
+              [1, 10, "10", "Region=North, Online=FALSE", 0],
+              [2, 70, "70", "Region=West, Online=FALSE", 0],
+              [3, 0, "0", "Region=(blank), Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE - Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "stack": "Sum of Amount",
+            "colour": "column boolean:TRUE",
+            "code": "#,##0",
+            "points": [
+              [0, 130, "130", "Region=East, Online=TRUE", 3],
+              [1, 0, "0", "Region=North, Online=TRUE", 3],
+              [2, 20, "20", "Region=West, Online=TRUE", 3],
+              [3, 5, "5", "Region=(blank), Online=TRUE", 3]
+            ]
+          },
+          {
+            "id": "1/boolean:FALSE",
+            "name": "FALSE - Pieces",
+            "kind": "level",
+            "panel": "value 1",
+            "colour": "column boolean:FALSE",
+            "points": [
+              [0, 5, "5", "Region=East, Online=FALSE", 1],
+              [1, 1, "1", "Region=North, Online=FALSE", 1],
+              [2, 7, "7", "Region=West, Online=FALSE", 1],
+              [3, null, null, "Region=(blank), Online=FALSE", 1]
+            ]
+          },
+          {
+            "id": "1/boolean:TRUE",
+            "name": "TRUE - Pieces",
+            "kind": "level",
+            "panel": "value 1",
+            "colour": "column boolean:TRUE",
+            "points": [
+              [0, 13, "13", "Region=East, Online=TRUE", 4],
+              [1, null, null, "Region=North, Online=TRUE", 4],
+              [2, 2, "2", "Region=West, Online=TRUE", 4],
+              [3, 1, "1", "Region=(blank), Online=TRUE", 4]
+            ]
+          },
+          {
+            "id": "2/boolean:FALSE",
+            "name": "FALSE - Trades",
+            "kind": "level",
+            "panel": "value 2",
+            "colour": "column boolean:FALSE",
+            "points": [
+              [0, 1, "1", "Region=East, Online=FALSE", 2],
+              [1, 1, "1", "Region=North, Online=FALSE", 2],
+              [2, 1, "1", "Region=West, Online=FALSE", 2],
+              [3, null, null, "Region=(blank), Online=FALSE", 2]
+            ]
+          },
+          {
+            "id": "2/boolean:TRUE",
+            "name": "TRUE - Trades",
+            "kind": "level",
+            "panel": "value 2",
+            "colour": "column boolean:TRUE",
+            "points": [
+              [0, 2, "2", "Region=East, Online=TRUE", 5],
+              [1, null, null, "Region=North, Online=TRUE", 5],
+              [2, 1, "1", "Region=West, Online=TRUE", 5],
+              [3, 1, "1", "Region=(blank), Online=TRUE", 5]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §6: dates are placed by value, in time's order whatever the report's, a time of day a fraction of its day, and an Item with no date is counted",
+      "layout": {"rows": [{"field": "TradeDate", "sort": {"direction": "descending"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date", "format": "d MMM yyyy"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-03-02"}, {"decimal": "3"}],
+        [{"date": "2026-01-05T12:00:00"}, {"decimal": "1.5"}],
+        [null, {"decimal": "9"}],
+        [{"date": "2026-01-06"}, {"decimal": "-2"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "dates", "title": "Trade date"},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [
+              [739620.5, 1.5, "1.5", "TradeDate=2026-01-05T12:00:00", 0],
+              [739621, -2, "-2", "TradeDate=2026-01-06T00:00:00", 0],
+              [739676, 3, "3", "TradeDate=2026-03-02T00:00:00", 0]
+            ]
+          }
+        ],
+        "notes": ["1 of 4 Items of Trade date has no date and is not drawn."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6: numbers are placed by value",
+      "layout": {"rows": [{"field": "Quantity"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"across": "values", "kind": "level"},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "numbers", "title": "Quantity"},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "level",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [1, 15, "15", "Quantity=1", 0],
+              [2, 20, "20", "Quantity=2", 0],
+              [3, 30, "30", "Quantity=3", 0],
+              [5, 50, "50", "Quantity=5", 0],
+              [7, 70, "70", "Quantity=7", 0],
+              [10, 100, "100", "Quantity=10", 0]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §6: two row fields have no one value, so the names stand and a note says why",
+      "layout": {"rows": [{"field": "Region"}, {"field": "Date"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"across": "values"},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {
+          "values": "labels",
+          "title": "Region / Date",
+          "labels": ["1/10/2026", "1/12/2026", "2/3/2026", "2/18/2026", "1/20/2026", "2/15/2026", "3/1/2026"],
+          "groups": [["East"], ["East"], ["East"], ["North"], ["West"], ["West"], ["(blank)"]]
+        },
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [
+              [0, 100, "100", "Region=East, Date=2026-01-10T00:00:00", 0],
+              [1, 50, "50", "Region=East, Date=2026-01-12T00:00:00", 0],
+              [2, 30, "30", "Region=East, Date=2026-02-03T00:00:00", 0],
+              [3, 10, "10", "Region=North, Date=2026-02-18T00:00:00", 0],
+              [4, 70, "70", "Region=West, Date=2026-01-20T00:00:00", 0],
+              [5, 20, "20", "Region=West, Date=2026-02-15T00:00:00", 0],
+              [6, 5, "5", "Region=(blank), Date=2026-03-01T00:00:00", 0]
+            ]
+          }
+        ],
+        "notes": ["Placed by name: the report has 2 row fields, and only one can be placed by its values."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6: a text field has no values to be placed by",
+      "layout": {"rows": [{"field": "Region"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"across": "values"},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0], [1, 10, "10", "Region=North", 0], [2, 90, "90", "Region=West", 0], [3, 5, "5", "Region=(blank)", 0]]
+          }
+        ],
+        "notes": ["Placed by name: Region holds neither dates nor numbers."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6: a date part's Items are names, not numbers",
+      "layout": {"rows": [{"field": "Month"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "options": {"across": "values"},
+      "data": "trades",
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Month of trade", "labels": ["Jan", "Apr", "Aug", "Sep", "Dec", "(blank)"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [
+              [0, 2, "2", "Month=1", 0],
+              [1, 4, "4", "Month=4", 0],
+              [2, 32, "32", "Month=8", 0],
+              [3, 65, "65", "Month=9", 0],
+              [4, 8, "8", "Month=12", 0],
+              [5, 16, "16", "Month=(blank)", 0]
+            ]
+          }
+        ],
+        "notes": ["Placed by name: Month of trade holds neither dates nor numbers."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6: with no row field there is nothing to place by value",
+      "layout": {"columns": [{"field": "Region"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"across": "values"},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/text:EAST",
+            "name": "East",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:EAST",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0]]
+          },
+          {
+            "id": "0/text:NORTH",
+            "name": "North",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:NORTH",
+            "code": "#,##0",
+            "points": [[0, 10, "10", "Region=North", 1]]
+          },
+          {
+            "id": "0/text:WEST",
+            "name": "West",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column text:WEST",
+            "code": "#,##0",
+            "points": [[0, 90, "90", "Region=West", 2]]
+          },
+          {
+            "id": "0/blank:",
+            "name": "(blank)",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column blank:",
+            "code": "#,##0",
+            "points": [[0, 5, "5", "Region=(blank)", 3]]
+          }
+        ],
+        "notes": ["Placed by name: the report has no row field, and only one can be placed by its values."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6: the bars lie across the chart",
+      "layout": {"rows": [{"field": "Region"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"down": true},
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(blank)"], "down": true},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "code": "#,##0",
+            "points": [[0, 180, "180", "Region=East", 0], [1, 10, "10", "Region=North", 0], [2, 90, "90", "Region=West", 0], [3, 5, "5", "Region=(blank)", 0]]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §2: the names are the report's own words, under its locale",
+      "layout": {"rows": [{"field": "Region"}], "columns": [{"field": "Online"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "C2"}]},
+      "locale": "ja-JP",
+      "words": "japanese",
+      "expect": {
+        "title": "合計 / Amount",
+        "axis": {"values": "labels", "title": "Region", "labels": ["East", "North", "West", "(空白)"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "code": "\"￥\"#,##0.00",
+            "points": [
+              [0, 50, "￥50.00", "Region=East, Online=FALSE", 0],
+              [1, 10, "￥10.00", "Region=North, Online=FALSE", 0],
+              [2, 70, "￥70.00", "Region=West, Online=FALSE", 0]
+            ]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "code": "\"￥\"#,##0.00",
+            "points": [
+              [0, 130, "￥130.00", "Region=East, Online=TRUE", 1],
+              [2, 20, "￥20.00", "Region=West, Online=TRUE", 1],
+              [3, 5, "￥5.00", "Region=(blank), Online=TRUE", 1]
+            ]
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "name": "ADR-0752 §2: a report the source refuses is refused with the source's own words",
+      "layout": {"rows": [{"field": "Region"}, {"field": "Product"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
+      "options": {"maxLeaves": 2},
+      "expect": {"refused": "source", "saying": "This layout needs more than 2 cells.", "source": "sourceRefused"}
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: the months of a field of dates are names, not numbers",
+      "layout": {
+        "groups": [{"field": "TradeDate", "name": "TradeDate", "kind": "date", "unit": "month"}],
+        "rows": [{"field": "TradeDate"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Trade date", "labels": ["Jan", "Mar", "Dec"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 7, "7", "TradeDate=1", 0], [1, 16, "16", "TradeDate=3", 0], [2, 8, "8", "TradeDate=12", 0]]
+          }
+        ],
+        "notes": ["Placed by name: Trade date is in groups, which have no one value."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: weeks are placed by their first days, and what lies outside the start and the end is counted",
+      "layout": {
+        "groups": [{"field": "TradeDate", "name": "Week", "kind": "date", "unit": "day", "days": 7, "start": "2026-01-05", "end": "2026-01-18"}],
+        "rows": [{"field": "Week"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "dates", "title": "Week"},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[739620, 3, "3", "Week=2026-01-05T00:00:00", 0], [739627, 4, "4", "Week=2026-01-12T00:00:00", 0]]
+          }
+        ],
+        "notes": ["2 of 4 Items of Week have no date and are not drawn."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: ranges of numbers are names",
+      "layout": {
+        "groups": [{"field": "Amount", "name": "Size", "kind": "range", "width": 10}],
+        "rows": [{"field": "Size"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Size", "labels": ["0-9", "10-19"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 15, "15", "Size=0", 0], [1, 16, "16", "Size=10", 0]]
+          }
+        ],
+        "notes": ["Placed by name: Size is in groups, which have no one value."]
+      }
+    },
+    {
+      "name": "ADR-0752 §4, ADR-0882: a Date Filter of a report filter is said, as its Hidden Items are",
+      "layout": {
+        "filters": [{"field": "TradeDate", "dateFilter": {"comparison": "after", "value": "2026-01-06"}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [[{"date": "2026-01-05"}, {"decimal": "1"}], [{"date": "2026-01-07"}, {"decimal": "2"}]],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [{"id": "0/", "name": "Sum of Amount", "kind": "amount", "panel": "value 0", "colour": "value 0", "points": [[0, 2, "2", "", 0]]}],
+        "notes": ["Filtered by Trade date."]
+      }
+    },
+    {
+      "name": "ADR-0752 §5, ADR-0888: a Custom Aggregation does not add up across the columns, so it is drawn beside and says so",
+      "layout": {
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Amount", "customAggregation": {"name": "Average price", "expression": {"divide": [{"sum": "Amount"}, {"sum": "Quantity"}]}}}]
+      },
+      "options": {"stack": true},
+      "expect": {
+        "title": "Average price",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "points": [[0, 10, "10", "Online=FALSE", 0]]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "points": [[0, 9.6875, "9.6875", "Online=TRUE", 1]]
+          }
+        ],
+        "notes": ["Average price is not stacked: its figures do not add up across the columns."]
+      }
+    }
+  ]
+}

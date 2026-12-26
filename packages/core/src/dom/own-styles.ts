@@ -32,6 +32,18 @@ export function styledElement(element: Element): HTMLElement | SVGElement {
     throw new TypeError(`An inline style is written on an HTML or an SVG element, not on <${element.localName}> (ADR-0590).`);
 }
 
+/** Writes an attribute of `element`, or takes it away when `value` is `undefined`: only where it differs from what stands,
+ * and a `style` as {@link writeStyle} writes one. */
+export function writeAttribute(element: Element, name: string, value: string | undefined): void {
+    if (name === 'style') {
+        writeStyle(styledElement(element), value);
+    } else if (value === undefined) {
+        if (element.hasAttribute(name)) element.removeAttribute(name);
+    } else if (element.getAttribute(name) !== value) {
+        element.setAttribute(name, value);
+    }
+}
+
 /**
  * A stylesheet the grid writes rules into (ADR-0590): constructed and adopted by the document, or the shadow root, its
  * root stands in, where a `<style>` in the root would have applied, since a policy refuses the `<style>`. It follows

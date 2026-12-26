@@ -8,7 +8,9 @@ import { unreachable } from '../must';
 
 /** A number written into an SVG attribute: invariant, to a hundredth of a pixel, as C#'s `Svg.N`. */
 export function n(value: number): string {
-    return upToPlaces(roundToDigits(value, 2), 2);
+    const rounded = roundToDigits(value, 2);
+    // A number of two decimals is its own shortest text, which JavaScript writes at once; a long line holds thousands.
+    return rounded !== 0 && Math.abs(rounded) < 1e12 ? String(rounded) : upToPlaces(rounded, 2);
 }
 
 const escapes: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };

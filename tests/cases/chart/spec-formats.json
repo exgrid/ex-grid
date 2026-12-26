@@ -1,0 +1,849 @@
+{
+  "about": "The format codes a Chart Spec says (ADR-0810): a series' format, an axis' and a surface's xFormat, yFormat and zFormat, read by the family's FormatCode and refused at their own paths.",
+  "kind": "chart",
+  "tables": {
+    "desk": {
+      "desk": [
+        "FX",
+        "Rates",
+        "Credit"
+      ],
+      "day": [
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-10-02"
+        },
+        {
+          "date": "2026-10-03"
+        }
+      ],
+      "util": [
+        {
+          "decimal": "0.25"
+        },
+        {
+          "decimal": "0.5"
+        },
+        {
+          "decimal": "0.847"
+        }
+      ],
+      "ratio": [
+        1.5,
+        2.0,
+        2.5
+      ],
+      "n": [
+        0,
+        1,
+        2
+      ]
+    },
+    "grid": {
+      "day": [
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-10-01"
+        },
+        {
+          "date": "2026-11-01"
+        },
+        {
+          "date": "2026-11-01"
+        }
+      ],
+      "moneyness": [
+        0.9,
+        1,
+        0.9,
+        1
+      ],
+      "tenor": [
+        "1M",
+        "1Y",
+        "1M",
+        "1Y"
+      ],
+      "vol": [
+        0.1,
+        0.12,
+        0.11,
+        0.13
+      ],
+      "key": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "y": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    "tris": {
+      "a": [
+        "a",
+        "b"
+      ],
+      "b": [
+        "b",
+        "c"
+      ],
+      "c": [
+        "c",
+        "d"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0810: a series says the format code its values and its axis are written by",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util",
+            "format": "0.0%"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": "0.0%"
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        },
+        {
+          "at": "answer.text",
+          "has": "Left axis, 0.0% to 100.0%."
+        },
+        {
+          "at": "answer.text",
+          "has": "maximum 84.7% at 2."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a price range takes a format as any series does",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P",
+            "kind": "priceRange",
+            "data": "bars",
+            "x": "day",
+            "high": "h",
+            "low": "l",
+            "close": "c",
+            "format": "$0.00"
+          }
+        ]
+      },
+      "tables": {
+        "bars": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-02"
+            }
+          ],
+          "h": [
+            3,
+            4
+          ],
+          "l": [
+            1,
+            2
+          ],
+          "c": [
+            2,
+            3
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": "$0.00"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: an axis of numbers takes a number code",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers",
+          "format": "0\"Y\""
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.formatCode",
+          "is": "0\"Y\""
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: an axis of dates takes a date code",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "format": "d mmm"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "day",
+            "y": "util"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.formatCode",
+          "is": "d mmm"
+        },
+        {
+          "at": "answer.text",
+          "has": "3 Oct"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a format left out leaves no code",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": null
+        },
+        {
+          "at": "definition.axis.formatCode",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a series' format that is not text is refused at its path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util",
+            "format": 2
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].format",
+        "message": "series[0].format is text, not number."
+      }
+    },
+    {
+      "name": "ADR-0810: a series' code the reader does not read is refused at its path, with the reason",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util"
+          },
+          {
+            "id": "v",
+            "name": "V",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util",
+            "format": "0\"x"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].format",
+        "startsWith": "series[1].format: 'V''s format code \"0\"x\" "
+      }
+    },
+    {
+      "name": "ADR-0810: a date code on a series is refused at its path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util",
+            "format": "yyyy"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].format",
+        "message": "series[0].format: 'Utilisation''s format code \"yyyy\" writes dates, and its values are numbers."
+      }
+    },
+    {
+      "name": "ADR-0810: a number code on an axis of dates is refused at its path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "format": "0.0"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "day",
+            "y": "util"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.format",
+        "message": "axis.format: The axis' format code \"0.0\" writes numbers, and the axis places dates."
+      }
+    },
+    {
+      "name": "ADR-0810: a date code on an axis of numbers is refused at its path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers",
+          "format": "yyyy"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.format",
+        "message": "axis.format: The axis' format code \"yyyy\" writes dates, and the axis places numbers."
+      }
+    },
+    {
+      "name": "ADR-0810: a format on an axis of labels is refused at its path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "format": "0.0"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "desk",
+            "y": "util"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.format",
+        "message": "axis.format: The axis places labels, which it writes as they are: the format code \"0.0\" has nothing to write."
+      }
+    },
+    {
+      "name": "ADR-0810: a surface says the codes its axis and its values are written by",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "tenor",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "xFormat": "0%",
+          "zFormat": "0.0%"
+        }
+      },
+      "tables": {
+        "grid": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-11-01"
+            },
+            {
+              "date": "2026-11-01"
+            }
+          ],
+          "moneyness": [
+            0.9,
+            1,
+            0.9,
+            1
+          ],
+          "tenor": [
+            "1M",
+            "1M",
+            "1Y",
+            "1Y"
+          ],
+          "vol": [
+            0.1,
+            0.12,
+            0.11,
+            0.13
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "y": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.x.formatCode",
+          "is": "0%"
+        },
+        {
+          "at": "surface.zFormatCode",
+          "is": "0.0%"
+        },
+        {
+          "at": "answer.text",
+          "has": "from 90% to 100%"
+        },
+        {
+          "at": "answer.text",
+          "has": "from 10.0% to 13.0%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a surface's axis of dates takes a date code",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "day",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Expiry",
+          "zTitle": "Volatility",
+          "yFormat": "mmm yyyy"
+        }
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "has": "Expiry from Oct 2026 to Nov 2026"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a mesh takes the codes of its axes and its values",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "y",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "key": "key",
+          "triangles": {
+            "data": "tris",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "xFormat": "0.0",
+          "yFormat": "0",
+          "zFormat": "0%"
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.x.formatCode",
+          "is": "0.0"
+        },
+        {
+          "at": "surface.y.formatCode",
+          "is": "0"
+        },
+        {
+          "at": "surface.zFormatCode",
+          "is": "0%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a surface's code that writes two of an axis' values alike is refused at its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "y",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "key": "key",
+          "triangles": {
+            "data": "tris",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "xFormat": "0"
+        }
+      },
+      "refused": {
+        "path": "surface.xFormat",
+        "message": "surface.xFormat: The format code \"0\" of the surface axis 'Moneyness' writes the number 0.9 and the number 1 alike, as \"1\"."
+      }
+    },
+    {
+      "name": "ADR-0810: a grid's code that writes two of an axis' values alike is refused at its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "tenor",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "xFormat": "0"
+        }
+      },
+      "tables": {
+        "grid": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-11-01"
+            },
+            {
+              "date": "2026-11-01"
+            }
+          ],
+          "moneyness": [
+            0.9,
+            1,
+            0.9,
+            1
+          ],
+          "tenor": [
+            "1M",
+            "1M",
+            "1Y",
+            "1Y"
+          ],
+          "vol": [
+            0.1,
+            0.12,
+            0.11,
+            0.13
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "y": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.xFormat",
+        "message": "surface.xFormat: The format code \"0\" of the surface axis 'Moneyness' writes the number 0.9 and the number 1 alike, as \"1\"."
+      }
+    },
+    {
+      "name": "ADR-0810: a number code over a surface's texts is refused at its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "tenor",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "yFormat": "0"
+        }
+      },
+      "tables": {
+        "grid": {
+          "day": [
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            {
+              "date": "2026-11-01"
+            },
+            {
+              "date": "2026-11-01"
+            }
+          ],
+          "moneyness": [
+            0.9,
+            1,
+            0.9,
+            1
+          ],
+          "tenor": [
+            "1M",
+            "1M",
+            "1Y",
+            "1Y"
+          ],
+          "vol": [
+            0.1,
+            0.12,
+            0.11,
+            0.13
+          ],
+          "key": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "y": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      },
+      "refused": {
+        "path": "surface.yFormat",
+        "message": "surface.yFormat: The format code \"0\" of the surface axis 'Tenor' writes numbers, and the axis holds the text \"1M\"."
+      }
+    },
+    {
+      "name": "ADR-0810: a number code over a surface's dates is refused at its path, naming a date",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "day",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "yFormat": "0"
+        }
+      },
+      "refused": {
+        "path": "surface.yFormat",
+        "message": "surface.yFormat: The format code \"0\" of the surface axis 'Tenor' writes numbers, and the axis holds the date 2026-10-01."
+      }
+    },
+    {
+      "name": "ADR-0810: a date code that writes two of a surface's dates alike is refused at its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "day",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "yFormat": "yyyy"
+        }
+      },
+      "refused": {
+        "path": "surface.yFormat",
+        "message": "surface.yFormat: The format code \"yyyy\" of the surface axis 'Tenor' writes the date 2026-10-01 and the date 2026-11-01 alike, as \"2026\"."
+      }
+    },
+    {
+      "name": "ADR-0810: a date code for a surface's values is refused at its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "grid",
+          "x": "moneyness",
+          "y": "day",
+          "z": "vol",
+          "xTitle": "Moneyness",
+          "yTitle": "Tenor",
+          "zTitle": "Volatility",
+          "zFormat": "yyyy"
+        }
+      },
+      "refused": {
+        "path": "surface.zFormat",
+        "message": "surface.zFormat: The format code \"yyyy\" of the surface's 'Volatility' writes dates, and its values are numbers."
+      }
+    },
+    {
+      "name": "ADR-0810: a series read through a Chart Source takes a format",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "u",
+            "name": "Utilisation",
+            "kind": "level",
+            "data": "desk",
+            "x": "n",
+            "y": "util",
+            "format": "0.0%"
+          }
+        ]
+      },
+      "tables": {
+        "desk": {
+          "n": [
+            0,
+            1,
+            2
+          ],
+          "util": [
+            0.25,
+            0.5,
+            0.847
+          ]
+        }
+      },
+      "sources": {
+        "pixels": 100,
+        "versions": {
+          "desk": [
+            1
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": "0.0%"
+        }
+      ]
+    }
+  ]
+}

@@ -218,13 +218,13 @@ All of these are recorded in the ADRs; they are summarised here.
 
 ADR-0059's "Later" column:
 
-- Σ Values at any position but the innermost;
+- Σ Values at any position but the innermost (built 2026-12-24, ADR-0782);
 - collapsing one column Item;
-- Excel's Group… command;
+- Excel's Group… command (built 2026-12-24, ADR-0783);
 - label filters, value filters and Top 10;
 - the other Show Values As;
 - calculated fields and calculated items;
-- a Field List outside the component;
+- a Field List outside the component (built 2026-12-24, ADR-0784);
 - a dropdown on the report's headers;
 - a source that writes its own SQL;
 - writeback, which is refused.

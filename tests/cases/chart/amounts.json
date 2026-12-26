@@ -1,0 +1,3104 @@
+{
+  "about": "Amounts (ADR-0750): the bars each stands for, beside one another and stacked, the refusals, a stack's total and what it lacks, the names under the bars, and bars narrower than a device pixel, as the scene, the tooltip, the summary and the files say them.",
+  "kind": "chart",
+  "definitions": {
+    "desks": {
+      "axis": {
+        "values": "labels",
+        "title": "Desk",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX",
+          "Equities"
+        ]
+      },
+      "series": [
+        {
+          "id": "pnl",
+          "name": "P&L",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              120
+            ],
+            [
+              1,
+              -45
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    "beside": {
+      "axis": {
+        "values": "labels",
+        "title": "Desk",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX",
+          "Equities"
+        ]
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "Actual",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              -20
+            ],
+            [
+              3,
+              10
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Budget",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              80
+            ],
+            [
+              1,
+              60
+            ],
+            [
+              2,
+              10
+            ],
+            [
+              3,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    "stacked": {
+      "axis": {
+        "values": "labels",
+        "title": "Month",
+        "labels": [
+          "Jan",
+          "Feb",
+          "Mar",
+          "Apr"
+        ]
+      },
+      "series": [
+        {
+          "id": "rates",
+          "name": "Rates",
+          "kind": "amount",
+          "stack": "Desks",
+          "points": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              10
+            ],
+            [
+              3,
+              0.1
+            ]
+          ]
+        },
+        {
+          "id": "fx",
+          "name": "FX",
+          "kind": "amount",
+          "stack": "Desks",
+          "points": [
+            [
+              0,
+              20
+            ],
+            [
+              1,
+              -30
+            ],
+            [
+              2,
+              null
+            ],
+            [
+              3,
+              0.2
+            ]
+          ]
+        },
+        {
+          "id": "cr",
+          "name": "Credit",
+          "kind": "amount",
+          "stack": "Desks",
+          "points": [
+            [
+              0,
+              -90
+            ],
+            [
+              1,
+              -10
+            ],
+            [
+              2,
+              5
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0750: an Amount with its axis cut away from zero is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "fromZero": false,
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' is an Amount, which is always drawn from zero."
+      ]
+    },
+    {
+      "name": "ADR-0750: two amounts at one position are refused by name, never added up",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' has two amounts at Credit"
+      ]
+    },
+    {
+      "name": "ADR-0750: a rate in a stack is refused: only Amounts and Levels add up",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Spread",
+            "kind": "rateOverInterval",
+            "stack": "Desks",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'Spread' is in the stack 'Desks', but is not an Amount or a Level: a rate or a price added to another is no quantity."
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack with no name is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "stack": " ",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "a stack with no name"
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack read on two axes is refused, naming the series",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "axis": "right",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The stack 'S' has 'A' on the left axis and 'B' on the right"
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack of two format codes is refused: two units do not add up",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "formatCode": "0.00",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "formatCode": "0%",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The stack 'S'",
+        "\"0.00\"",
+        "\"0%\""
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack one series of which has no format code is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "formatCode": "0.00",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "no format code"
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack that adds up past what a number holds is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1.7e+308
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1.7e+308
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "The stack 'S' adds up to more than a number holds"
+      ]
+    },
+    {
+      "name": "ADR-0750: a marker key is refused: a bar has no marker",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "keys": {
+              "colour": "p",
+              "marker": "m"
+            },
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "a marker key has no marker to choose"
+      ]
+    },
+    {
+      "name": "ADR-0750: an interpolated Amount is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "interpolated": true,
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "it is not interpolated"
+      ]
+    },
+    {
+      "name": "ADR-0750: an Interval on an Amount is refused",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "interval": {
+              "meaning": "95% CI",
+              "bounds": [
+                [
+                  0,
+                  0,
+                  2
+                ]
+              ]
+            },
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "has an Interval"
+      ]
+    },
+    {
+      "name": "ADR-0750: a function is not an Amount",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "sampler": {
+              "from": 0,
+              "to": 1,
+              "value": {
+                "line": [
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "an Amount is handed in as its points"
+      ]
+    },
+    {
+      "name": "ADR-0750: an amount at no position is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                "NaN",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' has an amount at NaN"
+      ]
+    },
+    {
+      "name": "ADR-0750: a bar stands from zero to its value over its category, a missing value has none, and a zero is two pixels high",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars.0.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "panels.0.series.0.bars.1.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            120
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.0.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -45
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.endY"
+        },
+        {
+          "at": "panels.0.series.0.bars.2.endY",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.zeroY",
+            "plus": -2
+          },
+          "atMost": {
+            "at": "panels.0.zeroY",
+            "plus": -2
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "sameAs": "xTicks.0.1"
+        },
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "halfWidth",
+          "is": [
+            28,
+            28,
+            28
+          ]
+        },
+        {
+          "at": "panels.0.series.0.lines",
+          "empty": true
+        },
+        {
+          "at": "panels.0.series.0.markers",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: points need no order, for nothing joins them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                2,
+                3
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars.1.x",
+          "below": {
+            "at": "panels.0.series.0.bars.2.x"
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.2.x",
+          "below": {
+            "at": "panels.0.series.0.bars.0.x"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: two Amounts stand side by side about their category, neither covering the other",
+      "definition": "beside",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "xTicks.0.1",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth",
+              "times": -1
+            }
+          },
+          "atMost": {
+            "at": "xTicks.0.1",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth",
+              "times": -1
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.1.bars.0.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "xTicks.0.1",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth"
+            }
+          },
+          "atMost": {
+            "at": "xTicks.0.1",
+            "plus": {
+              "at": "panels.0.series.0.bars.0.halfWidth"
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.1.bars.0.baseY",
+          "sameAs": "panels.0.zeroY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: where the bars fill their room, the space between two groups is one bar's width",
+      "definition": "beside",
+      "scene": {
+        "metrics": {
+          "width": 400,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.plot.width",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.series.0.bars.0.halfWidth",
+            "times": 24
+          },
+          "atMost": {
+            "at": "panels.0.series.0.bars.0.halfWidth",
+            "times": 24
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: an Amount on each axis has a place of its own, so none hides the other",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                100
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Trades",
+            "kind": "amount",
+            "axis": "right",
+            "points": [
+              [
+                0,
+                7
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "below": {
+            "at": "panels.0.series.1.bars.0.x"
+          }
+        },
+        {
+          "yOf": [
+            0,
+            "right",
+            7
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.1.bars.0.endY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, CH-2: hiding an Amount gives its place to the others",
+      "build": {
+        "all": {
+          "definition": "beside",
+          "scene": {
+            "metrics": {
+              "width": 400,
+              "height": 400
+            }
+          }
+        },
+        "one": {
+          "definition": "beside",
+          "scene": {
+            "metrics": {
+              "width": 400,
+              "height": 400
+            },
+            "view": {
+              "hidden": [
+                "b"
+              ]
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "one.panels.0.series.0.bars.0.halfWidth",
+          "above": {
+            "at": "all.panels.0.series.0.bars.0.halfWidth"
+          }
+        },
+        {
+          "at": "one.panels.0.series.0.bars.0.x",
+          "sameAs": "one.xTicks.0.1"
+        },
+        {
+          "at": "one.panels.0.series.0.look",
+          "sameAs": "all.panels.0.series.0.look"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack stands in one place, its positive values up from zero and its negative ones down",
+      "definition": "stacked",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.[id=fx].bars.0.baseY",
+          "sameAs": "panels.0.series.[id=rates].bars.0.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            120
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.[id=fx].bars.0.endY"
+        },
+        {
+          "at": "panels.0.series.[id=cr].bars.0.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "panels.0.series.[id=cr].bars.1.baseY",
+          "sameAs": "panels.0.series.[id=fx].bars.1.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -40
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.[id=cr].bars.1.endY"
+        },
+        {
+          "at": "panels.0.series.[id=fx].bars.0.x",
+          "sameAs": "panels.0.series.[id=rates].bars.0.x"
+        },
+        {
+          "at": "panels.0.left.max",
+          "atLeast": 120
+        },
+        {
+          "at": "panels.0.left.min",
+          "atMost": -90
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a line marks the total of a stack of both signs, and a stack that lacks a value has none",
+      "definition": "stacked",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.totals",
+          "map": "position",
+          "is": [
+            0,
+            1
+          ]
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            30
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.totals.0.y"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            10
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.totals.1.y"
+        },
+        {
+          "at": "panels.0.totals.0.x",
+          "sameAs": "panels.0.series.0.bars.0.x"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Desks: 2 stacks lack a value, so they have no total.",
+            "Desks: the line across a stack marks its total, where values of both signs stand in it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack and a lone Amount stand side by side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Actual",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "Budget",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                2
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "FX",
+            "kind": "amount",
+            "stack": "Actual",
+            "points": [
+              [
+                0,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "sameAs": "panels.0.series.2.bars.0.x"
+        },
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "below": {
+            "at": "panels.0.series.1.bars.0.x"
+          }
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: off categories a bar's room is the narrowest gap, and half of it is kept at each end of the plot",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cash flow",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xInset",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.width",
+            "times": 0.1
+          },
+          "atMost": {
+            "at": "panels.0.plot.width",
+            "times": 0.1
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.1
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.1
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.1.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.3
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.3
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.0.halfWidth",
+          "is": 28
+        },
+        {
+          "positionAt": {
+            "at": "panels.0.series.0.bars.1.x"
+          },
+          "near": 1e-09,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: an axis with no Amount is laid out as before: its first point stands on the plot's edge",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xInset",
+          "is": 0
+        },
+        {
+          "at": "positions.0.1",
+          "sameAs": "panels.0.plot.x"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a lone Amount off categories is a bar in the middle of the plot",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cash flow",
+            "kind": "amount",
+            "points": [
+              [
+                7,
+                -4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.5
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.x",
+            "plus": {
+              "at": "panels.0.plot.width",
+              "times": 0.5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: bars narrower than a device pixel are the columns they paint together, zero included",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cash flow",
+            "kind": "amount",
+            "points": [
+              {
+                "generate": {
+                  "count": 4000,
+                  "x": {
+                    "from": 0,
+                    "step": 1
+                  },
+                  "y": {
+                    "sin": 50
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "count": true,
+          "atLeast": 300,
+          "atMost": 800
+        },
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "rows",
+          "sum": true,
+          "is": 4000
+        },
+        {
+          "at": "panels.0.series.0.bars.0.halfWidth",
+          "is": 0.5
+        },
+        {
+          "at": "panels.0.series.0.thinned",
+          "empty": false
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: bars side by side that have no pixel each are not drawn, and the chart says so",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "points": [
+              {
+                "generate": {
+                  "count": 4000,
+                  "x": {
+                    "from": 0,
+                    "step": 1
+                  },
+                  "y": {
+                    "sin": 50
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "points": [
+              {
+                "generate": {
+                  "count": 4000,
+                  "x": {
+                    "from": 0,
+                    "step": 1
+                  },
+                  "y": {
+                    "sin": 50
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series",
+          "each": [
+            {
+              "at": "bars",
+              "empty": true
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The bars at 4,000 positions do not fit; narrow the range or widen the chart."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a logarithmic vertical axis asked for stays proportional and says why",
+      "definition": "desks",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yScale": "logarithmic"
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis stays proportional: 'P&L' is an Amount, which is drawn from zero."
+          ]
+        },
+        {
+          "at": "panels.0.left.logarithmic",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a bar is cut at the edge of a narrowed axis, and one past it is left out",
+      "definition": "beside",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yFrom": 30,
+          "yTo": 90
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            1
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars.0.baseY",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.y",
+            "plus": {
+              "at": "panels.0.plot.height"
+            }
+          },
+          "atMost": {
+            "at": "panels.0.plot.y",
+            "plus": {
+              "at": "panels.0.plot.height"
+            }
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.0.endY",
+          "near": 1e-09,
+          "atLeast": {
+            "at": "panels.0.plot.y"
+          },
+          "atMost": {
+            "at": "panels.0.plot.y"
+          }
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            50
+          ],
+          "near": 1e-09,
+          "sameAs": "panels.0.series.0.bars.1.endY"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: the legend says a bar's kind, so its swatch is a box",
+      "definition": "beside",
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.legend",
+          "map": "kind",
+          "is": [
+            "amount",
+            "amount"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: names that stand side by side are written level",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 2000,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 0
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: names that do not fit side by side are slanted, every one of them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 900,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: names whose first would leave the chart when slanted stand upright, every one of them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 375,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a slanted name is cut at the chart's left edge, where it still keeps more than it would upright",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": ["Northern Reserve Bank of the Republic", "FX options", "Credit", "Equity derivatives of the Republic", "Rates", "Loans"]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, 10], [1, 11], [2, 12], [3, 13], [4, 14], [5, 15]]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 500,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": ["Northern Reserve Ba…", "FX options", "Credit", "Equity derivatives of…", "Rates", "Loans"]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a name that would take more than a third of the chart's height is cut and says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 900,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 45
+        },
+        {
+          "at": "xTicks.0.2",
+          "startsWith": "North"
+        },
+        {
+          "at": "xTicks.0.2",
+          "isNot": "North American rates"
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "has": "FX options"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, CH-17: the tooltip over a name that is cut says it whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 900,
+          "height": 300
+        },
+        "view": {},
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "North American rates"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: where even upright names do not fit, the chart says how many are left out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Book 0",
+            "Book 1",
+            "Book 2",
+            "Book 3",
+            "Book 4",
+            "Book 5",
+            "Book 6",
+            "Book 7",
+            "Book 8",
+            "Book 9",
+            "Book 10",
+            "Book 11",
+            "Book 12",
+            "Book 13",
+            "Book 14",
+            "Book 15",
+            "Book 16",
+            "Book 17",
+            "Book 18",
+            "Book 19",
+            "Book 20",
+            "Book 21",
+            "Book 22",
+            "Book 23",
+            "Book 24",
+            "Book 25",
+            "Book 26",
+            "Book 27",
+            "Book 28",
+            "Book 29",
+            "Book 30",
+            "Book 31",
+            "Book 32",
+            "Book 33",
+            "Book 34",
+            "Book 35",
+            "Book 36",
+            "Book 37",
+            "Book 38",
+            "Book 39",
+            "Book 40",
+            "Book 41",
+            "Book 42",
+            "Book 43",
+            "Book 44",
+            "Book 45",
+            "Book 46",
+            "Book 47",
+            "Book 48",
+            "Book 49",
+            "Book 50",
+            "Book 51",
+            "Book 52",
+            "Book 53",
+            "Book 54",
+            "Book 55",
+            "Book 56",
+            "Book 57",
+            "Book 58",
+            "Book 59"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ],
+              [
+                6,
+                16
+              ],
+              [
+                7,
+                17
+              ],
+              [
+                8,
+                18
+              ],
+              [
+                9,
+                19
+              ],
+              [
+                10,
+                20
+              ],
+              [
+                11,
+                21
+              ],
+              [
+                12,
+                22
+              ],
+              [
+                13,
+                23
+              ],
+              [
+                14,
+                24
+              ],
+              [
+                15,
+                25
+              ],
+              [
+                16,
+                26
+              ],
+              [
+                17,
+                27
+              ],
+              [
+                18,
+                28
+              ],
+              [
+                19,
+                29
+              ],
+              [
+                20,
+                30
+              ],
+              [
+                21,
+                31
+              ],
+              [
+                22,
+                32
+              ],
+              [
+                23,
+                33
+              ],
+              [
+                24,
+                34
+              ],
+              [
+                25,
+                35
+              ],
+              [
+                26,
+                36
+              ],
+              [
+                27,
+                37
+              ],
+              [
+                28,
+                38
+              ],
+              [
+                29,
+                39
+              ],
+              [
+                30,
+                40
+              ],
+              [
+                31,
+                41
+              ],
+              [
+                32,
+                42
+              ],
+              [
+                33,
+                43
+              ],
+              [
+                34,
+                44
+              ],
+              [
+                35,
+                45
+              ],
+              [
+                36,
+                46
+              ],
+              [
+                37,
+                47
+              ],
+              [
+                38,
+                48
+              ],
+              [
+                39,
+                49
+              ],
+              [
+                40,
+                50
+              ],
+              [
+                41,
+                51
+              ],
+              [
+                42,
+                52
+              ],
+              [
+                43,
+                53
+              ],
+              [
+                44,
+                54
+              ],
+              [
+                45,
+                55
+              ],
+              [
+                46,
+                56
+              ],
+              [
+                47,
+                57
+              ],
+              [
+                48,
+                58
+              ],
+              [
+                49,
+                59
+              ],
+              [
+                50,
+                60
+              ],
+              [
+                51,
+                61
+              ],
+              [
+                52,
+                62
+              ],
+              [
+                53,
+                63
+              ],
+              [
+                54,
+                64
+              ],
+              [
+                55,
+                65
+              ],
+              [
+                56,
+                66
+              ],
+              [
+                57,
+                67
+              ],
+              [
+                58,
+                68
+              ],
+              [
+                59,
+                69
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        },
+        {
+          "at": "xTicks",
+          "count": true,
+          "is": 60
+        },
+        {
+          "at": "notes",
+          "mentions": "of 60 names do not fit under the plot; the tooltip says each."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: an angle asked for is kept where the names fit",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 2000,
+          "height": 400
+        },
+        "style": {
+          "angle": 90
+        }
+      },
+      "expect": [
+        {
+          "at": "xAngle",
+          "is": 90
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: the tooltip says a stack's total, summed exactly",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Month",
+          "labels": [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr"
+          ]
+        },
+        "series": [
+          {
+            "id": "rates",
+            "name": "Rates",
+            "kind": "amount",
+            "stack": "Desks",
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                1,
+                50
+              ],
+              [
+                2,
+                10
+              ],
+              [
+                3,
+                0.1
+              ]
+            ]
+          },
+          {
+            "id": "fx",
+            "name": "FX",
+            "kind": "amount",
+            "stack": "Desks",
+            "points": [
+              [
+                0,
+                20
+              ],
+              [
+                1,
+                -30
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                0.2
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 3,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Apr"
+        },
+        {
+          "at": "lines",
+          "map": "value",
+          "has": "0.1"
+        },
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "Desks total",
+              "value": "0.3",
+              "note": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: the total of a stack of both signs",
+      "definition": "stacked",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "Desks total",
+              "value": "30",
+              "note": null
+            }
+          ]
+        },
+        {
+          "at": "lines.[id=cr].value",
+          "is": "-90"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack that lacks a value has no total, and says which series is missing",
+      "definition": "stacked",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 3,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "Desks total",
+              "value": null,
+              "note": "no value for Credit"
+            }
+          ]
+        },
+        {
+          "at": "lines.[id=cr].note",
+          "is": "no amount here"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a missing amount is said, and is not a zero in the total",
+      "definition": "stacked",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 2,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "Desks total",
+              "value": null,
+              "note": "no value for FX"
+            }
+          ]
+        },
+        {
+          "at": "lines.[id=fx].note",
+          "is": "missing"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a total of what is shown says how many series that is",
+      "definition": "stacked",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        },
+        "view": {
+          "hidden": [
+            "cr"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "totals",
+          "is": [
+            {
+              "name": "Desks total",
+              "value": "120",
+              "note": "2 of 3 series"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: one series of a stack left is its own value and no total",
+      "definition": "stacked",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        },
+        "view": {
+          "hidden": [
+            "cr",
+            "fx"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "totals",
+          "empty": true
+        },
+        {
+          "at": "lines",
+          "count": true,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: the total is written as the stack's first series writes its values",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "formatCode": "#,##0.00",
+            "points": [
+              [
+                0,
+                1000.5
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "formatCode": "#,##0.00",
+            "points": [
+              [
+                0,
+                1234
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "totals.0.value",
+          "is": "2,234.50"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a pixel that stands for several bars says their range and how many",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cash flow",
+            "kind": "amount",
+            "points": [
+              {
+                "generate": {
+                  "count": 4000,
+                  "x": {
+                    "from": 0,
+                    "step": 1
+                  },
+                  "y": {
+                    "sin": 50
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 2000,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "isNot": null
+        },
+        {
+          "at": "lines.0.note",
+          "isNot": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: an Amount's line says its value and what it is",
+      "definition": "desks",
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 1,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines.0.value",
+          "is": "-45"
+        },
+        {
+          "at": "lines.0.kind",
+          "is": "amount"
+        },
+        {
+          "at": "lines.0.note",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, ADR-0275: the summary says an Amount's highest and, where it is below zero, its lowest",
+      "definition": "desks",
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "title": "P&L by desk"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "P&L by desk. Desk, Rates to Equities. Left axis, -50 to 150. P&L: maximum 120 at Rates, minimum -45 at Credit."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, ADR-0275: the summary says which stack a series stands in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                3
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "amount",
+            "stack": "S",
+            "points": [
+              [
+                0,
+                2
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "title": "P&L by desk"
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "P&L by desk. Desk, Rates to Equities. Left axis, 0 to 5. A (stacked in S): maximum 3 at Credit. B (stacked in S): maximum 2 at Rates. S total: maximum 5 at Credit."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, ADR-0275: the summary says a stack's highest and lowest total, exact, and where a missing value leaves it none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": ["Rates", "Credit", "FX", "Equities"]
+        },
+        "series": [
+          {"id": "a", "name": "Carry", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 5.2], [1, 3.4], [2, 1.1], [3, 0.6]]},
+          {"id": "b", "name": "Delta", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 9.8], [1, -11.2], [2, 6.4], [3, 8.9]]},
+          {"id": "c", "name": "Vega", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 3.4], [1, 1.5], [2, null], [3, 3.2]]}
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "Desk, Rates to Equities. Left axis, -20.0 to 20.0. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. Vega (stacked in P&L): maximum 3.4 at Rates. P&L total: maximum 18.4 at Rates, minimum -6.3 at Credit, none at FX."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750, ADR-0275: with a series hidden, the summary's total says it is of what is shown",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": ["Rates", "Credit", "FX", "Equities"]
+        },
+        "series": [
+          {"id": "a", "name": "Carry", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 5.2], [1, 3.4], [2, 1.1], [3, 0.6]]},
+          {"id": "b", "name": "Delta", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 9.8], [1, -11.2], [2, 6.4], [3, 8.9]]},
+          {"id": "c", "name": "Vega", "kind": "amount", "stack": "P&L", "formatCode": "0.0", "points": [[0, 3.4], [1, 1.5], [2, null], [3, 3.2]]}
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {"hidden": ["c"]}
+      },
+      "expect": [
+        {
+          "at": "",
+          "is": "Desk, Rates to Equities. Left axis, -20.0 to 20.0. Carry (stacked in P&L): maximum 5.2 at Rates. Delta (stacked in P&L): maximum 9.8 at Rates, minimum -11.2 at Credit. P&L total of 2 of 3 series: maximum 15.0 at Rates, minimum -7.8 at Credit."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: an Amount's file is its values by position, a missing one an empty field",
+      "definition": "desks",
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "Desk",
+            "P&L"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Rates",
+              "120"
+            ],
+            [
+              "Credit",
+              "-45"
+            ],
+            [
+              "FX",
+              "0"
+            ],
+            [
+              "Equities",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761, ADR-0750: the figures an AI is told end with what a Stack adds up to, as the summary says it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Equities"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Carry",
+            "kind": "amount",
+            "stack": "P&L",
+            "formatCode": "0.0",
+            "points": [
+              [
+                0,
+                5.2
+              ],
+              [
+                1,
+                3.4
+              ],
+              [
+                2,
+                1.1
+              ],
+              [
+                3,
+                0.6
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Delta",
+            "kind": "amount",
+            "stack": "P&L",
+            "formatCode": "0.0",
+            "points": [
+              [
+                0,
+                9.8
+              ],
+              [
+                1,
+                -11.2
+              ],
+              [
+                2,
+                6.4
+              ],
+              [
+                3,
+                8.9
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Vega",
+            "kind": "amount",
+            "stack": "P&L",
+            "formatCode": "0.0",
+            "points": [
+              [
+                0,
+                3.4
+              ],
+              [
+                1,
+                1.5
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                3.2
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "c"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Carry: 4 values, first 5.2 at Rates, last 0.6 at Equities, least 0.6 at Equities, greatest 5.2 at Rates.",
+            "Delta: 4 values, first 9.8 at Rates, last 8.9 at Equities, least -11.2 at Credit, greatest 9.8 at Rates.",
+            "P&L total of 2 of 3 series: maximum 15.0 at Rates, minimum -7.8 at Credit."
+          ]
+        }
+      ]
+    }
+  ]
+}

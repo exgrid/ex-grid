@@ -20,15 +20,104 @@
         <p>
             The colours are Visual Tokens: <code>--ex-chart-rise</code> and <code>--ex-chart-fall</code>, by default
             both the series' own colour. Japan's red and blue or the West's green and red are the page's setting,
-            as in the Example below. The 25-day average is the page's own calculation, an ordinary Level.
+            as in the Example below. The 25-day average is the page's own calculation, an ordinary Level;
+            <a href="exchart/candles#indicators">Indicators</a>, below, hands one in ready made.
         </p>
         <DocsExample Builtin="typeof(Candles)" Mud="typeof(CandlesMud)" Files="@(["Examples/Chart/IndexSessions.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Indicators">
+        <p>
+            <code>Indicator</code> computes what a dealer reads beside a price: four moving averages, Bollinger Bands, the RSI, the MACD, the stochastic,
+            momentum and rate of change, the average true range, the price weighed by volume, and two lines that add volume up. Each call names one method
+            and hands back what a chart of it takes: its <code>Series</code>, to stand after the one it is of; the <code>ReferenceLines</code>
+            it is read against, such as an RSI's 30 and 70; the <code>PanelHeights</code> and the <code>PanelScales</code> of its panel; and its <code>Note</code>, which says how it was computed. An average,
+            a band and a price weighed by volume lie over the prices. Every other has a panel of its own on the same dates,
+            <a href="exchart/panels#how-high-a-panel-stands">half as high</a> as theirs.
+        </p>
+        <p>
+            The chart still computes nothing by itself: your page asks for an indicator, and the Notes say what it is. That matters because one name has several
+            methods. An RSI here is averaged as Wilder did, an exponential average begins at the mean of its first values, and a Bollinger band's
+            deviation is divided by the number of values, not by one fewer. What comes back are ordinary series, so you may change the name, the colour or the
+            panel of one with <code>with</code>, or read its points and draw them elsewhere.
+        </p>
+        <p>
+            <b>An indicator is never computed over fewer values than it says.</b> A 25-day average has no value for its first 24 days, and after a row that is
+            missing it begins again. So hand in the rows before the first you mean to show, as the Example does: it holds two years and opens on the last six
+            months. A zoom or a period button changes what is shown and never what an indicator is. Where candles merge to fit the plot, an
+            indicator stays one of your rows; where you fix them with <code>MergeTo</code>, it is computed over the merged candles, and the note says "weekly closes".
+        </p>
+        <p>
+            One is refused where its figures are not there: a stochastic of a Level, which has no highs and lows, or a volume the rows do not hold.
+            <code>VolumeWeightedPrice</code> begins again each day, for rows within the day; over rows of whole days it says so, and takes
+            <code>neverRestarts</code>. In TypeScript the same is <code>indicatorOf(series, { kind: 'rsi', periods: 14 })</code>, and in a
+            <a href="exchart/spec#indicators">Chart Spec</a> a series names its <code>indicators</code>.
+        </p>
+        <DocsExample Builtin="typeof(PriceIndicators)" Mud="typeof(PriceIndicatorsMud)" Files="@(["Examples/Chart/IndexIndicators.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Heikin-Ashi, Renko and Point and Figure">
+        <p>
+            Three other ways to draw the same price leave out part of what it did, so that a trend is easier to see. <code>PriceForm</code> makes them from your rows, and
+            hands back a <code>Series</code> to stand in the place of the one it is of and a <code>Note</code> that says how it was made.
+        </p>
+        <ul>
+            <li>
+                <b><code>PriceForm.HeikinAshi(series)</code></b> averages each candle with the ones before it. Its close is the mean of the day's four prices and its
+                open the middle of the body before, so <b>neither is a price that was traded</b>, and the Notes say that.
+            </li>
+            <li>
+                <b><code>PriceForm.Renko(series, box: 500)</code></b> draws a brick for each whole 500 the closes move, hollow for a rise and filled for a fall. A day that
+                moves less draws nothing, and a day that moves 1,500 draws three. A turn needs a close a whole brick past the last one's other end.
+            </li>
+            <li>
+                <b><code>PriceForm.PointAndFigure(series, box: 500, reversal: 3)</code></b> stacks an X for each 500 the highs reach and an O for each the lows fall to. A
+                new column begins only where the price turns by three boxes. <code>read: FigureReading.Close</code> reads the closes instead.
+            </li>
+        </ul>
+        <p>
+            Leave <code>box</code> out and one is chosen: a round number near a day's usual range, or a fortieth of the whole range where that is larger. The Notes say
+            which. <b>Name one where your data grows</b>, since another choice redraws every brick. Bricks stand on whole multiples of the box, counted exactly in the
+            decimals you hand in, so an edge is always a number on the axis.
+        </p>
+        <p>
+            Bricks and columns are no stretches of time, so they stand on a <a href="exchart/candles#calendar-time--or-packed-sessions">packed axis</a> and are refused on
+            any other. Each brick has a place of its own and is dated by the day that made it; a column is dated by the day it began. Point at one and the tooltip says the
+            whole day: "3 bricks up, 57,000 to 58,500". They have no volume, take no second price beside them, and <b>never merge</b>: where there are too many for the
+            plot, nothing is drawn and the Notes say so. An X or an O too small to read is drawn as a bar, hollow or filled.
+        </p>
+        <p>
+            In TypeScript the same is <code>priceFormOf(series, { kind: 'renko', box: 500 })</code>, and in a <a href="exchart/spec#other-forms-of-a-price">Chart Spec</a>
+            a series names its <code>form</code>. A series already made of bricks by your own rule may be handed in too, with
+            <code>InBoxes = new PriceBoxes(500, BoxShape.Bricks)</code> on a Price Range whose rows run from one edge to the other.
+        </p>
+        <DocsExample Builtin="typeof(PriceForms)" Mud="typeof(PriceFormsMud)" Files="@(["Examples/Chart/IndexForms.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Market depth">
+        <p>
+            How much can be bought or sold before the price moves is read off the order book, added up from the best price of each side: at each price, what is bid there
+            or higher, and what is offered there or lower. <code>MarketDepth.Of(id, name, bids, asks)</code> (<code>marketDepthOf</code> in TypeScript, ADR-0944) takes the orders in any
+            order, as rows of a price and a quantity, and hands back its two series, a line in the middle between the best two prices, and a note. Put them on an axis of numbers.
+        </p>
+        <p>
+            It is added up exactly, in the decimals you hand in, and each step stands on the right side of its price: between two bids stands what the higher one says. A price with nothing at it any more, as an exchange sends for one that is gone, is no price of the book.
+        </p>
+        <p>
+            <strong>Orders far from the market flatten everything beside the spread.</strong> Show the whole book below and see. <code>within: 0.02</code> leaves out what lies further than two
+            percent from the best price of its side, and the note says how many prices that is. Nothing is left out unless you ask.
+        </p>
+        <p>
+            The note gives the best bid, the best ask and the spread, and says a crossed book is crossed. A row with no quantity is counted there. A negative quantity is refused: hand in each side as
+            its own list, and not by its sign.
+        </p>
+        <DocsExample Builtin="typeof(OrderBookDepth)" Mud="typeof(OrderBookDepthMud)" Files="@(["Examples/Chart/OrderBook.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Merged to fit, and narrowed back">
         <p>
             A hollow body needs about three device pixels to be told from a filled one. Past that, consecutive
-            candles merge on calendar boundaries, into weeks, then months, quarters and years, the first that fits:
+            candles merge into the market's own periods, from a minute to a year, the first that fits. For days those are weeks, months, quarters and years:
             the market's own weekly and monthly bars, the first open, the highest high, the lowest low, the last close,
             and the volume summed. The Notes say so ("Index: weekly candles, merged from rows to fit."), and the
             tooltip gives the period and how many rows it holds. A click on a merged candle narrows the range to
@@ -37,12 +126,34 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Candles within the day">
+        <p>
+            Rows of minutes merge into 1, 5, 15 and 30 minutes, 1 and 4 hours and a day before they merge into weeks. Below are
+            twenty sessions in rows of five minutes. Show the last day and each row is a candle; show all twenty and they are half hours or
+            hours, whichever your screen has the pixels for, and the Notes and the tooltip say which.
+        </p>
+        <p>
+            A period is counted from when the day opens, as on a trading screen. The session below opens at 09:30, so its hourly candles start at 09:30,
+            10:30 and so on, and the last one holds the half hour to 16:00; none holds the end of one day and the start of the next. The
+            chart reads the open from your rows, as the earliest time of day any of them has, down to the quarter of an hour, and where the market
+            never closes that is midnight.
+        </p>
+        <p>
+            A row's position is the start of its period. A period your rows do not divide evenly is passed over, so rows of ten minutes go
+            to 30 and not to 15. Fix that one with <code>MergeTo</code> and the plot is empty and says "Index: rows 10 minutes
+            apart make no 15-minute candles." A break at noon does not start the count again.
+        </p>
+        <DocsExample Builtin="typeof(IntradayCandles)" Mud="typeof(IntradayCandlesMud)" Files="@(["Examples/Chart/IntradaySessions.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Calendar time, or packed sessions">
         <p>
             By default candles stand on calendar time, as every other series does, so a weekend is a gap, and
             the gap is true. <code>ChartAxis.Dates(...) with { Packed = true }</code> gives each row one evenly spaced
-            slot and leaves the closed days out; the ticks are still the real dates, and the Notes say the dates are
-            packed. On a packed axis every series must stand on the candles' positions; one that does not is refused.
+            slot and leaves the closed days out, and the nights between
+            <a href="exchart/series#times-of-the-day">candles that have times</a>. A tick names the session that stands at it: a week that
+            opens on a Monday is written as that Monday, a day's first candle as 09:30, and a week, a day or an hour in which nothing traded has none. The
+            Notes say the dates are packed. On a packed axis every series must stand on the candles' positions; one that does not is refused.
             The chart holds no View State, so the switch is the page's, as the checkbox above is.
         </p>
     </DocsSection>

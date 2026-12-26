@@ -117,10 +117,10 @@
       ]
     },
     {
-      "name": "ADR-0047 (third run, TYPED-054), ADR-0048: text Excel reads as a Formula using the intersection operator is refused by name when typed, and pasted it is text",
+      "name": "ADR-0047 (third run, TYPED-054), ADR-0048: text Excel reads as a Formula using the intersection operator is that Formula, typed or pasted",
       "steps": [
-        {"do": {"enter": {"A1": "-B2 C2"}}, "expect": {"throws": {"refusal": "formulaSyntax", "saying": "The Formula '=-B2 C2' cannot be read at position 5: the intersection operator (a space between two References) is not implemented."}, "entries": {"A1": null}}},
-        {"do": {"pasteFields": {"typed": {"A1": "-B2 C2"}}}, "expect": {"values": {"A1": "-B2 C2"}, "entryTexts": {"A1": "'-B2 C2"}}},
+        {"do": {"enter": {"A1": "-B2 C2"}}, "expect": {"formulas": {"A1": "=-B2 C2"}, "values": {"A1": {"error": "#NULL!"}}}},
+        {"do": {"pasteFields": {"typed": {"A1": "-B2 C2"}}}, "expect": {"values": {"A1": {"error": "#NULL!"}}, "entryTexts": {"A1": "=-B2 C2"}}},
         {"enter": {"B1": "'-B2 C2"}, "expect": {"values": {"B1": "-B2 C2"}}}
       ]
     },
@@ -142,6 +142,24 @@
       "steps": [
         {"check": {"pasteText": {"fields": [["1", "2"]], "at": "XFD1"}}, "expect": {"refusal": {"reason": "blockWouldLeaveSheet"}}},
         {"do": {"pasteText": {"fields": [["1", "2"]], "at": "XFD1"}}, "expect": {"throws": {"refusal": "refused", "reason": "blockWouldLeaveSheet"}}}
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): a cell pasted over the whole Sheet is refused by name before a cell is written, and nothing changes",
+      "steps": [
+        {"enter": {"A1": "1", "B2": "=A1*2"}},
+        {"copy": {"range": "A1", "as": "block"}},
+        {"remember": "before"},
+        {"check": {"paste": {"copy": "block", "at": "A1:XFD1048576"}}, "expect": {"refusal": {"reason": "tooManyCells"}}},
+        {"do": {"paste": {"copy": "block", "at": "A1:XFD1048576"}}, "expect": {"throws": {"refusal": "refused", "reason": "tooManyCells"}, "picture": "before"}}
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): what one paste writes is counted over all its ranges, so a whole column and one cell more are too many",
+      "steps": [
+        {"enter": {"A1": "1"}},
+        {"copy": {"range": "A1", "as": "block"}},
+        {"check": {"paste": {"copy": "block", "at": ["B1:B1048576", "D1"]}}, "expect": {"refusal": {"reason": "tooManyCells"}}}
       ]
     }
   ]

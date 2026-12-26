@@ -1,0 +1,27 @@
+@* The store owns the orders and their history. The grid reports what was typed, shows what the store holds, and asks the
+   store on Ctrl+Z, whether the last change came from the grid or from the button. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" Disabled="@(!_orders.CanUndo)" OnClick="@(() => _store.Dispatch(new OrderAction.Undo()))" aria-label="Undo" />
+        <MudIconButton Icon="@Icons.Material.Filled.Redo" Size="Size.Small" Disabled="@(!_orders.CanRedo)" OnClick="@(() => _store.Dispatch(new OrderAction.Redo()))" aria-label="Redo" />
+        <MudButton Size="Size.Small" OnClick="@(() => _store.Dispatch(new OrderAction.Halved()))">Halve every quantity</MudButton>
+        <MudSpacer />
+        <MudText Typo="Typo.body2">Versions before this one: @_store.State.Past.Count()</MudText>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="BlotterOrder" Source="_orders.Source" Columns="BlotterOrder.Columns" History="_orders" Chrome="_chrome"
+                OnEdit="_orders.OnEdit" OnPaste="_orders.OnPaste" ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private readonly OrderStore _store = new();
+    private OrderStoreGrid _orders = default!;
+
+    protected override void OnInitialized()
+    {
+        _orders = new OrderStoreGrid(_store);
+        _store.Changed += StateHasChanged;
+    }
+}

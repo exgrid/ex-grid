@@ -5,7 +5,7 @@
 
     <DocsSection Title="Requirements">
         <ul>
-            <li><b>Chrome or Edge.</b> They are the supported browsers. Safari and Firefox are out of scope.</li>
+            <li><b>Chrome, Edge, Firefox 153 or later, or Safari 26 or later on a Mac.</b> They are the supported browsers. <MudLink Href="stability">Stability</MudLink> says how each is tested, and what Safari does otherwise.</li>
             <li><b>React 19.</b> The adapters take <code>react</code> and <code>react-dom</code> 19.0 or a later 19.x, and the Wrappers 19.2 or later, as peer dependencies your application provides.</li>
             <li>
                 <b>A bundler that imports a package's stylesheet</b>, as Vite does: each package that draws reads a
@@ -14,6 +14,7 @@
             <li>
                 <b>Temporal, for a date column's filter.</b> A date typed into a filter is made with the Temporal you hand
                 the grid as <code>temporal</code>: the browser's own, or a polyfill such as <code>temporal-polyfill</code>.
+                Chrome and Edge have one from 144, Safari from 27.3, so a page for Safari 26 brings the polyfill.
                 The grid never reads the global one, and refuses a date column whose filter is offered without it, naming
                 the column.
             </li>

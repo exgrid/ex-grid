@@ -31,7 +31,8 @@ export const chartSlotAttributes = Object.freeze({
 function commandJson(command: ChartCommand): object {
     return {
         id: command.id, label: command.label, enabled: command.enabled,
-        expanded: command.expanded === undefined ? null : command.expanded, title: command.title === undefined ? null : command.title,
+        expanded: command.expanded === undefined ? null : command.expanded, pressed: command.pressed === undefined ? null : command.pressed,
+        title: command.title === undefined ? null : command.title,
     };
 }
 
@@ -62,6 +63,7 @@ const toolbarKind: RazorSlotKind<ChartToolbarSlotContext> = {
             from: toolbar.label(chartWordIds.from), to: toolbar.label(chartWordIds.to), apply: toolbar.label(chartWordIds.apply),
             axis: toolbar.label(chartWordIds.axis), proportional: toolbar.label(chartWordIds.proportional),
             categories: toolbar.label(chartWordIds.categories), downloads: toolbar.label(chartWordIds.downloads), filters: toolbar.label(chartWordIds.filters),
+            periods: toolbar.label(chartWordIds.periods), views: toolbar.label(chartWordIds.views),
         };
         return {
             json: JSON.stringify({

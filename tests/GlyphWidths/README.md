@@ -19,6 +19,8 @@ tickets 82 and 83). This folder holds the evidence and the tool that makes it.
 
 ## What reads them
 
+- **@ex-grid/sheet, `glyph-corpus.test.ts`**: every text Format Cells' formats paint, under the cultures the
+  Script Core's engine holds, is in the corpus.
 - **ExSheet.Components, `GlyphCorpusTests`**: the corpus is still what the built-in formats paint.
   A format that changes its output fails it, and the corpus it makes is written beside the test
   binary as `corpus.generated.json`.
@@ -35,6 +37,8 @@ tickets 82 and 83). This folder holds the evidence and the tool that makes it.
 - **@ex-grid/mui, `glyph-widths.test.ts`**: the same, under the widths `MuiExGrid` hands its grid, in every face
   MUI's default stack resolves to: `roboto.*`, `liberation-sans.*` (Helvetica and Arial) and `dejavu-sans.*`, and
   every `system-ui.*`, the platforms' faces that paint a glyph Helvetica or Arial lacks.
+- **@ex-grid/board, `figure-ems.test.ts`**: what a Figure View's size is worked out from (ADR-0760, section 8), at the
+  weight a figure is drawn at, in every face recorded.
 
 A record measured from another corpus is refused (`corpusSha256`).
 

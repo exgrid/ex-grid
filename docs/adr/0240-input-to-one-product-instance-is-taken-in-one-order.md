@@ -556,6 +556,11 @@ deliberately: a cancel exists to race the work it cancels. What keeps it honest 
 are said aloud, and which one happened is never left to be guessed. *Recommended against, and chosen:*
 progress alone, with no cancel.
 
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+sections 3 and 4: a copy still being made is the third. An Escape cancels it on this section's terms, and what became of
+it is said aloud and on the screen. A paste into the same grid takes its place in the order behind that copy and waits
+for it, so it never pastes what the clipboard held before.)*
+
 *As built (2026-10-20, large-paste ticket 01):* the Escape is one call, `OnPasteCancelAsync(paste,
 input)`, naming the paste by its number; the core hears it on arrival and answers it in its own turn.
 A cancel that arrives while the paste still waits for its turn cancels it as that turn starts, and one
@@ -846,3 +851,10 @@ the same day), so an Escape aborts the signal and the commit stays pending, hold
 said which happened; the core then says it: cancelled, with the editor kept, or already made, with the edit ended on
 it, and a paste or a fill the same of itself. Nothing reads a clock: what decides is which of the cancel and the
 handler's turn .NET reached first, and the browser says that.
+
+## Note, 2026-12-24: a surface joins an Input Root of the Script Core
+
+A part of the product drawn elsewhere on the page joins its Input Root by `joinInputRoot(inputRoot, surface)`
+([ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md)), as section 6 and
+ticket 06 had it for the C# core: the grid of that root hears it as it hears a surface inside, now and for a grid drawn
+later, until the join is ended. ExPivot's Field List at its place on the page is the first to.

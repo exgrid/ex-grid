@@ -1,0 +1,29 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudToggleGroup T="string" @bind-Value="_quarter" Size="Size.Small" Style="width: fit-content">
+        @foreach (var quarter in BookByQuarter.Quarters)
+        {
+            <MudToggleItem Value="quarter" Text="@quarter" />
+        }
+    </MudToggleGroup>
+    <MudButton Variant="Variant.Text" OnClick="() => _drawn++">Draw them again</MudButton>
+</MudStack>
+<div @key="_drawn" class="d-flex flex-wrap gap-4">
+    <MudExGridPaper Elevation="0" Outlined="true">
+        <ExChart Definition="BookByQuarter.ByDesk(_quarter)" Title="DV01 by desk, USD thousands" Width="420" Height="300" Chrome="MudChartChrome.Default" Motion="_motion" />
+    </MudExGridPaper>
+    <MudExGridPaper Elevation="0" Outlined="true">
+        <ExChart Definition="BookByQuarter.ByCurrency(_quarter)" Title="DV01 by currency" Width="300" Height="300" Chrome="MudChartChrome.Default" Motion="_motion" />
+    </MudExGridPaper>
+</div>
+
+@code {
+    // A change takes 600 ms, and so does uncovering each chart as it is first drawn.
+    private readonly ChartMotion _motion = new() { Duration = TimeSpan.FromMilliseconds(600), Opening = true };
+
+    private string _quarter = BookByQuarter.Quarters[0];
+    private int _drawn;
+}

@@ -134,7 +134,9 @@
                 stays. A copy, or a paste, the report's grid refuses is announced as ExGrid announces it, in
                 the words <a href="exgrid/clipboard#what-a-refusal-sounds-like">its Clipboard page</a> lists,
                 which <code>Label</code> replaces by the same ids; <code>PivotWords.Japanese</code> words
-                every one of them.
+                every one of them. A copy of a large report
+                <a href="exgrid/clipboard#a-copy-that-takes-time">says how far it has come</a>, and <kbd>Escape</kbd>
+                cancels it.
             </li>
             <li>
                 <strong>The page follows the report's Focus.</strong> The report is an ExGrid, so a move made
@@ -273,6 +275,35 @@
         <DocsExample Builtin="typeof(SavedLayout)" Mud="typeof(SavedLayoutMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Saved reports">
+        <p>
+            Hand the pivot a list of layouts with names in <code>SavedReports</code> (<code>savedReports</code>), and its toolbar
+            has <em>Reports</em>: a menu that opens any of them and marks the one on screen. The list is yours, from a server or
+            the user's settings, so who sees which report is yours to decide too.
+        </p>
+        <ul>
+            <li>
+                <strong><em>Save Report As…</em></strong> asks for a name and tells <code>OnSaveReport</code>
+                (<code>onSaveReport</code>) that name and the layout on screen. A name already in the list says that it will be
+                replaced. Put the report in your list and hand the list back.
+            </li>
+            <li>
+                <strong><em>Delete</em></strong> is offered for the report on screen only, and tells <code>OnDeleteReport</code>
+                (<code>onDeleteReport</code>) its name. The report stays on screen, so one deleted by mistake can be saved again.
+            </li>
+            <li>
+                <strong>Leave a handler out</strong> and its command is not there: with neither, the list only opens.
+            </li>
+            <li>
+                <strong>A report over a field your data no longer has</strong> is not opened. The pivot says which field, and
+                keeps the report on screen.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(SavedReports)" Mud="typeof(SavedReportsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Open the three reports, move a field, and save the result under a name of your own.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="What a selected cell stands for">
         <p>
             <code>SelectionChanged</code> raises the report's selection, and <code>ItemsOf</code> reads what each
@@ -281,6 +312,13 @@
             for every Item below; a grand total names none. When the selection reaches rows the report has not drawn
             yet, <code>ItemsOf</code> answers null rather than the part it could read. An
             <a href="exboard">ExBoard</a> link from a pivot narrows other views this way; its Example runs it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A chart of the report">
+        <p>
+            <a href="expivot/chart">Chart a report</a> puts a chart beside a pivot that shows the same rows, filters and
+            figures, and follows every change of the layout and the data.
         </p>
     </DocsSection>
 

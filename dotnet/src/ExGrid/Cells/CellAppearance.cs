@@ -119,8 +119,9 @@ public readonly record struct Border
 
 /// <summary>
 /// A cell's appearance, as a Consumer supplies it (ADR-0050, item 15): its Font (a colour, bold,
-/// italic, underline and strikethrough), its Fill, and the Border on each of its four sides. The
-/// default value is <see cref="None"/>, which paints the cell exactly as a grid without the
+/// italic, underline and strikethrough), its Fill, the Border on each of its four sides, a
+/// <see cref="CellBar"/> and a <see cref="CellIcon"/> drawn beside its text (ADR-0771), a <see cref="CellSparkline"/> behind it
+/// (ADR-0956), and a <see cref="CellMark"/> in its corner (ADR-0775). The default value is <see cref="None"/>, which paints the cell exactly as a grid without the
 /// declaration does.
 ///
 /// <para>Each part is painted as Excel paints it (ADR-0071). The Font gives way on a Stale or Error
@@ -153,6 +154,12 @@ public readonly record struct CellAppearance
     /// <summary>A line through the text.</summary>
     public bool Strikethrough { get; init; }
 
+    /// <summary>The font the text is painted in, its size, its family or both, or null for the grid's (ADR-0875). The
+    /// browser measures it as it measures the grid's own, and its widths judge the cell: <c>####</c>, an Auto width and
+    /// Size to fit. A text taller than its row is cut in it. A column that wraps (<see cref="GridColumn{TRow}.Wrap"/>)
+    /// refuses one: its rows' heights are counted in .NET, by the grid's own font.</summary>
+    public GridFont? Font { get; init; }
+
     /// <summary>The one solid colour behind the text, or null for none. With <see cref="LowerRightFill"/> it
     /// colours the half above and left of the diagonal: a Split Fill's upper-left half (ADR-0490).</summary>
     public RgbColour? Fill { get; init; }
@@ -175,6 +182,18 @@ public readonly record struct CellAppearance
 
     /// <summary>The line on the left side.</summary>
     public Border Left { get; init; }
+
+    /// <summary>A band behind the text, over the Fill, or null for none (ADR-0771).</summary>
+    public CellBar? Bar { get; init; }
+
+    /// <summary>A small drawing at the text's left, which takes room from the text, or null for none (ADR-0771).</summary>
+    public CellIcon? Icon { get; init; }
+
+    /// <summary>A small triangle in the top-right corner, which takes no room, or null for none (ADR-0775).</summary>
+    public CellMark? Mark { get; init; }
+
+    /// <summary>A small chart behind the text, over the Fill and the bar, or null for none (ADR-0956).</summary>
+    public CellSparkline? Sparkline { get; init; }
 }
 
 /// <summary>

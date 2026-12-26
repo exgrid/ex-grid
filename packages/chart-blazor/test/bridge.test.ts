@@ -4,11 +4,13 @@
 // text .NET sent and every other as the Script Core writes it, that a surface axis' writing reaches its ticks as C#
 // writes them, that a click carries back the Row Key and the definition it was taken on, and that nothing crosses
 // once the component has let go.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
-import { interpolateNaturalCubicSpline } from '@ex-grid/chart';
+import { datePosition, interpolateNaturalCubicSpline, surfaceMesh } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
-import { readDefinition, readSurface, scriptsOf, wireNumber, type WireDefinition, type WireSeries, type WireSurfaceGrid } from '../src/wire';
+import {
+    HeldTexts, readDefinition, readOutlines, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireOutline, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
+} from '../src/wire';
 
 class FakeDotNet implements DotNetHandle {
     readonly heard: { readonly kind: unknown; readonly payload: unknown }[] = [];
@@ -22,25 +24,62 @@ class FakeDotNet implements DotNetHandle {
 
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
-        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
-        segments: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
+        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, mirrored: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
+        segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, nodes: null, tasks: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], named: [], daysPerYear: 365, packed: false, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, crosshair: false, grouped: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
+        referenceLines: [],
+        axisBreaks: [],
+        eventMarks: [],
+        stackLabels: null,
+        panelHeights: {},
+        panelScales: {},
+        yScale: null,
+        round: null,
+        heatMap: null,
+        profiles: null,
+        parts: null, flows: null, stages: null, nodes: null, tasks: null, gauge: null, polar: null, map: null,
+        firstKeys: [],
         notes: [],
+        whole: null,
     };
+}
+
+// A line under which its axis asks for a Navigator (ADR-0934).
+function navigated(x: readonly number[], formatScript: WireScript | null = null): WireDefinition {
+    const wire = definition(series({ kind: 'level', x: [...x], y: [...x], names: null, rows: null, formatScript }));
+    return { ...wire, axis: { ...wire.axis, navigator: true } };
 }
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, sketches: [], sketchesHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, motion: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
+
+// A line whose first value is `y` (ADR-0963).
+const beginningAt = (y: number): WireDefinition => definition(series({ kind: 'level', x: [1, 2], y: [y, 6], names: null, rows: null }));
+
+// A chart whose page hears its selection (ADR-0935).
+const selecting = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['selectionChanged'], ...change } });
+
+// A chart whose page hears its range (ADR-0933).
+const ranging = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['rangeChanged'], ...change } });
+
+// A chart whose page hears what is gone into (ADR-0937).
+const opening = (opened: readonly string[]): WireChart => ({ circuit: false, options: { ...options, hears: ['openedChanged'], opened } });
+
+// A bar a desk, all of one height.
+function desksOf(labels: readonly string[]): WireDefinition {
+    const wire = definition(series({ kind: 'amount', x: labels.map((_, i) => i), y: labels.map(() => 5), names: null, rows: null }));
+    return { ...wire, axis: { ...wire.axis, values: 'labels', labels: [...labels], groups: labels.map(() => []) } };
+}
 
 const roots: HTMLElement[] = [];
 
@@ -74,12 +113,297 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition(definition()).series[0]?.format).toBeUndefined();
     });
 
+    it('ADR-0817: what each Stack writes past its end crosses, and a chart that asks for nothing has none', () => {
+        const pnl = series({ kind: 'amount', stack: 'Desks', names: null, rows: null });
+        expect(readDefinition({ ...definition(pnl), stackLabels: { at: ['all'], text: ['value'] } }).stackLabels).toEqual({ at: ['all'], text: ['value'] });
+        expect(readDefinition(definition(pnl)).stackLabels).toBeUndefined();
+        expect(readDefinition({ ...definition(pnl), panelHeights: { [pnl.panel]: 0.5 } }).panelHeights).toEqual({ [pnl.panel]: 0.5 });
+        // The declared scale of its vertical axes (ADR-0964).
+        expect(readDefinition({ ...definition(pnl), yScale: 'logarithmic' }).yScale).toBe('logarithmic');
+        expect(readDefinition(definition(pnl)).yScale).toBeUndefined();
+        expect(readDefinition({ ...definition(pnl), panelScales: { [pnl.panel]: 'proportional' } }).panelScales).toEqual({ [pnl.panel]: 'proportional' });
+    });
+
+    it('ADR-0945: what an axis leaves out crosses, with its ends or with none', () => {
+        const own = series();
+        expect(readDefinition(definition()).axisBreaks).toEqual([]);
+        expect(readDefinition({ ...definition(own), axisBreaks: [{ axis: 'left', panel: own.panel, from: null, to: null }] }).axisBreaks).toEqual([{ axis: 'left', panel: own.panel }]);
+        expect(readDefinition({ ...definition(own), axisBreaks: [{ axis: 'left', panel: own.panel, from: 2, to: 60 }] }).axisBreaks).toEqual([{ axis: 'left', panel: own.panel, from: 2, to: 60 }]);
+    });
+
+    it('ADR-0750: an Amount crosses with the stack it stands in, and any other series with none', () => {
+        const pnl = series({ kind: 'amount', stack: 'Desks', names: null, rows: null });
+        expect(readDefinition(definition(pnl)).series[0]?.stack).toBe('Desks');
+        expect(readDefinition(definition()).series[0]).not.toHaveProperty('stack');
+    });
+
+    it('ADR-0901: a series drawn as its share crosses as one, and any other as one that is not', () => {
+        const pnl = series({ kind: 'amount', stack: 'Desks', share: true, names: null, rows: null });
+        expect(readDefinition(definition(pnl)).series[0]?.share).toBe(true);
+        expect(readDefinition(definition()).series[0]?.share).toBe(false);
+    });
+
+    it('ADR-0955: a mirrored series crosses as one, its values as they are, and any other as one that is not', () => {
+        const puts = readDefinition(definition(series({ kind: 'amount', mirrored: true, names: null, rows: null }))).series[0];
+        expect([puts?.mirrored, puts?.backToBack, puts?.points.map(p => p.y)]).toEqual([true, true, [0, 10, 2]]);
+        expect(readDefinition(definition()).series[0]?.mirrored).toBe(false);
+    });
+
+    it('ADR-0903: the width of an axis\' bins crosses, and none as none', () => {
+        const wire = definition(series({ kind: 'amount', x: [5, 15], y: [1, 2], names: null, rows: null }));
+        expect(readDefinition({ ...wire, axis: { ...wire.axis, binWidth: 10 } }).axis.binWidth).toBe(10);
+        expect(readDefinition(wire).axis.binWidth).toBeUndefined();
+    });
+
+    it('ADR-0902: a chart drawn round crosses as one, and any other as none', () => {
+        const wire = definition(series({ kind: 'amount', stack: 'Desks', share: true, x: [0, 1], y: [1, 2], names: null, rows: null }));
+        const named = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['Q1', 'Q2'], groups: [[], []] } };
+        expect(readDefinition({ ...named, round: 'donut' }).round).toBe('donut');
+        expect(readDefinition(named).round).toBeUndefined();
+    });
+
+    it('ADR-0906: a chart read by colour crosses as one, with the value its colours part at and what they are, and any other as none', () => {
+        const wire = definition(series({ kind: 'amount', x: [0, 1], y: [1, -2], names: null, rows: null }));
+        expect(readDefinition({ ...wire, heatMap: { centre: 0, title: 'P&L' } }).heatMap).toEqual({ centre: 0, title: 'P&L' });
+        expect(readDefinition({ ...wire, heatMap: { centre: null, title: null } }).heatMap).toEqual({});
+        expect(readDefinition(wire).heatMap).toBeUndefined();
+    });
+
+    it('ADR-0908: Spans cross as their two values and what their ends are called, a value one has not as none, and any other series with none', () => {
+        const wire = series({ kind: 'span', x: [], y: [], names: null, rows: null, texts: [[3, '3.00'], [-2, '-2.00']], spans: [[1, 5, 3], [0, null, 3]], ends: ['2025', '2026'] });
+        const [read] = readDefinition(definition(wire)).series;
+        expect(read?.spans).toEqual([{ x: 1, from: 5, to: 3 }, { x: 0, from: null, to: 3 }]);
+        expect(read?.ends).toEqual({ from: '2025', to: '2026' });
+        expect(read?.points.map(p => [p.x, p.y])).toEqual([[1, 3], [0, 3]]);
+        expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
+        expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0951: Flows cross as the names they run between, a value and a Row Key, and with what their values are', () => {
+        const wire = definition(series({ kind: 'flow', x: [], y: [], names: null, rows: null, flows: [['Fees', 'Revenue', 60, 't1'], ['Revenue', 'Costs', null, null]] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Fees', 'Revenue', 'Costs'] }, flows: { as: 'sankey', title: 'USD m' } });
+        expect(read.series[0]?.flows).toEqual([{ from: 'Fees', to: 'Revenue', value: 60, row: 't1' }, { from: 'Revenue', to: 'Costs', value: null }]);
+        expect(read.flows).toEqual({ as: 'sankey', title: 'USD m' });
+        // ADR-0953: and a ring of names, whose flows may come back.
+        const back = definition(series({ kind: 'flow', x: [], y: [], names: null, rows: null, flows: [['A', 'B', 1, null], ['B', 'A', 2, null]] }));
+        expect(readDefinition({ ...back, axis: { ...back.axis, values: 'labels', labels: ['A', 'B'] }, flows: { as: 'chord', title: 'Lent' } }).flows).toEqual({ as: 'chord', title: 'Lent' });
+        expect(readDefinition(definition()).flows).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
+    });
+
+    it('ADR-0962: tasks cross as a row, from when to when, and what is said of them, and with what waits for what', () => {
+        const wire = definition(series({ kind: 'task', x: [], y: [], names: null, rows: null, tasks: [
+            ['Design', 738000, 738004, false, 0.5, 'Mori', 'Prepare', 'd'], ['Sign-off', 738005, null, true, 1, null, null, 's'], ['Build', 738006, null, false, null, null, null, null],
+        ] }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'dates' as const } };
+        const read = readDefinition({ ...own, tasks: { links: [['d', 's'], ['s', 'Build']], among: ['bonds'] } });
+        expect(read.series[0]?.tasks).toEqual([
+            { name: 'Design', from: 738000, to: 738004, milestone: false, done: 0.5, label: 'Mori', group: 'Prepare', row: 'd' },
+            { name: 'Sign-off', from: 738005, to: null, milestone: true, done: 1, row: 's' },
+            { name: 'Build', from: 738006, to: null, milestone: false, done: null },
+        ]);
+        expect(read.tasks).toEqual({ links: [{ from: 'd', to: 's' }, { from: 's', to: 'Build' }], among: ['bonds'] });
+        expect(readDefinition({ ...own, tasks: { links: [], among: null } }).tasks).toEqual({ links: [] });
+        expect(readDefinition(definition()).tasks).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.tasks).toBeUndefined();
+    });
+
+    it('ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them', () => {
+        const wire = definition(series({ kind: 'node', x: [], y: [], names: null, rows: null, nodes: [['Kita', 'Holding', 1200, 'k'], ['Bank', null, null, 'b']] }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: [] } };
+        const read = readDefinition({ ...own, nodes: { as: 'tree', title: 'Capital', edges: [['k', 'b', '60%']], directed: false, across: true } });
+        expect(read.series[0]?.nodes).toEqual([{ name: 'Kita', detail: 'Holding', value: 1200, row: 'k' }, { name: 'Bank', value: null, row: 'b' }]);
+        expect(read.nodes).toEqual({ as: 'tree', title: 'Capital', edges: [{ from: 'k', to: 'b', text: '60%' }], directed: false, across: true });
+        const net = readDefinition({ ...own, nodes: { as: 'network', title: '', edges: [['k', 'b', null]], directed: true, across: null } });
+        expect(net.nodes).toEqual({ as: 'network', title: '', edges: [{ from: 'k', to: 'b' }], directed: true, across: null });
+        expect(readDefinition(definition()).nodes).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.nodes).toBeUndefined();
+    });
+
+    it('ADR-0960: names around a middle cross as whether their shapes are filled and the ends their scale is given', () => {
+        const wire = definition(series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['Return', 'Risk'] } };
+        expect(readDefinition({ ...own, polar: { fill: true, from: 1, to: 5 } }).polar).toEqual({ fill: true, from: 1, to: 5 });
+        expect(readDefinition({ ...own, polar: { fill: false, from: null, to: null } }).polar).toEqual({ fill: false });
+        expect(readDefinition(definition()).polar).toBeUndefined();
+    });
+
+    it('ADR-0961: a map crosses as its places, where it turns and what it shows, and its outlines beside it, which are not sent again for the next chart on it', () => {
+        const wire = definition(series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['West', 'Port'] } };
+        const west: WireOutline = ['West', [0, 40, 10, 40, 10, 50, 0, 50], [12, 40, 13, 40, 13, 41]];
+        const map = { outlines: null, places: [{ name: 'Port', longitude: 5, latitude: 45 }], centre: null, title: null, extent: null };
+        const read = readDefinition({ ...own, map }, undefined, undefined, readOutlines([west])).map;
+        expect(read?.outlines).toEqual([{ name: 'West', rings: [[0, 40, 10, 40, 10, 50, 0, 50], [12, 40, 13, 40, 13, 41]] }]);
+        expect(read?.places).toEqual([{ name: 'Port', longitude: 5, latitude: 45 }]);
+        const extent = { west: -10, south: 30, east: 20, north: 60 };
+        expect(readDefinition({ ...own, map: { outlines: [west], places: [], centre: 2, title: 'Rate', extent } }).map).toMatchObject({ outlines: [{ name: 'West' }], places: [], centre: 2, title: 'Rate', extent });
+        expect(() => readDefinition({ ...own, map })).toThrow(/never sent/u);
+        // The chart of everything stands on the same map.
+        expect(readDefinition({ ...own, map, whole: { ...own, map } }, undefined, undefined, readOutlines([west])).whole?.map?.outlines).toHaveLength(1);
+        expect(readDefinition(definition()).map).toBeUndefined();
+    });
+
+    it('ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given', () => {
+        const wire = definition(series({ kind: 'level', x: [0], y: [22.4], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['VIX'] } };
+        expect(readDefinition({ ...own, gauge: { as: 'rings', from: 10, to: 40 } }).gauge).toEqual({ as: 'rings', from: 10, to: 40 });
+        const amount = { ...own, series: [series({ kind: 'amount', x: [0], y: [22.4], names: null, rows: null })] };
+        expect(readDefinition({ ...amount, gauge: { as: 'dials', from: null, to: null } }).gauge).toEqual({ as: 'dials' });
+        expect(readDefinition(definition()).gauge).toBeUndefined();
+    });
+
+    it('ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are', () => {
+        const wire = definition(series({ kind: 'stage', x: [0, 1], y: [12, 5], names: null, rows: ['a', 'b'] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Asked', 'Traded'], down: true }, stages: { as: 'pyramid', title: 'Requests' } });
+        expect(read.series[0]?.points).toEqual([{ x: 0, y: 12, row: 'a' }, { x: 1, y: 5, row: 'b' }]);
+        expect(read.stages).toEqual({ as: 'pyramid', title: 'Requests' });
+        expect(readDefinition(definition()).stages).toBeUndefined();
+    });
+
+    it('ADR-0950: Parts cross as their names, a value and a Row Key, and with the form they are drawn in', () => {
+        const wire = definition(series({ kind: 'part', x: [], y: [], names: null, rows: null, tree: [[['Swaps', 'USD 10Y'], 120, 't1'], [['Swaptions'], null, null]] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Desk', 'Product', 'Trade'] }, parts: { as: 'sunburst', title: 'Exposure' } });
+        expect(read.series[0]?.parts).toEqual([{ path: ['Swaps', 'USD 10Y'], value: 120, row: 't1' }, { path: ['Swaptions'], value: null }]);
+        expect(read.parts).toEqual({ as: 'sunburst', title: 'Exposure' });
+        expect(readDefinition(definition()).parts).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.parts).toBeUndefined();
+    });
+
+    it('ADR-0949: Profiles cross as their values, a name and a Row Key, and with what is said of the columns they stand on', () => {
+        const wire = definition(series({ kind: 'profile', x: [], y: [], names: null, rows: null, profiles: [[[120, 0], 'Swap', 't1'], [[null, 1], null, null]] }));
+        const read = readDefinition({
+            ...wire, axis: { ...wire.axis, values: 'labels', labels: ['delta', 'rating'] },
+            profiles: { as: 'matrix', columns: [{ formatCode: '#,##0', names: null, reversed: false }, { formatCode: null, names: ['A', 'BBB'], reversed: true }] },
+        });
+        expect(read.series[0]?.profiles).toEqual([{ values: [120, 0], name: 'Swap', row: 't1' }, { values: [null, 1] }]);
+        expect(read.profiles).toEqual({ as: 'matrix', columns: [{ formatCode: '#,##0' }, { names: ['A', 'BBB'], reversed: true }] });
+        expect(readDefinition(definition()).profiles).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.profiles).toBeUndefined();
+    });
+
+    it('ADR-0943: a Price Range in boxes crosses with the size of one and what they are drawn as, and any other with none', () => {
+        const day = datePosition('2026-10-01');
+        const wire = definition(series({ kind: 'priceRange', x: [], y: [], names: null, rows: null, bars: [[day, 1.2, 1.5, 1.2, 1.5, null]], inBoxes: { size: 0.1, as: 'columns' } }));
+        const [read] = readDefinition({ ...wire, axis: { ...wire.axis, values: 'dates', packed: true } }).series;
+        expect(read?.inBoxes).toEqual({ size: 0.1, as: 'columns' });
+        expect(readDefinition(definition()).series[0]?.inBoxes).toBeUndefined();
+    });
+
+    it('ADR-0944: a Level crosses with until when its values hold, and one known at its points alone with none', () => {
+        const level = { kind: 'level', names: null, rows: null, x: [0, 5, 10], y: [4.5, 4.25, 4] } as const;
+        expect(readDefinition(definition(series({ ...level, held: 'following' }))).series[0]?.held).toBe('following');
+        expect(readDefinition(definition(series(level))).series[0]?.held).toBeUndefined();
+    });
+
+    it('ADR-0909: what a bar is read against crosses as its name and a value a position, one it has not as none, and any other series with none', () => {
+        const [read] = readDefinition(definition(series({ kind: 'amount', x: [0, 1], y: [5, 3], names: null, rows: null, texts: [[4, '4.00'], [1, '1.00']], target: { name: 'Limit', values: [[1, null], [0, 4]] } }))).series;
+        expect(read?.target).toEqual({ name: 'Limit', values: [{ x: 1, value: null }, { x: 0, value: 4 }] });
+        expect(read?.format?.(4)).toBe('4.00');
+        expect(readDefinition(definition()).series[0]?.target).toBeUndefined();
+    });
+
+    it('ADR-0907: a Distribution crosses as its boxes and what they say, a figure it has not as none, and any other series with none', () => {
+        const wire = series({
+            kind: 'distribution', x: [], y: [], names: null, rows: null, texts: [[3, '3.00'], [9, '9.00']],
+            distribution: { whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, density: '', widths: 'each', boxes: [[1, 1, 2, 3, 4, 5, 3.5, 40, [-2, 9], [], []], [0, null, null, null, null, null, null, null, [], [], []]] },
+        });
+        const [read] = readDefinition(definition(wire)).series;
+        expect(read?.distribution).toEqual({
+            whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, widths: 'each',
+            boxes: [
+                { x: 1, low: 1, lowerQuartile: 2, median: 3, upperQuartile: 4, high: 5, mean: 3.5, count: 40, beyond: [-2, 9], outline: [], values: [] },
+                { x: 0, low: null, lowerQuartile: null, median: null, upperQuartile: null, high: null, mean: null, count: null, beyond: [], outline: [], values: [] },
+            ],
+        });
+        expect(read?.points.map(p => [p.x, p.y])).toEqual([[1, 3], [0, null]]);
+        expect([3, 9, 4].map(v => read?.format?.(v))).toEqual(['3.00', '9.00', '4']);
+        expect(readDefinition(definition()).series[0]?.distribution).toBeUndefined();
+    });
+
+    it('ADR-0947: and with the outline of a box and its values, where it has them, and how the outline was estimated', () => {
+        const read = readDefinition(definition(series({
+            kind: 'distribution', x: [], y: [], names: null, rows: null,
+            distribution: { whiskers: 'the lowest and the highest value', quartiles: '', missing: 0, density: 'a Gaussian kernel of bandwidth 1', widths: 'shared', boxes: [[0, 1, 2, 3, 4, 5, null, 3, [], [[1, 0.1], [5, 0.2]], [3, 1, 5]]] },
+        }))).series[0]?.distribution;
+        expect([read?.density, read?.widths]).toEqual(['a Gaussian kernel of bandwidth 1', 'shared']);
+        expect(read?.boxes.map(b => [b.outline, b.values])).toEqual([[[{ value: 1, density: 0.1 }, { value: 5, density: 0.2 }], [3, 1, 5]]]);
+    });
+
+    it('ADR-0753: an axis that runs down crosses as one, and any other as one that runs across', () => {
+        const wire = definition(series({ kind: 'amount', names: null, rows: null }));
+        expect(readDefinition({ ...wire, axis: { ...wire.axis, down: true } }).axis.down).toBe(true);
+        expect(readDefinition(wire).axis.down).not.toBe(true);
+    });
+
+    it('ADR-0755: the groups each label stands in cross with it', () => {
+        const wire = definition(series({ kind: 'amount', x: [0, 1], y: [1, 2], names: null, rows: null }));
+        const groups = [['Americas', 'New York'], []];
+        const { axis } = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Credit', 'Asia'], groups } });
+        expect(axis.groups).toEqual(groups);
+    });
+
+    it('ADR-0751: a Change crosses with what each of its points is, and a series of changes alone with no such column', () => {
+        const npv = series({ kind: 'change', x: [0, 1, 2], y: [100, 5, null], names: null, rows: null, parts: ['total', 'change', 'sum'] });
+        expect(readDefinition(definition(npv)).series[0]?.points.map(p => p.part)).toEqual(['total', 'change', 'sum']);
+        expect(readDefinition(definition()).series[0]?.points[0]).not.toHaveProperty('part');
+        expect(() => readDefinition(definition({ ...npv, parts: ['total'] }))).toThrow('columns of different lengths');
+    });
+
     it('ADR-0420: an axis\' and a series\' format codes cross as themselves, for the Script Core\'s reader to write by', () => {
         const wire = definition(series({ formatCode: '#,##0.00' }));
         const read = readDefinition({ ...wire, axis: { ...wire.axis, formatCode: '0.0"y"' } });
         expect(read.axis.formatCode).toBe('0.0"y"');
         expect(read.series[0]?.formatCode).toBe('#,##0.00');
         expect(readDefinition(definition()).axis.formatCode).toBeUndefined();
+    });
+
+    it('ADR-0812: a Forecast Part crosses with its meaning, and one with no end keeps none', () => {
+        const read = readDefinition(definition(series({
+            kind: 'level', x: [0, 1, 2], y: [1, 2, 3], names: null, rows: null,
+            forecasts: [{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: 'Infinity', meaning: 'Forecast' }],
+        })));
+        expect(read.series[0]?.forecasts).toEqual([{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: Infinity, meaning: 'Forecast' }]);
+    });
+    it('ADR-0813: the labels beside a series\' points cross as they are, and a series without any has none', () => {
+        const line = { kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null } as const;
+        expect(readDefinition(definition(series({ ...line, pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] } }))).series[0]?.pointLabels)
+            .toEqual({ at: ['last', 'highest'], text: ['series', 'value'] });
+        expect(readDefinition(definition(series(line))).series[0]?.pointLabels).toBeUndefined();
+    });
+
+    it('ADR-0815: an Event Mark crosses with what it says, and keeps only what it gives', () => {
+        const line = series({ kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null });
+        const read = readDefinition({
+            ...definition(line),
+            eventMarks: [
+                { at: 1, name: 'Rate cut', text: 'By 25 basis points.', series: line.id, tone: 'positive' },
+                { at: 0.5, name: 'Audit', text: null, series: null, tone: null },
+            ],
+        });
+        expect(read.eventMarks).toEqual([
+            { at: 1, name: 'Rate cut', text: 'By 25 basis points.', series: line.id, tone: 'positive' },
+            { at: 0.5, name: 'Audit' },
+        ]);
+    });
+
+    it('ADR-0814: a Reference Line crosses with what it says, and keeps only what it gives', () => {
+        const line = { name: 'Limit', at: null, from: null, to: null, axis: 'left', panel: null, tone: null, reach: true, method: null } as const;
+        const wire = { ...definition(series({ kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null })) };
+        const read = readDefinition({
+            ...wire,
+            referenceLines: [
+                { ...line, at: 3, tone: 'negative', reach: false },
+                { ...line, name: 'Average', at: 1.5, method: 'the mean of the 2 values of A' },
+                { ...line, name: 'Holiday', from: 0, axis: 'positions' },
+            ],
+        });
+        expect(read.referenceLines).toEqual([
+            { name: 'Limit', axis: 'left', panel: '', at: 3, tone: 'negative', reach: false },
+            { name: 'Average', axis: 'left', panel: '', at: 1.5, reach: true, method: 'the mean of the 2 values of A' },
+            { name: 'Holiday', axis: 'positions', from: 0, reach: true },
+        ]);
     });
 
     it('ADR-0420: a series sampled from the family\'s own curve crosses as what it was made from, and is made again', () => {
@@ -122,7 +446,7 @@ function grid(writing: WireSurfaceGrid['x']['writing']): WireSurfaceGrid {
         x: { title: 'Strike', values: [0.5, 1.25, 2], scale: 'proportional', writing, formatCode: null, formatScript: null },
         y: { title: 'Tenor', values: ['1M', '1Y'], scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: [[1, 2, 3], [4, 5, 6]],
-        method: null, interpolated: null, zTitle: 'Vol', zScale: 'proportional', centre: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     };
 }
 
@@ -147,11 +471,57 @@ describe('a surface .NET wrote', () => {
         expect(read.writeZ(0.25)).toBe('25.0%');
     });
 
+    it('ADR-0948: whether a surface is first seen flat and the values of its contour lines cross with it', () => {
+        const wire = grid(null);
+        expect([readSurface(wire).flat, readSurface(wire).contours]).toEqual([false, undefined]);
+        const read = readSurface({ ...wire, flat: true, contours: [2.5, 4] });
+        expect([read.flat, read.contours]).toEqual([true, [2.5, 4]]);
+    });
+
+    it('ADR-0967: what a surface is coloured by crosses with its writing and its centre, and so do its lines alone, its floor\'s contours and its sampling', () => {
+        const wire = grid(null);
+        const plain = readSurface(wire);
+        expect([plain.colour, plain.wireframe, plain.floorContours, plain.x.writeTick(1.5)]).toEqual([undefined, false, false, '1.5']);
+        const read = readSurface({
+            ...wire, wireframe: true, floorContours: true,
+            colour: {
+                title: 'Change', values: [[-0.01, 0, 0.02], [null, 0.01, 0.03]], texts: null, formatCode: '0.0%', formatScript: null, centre: 0,
+            },
+        });
+        expect([read.colour?.title, read.colour?.centre, read.wireframe, read.floorContours]).toEqual(['Change', 0, true, true]);
+        expect(read.writeColour(0.02)).toBe('2.0%');
+        const texts = readSurface({
+            ...wire, colour: { title: 'Volume', values: [[1200, 2, 3], [4, 5, 6]], texts: [[1200, '1,200 lots']], formatCode: null, formatScript: null, centre: null },
+        });
+        expect(texts.writeColour(1200)).toBe('1,200 lots');
+    });
+
+    it('ADR-0967: a grid .NET sampled is a sampled one in the browser too', () => {
+        const wire = grid('plain');
+        const y: WireSurfaceGrid['y'] = { title: 'Years', values: [0.25, 1.75], scale: 'categories', writing: 'plain', formatCode: null, formatScript: null };
+        const labels = (sampled: boolean): readonly (string | null)[] => surfaceMesh(readSurface({ ...wire, x: { ...wire.x, scale: 'categories' }, y, sampled })).yLines.map(l => l.label);
+        expect(labels(false)).toEqual(['0.25', '1.75']);
+        expect(labels(true)).not.toContain('0.25');
+    });
+
+    it('ADR-0968: the surface another is compared with, its quoted points and its levels cross with it', () => {
+        const wire = grid(null);
+        const plain = readSurface(wire);
+        expect([plain.compared, plain.difference, plain.quotes, plain.levels]).toEqual([undefined, false, [], []]);
+        const read = readSurface({
+            ...wire, difference: true, compared: { title: 'Yesterday', values: [[1, 1, null], [4, 4, 4]] },
+            quotes: [{ x: 1, y: '1M', z: 1.5, name: 'A' }, { x: 2, y: '1Y', z: 5, name: null }], levels: [{ value: 4, name: 'Limit', tone: 'negative' }, { value: 2, name: 'Watch', tone: null }],
+        });
+        expect([read.compared?.title, read.compared?.values, read.difference]).toEqual(['Yesterday', [[1, 1, null], [4, 4, 4]], true]);
+        expect(read.quotes).toEqual([{ x: 1, y: '1M', z: 1.5, name: 'A' }, { x: 2, y: '1Y', z: 5 }]);
+        expect(read.levels).toEqual([{ value: 4, name: 'Limit', tone: 'negative' }, { value: 2, name: 'Watch' }]);
+    });
+
     it('ADR-0370: a mesh\'s plain writing reaches its axes', () => {
         const mesh = readSurface({
             form: 'triangles', xTitle: 'x', yTitle: 'y', xScale: 'proportional', yScale: 'proportional', xWriting: 'plain', yWriting: null,
             xFormatCode: null, yFormatCode: null, xFormatScript: null, yFormatScript: null,
-            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, zTexts: null,
+            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null,
             zFormatCode: null, zFormatScript: null, notes: [],
         });
         expect(mesh.x.writeValue(1)).toBe(mesh.x.writeTick(1));
@@ -200,20 +570,45 @@ describe('the chart the component attached', () => {
 });
 
 // A grid of `side` by `side` values.
-const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify({
+const surfaceWire = (circuit = false, side = 2) => ({
     circuit,
-    options: { width: 640, height: 420, sliceWidth: 420, density: 'standard', title: null, description: null, view: null, slice: null, fileName: null, hears: [] },
+    options: { width: 640, height: 420, sliceWidth: 420, density: 'standard', title: null, description: null, view: null, slice: null, slices: null, slicesHeard: 0, fileName: null, hears: [], razorSlots: null },
     definition: {
         form: 'grid',
         x: { title: 'x', values: Array.from({ length: side }, (_, i) => i + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         y: { title: 'y', values: Array.from({ length: side }, (_, j) => j + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: Array.from({ length: side }, (_row, j) => Array.from({ length: side }, (_column, i) => i + j * side + 1)),
-        method: null, interpolated: null, zTitle: 'z', zScale: 'proportional', centre: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], slices: [], seenFrom: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     },
     generation: 1,
 });
 
+const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify(surfaceWire(circuit, side));
+
 describe('the surface the component attached', () => {
+
+    it('ADR-0969, spine rule 6: slices cross whole and numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wire = surfaceWire();
+        const update = (slices: readonly object[], slicesHeard: number): string => JSON.stringify({ circuit: false, options: { ...wire.options, hears: ['slicesChanged'], slices, slicesHeard } });
+        const surface = await attachSurface(element, dotnet, JSON.stringify({ ...wire, options: { ...wire.options, hears: ['slicesChanged'], slices: [{ axis: 'y', value: 1 }] } }));
+        const box = element.querySelector('.ex-chart-surface-box');
+        const key = (name: string, ctrlKey = false): void => { box?.dispatchEvent(new KeyboardEvent('keydown', { key: name, ctrlKey, bubbles: true })); };
+        const drawnSlices = (): number => element.querySelectorAll('.ex-chart-surface-slice').length;
+        expect(drawnSlices()).toBe(1);
+        key('Enter');
+        key('ArrowUp');
+        key('Enter', true);
+        const both = [{ axis: 'y', value: 1 }, { axis: 'y', value: 2 }];
+        expect(dotnet.heard).toEqual([{ kind: 'slicesChanged', payload: { raised: 1, slices: both } }]);
+        // Written before .NET had heard it: it takes nothing away.
+        await surface.update(update([{ axis: 'y', value: 1 }], 0));
+        expect(drawnSlices()).toBe(2);
+        await surface.update(update([{ axis: 'y', value: 2 }], 1));
+        expect(drawnSlices()).toBe(1);
+        surface.dispose();
+    });
 
     it('ADR-0370: the surface draws, and its SVG text is there until it stops', async () => {
         const surface = await attachSurface(root(), new FakeDotNet(), surfaceJson(false));
@@ -307,6 +702,46 @@ describe('the Consumer\'s own script', () => {
     });
 });
 
+// A chart of two regions, whose outlines cross beside it.
+const onMap = (wire: WireDefinition): WireDefinition => ({
+    ...wire, axis: { ...wire.axis, values: 'labels', labels: ['West', 'East'] }, series: [series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null })],
+    map: { outlines: null, places: [], centre: null, title: null, extent: null },
+});
+
+const regions = (element: HTMLElement): number => element.querySelectorAll('.ex-chart-map-region').length;
+
+describe('ADR-0961: the outlines of a map cross once', () => {
+    const outlines: readonly WireOutline[] = [['West', [0, 40, 10, 40, 10, 50, 0, 50]], ['East', [10, 40, 20, 40, 20, 50, 10, 50]]];
+
+    it('ADR-0961: the charts after stand on those the first came with, and so does one after a chart on no map', async () => {
+        const element = root();
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, outlines, definition: onMap(definition()), generation: 1 } satisfies WireChart));
+        expect(regions(element)).toBe(2);
+        await chart.update(JSON.stringify({ circuit: false, options, definition: definition(), generation: 2 } satisfies WireChart));
+        expect(regions(element)).toBe(0);
+        const places = { outlines: [], places: [{ name: 'West', longitude: 5, latitude: 45 }], centre: null, title: null, extent: null };
+        await chart.update(JSON.stringify({ circuit: false, options, definition: { ...onMap(definition()), map: places }, generation: 3 } satisfies WireChart));
+        expect(regions(element)).toBe(0);
+        await chart.update(JSON.stringify({ circuit: false, options, definition: onMap(definition()), generation: 4 } satisfies WireChart));
+        expect(regions(element)).toBe(2);
+        await chart.update(JSON.stringify({ circuit: false, options, outlines: outlines.slice(0, 1), definition: onMap(definition()), generation: 5 } satisfies WireChart));
+        expect(regions(element)).toBe(1);
+        chart.dispose();
+    });
+
+    it('ADR-0961, ADR-0420: they are kept where the chart they came with is refused, as .NET does not send them again', async () => {
+        const element = root();
+        const wire = onMap(definition());
+        const refused = { ...wire, axis: { ...wire.axis, formatScript: { module: '/no-such-module.js', export: 'write' } } };
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, outlines, definition: refused, generation: 1 } satisfies WireChart));
+        expect(element.querySelector('[role=alert]')).not.toBeNull();
+        await chart.update(JSON.stringify({ circuit: false, options, definition: wire, generation: 2 } satisfies WireChart));
+        expect(element.querySelector('[role=alert]')).toBeNull();
+        expect(regions(element)).toBe(2);
+        chart.dispose();
+    });
+});
+
 /** .NET as the Razor Chrome's slots reach it: each call recorded, a held one with what it stands for. */
 class SlotDotNet implements DotNetHandle {
     readonly calls: { readonly method: string; readonly args: readonly unknown[] }[] = [];
@@ -366,7 +801,7 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         // The toolbar is asked of .NET with its commands and words, and stands only once .NET drew it.
         const toolbar = dotnet.last('toolbar');
         expect(toolbar.data).toMatchObject({ filters: null, words: { apply: 'Apply', downloads: 'Download' } });
-        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.reset-range', label: 'Reset range', enabled: false, expanded: null, title: null });
+        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.reset-range', label: 'Reset range', enabled: false, expanded: null, pressed: null, title: null });
         expect(element.querySelector('.ex-chart-toolbar')).toBeNull();
         const contents = drawn(toolbarMarkup, toolbar.version);
         chart.slotRendered(toolbar.id, toolbar.version, contents);
@@ -382,10 +817,10 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         field(filters, '[data-ex-chart-from]').value = '2';
         field(filters, '[data-ex-chart-to] input').value = '8';
         press(filters, '[data-ex-chart-apply]');
-        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, range: { from: 2, to: 8 } }] }]);
+        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 1, range: { from: 2, to: 8 } }] }]);
         // Reset range returns the range, and the fields with it, before .NET has drawn anything again.
         press(filters, '[data-ex-command="exchart.reset-range"]');
-        expect(dotnet.calls.at(-1)).toMatchObject({ method: 'Heard', args: ['rangeChanged', { generation: 1, range: null }] });
+        expect(dotnet.calls.at(-1)).toMatchObject({ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 2, range: null }] });
         expect(field(filters, '[data-ex-chart-from]').value).toBe('');
         expect(field(filters, '[data-ex-chart-to] input').value).toBe('');
         chart.dispose();
@@ -427,6 +862,235 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.dispose();
     });
 
+    it('ADR-0969: a surface\'s toolbar is asked of .NET, its sides among its commands, and theirs runs in the browser', async () => {
+        const dotnet = new SlotDotNet();
+        const element = root();
+        const wire = surfaceWire();
+        const surface = await attachSurface(element, dotnet, JSON.stringify({ ...wire, options: { ...wire.options, hears: ['viewChanged'], razorSlots: ['toolbar'] } }));
+        const toolbar = dotnet.last('toolbar');
+        expect(toolbar.data).toMatchObject({ filters: null, words: { views: 'View' } });
+        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.surface.view.front', label: 'Front', enabled: true, expanded: null, pressed: null, title: null });
+        const contents = drawn('<button data-ex-command="exchart.surface.view.front">Front</button>', toolbar.version);
+        surface.slotRendered(toolbar.id, toolbar.version, contents);
+        expect(contents.parentElement?.classList.contains('ex-chart-toolbar-slot')).toBe(true);
+        press(contents, '[data-ex-command="exchart.surface.view.front"]');
+        expect(dotnet.calls.find(call => call.method === 'Heard')?.args).toEqual(['viewChanged', expect.objectContaining({ yaw: 0, pitch: 0 })]);
+        surface.dispose();
+        expect(contents.parentElement?.hidden).toBe(true);
+        expect(dotnet.calls.filter(call => call.method === 'UnmountSlot')).toEqual([]);
+    });
+
+    it('ADR-0935: a selection crosses by series with the Row Keys .NET sent, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...selecting({}), definition: definition(), generation: 1 }));
+        const pale = (): boolean => element.querySelector('.ex-chart-has-selection') !== null;
+        clickAt(element, 1, 0);
+        expect(dotnet.heard).toEqual([{ kind: 'selectionChanged', payload: { generation: 1, raised: 1, selected: [{ id: 'bonds', positions: [10], rows: [7] }] } }]);
+        expect(pale()).toBe(true);
+        // Written before .NET had heard it, so it says nothing of it (spine rule 6).
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds' })));
+        expect(pale()).toBe(true);
+        // .NET heard it, and the page kept none of it.
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1, selected: [{ id: 'bonds', positions: [0], rows: ['a'] }] })));
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1 })));
+        expect(pale()).toBe(false);
+        expect(dotnet.heard).toHaveLength(1);
+        chart.dispose();
+    });
+
+    it('ADR-0942, CH-83: a list of Sketches crosses whole as JSON, numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const level = { id: 'l', kind: 'level' as const, from: { value: 5 } };
+        const drawing = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['sketchesChanged'], sketches: [level], ...change } });
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...drawing({}), definition: definition(), generation: 1 }));
+        const strike = (key: string): void => {
+            element.querySelector('.ex-chart-sketch-stop')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        };
+        const count = (): number => element.querySelectorAll('.ex-chart-sketch').length;
+        strike('Delete');
+        expect([dotnet.heard, count()]).toEqual([[{ kind: 'sketchesChanged', payload: { raised: 1, sketches: [] } }], 0]);
+        // Written before .NET had heard it, so it does not bring back what the user took away (spine rule 6).
+        await chart.update(JSON.stringify(drawing({ title: 'Bonds' })));
+        expect(count()).toBe(0);
+        // .NET heard it, and its page undid it.
+        await chart.update(JSON.stringify(drawing({ title: 'Bonds', sketchesHeard: 1 })));
+        expect(count()).toBe(1);
+        // A page that hears nothing has a chart nobody draws on.
+        await chart.update(JSON.stringify(drawing({ hears: [], sketchesHeard: 1 })));
+        expect([count(), element.querySelector('.ex-chart-sketch-stop'), element.querySelector('.ex-chart-draw')]).toEqual([1, null, null]);
+        chart.dispose();
+    });
+
+    it('ADR-0939: the periods a definition offers and the one a range says cross, and a press says the period and where it begins', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        // The days of 100 in a row, the last 2026-12-24.
+        const days = Array.from({ length: 100 }, (_, i) => 739_973 - 99 + i);
+        const wire = definition(series({ kind: 'level', x: days, y: days, names: null, rows: null }));
+        const dated = { ...wire, axis: { ...wire.axis, values: 'dates' as const, periods: ['1 month', 'all'] } };
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ range: { period: '1 month' } }), definition: dated, generation: 1 }));
+        const pressed = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-periods button')].map(button => button.getAttribute('aria-pressed'));
+        expect(pressed()).toEqual(['true', 'false']);
+        press(element, '.ex-chart-period-all');
+        press(element, '.ex-chart-period-1-month');
+        expect(dotnet.heard).toEqual([
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: null } },
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: { period: '1 month', from: 739_973 - 29 } } },
+        ]);
+        expect(pressed()).toEqual(['true', 'false']);
+        chart.dispose();
+    });
+
+    it('ADR-0934: the Navigator a definition asks for and the whole it is a part of cross, the whole\'s own functions with it', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const whole = navigated(Array.from({ length: 101 }, (_, i) => i));
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ range: { from: 20, to: 40 } }), definition: { ...navigated([20, 30, 40]), whole }, generation: 1 }));
+        const said = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-navigator-handle')].map(handle => handle.getAttribute('aria-valuenow'));
+        expect(said()).toEqual(['20', '40']);
+        const end = element.querySelector('.ex-chart-navigator-to');
+        end?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        end?.dispatchEvent(new KeyboardEvent('keyup', { key: 'End', bubbles: true }));
+        expect(dotnet.heard).toEqual([{ kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 20, to: 100 } } }]);
+        chart.dispose();
+        const price = { module: './m.js', export: 'price' };
+        expect(scriptsOf({ ...navigated([0, 1]), whole: navigated([0, 1], price) })).toEqual([price]);
+    });
+
+    it('ADR-0818: the Crosshair a definition asks for crosses', async () => {
+        const element = root();
+        const wire = definition(series({ kind: 'level', x: [0, 1, 2], names: null, rows: null }));
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, definition: { ...wire, axis: { ...wire.axis, crosshair: true } }, generation: 1 }));
+        const said = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-crosshair-text')].map(text => text.textContent);
+        expect(said()).toEqual([]);
+        element.querySelector<HTMLElement>('.ex-chart-reader')?.focus();
+        expect(said()).toHaveLength(2);
+        chart.dispose();
+    });
+
+    it('ADR-0933: a range .NET wrote before it had heard the last undoes nothing done since, and what zooms the chart crosses', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wide = definition(series({ kind: 'level', x: Array.from({ length: 101 }, (_, i) => i), y: Array.from({ length: 101 }, (_, i) => i), names: null, rows: null }));
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ zoom: 'wheel' }), definition: wide, generation: 1 }));
+        const reader = element.querySelector('.ex-chart-reader');
+        if (!(reader instanceof HTMLElement)) throw new Error('No reader.');
+        const strike = (key: string): void => {
+            for (const type of ['keydown', 'keyup']) reader.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+        };
+        const shown = (): string | null | undefined => element.querySelector('.ex-chart-axes')?.textContent;
+        reader.focus();
+        strike('+');
+        strike('+');
+        const twice = { from: 0, to: 44 };
+        expect(dotnet.heard).toEqual([
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 0, to: 67 } } }, { kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: twice } },
+        ]);
+        const zoomed = shown();
+        // The page handed back the first before .NET had heard the second.
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 1, range: { from: 0, to: 67 } })));
+        expect(shown()).toBe(zoomed);
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 2, range: twice })));
+        expect(shown()).toBe(zoomed);
+        // One of the page's own stands.
+        await chart.update(JSON.stringify(ranging({ zoom: 'wheel', title: 'Bonds', rangeHeard: 2, range: { from: 50, to: 100 } })));
+        expect(shown()).not.toBe(zoomed);
+        const hit = element.querySelector('.ex-chart-hit');
+        const plain = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+        hit?.dispatchEvent(plain);
+        expect(plain.defaultPrevented).toBe(true);
+        await chart.update(JSON.stringify(ranging({ zoom: 'withCtrl', title: 'Bonds', rangeHeard: 2, range: { from: 50, to: 100 } })));
+        const left = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+        hit?.dispatchEvent(left);
+        expect(left.defaultPrevented).toBe(false);
+        chart.dispose();
+    });
+
+    it('ADR-0931: the series the user follows is told by its key, and as null when it is let go, and the page\'s is paled round', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const wire = navigated([0, 1, 2]);
+        const lines: WireDefinition = { ...wire, series: ['a', 'b'].flatMap(id => wire.series.map(own => ({ ...own, id, name: id.toUpperCase() }))) };
+        const heard: WireChart = { circuit: false, options: { ...options, hears: ['followedSeriesChanged'], followedSeries: 'a' } };
+        await attachChart(element, dotnet, JSON.stringify({ ...heard, definition: lines, generation: 1 }));
+        const paled = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-paler')].map(s => s.getAttribute('data-series'));
+        expect(paled()).toEqual(['b']);
+        element.querySelector('.ex-chart-legend-entry[data-series="b"]')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+        expect(paled()).toEqual(['a']);
+        element.dispatchEvent(new PointerEvent('pointerleave'));
+        expect([paled(), dotnet.heard]).toEqual([['b'], [{ kind: 'followedSeriesChanged', payload: 'b' }, { kind: 'followedSeriesChanged', payload: null }]]);
+    });
+
+    it('ADR-0937: the positions that open, the names gone into and the whole list a click asks for cross as they are, whatever definition it was taken on', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const desks = desksOf(['Rates', 'FX']);
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...opening(['Americas']), definition: { ...desks, axis: { ...desks.axis, opens: [1] } }, generation: 1 }));
+        expect([...element.querySelectorAll('.ex-chart-trail li')].map(li => li.textContent)).toEqual(['All', 'Americas']);
+        clickAt(element, 0.25, 0.9);
+        expect(dotnet.heard, 'Rates has nothing under it').toEqual([]);
+        clickAt(element, 0.75, 0.9);
+        expect(dotnet.heard).toEqual([{ kind: 'openedChanged', payload: ['Americas', 'FX'] }]);
+        await chart.update(JSON.stringify({ ...opening(['Americas', 'FX']), definition: desks, generation: 2 }));
+        expect(element.querySelector('.ex-chart-trail [aria-current]')?.textContent).toBe('FX');
+        chart.dispose();
+    });
+
+    it('ADR-0932: charts told one name are read and narrowed together, each raising its own range, and nothing of the reading crosses', async () => {
+        const told = (sync: string | null): WireChart => ({
+            circuit: false, options: { ...options, hears: ['rangeChanged'], sync }, definition: definition(series({ kind: 'level', x: [0, 5, 10], names: null, rows: null })), generation: 1,
+        });
+        const nets = [new FakeDotNet(), new FakeDotNet(), new FakeDotNet()] as const;
+        const elements = [root(), root(), root()] as const;
+        const charts = await Promise.all([
+            attachChart(elements[0], nets[0], JSON.stringify(told('one'))),
+            attachChart(elements[1], nets[1], JSON.stringify(told('one'))),
+            attachChart(elements[2], nets[2], JSON.stringify(told('two'))),
+        ]);
+        const read = (): (string | undefined)[] => elements.map(e => e.querySelector('.ex-chart-tooltip-position')?.textContent);
+        const layer = elements[0].querySelector('.ex-chart-hit');
+        if (!(layer instanceof HTMLElement)) throw new Error('No hit layer.');
+        const send = (type: string, across: number): void => {
+            const at: PointerEventInit & Pick<MouseEvent, 'offsetX' | 'offsetY'> = { offsetX: parseFloat(layer.style.width) * across, offsetY: 50, bubbles: true, pointerId: 1, button: 0 };
+            layer.dispatchEvent(new PointerEvent(type, at));
+        };
+        send('pointermove', 0.5);
+        expect(read()).toEqual(['5', '5', undefined]);
+        expect(nets.flatMap(net => net.heard)).toEqual([]);
+        send('pointerdown', 0.5);
+        send('pointermove', 1);
+        send('pointerup', 1);
+        const narrowed = { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: { from: 5, to: 10 } } };
+        expect(nets.map(net => net.heard)).toEqual([[narrowed], [narrowed], []]);
+        // Handed another, a chart leaves those of the one before; and .NET's refusal of one's range returns the others'.
+        const [first, second] = charts;
+        first.dropRange(1);
+        expect(nets[1].heard.at(-1)).toEqual({ kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: null } });
+        await second.update(JSON.stringify({ circuit: false, options: { ...options, sync: null } }));
+        send('pointermove', 0);
+        expect(read()).toEqual(['0', undefined, undefined]);
+        charts.forEach(chart => { chart.dispose(); });
+    });
+
+    it('ADR-0935, spine rule 6: a selection .NET refused as made on replaced data is raised again once the new is drawn, in its terms and under its number', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...selecting({}), definition: desksOf(['Rates', 'FX']), generation: 1 }));
+        clickAt(element, 0.25, 0.9);
+        // The names moved: the selection goes with its own, and .NET hears of it with the definition that moved it.
+        const drawing = chart.update(JSON.stringify({ ...selecting({}), definition: desksOf(['Credit', 'FX', 'Rates']), generation: 2 }));
+        const again = chart.raiseSelection();
+        await Promise.all([drawing, again]);
+        expect(dotnet.heard.map(h => h.payload)).toEqual([
+            { generation: 1, raised: 1, selected: [{ id: 'bonds', positions: [0], rows: null }] },
+            { generation: 2, raised: 2, selected: [{ id: 'bonds', positions: [2], rows: null }] },
+            { generation: 2, raised: 3, selected: [{ id: 'bonds', positions: [2], rows: null }] },
+        ]);
+        chart.dispose();
+    });
+
     it('ADR-0410, spine rule 6: ends typed into fields .NET drew, before the browser hears they were drawn, are the ones applied', async () => {
         const dotnet = new SlotDotNet();
         const chart = await attachChart(root(), dotnet, JSON.stringify({
@@ -446,7 +1110,7 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.slotRendered(opened.id, opened.version, contents);
         expect([field(contents, '[data-ex-chart-from]').value, field(contents, '[data-ex-chart-to] input').value]).toEqual(['2', '8']);
         press(contents, '[data-ex-chart-apply]');
-        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, range: { from: 2, to: 8 } }] }]);
+        expect(dotnet.calls.filter(call => call.method === 'Heard')).toEqual([{ method: 'Heard', args: ['rangeChanged', { generation: 1, raised: 1, range: { from: 2, to: 8 } }] }]);
         chart.dispose();
     });
 
@@ -515,6 +1179,91 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         const { held: number } = held.args[1] as { held: number };
         const taken = await chart.take(number);
         expect(taken.byteLength).toBeGreaterThan(0);
+        chart.dispose();
+    });
+});
+
+const only = (...each: readonly WireUpdate[]): WireUpdates => ({ each, texts: null });
+const line = (overrides: Partial<WireSeries> = {}): WireDefinition => definition(series({ kind: 'level', x: [0, 1, 2], y: [3, 4, 5], names: null, rows: null, ...overrides }));
+
+describe('a chart .NET sends what came alone (ADR-0938)', () => {
+    const none: WireUpdate = { points: [], bars: [], from: null, referenceLines: null, eventMarks: null, notes: null };
+    const came = (x: number, y: number | null, texts: WireUpdate['points'][number]['texts'] = null): WireUpdate =>
+        ({ ...none, points: [{ id: 'bonds', x: [x], y: [y], names: null, rows: null, parts: null, texts }] });
+
+    it('ADR-0938: every part of an update crosses, and what it leaves as it was crosses as none', () => {
+        const wire = { ...line(), notes: ['Before'] };
+        const before = readDefinition(wire);
+        const point = readUpdates(before, only(came(3, 6)), new HeldTexts());
+        expect(point.series[0]?.points.map(p => [p.x, p.y])).toEqual([[0, 3], [1, 4], [2, 5], [3, 6]]);
+        expect(point.notes).toEqual(['Before']);
+        const all: WireUpdate = {
+            ...came(4, null), from: 1, notes: ['After'], eventMarks: [{ at: 2, name: 'Fix', text: null, series: null, tone: null }],
+            referenceLines: [{ name: 'Limit', at: 5, from: null, to: null, axis: 'left', panel: null, tone: 'negative', reach: true, method: null }],
+        };
+        const next = readUpdates(point, only(all), new HeldTexts());
+        expect(next.series[0]?.points.map(p => [p.x, p.y])).toEqual([[1, 4], [2, 5], [3, 6], [4, null]]);
+        expect([next.notes, next.eventMarks.map(m => m.name), next.referenceLines.map(l => l.at)]).toEqual([['After'], ['Fix'], [5]]);
+        expect(next.updatesSince(before)).toHaveLength(2);
+        const bars = definition(series({ kind: 'priceRange', x: [], y: [], names: null, rows: null, bars: [[1, 10, 12, 9, 11, 5]] }));
+        const candles = readDefinition({ ...bars, axis: { ...bars.axis, values: 'dates' } });
+        const row = readUpdates(candles, only({ ...none, bars: [{ id: 'bonds', bars: [[2, 11, 13, 10, 12, null]] }] }), new HeldTexts()).series[0];
+        expect(row?.bars.map(b => [b.x, b.open, b.high, b.low, b.close, b.volume])).toEqual([[1, 10, 12, 9, 11, 5], [2, 11, 13, 10, 12, null]]);
+    });
+
+    it('ADR-0938, ADR-0370: a value that came is written by the text it came with, in place of one the number had before it was let go of', () => {
+        const texts = new HeldTexts();
+        const before = readDefinition(line({ texts: [[3, '3.00']] }), undefined, texts);
+        const written = (value: number): string | undefined => before.series[0]?.format?.(value);
+        readUpdates(before, only(came(3, 6.5, [[6.5, '6.50']]), came(0, 7, [[7, '7']])), texts);
+        expect([3, 6.5, 7].map(written)).toEqual(['3.00', '6.50', '7']);
+        readUpdates(before, only(came(4, 3, [[3, '3']])), texts);
+        expect(written(3)).toBe('3');
+        // Of all it was sent, what is still held is all it keeps.
+        readUpdates(before, { each: [came(5, 8, [[8, '8.00']])], texts: [{ id: 'bonds', texts: [[8, '8.00']] }] }, texts);
+        expect([6.5, 8].map(written)).toEqual(['6.5', '8.00']);
+        expect(() => { texts.add('fx', []); }).toThrow('Internal: .NET sent texts for \'fx\', which it had not said it writes.');
+        expect(() => { texts.keep('fx', []); }).toThrow('Internal: .NET sent texts for \'fx\'');
+    });
+
+    it('ADR-0938: the chart is drawn with what came, marked unless the page wants none, and a click is on its number', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options, definition: line(), generation: 1 } satisfies WireChart));
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 2 } satisfies WireChart))).toBe(true);
+        expect(element.querySelectorAll('.ex-chart-updated-mark')).toHaveLength(1);
+        clickAt(element, 1, 0);
+        expect(dotnet.heard).toEqual([{ kind: 'pointClick', payload: { generation: 2, seriesId: 'bonds', position: 3, row: null } }]);
+        await chart.updateBy(JSON.stringify({ circuit: false, options: { ...options, marksUpdates: false }, updates: only(came(4, 6)), generation: 3 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-updated-mark')).toBeNull();
+        chart.dispose();
+    });
+
+    it('ADR-0963: the chart moves as .NET says, and not where it says nothing', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: false }));
+        const element = root();
+        const isMoving = (): boolean => element.querySelector('.ex-chart-moving') !== null || element.classList.contains('ex-chart-moving');
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, definition: beginningAt(5), generation: 1 } satisfies WireChart));
+        await chart.update(JSON.stringify({ circuit: false, options, definition: beginningAt(7), generation: 2 } satisfies WireChart));
+        expect(isMoving()).toBe(false);
+        const moved = { ...options, motion: { duration: 250, opening: false } };
+        await chart.update(JSON.stringify({ circuit: false, options: moved, definition: beginningAt(9), generation: 3 } satisfies WireChart));
+        expect(isMoving()).toBe(true);
+        chart.dispose();
+        vi.unstubAllGlobals();
+    });
+
+    it('ADR-0938, ADR-0420: where a script was refused in the chart\'s place there is nothing to update, and .NET is told to send it whole', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const refused = line({ formatScript: { module: '/no-such-module.js', export: 'write' } });
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options, definition: refused, generation: 1 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-source-refusal')).not.toBeNull();
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 2 } satisfies WireChart))).toBe(false);
+        expect(element.querySelector('.ex-chart-source-refusal')).not.toBeNull();
+        await chart.update(JSON.stringify({ circuit: false, options, definition: line(), generation: 2 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-source-refusal')).toBeNull();
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 3 } satisfies WireChart))).toBe(true);
         chart.dispose();
     });
 });

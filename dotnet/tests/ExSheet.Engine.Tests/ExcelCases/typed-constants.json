@@ -461,13 +461,11 @@
     {
       "id": "TYPED-054",
       "source": "observed",
-      "description": "A leading - before two References with a space between them is a Formula using the intersection operator, which the engine does not implement: refused by name. Excel makes it the Formula =-B2 C2, #NULL! (verification/2026-09-28-windows-excel-3)",
+      "description": "A leading - before two References with a space between them is the Formula =-B2 C2, whose cells share none: #NULL! (verification/2026-09-28-windows-excel-3)",
       "cells": {"A1": "-B2 C2"},
       "check": "A1",
-      "expect": {"refusedEntry": true},
-      "oracleSkip": "COM's Range.FormulaLocal keeps this as text, but typed with real keys Excel makes it a Formula (verification/2026-09-27-windows-excel/behaviours.md); ask by keys",
-      "engineDiffersByDecision": "ADR-0047, third run: the intersection of References is refused by name, not taken as text",
-      "excelExpect": {"value2": "#NULL!", "formula": "=-B2 C2"}
+      "expect": {"value2": "#NULL!", "formula": "=-B2 C2"},
+      "oracleSkip": "COM's Range.FormulaLocal keeps this as text, but typed with real keys Excel makes it a Formula (verification/2026-09-27-windows-excel/behaviours.md); ask by keys"
     }
   ]
 }

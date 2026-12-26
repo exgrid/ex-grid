@@ -40,6 +40,9 @@ public sealed record PivotReportSettings
     /// <summary>The culture's name as <see cref="ExGrid.Data.HeldCultures.NameOf"/> gives it: the .NET culture name, which carries a
     /// Consumer's own conventions where the culture has some (ADR-0511); the empty name is invariant.</summary>
     public string CultureName { get; init; } = "";
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882), or null for the day on the clock of the
+    /// machine the report is computed on.</summary>
+    public DateOnly? Today { get; init; }
     /// <summary>Resolved word overrides, by PivotWords or PivotDateWords identifier.</summary>
     public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
     /// <summary>The explicitly resolved label geometry, or null when widths are not requested.</summary>
@@ -54,13 +57,14 @@ public sealed record PivotReportSettings
         foreach (var id in PivotWords.Ids.Concat(PivotDateWords.Ids))
             if (options.Label?.Invoke(id) is { } word)
                 words[id] = word;
-        return new() { CultureName = ExGrid.Data.HeldCultures.NameOf(options.Culture), Words = words };
+        return new() { CultureName = ExGrid.Data.HeldCultures.NameOf(options.Culture), Words = words, Today = options.Today };
     }
     /// <summary>These explicit settings as local engine options.</summary>
     public PivotOptions ToOptions() => new()
     {
         Culture = ExGrid.Data.HeldCultures.Named(CultureName),
         Label = id => Words.TryGetValue(id, out var word) ? word : null,
+        Today = Today,
     };
 }
 
@@ -187,6 +191,9 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
 {
     /// <summary>Maximum label widths computed at the report source under the requested metrics.</summary>
     public IReadOnlyList<double> LabelWidths { get; init; } = [];
+    /// <summary>The numbers each Value Field's Conditional Formats turn on over the whole report (ADR-0913), the
+    /// Value Fields in their order and each one's rules in theirs; empty for a layout without a rule.</summary>
+    public IReadOnlyList<PivotConditionalScale> ConditionalScales { get; init; } = [];
     /// <summary>The changes the source still marks, newest first: a cell marked with one of them
     /// changed recently, and a Consumer stamps each the first time it shows it
     /// (<see cref="PivotChangeTimes"/>). A change leaves the list once the source's evidence for it
@@ -198,6 +205,10 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
     /// axis hides; empty for a layout with no filter. The engine judged them: the records behind a
     /// cell leave them out.</summary>
     public IReadOnlyList<PivotQueryField> FilteredItems { get; init; } = [];
+    /// <summary>The fields in Rows and Columns in ranges of numbers the data holds only whole ones of,
+    /// by the names the layout places them by (ADR-0783): such a range reads <c>20-29</c>, and any
+    /// other <c>20-30</c>. Empty where the source says of none.</summary>
+    public IReadOnlyList<string> WholeNumbers { get; init; } = [];
     /// <summary>The explicitly selected culture.</summary>
     [JsonIgnore] public CultureInfo Culture => ExGrid.Data.HeldCultures.Of(ExGrid.Data.HeldCultures.Named(Settings.CultureName));
     /// <summary>Whether the layout asks for no report.</summary>
@@ -225,8 +236,9 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
         if (row.Values.Count != ValueColumns.Count)
             throw new ArgumentException("The row is not a row of this report's columns.", nameof(row));
         var columnItems = valueColumn < 0 ? [] : ValueColumns[valueColumn].ColumnPath;
-        var (hidden, paths) = PivotValueFilters.DetailsHiding(PivotQuery.For(PivotValueFilters.JudgedAs(Layout, FilteredItems)));
-        return new PivotDetailsQuery(SourceVersion, row.RowPath, columnItems, hidden, start, count) { HiddenPaths = paths };
+        var query = PivotQuery.For(PivotValueFilters.JudgedAs(Layout, FilteredItems));
+        var (hidden, paths) = PivotValueFilters.DetailsHiding(query);
+        return new PivotDetailsQuery(SourceVersion, row.RowPath, columnItems, hidden, start, count) { HiddenPaths = paths, Groups = query.Groups };
     }
 }
 

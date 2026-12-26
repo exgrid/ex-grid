@@ -1,0 +1,2536 @@
+{
+  "about": "Many values at a position as a box with whiskers (ADR-0907): the figures the helper computes, where the boxes stand on every kind of axis and beside bars, what is cut, left out and said, the tooltip, the summary and the files, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0907: the quartiles are QUARTILE.INC's, and the whiskers the last value within 1.5 times the box",
+      "distribution": {"of": [[0, [3, 1, 4, 1, 5, 9, 2, 6, 5, 35]]]},
+      "expect": [
+        {"at": "boxes.0.lowerQuartile", "is": 2.25},
+        {"at": "boxes.0.median", "is": 4.5},
+        {"at": "boxes.0.upperQuartile", "is": 5.75},
+        {"at": "boxes.0.low", "is": 1},
+        {"at": "boxes.0.high", "is": 9},
+        {"at": "boxes.0.beyond", "is": [35]},
+        {"at": "boxes.0.mean", "is": 7.1},
+        {"at": "boxes.0.count", "is": 10},
+        {"at": "whiskers", "is": "the last value within 1.5 times the box's length"},
+        {"at": "quartiles", "is": "QUARTILE.INC"},
+        {"at": "missing", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0907: a value at the very reach of the whisker is not beyond it",
+      "distribution": {"of": [[0, [0, 10, 10, 20, 20, 35, -5]]]},
+      "expect": [
+        {"at": "boxes.0.lowerQuartile", "is": 5},
+        {"at": "boxes.0.upperQuartile", "is": 20},
+        {"at": "boxes.0.low", "is": -5},
+        {"at": "boxes.0.high", "is": 35},
+        {"at": "boxes.0.beyond", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0907: a rounding error beyond the reach of the whisker puts no value past it",
+      "distribution": {"of": [[0, [0.1, 0.1, 0.2, 0.3, 0.6]]]},
+      "expect": [
+        {"at": "boxes.0.lowerQuartile", "is": 0.1},
+        {"at": "boxes.0.upperQuartile", "is": 0.3},
+        {"at": "boxes.0.high", "is": 0.6},
+        {"at": "boxes.0.beyond", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0907: a whisker ends at the box where no value lies between the box and its reach",
+      "distribution": {"of": [[0, [1, 1, 1, 100]]]},
+      "expect": [
+        {"at": "boxes.0.low", "is": 1},
+        {"at": "boxes.0.lowerQuartile", "is": 1},
+        {"at": "boxes.0.median", "is": 1},
+        {"at": "boxes.0.upperQuartile", "is": 25.75},
+        {"at": "boxes.0.high", "is": 25.75},
+        {"at": "boxes.0.beyond", "is": [100]},
+        {"at": "boxes.0.mean", "is": 25.75}
+      ]
+    },
+    {
+      "name": "ADR-0907: the lowest and the highest value leave none beyond",
+      "distribution": {"of": [[0, [3, 1, 4, 1, 5, 9, 2, 6, 5, 35]]], "whiskers": "extremes"},
+      "expect": [
+        {"at": "boxes.0.low", "is": 1},
+        {"at": "boxes.0.high", "is": 35},
+        {"at": "boxes.0.beyond", "is": []},
+        {"at": "whiskers", "is": "the lowest and the highest value"}
+      ]
+    },
+    {
+      "name": "ADR-0907: two percentiles are PERCENTILE.INC's",
+      "distribution": {
+        "of": [
+          [
+            0,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63,
+              64,
+              65,
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73,
+              74,
+              75,
+              76,
+              77,
+              78,
+              79,
+              80,
+              81,
+              82,
+              83,
+              84,
+              85,
+              86,
+              87,
+              88,
+              89,
+              90,
+              91,
+              92,
+              93,
+              94,
+              95,
+              96,
+              97,
+              98,
+              99,
+              100,
+              101
+            ]
+          ]
+        ],
+        "percentiles": [5, 95]
+      },
+      "expect": [
+        {"at": "boxes.0.low", "is": 6},
+        {"at": "boxes.0.high", "is": 96},
+        {"at": "boxes.0.beyond", "is": [1, 2, 3, 4, 5, 97, 98, 99, 100, 101]},
+        {"at": "whiskers", "is": "percentiles 5 and 95"}
+      ]
+    },
+    {
+      "name": "ADR-0907: a percentile may have places",
+      "distribution": {"of": [[0, [1, 2, 3, 4, 5]]], "percentiles": [2.5, 97.5]},
+      "expect": [{"at": "boxes.0.low", "is": 1.1}, {"at": "boxes.0.high", "is": 4.9}, {"at": "whiskers", "is": "percentiles 2.5 and 97.5"}]
+    },
+    {
+      "name": "ADR-0907: a figure between two values has fifteen digits and no hair above them",
+      "distribution": {"of": [[0, [0.1, 0.2]]]},
+      "expect": [
+        {"at": "boxes.0.median", "is": 0.15},
+        {"at": "boxes.0.lowerQuartile", "is": 0.125},
+        {"at": "boxes.0.upperQuartile", "is": 0.175},
+        {"at": "boxes.0.mean", "is": 0.15}
+      ]
+    },
+    {
+      "name": "ADR-0907: a percentile's rank is counted exactly, so no figure is a hair off",
+      "distribution": {
+        "of": [
+          [
+            0,
+            [
+              0.0,
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9,
+              1.0,
+              1.1,
+              1.2,
+              1.3,
+              1.4,
+              1.5,
+              1.6,
+              1.7,
+              1.8,
+              1.9,
+              2.0,
+              2.1,
+              2.2,
+              2.3,
+              2.4,
+              2.5,
+              2.6,
+              2.7,
+              2.8,
+              2.9,
+              3.0,
+              3.1,
+              3.2,
+              3.3,
+              3.4,
+              3.5,
+              3.6,
+              3.7,
+              3.8,
+              3.9,
+              4.0,
+              4.1,
+              4.2,
+              4.3,
+              4.4,
+              4.5,
+              4.6,
+              4.7,
+              4.8,
+              4.9,
+              5.0,
+              5.1,
+              5.2,
+              5.3,
+              5.4,
+              5.5,
+              5.6,
+              5.7,
+              5.8,
+              5.9,
+              6.0,
+              6.1,
+              6.2,
+              6.3,
+              6.4,
+              6.5,
+              6.6,
+              6.7,
+              6.8,
+              6.9,
+              7.0,
+              7.1,
+              7.2,
+              7.3,
+              7.4,
+              7.5,
+              7.6,
+              7.7,
+              7.8,
+              7.9,
+              8.0,
+              8.1,
+              8.2,
+              8.3,
+              8.4,
+              8.5,
+              8.6,
+              8.7,
+              8.8,
+              8.9,
+              9.0,
+              9.1,
+              9.2,
+              9.3,
+              9.4,
+              9.5,
+              9.6,
+              9.7,
+              9.8,
+              9.9,
+              10.0,
+              10.1,
+              10.2,
+              10.3,
+              10.4,
+              10.5,
+              10.6,
+              10.7,
+              10.8,
+              10.9,
+              11.0,
+              11.1,
+              11.2,
+              11.3,
+              11.4,
+              11.5,
+              11.6,
+              11.7,
+              11.8,
+              11.9,
+              12.0,
+              12.1,
+              12.2,
+              12.3,
+              12.4,
+              12.5,
+              12.6,
+              12.7,
+              12.8,
+              12.9,
+              13.0,
+              13.1,
+              13.2,
+              13.3,
+              13.4,
+              13.5,
+              13.6,
+              13.7,
+              13.8,
+              13.9,
+              14.0,
+              14.1,
+              14.2,
+              14.3,
+              14.4,
+              14.5,
+              14.6,
+              14.7,
+              14.8,
+              14.9,
+              15.0,
+              15.1,
+              15.2,
+              15.3,
+              15.4,
+              15.5,
+              15.6,
+              15.7,
+              15.8,
+              15.9,
+              16.0,
+              16.1,
+              16.2,
+              16.3,
+              16.4,
+              16.5,
+              16.6,
+              16.7,
+              16.8,
+              16.9,
+              17.0,
+              17.1,
+              17.2,
+              17.3,
+              17.4,
+              17.5,
+              17.6,
+              17.7,
+              17.8,
+              17.9,
+              18.0,
+              18.1,
+              18.2,
+              18.3,
+              18.4,
+              18.5,
+              18.6,
+              18.7,
+              18.8,
+              18.9,
+              19.0,
+              19.1,
+              19.2,
+              19.3,
+              19.4,
+              19.5,
+              19.6,
+              19.7,
+              19.8,
+              19.9,
+              20.0,
+              20.1,
+              20.2,
+              20.3,
+              20.4,
+              20.5,
+              20.6,
+              20.7,
+              20.8,
+              20.9,
+              21.0,
+              21.1,
+              21.2,
+              21.3,
+              21.4,
+              21.5,
+              21.6,
+              21.7,
+              21.8,
+              21.9,
+              22.0,
+              22.1,
+              22.2,
+              22.3,
+              22.4,
+              22.5,
+              22.6,
+              22.7,
+              22.8,
+              22.9,
+              23.0,
+              23.1,
+              23.2,
+              23.3,
+              23.4,
+              23.5,
+              23.6,
+              23.7,
+              23.8,
+              23.9,
+              24.0,
+              24.1,
+              24.2,
+              24.3,
+              24.4,
+              24.5,
+              24.6,
+              24.7,
+              24.8,
+              24.9
+            ]
+          ]
+        ],
+        "percentiles": [5, 95]
+      },
+      "expect": [{"at": "boxes.0.low", "is": 1.245}, {"at": "boxes.0.high", "is": 23.655}]
+    },
+    {
+      "name": "ADR-0907: nor where a percentile has places that no binary number holds",
+      "distribution": {
+        "of": [
+          [
+            0,
+            [
+              0.0,
+              0.1,
+              0.2,
+              0.3,
+              0.4,
+              0.5,
+              0.6,
+              0.7,
+              0.8,
+              0.9,
+              1.0,
+              1.1,
+              1.2,
+              1.3,
+              1.4,
+              1.5,
+              1.6,
+              1.7,
+              1.8,
+              1.9,
+              2.0,
+              2.1,
+              2.2,
+              2.3,
+              2.4,
+              2.5,
+              2.6,
+              2.7,
+              2.8,
+              2.9,
+              3.0,
+              3.1,
+              3.2,
+              3.3,
+              3.4,
+              3.5,
+              3.6,
+              3.7,
+              3.8,
+              3.9,
+              4.0,
+              4.1,
+              4.2,
+              4.3,
+              4.4,
+              4.5,
+              4.6,
+              4.7,
+              4.8,
+              4.9,
+              5.0,
+              5.1,
+              5.2,
+              5.3,
+              5.4,
+              5.5,
+              5.6,
+              5.7,
+              5.8,
+              5.9,
+              6.0,
+              6.1,
+              6.2,
+              6.3,
+              6.4,
+              6.5,
+              6.6,
+              6.7,
+              6.8,
+              6.9,
+              7.0,
+              7.1,
+              7.2,
+              7.3,
+              7.4,
+              7.5,
+              7.6,
+              7.7,
+              7.8,
+              7.9,
+              8.0,
+              8.1,
+              8.2,
+              8.3,
+              8.4,
+              8.5,
+              8.6,
+              8.7,
+              8.8,
+              8.9,
+              9.0,
+              9.1,
+              9.2,
+              9.3,
+              9.4,
+              9.5,
+              9.6,
+              9.7,
+              9.8,
+              9.9,
+              10.0,
+              10.1,
+              10.2,
+              10.3,
+              10.4,
+              10.5,
+              10.6,
+              10.7,
+              10.8,
+              10.9,
+              11.0,
+              11.1,
+              11.2,
+              11.3,
+              11.4,
+              11.5,
+              11.6,
+              11.7,
+              11.8,
+              11.9,
+              12.0,
+              12.1,
+              12.2,
+              12.3,
+              12.4,
+              12.5,
+              12.6,
+              12.7,
+              12.8,
+              12.9,
+              13.0,
+              13.1,
+              13.2,
+              13.3,
+              13.4,
+              13.5,
+              13.6,
+              13.7,
+              13.8,
+              13.9,
+              14.0,
+              14.1,
+              14.2,
+              14.3,
+              14.4,
+              14.5,
+              14.6,
+              14.7,
+              14.8,
+              14.9,
+              15.0,
+              15.1,
+              15.2,
+              15.3,
+              15.4,
+              15.5,
+              15.6,
+              15.7,
+              15.8,
+              15.9,
+              16.0,
+              16.1,
+              16.2,
+              16.3,
+              16.4,
+              16.5,
+              16.6,
+              16.7,
+              16.8,
+              16.9,
+              17.0,
+              17.1,
+              17.2,
+              17.3,
+              17.4,
+              17.5,
+              17.6,
+              17.7,
+              17.8,
+              17.9,
+              18.0,
+              18.1,
+              18.2,
+              18.3,
+              18.4,
+              18.5,
+              18.6,
+              18.7,
+              18.8,
+              18.9,
+              19.0,
+              19.1,
+              19.2,
+              19.3,
+              19.4,
+              19.5,
+              19.6,
+              19.7,
+              19.8,
+              19.9,
+              20.0,
+              20.1,
+              20.2,
+              20.3,
+              20.4,
+              20.5,
+              20.6,
+              20.7,
+              20.8,
+              20.9,
+              21.0,
+              21.1,
+              21.2,
+              21.3,
+              21.4,
+              21.5,
+              21.6,
+              21.7,
+              21.8,
+              21.9,
+              22.0,
+              22.1,
+              22.2,
+              22.3,
+              22.4,
+              22.5,
+              22.6,
+              22.7,
+              22.8,
+              22.9,
+              23.0,
+              23.1,
+              23.2,
+              23.3,
+              23.4,
+              23.5,
+              23.6,
+              23.7,
+              23.8,
+              23.9,
+              24.0,
+              24.1,
+              24.2,
+              24.3,
+              24.4,
+              24.5,
+              24.6,
+              24.7,
+              24.8,
+              24.9
+            ]
+          ]
+        ],
+        "percentiles": [4.35, 99.9]
+      },
+      "expect": [{"at": "boxes.0.low", "is": 1.08315}, {"at": "boxes.0.high", "is": 24.8751}]
+    },
+    {
+      "name": "ADR-0907: a figure of small values has none either",
+      "distribution": {"of": [[0, [0.0301, 0.0304]]], "percentiles": [10, 90]},
+      "expect": [
+        {"at": "boxes.0.low", "is": 0.03013},
+        {"at": "boxes.0.lowerQuartile", "is": 0.030175},
+        {"at": "boxes.0.median", "is": 0.03025},
+        {"at": "boxes.0.high", "is": 0.03037}
+      ]
+    },
+    {
+      "name": "ADR-0907: nor one between two values of either sign",
+      "distribution": {"of": [[0, [-1000.1, 1000.2]]]},
+      "expect": [{"at": "boxes.0.median", "is": 0.05}, {"at": "boxes.0.lowerQuartile", "is": -500.025}, {"at": "boxes.0.mean", "is": 0.05}]
+    },
+    {
+      "name": "ADR-0907: a middle that ends on half a digit goes to the even one in both engines",
+      "distribution": {"of": [[0, [1234567890123, 1234567890123.25]]]},
+      "expect": [{"at": "boxes.0.median", "is": 1234567890123.12}]
+    },
+    {
+      "name": "ADR-0907: one value is a box of one height",
+      "distribution": {"of": [[0, [7]]]},
+      "expect": [
+        {"at": "boxes.0.low", "is": 7},
+        {"at": "boxes.0.lowerQuartile", "is": 7},
+        {"at": "boxes.0.median", "is": 7},
+        {"at": "boxes.0.upperQuartile", "is": 7},
+        {"at": "boxes.0.high", "is": 7},
+        {"at": "boxes.0.mean", "is": 7},
+        {"at": "boxes.0.count", "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0907: missing values are counted, and a position of none has a box of none",
+      "distribution": {"of": [[0, [1, null, 3]], [4, [null, null]]]},
+      "expect": [{"at": "missing", "is": 3}, {"at": "boxes.0.count", "is": 2}, {"at": "boxes.1.x", "is": 4}, {"at": "boxes.1.median", "is": null}]
+    },
+    {
+      "name": "ADR-0907: the values stand in any order, and so do the positions",
+      "distribution": {"of": [[5, [3, 1, 2]], [2, [9, 8, 7]]]},
+      "expect": [{"at": "boxes", "map": "x", "is": [5, 2]}, {"at": "boxes", "map": "median", "is": [2, 8]}]
+    },
+    {
+      "name": "ADR-0907: no value at all is no box",
+      "distribution": {"of": []},
+      "expect": [{"at": "boxes", "empty": true}, {"at": "missing", "is": 0}]
+    },
+    {
+      "name": "ADR-0907: a box stands from its lower to its upper quartile, with its median, its whiskers, its mean and what is beyond",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes.0.body", "near": 1e-06, "is": [154.625, 130.125]},
+        {"at": "panels.0.series.0.boxes", "map": "position", "is": [0, 1, 2]},
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [175, 341.8, 508.6], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [26, 26, 26], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "point", "is": [0, 1, 2], "near": 1e-06},
+        {"yOf": [0, "left", 1], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.medianY"},
+        {"yOf": [0, "left", 0.8], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.meanY"},
+        {"yOf": [0, "left", -6], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.caps.0"},
+        {"yOf": [0, "left", 8], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.caps.1"},
+        {"yOf": [0, "left", -20], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.beyondY.0"},
+        {"yOf": [0, "left", 11], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.beyondY.2"},
+        {"at": "panels.0.series.0.boxes.1.meanY", "is": null},
+        {"at": "panels.0.series.0.boxes.1.beyondY", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0907: the axis reaches every value beyond, and need not reach zero",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "VaR",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 40, 45, 50, 55, 60, {"beyond": [70]}]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.min", "above": 30}, {"at": "panels.0.left.max", "atLeast": 70}]
+    },
+    {
+      "name": "ADR-0907: it reaches zero where the series asks for it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "VaR",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 40, 45, 50, 55, 60]]},
+            "fromZero": true
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.min", "is": 0}]
+    },
+    {
+      "name": "ADR-0907: a whisker of no length is not drawn, and its cap is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "VaR",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 4, 4, 5, 6, 8]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes.0.whiskers", "count": true, "is": 1},
+        {"at": "panels.0.series.0.boxes.0.caps", "count": true, "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0907: two series stand side by side, a gap between them",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]]}
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 2, 3, 4, 5, 6], [1, 1, 3, 5, 7, 9]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [147.2, 314.0], "near": 1e-06},
+        {"at": "panels.0.series.1.boxes", "map": "x", "is": [202.8, 369.6], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [25.8, 25.8], "near": 1e-06},
+        {
+          "at": "notes",
+          "is": [
+            "2025, 2026: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: a hidden series leaves its place to the other",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]]}
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 2, 3, 4, 5, 6], [1, 1, 3, 5, 7, 9]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {"at": "panels.0.series", "count": true, "is": 1},
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [175, 341.8], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [26, 26], "near": 1e-06},
+        {
+          "at": "notes",
+          "is": [
+            "2026: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: they stand beside an Amount's bars, in places of one width",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          },
+          {"id": "a", "name": "Limit", "kind": "amount", "points": [[0, 5], [1, 6], [2, 7]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [147.2, 314.0, 480.8], "near": 1e-06},
+        {"at": "panels.0.series.1.bars", "map": "x", "is": [202.8, 369.6, 536.4], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0907: a line runs over them at the position itself",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          },
+          {"id": "t", "name": "Target", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [175, 341.8, 508.6], "near": 1e-06},
+        {"at": "panels.0.series.1.lines.0", "map": "x", "is": [175, 341.8, 508.6], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0907: on a down axis they lie",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"], "down": true},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [66.833333333, 148.5, 230.166666667], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [18.416666667, 18.416666667, 18.416666667], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "medianY", "is": [319.92, 332.04, 380.52], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "caps", "is": [[235.08, 404.76], [271.44, 368.4], [332.04, 429]], "near": 1e-06},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 65.4, "y": 26, "width": 484.8, "height": 245}}
+      ]
+    },
+    {
+      "name": "ADR-0907: on numbers the narrowest gap is their width, and the ends have room",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[1, 1, 2, 3, 4, 5], [2, 1, 2, 3, 4, 5], [4, 1, 2, 3, 4, 5]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [154.15, 279.25, 529.45], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [26, 26, 26], "near": 1e-06},
+        {"at": "panels.0.plot.x", "near": 1e-06, "is": 91.6},
+        {"at": "xInset", "near": 1e-06, "is": 62.55}
+      ]
+    },
+    {
+      "name": "ADR-0907: on dates each stands at its day",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[{"date": "2026-01-31"}, 1, 2, 3, 4, 5], [{"date": "2026-02-28"}, 1, 2, 3, 4, 5], [{"date": "2026-03-31"}, 1, 2, 3, 4, 5]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "x", "is": [172.124137931, 333.172413793, 511.475862069], "near": 1e-06},
+        {"at": "panels.0.series.0.boxes", "map": "halfWidth", "is": [26, 26, 26], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0907: the boxes of a series may be handed in any order",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[2, 1, 2, 3, 4, 5], [0, 2, 3, 4, 5, 6]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.series.0.boxes", "map": "position", "is": [2, 0]}, {"at": "panels.0.series.0.boxes", "map": "point", "is": [0, 1]}]
+    },
+    {
+      "name": "ADR-0907: values beyond on one device pixel are one circle",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 1, 2, 3, 4, 5, {"beyond": [9, 9.001, 9.002, 12]}]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.series.0.boxes.0.beyondY", "count": true, "is": 2}]
+    },
+    {
+      "name": "ADR-0907: a box that lacks a figure is not drawn, nor said to be",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 1, 2, 3, 4, 5], [1, null, null, null, null, null], [2, 1, 2, null, 4, 5]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "position", "is": [0]},
+        {
+          "at": "notes",
+          "is": [
+            "Daily P&L: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: an axis narrowed cuts a box at its edge, and drops what lies past it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 0, 2, 5, 8, 10, {"mean": 9, "beyond": [14]}], [1, 20, 21, 22, 23, 24]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yFrom": 4, "yTo": 6}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "map": "position", "is": [0]},
+        {"at": "panels.0.series.0.boxes.0.medianY", "isNot": null},
+        {"at": "panels.0.series.0.boxes.0.meanY", "is": null},
+        {"at": "panels.0.series.0.boxes.0.caps", "empty": true},
+        {"at": "panels.0.series.0.boxes.0.whiskers", "empty": true},
+        {"at": "panels.0.series.0.boxes.0.beyondY", "empty": true},
+        {"at": "panels.0.series.0.boxes", "map": "body", "is": [[271, 26]], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0907: a range narrowed leaves out the boxes outside it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 2}},
+      "expect": [{"at": "panels.0.series.0.boxes", "map": "position", "is": [1, 2]}]
+    },
+    {
+      "name": "ADR-0907: where they are narrower than three pixels none is drawn, and they are counted",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, 0, 2, 3, 4, 6],
+                [1, 1, 3, 4, 5, 7],
+                [2, 2, 4, 5, 6, 8],
+                [3, 3, 5, 6, 7, 9],
+                [4, 4, 6, 7, 8, 10],
+                [5, 5, 7, 8, 9, 11],
+                [6, 6, 8, 9, 10, 12],
+                [7, 0, 2, 3, 4, 6],
+                [8, 1, 3, 4, 5, 7],
+                [9, 2, 4, 5, 6, 8],
+                [10, 3, 5, 6, 7, 9],
+                [11, 4, 6, 7, 8, 10],
+                [12, 5, 7, 8, 9, 11],
+                [13, 6, 8, 9, 10, 12],
+                [14, 0, 2, 3, 4, 6],
+                [15, 1, 3, 4, 5, 7],
+                [16, 2, 4, 5, 6, 8],
+                [17, 3, 5, 6, 7, 9],
+                [18, 4, 6, 7, 8, 10],
+                [19, 5, 7, 8, 9, 11],
+                [20, 6, 8, 9, 10, 12],
+                [21, 0, 2, 3, 4, 6],
+                [22, 1, 3, 4, 5, 7],
+                [23, 2, 4, 5, 6, 8],
+                [24, 3, 5, 6, 7, 9],
+                [25, 4, 6, 7, 8, 10],
+                [26, 5, 7, 8, 9, 11],
+                [27, 6, 8, 9, 10, 12],
+                [28, 0, 2, 3, 4, 6],
+                [29, 1, 3, 4, 5, 7],
+                [30, 2, 4, 5, 6, 8],
+                [31, 3, 5, 6, 7, 9],
+                [32, 4, 6, 7, 8, 10],
+                [33, 5, 7, 8, 9, 11],
+                [34, 6, 8, 9, 10, 12],
+                [35, 0, 2, 3, 4, 6],
+                [36, 1, 3, 4, 5, 7],
+                [37, 2, 4, 5, 6, 8],
+                [38, 3, 5, 6, 7, 9],
+                [39, 4, 6, 7, 8, 10],
+                [40, 5, 7, 8, 9, 11],
+                [41, 6, 8, 9, 10, 12],
+                [42, 0, 2, 3, 4, 6],
+                [43, 1, 3, 4, 5, 7],
+                [44, 2, 4, 5, 6, 8],
+                [45, 3, 5, 6, 7, 9],
+                [46, 4, 6, 7, 8, 10],
+                [47, 5, 7, 8, 9, 11],
+                [48, 6, 8, 9, 10, 12],
+                [49, 0, 2, 3, 4, 6],
+                [50, 1, 3, 4, 5, 7],
+                [51, 2, 4, 5, 6, 8],
+                [52, 3, 5, 6, 7, 9],
+                [53, 4, 6, 7, 8, 10],
+                [54, 5, 7, 8, 9, 11],
+                [55, 6, 8, 9, 10, 12],
+                [56, 0, 2, 3, 4, 6],
+                [57, 1, 3, 4, 5, 7],
+                [58, 2, 4, 5, 6, 8],
+                [59, 3, 5, 6, 7, 9],
+                [60, 4, 6, 7, 8, 10],
+                [61, 5, 7, 8, 9, 11],
+                [62, 6, 8, 9, 10, 12],
+                [63, 0, 2, 3, 4, 6],
+                [64, 1, 3, 4, 5, 7],
+                [65, 2, 4, 5, 6, 8],
+                [66, 3, 5, 6, 7, 9],
+                [67, 4, 6, 7, 8, 10],
+                [68, 5, 7, 8, 9, 11],
+                [69, 6, 8, 9, 10, 12],
+                [70, 0, 2, 3, 4, 6],
+                [71, 1, 3, 4, 5, 7],
+                [72, 2, 4, 5, 6, 8],
+                [73, 3, 5, 6, 7, 9],
+                [74, 4, 6, 7, 8, 10],
+                [75, 5, 7, 8, 9, 11],
+                [76, 6, 8, 9, 10, 12],
+                [77, 0, 2, 3, 4, 6],
+                [78, 1, 3, 4, 5, 7],
+                [79, 2, 4, 5, 6, 8],
+                [80, 3, 5, 6, 7, 9],
+                [81, 4, 6, 7, 8, 10],
+                [82, 5, 7, 8, 9, 11],
+                [83, 6, 8, 9, 10, 12],
+                [84, 0, 2, 3, 4, 6],
+                [85, 1, 3, 4, 5, 7],
+                [86, 2, 4, 5, 6, 8],
+                [87, 3, 5, 6, 7, 9],
+                [88, 4, 6, 7, 8, 10],
+                [89, 5, 7, 8, 9, 11],
+                [90, 6, 8, 9, 10, 12],
+                [91, 0, 2, 3, 4, 6],
+                [92, 1, 3, 4, 5, 7],
+                [93, 2, 4, 5, 6, 8],
+                [94, 3, 5, 6, 7, 9],
+                [95, 4, 6, 7, 8, 10],
+                [96, 5, 7, 8, 9, 11],
+                [97, 6, 8, 9, 10, 12],
+                [98, 0, 2, 3, 4, 6],
+                [99, 1, 3, 4, 5, 7],
+                [100, 2, 4, 5, 6, 8],
+                [101, 3, 5, 6, 7, 9],
+                [102, 4, 6, 7, 8, 10],
+                [103, 5, 7, 8, 9, 11],
+                [104, 6, 8, 9, 10, 12],
+                [105, 0, 2, 3, 4, 6],
+                [106, 1, 3, 4, 5, 7],
+                [107, 2, 4, 5, 6, 8],
+                [108, 3, 5, 6, 7, 9],
+                [109, 4, 6, 7, 8, 10],
+                [110, 5, 7, 8, 9, 11],
+                [111, 6, 8, 9, 10, 12],
+                [112, 0, 2, 3, 4, 6],
+                [113, 1, 3, 4, 5, 7],
+                [114, 2, 4, 5, 6, 8],
+                [115, 3, 5, 6, 7, 9],
+                [116, 4, 6, 7, 8, 10],
+                [117, 5, 7, 8, 9, 11],
+                [118, 6, 8, 9, 10, 12],
+                [119, 0, 2, 3, 4, 6],
+                [120, 1, 3, 4, 5, 7],
+                [121, 2, 4, 5, 6, 8],
+                [122, 3, 5, 6, 7, 9],
+                [123, 4, 6, 7, 8, 10],
+                [124, 5, 7, 8, 9, 11],
+                [125, 6, 8, 9, 10, 12],
+                [126, 0, 2, 3, 4, 6],
+                [127, 1, 3, 4, 5, 7],
+                [128, 2, 4, 5, 6, 8],
+                [129, 3, 5, 6, 7, 9],
+                [130, 4, 6, 7, 8, 10],
+                [131, 5, 7, 8, 9, 11],
+                [132, 6, 8, 9, 10, 12],
+                [133, 0, 2, 3, 4, 6],
+                [134, 1, 3, 4, 5, 7],
+                [135, 2, 4, 5, 6, 8],
+                [136, 3, 5, 6, 7, 9],
+                [137, 4, 6, 7, 8, 10],
+                [138, 5, 7, 8, 9, 11],
+                [139, 6, 8, 9, 10, 12],
+                [140, 0, 2, 3, 4, 6],
+                [141, 1, 3, 4, 5, 7],
+                [142, 2, 4, 5, 6, 8],
+                [143, 3, 5, 6, 7, 9],
+                [144, 4, 6, 7, 8, 10],
+                [145, 5, 7, 8, 9, 11],
+                [146, 6, 8, 9, 10, 12],
+                [147, 0, 2, 3, 4, 6],
+                [148, 1, 3, 4, 5, 7],
+                [149, 2, 4, 5, 6, 8]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "empty": true},
+        {"at": "notes", "is": ["150 boxes do not fit; narrow the range or widen the chart."]}
+      ]
+    },
+    {
+      "name": "ADR-0907: on a down axis there the chart is to be taller",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month", "down": true},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, 0, 2, 3, 4, 6],
+                [1, 1, 3, 4, 5, 7],
+                [2, 2, 4, 5, 6, 8],
+                [3, 3, 5, 6, 7, 9],
+                [4, 4, 6, 7, 8, 10],
+                [5, 5, 7, 8, 9, 11],
+                [6, 6, 8, 9, 10, 12],
+                [7, 0, 2, 3, 4, 6],
+                [8, 1, 3, 4, 5, 7],
+                [9, 2, 4, 5, 6, 8],
+                [10, 3, 5, 6, 7, 9],
+                [11, 4, 6, 7, 8, 10],
+                [12, 5, 7, 8, 9, 11],
+                [13, 6, 8, 9, 10, 12],
+                [14, 0, 2, 3, 4, 6],
+                [15, 1, 3, 4, 5, 7],
+                [16, 2, 4, 5, 6, 8],
+                [17, 3, 5, 6, 7, 9],
+                [18, 4, 6, 7, 8, 10],
+                [19, 5, 7, 8, 9, 11],
+                [20, 6, 8, 9, 10, 12],
+                [21, 0, 2, 3, 4, 6],
+                [22, 1, 3, 4, 5, 7],
+                [23, 2, 4, 5, 6, 8],
+                [24, 3, 5, 6, 7, 9],
+                [25, 4, 6, 7, 8, 10],
+                [26, 5, 7, 8, 9, 11],
+                [27, 6, 8, 9, 10, 12],
+                [28, 0, 2, 3, 4, 6],
+                [29, 1, 3, 4, 5, 7],
+                [30, 2, 4, 5, 6, 8],
+                [31, 3, 5, 6, 7, 9],
+                [32, 4, 6, 7, 8, 10],
+                [33, 5, 7, 8, 9, 11],
+                [34, 6, 8, 9, 10, 12],
+                [35, 0, 2, 3, 4, 6],
+                [36, 1, 3, 4, 5, 7],
+                [37, 2, 4, 5, 6, 8],
+                [38, 3, 5, 6, 7, 9],
+                [39, 4, 6, 7, 8, 10],
+                [40, 5, 7, 8, 9, 11],
+                [41, 6, 8, 9, 10, 12],
+                [42, 0, 2, 3, 4, 6],
+                [43, 1, 3, 4, 5, 7],
+                [44, 2, 4, 5, 6, 8],
+                [45, 3, 5, 6, 7, 9],
+                [46, 4, 6, 7, 8, 10],
+                [47, 5, 7, 8, 9, 11],
+                [48, 6, 8, 9, 10, 12],
+                [49, 0, 2, 3, 4, 6],
+                [50, 1, 3, 4, 5, 7],
+                [51, 2, 4, 5, 6, 8],
+                [52, 3, 5, 6, 7, 9],
+                [53, 4, 6, 7, 8, 10],
+                [54, 5, 7, 8, 9, 11],
+                [55, 6, 8, 9, 10, 12],
+                [56, 0, 2, 3, 4, 6],
+                [57, 1, 3, 4, 5, 7],
+                [58, 2, 4, 5, 6, 8],
+                [59, 3, 5, 6, 7, 9],
+                [60, 4, 6, 7, 8, 10],
+                [61, 5, 7, 8, 9, 11],
+                [62, 6, 8, 9, 10, 12],
+                [63, 0, 2, 3, 4, 6],
+                [64, 1, 3, 4, 5, 7],
+                [65, 2, 4, 5, 6, 8],
+                [66, 3, 5, 6, 7, 9],
+                [67, 4, 6, 7, 8, 10],
+                [68, 5, 7, 8, 9, 11],
+                [69, 6, 8, 9, 10, 12],
+                [70, 0, 2, 3, 4, 6],
+                [71, 1, 3, 4, 5, 7],
+                [72, 2, 4, 5, 6, 8],
+                [73, 3, 5, 6, 7, 9],
+                [74, 4, 6, 7, 8, 10],
+                [75, 5, 7, 8, 9, 11],
+                [76, 6, 8, 9, 10, 12],
+                [77, 0, 2, 3, 4, 6],
+                [78, 1, 3, 4, 5, 7],
+                [79, 2, 4, 5, 6, 8],
+                [80, 3, 5, 6, 7, 9],
+                [81, 4, 6, 7, 8, 10],
+                [82, 5, 7, 8, 9, 11],
+                [83, 6, 8, 9, 10, 12],
+                [84, 0, 2, 3, 4, 6],
+                [85, 1, 3, 4, 5, 7],
+                [86, 2, 4, 5, 6, 8],
+                [87, 3, 5, 6, 7, 9],
+                [88, 4, 6, 7, 8, 10],
+                [89, 5, 7, 8, 9, 11]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.boxes", "empty": true},
+        {"at": "notes", "is": ["90 boxes do not fit; narrow the range or make the chart taller."]}
+      ]
+    },
+    {
+      "name": "ADR-0907: a range that leaves them room draws them",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, 0, 2, 3, 4, 6],
+                [1, 1, 3, 4, 5, 7],
+                [2, 2, 4, 5, 6, 8],
+                [3, 3, 5, 6, 7, 9],
+                [4, 4, 6, 7, 8, 10],
+                [5, 5, 7, 8, 9, 11],
+                [6, 6, 8, 9, 10, 12],
+                [7, 0, 2, 3, 4, 6],
+                [8, 1, 3, 4, 5, 7],
+                [9, 2, 4, 5, 6, 8],
+                [10, 3, 5, 6, 7, 9],
+                [11, 4, 6, 7, 8, 10],
+                [12, 5, 7, 8, 9, 11],
+                [13, 6, 8, 9, 10, 12],
+                [14, 0, 2, 3, 4, 6],
+                [15, 1, 3, 4, 5, 7],
+                [16, 2, 4, 5, 6, 8],
+                [17, 3, 5, 6, 7, 9],
+                [18, 4, 6, 7, 8, 10],
+                [19, 5, 7, 8, 9, 11],
+                [20, 6, 8, 9, 10, 12],
+                [21, 0, 2, 3, 4, 6],
+                [22, 1, 3, 4, 5, 7],
+                [23, 2, 4, 5, 6, 8],
+                [24, 3, 5, 6, 7, 9],
+                [25, 4, 6, 7, 8, 10],
+                [26, 5, 7, 8, 9, 11],
+                [27, 6, 8, 9, 10, 12],
+                [28, 0, 2, 3, 4, 6],
+                [29, 1, 3, 4, 5, 7],
+                [30, 2, 4, 5, 6, 8],
+                [31, 3, 5, 6, 7, 9],
+                [32, 4, 6, 7, 8, 10],
+                [33, 5, 7, 8, 9, 11],
+                [34, 6, 8, 9, 10, 12],
+                [35, 0, 2, 3, 4, 6],
+                [36, 1, 3, 4, 5, 7],
+                [37, 2, 4, 5, 6, 8],
+                [38, 3, 5, 6, 7, 9],
+                [39, 4, 6, 7, 8, 10],
+                [40, 5, 7, 8, 9, 11],
+                [41, 6, 8, 9, 10, 12],
+                [42, 0, 2, 3, 4, 6],
+                [43, 1, 3, 4, 5, 7],
+                [44, 2, 4, 5, 6, 8],
+                [45, 3, 5, 6, 7, 9],
+                [46, 4, 6, 7, 8, 10],
+                [47, 5, 7, 8, 9, 11],
+                [48, 6, 8, 9, 10, 12],
+                [49, 0, 2, 3, 4, 6],
+                [50, 1, 3, 4, 5, 7],
+                [51, 2, 4, 5, 6, 8],
+                [52, 3, 5, 6, 7, 9],
+                [53, 4, 6, 7, 8, 10],
+                [54, 5, 7, 8, 9, 11],
+                [55, 6, 8, 9, 10, 12],
+                [56, 0, 2, 3, 4, 6],
+                [57, 1, 3, 4, 5, 7],
+                [58, 2, 4, 5, 6, 8],
+                [59, 3, 5, 6, 7, 9],
+                [60, 4, 6, 7, 8, 10],
+                [61, 5, 7, 8, 9, 11],
+                [62, 6, 8, 9, 10, 12],
+                [63, 0, 2, 3, 4, 6],
+                [64, 1, 3, 4, 5, 7],
+                [65, 2, 4, 5, 6, 8],
+                [66, 3, 5, 6, 7, 9],
+                [67, 4, 6, 7, 8, 10],
+                [68, 5, 7, 8, 9, 11],
+                [69, 6, 8, 9, 10, 12],
+                [70, 0, 2, 3, 4, 6],
+                [71, 1, 3, 4, 5, 7],
+                [72, 2, 4, 5, 6, 8],
+                [73, 3, 5, 6, 7, 9],
+                [74, 4, 6, 7, 8, 10],
+                [75, 5, 7, 8, 9, 11],
+                [76, 6, 8, 9, 10, 12],
+                [77, 0, 2, 3, 4, 6],
+                [78, 1, 3, 4, 5, 7],
+                [79, 2, 4, 5, 6, 8],
+                [80, 3, 5, 6, 7, 9],
+                [81, 4, 6, 7, 8, 10],
+                [82, 5, 7, 8, 9, 11],
+                [83, 6, 8, 9, 10, 12],
+                [84, 0, 2, 3, 4, 6],
+                [85, 1, 3, 4, 5, 7],
+                [86, 2, 4, 5, 6, 8],
+                [87, 3, 5, 6, 7, 9],
+                [88, 4, 6, 7, 8, 10],
+                [89, 5, 7, 8, 9, 11],
+                [90, 6, 8, 9, 10, 12],
+                [91, 0, 2, 3, 4, 6],
+                [92, 1, 3, 4, 5, 7],
+                [93, 2, 4, 5, 6, 8],
+                [94, 3, 5, 6, 7, 9],
+                [95, 4, 6, 7, 8, 10],
+                [96, 5, 7, 8, 9, 11],
+                [97, 6, 8, 9, 10, 12],
+                [98, 0, 2, 3, 4, 6],
+                [99, 1, 3, 4, 5, 7],
+                [100, 2, 4, 5, 6, 8],
+                [101, 3, 5, 6, 7, 9],
+                [102, 4, 6, 7, 8, 10],
+                [103, 5, 7, 8, 9, 11],
+                [104, 6, 8, 9, 10, 12],
+                [105, 0, 2, 3, 4, 6],
+                [106, 1, 3, 4, 5, 7],
+                [107, 2, 4, 5, 6, 8],
+                [108, 3, 5, 6, 7, 9],
+                [109, 4, 6, 7, 8, 10],
+                [110, 5, 7, 8, 9, 11],
+                [111, 6, 8, 9, 10, 12],
+                [112, 0, 2, 3, 4, 6],
+                [113, 1, 3, 4, 5, 7],
+                [114, 2, 4, 5, 6, 8],
+                [115, 3, 5, 6, 7, 9],
+                [116, 4, 6, 7, 8, 10],
+                [117, 5, 7, 8, 9, 11],
+                [118, 6, 8, 9, 10, 12],
+                [119, 0, 2, 3, 4, 6],
+                [120, 1, 3, 4, 5, 7],
+                [121, 2, 4, 5, 6, 8],
+                [122, 3, 5, 6, 7, 9],
+                [123, 4, 6, 7, 8, 10],
+                [124, 5, 7, 8, 9, 11],
+                [125, 6, 8, 9, 10, 12],
+                [126, 0, 2, 3, 4, 6],
+                [127, 1, 3, 4, 5, 7],
+                [128, 2, 4, 5, 6, 8],
+                [129, 3, 5, 6, 7, 9],
+                [130, 4, 6, 7, 8, 10],
+                [131, 5, 7, 8, 9, 11],
+                [132, 6, 8, 9, 10, 12],
+                [133, 0, 2, 3, 4, 6],
+                [134, 1, 3, 4, 5, 7],
+                [135, 2, 4, 5, 6, 8],
+                [136, 3, 5, 6, 7, 9],
+                [137, 4, 6, 7, 8, 10],
+                [138, 5, 7, 8, 9, 11],
+                [139, 6, 8, 9, 10, 12],
+                [140, 0, 2, 3, 4, 6],
+                [141, 1, 3, 4, 5, 7],
+                [142, 2, 4, 5, 6, 8],
+                [143, 3, 5, 6, 7, 9],
+                [144, 4, 6, 7, 8, 10],
+                [145, 5, 7, 8, 9, 11],
+                [146, 6, 8, 9, 10, 12],
+                [147, 0, 2, 3, 4, 6],
+                [148, 1, 3, 4, 5, 7],
+                [149, 2, 4, 5, 6, 8]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 0, "to": 9}},
+      "expect": [{"at": "panels.0.series.0.boxes", "count": true, "is": 10}]
+    },
+    {
+      "name": "ADR-0907: a logarithmic value axis takes them where every value is above zero",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Volume",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 10, 100, 1000, 10000, {"beyond": [100000]}]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yScale": "logarithmic"}},
+      "expect": [
+        {"at": "panels.0.left.logarithmic", "is": true},
+        {"yOf": [0, "left", 100], "near": 1e-06, "sameAs": "panels.0.series.0.boxes.0.medianY"}
+      ]
+    },
+    {
+      "name": "ADR-0907: and stays proportional where one beyond is not, saying which",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Volume",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 10, 100, 1000, 10000, {"beyond": [0]}]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yScale": "logarithmic"}},
+      "expect": [
+        {"at": "panels.0.left.logarithmic", "is": false},
+        {
+          "at": "notes",
+          "near": 1e-06,
+          "is": [
+            "The vertical axis stays proportional: 'Volume' reaches 0 at Rates, which a logarithmic axis cannot place.",
+            "Volume: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: a Reference Line's value widens the axis over them",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ],
+        "referenceLines": [{"name": "Limit", "at": 20}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.max", "atLeast": 20}]
+    },
+    {
+      "name": "ADR-0907: an Event Mark about them frames the box and all beyond it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ],
+        "eventMarks": [{"name": "New model", "at": 0, "series": "p"}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.eventFrames", "count": true, "is": 1},
+        {
+          "at": "panels.0.eventFrames.0",
+          "near": 1e-06,
+          "is": {"box": {"x": 147, "y": 90.6875, "width": 56, "height": 184.3125}, "tone": null}
+        },
+        {"at": "panels.0.eventStems.0", "near": 1e-06, "is": {"x": 175, "y1": 34.75, "y2": 90.6875, "tone": null}}
+      ]
+    },
+    {
+      "name": "ADR-0907: the notes say how the quartiles were computed and what the cross is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the 9th and the 91st percentile", "quartiles": "QUARTILE.EXC", "boxes": [[0, 1, 2, 3, 4, 5, {"mean": 3}]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "P&L: a box holds the middle half of the values (QUARTILE.EXC), the line in it is the median, the cross the mean, and the whiskers reach the 9th and the 91st percentile."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: series that say the same are said once, past three by how many more",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "s0",
+            "name": "S0",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "s1",
+            "name": "S1",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "s2",
+            "name": "S2",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "s3",
+            "name": "S3",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "s4",
+            "name": "S4",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "S0, S1 and 3 more: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: two rules are two notes",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "distribution",
+            "distribution": {"whiskers": "percentiles 5 and 95", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "A: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length.",
+            "B: a box holds the middle half of the values, the line in it is the median, and the whiskers reach percentiles 5 and 95."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: missing values and boxes of few are counted",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "missing": 1200,
+              "boxes": [[0, 1, 2, 3, 4, 5, {"count": 4}], [1, 1, 2, 3, 4, 5, {"count": 3}], [2, 1, 2, 3, 4, 5, {"count": 5}]]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "P&L: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length.",
+            "P&L: 1,200 values are missing, and in no box.",
+            "P&L: 2 boxes stand for fewer than 5 values."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: one of each is said as one",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "missing": 1, "boxes": [[0, 1, 2, 3, 4, 5, {"count": 4}]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "P&L: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length.",
+            "P&L: 1 value is missing, and in no box.",
+            "P&L: 1 box stands for fewer than 5 values."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: a panel's name stands before its boxes' notes",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "panel": "Daily"
+          },
+          {"id": "l", "name": "Level", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]], "panel": "Total"}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 500}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "Daily: P&L: a box holds the middle half of the values, the line in it is the median, and the whiskers reach the last value within 1.5 times the box's length."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: the tooltip says the median, the box, the whiskers, those beyond and how many values",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "position", "is": "Rates"},
+        {"at": "lines.0.value", "is": "1"},
+        {"at": "lines.0.note", "is": "median, box -1 – 3, whiskers -6 – 8, 3 beyond (-20 – 11), of 250 values"},
+        {"at": "lines.0.kind", "is": "distribution"}
+      ]
+    },
+    {
+      "name": "ADR-0907: one value beyond is said alone, and what is not known is not said",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 1, 2, 3, 4, 5, {"beyond": [9]}], [1, 1, 2, 3, 4, 5]]
+            }
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "median, box 2 – 4, whiskers 1 – 5, 1 beyond (9)"}]
+    },
+    {
+      "name": "ADR-0907: the tooltip writes them by the series' code",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1000, 2000, 3000, 4000, 5000, {"count": 1200}]]},
+            "formatCode": "#,##0"
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [
+        {"at": "lines.0.value", "is": "3,000"},
+        {"at": "lines.0.note", "is": "median, box 2,000 – 4,000, whiskers 1,000 – 5,000, of 1,200 values"}
+      ]
+    },
+    {
+      "name": "ADR-0907: the tooltip of a box that lacks a figure says it is missing",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 1, 2, 3, 4, 5], [1, null, null, null, null, null], [2, 1, 2, null, 4, 5]]
+            }
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.value", "is": null}, {"at": "lines.0.note", "is": "missing"}]
+    },
+    {
+      "name": "ADR-0907: the tooltip where a series has no box says so",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 2, 3, 4, 5, 6], [1, 1, 3, 5, 7, 9]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines", "where": {"id": "a"}, "map": "note", "is": ["no box here"]}]
+    },
+    {
+      "name": "ADR-0907: a tooltip with no room for them all lists the nearest, each in three lines",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "s0",
+            "name": "S0",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 0, 1, 2, 3, 4]]}
+          },
+          {
+            "id": "s1",
+            "name": "S1",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          },
+          {
+            "id": "s2",
+            "name": "S2",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 2, 3, 4, 5, 6]]}
+          },
+          {
+            "id": "s3",
+            "name": "S3",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 3, 4, 5, 6, 7]]}
+          },
+          {
+            "id": "s4",
+            "name": "S4",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 4, 5, 6, 7, 8]]}
+          },
+          {
+            "id": "s5",
+            "name": "S5",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 5, 6, 7, 8, 9]]}
+          },
+          {
+            "id": "s6",
+            "name": "S6",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 6, 7, 8, 9, 10]]}
+          },
+          {
+            "id": "s7",
+            "name": "S7",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 7, 8, 9, 10, 11]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 20}},
+      "expect": [{"at": "lines", "map": "name", "is": ["S7", "S6", "S5", "S4", "S3"], "near": 1e-06}, {"at": "more", "near": 1e-06, "is": 3}]
+    },
+    {
+      "name": "ADR-0907: the summary says the highest and the lowest median, and how far the values run",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "Daily P&L"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Daily P&L. Desk, Rates to FX. Left axis, -20 to 20. Daily P&L: 3 boxes, highest median 6 at FX, lowest 1 at Rates; the values run from -20 to 14."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: a series of boxes is said to an AI as the summary says it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Daily P&L: 3 boxes, highest median 6 at FX, lowest 1 at Rates; the values run from -20 to 14."
+        ]}]
+    },
+    {
+      "name": "ADR-0907: the summary of one box says its median",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[1, 1, 2, 3, 4, 5, {"beyond": [9]}]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "Desk, Rates to FX. Left axis, 0 to 10. P&L: median 3 at Credit; the values run from 1 to 9."}]
+    },
+    {
+      "name": "ADR-0907: the summary of boxes with no figure says there is none",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[1, null, null, null, null, null]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": "Desk, Rates to FX. Left axis, 0 to 1. P&L: no value in range."}]
+    },
+    {
+      "name": "ADR-0907: the table has a column a figure",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "csv": {"metrics": {"width": 600, "height": 300}, "view": {}, "form": "wide"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Desk,Daily P&L lowest,Daily P&L lower whisker,Daily P&L lower quartile,Daily P&L median,Daily P&L upper quartile,Daily P&L upper whisker,Daily P&L highest,Daily P&L values beyond the whiskers,Daily P&L mean,Daily P&L values\r\nRates,-20,-6,-1,1,3,8,11,3,0.8,250\r\nCredit,-3,-3,1,2,3,5,5,0,,250\r\nFX,2,2,4,6,8,10,14,1,,120\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: and none for what no box says",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [[0, 1, 2, 3, 4, 5], [1, null, null, null, null, null]]
+            }
+          }
+        ]
+      },
+      "csv": {"metrics": {"width": 600, "height": 300}, "view": {}, "form": "wide"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Desk,P&L lower whisker,P&L lower quartile,P&L median,P&L upper quartile,P&L upper whisker\r\nRates,1,2,3,4,5\r\nCredit,,,,,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: the long file calls them a distribution",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5, {"mean": 3.5}]]}
+          }
+        ]
+      },
+      "csv": {"metrics": {"width": 600, "height": 300}, "view": {}, "form": "long"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,Desk,Value,Kind,Method\r\nP&L lower whisker,Rates,1,distribution,\r\nP&L lower quartile,Rates,2,distribution,\r\nP&L median,Rates,3,distribution,\r\nP&L upper quartile,Rates,4,distribution,\r\nP&L upper whisker,Rates,5,distribution,\r\nP&L mean,Rates,3.5,distribution,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0907: boxes that do not say what their whiskers reach are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "distribution", "distribution": {"whiskers": " ", "boxes": [[0, 1, 2, 3, 4, 5]]}}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' does not say what its whiskers reach: name it (\"the lowest and the highest value\", \"percentiles 5 and 95\")."]
+    },
+    {
+      "name": "ADR-0907: a Distribution of points is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "distribution", "points": [[0, 1], [1, 2]]}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is a Distribution, handed in as its boxes (low, lower quartile, median, upper quartile, high), not as points."]
+    },
+    {
+      "name": "ADR-0907: boxes on another kind are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "level",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' has boxes, but is not a Distribution."]
+    },
+    {
+      "name": "ADR-0907: a median outside its box is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 8, 4, 5]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' at Rates: its median 8 is above its upper quartile 4."]
+    },
+    {
+      "name": "ADR-0907: a whisker that ends inside the box is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[1, 3, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' at Credit: its lower whisker 3 is above its lower quartile 2."]
+    },
+    {
+      "name": "ADR-0907: a value beyond that is not is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5, {"beyond": [7, 3]}]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' at Rates: 3 is given as beyond the whiskers, which reach from 1 to 5."]
+    },
+    {
+      "name": "ADR-0907: a value beyond a whisker that is missing is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, null, 2, 3, 4, 5, {"beyond": [7]}]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' at Rates: 7 lies beyond whiskers that are missing."]
+    },
+    {
+      "name": "ADR-0907: two boxes at one position are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' has two boxes at Rates: make one of all the values there, or give them positions of their own."]
+    },
+    {
+      "name": "ADR-0907: a box of no values is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5, {"count": 0}]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' at Rates: 0 is no number of values a box stands for."]
+    },
+    {
+      "name": "ADR-0907: a marker is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "keys": {"colour": "p", "marker": "square"}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is a Distribution, which is drawn as boxes: a marker key has no marker to choose."]
+    },
+    {
+      "name": "ADR-0907: segments are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "interpolated": true
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is a Distribution, which is drawn as boxes: it is not interpolated and has no segments."]
+    },
+    {
+      "name": "ADR-0907: a stack is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "stack": "Desks"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is in the stack 'Desks', but is not an Amount or a Level: a box added to another is no quantity."]
+    },
+    {
+      "name": "ADR-0907: a share is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "stack": "Desks",
+            "share": true
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is in the stack 'Desks', but is not an Amount or a Level: a box added to another is no quantity."]
+    },
+    {
+      "name": "ADR-0907: an Interval is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "interval": {"meaning": "95%", "bounds": [[0, 0, 2]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' has an Interval, which belongs to a Level's or an Observation's points."]
+    },
+    {
+      "name": "ADR-0907: a Forecast Part is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "forecasts": [{"from": 0, "meaning": "Budget"}]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'P&L' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change."
+      ]
+    },
+    {
+      "name": "ADR-0907: a function is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [{"id": "c", "name": "Curve", "kind": "distribution", "sampler": {"from": 0, "to": 5, "value": {"line": [0, 0.1]}}}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Curve' is a function, which is drawn as a Level; a Distribution is handed in as its boxes."]
+    },
+    {
+      "name": "ADR-0907: Point Labels are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]},
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' asks for Point Labels, but each of its boxes holds five values and those beyond: the tooltip says each."]
+    },
+    {
+      "name": "ADR-0907: bins are refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month", "binWidth": 10},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[5, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is a Distribution, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."]
+    },
+    {
+      "name": "ADR-0907: a round chart is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie is drawn of shares, and 'P&L' is none: name the stack it is a part of and draw it as its share."]
+    },
+    {
+      "name": "ADR-0907: a heat map is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' is neither a Level nor an Amount: a cell of a heat map holds one value at one position."]
+    }
+  ]
+}

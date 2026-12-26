@@ -9,8 +9,8 @@
    may change in any version. *@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 @* Value Field Settings… when the Script Core draws the pivot (ADR-0410): MudPivotValueFieldSettings' controls, the
-   caption and the number format as MudTextFields and the Aggregation and Show Values As as native selects in
-   MudBlazor's outline, each marked for the adapter's script, which hands every change to the pivot in the browser.
+   caption and the number format as MudTextFields and the Aggregation, Show Values As, and the Base Field and Base Item
+   of a calculation that takes them (ADR-0780), as native selects in MudBlazor's outline, each marked for the adapter's script, which hands every change to the pivot in the browser.
    The text fields open with the texts the script sends as the panel is mounted and are never written by a render
    after, which arrives a round trip behind the typing (SRV-7); the script writes the draft's caption in where it
    follows the Aggregation. An Aggregation the source does not answer is offered disabled, and the reason is said
@@ -27,13 +27,29 @@
         <MudText Typo="Typo.caption" Class="mud-ex-pivot-not-offered">@reason</MudText>
     }
     @Select(View.ShowValuesAsLabel, "show-values-as", "mud-ex-pivot-show-values-as", View.ShowValuesAsChoices, View.ShowValuesAs)
+    @if (View.BaseField is { } baseField)
+    {
+        @Select(baseField.Label, "base-field", "mud-ex-pivot-base-field", baseField.Choices, baseField.Chosen)
+        @if (View.BaseItem is { } baseItem)
+        {
+            @* Another field's Items are another select: an option the user picked would keep its place in the browser
+               over the one a render marks. *@
+            <div @key="baseField.Chosen" class="mud-ex-pivot-base-item-row">
+                @Select(baseItem.Label, "base-item", "mud-ex-pivot-base-item", baseItem.Choices, baseItem.Chosen)
+            </div>
+            @if (baseItem.Note is { } note)
+            {
+                <MudText Typo="Typo.caption" Class="mud-ex-pivot-note">@note</MudText>
+            }
+        }
+    }
     <MudTextField T="string" Value="View.NumberFormat" Label="@View.NumberFormatLabel" Placeholder="@View.NumberFormatPlaceholder"
                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-number-format"
                   UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "number-format")" />
     <MudText Typo="Typo.caption" Class="mud-ex-pivot-sample">@View.Sample</MudText>
     @if (View.Refusal is { } refusal)
     {
-        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
     }
     <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
 </div>

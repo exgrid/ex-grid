@@ -8,7 +8,7 @@ import { defined } from '../src/must';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { FormulaBarTextView, GridChromeSlot, GridFormulaBarTextSlotContext, GridNameBoxSlotContext } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { formulaBarFieldAttribute, nameBoxFieldAttribute, wireFormulaBarText, wireNameBox } from '../src/dom/slot-wiring';
 import { mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 

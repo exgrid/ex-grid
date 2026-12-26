@@ -4,15 +4,18 @@
 
 ```ts
 
+import { ChromeMountsMade } from '@ex-grid/react';
 import { ExGridChrome } from '@ex-grid/react';
 import { FormatCellsDraft } from '@ex-grid/sheet';
 import { FormatCellsTab } from '@ex-grid/sheet';
 import { FormEvent } from 'react';
+import { GridPortals } from '@ex-grid/react';
 import { KeyboardEvent as KeyboardEvent_2 } from 'react';
 import { MouseEvent as MouseEvent_2 } from 'react';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { Ref } from 'react';
+import { SheetChrome } from '@ex-grid/sheet';
 import { SheetFormatCellsSlotContext } from '@ex-grid/sheet';
 import { SheetHandle } from '@ex-grid/sheet';
 import { SheetOptions } from '@ex-grid/sheet';
@@ -20,6 +23,7 @@ import { SheetTabSlotContext } from '@ex-grid/sheet';
 import { SheetToolbarButton } from '@ex-grid/sheet';
 import { SheetToolbarCommand } from '@ex-grid/sheet';
 import { SheetToolbarContent } from '@ex-grid/sheet';
+import { SheetToolbarItemSlot } from '@ex-grid/sheet';
 import { SheetToolbarItemSlotContext } from '@ex-grid/sheet';
 import { SheetToolbarItemView } from '@ex-grid/sheet';
 import { SheetToolbarRowOptions } from '@ex-grid/sheet';
@@ -29,7 +33,7 @@ import { ToolbarChoiceRow } from '@ex-grid/sheet';
 export function ExSheet(props: ExSheetProps): ReactElement;
 
 // @public
-export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled'>;
+export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved' | 'markCells' | 'showCell'>;
 
 // @public
 export interface ExSheetChrome extends ExGridChrome<unknown> {
@@ -69,6 +73,22 @@ export interface FormatCellsHandles {
     readonly submit: (event: FormEvent<HTMLFormElement>) => void;
     readonly tab: FormatCellsTab;
     readonly tabControl: (control: HTMLElement | null) => void;
+}
+
+// @public
+export function sheetChromeMounts(given: ExSheetChrome | undefined, portals: GridPortals, made: SheetMountsMade): SheetChrome | undefined;
+
+// @public
+export interface SheetMountsMade {
+    chrome?: SheetChrome;
+    given?: ExSheetChrome | undefined;
+    portals?: GridPortals;
+    readonly slots: ChromeMountsMade;
+    toolbarItem?: {
+        readonly render: unknown;
+        readonly portals: GridPortals;
+        readonly mount: SheetToolbarItemSlot;
+    };
 }
 
 // @public

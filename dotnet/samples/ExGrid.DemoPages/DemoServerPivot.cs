@@ -22,7 +22,10 @@ public static class DemoServerPivot
             ?? throw new InvalidOperationException("The server declared no fields.");
         var fields = declared.Fields.Select(f => new PivotField(f.Name, f.Type, f.Caption, f.Format)).ToArray();
         var offered = declared.Features;
-        return (fields, new PivotSourceFeatures(offered.Aggregations, offered.CanRefresh, offered.CountsItems, offered.AnswersLevels));
+        return (fields, new PivotSourceFeatures(offered.Aggregations, offered.CanRefresh)
+        {
+            CountsItems = offered.CountsItems, AnswersLevels = offered.AnswersLevels,
+        });
     }
 
     private sealed record FieldsAnswer(FieldAnswer[] Fields, FeaturesAnswer Features);

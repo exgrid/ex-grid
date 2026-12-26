@@ -106,11 +106,11 @@ public sealed class BoardSourceTests : BunitContext
 
     private static readonly Dictionary<string, Snapshot> NoData = [];
 
-    private static Task<BoundBoard> Bind(BoardReading board, Server server, bool reports = true, bool thins = true, bool under = true) =>
-        BoundBoard.BindAsync(board, NoData, new Dictionary<string, BoardSource> { ["trades"] = server.Source(reports, thins, under) }, cancellationToken: Xunit.TestContext.Current.CancellationToken);
+    private static Task<BoundBoard> Bind(BoardReading board, Server server, bool reports = true, bool thins = true, bool under = true, BoardDiff? diff = null) =>
+        BoundBoard.BindAsync(board, NoData, new Dictionary<string, BoardSource> { ["trades"] = server.Source(reports, thins, under) }, diff: diff, cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
     private static GridSelection Rows(int top, int bottom) =>
-        GridSelection.Empty.Place(new SelectionRange(top, 0, bottom - top + 1, 1), new CellPosition(top, 0), new GridExtent(1_000_000, 2));
+        GridSelection.Reported([new SelectionRange(top, 0, bottom - top + 1, 1)], new(top, 0), 0);
 
     [Fact] // ADR-0343 with ADR-0341: the source's shape is asked and checked before any row is fetched
     public async Task A_source_of_another_shape_is_refused_before_any_row_is_fetched()
@@ -312,6 +312,29 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal([["Rates"], ["FX"]], under.Values);
     }
 
+    [Fact] // ADR-0783: the reference reads the rows in the groups a cell names, and leaves out a group the layout hides
+    public void The_reference_reads_the_rows_of_a_group()
+    {
+        var server = new Server();
+        const string groups = """
+            "groups": [{"name": "Years (day)", "field": "day", "kind": "date", "unit": "year"}, {"name": "pnl", "field": "pnl", "kind": "range", "width": 200, "start": 100}]
+            """;
+        IReadOnlyList<IReadOnlyList<object?>> Under(string pnl, PivotCellItems cell)
+        {
+            var layout = PivotLayoutJson.Read($$"""{"version": 4, "rows": [{"field": "Years (day)"}, {{pnl}}], "values": [{"field": "pnl", "aggregation": "sum"}], {{groups}}}""");
+            return BoardSource.ValuesUnder(server.Held, new BoardCellsQuery("byDesk", layout, [cell], ["desk"], [])).Values;
+        }
+
+        var range = new PivotCellItems([new("Years (day)", PivotItemKey.Number(2026)), new("pnl", PivotItemKey.Number(100))], []);
+        Assert.Equal([["Rates"], ["FX"]], Under("""{"field": "pnl"}""", range));
+        Assert.Equal([["Rates"], ["Credit"]], Under("""{"field": "pnl", "hiddenItems": [{"kind": "number", "value": "100"}]}""", new PivotCellItems([], [])));
+
+        var misfit = PivotLayoutJson.Read("""{"version": 4, "rows": [{"field": "desk"}], "groups": [{"name": "desk", "field": "desk", "kind": "range", "width": 10}]}""");
+        var refused = Assert.Throws<ArgumentException>(() => BoardSource.ValuesUnder(server.Held,
+            new BoardCellsQuery("byDesk", misfit, [new PivotCellItems([new("desk", PivotItemKey.Number(0))], [])], ["desk"], [])));
+        Assert.StartsWith("'desk' holds a text, which is in no range of numbers (ADR-0783).", refused.Message);
+    }
+
     [Fact] // ADR-0344: a chart over a server input is read from the points its source thinned, asked at the Board's pixels
     public async Task A_chart_over_a_server_input_is_read_from_its_thinned_points()
     {
@@ -332,6 +355,16 @@ public sealed class BoardSourceTests : BunitContext
     {
         var refused = await Assert.ThrowsAsync<BoardRefusedException>(() => Bind(Board(Chart), new Server(), thins: false));
         Assert.Equal("views[0].chart", refused.Path);
+    }
+
+    [Fact] // ADR-0965: a surface stands on every row of its grid, so one over a server input is refused by path, though its source thins
+    public async Task A_surface_over_a_server_input_is_refused()
+    {
+        var server = new Server();
+        var refused = await Assert.ThrowsAsync<BoardRefusedException>(() => Bind(Board("""{"id": "smile", "chart": {"version": 1, "surface": {"data": "trades", "x": "desk", "y": "day", "z": "pnl"}}}"""), server));
+        Assert.Equal("views[0].chart", refused.Path);
+        Assert.Equal("Input 'trades' is held on a server, and a 3D surface stands on every row of its grid, which no source thins: bind it to a Snapshot.", refused.Message);
+        Assert.Empty(server.Charted);
     }
 
     [Fact] // ADR-0344: what a thinned point cannot stand for is refused at binding, by the view's path
@@ -360,6 +393,47 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal([100.0, 300.0], chart.Reading.Definition.Series.Single().Points.Select(p => p.Y!.Value.ToDouble()));
     }
 
+    private static string FromChart(string on) => $$"""{"from": "curve", "to": ["blotter"], "on": [{{on}}]}""";
+
+    [Fact] // ADR-0936: a server's chart knows a point's place alone, so its link compares the column of its axis and no other
+    public async Task A_link_from_a_server_chart_compares_the_column_of_its_axis_alone()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\"")), server);
+        var blotter = (BoundGridView)board["blotter"];
+
+        Assert.True(board.SelectPoints("curve", [new SelectedPoint("pnl", new DateOnly(2026, 10, 20).DayNumber)]));
+
+        Assert.Equal([[new DateTime(2026, 10, 20)]], Assert.Single(server.Asked[^1].Narrowing).Values);
+        Assert.Equal(["FX"], blotter.Source.Window.Select(r => (string)blotter.Columns[0].Value(r)!));
+
+        var refused = await Assert.ThrowsAsync<BoardRefusedException>(() => Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\", \"desk\"")), server));
+        Assert.Equal("links[0].on[1]", refused.Path);
+        Assert.Equal("The link compares column 'desk', and chart 'curve' is over input 'trades', held on a server, which answers its points and not its rows: "
+            + "a link from it compares the column they stand at, 'day', and no other.", refused.Message);
+    }
+
+    [Fact] // ADR-0936: a point selected before the source was asked again keeps its row, though the answer leaves it out
+    public async Task A_point_the_next_answer_leaves_out_keeps_its_row()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", FromChart("\"day\"")), server);
+        var chart = (BoundChartView)board["curve"];
+        var blotter = (BoundGridView)board["blotter"];
+        var answered = 0;
+        chart.Answered += () => answered++;
+        var first = new SelectedPoint("pnl", new DateOnly(2026, 10, 19).DayNumber);
+        board.SelectPoints("curve", [first]);
+        chart.ChangeRange(new ChartRange(new DateOnly(2026, 10, 20).DayNumber, null));
+        await WaitFor(() => answered == 1);
+        Assert.Equal(3, chart.Reading.Definition.Series.Single().Points.Count);
+        Assert.Equal([first], chart.Selected);
+
+        board.SelectPoints("curve", [first, new SelectedPoint("pnl", new DateOnly(2026, 10, 22).DayNumber)]);
+
+        Assert.Equal(["Rates", "Credit"], blotter.Source.Window.Select(r => (string)blotter.Columns[0].Value(r)!));
+    }
+
     [Fact] // ADR-0344: a range the user narrows the chart to is asked of the source, so it is drawn at full detail
     public async Task A_range_narrowed_is_asked_of_the_source()
     {
@@ -378,6 +452,57 @@ public sealed class BoardSourceTests : BunitContext
         // The same range again asks nothing.
         chart.ChangeRange(new ChartRange(from, null));
         Assert.Equal(2, server.Charted.Count);
+    }
+
+    // The same chart, opening at its last two days (ADR-0939).
+    private static readonly string Opening = Chart.Replace("\"values\": \"dates\"", "\"values\": \"dates\", \"periods\": [\"1 day\", \"2 days\", \"all\"], \"shows\": \"2 days\"", StringComparison.Ordinal);
+
+    private static double? Day(int day) => new DateOnly(2026, 10, day).DayNumber;
+
+    private static IEnumerable<double> Values(BoundChartView chart) => chart.Reading.Definition.Series.Single().Points.Select(p => p.Y!.Value.ToDouble());
+
+    [Fact] // ADR-0939: a chart opens at the period its axis shows, asked for whole and then from where the period begins, and that is no change of the user's
+    public async Task ADR0939_a_chart_opens_at_the_period_its_axis_shows()
+    {
+        var server = new Server();
+        var board = await Bind(Board(Opening), server);
+        var chart = (BoundChartView)board["curve"];
+        Assert.Equal([null, Day(21)], server.Charted.Select(q => q.Chart.From));
+        Assert.Equal([300.0, 400.0], Values(chart));
+        Assert.Equal(ChartRange.Last(ChartPeriod.Days(2)), chart.Range);
+        Assert.True(board.Diff.IsEmpty);
+
+        // Returned to the whole, which the Diff keeps.
+        var answered = 0;
+        chart.Answered += () => answered++;
+        chart.ChangeRange(null);
+        await WaitFor(() => answered == 1);
+        Assert.Equal([100.0, 200.0, 300.0, 400.0], Values(chart));
+        Assert.Equal("""{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{}}}}}""", board.Diff.ToJson());
+        var again = (BoundChartView)(await Bind(Board(Opening), server, diff: board.Diff))["curve"];
+        Assert.Null(again.Range);
+        Assert.Equal(4, Values(again).Count());
+    }
+
+    [Fact] // ADR-0939: a period the chart counted is asked for once, and counted again under another narrowing
+    public async Task ADR0939_a_period_is_counted_again_under_another_narrowing()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", """{"from": "blotter", "to": ["curve"], "on": ["desk"]}"""), server);
+        var chart = (BoundChartView)board["curve"];
+        var answered = 0;
+        chart.Answered += () => answered++;
+        chart.ChangeRange(new ChartRange(Day(21), null) { Period = ChartPeriod.Days(2) });
+        await WaitFor(() => answered == 1);
+        Assert.Equal([null, Day(21)], server.Charted.Select(q => q.Chart.From));
+        Assert.Equal([300.0, 400.0], Values(chart));
+        Assert.Equal("""{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{"period":"2 days"}}}}}""", board.Diff.ToJson());
+
+        // The Rates desk's own data end on the 21st, and its last two days with them.
+        Assert.True(board.Select("blotter", Rows(0, 0)));
+        await WaitFor(() => answered == 2);
+        Assert.Equal([null, Day(20)], server.Charted.Skip(2).Select(q => q.Chart.From));
+        Assert.Equal([300.0], Values(chart));
     }
 
     [Fact] // ADR-0344 / spine rule 6: an answer to an ask a later one replaced is never drawn, whichever comes first
@@ -455,4 +580,55 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal("views[0].pivot", refused.Path);
     }
 
+    private const string PivotByDay = """{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 5, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}], "filters": [{"field": "day", "dateFilter": {"comparison": "after", "value": "2026-10-20"}}]}}}""";
+
+    [Fact] // ADR-0884: over a server, a pivot's filters narrow before the Board is handed back, a chart's first reading with them
+    public async Task A_server_pivots_filters_narrow_before_the_Board_is_handed_back()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}, {Chart}", """{"from": "byDesk", "to": ["blotter", "curve"], "on": ["day"], "by": "filters"}"""), server);
+
+        var asked = Assert.Single(server.Cells);
+        Assert.Equal(["day"], asked.On);
+        Assert.Empty(asked.Narrowing);
+        var cell = Assert.Single(asked.Cells);
+        Assert.Empty(cell.Row);
+        Assert.Empty(cell.Column);
+        Assert.NotNull(asked.Today);
+        Assert.Single(Assert.Single(server.Charted).Narrowing);
+        Assert.Equal(2, board.ConditionOf(board.Board.Links[0])!.Values.Count);
+        Assert.Throws<InvalidOperationException>(() => board.ApplyFilters("byDesk"));
+    }
+
+    [Fact] // ADR-0884 / spine rule 6: only the newest filters' answer narrows, and a pivot unfiltered again asks nothing
+    public async Task An_answer_for_replaced_filters_narrows_nothing()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}", """{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}"""), server);
+        var pivot = (BoundPivotView)board["byDesk"];
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.HoldCells = _ => gate.Task;
+
+        var first = board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken);
+        pivot.ChangeLayout(pivot.Layout with { Filters = [] });
+        Assert.True(await board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken));
+        gate.SetResult();
+        Assert.False(await first);
+
+        Assert.Equal(2, server.Cells.Count);
+        Assert.Null(board.ConditionOf(board.Board.Links[0]));
+    }
+
+    [Fact] // ADR-0884 / spine rule 1: a source that fails for the filters lets their links go and says so
+    public async Task A_source_that_fails_for_the_filters_lets_their_links_go()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}", """{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}"""), server);
+        server.HoldCells = _ => Task.FromException(new InvalidOperationException("the server is down"));
+
+        Assert.True(await board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal("The source did not answer for the pivot's filters, so they narrow nothing: the server is down", ((BoundPivotView)board["byDesk"]).FilterFailure);
+        Assert.Null(board.ConditionOf(board.Board.Links[0]));
+    }
 }

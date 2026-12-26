@@ -1,0 +1,25 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="Notional" Title="Notional by currency and product, USD bn" Width="720" Height="340" />
+<ExChart Definition="Steps" Title="What moved the NPV, USD m" Width="720" Height="320" />
+<ExChart Definition="Exposure" Title="Exposure by counterparty, USD m" Width="720" Height="360" />
+
+@code {
+    private static readonly PointLabels Every = new([LabelAt.All]);
+
+    // Each part says its value where it has room for it, and each Stack what it comes to, past its end.
+    private static readonly ChartDefinition Notional =
+        new(ChartAxis.Categories(ChartData.Currencies, "Currency"), [.. ChartData.NotionalByCurrency().Select(s => s with { PointLabels = Every })])
+        {
+            StackLabels = Every,
+        };
+
+    // Each step says what it adds, in the words of its format code.
+    private static readonly ChartDefinition Steps =
+        new(ChartAxis.Categories(ChartData.ExplainSteps, "Step"), [ChartData.NpvExplain() with { PointLabels = Every }]);
+
+    // On an axis that runs down the values stand to the right of the bars.
+    private static readonly ChartDefinition Exposure =
+        new(ChartAxis.Categories(ChartData.Counterparties, "Counterparty") with { Down = true }, [ChartData.ExposureAndCollateral()[0] with { PointLabels = Every }]);
+}

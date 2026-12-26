@@ -7,9 +7,14 @@ namespace ExBoard;
 /// <summary>An output a Board declares (ADR-0340, Q6): what the user hands on, and the action that hands it.</summary>
 /// <param name="Name">The output's name.</param>
 /// <param name="From">The grid whose selected rows it takes.</param>
-/// <param name="On">The columns whose values it hands on, declared by the grid's input.</param>
+/// <param name="On">The columns whose values it hands on, declared by the grid's input: for one of what the user filled in, the
+/// input's key and its Entered Columns.</param>
 /// <param name="Confirm">The confirm action's label; nothing is raised but by this action.</param>
-public sealed record BoardOutputDeclaration(string Name, string From, IReadOnlyList<string> On, string Confirm);
+public sealed record BoardOutputDeclaration(string Name, string From, IReadOnlyList<string> On, string Confirm)
+{
+    /// <summary>Whether it hands on every row the user filled in (ADR-0806), rather than the rows selected.</summary>
+    public bool Entered { get; init; }
+}
 
 /// <summary>
 /// What a Board hands on when the user confirms (ADR-0340, Q6): a value condition on an input, and the
@@ -26,9 +31,12 @@ public sealed class BoardOutput
     private readonly Snapshot? _takenFrom;
     private readonly SnapshotKind[] _kinds;
 
-    internal BoardOutput(string name, string input, Snapshot takenFrom, LinkCondition condition, SnapshotKind[] kinds)
+    internal BoardOutput(string name, string input, Snapshot takenFrom, LinkCondition condition, SnapshotKind[] kinds, IReadOnlyList<string>? entered = null,
+        IReadOnlyList<IReadOnlyList<string>>? fromAi = null)
         : this(name, input, takenFrom, takenFrom.Version, condition, kinds)
     {
+        Entered = entered ?? [];
+        FromAi = fromAi ?? [];
     }
 
     private BoardOutput(string name, string input, Snapshot? takenFrom, long sourceVersion, LinkCondition condition, SnapshotKind[] kinds)
@@ -46,8 +54,9 @@ public sealed class BoardOutput
     /// taken against <paramref name="takenFrom"/>, the Snapshot the browser took it from (ADR-0370 section 1). Each value
     /// is read as its column of <paramref name="takenFrom"/> holds it, as a Board Input reads a row
     /// (<see cref="BoardInput.FromJson(string)"/>), so the values are the ones a Board bound in .NET would have handed on.
+    /// The columns the user filled in are of <paramref name="enteredKinds"/>, in the order <c>entered</c> names them.
     /// </summary>
-    internal static BoardOutput Read(string json, Snapshot takenFrom)
+    internal static BoardOutput Read(string json, Snapshot takenFrom, IReadOnlyList<SnapshotKind> enteredKinds)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -57,11 +66,17 @@ public sealed class BoardOutput
         if (version != takenFrom.Version)
             throw new InvalidOperationException($"Internal: output '{name}' was taken against version {version}, and the Snapshot it names is version {takenFrom.Version}.");
         string[] on = [.. root.GetProperty("on").EnumerateArray().Select(Text)];
-        var columns = on.Select(column => takenFrom.TryGetColumn(column, out var held)
+        string[] entered = root.TryGetProperty("entered", out var names) ? [.. names.EnumerateArray().Select(Text)] : [];
+        if (entered.Length != enteredKinds.Count)
+            throw new InvalidOperationException($"Internal: output '{name}' holds {entered.Length} columns the user filled in, and the kinds of {enteredKinds.Count}.");
+        var columns = on.Select(column => Array.IndexOf(entered, column) is >= 0 and var filled ? new DataShapeColumn(column, enteredKinds[filled])
+            : takenFrom.TryGetColumn(column, out var held)
             ? new DataShapeColumn(column, held.Kind)
             : throw new InvalidOperationException($"Internal: output '{name}' hands on column '{column}', which the Snapshot it was taken from does not have.")).ToArray();
         var condition = ConditionOf(input, columns, root.GetProperty("values"), $"output '{name}'");
-        return new BoardOutput(name, input, takenFrom, condition, [.. columns.Select(column => column.Kind)]);
+        IReadOnlyList<IReadOnlyList<string>> fromAi = root.TryGetProperty("fromAi", out var written)
+            ? [.. written.EnumerateArray().Select(row => (IReadOnlyList<string>)[.. row.EnumerateArray().Select(Text)])] : [];
+        return new BoardOutput(name, input, takenFrom, condition, [.. columns.Select(column => column.Kind)], entered, fromAi);
     }
 
     /// <summary>
@@ -135,14 +150,23 @@ public sealed class BoardOutput
     /// <summary>The values handed on: each selected row's values in the output's columns, once.</summary>
     public LinkCondition Condition { get; }
 
+    /// <summary>The columns of the condition the user filled in (ADR-0806), after those of the input's key; empty for an output
+    /// of the rows selected.</summary>
+    public IReadOnlyList<string> Entered { get; } = [];
+
+    /// <summary>For each of the condition's tuples, those of its columns whose value an AI wrote and no person has written over
+    /// (ADR-0893); empty where the input has no AI Column.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> FromAi { get; } = [];
+
     /// <summary>
     /// The rows of <paramref name="data"/> the condition lets through, in its order, as a Snapshot of
-    /// their own.
+    /// their own; for an output of what the user filled in, the rows its keys name, with the columns filled in after them
+    /// (ADR-0806).
     /// </summary>
     /// <exception cref="BoardRefusedException"><paramref name="data"/> is of another version than the
     /// one the output was taken against; is other data at version 0, which names no version, so that only
     /// the very data it was taken from can vouch for it; or lacks a column the condition names, or holds
-    /// it of another kind.</exception>
+    /// it of another kind, or already holds a column the user filled in.</exception>
     public Snapshot Take(Snapshot data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -159,7 +183,8 @@ public sealed class BoardOutput
                     $"Output '{Name}' was taken against input '{Input}' at version 0, which names no version, so only that same data can be taken; a source that moves on gives its data a version.");
             }
         }
-        for (var i = 0; i < Condition.On.Count; i++)
+        var keyed = Condition.On.Count - Entered.Count;
+        for (var i = 0; i < keyed; i++)
         {
             var column = Condition.On[i];
             if (!data.TryGetColumn(column, out var held))
@@ -170,7 +195,18 @@ public sealed class BoardOutput
                     $"Output '{Name}', column '{column}': chosen as a {BoardInput.NameOf(_kinds[i])}, and the data holds a {BoardInput.NameOf(held.Kind)}.");
             }
         }
-        return Narrowing.Copy(data, Narrowing.Positions(data, [Condition]));
+        if (Entered.Count == 0)
+            return Narrowing.Copy(data, Narrowing.Positions(data, [Condition]));
+        if (Entered.FirstOrDefault(name => data.TryGetColumn(name, out _)) is { } already)
+            throw new BoardRefusedException($"outputs.{Name}", $"Output '{Name}' hands on column '{already}' as the user filled it in, which the data of input '{Input}' already has.");
+        string[] key = [.. Condition.On.Take(keyed)];
+        var written = Condition.Values.ToDictionary(tuple => (object?[])[.. tuple.Take(keyed)], LinkCondition.TupleComparer.Instance);
+        var rows = Narrowing.Copy(data, Narrowing.Positions(data, [new LinkCondition(key, written.Keys)]));
+        var keys = key.Select(column => rows[column]).ToArray();
+        var tuples = rows.Rows.Select(row => written[[.. keys.Select(column => rows.ValueAt(row, column))]]).ToArray();
+        var filled = new BoardInput(Input, DataShape.Of(rows).Columns, [], key, Entered.Select((name, i) => new EnteredColumn(name, _kinds[keyed + i])));
+        return filled.WithEntered(rows, Entered.Select((name, i) => (Name: name, Values: (IReadOnlyList<object?>)[.. tuples.Select(tuple => tuple[keyed + i])]))
+            .ToDictionary(column => column.Name, column => column.Values, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -179,7 +215,9 @@ public sealed class BoardOutput
     /// A value is written as the input holds it: text and numbers as JSON's, a date as
     /// <c>yyyy-MM-dd</c> or, with a time of day, <c>yyyy-MM-ddTHH:mm:ss</c> and its fraction of a second
     /// to the tick (as a Board Input reads one), a boolean as one, a Blank as null,
-    /// and a double that is no number (NaN, an infinity) as text, which JSON's numbers cannot hold.
+    /// and a double that is no number (NaN, an infinity) as text, which JSON's numbers cannot hold. An output of what the user
+    /// filled in names those of <c>on</c> that are in <c>"entered"</c>, after it, and with an AI Column those of each of
+    /// <c>values</c> an AI wrote in <c>"fromAi"</c>, last (ADR-0893).
     /// </summary>
     public string ToJson()
     {
@@ -194,6 +232,13 @@ public sealed class BoardOutput
             foreach (var column in Condition.On)
                 json.WriteStringValue(column);
             json.WriteEndArray();
+            if (Entered.Count > 0)
+            {
+                json.WriteStartArray("entered");
+                foreach (var column in Entered)
+                    json.WriteStringValue(column);
+                json.WriteEndArray();
+            }
             json.WriteStartArray("values");
             foreach (var tuple in Condition.Values)
             {
@@ -203,6 +248,18 @@ public sealed class BoardOutput
                 json.WriteEndArray();
             }
             json.WriteEndArray();
+            if (FromAi.Count > 0)
+            {
+                json.WriteStartArray("fromAi");
+                foreach (var columns in FromAi)
+                {
+                    json.WriteStartArray();
+                    foreach (var column in columns)
+                        json.WriteStringValue(column);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+            }
             json.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(stream.ToArray());

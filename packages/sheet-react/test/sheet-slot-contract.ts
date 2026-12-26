@@ -7,9 +7,10 @@
 // none of it.
 import { createElement, createRef } from 'react';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { CellAddress, Culture, SheetEdit, Workbook } from '@ex-grid/sheet-engine';
 import type { ContractHost } from '../../react/test/contract-host';
+import { fontsLikeABrowser } from '../../sheet/test/fonts-like-a-browser';
 import { ExSheet, type ExSheetApi, type ExSheetChrome, type ExSheetProps } from '../src/ex-sheet';
 
 /** Lets the Sheet's pass, the grid's and the render they ask of React run. */
@@ -77,6 +78,11 @@ function itemNamed(element: HTMLElement, name: string): HTMLElement {
     const found = [...element.querySelectorAll<HTMLElement>('.ex-sheet-toolbar-slot [aria-label]')].find(each => each.getAttribute('aria-label') === name);
     if (found === undefined) throw new Error(`The Chrome drew no Toolbar Item named ${name}.`);
     return found;
+}
+
+/** Format Cells' checkbox for a Merged Cell. */
+function mergeBoxIn(frame: HTMLElement): HTMLInputElement {
+    return within(frame).getByRole<HTMLInputElement>('checkbox', { name: 'Merge cells' });
 }
 
 /** The list a Toolbar Item drew under its name. */
@@ -208,6 +214,109 @@ export function formatCellsSlotContract(name: string, chrome: ExSheetChrome, hos
             fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
             await settled();
             expect([element.querySelector('.ex-popover-consumer'), sheet.cellFormatAt(a1).font.bold, sheet.canUndo, grid.contains(active())]).toEqual([null, true, true, true]);
+        });
+
+        it('ADR-0873: the Alignment tab sets the vertical alignment, the indent, with Left, and Wrap text, as one step', async () => {
+            const { element, sheet } = await mounted(chrome, host);
+            await pressA1(element);
+            key('1', { ctrlKey: true });
+            await settled();
+            const frame = (): HTMLElement => {
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                return found;
+            };
+            fireEvent.click(within(frame()).getByRole('tab', { name: 'Alignment' }));
+            await settled();
+            const vertical = within(frame()).getByRole<HTMLSelectElement>('combobox', { name: 'Vertical' });
+            expect([[...vertical.options].map(option => option.textContent), vertical.value]).toEqual([['Top', 'Centre', 'Bottom'], 'bottom']);
+            fireEvent.change(vertical, { target: { value: 'top' } });
+            await settled();
+            const indent = within(frame()).getByRole<HTMLInputElement>('spinbutton', { name: 'Indent' });
+            expect(indent.value).toBe('0');
+            fireEvent.focus(indent);
+            fireEvent.change(indent, { target: { value: '2' } });
+            await settled();
+            expect(within(frame()).getByRole<HTMLSelectElement>('combobox', { name: 'Horizontal' }).value).toBe('left');
+            fireEvent.click(within(frame()).getByRole('checkbox', { name: 'Wrap text' }));
+            await settled();
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            const { alignment, placement } = sheet.cellFormatAt(a1);
+            expect([alignment, placement.verticalAlignment, placement.indent, placement.wrap]).toEqual(['left', 'top', 2, true]);
+            sheet.undo();
+            expect(sheet.cellFormatAt(a1).placement.wrap).toBe(false);
+        });
+
+        it('ADR-0877: the Alignment tab\'s Merge cells merges the Selection, reads checked over the Merged Cell and mixed over more', async () => {
+            const { element, sheet } = await mounted(chrome, host);
+            const open = async (): Promise<HTMLElement> => {
+                key('1', { ctrlKey: true });
+                await settled();
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                fireEvent.click(within(found).getByRole('tab', { name: 'Alignment' }));
+                await settled();
+                return found;
+            };
+            await pressA1(element);
+            key('ArrowRight', { shiftKey: true });
+            await settled();
+            let frame = await open();
+            expect(mergeBoxIn(frame).checked).toBe(false);
+            fireEvent.click(mergeBoxIn(frame));
+            await settled();
+            fireEvent.click(within(frame).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect(sheet.workbook.shown.mergedCells.ranges.map(String)).toEqual(['A1:B1']);
+            frame = await open();
+            expect(mergeBoxIn(frame).checked).toBe(true);
+            fireEvent.click(within(frame).getByRole('button', { name: 'Cancel' }));
+            await settled();
+            sheet.undo();
+            expect(sheet.workbook.shown.mergedCells.isEmpty).toBe(true);
+        });
+
+        it('ADR-0875: the Font tab sets a typeface and a size, typed or from the list under the box, as one step, and says why a size is none', async () => {
+            const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+            onTestFinished(() => { browser.restore(); });
+            const { element, sheet } = await mounted(chrome, host);
+            await pressA1(element);
+            key('1', { ctrlKey: true });
+            await settled();
+            const frame = (): HTMLElement => {
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                return found;
+            };
+            fireEvent.click(within(frame()).getByRole('tab', { name: 'Font' }));
+            await settled();
+            const box = (label: string): HTMLInputElement => within(frame()).getByRole<HTMLInputElement>('textbox', { name: label });
+            const list = (label: string): HTMLSelectElement => within(frame()).getByRole<HTMLSelectElement>('listbox', { name: label });
+            expect([box('Font').value, list('Fonts').value, box('Size').value, list('Sizes').value]).toEqual(['Normal (Calibri)', 'Normal (Calibri)', '11', '11']);
+            fireEvent.change(list('Sizes'), { target: { value: '24' } });
+            await settled();
+            expect(box('Size').value).toBe('24');
+            fireEvent.focus(box('Font'));
+            fireEvent.change(box('Font'), { target: { value: 'Futura' } });
+            fireEvent.blur(box('Font'));
+            await settled();
+            // A name the list does not have marks none of it.
+            expect([box('Font').value, list('Fonts').value]).toEqual(['Futura', '']);
+            fireEvent.focus(box('Size'));
+            fireEvent.change(box('Size'), { target: { value: '500' } });
+            await settled();
+            expect(frame().textContent).toContain("'500' is not a font size.");
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect([element.querySelector('.ex-popover-consumer') === null, sheet.canUndo]).toEqual([false, false]);
+            fireEvent.change(box('Size'), { target: { value: '10.5' } });
+            await settled();
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect([sheet.cellFormatAt(a1).font.name, sheet.cellFormatAt(a1).font.size]).toEqual(['Futura', 10.5]);
+            sheet.undo();
+            expect([sheet.cellFormatAt(a1).font.name, sheet.cellFormatAt(a1).font.size]).toEqual([undefined, undefined]);
         });
 
         it('ADR-0071: an OK the draft refuses leaves Format Cells open, saying why in the Sheet\'s words; Cancel sets nothing', async () => {

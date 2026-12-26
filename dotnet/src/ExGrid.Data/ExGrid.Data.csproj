@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- Single-target net10.0; newer runtimes load it as-is (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <Description>The Ex family's immutable data: a Snapshot of tabular data held column by column — text as a dictionary, money as exact scaled integers — built from objects, a CSV read under a declared Schema, a DbDataReader or columns, and moved on by Change Batches keyed by a Record Key. No dependency.</Description>
+    <Description>The Ex family's immutable data: a Snapshot of tabular data held column by column — text as a dictionary, money as exact scaled integers — built from objects, a CSV or a JSON file read under a declared Schema, a Parquet file, a DbDataReader or columns, and moved on by Change Batches keyed by a Record Key. No dependency.</Description>
     <PackageTags>snapshot;columnar;immutable;change-batch;pivot;excel</PackageTags>
     <!-- Trimmable (DA-8): a browser application is trimmed member by member, so one that never asks
          for CsvEncoding.ShiftJis — the only member that refers to the code pages — publishes without
@@ -31,5 +31,17 @@
   <ItemGroup>
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
+  </ItemGroup>
+
+  <!-- What a Parquet page is compressed with, unpacked (ADR-1000, ADR-1008): compiled into each package that reads
+       compressed bytes. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Compression\*.cs" LinkBase="Compression" />
+  </ItemGroup>
+
+  <!-- What a row's value is in a file (ADR-1004): compiled into each package that writes one. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Exports\Export*.cs" LinkBase="Exports" />
+    <Using Include="ExGrid.Exports" />
   </ItemGroup>
 </Project>

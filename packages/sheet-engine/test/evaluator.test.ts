@@ -17,6 +17,7 @@ const noCells: CellReader = {
     isRowFiltered: () => false,
     tableColumn: () => Operand.ofError('#NAME?'),
     isLinkedTable: () => false,
+    sheetTableCells: () => undefined,
     today: undefined,
     now: undefined,
     resolve: name => (name === undefined ? noCells : undefined),
@@ -24,6 +25,11 @@ const noCells: CellReader = {
     draw: () => undefined,
     spill: () => Operand.ofError('#REF!'),
     formulaAt: () => undefined,
+    ownFormulaAt: () => undefined,
+    customFunction: () => undefined,
+    runCustom: () => { throw new Error('No Custom Function is declared.'); },
+    customFailed: () => undefined,
+    waits: () => undefined,
 };
 
 function evaluate(formula: string): string {
@@ -48,6 +54,6 @@ describe('evaluator', () => {
     });
 
     it('declares the functions the C# engine declares', () => {
-        expect(allFunctions()).toHaveLength(148);
+        expect(allFunctions()).toHaveLength(452);
     });
 });

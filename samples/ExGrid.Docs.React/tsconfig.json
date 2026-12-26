@@ -22,6 +22,7 @@
       "@ex-grid/data-xlsx": ["../../packages/data-xlsx/src/index.ts"],
       "@ex-grid/sheet-xlsx": ["../../packages/sheet-xlsx/src/index.ts"],
       "@ex-grid/pivot-xlsx": ["../../packages/pivot-xlsx/src/index.ts"],
+      "@ex-grid/pivot-chart": ["../../packages/pivot-chart/src/index.ts"],
       "@ex-grid/mantine": ["../../packages/mantine/src/index.ts"],
       "@ex-grid/sheet-mantine": ["../../packages/sheet-mantine/src/index.ts"],
       "@ex-grid/sheet-mui": ["../../packages/sheet-mui/src/index.ts"],

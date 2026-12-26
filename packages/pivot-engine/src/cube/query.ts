@@ -3,19 +3,21 @@
 // A question is a serialisable value; a source answers it with the Leaf Aggregates, or refuses it. The C#
 // engine's PivotQuery, PivotQueryField and PivotQueryValue, with their checks and messages.
 
+import { expressionReads, type ExpressionRead } from '../aggregates/expression';
 import { pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
-import type { PivotLayout, PivotFieldPlacement } from '../layout/pivot-layout';
+import { groupNamed, pivotFieldGroup, pivotFieldGroups, sameGroupOf, type PivotFieldGroup, type PivotFieldGroupInput } from '../layout/field-group';
+import { takenBaseField, valuesPlace, type PivotFieldPlacement, type PivotLayout, type PivotValueField } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
-import { partExtremes, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
+import { partExtremes, partItemTally, partNumberTally, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
 import { elementAt } from '../must';
 
 /** A part of a Leaf Aggregate beyond the counts, which always travel (ADR-0066). */
-export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance';
+export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance' | 'itemTally' | 'numberTally';
 
 /** The parts in their order. */
-export const pivotParts: readonly PivotPart[] = Object.freeze(['sum', 'extremes', 'product', 'variance']);
+export const pivotParts: readonly PivotPart[] = Object.freeze(['sum', 'extremes', 'product', 'variance', 'itemTally', 'numberTally']);
 
-const bitOf: Readonly<Record<PivotPart, number>> = Object.freeze({ sum: partSum, extremes: partExtremes, product: partProduct, variance: partVariance });
+const bitOf: Readonly<Record<PivotPart, number>> = Object.freeze({ sum: partSum, extremes: partExtremes, product: partProduct, variance: partVariance, itemTally: partItemTally, numberTally: partNumberTally });
 
 /** The parts as bits. */
 export function partBits(parts: readonly PivotPart[]): number {
@@ -188,13 +190,25 @@ export function isLevelExpanded(rule: PivotLevelRule, item: PivotItemKey): boole
     return rule.collapsed === rule.toggledItems.some(toggled => publicKeyId(toggled) === id);
 }
 
-function ruleOfPlacement(placement: PivotFieldPlacement): PivotLevelRule {
-    return pivotLevelRule({ collapsed: placement.collapsed, toggledItems: placement.toggledItems });
+// The fields whose Items a Value Field compares or adds up one with another (ADR-0780), by name.
+function comparedFields(layout: PivotLayout): ReadonlySet<string> {
+    const compared = new Set<string>();
+    for (const value of layout.values) {
+        const baseField = takenBaseField(value);
+        if (baseField !== undefined && value.showValuesAs !== 'percentOfParentTotal') compared.add(baseField);
+    }
+    return compared;
 }
 
-/** The groups a layout shows: each row and column field's collapse state. */
+/** The groups a layout's report reads: each row and column field's collapse state, except that a Base Field whose
+ * Items a Value Field compares, some of them expanded, has them all expanded, since a cell under one is read
+ * against the cells under the others (ADR-0780). */
 export function levelsOfLayout(layout: PivotLayout): PivotLevels {
-    return Object.freeze({ rows: Object.freeze(layout.rows.map(ruleOfPlacement)), columns: Object.freeze(layout.columns.map(ruleOfPlacement)) });
+    const compared = comparedFields(layout);
+    const rule = (placement: PivotFieldPlacement): PivotLevelRule => placement.toggledItems.length > 0 && compared.has(placement.field)
+        ? pivotLevelRule({})
+        : pivotLevelRule({ collapsed: placement.collapsed, toggledItems: placement.toggledItems });
+    return Object.freeze({ rows: Object.freeze(layout.rows.map(rule)), columns: Object.freeze(layout.columns.map(rule)) });
 }
 
 function sameOrder(a: PivotLevelOrder | undefined, b: PivotLevelOrder | undefined): boolean {
@@ -244,6 +258,13 @@ export interface PivotQuery {
      * (an answer's `isLevels`). Left out, the question asks for the leaves alone.
      */
     readonly levels?: PivotLevels;
+    /**
+     * The Field Groups among the fields placed (ADR-0783): each names the field it groups and the name it is placed
+     * under. The source sorts its records into them, and answers with the groups as Items; one that does not says so in
+     * its features (`groupsFields`), and a question carrying them is not asked of it. A field in `values` is the source's
+     * own, whatever is grouped. Absent for none.
+     */
+    readonly groups?: readonly PivotFieldGroup[];
 }
 
 /** A question's settings, each left out taking its default: no field anywhere and the default cap. */
@@ -265,6 +286,8 @@ export interface PivotQueryInput {
         readonly columns?: readonly PivotLevelRuleInput[];
         readonly window?: PivotLevelWindowInput;
     };
+    /** The Field Groups among the fields placed; none when left out (ADR-0783). */
+    readonly groups?: readonly PivotFieldGroupInput[];
 }
 
 function queryField(input: string | PivotQueryFieldInput): PivotQueryField {
@@ -330,7 +353,11 @@ export function pivotQuery(input: PivotQueryInput = {}): PivotQuery {
         }
         asked.add(value.field);
     }
-    if (input.levels === undefined) return Object.freeze({ rows, columns, filters, values, maxLeaves });
+    const grouped = input.groups === undefined || input.groups.length === 0 ? {} : { groups: pivotFieldGroups(input.groups) };
+    for (const group of grouped.groups ?? []) { // oxlint-disable-line ex-grid/no-stand-in-default -- a question with no groups groups nothing
+        if (!placed.has(group.name)) throw new TypeError(`The question groups '${group.field}' as '${group.name}', and places no field of that name (ADR-0783).`);
+    }
+    if (input.levels === undefined) return Object.freeze({ rows, columns, filters, values, maxLeaves, ...grouped });
     const levelRows = Object.freeze((input.levels.rows ?? []).map(pivotLevelRule)); // oxlint-disable-line ex-grid/no-stand-in-default -- no row field, no rule
     const levelColumns = Object.freeze((input.levels.columns ?? []).map(pivotLevelRule)); // oxlint-disable-line ex-grid/no-stand-in-default -- no column field, no rule
     const levels: PivotLevels = Object.freeze(input.levels.window === undefined
@@ -340,7 +367,7 @@ export function pivotQuery(input: PivotQueryInput = {}): PivotQuery {
         throw new TypeError(`The question's levels give ${levels.rows.length} row and ${levels.columns.length} column rules, and it places ${rows.length} row and ${columns.length} column fields; a field has one rule (ADR-0370 section 3).`);
     }
     checkOrders(levels, values);
-    return Object.freeze({ rows, columns, filters, values, maxLeaves, levels });
+    return Object.freeze({ rows, columns, filters, values, maxLeaves, levels, ...grouped });
 }
 
 // A row field's order names a field in Values whose parts its Aggregation reads; a column field's names none, since
@@ -385,9 +412,11 @@ export function hiddenPathsOf(layout: PivotLayout, field: string): readonly (rea
 }
 
 /** What a question's fields hide, as the records behind one of its cells are asked for: each placed field's Hidden
- * Items, and the Item paths with the fields each names, the axis's from the outermost down (ADR-0641). Not part of
- * the public surface. */
-export function detailsHidingOf(query: PivotQuery): { readonly hiddenItems: readonly PivotQueryField[]; readonly hiddenPaths: readonly (readonly PivotFieldItem[])[] } {
+ * Items, the Item paths with the fields each names, the axis's from the outermost down (ADR-0641), and the groups the
+ * Items are of (ADR-0783). Not part of the public surface. */
+export function detailsHidingOf(query: PivotQuery): {
+    readonly hiddenItems: readonly PivotQueryField[]; readonly hiddenPaths: readonly (readonly PivotFieldItem[])[]; readonly groups?: readonly PivotFieldGroup[];
+} {
     const hiddenItems = placedFields(query).filter(field => field.hiddenItems.length > 0)
         .map(field => Object.freeze({ field: field.field, hiddenItems: field.hiddenItems }));
     const hiddenPaths: (readonly PivotFieldItem[])[] = [];
@@ -398,7 +427,9 @@ export function detailsHidingOf(query: PivotQuery): { readonly hiddenItems: read
             }
         }
     }
-    return Object.freeze({ hiddenItems: Object.freeze(hiddenItems), hiddenPaths: Object.freeze(hiddenPaths) });
+    return Object.freeze({
+        hiddenItems: Object.freeze(hiddenItems), hiddenPaths: Object.freeze(hiddenPaths), ...(query.groups === undefined ? {} : { groups: query.groups }),
+    });
 }
 
 /** The Item paths a judged layout hides, as text that tells two judged layouts apart where the layout's JSON, which
@@ -414,6 +445,10 @@ function askedOf(p: PivotFieldPlacement, paths: readonly (readonly PivotItemKey[
         throw new TypeError(`'${p.field}' carries a Label Filter, which a question cannot say; the engine judges its Items first, and asks `
             + 'with those that fail hidden (ADR-0641).');
     }
+    if (p.dateFilter !== undefined) {
+        throw new TypeError(`'${p.field}' carries a Date Filter, which a question cannot say; the engine judges its Items first, and asks `
+            + 'with those that fail hidden (ADR-0882).');
+    }
     if (p.valueFilter !== undefined) {
         throw new TypeError(`'${p.field}' carries a Value Filter, which a question cannot say; the engine judges its Items first, and asks `
             + 'with those that fail hidden (ADR-0641).');
@@ -422,23 +457,36 @@ function askedOf(p: PivotFieldPlacement, paths: readonly (readonly PivotItemKey[
     return Object.freeze({ field: p.field, hiddenItems: p.hiddenItems, hiddenPaths: paths });
 }
 
+/** The Aggregations a Value Field is computed from: its own, or each its Custom Aggregation reads (ADR-0888). Not part of
+ * the public surface. */
+export function readsOf(value: PivotValueField): readonly ExpressionRead[] {
+    return value.customAggregation === undefined
+        ? [{ field: value.field, aggregation: value.aggregation }]
+        : expressionReads(value.customAggregation.expression, value.field);
+}
+
 /** The question a layout asks (ADR-0066): its row and column fields, the Filters that hide something, and
  * each field in Values once, with the parts of every Value Field of it. */
 export function queryForLayout(layout: PivotLayout, maxLeaves: number = defaultMaxLeaves): PivotQuery {
     const values: { field: string; parts: number }[] = [];
     for (const value of layout.values) {
-        const parts = partsOf(value.aggregation);
-        const held = values.find(asked => asked.field === value.field);
-        if (held === undefined) values.push({ field: value.field, parts });
-        else held.parts |= parts;
+        for (const { field, aggregation } of readsOf(value)) {
+            const parts = partsOf(aggregation);
+            const held = values.find(asked => asked.field === field);
+            if (held === undefined) values.push({ field, parts });
+            else held.parts |= parts;
+        }
     }
     layout.filters.forEach(placement => askedOf(placement));
+    const asked = [...layout.rows, ...layout.columns, ...hidingFilters(layout.filters)];
+    const groups = asked.flatMap(placement => groupNamed(layout.groups, placement.field) ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- a field in no groups adds none
     return pivotQuery({
         rows: layout.rows.map(placement => askedOf(placement, hiddenPathsOf(layout, placement.field))),
         columns: layout.columns.map(placement => askedOf(placement, hiddenPathsOf(layout, placement.field))),
         filters: hidingFilters(layout.filters).map(placement => askedOf(placement)),
         values: values.map(value => ({ field: value.field, parts: partList(value.parts) })),
         maxLeaves,
+        groups,
     });
 }
 
@@ -446,17 +494,26 @@ export function queryForLayout(layout: PivotLayout, maxLeaves: number = defaultM
  * ExPivot asks a source that answers Level Aggregates. With a `window`, each row field whose Items show no groups
  * below them — the innermost, or one collapsed with none toggled — and that the layout sorts by a value shown as it
  * is computed carries that order, so a set of it too large to answer whole is answered as a Sibling Window; a value
- * shown as a percentage, a sort by label, or a field with groups shown below it carries none. */
+ * shown as a calculation, a sort by label, a field with groups shown below it, one whose Items a Value Field
+ * compares or that stands below one (ADR-0780), or one below Σ Values, whose Items stand in the report once for each
+ * Value Field (ADR-0782), carries none. */
 export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = defaultMaxLeaves, window?: PivotLevelWindowInput): PivotQuery {
     const query = queryForLayout(layout, maxLeaves);
     if (window === undefined) return Object.freeze({ ...query, levels: levelsOfLayout(layout) });
+    const levels = levelsOfLayout(layout);
+    const compared = comparedFields(layout);
+    const whole = layout.rows.findIndex(placement => compared.has(placement.field));
+    const blocks = valuesPlace(layout, 'rows');
     const orderOf = (placement: PivotFieldPlacement, level: number): PivotLevelOrder | undefined => {
         const byValue = placement.sort.byValue;
+        if (whole >= 0 && level >= whole) return undefined;
+        if (blocks !== undefined && level >= blocks) return undefined;
         const showsNoGroups = level === layout.rows.length - 1 || (placement.collapsed && placement.toggledItems.length === 0);
         if (byValue === undefined || !showsNoGroups) return undefined;
         const shown = layout.values[byValue];
         if (shown === undefined) throw new Error(`'${placement.field}' is ordered by Value Field ${byValue}, and the layout has ${layout.values.length} (ADR-0060).`);
-        if (shown.showValuesAs !== 'noCalculation') return undefined;
+        // A Custom Aggregation is computed here, from the parts the source answers, so no source orders by it (ADR-0888).
+        if (shown.showValuesAs !== 'noCalculation' || shown.customAggregation !== undefined) return undefined;
         return { value: query.values.findIndex(value => value.field === shown.field), aggregation: shown.aggregation, descending: placement.sort.direction === 'descending' };
     };
     return pivotQuery({
@@ -464,9 +521,10 @@ export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = def
         levels: {
             rows: layout.rows.map((placement, level) => {
                 const order = orderOf(placement, level);
-                return { collapsed: placement.collapsed, toggledItems: placement.toggledItems, ...(order === undefined ? {} : { order }) };
+                const { collapsed, toggledItems } = elementAt(levels.rows, level);
+                return { collapsed, toggledItems, ...(order === undefined ? {} : { order }) };
             }),
-            columns: layout.columns.map(placement => ({ collapsed: placement.collapsed, toggledItems: placement.toggledItems })),
+            columns: levels.columns,
             window,
         },
     });
@@ -517,6 +575,7 @@ export function queriesEqual(a: PivotQuery, b: PivotQuery): boolean {
         || (a.maxLeaves === b.maxLeaves
             && sameLevels(a.levels, b.levels)
             && sameFields(a.rows, b.rows) && sameFields(a.columns, b.columns) && sameFields(a.filters, b.filters)
+            && placedFields(a).every(field => sameGroupOf(field.field, a.groups, b.groups))
             && a.values.length === b.values.length
             && a.values.every((value, i) => {
                 const theirs = b.values[i];
@@ -544,19 +603,28 @@ export interface PivotItemsQuery {
     readonly search?: string;
     /** The most Items the page lists. */
     readonly max: number;
+    /** The Field Group whose groups are listed as Items, where the field is one: `field` is then its name
+     * (ADR-0783). */
+    readonly group?: PivotFieldGroup;
 }
 
 /** The default most Items a page lists. */
 export const defaultMaxItems = 10_000;
 
 /** A question for a field's Items, checked: an empty search is no search. */
-export function pivotItemsQuery(input: { readonly field: string; readonly sourceVersion: string; readonly search?: string; readonly max?: number }): PivotItemsQuery {
+export function pivotItemsQuery(input: {
+    readonly field: string; readonly sourceVersion: string; readonly search?: string; readonly max?: number; readonly group?: PivotFieldGroupInput;
+}): PivotItemsQuery {
     if (typeof input.field !== 'string' || input.field.length === 0) throw new TypeError('The field whose Items are asked for is named.');
     if (typeof input.sourceVersion !== 'string') throw new TypeError('Items are asked for under a Source Version.');
     const max = input.max ?? defaultMaxItems;
     if (!Number.isSafeInteger(max) || max < 0) throw new RangeError(`A page lists at least no Item, not ${max}.`);
     const query: { -readonly [K in keyof PivotItemsQuery]: PivotItemsQuery[K] } = { field: input.field, sourceVersion: input.sourceVersion, max };
     if (input.search !== undefined && input.search.length > 0) query.search = input.search;
+    if (input.group !== undefined) {
+        query.group = pivotFieldGroup(input.group);
+        if (query.group.name !== input.field) throw new TypeError(`The Items of '${input.field}' are asked for with the group '${query.group.name}' (ADR-0783).`);
+    }
     return Object.freeze(query);
 }
 
@@ -583,11 +651,13 @@ export interface PivotDetailsQuery {
     /** The most records the page holds; every one, 2^31 − 1 as the C# engine's `int.MaxValue`, when the
      * question was made without one, so that it crosses to a C# server as it is. */
     readonly count: number;
+    /** The Field Groups among the fields named, whose groups their Items are (ADR-0783); absent for none. */
+    readonly groups?: readonly PivotFieldGroup[];
 }
 
 /** A question for the records behind a cell, checked: a path naming a field twice, or Hidden Items given
  * twice for one field, are refused by name. */
-export function pivotDetailsQuery({ sourceVersion, rowItems = [], columnItems = [], hiddenItems = [], hiddenPaths = [], start = 0, count = everyRecord }: {
+export function pivotDetailsQuery({ sourceVersion, rowItems = [], columnItems = [], hiddenItems = [], hiddenPaths = [], start = 0, count = everyRecord, groups = [] }: {
     readonly sourceVersion: string;
     readonly rowItems?: readonly PivotFieldItem[];
     readonly columnItems?: readonly PivotFieldItem[];
@@ -595,6 +665,7 @@ export function pivotDetailsQuery({ sourceVersion, rowItems = [], columnItems = 
     readonly hiddenPaths?: readonly (readonly PivotFieldItem[])[];
     readonly start?: number;
     readonly count?: number;
+    readonly groups?: readonly PivotFieldGroupInput[];
 }): PivotDetailsQuery {
     if (typeof sourceVersion !== 'string') throw new TypeError('The records behind a cell are asked for under a Source Version.');
     if (!Number.isSafeInteger(start) || start < 0) throw new RangeError(`A page starts at a record from 0, not ${start}.`);
@@ -626,5 +697,8 @@ export function pivotDetailsQuery({ sourceVersion, rowItems = [], columnItems = 
         }
         return Object.freeze(path.map(step));
     }));
-    return Object.freeze({ sourceVersion, rowItems: rows, columnItems: columns, hiddenItems: hidden, hiddenPaths: paths, start, count });
+    return Object.freeze({
+        sourceVersion, rowItems: rows, columnItems: columns, hiddenItems: hidden, hiddenPaths: paths, start, count,
+        ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
+    });
 }

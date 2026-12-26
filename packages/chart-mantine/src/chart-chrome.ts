@@ -12,12 +12,19 @@ import { MantineSizeContext } from '@ex-grid/mantine';
 
 const downloads: ReadonlySet<string> = new Set([chartWordIds.downloadCsv, chartWordIds.downloadSvg, chartWordIds.downloadPng]);
 
-/** One of the toolbar's commands: Mantine's subtle button, lit while what it opens is open. */
+// The periods a chart of dates offers (ADR-0939), one group before the others.
+const isPeriod = ({ id }: ChartCommand): boolean => id.startsWith('exchart.period.');
+
+// The sides a 3D surface is turned to (ADR-0969), one group where the first of them stands.
+const isView = ({ id }: ChartCommand): boolean => id.startsWith('exchart.surface.view.');
+
+/** One of the toolbar's commands: Mantine's subtle button, lit while what it opens is open, or its mode is on. */
 function commandButton(command: ChartCommand, variant: 'subtle' | 'default', size: string): ReactElement {
     return createElement(Button<'button'>, {
-        key: command.id, type: 'button', size, variant: command.expanded === true ? 'light' : variant,
+        key: command.id, type: 'button', size, variant: command.expanded === true || command.pressed === true ? 'light' : variant,
         disabled: !command.enabled, onClick: command.invoke,
         ...(command.expanded === undefined ? {} : { 'aria-expanded': command.expanded }),
+        ...(command.pressed === undefined ? {} : { 'aria-pressed': command.pressed }),
         ...(command.title === undefined ? {} : { title: command.title }),
     }, command.label);
 }
@@ -62,16 +69,23 @@ function scaleOf(value: string): AxisScale {
     throw new RangeError(`'${value}' is not a scale the axis switch offers (ADR-0251).`);
 }
 
-/** The toolbar: the chart's commands in its order, the downloads as one group, then Chart Filters while it is open. */
+/** Commands that stand together, named by `word`; nothing where there are none. */
+function commandGroup(context: ChartToolbarSlotContext, word: string, className: string, commands: readonly ChartCommand[], size: string): ReactElement | null {
+    return commands.length === 0 ? null : createElement('div', { key: word, role: 'group', 'aria-label': context.label(word), className },
+        createElement(Button.Group, null, ...commands.map(command => commandButton(command, 'default', size))));
+}
+
+/** The toolbar: the periods as one group, the chart's commands in its order, a surface's sides as one group, the downloads as one group, then Chart Filters while it is open. */
 function MantineChartToolbar({ context }: { readonly context: ChartToolbarSlotContext }): ReactElement {
     const size = useContext(MantineSizeContext);
     const { filters } = context;
+    const views = context.commands.filter(isView);
     return createElement('div', { className: 'mantine-ex-chart-chrome' },
         createElement('div', { className: 'mantine-ex-chart-toolbar', role: 'toolbar', 'aria-label': context.name },
-            ...context.commands.filter(command => !downloads.has(command.id)).map(command => commandButton(command, 'subtle', size)),
-            createElement('div', { role: 'group', 'aria-label': context.label(chartWordIds.downloads), className: 'mantine-ex-chart-downloads' },
-                createElement(Button.Group, null,
-                    ...context.commands.filter(command => downloads.has(command.id)).map(command => commandButton(command, 'default', size))))),
+            commandGroup(context, chartWordIds.periods, 'mantine-ex-chart-periods', context.commands.filter(isPeriod), size),
+            ...context.commands.filter(command => !downloads.has(command.id) && !isPeriod(command) && (!isView(command) || command === views[0])).map(command =>
+                (command === views[0] ? commandGroup(context, chartWordIds.views, 'mantine-ex-chart-views', views, size) : commandButton(command, 'subtle', size))),
+            commandGroup(context, chartWordIds.downloads, 'mantine-ex-chart-downloads', context.commands.filter(command => downloads.has(command.id)), size)),
         filters === undefined ? null : createElement(MantineChartFilters, { context, filters }));
 }
 

@@ -1,0 +1,101 @@
+{
+  "about": "The declaration of an AI Column (ADR-0893): the question an AI answers for each row, and the columns it reads.",
+  "kind": "boardInput",
+  "cases": [
+    {
+      "name": "ADR-0893: a column an AI answers says the question and what it reads",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[\"comment\"],\"choices\":[\"A\",\"B\"]}]}",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text"
+        },
+        {
+          "name": "comment",
+          "type": "text"
+        }
+      ],
+      "writes": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"choices\":[\"A\",\"B\"],\"ask\":\"Which?\",\"reads\":[\"comment\"]}]}"
+    },
+    {
+      "name": "ADR-0893: a question is a text",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":1,\"reads\":[\"comment\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].ask",
+        "message": "The question of column 'team' is a text."
+      }
+    },
+    {
+      "name": "ADR-0893: a question asks something",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\" \",\"reads\":[\"comment\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].ask",
+        "message": "Column 'team' asks nothing: write the question an AI answers for each row."
+      }
+    },
+    {
+      "name": "ADR-0893: a question reads columns",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' is answered by an AI: name the columns it reads of each row, in 'reads'."
+      }
+    },
+    {
+      "name": "ADR-0893: a question reads one column at least",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' is answered by an AI: name the columns it reads of each row, in 'reads'."
+      }
+    },
+    {
+      "name": "ADR-0893: what is read is a list",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":\"comment\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' lists the columns it reads, in 'reads'."
+      }
+    },
+    {
+      "name": "ADR-0893: what is read is named by texts",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[1]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' lists the columns it reads, in 'reads'."
+      }
+    },
+    {
+      "name": "ADR-0893: what is read is a column of the data",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[\"note\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' reads column 'note', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0893: a column is read once",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[\"comment\",\"comment\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' reads column 'comment' twice."
+      }
+    },
+    {
+      "name": "ADR-0893: columns are read for a question",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"reads\":[\"comment\"]}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].reads",
+        "message": "Column 'team' reads columns and asks nothing of them: write the question in 'ask'."
+      }
+    },
+    {
+      "name": "ADR-0893: a column an AI answers starts as no other",
+      "read": "{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"comment\",\"type\":\"text\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"team\",\"type\":\"text\",\"ask\":\"Which?\",\"reads\":[\"comment\"],\"startsAs\":\"comment\"}]}",
+      "refused": {
+        "path": "inputs.trades.entered[0].ask",
+        "message": "Column 'team' is answered by an AI, so it starts as no other column."
+      }
+    }
+  ]
+}

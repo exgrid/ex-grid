@@ -1,7 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import {
-    GridRuleset, GridSource, type CellPosition, type EditVerdict, type GridClearIntent, type GridColumn, type GridEditIntent, type GridFillIntent,
-    type GridPasteIntent, type GridRefusal, type SelectionRange,
+    GridRuleset, GridSource, GridUndoStack, type CellPosition, type EditVerdict, type GridClearIntent, type GridColumn, type GridEditIntent,
+    type GridFillIntent, type GridPasteIntent, type GridRefusal, type GridReplacedRow, type GridRestored, type SelectionRange,
 } from '@ex-grid/core';
 import { samplePositions, type Position } from './Positions';
 import { typedNumber, typedWholeNumber } from './TypedNumber';
@@ -79,48 +79,58 @@ const refusalWords: Partial<Record<string, string>> = {
     shapeMismatch: 'Not pasted: the copied block does not divide into the selection.',
 };
 
-type Step = readonly (readonly [before: Position, after: Position])[];
 type Write = readonly [row: Position, column: string, text: string];
 
-// Every cell is resolved to its row before anything is written, since writing first could reorder the rows. A text
-// a cell cannot hold refuses the whole gesture, named, rather than writing the cells around it.
-function planned(writes: readonly Write[]): { readonly step: Step } | { readonly unreadable: Write } {
+// Every cell is resolved to its row before anything is written, since writing first could reorder the rows, and a row
+// written in several cells is replaced once. A text a cell cannot hold refuses the whole gesture, named, rather than
+// writing the cells around it.
+function planned(writes: readonly Write[]): { readonly changes: readonly GridReplacedRow<Position>[] } | { readonly unreadable: Write } {
     const latest = new Map<Position, Position>();
-    const step: (readonly [Position, Position])[] = [];
     for (const write of writes) {
         const [row, column, text] = write;
-        const current = latest.get(row) ?? row;
-        const replacement = edited(current, column, text);
+        const replacement = edited(latest.get(row) ?? row, column, text);
         if (replacement === undefined) return { unreadable: write };
-        step.push([current, replacement]);
         latest.set(row, replacement);
     }
-    return { step };
+    return { changes: [...latest].map(([before, after]) => ({ before, after })) };
 }
 
-/** The blotter the three Chromes show: its source, its columns and rules, and an undo history of one step per
- * gesture (an edit, a paste, a fill or a clear), so one Ctrl+Z undoes it. The handlers are made once, since a handler
+/** The blotter the three Chromes show: its source, its columns and rules, and the undo history its source records in. The
+ * grid makes each gesture (an edit, a paste, a fill or a clear) one step of it. The handlers are made once, since a handler
  * made again on every render would be handed to the grid again each time. */
 export function useEditingDesk() {
-    const [{ source, book }] = useState(() => {
-        const positions = samplePositions();
-        // Every position as the source holds it now, by id, filtered out of view or not: the rules judge them all.
-        return { source: GridSource.from(positions), book: new Map(positions.map(p => [p.id, p])) };
-    });
     const [{ rules, columns }] = useState(blotter);
     // The ruleset hands the grid new functions after every judgement: kept in state, so the grid paints them.
     const [paint, setPaint] = useState(() => ({ cellState: rules.cellState, cellMessage: rules.cellMessage }));
-    const undoSteps = useRef<Step[]>([]);
-    const redoSteps = useRef<Step[]>([]);
-    const [history, setHistory] = useState({ canUndo: false, canRedo: false });
     const [message, setMessage] = useState('Type into Trader, Quantity or Price.');
-
-    // Judged over every position, not the rows the filter shows: a judgement replaces every mark it held before.
-    const judge = useCallback(() => {
-        rules.evaluate(book.values(), columns);
-        setPaint({ cellState: rules.cellState, cellMessage: rules.cellMessage });
-        setHistory({ canUndo: undoSteps.current.length > 0, canRedo: redoSteps.current.length > 0 });
-    }, [book, rules, columns]);
+    const [{ source, history, judge }] = useState(() => {
+        const positions = samplePositions();
+        // Every position as the source holds it now, by id, filtered out of view or not: the rules judge them all, since
+        // a judgement replaces every mark it held before.
+        const book = new Map(positions.map(p => [p.id, p]));
+        const written = (changes: GridRestored<Position>['rows']): void => {
+            for (const { after } of changes) if (after !== undefined) book.set(after.id, after);
+            rules.evaluate(book.values(), columns);
+            setPaint({ cellState: rules.cellState, cellMessage: rules.cellMessage });
+        };
+        const undoStack = new GridUndoStack();
+        return {
+            history: undoStack,
+            judge: written,
+            source: GridSource.from(positions, {
+                rowKey: p => p.id,
+                // What the handlers below write is recorded here; the grid is given the same stack, for Ctrl+Z and Ctrl+Y.
+                history: undoStack,
+                // No handler runs for an undo, so the rules judge what it put back from here.
+                onRestored: ({ direction, rows }) => {
+                    written(rows);
+                    setMessage(`${direction === 'undo' ? 'Undone' : 'Redone'}: ${String(rows.length)} row(s).`);
+                },
+            }),
+        };
+    });
+    const canUndo = useSyncExternalStore(history.subscribe, () => history.canUndo);
+    const canRedo = useSyncExternalStore(history.subscribe, () => history.canRedo);
 
     const rowAt = useCallback((cell: CellPosition): Position => {
         const { window, windowStart } = source.snapshot();
@@ -135,39 +145,26 @@ export function useEditingDesk() {
         return column;
     }, [columns]);
 
-    const replace = useCallback((before: Position, after: Position) => {
-        source.replaceRow(before, after);
-        book.set(after.id, after);
-    }, [source, book]);
-
-    const write = useCallback((step: Step) => {
-        for (const [before, after] of step) replace(before, after);
-        if (step.length > 0) {
-            undoSteps.current.push(step);
-            redoSteps.current = [];
-        }
-        judge();
-        setMessage(`${String(step.length)} cell(s) written.`);
-    }, [replace, judge]);
-
     // Writes a gesture's cells, or refuses it whole, saying which text no cell of its column can hold.
     const apply = useCallback((writes: readonly Write[], refuse: () => void) => {
         const plan = planned(writes);
-        if ('step' in plan) {
-            write(plan.step);
+        if ('unreadable' in plan) {
+            refuse();
+            const [, column, text] = plan.unreadable;
+            setMessage(`Nothing written: '${text}' is not a ${column === 'Quantity' ? 'whole number' : 'price'}.`);
             return;
         }
-        refuse();
-        const [, column, text] = plan.unreadable;
-        setMessage(`Nothing written: '${text}' is not a ${column === 'Quantity' ? 'whole number' : 'price'}.`);
-    }, [write]);
+        source.replaceRows(plan.changes);
+        judge(plan.changes);
+        setMessage(`${String(writes.length)} cell(s) written.`);
+    }, [source, judge]);
 
     // The editor's text has passed the column's rule, so it is always one the column holds.
     const onEdit = useCallback((edit: GridEditIntent<Position>) => {
-        const plan = planned([[edit.row, edit.column, edit.value]]);
-        if (!('step' in plan)) throw new Error(`The rule for ${edit.column} accepted '${edit.value}', which the column cannot hold.`);
-        write(plan.step);
-    }, [write]);
+        apply([[edit.row, edit.column, edit.value]], () => {
+            throw new Error(`The rule for ${edit.column} accepted '${edit.value}', which the column cannot hold.`);
+        });
+    }, [apply]);
 
     // Ctrl+V, Ctrl+D, Ctrl+R and Ctrl+Enter all arrive here: one value per target cell.
     const onPaste = useCallback((paste: GridPasteIntent) => {
@@ -189,26 +186,16 @@ export function useEditingDesk() {
     // Delete asks for no value at all. A trader can be blank; a quantity or a price cannot, so those are left alone.
     const onClear = useCallback((clear: GridClearIntent) => {
         const traders = [...cells(clear.targets)].filter(cell => columnAt(cell.column).name === 'Trader');
-        const plan = planned(traders.map(cell => [rowAt(cell), 'Trader', ''] as const));
-        if (!('step' in plan)) throw new Error('A trader can always be blank.');
-        write(plan.step);
-    }, [write, rowAt, columnAt]);
+        apply(traders.map(cell => [rowAt(cell), 'Trader', ''] as const), () => { throw new Error('A trader can always be blank.'); });
+    }, [apply, rowAt, columnAt]);
 
     const onRefused = useCallback((refusal: GridRefusal<Position>) => {
         if (refusal.kind === 'paste') setMessage(refusalWords[refusal.reason] ?? `Not pasted: ${refusal.reason}.`);
     }, []);
 
-    const replay = useCallback((from: { current: Step[] }, to: { current: Step[] }, verb: string) => {
-        const step = from.current.pop();
-        if (step === undefined) return;
-        const reversed = step.toReversed().map(([before, after]) => [after, before] as const);
-        for (const [now, back] of reversed) replace(now, back);
-        to.current.push(reversed);
-        judge();
-        setMessage(`${verb}: ${String(step.length)} cell(s).`);
-    }, [replace, judge]);
-    const undo = useCallback(() => { replay(undoSteps, redoSteps, 'Undone'); }, [replay]);
-    const redo = useCallback(() => { replay(redoSteps, undoSteps, 'Redone'); }, [replay]);
+    // The buttons ask the same stack as the keys, and the grid shows what came back either way.
+    const undo = useCallback(() => { void history.undo(); }, [history]);
+    const redo = useCallback(() => { void history.redo(); }, [history]);
 
-    return { source, columns, paint, message, ...history, onEdit, onPaste, onFill, onClear, onRefused, undo, redo };
+    return { source, columns, history, paint, message, canUndo, canRedo, onEdit, onPaste, onFill, onClear, onRefused, undo, redo };
 }

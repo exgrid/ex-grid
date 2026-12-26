@@ -1,7 +1,9 @@
 import type { CommitRefusalReason } from '../cells/edit-intent';
 import type { CopyRefusalReason, PasteRefusalReason } from '../clipboard/clipboard-rules';
 import type { MarkRefusalReason } from '../rows/row-marks';
+import type { RowsRefusalReason } from '../rows/row-intents';
 import type { CellPosition } from '../selection/cell';
+import type { GridStepDirection } from '../history/grid-history';
 
 /**
  * Why a Find, or a Replace, moved or wrote nothing (ADR-0055, ADR-0332): nothing can search, so Ctrl+F opened
@@ -26,6 +28,9 @@ export type ActionRefusalReason = 'rowLeftTheWindow' | 'orderMoved' | 'sourceCha
  * source (ADR-0142) or moved the columns.
  */
 export type PlacementRefusalReason = 'orderMoved' | 'sourceChanged' | 'columnsMoved';
+
+/** Why an undo or a redo asked of the grid's `history` did nothing (ADR-0790 section 6): the history refused the step. */
+export type HistoryRefusalReason = 'stepRefused';
 
 /**
  * A gesture the grid refused, said by what was refused and why (ADR-0005, ADR-0350 section 16): one callback
@@ -64,4 +69,16 @@ export type GridRefusal<Row = unknown> =
     | { readonly kind: 'mark'; readonly reason: MarkRefusalReason }
     /** A Consumer's `placeSelection` that placed nothing, because its positions no longer name the rows they were
      * written for (ADR-0050 item 4, ADR-0011). */
-    | { readonly kind: 'placement'; readonly reason: PlacementRefusalReason };
+    | { readonly kind: 'placement'; readonly reason: PlacementRefusalReason }
+    /** Rows neither added nor deleted, with nothing raised (ADR-0858): the Selection names no rows. */
+    | { readonly kind: 'rows'; readonly reason: RowsRefusalReason }
+    /** An undo or a redo the grid's `history` refused, and dropped (ADR-0790 section 6): what the step wrote has been
+     * changed since. The row and the column that stopped it are named where the history named them, and `message` is
+     * the history's own words, a server's answer say, where it gave some. */
+    | {
+        readonly kind: 'history'; readonly reason: HistoryRefusalReason; readonly direction: GridStepDirection;
+        readonly row: Row | undefined; readonly column: string | undefined; readonly message: string | undefined;
+    };
+
+/** The refusals the grid words itself (ADR-0203); a commit's is the Consumer's to word (A11Y-16). */
+export type WordedRefusal = Extract<GridRefusal, { readonly kind: 'copy' | 'paste' }>;

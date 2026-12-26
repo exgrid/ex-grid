@@ -66,6 +66,174 @@
                      Files="@(["Examples/Data/Trade.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="A filter under each header">
+        <p>
+            <code>ShowFilterRow</code> (<code>showFilterRow</code> in React) puts a field under each header, so a column is
+            filtered without opening its menu. The field and the menu show one condition: what is typed in either is seen in
+            the other.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-reference-table">
+            <thead><tr><th>Typed</th><th>Keeps the rows where the column</th></tr></thead>
+            <tbody>
+                <tr><td><code>rat</code></td><td>contains it, on a text column; is that value, on a number or a date</td></tr>
+                <tr><td><code>=Rates</code> <code>&lt;&gt;Rates</code></td><td>is, or is not, exactly that</td></tr>
+                <tr><td><code>UST*</code> <code>*10Y</code> <code>&lt;&gt;*UST*</code></td><td>begins with, ends with, does not contain</td></tr>
+                <tr><td><code>&gt;1000</code> <code>&gt;=1000</code> <code>&lt;1000</code> <code>&lt;=1000</code></td><td>is over, at least, under, at most, for numbers and dates</td></tr>
+                <tr><td><code>=</code> <code>&lt;&gt;</code></td><td>is blank, or is not</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                <strong>A day is the whole day.</strong> On a column of dates and times, <code>2026-12-24</code> keeps
+                every moment of it, and <code>&gt;2026-12-24</code> begins with the next day.
+            </li>
+            <li>
+                <strong>What does not read is said.</strong> Numbers and dates are read in the grid's culture, as in the
+                menu. A text that is none of these is outlined, with the reason on hover and on <kbd>Enter</kbd>, and the
+                rows stay as they were.
+            </li>
+            <li>
+                <strong>A condition too long for a line</strong>, a list of values or two conditions, is shown and not
+                typed over. A press on it opens the column's menu, and <kbd>Delete</kbd> clears it.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> goes to the next column's field. <kbd>↓</kbd> goes to the rows,
+                and <kbd>Esc</kbd> takes back what is not yet applied, then leaves. <kbd>Tab</kbd> into the grid does not
+                stop at the fields; <kbd>Alt</kbd>+<kbd>↓</kbd> on a cell opens the same condition in the menu.
+            </li>
+        </ul>
+        <DocsExample Title="A filter under each header" Builtin="typeof(FilterRow)" Mud="typeof(FilterRowMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="This month, last 30 days">
+        <p>
+            A column of dates offers periods in its menu: today, yesterday and tomorrow; this, last and next week, month,
+            quarter and year; the year to date; and the last 7, 30 or 90 days and 6, 12 or 24 months. In the Filter Row the
+            name is typed, <code>last 30 days</code> say.
+        </p>
+        <ul>
+            <li>
+                <strong>A period stays what it says.</strong> The grid keeps its name beside its two dates and writes the
+                dates again as the day turns, so a view saved in November with "this month" shows December in December, and
+                a grid left open overnight moves on at midnight.
+            </li>
+            <li>
+                <strong>Your source needs to know nothing new.</strong> A period reaches it as two ordinary clauses, from the
+                first day and before the day after the last. The name beside them, <code>FilterSpec.Period</code>, is for the grid.
+            </li>
+            <li>
+                <strong>The day is the user's</strong>, not the server's: it is read in the browser, with the offset their
+                midnight has on a column of instants. The week begins on the culture's day, Sunday in <code>en-US</code> and
+                Monday in <code>de-DE</code>.
+            </li>
+            <li>
+                <strong>Today is in.</strong> "Last 7 days" are seven days and today is the last. "This month" is the whole
+                month, and "Year to date" ends with today.
+            </li>
+        </ul>
+        <DocsExample Title="This month, last 30 days" Builtin="typeof(PeriodFilter)" Mud="typeof(PeriodFilterMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+        <p>
+            To set one from code, give the clauses and the name: <code>FilterPeriods.Days</code> in C# and
+            <code>filterPeriodDays</code> in TypeScript answer a period's first day and the day after its last.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Conditions across columns">
+        <p>
+            A column's menu and the row under the headers join columns by And. <code>ShowFilterBuilder</code>
+            (<code>showFilterBuilder</code> in React) puts a band above the header whose button opens a panel for the rest:
+            "the last 90 days, and either Credit or over 30 million".
+        </p>
+        <ul>
+            <li>
+                <strong>A group is "all of these" or "any of these".</strong> A group can hold groups, up to eight deep,
+                and one added inside another begins with the other choice.
+            </li>
+            <li>
+                <strong>The band says what is in force.</strong> The conditions stand there in one line, whoever set them, so a
+                missing row is never a riddle. The cross takes them away.
+            </li>
+            <li>
+                <strong>They add to the other filters.</strong> A row must also meet its columns' own conditions and the
+                search. With <code>ShowSearchBox</code> the two share one band.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> reaches the button before the grid. In the panel <kbd>Enter</kbd> applies
+                and <kbd>Esc</kbd> closes it with nothing changed; on the button <kbd>Delete</kbd> takes the conditions away.
+            </li>
+        </ul>
+        <DocsExample Title="Conditions across columns" Builtin="typeof(ConditionBuilder)" Mud="typeof(ConditionBuilderMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+        <p>
+            In code they are <code>GridFilter.Where</code>, a <code>FilterGroup</code> of <code>ColumnCondition</code>s and
+            groups (<code>where</code> in TypeScript). <code>GridSource.From</code> answers them. A
+            <code>FetchingGridSource</code> hands them to your server in the same query, so teach the server to read them
+            before you show the band: one that ignores them returns rows the user asked not to see.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Search every column">
+        <p>
+            <code>ShowSearchBox</code> (<code>showSearchBox</code> in React) puts one field above the header. What is
+            typed there narrows the rows, so a user who knows a word of the row they want need not know its column.
+            Find is the other way to look: it hides nothing, and goes from match to match.
+        </p>
+        <ul>
+            <li>
+                <strong>Every word must be in the row, in any column.</strong> "novak eur" keeps the rows where one
+                column shows "Novak" and one shows "EUR". A word is looked for inside the text a cell displays, whatever
+                its case: "26,500" finds a formatted number, and a date is found as it is written.
+            </li>
+            <li>
+                <strong>It is part of the filter.</strong> A row must also meet the conditions of its columns. The
+                search is <code>GridFilter.Search</code>, a text and the columns to look in, so a
+                <code>FetchingGridSource</code> sends it to your server in the same query, and a saved view keeps it.
+            </li>
+            <li>
+                <strong>The columns searched are the ones shown.</strong> A column hidden or shown again changes them
+                with it: no row stays for a word nobody can see. A column with <code>Queryable = false</code> is not
+                looked in.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> reaches the field before the grid. The rows follow when typing
+                rests for a moment, and at once on <kbd>Enter</kbd>. <kbd>↓</kbd> goes to the grid, and
+                <kbd>Esc</kbd> empties the field, then leaves it.
+            </li>
+            <li>
+                <strong>A box of your own.</strong> Leave <code>ShowSearchBox</code> off and call
+                <code>SearchAsync(text)</code> (<code>search(text)</code> on the React handle) from wherever your
+                application has its search.
+            </li>
+        </ul>
+        <p>
+            A view saved while a search is in force is written as version 2 of the View State's JSON, which a grid older
+            than this one refuses by name. One without a search is written as before.
+        </p>
+        <DocsExample Title="Search every column" Builtin="typeof(SearchRows)" Mud="typeof(SearchRowsMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="When no row is left">
+        <p>
+            <code>ShowEmptyMessage</code> (<code>showEmptyMessage</code> in React) has a grid with no rows say so in
+            their place: that there are none, or, with a filter in force, that no row matches it. The button clears every
+            condition and the search, which is a way back even when the filtered column is scrolled out of sight. A part
+            of the filter your own code set (<code>GridFilter.Opaque</code>) stays.
+        </p>
+        <p>
+            It is off unless you ask for it. A grid handed an empty list cannot tell whether the rows are still on their
+            way, and "There are no rows." would then be wrong for as long as the request takes. A
+            <code>FetchingGridSource</code> knows: nothing is said until it has answered, nor after an answer that failed.
+            If you hold the rows yourself, turn it on once they have arrived. The words are
+            <code>EmptyLabelIds</code>' ids, and <code>CommandLabel</code> changes them.
+        </p>
+        <p>Search below for a word that is in no row.</p>
+        <DocsExample Title="When no row is left" Builtin="typeof(NoRowLeft)" Mud="typeof(NoRowLeftMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Find in the headers">
         <p>
             <strong>Find searches the column headers and the Header Group labels too</strong>, as they are shown,
@@ -202,7 +370,7 @@
                 replacement, the scope, the visible columns, which of them are Editable, which of those ask the
                 row (<code>RowEditableColumns</code>), and the
                 <code>RowSequenceVersion</code> it was read in. The grid writes nothing: you write every match
-                <strong>or none</strong>, as one step of your undo stack, and answer with the count
+                <strong>or none</strong>, as one step of <a href="exgrid/editing#undo-and-redo">your history</a>, and answer with the count
                 (<code>GridReplaceResult.Replaced</code>) or the cells you could not write and why
                 (<code>GridReplaceResult.Refused</code>). There is no cap. The panel says "Replaced 40 cells.", or
                 "Nothing was replaced." and names the first five cells, counting the rest. You answer under the
@@ -213,7 +381,8 @@
                 <strong><code>GridSource.From</code> answers it for you</strong>: hand its <code>Replace</code> the
                 request and your write of one cell — the same write your <code>OnEdit</code> makes, returning a
                 new row instance or a refusal — and it plans every match, applies the rewritten rows at once if
-                none refused, and gives you the result for the grid and the rows it changed for your undo stack.
+                none refused, and gives you the result for the grid and the rows it changed. A source given a
+                <code>GridUndoStack</code> records them as one step.
                 <code>GridReplace.Plan</code> is that reference implementation, for a server that answers itself.
                 Where a column asks the row, hand <code>Replace</code> your columns as well: a match in a cell
                 whose row answers no then refuses the whole of it, naming the cell, and a request that names such
@@ -242,7 +411,7 @@
             <li>A <strong>Blank</strong> is a value accessor returning <code>null</code>. An empty string is a value, not a Blank.</li>
             <li><strong>Blanks sort last</strong> in both directions, as in Excel, and the sort is stable.</li>
             <li>A Blank matches only <code>IsBlank</code>, or a value list that ticks it. <code>NotEquals</code> and <code>DoesNotContain</code> do not match a Blank.</li>
-            <li>Which operators a column offers follows its type: <code>Contains</code> and <code>StartsWith</code> for text, <code>GreaterThan</code> and friends for numbers and dates. The grid decides it, not the filter panel: a panel of your own renders the operators its context's <code>Allowed</code> lists, and one it hands back that is not among them is refused, with the panel left open.</li>
+            <li>Which operators a column offers follows its type: <code>Contains</code> and <code>StartsWith</code> for text, <code>GreaterThan</code> and friends for numbers and dates. The grid decides it, not the filter panel: a panel of your own renders the operators its context's <code>Allowed</code> lists, and one it hands back that is not among them is refused, with the panel left open. The built-in panel names them in Excel's words: <em>is greater than or equal to</em>, <em>does not contain</em>, <em>begins with</em>.</li>
             <li>Anything ambiguous is <strong>refused with an exception naming the column</strong> — an unknown column, an operator the type does not allow, a value of the wrong type — rather than guessed at.</li>
         </ul>
     </DocsSection>

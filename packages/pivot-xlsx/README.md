@@ -1,6 +1,6 @@
 # @ex-grid/pivot-xlsx
 
-An ExPivot report written to .xlsx as the cells it shows, as ExPivot.Xlsx writes it, over @ex-grid/data-xlsx: labels, header tiers, values as numbers with the formats Excel has, report filters said above the report, and every refusal by name.
+An ExPivot report written to .xlsx as the cells it shows, as ExPivot.Xlsx writes it, over @ex-grid/data-xlsx: labels, header tiers, values as numbers with the formats Excel has, report filters said above the report, and every refusal by name; or as a PivotTable of Excel's own over the records.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

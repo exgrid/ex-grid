@@ -2,34 +2,425 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at the pointer's position. A drag across the plot narrows the range; the chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, Ctrl with the wheel and two fingers zoom it, a button shows the last three months, and a drag with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
             Move over a plot: a guide marks the position, and the tooltip lists every series of that panel there,
-            written by the series' own <code>Format</code>. A date where a series has no point says "—". A move
+            written by the series' own <code>Format</code>. A date where a series has no point says "—". What
+            <a href="exchart/series#what-happened--and-when">happened there</a> follows the values, and pointing at its dot above the plot says it alone. With
+            more series than the plot has room to list, the tooltip lists those nearest the pointer's height, and says how many more there are. A move
             redraws the tooltip and the guide only, never the series. <kbd>Escape</kbd> dismisses the tooltip
             without moving the pointer, wherever the keyboard is, and it returns at the next position the pointer
             reads (WCAG 1.4.13).
         </p>
     </DocsSection>
 
+    <DocsSection Title="Following one series">
+        <p>
+            Where many lines cross, point at one and the others turn pale until you leave it. A line counts within half a
+            line of text of it; a bar, a candle, an area and a slice count where you are inside them. Its name in the legend does
+            the same, under the mouse or reached with <kbd>Tab</kbd>, and so do the arrow keys
+            below and a tap on the line. Beside all of them nothing turns pale, and the tooltip reads every series.
+        </p>
+        <p>
+            <strong>Tie a chart to what stands beside it.</strong> <code>OnFollowedSeriesChanged</code> says the key of the
+            series the user points at, and nothing when they leave it; <code>FollowedSeries</code> is one the page picks out while
+            the user points at none. Below, stepping through the grid picks out the desk's line, and pointing at a line says its figures.
+        </p>
+        <p>
+            Only the series of one panel turn pale, and limits, targets and events never do. While <a href="exchart/tooltip#selecting-points">points
+            are selected</a> pale means "not selected", so the series pointed at is bold in the tooltip and no more; a heat map, or a
+            scatter coloured by a column, shows values by colour, and stays as it is. A saved picture shows every series
+            in full. <code>FollowsSeries="false"</code> turns the pointing off, for a chart whose series are read together.
+        </p>
+        <DocsExample Builtin="typeof(FollowingASeries)" Mud="typeof(FollowingASeriesMud)" Files="@(["Examples/Chart/DeskYear.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Reading a level off the axes">
+        <p>
+            The tooltip says what the series are on a day. How high a place on the chart is, and so what the price
+            would have to be to get there, the <strong>Crosshair</strong> says: <code>ChartAxis.Dates() with { Crosshair = true }</code>
+            (<code>crosshair: true</code> on the axis). A line goes across at the pointer's height, the value there stands on each
+            axis beside it, and the date under it. With an axis on either side it takes one to the other: below, move to a price and read its yield.
+        </p>
+        <p>
+            The height is written as finely as a pixel tells it and no finer, in the axis' own format: 101.4 and then 101.6 where a pixel is worth
+            that much, never 101.4371, which nobody pointed at. Narrow the range and the same axis is read more finely. What is <em>read</em> rather than
+            pointed at is written as it is: the mark of a scatter under the pointer, and the value the arrow keys or a tap are on.
+        </p>
+        <p>
+            Names stand under their bars already, so an axis of names writes the value alone, along the foot where the
+            <a href="exchart/series#horizontal-bars">positions run down</a>. While a drag narrows the range there is no level, and a chart
+            <a href="exchart/tooltip#charts-read-together">read with another</a> shows the date and no level, since the pointer is at no height of it. A heat map and
+            circles have no axis of values, and refuse it. It is off by default, since most charts are read for their values, which the tooltip has.
+        </p>
+        <DocsExample Builtin="typeof(ReadingALevel)" Mud="typeof(ReadingALevelMud)" Files="@(["Examples/Chart/BondLevels.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Reading by key and by touch">
+        <p>
+            What a mouse reads, the keyboard and a finger read too: the same tooltip, the same guide and the same
+            <code>OnPointClick</code>. <kbd>Tab</kbd> reaches the plots after the legend, and outlines them. The
+            arrow keys go from position to position and from series to series, and on into the panel below; the
+            series they are on is bold in the tooltip and its dot is larger. A key goes on from what is shown, so
+            point at the peak and step from there.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#reading-by-key-and-by-touch"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>On a scatter</strong> <kbd>←</kbd> and <kbd>→</kbd> go to the next mark by x, and <kbd>↑</kbd> and
+            <kbd>↓</kbd> to the next by y. On a heat map they go from cell to cell, and on circles from slice to
+            slice and from circle to circle. In a <a href="exchart/series#treemaps-and-sunbursts">treemap or a sunburst</a> <kbd>←</kbd> and <kbd>→</kbd> go from part to part, and
+            <kbd>↑</kbd> and <kbd>↓</kbd> from branch to branch. In a <a href="exchart/series#sankey-diagrams">Sankey diagram</a> <kbd>←</kbd> and
+            <kbd>→</kbd> go from band to band, <kbd>↑</kbd> to the name a band leaves and <kbd>↓</kbd> to the one it reaches, and so they do around the ring of a <a href="exchart/series#chord-diagrams">chord diagram</a>. In a
+            <a href="exchart/series#funnels-and-pyramids">funnel</a> <kbd>↑</kbd> and <kbd>↓</kbd> go from stage to stage, and <kbd>←</kbd> and <kbd>→</kbd> to the same stage of the series beside. In an <a href="exchart/series#organization-charts">organization chart</a> all four go where the eye does, to the one above, to those under and to the next on the level, and in a <a href="exchart/series#networks">network</a> <kbd>←</kbd> and <kbd>→</kbd> from Edge to Edge and <kbd>↑</kbd> and <kbd>↓</kbd> from name to name. On <a href="exchart/series#gauges">dials</a> they go from one to the next as they stand, and along rings from the outermost in. <a href="exchart/series#radar-charts-and-bars-around-a-middle">Around a middle</a> <kbd>←</kbd> and <kbd>→</kbd> go around from name to name, past the last to the first, and <kbd>↑</kbd> and <kbd>↓</kbd> outward and inward from series to series. On a <a href="exchart/series#maps">map</a> all four go to the nearest name that way. Along <a href="exchart/series#gantt-charts-and-timelines">tasks</a> <kbd>←</kbd> and <kbd>→</kbd> go through those of a line in time, and <kbd>↑</kbd> and <kbd>↓</kbd> to the nearest in time on the line above or below. Where the <a href="exchart/series#horizontal-bars">positions run
+            down</a>, the keys turn with them, so each moves the way it points.
+        </p>
+        <p>
+            <strong>To a screen reader</strong> the plots are a slider whose value is the point read, such as
+            "2029-10-30: EPE · Before 12.94", so each step is spoken. The summary, and View as table for every
+            value at once, are as they were.
+        </p>
+        <p>
+            <strong>With a finger</strong>, a tap shows the values there and raises the click, and they stay until
+            the next tap, there or elsewhere. A finger moved along a plot narrows the range; moved up or down, it
+            scrolls the page.
+        </p>
+        <DocsExample Builtin="typeof(ReadingValues)" Mud="typeof(ReadingValuesMud)" Files="@(["Examples/Chart/ChartData.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="The range, and state raised as events">
         <p>
-            Drag across a plot to narrow the range, and double-click to return it; Chart Filters in the toolbar
-            take the range typed, and refuse one they cannot read, saying why. The chart holds no View State:
+            Drag across a plot to narrow the range, with a mouse or a finger, and double-click to return it; Chart Filters in the toolbar
+            take the range typed, a date, or a date and a time where the chart has
+            <a href="exchart/series#times-of-the-day">times</a>, and refuse one they cannot read, saying why. The chart holds no View State:
             <code>OnRangeChanged</code>, <code>OnSeriesVisibilityChanged</code> and <code>OnScaleChanged</code>
             say what the user changed, and <code>Range</code>, <code>HiddenSeries</code> and <code>Scale</code>
-            hand it back. A page that hands the same definition again with tomorrow's values keeps what the user
-            chose.
+            hand it back; <a href="exchart/tooltip#bars-that-open">what was opened</a> and what is selected go the same way. A page that hands the
+            same definition again with tomorrow's values keeps what the user chose, and one that hands
+            <a href="exchart/tooltip#a-stream-of-values">values as they come</a> a drag under way too.
         </p>
         <DocsExample Builtin="typeof(RangeAndEvents)" Mud="typeof(RangeAndEventsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="Zooming and moving">
+        <p>
+            Hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) and turn the wheel, or put two fingers on a plot, and the chart is zoomed about what is
+            pointed at, which stays where it is (ADR-0933). <kbd>+</kbd> and <kbd>-</kbd> zoom about the position the
+            <a href="exchart/tooltip#reading-by-key-and-by-touch">arrow keys</a> are on. Once it is narrowed, the names under the plots are a
+            handle: drag them, turn the wheel sideways or with <kbd>Shift</kbd> held, or press <kbd>Shift</kbd> with an arrow, and
+            the chart moves along at the same width. A double click still returns the whole.
+        </p>
+        <DocsExample Builtin="typeof(ZoomAndMove)" Mud="typeof(ZoomAndMoveMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>It is the range that is zoomed</strong>, the one a drag narrows and Chart Filters type, so a page that keeps
+            <code>Range</code> has nothing more to keep. Its ends stand on positions: a line reaches both edges of its plot, and a
+            bar, a bin of a histogram and a column of a heat map are whole. A scatter is zoomed on both its axes. The vertical axis fits what is shown.
+        </p>
+        <p>
+            <strong><code>OnRangeChanged</code> is raised once a gesture</strong>, when it is over, so a page that asks a server for what is shown
+            asks once: when the fingers, the drag or the key are let go, and when the wheel has rested for a fifth of a second or
+            anything else is done on the page. Charts <a href="exchart/tooltip#charts-read-together">read together</a> move together meanwhile, and a chart read
+            through a <a href="exchart/spec#following-the-data">Chart Source</a> is read again at the end.
+        </p>
+        <p>
+            <strong>A plain wheel scrolls the page</strong>, and so does one finger moved up or down, or a page of charts could not be
+            scrolled past. <code>Zoom="ChartZoom.Wheel"</code> takes the plain wheel too, for a chart that is the whole page, and
+            <code>ChartZoom.None</code> leaves the wheel and two fingers to the browser; the keys and the handle stay. In TypeScript the option is
+            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle and maps have no axis to zoom.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Periods">
+        <p>
+            Over dates a chart can offer a button for each period its readers ask for: <code>Periods</code> of the axis lists them, and they stand first in the
+            toolbar (ADR-0939). A press shows the stretch counted back from the last day there is. One the data are too short for cannot be pressed: here
+            <em>5Y</em>, over four years, would show four under a button that says five.
+        </p>
+        <DocsExample Builtin="typeof(PeriodButtons)" Mud="typeof(PeriodButtonsMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>The range says the period, not two dates.</strong> <code>OnRangeChanged</code> raises
+            <code>Range.Period</code>, a <code>ChartPeriod</code> whose text is <code>3 months</code>, with <code>From</code> beside it for a page that asks a
+            server. Keep it and hand it back, and the chart shows the last three months tomorrow too: press a period above and then
+            <em>Next trading day</em>. A page opens at one with <code>Range="@@ChartRange.Last(ChartPeriod.Months(3))"</code>. Once the user drags,
+            zooms or types from there, the range is two ends again and no button is on.
+        </p>
+        <p>
+            <strong>A period is counted by the calendar</strong>, and what stands exactly one period before the last position is outside of it: three months of
+            monthly bars are three bars. There are <code>Minutes</code>, <code>Hours</code>, <code>Days</code>, <code>Weeks</code>, <code>Months</code>,
+            <code>Quarters</code>, <code>Years</code>, <code>YearToDate</code>, which begins on 1 January of the last day's year, and <code>All</code>. Days
+            are of time, not rows: five of them over a weekend hold three trading days. Charts
+            <a href="exchart/tooltip#charts-read-together">read together</a> count from the latest day any of them has. In TypeScript the axis says
+            <code>periods: ['3 months', 'year to date', 'all']</code> and a range <code>{ period: '3 months' }</code>, and a
+            <a href="exchart/spec#the-period-a-chart-opens-at">Chart Spec</a> writes the same texts.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Navigator">
+        <p>
+            A narrowed chart says nothing of what lies beside it. With <code>Navigator = true</code> on its axis it keeps the whole, drawn small under the
+            plots, and a frame on it round what they show (ADR-0934). Below, three months of four years: the strip shows where the fall lies, and that
+            no other is as deep.
+        </p>
+        <DocsExample Builtin="typeof(NavigatorChart)" Mud="typeof(NavigatorChartMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Drag the frame to move it</strong>, or a handle at either side to stretch it, or press beside it to bring it there. A double click returns
+            the whole, and from there a drag across the strip draws a new frame. The plots follow as it goes, and <code>OnRangeChanged</code> is raised once,
+            when it is let go. A finger does the same from side to side; up or down it scrolls the page.
+        </p>
+        <p>
+            <strong>By the keyboard each handle is a slider</strong>, one <kbd>Tab</kbd> after the other: <kbd>←</kbd> and <kbd>→</kbd> move that end by a
+            day, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> by a tenth of the days, later and earlier, <kbd>Home</kbd> and <kbd>End</kbd> as far as it goes. A screen reader
+            hears <em>Start</em> or <em>End</em> and the date.
+        </p>
+        <p>
+            The strip draws the first panel as the plots do, its lines, areas, bars or candles in their colours, and leaves out what the
+            <a href="exchart/panels#the-legend">legend hid</a>. It works over dates, numbers and names. Where the dates
+            <a href="exchart/series#dates-in-groups">stand in groups</a>, or are times over several days, the strip names the years, the months or the days alone. It is refused
+            where the positions run down the side and over circles, and a chart with nothing to narrow shows none. It stands under the chart's
+            <code>Height</code>, and a saved file leaves it out.
+        </p>
+        <p>
+            <strong>A page that hands the chart its range alone</strong>, asked of a server, gives the whole beside it: <code>Whole</code> of the definition,
+            thinned to what a strip needs. A chart read <a href="exchart/spec#following-the-data">through a Chart Source</a> asks for both itself. In TypeScript the axis says
+            <code>navigator: true</code> and the definition <code>whole</code>.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A stream of values">
+        <p>
+            A price by the minute, today's candle, a P&L that is computed as trades come: hand the chart what came since,
+            and no more. <code>Updated</code> of a definition answers the next one, with a <strong>Chart Update</strong> in it (ADR-0938): a point at a
+            position the series has a value at stands in its place, and any other is added. <code>From</code> lets go of what is older, so a chart that runs all day
+            holds the last hour and a half.
+        </p>
+        <DocsExample Builtin="typeof(StreamOfValues)" Mud="typeof(StreamOfValuesMud)" Files="@(["Examples/Chart/PriceFeed.cs"])" CodeOpen="true" />
+        <p>
+            <strong>What the last update brought or changed is marked</strong> in its series' colour, a stretch of the line, a bar, a candle or a cell, and the
+            tooltip says what a changed value was. The mark stands until the next update, rather than fading while nobody looks; it moves no axis, and a saved file
+            leaves it out. <code>MarksUpdates="false"</code> draws none, for a chart where every tick moves everything.
+        </p>
+        <p>
+            <strong>What the user is doing goes on.</strong> Drag across the chart above while it runs: the drag stays on the minute it was begun at as
+            the plot moves under it. A click is on what was under the pointer when it was pressed. An end of the range the user narrowed stays on its
+            date, and one left open follows the data; to follow the newest hours of a narrowed chart, hand it a <a href="exchart/tooltip#periods">period</a>.
+        </p>
+        <p>
+            An update takes a whole batch, many points of several series, and the rows of a Price Range as <code>PriceBar</code>s, with the period under way sent again
+            as it moves. It may replace the Reference Lines, the Event Marks and the Notes. A series that says more of each
+            point than its value, by an Interval, a colour or a size, and a box plot, take a new definition and refuse an update by name, and so does a chart that holds a
+            part of a <a href="exchart/tooltip#navigator">whole</a>. Any new definition that is no update is another chart: nothing is marked, and a drag is let go of.
+        </p>
+        <p>
+            <strong>In Blazor only what came crosses to the browser.</strong> The chart is still drawn whole, since one point may move every axis: gather a feed
+            that is faster than eyes into an update or two a second, above all with thousands of points shown. In TypeScript it is <code>definition.updated({ points: { price: [{ x, y }] }, from })</code>
+            and the option <code>marksUpdates</code>, and in React the definition is state: <code>setChart(chart => chart.updated(what))</code>.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Values that move">
+        <p>
+            Which bars changed, and which way? <code>Motion="new ChartMotion()"</code> (ADR-0963) has a chart's bars, lines, slices and needles go from what they were
+            to what they are when it is handed new values, in 400 ms or the <code>Duration</code> you say. <strong>Without it a chart is drawn at once</strong>, and so it
+            always is for a reader who asked their system for less motion.
+        </p>
+        <DocsExample Builtin="typeof(ValuesThatMove)" Mud="typeof(ValuesThatMoveMud)" Files="@(["Examples/Chart/BookByQuarter.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Everything written is true from the first frame.</strong> The axes, the labels, the limit, the legend and the tooltip are those of the new values
+            at once, and only the marks are on their way, on the axis the chart now has. A label stands where its bar will end. A click, a key, a saved file and a script
+            that reads the page find the new chart from the first moment.
+        </p>
+        <p>
+            <strong>A value goes with its name or its date</strong>, wherever that now stands in the same series. One that is new is at its place at once, since a bar
+            that grew from nothing would say it had been zero, and one that is gone is gone. A series whose kind, name or format changed is another one.
+        </p>
+        <p>
+            <strong><code>Opening = true</code> uncovers the first drawing</strong> along its axis, or clockwise around a circle. Each mark is seen
+            in its place and at its value; bars that grew from zero would show heights nobody had.
+        </p>
+        <p>
+            What moves is what says its value by a length, a height or an angle. The rest stands at once: the points of a
+            <a href="exchart/scatter#observations--each-a-row">scatter</a>, histograms, box plots, heat maps and maps, treemaps, Sankey diagrams, networks and Gantt charts, and any chart of more than 2,000
+            points. A chart that is made from a <a href="exchart/spec#data-first--then-the-spec">Chart Spec</a> moves where the page says so, and the spec has no word for it; a Board's charts are still.
+            In TypeScript it is the option <code>motion: { duration: 400, opening: true }</code>. While the marks move the chart's root has the class <code>ex-chart-moving</code>,
+            which a test of your own can wait to see gone.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Charts read together">
+        <p>
+            "What was the volatility on the day the P&L fell" is asked of two charts at once. Make a <code>ChartSync</code> and
+            hand the same one to each chart that belongs together, as its <code>Sync</code> (ADR-0932). What is read on one, by
+            the pointer, an arrow key or a finger, shows on the others at the same date, and a range narrowed or zoomed
+            on one narrows them all. The charts may differ in width, in height and in their dates, and stand anywhere on the page.
+        </p>
+        <DocsExample Builtin="typeof(ChartsReadTogether)" Mud="typeof(ChartsReadTogetherMud)" Files="@(["Examples/Chart/DeskAndMarket.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Each chart reads its own nearest position</strong>, as under its own pointer, and its tooltip names it: beside
+            a day above, the week it is nearest to. A chart that ends before the date read shows nothing there, rather than its
+            last value. On an axis of names it is the same name, wherever it stands on the other chart.
+        </p>
+        <p>
+            <strong>Each chart raises its own <code>OnRangeChanged</code></strong>, whichever of them the user dragged, so what a
+            page kept for one it keeps for each. A range your page hands to one chart is your page's, and goes to no other.
+            What is hidden in a legend, selected or opened stays each chart's own.
+        </p>
+        <p>
+            <strong>Keep the <code>ChartSync</code> in a field</strong>: one made in the markup is another at every render, and
+            joins nothing. Nothing crosses to .NET as the pointer moves. In TypeScript it is
+            <code>const sync = new ChartSync()</code> and the option <code>sync</code>, and in React the prop, held in a
+            <code>useState</code> or outside the component. On a <a href="exboard#charts-read-together">Board</a>,
+            <code>sync</code> lists the charts.
+        </p>
+        <p>
+            Series read against one axis in one frame are <a href="exchart/panels#panels">panels of one chart</a>, which share
+            the axis itself. Charts whose axes hold other values, dates on one and prices on the other, hear nothing of each
+            other. A scatter, a heat map, tasks and circles take no part in the reading; all but the last share the range. Rows on
+            many columns, the parts of a treemap or a sunburst and the bands of a Sankey or a chord diagram stand along no axis, and share neither; nor do the stages of a funnel, which are its own, the names of an organization chart or a network, the dials of a gauge, or the names around a middle or on a map.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Selecting points">
+        <p>
+            Give a chart <code>OnSelectionChanged</code> and the user can select its points: a click selects one, and
+            <kbd>Ctrl</kbd> with it one more or one less, and a click where nothing stands lets all go; a drag with <kbd>Shift</kbd> held draws a box and selects
+            every point in it. What is not selected is drawn paler. The event says the whole selection, each point as
+            its series, its position and, where the point has one, its Row Key; hand it back as <code>Selected</code>, and
+            do with it what the page is for.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#selecting-points"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>With no Shift key</strong>, on a phone or by choice, <strong>Select points</strong> in the toolbar and
+            the context menu turns every click into one point more or less, and every drag, a finger's too, into a box.
+            <strong>Clear selection</strong> beside it lets all of them go. A chart whose page does not hear the event has
+            neither command, and selects nothing.
+        </p>
+        <p>
+            <strong>What a box holds.</strong> A dot or a line's corner that stands inside it, and a bar, a candle or a
+            cell it touches, found in the data: a line of a million points drawn on six hundred pixels loses none. Where a
+            <a href="exchart/spec#following-the-data">Chart Source</a> sent only some of the points, a box would miss the rest, so it
+            selects nothing and says so. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle, maps and tasks take no box; click their slices, their parts, their bands, their stages, their names, their dials, their points, their regions and their bars, or the name of a branch
+            for all that is in it, a bar or an arc for all that meets it and a line of a network for the two it joins.
+        </p>
+        <p>
+            <strong>Where colour is the value</strong>, on a heat map, or on a scatter or a treemap coloured by a column, nothing is made
+            paler, since a paler colour would read as another value: the selected are outlined. A saved picture shows the
+            chart without its selection.
+        </p>
+        <p>
+            <strong>New data keep the selection.</strong> Names that a new ranking moves take it with them, and one that is
+            gone is let go; the chart then raises what is left.
+        </p>
+        <DocsExample Builtin="typeof(SelectingPoints)" Mud="typeof(SelectingPointsMud)" Files="@(["Examples/Chart/CreditNames.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Drawing on the chart">
+        <p>
+            Give a chart <code>OnSketchesChanged</code> and the user can draw on it: <strong>Draw</strong> in the toolbar opens
+            a line, an arrow, a horizontal and a vertical line, an area, a measure, a retracement and a note. Drag from one
+            end to the other, or click each. What is drawn stands in the data's own terms, a date and a price rather than a
+            place on the screen, so it stays where it was put when the chart is zoomed, resized or given another day.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#drawing-on-the-chart"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>Near a value, an end takes it</strong>: the open, the high, the low or the close of a candle, exactly as
+            it is in the data. Elsewhere the value is rounded to what a pixel can tell apart, so a line put at about 105 is at
+            105. With <kbd>Alt</kbd> held nothing draws it.
+        </p>
+        <p>
+            <strong>Changing one.</strong> A click, or a tap, on what is drawn shows its ends to drag, and the square between
+            them moves all of it. A right click has its text, a mark as positive or negative, and Delete.
+        </p>
+        <p>
+            <strong>A measure</strong> says the change between its two points, in percent as well, and how far apart they are.
+            <strong>A retracement</strong> draws 0%, 23.6%, 38.2%, 50%, 61.8%, 78.6% and 100% of a move back from its end. The
+            chart takes no view of whether prices turn there.
+        </p>
+        <p>
+            <strong>The page holds the list.</strong> The event says all of it, once a gesture, and the chart is handed it back
+            as <code>Sketches</code>. <code>ToJson</code> writes it to keep or to share, in the same JSON a React page has, and
+            <code>ChartSketches.FromJson</code> reads it. Undo is handing the last list back, as here. Given
+            <code>Sketches</code> alone, a chart shows them and nobody changes them. On an axis of names a note goes with its
+            name, wherever a new ranking puts it, and what stands at a name that is gone is counted under the chart. A saved
+            picture has what was drawn. An AI writes the same list as a Chart Spec's
+            <a href="exchart/spec#drawn-on-the-chart"><code>sketches</code></a>, and <code>ChartSketches.Say</code> says one in words.
+        </p>
+        <DocsExample Builtin="typeof(DrawingOnAChart)" Mud="typeof(DrawingOnAChartMud)" Files="@(["Examples/Chart/IndexDrawing.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Bars that open">
+        <p>
+            A bar for Americas raises the question which desks, and a desk's bar which traders. Say on the axis which of its
+            positions open, <code>Opens</code>, and hear <code>OnOpenedChanged</code> (ADR-0937): a click on such a bar
+            raises the names gone into, outermost first. The page holds them, and hands them back as <code>Opened</code>
+            with the definition of what is there. The chart looks nothing up, so what is under a bar may come from the page's rows,
+            from a query or from a <a href="exchart/spec#bars-that-open-into-what-is-under-them">Chart Spec</a>.
+        </p>
+        <p>
+            <strong>The Trail</strong> above the plot, <code>All › Americas › Rates</code>, says whose bars these are, and
+            each name before the last goes back there. It stands at the top level too, as <code>All</code> alone, so that the
+            bars do not move as one is opened.
+        </p>
+        <DocsExample Builtin="typeof(OpeningBars)" Mud="typeof(OpeningBarsMud)" Files="@(["Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#bars-that-open"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>With a finger</strong>, the first tap shows the values, as it does everywhere, and a second one on the
+            same position goes in. The tooltip says which it is: "Click to open", "Tap again to open" or "Press Enter to open". A double
+            click goes in once.
+        </p>
+        <p>
+            <strong>Going in or back</strong> returns the range to the whole and lets the
+            <a href="exchart/tooltip#selecting-points">selected points</a> go, since both name positions of the level that is left. A series
+            hidden in the legend stays hidden. On a chart whose points can be selected, a plain click goes in where the
+            bar opens and selects where it does not; <kbd>Ctrl</kbd> with it, a box and <strong>Select points</strong> select on either.
+        </p>
+        <p>
+            <strong>A picture or a file says where it was saved.</strong> The summary a screen reader hears, the table's caption
+            and the name of a saved file carry the names gone into, and a saved picture's first note is "Opened: Americas › Rates".
+        </p>
+        <p>
+            Positions open on an axis of names. Pies, donuts, heat maps, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle, maps and tasks have none that do.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="The context menu">
         <p>
-            A right-click on the plot opens the chart's context menu: Reset range, View as table, and the three
-            downloads, the same commands in the same order under either Chrome. <kbd>Esc</kbd> closes it.
+            A right-click on the plot, or <kbd>Shift</kbd> + <kbd>F10</kbd> with the keyboard on it, opens the
+            chart's context menu: Reset range, Select points and Clear selection where points can be selected, View as table, and the three
+            downloads, the same commands in the same order under either Chrome. <kbd>Esc</kbd> closes it, and the
+            keyboard goes back to the plots.
         </p>
     </DocsSection>
 </DocsPage>

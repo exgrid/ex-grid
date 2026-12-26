@@ -58,6 +58,50 @@ public class HiddenItemAndCubeTests
         Assert.Equal(["Amount"], kept.Values.Select(v => v.Field));
     }
 
+    [Fact] // ADR-0780: a Value Field whose Base Field is no longer declared goes with it, never shown as another figure
+    public void Keeping_only_declared_fields_drops_a_value_calculated_in_one_that_is_gone()
+    {
+        var layout = new PivotLayout
+        {
+            Rows = [P("Region") with { Sort = new PivotSort(PivotSortDirection.Descending, 1) }],
+            Values =
+            [
+                Sum("Amount") with { ShowValuesAs = PivotShowValuesAs.RunningTotalIn, BaseField = "Week" },
+                Sum("Amount") with { ShowValuesAs = PivotShowValuesAs.RunningTotalIn, BaseField = "Region" },
+            ],
+        };
+
+        var kept = layout.KeepingOnly(Fields.Select(f => f.Name));
+
+        Assert.Equal(["Region"], kept.Values.Select(v => v.BaseField));
+        Assert.Equal(0, kept.Rows[0].Sort.ByValue);
+    }
+
+    [Fact] // ADR-0780: a layout made in code names the Base Field and the Base Item its calculation takes, or is refused
+    public void A_calculation_without_what_it_takes_is_refused()
+    {
+        void Refused(PivotValueField value, string saying)
+            => Assert.Equal(saying, Assert.Throws<InvalidOperationException>(() => Report(new PivotLayout { Rows = [P("Region")], Values = [value] })).Message);
+
+        Refused(Sum("Amount") with { ShowValuesAs = PivotShowValuesAs.DifferenceFrom, BaseItem = PivotBaseItem.Next },
+            "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated in a Base Field, and names none (ADR-0780).");
+        Refused(Sum("Amount") with { ShowValuesAs = PivotShowValuesAs.DifferenceFrom, BaseField = "Region" },
+            "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated against a Base Item, and names none (ADR-0780).");
+    }
+
+    [Fact] // ADR-0780, ADR-0370: a Base Field whose Items are compared is asked for with all of them expanded, and one that only stands above is not
+    public void A_compared_field_is_asked_for_expanded()
+    {
+        PivotLevels Asked(PivotShowValuesAs showAs, PivotBaseItem? item) => PivotQuery.ForLevels(new PivotLayout
+        {
+            Rows = [P("Region") with { ToggledItems = [PivotItemKey.Text("East")] }, P("Product")],
+            Values = [Sum("Amount") with { ShowValuesAs = showAs, BaseField = "Region", BaseItem = item }],
+        }).Levels!;
+
+        Assert.Equal(PivotLevelRule.Expanded, Asked(PivotShowValuesAs.DifferenceFrom, PivotBaseItem.Previous).Rows[0]);
+        Assert.Equal([PivotItemKey.Text("East")], Asked(PivotShowValuesAs.PercentOfParentTotal, null).Rows[0].ToggledItems);
+    }
+
     [Fact] // ADR-0059: many records aggregate in one pass (functional only; timing never gates)
     public void Many_records_aggregate()
     {

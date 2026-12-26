@@ -97,6 +97,24 @@
       ]
     },
     {
+      "name": "ADR-0047: a database function reads its labels and criteria beyond ASCII as COUNTIF does (ADR-0840)",
+      "culture": "ja-JP",
+      "steps": [
+        {"enter": {"A1": "科目", "A2": "会議費", "A3": "旅費", "A4": "会議費", "A5": "会議",
+                   "B1": "金額", "B2": "100", "B3": "200", "B4": "300", "B5": "50",
+                   "D1": "科目", "D2": "会議", "E1": "科目", "E2": "'=会議費", "F1": "科目", "F2": "<>旅費", "G1": "科目", "G2": "ア"}},
+        {"enter": {"H1": "=DSUM(A1:B5,\"金額\",D1:D2)",
+                   "H2": "=DCOUNT(A1:B5,\"金額\",D1:D2)",
+                   "H3": "=DSUM(A1:B5,\"金額\",E1:E2)",
+                   "H4": "=DMAX(A1:B5,\"金額\",F1:F2)",
+                   "H5": "=DSUM(A1:B5,\"数量\",D1:D2)"},
+         "expect": {"values": {"H1": 450, "H2": 3, "H3": 400, "H4": 300, "H5": {"error": "#VALUE!"}}}},
+        {"enter": {"A5": "あ"}},
+        {"enter": {"H6": "=DSUM(A1:B5,\"金額\",G1:G2)"},
+         "expect": {"values": {"H6": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
       "name": "ADR-0047: a criterion beyond ASCII equals its own text whatever the script",
       "steps": [
         {"enter": {"A1": "'é", "A2": "'Größe", "A3": "'ﾔﾏﾀﾞ ﾀﾛｳ", "A4": "'データ", "A5": "'Москва", "A6": "'서울", "A7": "'🍎", "A8": "'①"}},

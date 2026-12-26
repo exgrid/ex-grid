@@ -245,12 +245,16 @@ class HeldText extends HeldColumn implements TextColumn {
     }
 }
 
+/** A Decimal column's digits, one whole number a row: 64-bit integers while every one is, which a million rows of money
+ * are, and otherwise `bigint`s of any length. */
+type Mantissas = BigInt64Array | readonly bigint[];
+
 class HeldDecimal extends HeldColumn implements DecimalColumn {
     readonly kind = 'decimal';
-    readonly #mantissas: readonly bigint[];
+    readonly #mantissas: Mantissas;
     readonly #scales: Uint8Array;
 
-    constructor(name: string, caption: string, rowCount: number, blanks: Blanks, mantissas: readonly bigint[], scales: Uint8Array) {
+    constructor(name: string, caption: string, rowCount: number, blanks: Blanks, mantissas: Mantissas, scales: Uint8Array) {
         super(name, caption, rowCount, blanks);
         this.#mantissas = mantissas;
         this.#scales = scales;
@@ -260,16 +264,36 @@ class HeldDecimal extends HeldColumn implements DecimalColumn {
         return this.isBlank(row) ? null : Object.freeze({ mantissa: elementAt(this.#mantissas, row), scale: elementAt(this.#scales, row) });
     }
 
+    /** The column's numbers as they are held. */
+    get heldNumbers(): HeldNumbers {
+        return { kind: 'decimal', mantissas: this.#mantissas, scales: this.#scales, blanks: this.heldBlanks };
+    }
+
     /** The runs' rows as one column. */
     static assembled(name: string, caption: string, runs: readonly ColumnRun[]): HeldDecimal {
         const total = runLength(runs);
-        const mantissas: bigint[] = [];
-        for (const run of runs) {
-            const source = heldOf(run.column, HeldDecimal).#mantissas;
-            for (let row = run.from; row < run.to; row++) mantissas.push(elementAt(source, row));
-        }
         const scales = assembledArray(runs, total, length => new Uint8Array(length), run => heldOf(run.column, HeldDecimal).#scales);
-        return new HeldDecimal(name, caption, total, assembledBlanks(runs, total), mantissas, scales);
+        return new HeldDecimal(name, caption, total, assembledBlanks(runs, total), HeldDecimal.#assembledMantissas(runs, total), scales);
+    }
+
+    static #assembledMantissas(runs: readonly ColumnRun[], total: number): Mantissas {
+        const held = runs.map(run => heldOf(run.column, HeldDecimal).#mantissas);
+        const words = held.filter(mantissas => mantissas instanceof BigInt64Array);
+        if (words.length === held.length) {
+            const assembled = new BigInt64Array(total);
+            let at = 0;
+            runs.forEach((run, i) => {
+                assembled.set(elementAt(words, i).subarray(run.from, run.to), at);
+                at += run.to - run.from;
+            });
+            return assembled;
+        }
+        const mantissas: bigint[] = [];
+        runs.forEach((run, i) => {
+            const source = elementAt(held, i);
+            for (let row = run.from; row < run.to; row++) mantissas.push(elementAt(source, row));
+        });
+        return mantissas;
     }
 }
 
@@ -292,6 +316,11 @@ class HeldDouble extends HeldColumn implements DoubleColumn {
         return this.isBlank(row) ? 0n : BigInt.asUintN(64, elementAt(this.#bits, row));
     }
 
+    /** The column's numbers as they are held. */
+    get heldNumbers(): HeldNumbers {
+        return { kind: 'double', values: this.#values, blanks: this.heldBlanks };
+    }
+
     /** The runs' rows as one column, each double's bits as they are held. */
     static assembled(name: string, caption: string, runs: readonly ColumnRun[]): HeldDouble {
         const total = runLength(runs);
@@ -312,6 +341,12 @@ class HeldWhole<K extends 'integer' | 'date'> extends HeldColumn implements Snap
 
     valueAt(row: number): bigint | null {
         return this.isBlank(row) ? null : elementAt(this.#values, row);
+    }
+
+    /** The column's numbers as they are held; a Date's ticks are no number of its own. */
+    get heldNumbers(): HeldNumbers {
+        if (this.kind !== 'integer') throw new TypeError(`The column '${this.name}' is a ${this.kind}, which holds no numbers.`);
+        return { kind: 'integer', values: this.#values, blanks: this.heldBlanks };
     }
 
     /** The runs' rows as one column of `kind`. */
@@ -341,6 +376,29 @@ class HeldBoolean extends HeldColumn implements BooleanColumn {
         const values = assembledArray(runs, total, length => new Uint8Array(length), run => heldOf(run.column, HeldBoolean).#values);
         return new HeldBoolean(name, caption, total, assembledBlanks(runs, total), values);
     }
+}
+
+/** A number column's values as they are held, for a reader of every row, which `valueAt` would make an object of
+ * for each. A Blank's slot holds a zero, and its byte in `blanks` is 1. */
+export type HeldNumbers = { readonly blanks: Uint8Array | undefined } & (
+    | { readonly kind: 'decimal'; readonly mantissas: BigInt64Array | readonly bigint[]; readonly scales: Uint8Array }
+    | { readonly kind: 'double'; readonly values: Float64Array }
+    | { readonly kind: 'integer'; readonly values: BigInt64Array });
+
+/** The numbers `column` holds; a column of any other kind, or one this package did not make, is refused. */
+export function heldNumbersOf(column: SnapshotColumn): HeldNumbers {
+    if (column instanceof HeldDecimal || column instanceof HeldDouble || column instanceof HeldWhole) return column.heldNumbers;
+    throw new TypeError(`The column '${column.name}' is no number column @ex-grid/data made.`);
+}
+
+/** A Decimal column of values already canonical, a byte of 1 in `blanks` for each Blank, taken as they are and not copied. */
+export function decimalColumnOf(name: string, mantissas: readonly bigint[], scales: Uint8Array, blanks: Uint8Array | undefined): DecimalColumn {
+    return new HeldDecimal(name, name, mantissas.length, blanks, mantissas, scales);
+}
+
+/** A Double column of `values`, a byte of 1 in `blanks` for each Blank, taken as they are and not copied. */
+export function doubleColumnOf(name: string, values: Float64Array, blanks: Uint8Array | undefined): DoubleColumn {
+    return new HeldDouble(name, name, values.length, blanks, values);
 }
 
 /**
@@ -418,6 +476,13 @@ export function nextSnapshot(columns: readonly SnapshotColumn[], rowCount: numbe
     return new HeldSnapshot(columns, rowCount, recordKey, version, lineage);
 }
 
+/** The rows of `snapshot`, at its version and under its Record Key, with `added` after its own columns, which both
+ * Snapshots share. The caller has checked that no name is taken twice and that each column added holds those rows. */
+export function snapshotWith(snapshot: Snapshot, added: readonly SnapshotColumn[]): Snapshot {
+    return new HeldSnapshot([...snapshot.columns, ...added], snapshot.rowCount, snapshot.recordKey, snapshot.version,
+        lineageOf(snapshot, 'What gains columns'));
+}
+
 // ---- building ------------------------------------------------------------------------------------
 
 // Each kind's room, made once rather than as a closure on every append.
@@ -425,9 +490,6 @@ const uint8s = (length: number): Uint8Array<ArrayBuffer> => new Uint8Array(lengt
 const int32s = (length: number): Int32Array<ArrayBuffer> => new Int32Array(length);
 const float64s = (length: number): Float64Array<ArrayBuffer> => new Float64Array(length);
 const bigInt64s = (length: number): BigInt64Array<ArrayBuffer> => new BigInt64Array(length);
-
-/** Whether the platform lays a 64-bit integer out low word first, as every one a browser runs on does. */
-const littleEndian = new Uint8Array(Uint32Array.of(1).buffer)[0] === 1;
 
 /** Room that grows as rows are appended, and is cut to the rows held when the column is sealed. */
 function grown<T extends Uint8Array | Int32Array | Float64Array | BigInt64Array>(array: T, needed: number, make: (length: number) => T): T {
@@ -461,6 +523,13 @@ export abstract class ColumnBuilder {
         this.#blanks[row] = 1;
     }
 
+    /** Marks a Blank each of the `rows` rows from `first` whose byte in `blanks` is 1. */
+    protected markBlanks(first: number, blanks: Uint8Array, rows: number): void {
+        for (let r = 0; r < rows; r++) {
+            if (blanks[r] === 1) this.markBlank(first + r);
+        }
+    }
+
     /** Whether row `row`, already appended, is a Blank. */
     blankAt(row: number): boolean {
         return this.#blanks !== undefined && row < this.#blanks.length && this.#blanks[row] === 1;
@@ -478,18 +547,33 @@ export abstract class ColumnBuilder {
 export class TextBuilder extends ColumnBuilder {
     readonly kind = 'text';
     readonly #dictionary: string[] = [];
+    /** The code of each text of the dictionary, but for those `newCode` has added since a code was last asked by text. */
     readonly #codeOf = new Map<string, number>();
     #codes = new Int32Array(0);
 
     /** The code `text` has in this column's dictionary, given it one when it has none yet. */
     codeOf(text: string): number {
-        let code = this.#codeOf.get(text);
-        if (code === undefined) {
-            code = this.#dictionary.length;
-            this.#dictionary.push(text);
-            this.#codeOf.set(text, code);
-        }
-        return code;
+        for (let code = this.#codeOf.size; code < this.#dictionary.length; code++) this.#codeOf.set(this.textOf(code), code);
+        const code = this.#codeOf.get(text);
+        return code === undefined ? this.newCode(text) : code;
+    }
+
+    /** Gives a code to `text`, which the caller knows the dictionary does not hold, without looking for it there. */
+    newCode(text: string): number {
+        this.#dictionary.push(text);
+        return this.#dictionary.length - 1;
+    }
+
+    /** How many texts the dictionary holds. */
+    get textCount(): number {
+        return this.#dictionary.length;
+    }
+
+    /** Appends the first `rows` of `codes`, -1 for a Blank. */
+    appendCodes(codes: Int32Array, rows: number): void {
+        this.#codes = grown(this.#codes, this.count + rows, int32s);
+        this.#codes.set(codes.subarray(0, rows), this.count);
+        this.count += rows;
     }
 
     /** Appends the row whose code is `code`, -1 for a Blank. */
@@ -523,25 +607,56 @@ export class TextBuilder extends ColumnBuilder {
 
 export class DecimalBuilder extends ColumnBuilder {
     readonly kind = 'decimal';
-    readonly #mantissas: bigint[] = [];
+    /** The rows' digits, until one is no 64-bit integer; from then on `#long` holds every row's. */
+    #mantissas = new BigInt64Array(0);
+    #long: bigint[] | undefined;
     #scales = new Uint8Array(0);
 
     /** Appends ± a Decimal's digits at its places, which the caller has checked a Decimal holds. */
     append(mantissa: bigint, scale: number): void {
         const value = canonicalDecimal(mantissa, scale);
-        this.#mantissas.push(value.mantissa);
-        this.#scales = grown(this.#scales, this.count + 1, uint8s);
-        this.#scales[this.count++] = value.scale;
+        this.#push(value.mantissa, value.scale);
     }
 
     appendBlank(): void {
-        this.#mantissas.push(0n);
+        this.markBlank(this.count);
+        this.#push(0n, 0);
+    }
+
+    #push(mantissa: bigint, scale: number): void {
+        if (this.#long === undefined && (mantissa < int64Min || mantissa > int64Max)) this.#long = Array.from(this.#mantissas.subarray(0, this.count));
+        if (this.#long === undefined) {
+            this.#mantissas = grown(this.#mantissas, this.count + 1, bigInt64s);
+            this.#mantissas[this.count] = mantissa;
+        } else {
+            this.#long.push(mantissa);
+        }
         this.#scales = grown(this.#scales, this.count + 1, uint8s);
-        this.markBlank(this.count++);
+        this.#scales[this.count++] = scale;
+    }
+
+    /**
+     * Appends the first `rows` of `mantissas`, each a Decimal's digits at its places in `scales`, already canonical, or
+     * a Blank, which is 0 at 0 places, where its byte in `blanks` is 1. `long` holds the digits of the rows whose
+     * Decimal is no 64-bit integer, by row, in place of what `mantissas` holds there.
+     */
+    appendCanonical(mantissas: BigInt64Array, scales: Uint8Array, long: ReadonlyMap<number, bigint>, blanks: Uint8Array | undefined, rows: number): void {
+        if (this.#long === undefined && long.size > 0) this.#long = Array.from(this.#mantissas.subarray(0, this.count));
+        if (this.#long === undefined) {
+            this.#mantissas = grown(this.#mantissas, this.count + rows, bigInt64s);
+            this.#mantissas.set(mantissas.subarray(0, rows), this.count);
+        } else {
+            for (let r = 0; r < rows; r++) this.#long.push(long.get(r) ?? elementAt(mantissas, r));
+        }
+        this.#scales = grown(this.#scales, this.count + rows, uint8s);
+        this.#scales.set(scales.subarray(0, rows), this.count);
+        if (blanks !== undefined) this.markBlanks(this.count, blanks, rows);
+        this.count += rows;
     }
 
     seal(): DecimalColumn {
-        return new HeldDecimal(this.name, this.caption, this.count, this.sealedBlanks(), this.#mantissas.slice(), this.#scales.slice(0, this.count));
+        const mantissas = this.#long === undefined ? this.#mantissas.slice(0, this.count) : this.#long.slice();
+        return new HeldDecimal(this.name, this.caption, this.count, this.sealedBlanks(), mantissas, this.#scales.slice(0, this.count));
     }
 }
 
@@ -561,6 +676,15 @@ export class DoubleBuilder extends ColumnBuilder {
         this.#values[this.count++] = value;
     }
 
+    /** Appends the first `rows` of `values`, their bits as they are, or a Blank, whose value is 0, where its byte in
+     * `blanks` is 1. */
+    appendValues(values: Float64Array, blanks: Uint8Array | undefined, rows: number): void {
+        this.#values = grown(this.#values, this.count + rows, float64s);
+        this.#values.set(values.subarray(0, rows), this.count);
+        if (blanks !== undefined) this.markBlanks(this.count, blanks, rows);
+        this.count += rows;
+    }
+
     appendBlank(): void {
         this.#values = grown(this.#values, this.count + 1, float64s);
         this.markBlank(this.count++);
@@ -574,8 +698,6 @@ export class DoubleBuilder extends ColumnBuilder {
 export class WholeBuilder<K extends 'integer' | 'date'> extends ColumnBuilder {
     readonly kind: K;
     #values = new BigInt64Array(0);
-    /** The values' 32-bit words, low first: where a safe integer is written without a bigint made of it. */
-    #words = new Uint32Array(0);
 
     constructor(kind: K, name: string, caption: string) {
         super(name, caption);
@@ -587,22 +709,12 @@ export class WholeBuilder<K extends 'integer' | 'date'> extends ColumnBuilder {
         this.#values[this.count++] = value;
     }
 
-    /** Appends `value`, an integer a double holds exactly, as {@link append} appends its bigint. A read of a
-     * million rows makes no bigint of each, which is most of what it would otherwise collect. */
-    appendSafe(value: number): void {
-        if (!littleEndian) {
-            this.append(BigInt(value));
-            return;
-        }
-        if (this.count + 1 > this.#values.length || this.#words.buffer !== this.#values.buffer) {
-            this.#values = grown(this.#values, this.count + 1, bigInt64s);
-            this.#words = new Uint32Array(this.#values.buffer, this.#values.byteOffset, this.#values.length * 2);
-        }
-        const high = Math.floor(value / 0x1_0000_0000);
-        const at = this.count++ * 2;
-        this.#words[at] = value - high * 0x1_0000_0000;
-        // A negative high word is kept modulo 2^32, which is its two's complement.
-        this.#words[at + 1] = high;
+    /** Appends the first `rows` of `values`, or a Blank, whose value is 0, where its byte in `blanks` is 1. */
+    appendValues(values: BigInt64Array, blanks: Uint8Array | undefined, rows: number): void {
+        this.#values = grown(this.#values, this.count + rows, bigInt64s);
+        this.#values.set(values.subarray(0, rows), this.count);
+        if (blanks !== undefined) this.markBlanks(this.count, blanks, rows);
+        this.count += rows;
     }
 
     appendBlank(): void {
@@ -630,6 +742,15 @@ export class BooleanBuilder extends ColumnBuilder {
     append(value: boolean): void {
         this.#values = grown(this.#values, this.count + 1, uint8s);
         this.#values[this.count++] = value ? 1 : 0;
+    }
+
+    /** Appends the first `rows` of `values`, 1 for true and 0 for false, or a Blank, whose value is 0, where its byte
+     * in `blanks` is 1. */
+    appendValues(values: Uint8Array, blanks: Uint8Array | undefined, rows: number): void {
+        this.#values = grown(this.#values, this.count + rows, uint8s);
+        this.#values.set(values.subarray(0, rows), this.count);
+        if (blanks !== undefined) this.markBlanks(this.count, blanks, rows);
+        this.count += rows;
     }
 
     appendBlank(): void {
@@ -673,23 +794,29 @@ export function sealSnapshot(builders: readonly AnyColumnBuilder[], rowCount: nu
 }
 
 function checkKeys(key: AnyColumnBuilder, rowCount: number): void {
-    const seen = new Map<string | bigint, number>();
-    for (let row = 0; row < rowCount; row++) {
-        let value: string | bigint;
-        if (key instanceof TextBuilder) {
+    if (key instanceof TextBuilder) {
+        // The dictionary holds each text once, so two rows carry one key exactly when they carry one code.
+        const firstRow = new Int32Array(key.textCount).fill(-1);
+        for (let row = 0; row < rowCount; row++) {
             const code = key.codeAt(row);
             if (code < 0) throw new SnapshotError('the Record Key is Blank.', { row: row + 1, column: key.name });
-            value = key.textOf(code);
-        } else if (key instanceof WholeBuilder && key.kind === 'integer') {
-            if (key.blankAt(row)) throw new SnapshotError('the Record Key is Blank.', { row: row + 1, column: key.name });
-            value = key.valueAt(row);
-        } else {
-            throw new Error(`Internal: the Record Key '${key.name}' is a ${key.kind} column.`);
+            const first = elementAt(firstRow, code);
+            if (first >= 0) {
+                const value = key.textOf(code);
+                throw new SnapshotError(`the Record Key '${value}' is already carried by row ${first + 1}.`, { row: row + 1, column: key.name, key: value });
+            }
+            firstRow[code] = row;
         }
+        return;
+    }
+    if (!(key instanceof WholeBuilder) || key.kind !== 'integer') throw new Error(`Internal: the Record Key '${key.name}' is a ${key.kind} column.`);
+    const seen = new Map<bigint, number>();
+    for (let row = 0; row < rowCount; row++) {
+        if (key.blankAt(row)) throw new SnapshotError('the Record Key is Blank.', { row: row + 1, column: key.name });
+        const value = key.valueAt(row);
         const first = seen.get(value);
         if (first !== undefined) {
-            const shown = typeof value === 'string' ? `'${value}'` : value.toString();
-            throw new SnapshotError(`the Record Key ${shown} is already carried by row ${first + 1}.`, { row: row + 1, column: key.name, key: value });
+            throw new SnapshotError(`the Record Key ${value} is already carried by row ${first + 1}.`, { row: row + 1, column: key.name, key: value });
         }
         seen.set(value, row);
     }

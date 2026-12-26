@@ -184,7 +184,7 @@
             move the Focus two rows, rather than moving in a menu that is going or being lost on a button.
         </p>
         <p>
-            Every key of the three products, each with the page that explains it, is in the
+            Every key of the four products, each with the page that explains it, is in the
             <a href="reference/keyboard">Keyboard reference</a>.
         </p>
     </DocsSection>
@@ -230,6 +230,14 @@
             move, and a cell already wholly in view moves nothing. An editor whose row has been scrolled right out of
             the rows on screen is not chased; the keys still reach it.
         </p>
+        <p>
+            <strong>However far the wheel has gone, typing goes into the selected cell.</strong> The grid holds only the
+            rows around what is on screen, so the row of a cell scrolled far away has to be read again, from a server
+            perhaps. Typing there scrolls back to the cell at once, and the editor opens when the row is there. Whatever is
+            typed meanwhile waits and lands in its order: a number and <kbd>Enter</kbd>, typed without a pause, are written
+            into that cell. The same holds for a row still loading after <kbd>Ctrl</kbd> + <kbd>↓</kbd>. If the row cannot
+            be read, nothing is typed, and the grid's live region says so.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Driving the grid from a script">
@@ -254,8 +262,8 @@
             edit's commit waits for its answer lands on the cell it was made on.
         </p>
         <p>
-            <strong>Wait for the grid to be there first.</strong> Blazor's ExGrid, ExSheet and ExPivot are drawn by their
-            script, and until it has attached, the element each mounts on stands empty, marked
+            <strong>Wait for the grid to be there first.</strong> Blazor's ExGrid, ExSheet, ExPivot, ExChart and ExBoard are drawn by
+            their script, and until it has attached, the element each mounts on stands empty, marked
             <code>aria-busy="true"</code> and <code>data-ex-mounting</code> (with the product's name); the attach lifts
             both. A page holding several attaches them in no set order, so a script that takes "the first grid" as soon
             as one appears may take another. Wait until nothing on the page is mounting —

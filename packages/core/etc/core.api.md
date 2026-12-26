@@ -7,6 +7,7 @@
 import { AggregateErrorKind } from '@ex-grid/data';
 import { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
+import { ExportTable } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 
 // @public
@@ -42,6 +43,9 @@ export function applyQuery<Row>(rows: readonly Row[], columns: readonly QueryCol
 
 // @public
 export function assembleCopy(plan: CopyPlan, values: CopyValues): CopyFlavours;
+
+// @public
+export function assembleCopySteps(plan: CopyPlan, values: CopyValues): Generator<number, CopyFlavours>;
 
 // @public
 export interface AutoColumnWidth {
@@ -83,17 +87,38 @@ export type CellAlign = 'auto' | 'left' | 'center' | 'right';
 
 // @public
 export interface CellAppearance {
+    readonly bar?: CellBar;
     readonly bold?: boolean;
     readonly bottom?: CellBorder;
     readonly fill?: number;
+    readonly font?: GridFont;
     readonly fontColour?: number;
+    readonly icon?: CellIcon;
     readonly italic?: boolean;
     readonly left?: CellBorder;
     readonly lowerRightFill?: number;
+    readonly mark?: CellMark;
     readonly right?: CellBorder;
+    readonly sparkline?: CellSparkline | undefined;
     readonly strikethrough?: boolean;
     readonly top?: CellBorder;
     readonly underline?: boolean;
+}
+
+// @public
+export interface CellBar {
+    readonly axis?: CellBarAxis;
+    readonly borderColour?: number;
+    readonly colour: number;
+    readonly fade?: 'left' | 'right';
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export interface CellBarAxis {
+    readonly at: number;
+    readonly colour: number;
 }
 
 // @public
@@ -106,10 +131,55 @@ export interface CellBorder {
 export type CellChangedAt<Row> = (row: Row, column: string) => number | undefined;
 
 // @public
+export interface CellColourPoint {
+    readonly at: number;
+    readonly colour: number;
+}
+
+// @public
+export type CellColourScale = (value: number | null | undefined) => CellAppearance;
+
+// @public
+export function cellColourScale(points: readonly CellColourPoint[]): CellColourScale;
+
+// @public
 export interface CellEditorView {
     readonly error: string | undefined;
+    readonly lines: boolean;
     readonly mode: 'overwrite' | 'caret' | 'point';
     readonly pending: boolean;
+}
+
+// @public
+export interface CellIcon {
+    readonly label: string;
+    readonly paths: readonly CellIconPath[];
+}
+
+// @public
+export type CellIconDrawing = 'greenUpArrow' | 'yellowSideArrow' | 'redDownArrow' | 'yellowUpInclineArrow' | 'yellowDownInclineArrow' | 'greyUpArrow' | 'greySideArrow' | 'greyDownArrow' | 'greyUpInclineArrow' | 'greyDownInclineArrow' | 'greenUpTriangle' | 'yellowDash' | 'redDownTriangle' | 'greenCircle' | 'yellowCircle' | 'redCircle' | 'pinkCircle' | 'greyCircle' | 'blackCircle' | 'greenTrafficLight' | 'yellowTrafficLight' | 'redTrafficLight' | 'yellowTriangle' | 'redDiamond' | 'greenCheckSymbol' | 'yellowExclamationSymbol' | 'redCrossSymbol' | 'greenCheck' | 'yellowExclamation' | 'redCross' | 'greenFlag' | 'yellowFlag' | 'redFlag' | 'goldStar' | 'halfGoldStar' | 'silverStar' | 'noQuarters' | 'oneQuarter' | 'twoQuarters' | 'threeQuarters' | 'noBars' | 'oneBar' | 'twoBars' | 'threeBars' | 'fourBars' | 'noBoxes' | 'oneBox' | 'twoBoxes' | 'threeBoxes' | 'fourBoxes';
+
+// @public
+export const cellIconDrawings: Readonly<Record<CellIconDrawing, readonly CellIconPath[]>>;
+
+// @public
+export interface CellIconPath {
+    readonly d: string;
+    readonly fill?: number;
+    readonly stroke?: number;
+    readonly strokeWidth?: number;
+}
+
+// @public
+export type CellIconSetName = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
+
+// @public
+export const cellIconSets: Readonly<Record<CellIconSetName, readonly CellIconDrawing[]>>;
+
+// @public
+export interface CellMark {
+    readonly colour: number;
+    readonly label: string;
 }
 
 // @public
@@ -118,13 +188,15 @@ export interface CellPaintOptions<Row> {
     readonly cellAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     readonly cellButton?: (row: Row, column: GridColumn<Row>) => GridCellButton | undefined;
     readonly cellChangedAt?: CellChangedAt<Row>;
+    readonly cellLayout?: (row: Row, column: GridColumn<Row>) => GridCellLayout | undefined;
     readonly cellState?: (row: Row, column: GridColumn<Row>) => CellState;
     readonly cellType?: (row: Row, column: GridColumn<Row>) => ColumnType;
     readonly changeHighlightDuration?: number;
     readonly edgeBorder?: EdgeBorderOf;
     readonly editorAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     readonly editorText?: (row: Row, column: GridColumn<Row>) => string | undefined;
-    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | undefined;
+    readonly nearestHeldCell?: (row: Row, column: GridColumn<Row>, toward: 'left' | 'right') => string | undefined;
+    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | FilledText | undefined;
 }
 
 // @public
@@ -134,7 +206,42 @@ export interface CellPosition {
 }
 
 // @public
-export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified';
+export interface CellSparkline {
+    readonly label: string;
+    readonly paths: readonly CellIconPath[];
+    readonly widthPx?: number;
+}
+
+// @public
+export function cellSparkline(values: readonly (number | null)[], options: CellSparklineOptions): CellSparkline | undefined;
+
+// @public
+export type CellSparklineKind = 'line' | 'columns' | 'winLoss';
+
+// @public
+export interface CellSparklineMarks {
+    readonly first?: number;
+    readonly highest?: number;
+    readonly last?: number;
+    readonly lowest?: number;
+}
+
+// @public
+export interface CellSparklineOptions {
+    readonly axisColour?: number;
+    readonly colour: number;
+    readonly high?: number;
+    readonly kind?: CellSparklineKind;
+    readonly label: string;
+    readonly lineWidth?: number;
+    readonly low?: number;
+    readonly marks?: CellSparklineMarks;
+    readonly negativeColour?: number;
+    readonly widthPx?: number;
+}
+
+// @public
+export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified' | 'generated';
 
 // @public
 export interface CellTextMeasure {
@@ -165,6 +272,8 @@ export class CellTextMetrics {
     exportGlyphWidths(): Readonly<Record<number, number>>;
     for(type: ColumnType): CellTextMetrics;
     get fullWidthPx(): number;
+    // @internal
+    glyphWidthPx(codePoint: number): number;
     get glyphWidths(): GlyphWidthTable | undefined;
     get narrowWidthPx(): number;
     static readonly otherWidthAllowance = 2;
@@ -215,12 +324,95 @@ export interface CellWidthsWithBold extends CellWidthsFourClasses {
 }
 
 // @public
+export function changeComputedColumns(definitions: readonly ComputedColumnDefinition[], change: ComputedColumnChange): readonly ComputedColumnDefinition[];
+
+// @public
+export interface CheckboxEditor {
+    readonly kind: 'checkbox';
+}
+
+// @public
+export interface ChoiceEditor<Row> {
+    readonly allowOther?: boolean;
+    readonly choices: readonly string[] | ((row: Row) => readonly string[] | PromiseLike<readonly string[]>);
+    readonly kind: 'choice';
+}
+
+// @public
+export interface ColumnChoice {
+    readonly groups?: readonly string[];
+    readonly header?: string;
+    readonly name: string;
+    readonly required?: boolean;
+}
+
+// @public
+export interface ColumnCondition {
+    readonly column: string;
+    readonly spec: FilterSpec;
+}
+
+// @public
+export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | DateEditor | CheckboxEditor;
+
+// @public
+export const columnEditorLabelIds: Readonly<{
+    readonly notAChoice: 'column-editor-not-a-choice';
+    readonly belowMin: 'column-editor-below-min';
+    readonly aboveMax: 'column-editor-above-max';
+    readonly beforeMin: 'column-editor-before-min';
+    readonly afterMax: 'column-editor-after-max';
+    readonly previousMonth: 'column-editor-previous-month';
+    readonly nextMonth: 'column-editor-next-month';
+    readonly moreChoices: 'column-editor-more-choices';
+    readonly choicesNotArrived: 'column-editor-choices-not-arrived';
+}>;
+
+// @public
+export const columnPanelLabelIds: Readonly<{
+    readonly title: 'column-panel-title';
+    readonly search: 'column-panel-search';
+    readonly all: 'column-panel-all';
+    readonly pinned: 'column-panel-pinned';
+    readonly scrolling: 'column-panel-scrolling';
+    readonly pinnedTrailing: 'column-panel-pinned-trailing';
+    readonly moveUp: 'column-panel-move-up';
+    readonly moveDown: 'column-panel-move-down';
+    readonly moved: 'column-panel-moved';
+    readonly noneFound: 'column-panel-none-found';
+    readonly noneShown: 'column-panel-none-shown';
+    readonly apply: 'column-panel-apply';
+    readonly cancel: 'column-panel-cancel';
+}>;
+
+// @public
+export interface ColumnPanelOptions {
+    readonly columnChoices?: readonly ColumnChoice[];
+    readonly onColumnsChosen?: (chosen: ColumnsChosen) => void;
+}
+
+// @public
+export interface ColumnsChosen {
+    readonly columns: readonly string[];
+    readonly order: readonly string[];
+    readonly pinnedCount: number;
+    readonly pinnedTrailingCount?: number;
+}
+
+// @public
+export interface ColumnsWithComputed<Row> {
+    readonly columns: readonly GridColumn<Row>[];
+    readonly refused: readonly ComputedColumnRefusal[];
+}
+
+// @public
 export type ColumnType = 'text' | 'number' | 'date' | 'boolean';
 
 // @public
 export interface ColumnViewState {
     readonly column: string;
     readonly pinned: boolean;
+    readonly pinnedTrailing?: boolean;
     readonly width: ColumnViewStateWidth;
 }
 
@@ -270,10 +462,91 @@ export interface CompletionCandidate {
 }
 
 // @public
+export type ComputedColumnChange =
+/** A column to add after the column `after`. Its name is the holder's to give. */
+    {
+    readonly kind: 'add';
+    readonly header: string;
+    readonly formula: string;
+    readonly format?: string;
+    readonly after: string;
+}
+/** The column `name`, as it is to be from now on, where it stands. */
+| {
+    readonly kind: 'change';
+    readonly name: string;
+    readonly header: string;
+    readonly formula: string;
+    readonly format?: string;
+}
+/** The column `name`, to take away. */
+| {
+    readonly kind: 'remove';
+    readonly name: string;
+};
+
+// @public
+export interface ComputedColumnDefinition {
+    readonly after?: string;
+    readonly format?: string;
+    readonly formula: string;
+    readonly header: string;
+    readonly name: string;
+}
+
+// @public
+export const computedColumnLabelIds: Readonly<{
+    readonly addTitle: 'computed-column-add-title';
+    readonly editTitle: 'computed-column-edit-title';
+    readonly name: 'computed-column-name';
+    readonly formula: 'computed-column-formula';
+    readonly insert: 'computed-column-insert';
+    readonly format: 'computed-column-format';
+    readonly plain: 'computed-column-plain';
+    readonly apply: 'computed-column-apply';
+    readonly cancel: 'computed-column-cancel';
+    readonly noName: 'computed-column-no-name';
+    readonly noColumn: 'computed-column-no-column';
+    readonly unknownColumn: 'computed-column-unknown-column';
+    readonly notANumber: 'computed-column-not-a-number';
+    readonly circle: 'computed-column-circle';
+    readonly zeroDivisor: 'computed-column-zero-divisor';
+    readonly openParenthesis: 'computed-column-open-parenthesis';
+    readonly aFunction: 'computed-column-function';
+    readonly wholeColumn: 'computed-column-whole-column';
+    readonly unfinished: 'computed-column-unfinished';
+    readonly unread: 'computed-column-unread';
+}>;
+
+// @public
+export interface ComputedColumnOptions {
+    readonly locale?: string;
+    readonly queryable?: boolean;
+    readonly width?: GridColumnWidth;
+}
+
+// @public
+export interface ComputedColumnRefusal {
+    readonly definition: ComputedColumnDefinition;
+    readonly reason: string;
+}
+
+// @public
 export interface CopyFlavours {
     readonly html: string;
     readonly text: string;
 }
+
+// @public
+export const copyNoticeLabelIds: Readonly<{
+    readonly underWay: 'copy-under-way';
+    readonly progress: 'copy-progress';
+    readonly started: 'copy-started';
+    readonly cancel: 'copy-cancel';
+    readonly landed: 'copy-landed';
+    readonly landedOne: 'copy-landed-one';
+    readonly cancelled: 'copy-cancelled';
+}>;
 
 // @public
 export type CopyOrientation = 'vertical' | 'horizontal';
@@ -302,6 +575,13 @@ export interface CopyValues {
 
 // @public
 export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>): GridHandle<Row>;
+
+// @public
+export interface DateEditor {
+    readonly kind: 'date';
+    readonly max?: string;
+    readonly min?: string;
+}
 
 // @public
 export type DateType = 'dateTime' | 'dateOnly' | 'dateTimeOffset';
@@ -372,8 +652,10 @@ export class EditorCompletion {
     constructor(options: {
         readonly candidates: readonly CompletionCandidate[];
         readonly hint?: EditorHint;
+        readonly endsEntry?: boolean;
     });
     readonly candidates: readonly CompletionCandidate[];
+    readonly endsEntry: boolean;
     readonly hint: EditorHint | undefined;
     get isEmpty(): boolean;
     static readonly none: EditorCompletion;
@@ -404,7 +686,16 @@ export type EditVerdict = {
 } | {
     readonly kind: 'reject';
     readonly message: string;
+} | {
+    readonly kind: 'discard';
 };
+
+// @public
+export const emptyLabelIds: Readonly<{
+    readonly noRows: 'empty-no-rows';
+    readonly noMatch: 'empty-no-match';
+    readonly clear: 'empty-clear-filters';
+}>;
 
 // @public
 export function engineFilterOf(filter: GridFilter | undefined, columnOf: (column: string) => FilteredColumn | undefined): GridFilter | undefined;
@@ -444,6 +735,8 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
     get marks(): FetchingRowMarks<Row> | undefined;
     needRange(range: RowRange): Promise<void>;
     notifyChanged(addedKeys?: readonly RowKey[]): void;
+    readAgain(writtenKeys?: readonly RowKey[]): Promise<void>;
+    readRestored(direction: GridStepDirection, fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridRestoredPage<Row>>): Promise<void>;
     requery(): void;
     get rowKey(): RowKeyOf<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
@@ -508,6 +801,33 @@ export interface FetchingSourceState<Row> extends GridSourceState<Row> {
 }
 
 // @public
+export interface FilledText {
+    readonly after: string;
+    readonly before: string;
+    readonly repeated: string;
+}
+
+// @public
+export const filterBuilderLabelIds: Readonly<{
+    readonly open: 'filter-builder-open';
+    readonly title: 'filter-builder-title';
+    readonly clear: 'filter-builder-clear';
+    readonly all: 'filter-builder-all';
+    readonly any: 'filter-builder-any';
+    readonly combinator: 'filter-builder-combinator';
+    readonly addCondition: 'filter-builder-add-condition';
+    readonly addGroup: 'filter-builder-add-group';
+    readonly removeCondition: 'filter-builder-remove-condition';
+    readonly removeGroup: 'filter-builder-remove-group';
+    readonly column: 'filter-builder-column';
+    readonly operator: 'filter-builder-operator';
+    readonly value: 'filter-builder-value';
+    readonly valueMissing: 'filter-builder-value-missing';
+    readonly and: 'filter-builder-and';
+    readonly or: 'filter-builder-or';
+}>;
+
+// @public
 export interface FilterClause {
     readonly operator: FilterOperator;
     readonly value?: unknown;
@@ -518,7 +838,19 @@ export interface FilterClause {
 export type FilterCombinator = 'and' | 'or';
 
 // @public
+export type FilterCondition = ColumnCondition | FilterGroup;
+
+// @public
 export type FilteredColumn = Pick<QueryColumn<never>, 'type' | 'dateType'>;
+
+// @public
+export interface FilterGroup {
+    readonly combinator: FilterCombinator;
+    readonly conditions: readonly FilterCondition[];
+}
+
+// @public
+export const filterGroupDepth = 8;
 
 // @public
 export type FilterOperator = 'equals' | 'notEquals' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'contains' | 'doesNotContain' | 'startsWith' | 'endsWith' | 'in' | 'isBlank' | 'isNotBlank';
@@ -530,6 +862,7 @@ export const filterPanelAttributes: Readonly<{
     readonly values: 'data-ex-filter-values';
     readonly selectAll: 'data-ex-filter-all';
     readonly value: 'data-ex-filter-value';
+    readonly period: 'data-ex-filter-period';
     readonly operator: 'data-ex-filter-operator';
     readonly operand: 'data-ex-filter-operand';
     readonly join: 'data-ex-filter-join';
@@ -551,6 +884,8 @@ export interface FilterPanelConditions {
     readonly combinator: FilterCombinator;
     readonly first: FilterPanelCondition;
     readonly kind: 'conditions';
+    readonly period: FilterPeriod | undefined;
+    readonly periods: readonly FilterPeriod[];
     readonly second: FilterPanelCondition | undefined;
 }
 
@@ -574,6 +909,7 @@ export const filterPanelLabelIds: Readonly<{
     readonly and: 'filter-and';
     readonly or: 'filter-or';
     readonly none: 'filter-none';
+    readonly period: 'filter-period';
     readonly readsTwoDates: 'filter-reads-two-dates';
     readonly readsTwoNumbers: 'filter-reads-two-numbers';
     readonly notReadable: 'filter-not-readable';
@@ -599,10 +935,28 @@ export type FilterPanelView = (FilterPanelValueList | FilterPanelConditions) & {
     readonly fetching: boolean;
 };
 
+// Warning: (ae-forgotten-export) The symbol "filterPeriodList" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type FilterPeriod = (typeof filterPeriodList)[number];
+
+// @public
+export interface FilterPeriodDays {
+    readonly before: IsoDay;
+    readonly from: IsoDay;
+}
+
+// @public
+export function filterPeriodDays(period: FilterPeriod, today: IsoDay, weekStart: number): FilterPeriodDays | undefined;
+
+// @public
+export const filterPeriods: readonly FilterPeriod[];
+
 // @public
 export interface FilterSpec {
     readonly clauses: readonly FilterClause[];
     readonly combinator?: FilterCombinator;
+    readonly period?: FilterPeriod;
 }
 
 // @public
@@ -756,7 +1110,7 @@ export function formulaBarHeight(density: GridDensity, rowHeight?: number): numb
 // @public
 export interface FormulaBarOptions<Row> {
     readonly formulaBarBorrowedText?: (row: Row, column: GridColumn<Row>) => string | undefined;
-    readonly nameBoxLabel?: (cell: CellPosition) => string;
+    readonly nameBoxLabel?: (cell: CellPosition, range?: SelectionRange) => string;
     readonly nameBoxSizeLabel?: (range: SelectionRange) => string | undefined;
     readonly onNameBoxEntered?: (typed: string) => void;
     readonly showFormulaBar?: boolean;
@@ -793,6 +1147,7 @@ export interface GridActionEvent<Row> {
 
 // @public
 export interface GridCellButton {
+    readonly atFocus?: boolean;
     readonly filtered?: boolean;
     readonly label: string;
     readonly sorted?: 'ascending' | 'descending';
@@ -819,6 +1174,14 @@ export interface GridCellEditorSlotContext {
 }
 
 // @public
+export interface GridCellLayout {
+    readonly centerTo?: string;
+    readonly indentPx?: number;
+    readonly verticalAlign?: GridVerticalAlign;
+    readonly wrap?: boolean;
+}
+
+// @public
 export interface GridCellMessageSlotContext {
     readonly cellState: CellState;
     readonly close: () => void;
@@ -831,10 +1194,21 @@ export interface GridCellMessageSlotContext {
 export function gridCellMetrics(options?: GridTextOptions): CellTextMetrics;
 
 // @public
+export function gridCellTextMeasure(options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>): CellTextMeasure;
+
+// @public
 export interface GridChangeBatch<Row> {
     readonly added?: readonly Row[];
     readonly changed?: readonly Row[];
     readonly removedKeys?: readonly RowKey[];
+}
+
+// @public
+export type GridChangeBy = 'user' | 'undo' | 'redo';
+
+// @public
+export interface GridChangeOptions {
+    readonly by?: GridChangeBy;
 }
 
 // @public
@@ -885,16 +1259,21 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
     readonly actions?: readonly GridAction[];
     readonly align?: CellAlign;
+    readonly computed?: ComputedColumnDefinition;
     readonly editable?: boolean | ((row: Row) => boolean);
+    readonly editor?: ColumnEditor<Row>;
     readonly filterUi?: FilterUi;
+    readonly groupable?: boolean;
     readonly header?: string;
     readonly headerAlign?: CellAlign;
     readonly headingGap?: HeadingGap;
     readonly mark?: boolean;
+    readonly repeatedValues?: 'everyRow' | 'once';
     readonly template?: GridTemplate<Row>;
     readonly tone?: (value: unknown) => CellTone;
     readonly validate?: (row: Row, text: string, signal: AbortSignal) => EditVerdict | PromiseLike<EditVerdict>;
     readonly width?: GridColumnWidth;
+    readonly wrap?: boolean | GridColumnWrap;
 }
 
 // @public
@@ -914,6 +1293,11 @@ export interface GridColumnWidthChange {
 }
 
 // @public
+export interface GridColumnWrap {
+    readonly maxLines?: number;
+}
+
+// @public
 export interface GridCommand {
     readonly enabled: boolean;
     readonly id: string;
@@ -927,11 +1311,18 @@ export const gridCommandIds: Readonly<{
     readonly clearFilter: 'clear-filter';
     readonly hide: 'hide';
     readonly pin: 'pin';
+    readonly pinTrailing: 'pin-trailing';
     readonly unpin: 'unpin';
     readonly sizeToFit: 'size-to-fit';
     readonly moveLeft: 'move-left';
     readonly moveRight: 'move-right';
     readonly columnWidth: 'column-width';
+    readonly groupBy: 'group-by';
+    readonly ungroup: 'ungroup';
+    readonly addComputedColumn: 'add-computed-column';
+    readonly editComputedColumn: 'edit-computed-column';
+    readonly removeComputedColumn: 'remove-computed-column';
+    readonly columns: 'columns';
     readonly selectColumn: 'select-column';
     readonly resizeColumn: 'resize-column';
     readonly moveColumn: 'move-column';
@@ -941,6 +1332,11 @@ export const gridCommandIds: Readonly<{
     readonly fill: 'fill';
     readonly edit: 'edit';
     readonly clear: 'clear';
+    readonly insertRowsAbove: 'insert-rows-above';
+    readonly insertRowsBelow: 'insert-rows-below';
+    readonly deleteRows: 'delete-rows';
+    readonly rowHeight: 'row-height';
+    readonly fitRowHeight: 'fit-row-height';
 }>;
 
 // @public
@@ -988,6 +1384,18 @@ export interface GridDeclaredKeyPress {
 }
 
 // @public
+export class GridDeleteRowsIntent {
+    // @internal
+    constructor(ranges: readonly RowRange[], rowSequenceVersion: number);
+    get count(): number;
+    deleted(count?: number): void;
+    readonly ranges: readonly RowRange[];
+    readonly rowSequenceVersion: number;
+    // @internal
+    get said(): number | undefined;
+}
+
+// @public
 export type GridDensity = 'compact' | 'comfortable' | 'standard' | 'excel';
 
 // @public
@@ -996,11 +1404,12 @@ export type GridDirection = 'up' | 'down' | 'left' | 'right';
 // @public
 export class GridEditIntent<Row> {
     // @internal
-    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal);
+    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal, read?: unknown);
     // @internal
     get answeringCancel(): boolean;
     answersCancel(): void;
     readonly column: string;
+    readonly read: unknown;
     get refusalMessage(): string | undefined;
     refuse(message: string): void;
     get refused(): boolean;
@@ -1061,6 +1470,7 @@ export interface GridErrorStepRequest {
 // @public
 export interface GridExtent {
     readonly columnCount: number;
+    readonly mergedCells?: MergedRanges;
     readonly rowCount: number;
 }
 
@@ -1086,6 +1496,8 @@ export class GridFillIntent {
 export interface GridFilter {
     readonly columns: Readonly<Record<string, FilterSpec>>;
     readonly opaque?: unknown;
+    readonly search?: GridSearch;
+    readonly where?: FilterGroup;
 }
 
 // @public
@@ -1106,6 +1518,7 @@ export interface GridFilterPanelSlotContext {
     readonly setCombinator: (combinator: FilterCombinator) => void;
     readonly setOperand: (text: string) => void;
     readonly setOperator: (operator: FilterOperator) => void;
+    readonly setPeriod: (period: FilterPeriod | undefined) => void;
     readonly setSearch: (text: string) => void;
     readonly setSecond: (operator: FilterOperator | undefined) => void;
     readonly setSecondOperand: (text: string) => void;
@@ -1223,6 +1636,7 @@ export interface GridHandle<Row> {
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
     readonly canSummarize: boolean;
     closePopover(): void;
+    commitEdit(): Promise<boolean>;
     destroy(): void;
     focus(): void;
     handKeyboardTo(control: HTMLElement, options?: {
@@ -1231,18 +1645,42 @@ export interface GridHandle<Row> {
     holdSettled(): () => void;
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
     keyName(event: KeyboardEvent): string;
-    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean;
+    openColumnPanel(): boolean;
+    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     placeMatch(cell: CellPosition, rowSequenceVersion: number): boolean;
     placeSelection(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean;
     readEditText(): string | undefined;
     readView(): GridViewRead;
     refreshSummary(): void;
     returnKeyboard(from?: Element): void;
+    search(text: string): void;
     showNewView(rowSequenceVersion: number, place?: ViewPlace): void;
     showViewWith(view: GridViewRead, rowSequenceVersion: number, place?: ViewPlace): void;
     takeBackPointedText(): boolean;
     update(options: GridOptions<Row>): void;
     writePointedText(text: string): boolean;
+}
+
+// @public
+export interface GridHeaderBox {
+    readonly bottomPx: number;
+    readonly leftPx: number;
+    readonly rightPx: number;
+    readonly topPx: number;
+}
+
+// @public
+export interface GridHeaderButton {
+    readonly expanded?: boolean;
+    readonly filtered?: boolean;
+    readonly label: string;
+    readonly sorted?: 'ascending' | 'descending';
+}
+
+// @public
+export interface GridHeaderButtonPress {
+    readonly box: GridHeaderBox;
+    readonly place: GridHeaderPlace;
 }
 
 // @public
@@ -1260,26 +1698,70 @@ export interface GridHeaderGroup {
 }
 
 // @public
+export type GridHeaderPlace = {
+    readonly column: string;
+    readonly group?: undefined;
+} | {
+    readonly group: string;
+    readonly column?: undefined;
+};
+
+// @public
 export function gridHeaderRequiredPx(label: string, options: GridTextOptions & {
     readonly menuButton: boolean;
     readonly sortable: boolean;
     readonly headerDisplay?: GridHeaderDisplay;
     readonly filtered?: boolean;
+    readonly toggle?: boolean;
 }): number;
 
 // @public
+export interface GridHistory {
+    asOneStep?<T>(write: () => T): T;
+    readonly canRedo: boolean;
+    readonly canUndo: boolean;
+    redo(): GridStepOutcome | void | PromiseLike<GridStepOutcome | void>;
+    undo(): GridStepOutcome | void | PromiseLike<GridStepOutcome | void>;
+}
+
+// @public
 export function gridInputRoot(root: HTMLElement): HTMLElement;
+
+// @public
+export class GridInsertRowsIntent<Row> {
+    // @internal
+    constructor(side: 'above' | 'below', beside: Row | undefined, position: number, count: number, rowSequenceVersion: number);
+    added(rows: readonly Row[]): void;
+    addedAt(position: number | undefined, input?: {
+        readonly count?: number;
+        readonly hidden?: boolean;
+    }): void;
+    readonly beside: Row | undefined;
+    readonly count: number;
+    readonly position: number;
+    readonly rowSequenceVersion: number;
+    // @internal
+    get said(): RowsAdded<Row> | undefined;
+    readonly side: 'above' | 'below';
+}
 
 // @public
 export const gridLabelIds: Readonly<{
     readonly grid: 'grid';
     readonly nameBox: 'name-box';
     readonly formulaBar: 'formula-bar';
+    readonly groupPanel: 'group-panel';
+    readonly groupPanelEmpty: 'group-panel-empty';
+    readonly groupPanelRemove: 'group-panel-remove';
+    readonly searchBox: 'search-box';
+    readonly searchBoxClear: 'search-box-clear';
+    readonly filterRowField: 'filter-row-field';
     readonly columnMenu: 'column-menu';
     readonly columnMenuFiltered: 'column-menu-filtered';
     readonly columnFiltered: 'column-filtered';
     readonly headerGroupExpand: 'header-group-expand';
     readonly headerGroupCollapse: 'header-group-collapse';
+    readonly rowPanel: 'row-panel';
     readonly cellEditor: 'cell-editor';
     readonly editorModeEnter: 'editor-mode-enter';
     readonly editorModeEdit: 'editor-mode-edit';
@@ -1322,6 +1804,8 @@ export class GridMetrics {
     get actionButtonChromePx(): number;
     readonly actionGapPx: number;
     readonly actionPaddingXPx: number;
+    get cellIconRoomPx(): number;
+    get cellIconSizePx(): number;
     readonly cellMetrics: CellTextMetrics;
     get cellPaddingXPx(): number;
     readonly columnGuideWidthPx: number;
@@ -1376,9 +1860,14 @@ export interface GridNameBoxSlotContext {
 // @public
 export function gridNumberOf(value: SnapshotDecimal): number;
 
+// Warning: (ae-forgotten-export) The symbol "SearchBoxOptions" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "FilterRowOptions" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "FilterBuilderOptions" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row> {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions, ColumnPanelOptions {
     readonly ariaLabel?: string;
+    readonly breaksLines?: boolean;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;
     readonly chrome?: GridChrome<Row>;
@@ -1387,7 +1876,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly completeEditorText?: CompleteEditorText;
     readonly contextCommands?: (context: GridContextMenuContext<Row>) => readonly GridCommand[] | PromiseLike<readonly GridCommand[]>;
     readonly copyAnswer?: (request: GridCopyRequest) => GridCopyAnswer;
-    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal) => Promise<GridCopyAnswer>;
+    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal, tell: (share: number) => void) => Promise<GridCopyAnswer>;
     readonly copyCellCap?: number;
     readonly countErrors?: (request: GridErrorCountRequest, signal: AbortSignal) => GridErrorCount | PromiseLike<GridErrorCount>;
     readonly cycleReference?: (text: string, start: number, end: number) => GridEditorRewrite | undefined;
@@ -1398,16 +1887,19 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly findMatch?: (row: Row, column: GridColumn<Row>, pattern: GridFindPattern) => boolean;
     readonly findsHeaders?: boolean;
     readonly font?: GridFont;
+    readonly headerButton?: (place: GridHeaderPlace) => GridHeaderButton | undefined;
     readonly headerClickSelects?: boolean;
     readonly headerDisplay?: GridHeaderDisplay;
     readonly headerGroups?: readonly GridHeaderGroup[];
     readonly headerHeight?: number;
     readonly hideColumnMenu?: boolean;
     readonly hideCopyWithHeaders?: boolean;
+    readonly hideFullText?: boolean;
     readonly hideHeader?: boolean;
     readonly highlightFocusColumn?: boolean;
     readonly highlightFocusRow?: boolean;
     readonly highlightHoverRow?: boolean;
+    readonly history?: GridHistory;
     readonly locale?: string;
     readonly marks?: RowMarks<Row>;
     readonly moveReference?: (reference: string, range: SelectionRange) => string;
@@ -1418,25 +1910,31 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onColumnHidden?: (column: string) => void;
     readonly onColumnOrderChanged?: (order: readonly string[]) => void;
     readonly onColumnWidthChanged?: (change: GridColumnWidthChange) => void;
+    readonly onComputedColumnChanged?: (change: ComputedColumnChange) => void;
     readonly onDeclaredKey?: (press: GridDeclaredKeyPress) => void | PromiseLike<void>;
+    readonly onDeleteRows?: (intent: GridDeleteRowsIntent) => void | PromiseLike<void>;
     readonly onEdit?: (intent: GridEditIntent<Row>) => void | PromiseLike<void>;
     readonly onEditDiscarded?: (reason: EditDiscardReason) => void;
     readonly onEditingChanged?: (open: boolean) => void;
     readonly onEditNotOpened?: (cell: CellPosition) => void;
     readonly onFill?: (intent: GridFillIntent) => void | PromiseLike<void>;
     readonly onFontProblem?: (problem: FontProblem) => void;
+    readonly onHeaderButtonPress?: (press: GridHeaderButtonPress) => void;
     readonly onHeaderGroupToggled?: (toggle: HeaderGroupToggle) => void;
+    readonly onInsertRows?: (intent: GridInsertRowsIntent<Row>) => void | PromiseLike<void>;
     readonly onLeave?: () => void;
     readonly onOverwriteNotice?: (notice: GridOverwriteNotice) => void;
     readonly onParentWithoutHeight?: () => void;
     readonly onPaste?: (intent: GridPasteIntent) => void | PromiseLike<void>;
     readonly onPinnedCountChanged?: (count: number) => void;
+    readonly onPinnedTrailingCountChanged?: (count: number) => void;
     readonly onPointArrowFromOutside?: (arrow: GridPointArrow) => void;
     readonly onPointStateChanged?: (state: GridPointState) => void;
     readonly onRedo?: () => void;
     readonly onReferenceKeyColoursChanged?: (keys: readonly ReferenceKeyColour[]) => void;
     readonly onRefused?: (refusal: GridRefusal<Row>) => void;
     readonly onReplace?: (request: GridReplaceRequest) => GridReplaceResult | Promise<GridReplaceResult>;
+    readonly onRowHeightChanged?: (change: GridRowHeightChange) => void;
     readonly onRowToggled?: (toggle: GridRowToggled<Row>) => void;
     readonly onSelectionChanged?: (selection: GridSelection) => void;
     readonly onSelectionSummaryChanged?: (summary: SelectionSummary) => void;
@@ -1449,6 +1947,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly pasteMaySpill?: boolean;
     readonly pinnedColumnCount?: number;
     readonly pinnedRowCount?: number;
+    readonly pinnedTrailingColumnCount?: number;
     readonly pinnedTrailingRowCount?: number;
     readonly pointAt?: (text: string, caret: number) => boolean;
     readonly pointedAt?: GridPointedAt<Row>;
@@ -1456,15 +1955,20 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rangeRequestMargin?: number;
     readonly referencesIn?: (text: string) => readonly GridEditorReference[] | undefined;
     readonly referenceText?: (range: SelectionRange) => string;
+    readonly rowDepth?: (row: Row) => number | undefined;
     readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
     readonly rowHeadings?: (row: number) => string;
     readonly rowHeadingWidth?: number;
     readonly rowHeight?: number;
+    readonly rowHeightUnit?: 'px' | 'pt';
     readonly rowKind?: (row: Row) => RowKind;
     readonly rowNumber?: (row: number) => number;
     readonly rowOpen?: (row: Row) => boolean | undefined;
+    readonly rowPanel?: GridRowPanel<Row>;
     readonly rows?: readonly Row[];
     readonly rowToggleColumn?: string;
+    readonly rowToggleLabel?: (row: Row) => string | undefined;
+    readonly showEmptyMessage?: boolean;
     readonly showFillHandle?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly source?: GridSource<Row>;
@@ -1474,6 +1978,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly viewportHeight?: ViewportSize;
     readonly viewportWidth?: ViewportSize;
     readonly virtualiseColumns?: boolean;
+    readonly writeReadCellCap?: number;
 }
 
 // @public
@@ -1493,10 +1998,15 @@ export interface GridOverwriteNotice {
 // @public
 export interface GridPage<Row> {
     readonly orderToken?: string | undefined;
+    readonly rowHeights?: RowHeights | undefined;
+    readonly rowPanelHeights?: RowHeights | undefined;
     readonly rows: readonly Row[];
     readonly start: number;
     readonly totalCount: number;
 }
+
+// @public
+export function gridPaintedFont(options?: GridTextOptions): FontKey;
 
 // @public
 export class GridPasteIntent {
@@ -1509,6 +2019,8 @@ export class GridPasteIntent {
     readonly enteredAt: CellPosition | undefined;
     readonly fillSource: SelectionRange | undefined;
     markFor(target: CellPosition): string | undefined;
+    // @internal
+    readonly marks: readonly (readonly (string | undefined)[])[] | undefined;
     originFor(target: CellPosition): PasteFieldOrigin;
     readonly origins: readonly (readonly PasteFieldOrigin[])[];
     readonly plan: PastePlan;
@@ -1587,6 +2099,9 @@ export interface GridPopoverContext {
     readonly close: () => void;
     readonly innerPopupChanged: (open: boolean) => void;
 }
+
+// @public
+export type GridPopoverPlace = 'grid' | 'besideFocus';
 
 // @public
 export class GridPresentationDefaults {
@@ -1700,6 +2215,22 @@ export type GridRefusal<Row = unknown> =
 | {
     readonly kind: 'placement';
     readonly reason: PlacementRefusalReason;
+}
+/** Rows neither added nor deleted, with nothing raised (ADR-0858): the Selection names no rows. */
+| {
+    readonly kind: 'rows';
+    readonly reason: RowsRefusalReason;
+}
+/** An undo or a redo the grid's `history` refused, and dropped (ADR-0790 section 6): what the step wrote has been
+* changed since. The row and the column that stopped it are named where the history named them, and `message` is
+* the history's own words, a server's answer say, where it gave some. */
+| {
+    readonly kind: 'history';
+    readonly reason: HistoryRefusalReason;
+    readonly direction: GridStepDirection;
+    readonly row: Row | undefined;
+    readonly column: string | undefined;
+    readonly message: string | undefined;
 };
 
 // @public
@@ -1750,6 +2281,63 @@ export type GridReplaceWrite<Row> = {
 };
 
 // @public
+export interface GridRestored<Row> {
+    readonly cells?: GridRestoredCells;
+    readonly direction: GridStepDirection;
+    readonly rows: readonly GridRestoredRow<Row>[];
+    readonly wentFrom?: number;
+}
+
+// @public
+export interface GridRestoredCells {
+    readonly hidden: boolean;
+    readonly runs: readonly GridRestoredRun[];
+}
+
+// @public
+export interface GridRestoredPage<Row> extends GridPage<Row> {
+    readonly restored: GridRestoredCells;
+    readonly wentFrom?: number | undefined;
+}
+
+// @public
+export interface GridRestoredRow<Row> {
+    readonly after?: Row;
+    readonly before?: Row;
+}
+
+// @public
+export interface GridRestoredRun {
+    readonly columns?: readonly string[];
+    readonly count: number;
+    readonly start: number;
+}
+
+// @public
+export interface GridRowFit<Row> {
+    readonly heightOf: (row: Row, columns?: Iterable<string>) => number | undefined;
+    readonly heightPxForFont: (sizePx: number) => number | undefined;
+    readonly terms: GridRowFitTerms;
+}
+
+// @public
+export interface GridRowFitColumn {
+    readonly column: string;
+    readonly maxLines?: number;
+    readonly roomPx: number;
+}
+
+// @public
+export interface GridRowFitTerms {
+    readonly boldText: GridTextGeometry;
+    readonly columns: readonly GridRowFitColumn[];
+    readonly linePitchPx: number;
+    readonly linesInRow: number;
+    readonly rowHeightPx: number;
+    readonly text: GridTextGeometry;
+}
+
+// @public
 export interface GridRowGroup<Row> {
     aggregate(aggregation: Aggregation, value: (row: Row) => unknown): AggregateResult;
     readonly level: number;
@@ -1765,13 +2353,64 @@ export interface GridRowGrouping<Row> {
     readonly groupRow: (group: GridRowGroup<Row>) => Row;
     readonly holdGroupRows?: boolean;
     readonly openLevels?: number;
+    readonly orderValue?: (group: GridRowGroup<Row>, column: string) => number | undefined;
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
+}
+
+// @public
+export interface GridRowHeightChange {
+    readonly heightPx: number | undefined;
+    readonly rows: readonly RowRange[];
+    readonly rowSequenceVersion: number;
+}
+
+// @public
+export type GridRowPanel<Row> = (slot: HTMLElement, panel: GridRowPanelContext<Row>) => (() => void) | GridRowPanelContent<Row>;
+
+// @public
+export interface GridRowPanelContent<Row> {
+    readonly rendered?: () => PromiseLike<unknown> | undefined;
+    readonly unmount: () => void;
+    readonly update: (panel: GridRowPanelContext<Row>) => void;
+}
+
+// @public
+export interface GridRowPanelContext<Row> {
+    readonly row: Row;
+}
+
+// @public
+export interface GridRowPanels<Row> {
+    readonly heightOf: (row: Row) => number | undefined;
+    readonly openKeys?: Iterable<RowKey>;
+}
+
+// @public
+export interface GridRowPlace<Row> {
+    readonly after?: Row | undefined;
+    readonly before?: Row | undefined;
+}
+
+// @public
+export interface GridRowsReading {
+    readonly columns?: readonly string[];
+    readonly onProgress?: (rows: number) => void;
 }
 
 // @public
 export interface GridRowToggled<Row> {
     readonly open: boolean;
     readonly row: Row;
+}
+
+// @public
+export interface GridRowTree<Row> {
+    readonly filterKeeps?: 'parents' | 'branches';
+    readonly hasChildren?: (row: Row) => boolean;
+    readonly holdParentRows?: boolean;
+    readonly openLevels?: number;
+    readonly parentKey: (row: Row) => RowKey | null | undefined;
+    readonly parentRow?: (node: GridTreeNode<Row>) => Row;
 }
 
 // @public
@@ -1790,6 +2429,12 @@ export class GridRuleset<Row extends object> {
 }
 
 // @public
+export interface GridSearch {
+    readonly columns: readonly string[];
+    readonly text: string;
+}
+
+// @public
 export interface GridSelection {
     readonly cellCount: number;
     contains(position: CellPosition): boolean;
@@ -1799,6 +2444,7 @@ export interface GridSelection {
     readonly extent: CellPosition | undefined;
     readonly focus: CellPosition | undefined;
     readonly focusRange: SelectionRange | undefined;
+    readonly focusSpan: SelectionRange | undefined;
     readonly isEmpty: boolean;
     readonly ranges: readonly SelectionRange[];
     wholeColumns(extent: GridExtent): readonly number[];
@@ -1818,14 +2464,16 @@ export interface GridSource<Row> {
     find?(request: GridFindRequest, signal: AbortSignal): Promise<GridFindResult>;
     findAll?(request: GridFindAllRequest, signal: AbortSignal): Promise<GridFindAllPage>;
     holdKey?(key: RowKey | undefined): void;
+    holdPosition?(position: number | undefined): void;
     readonly marks?: RowMarks<Row> | undefined;
     needRange(range: RowRange): Promise<void>;
     publishGathered?(): void;
     readonly rowKey?: RowKeyOf<Row> | undefined;
-    rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
+    rows(range: RowRange, signal: AbortSignal, reading?: GridRowsReading): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
     setPinnedRows?(leading: number, trailing: number): void;
+    setRowFit?(fit: GridRowFit<Row> | undefined): void;
     setSorts(sorts: readonly SortSpec[]): void;
     snapshot(): GridSourceState<Row>;
     subscribe(listener: () => void): () => void;
@@ -1837,7 +2485,43 @@ export interface GridSource<Row> {
 export const GridSource: Readonly<{
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
         readonly grouping: GridRowGrouping<Row>;
+        readonly rowPanels: GridRowPanels<Row>;
+    }): GroupedGridSource<Row> & RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+        readonly rowPanels: GridRowPanels<Row>;
+    }): TreeGridSource<Row> & RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowPanels: GridRowPanels<Row>;
+    }): RowPanelsGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    } & {
+        readonly grouping: GridRowGrouping<Row>;
+    }): GroupedGridSource<Row> & TrackedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    } & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+    }): TrackedGridSource<Row> & TreeGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly trackUnsaved: true | {
+            readonly rebase: RebaseRow<Row>;
+        };
+    }): TrackedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly grouping: GridRowGrouping<Row>;
     }): GroupedGridSource<Row>;
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & {
+        readonly rowKey: RowKeyOf<Row>;
+        readonly tree: GridRowTree<Row>;
+    }): TreeGridSource<Row>;
     from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
     fetch<Row>(fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridPage<Row>>, options?: FetchingSourceOptions<Row>): FetchingGridSource<Row>;
 }>;
@@ -1847,13 +2531,36 @@ export interface GridSourceState<Row> {
     readonly beyond?: readonly BeyondRow<Row>[];
     readonly filter: GridFilter | undefined;
     readonly groupSpans?: GroupSpans<Row>;
+    readonly lastError?: unknown;
     readonly loading: boolean;
+    readonly mergedCells?: MergedRanges;
     readonly pinned?: readonly BeyondRow<Row>[];
+    readonly restored?: GridRestored<Row>;
+    readonly rowHeights?: RowHeights;
+    readonly rowPanelHeights?: RowHeights;
     readonly rowSequenceVersion: number;
     readonly sorts: readonly SortSpec[];
     readonly totalCount: number | undefined;
     readonly window: readonly Row[];
     readonly windowStart: number;
+}
+
+// @public
+export type GridStepDirection = 'undo' | 'redo';
+
+// @public
+export type GridStepOutcome = {
+    readonly kind: 'done';
+} | {
+    readonly kind: 'nothing';
+} | GridStepRefusal;
+
+// @public
+export interface GridStepRefusal {
+    readonly column?: string;
+    readonly kind: 'refused';
+    readonly message?: string;
+    readonly row?: unknown;
 }
 
 // @public
@@ -1883,6 +2590,15 @@ export type GridSummaryResult = {
     readonly kind: 'declined';
     readonly reason: string;
 };
+
+// @public
+export function gridTable<Row>(rows: readonly Row[], columns: readonly GridColumn<Row>[], options?: GridTableOptions<Row>): ExportTable<Row>;
+
+// @public
+export interface GridTableOptions<Row> {
+    readonly headerGroups?: readonly GridHeaderGroup[];
+    readonly rowKind?: (row: Row) => RowKind;
+}
 
 // @public
 export type GridTemplate<Row> = (slot: HTMLElement, cell: GridTemplateCell<Row>) => () => void;
@@ -1919,10 +2635,55 @@ export interface GridTextOptions {
 }
 
 // @public
+export interface GridTreeNode<Row> {
+    aggregate(aggregation: Aggregation, value: (row: Row) => unknown, over?: 'leaves' | 'rows'): AggregateResult;
+    readonly depth: number;
+    readonly leaves: readonly Row[];
+    readonly open: boolean;
+    readonly row: Row;
+    readonly rows: readonly Row[];
+}
+
+// @public
 export interface GridTurn {
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
 }
+
+// @public
+export class GridUndoStack implements GridHistory {
+    constructor(input?: GridUndoStackOptions);
+    asOneStep<T>(write: () => T): T;
+    get canRedo(): boolean;
+    get canUndo(): boolean;
+    clear(): void;
+    // Warning: (ae-forgotten-export) The symbol "StepPart" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    get openParts(): readonly StepPart[];
+    record(step: GridUndoStep): void;
+    // @internal
+    recordPart(part: StepPart): void;
+    // @internal
+    get records(): boolean;
+    redo(): GridStepOutcome | Promise<GridStepOutcome>;
+    readonly subscribe: (listener: () => void) => (() => void);
+    undo(): GridStepOutcome | Promise<GridStepOutcome>;
+}
+
+// @public
+export interface GridUndoStackOptions {
+    readonly limit?: number;
+}
+
+// @public
+export interface GridUndoStep {
+    redo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
+    undo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
+}
+
+// @public
+export type GridVerticalAlign = 'top' | 'center' | 'bottom';
 
 // @public
 export interface GridViewRead {
@@ -1940,7 +2701,9 @@ export class GridViewState {
     get filter(): GridFilter | undefined;
     static of(columns: readonly ViewStateColumnSource[], pinnedColumnCount: number, sorts?: readonly SortSpec[], filter?: GridFilter): GridViewState;
     get pinnedColumnCount(): number;
+    get pinnedTrailingColumnCount(): number;
     get sorts(): readonly SortSpec[];
+    withPinnedTrailing(count: number): GridViewState;
 }
 
 // @public
@@ -1968,6 +2731,13 @@ export interface GridViewStateOptions {
 // @public
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     readonly groups: RowGroups<Row>;
+}
+
+// @public
+export interface GroupPanelOptions {
+    readonly groupedBy?: readonly string[];
+    readonly onGroupedByChanged?: (groupedBy: readonly string[]) => void;
+    readonly showGroupPanel?: boolean;
 }
 
 // @public
@@ -2009,11 +2779,18 @@ export interface HiddenMark {
 }
 
 // @public
+export const historyLabelIds: Readonly<Record<GridStepDirection, StepLabelIds>>;
+
+// @public
+export type HistoryRefusalReason = 'stepRefused';
+
+// @public
 export class InMemoryGridSource<Row> implements GridSource<Row> {
-    apply(batch: GridChangeBatch<Row>): void;
+    apply(batch: GridChangeBatch<Row>, options?: GridChangeOptions): void;
     get cellChangedAt(): CellChangedAt<Row> | undefined;
     get changeTimesKeptFor(): number;
     set changeTimesKeptFor(milliseconds: number);
+    deleteRows(rows: readonly Row[]): void;
     distinctValues(column: string, signal: AbortSignal): Promise<DistinctValues>;
     find(request: GridFindRequest, signal: AbortSignal): Promise<GridFindResult>;
     findAll(request: GridFindAllRequest, signal: AbortSignal): Promise<GridFindAllPage>;
@@ -2021,21 +2798,31 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     get gatherInterval(): number;
     set gatherInterval(milliseconds: number);
     get groups(): RowGroups<Row> | undefined;
+    insertRows(rows: readonly Row[], place?: GridRowPlace<Row>): void;
     get marks(): InMemoryRowMarks<Row>;
     needRange(range: RowRange): Promise<void>;
+    // @internal
+    ownRowOf(row: Row): Row;
+    ownRowsAt(ranges: readonly RowRange[], rowSequenceVersion: number): readonly Row[];
     publishGathered(): void;
     replace(request: GridReplaceRequest, write: (row: Row, column: string, text: string) => GridReplaceWrite<Row>, entryOf?: (row: Row, column: string) => string | undefined, editableColumns?: readonly EditableDeclaration<Row>[]): GridReplaceAnswer<Row>;
-    replaceAll(rows: readonly Row[]): void;
+    replaceAll(rows: readonly Row[], options?: GridChangeOptions): void;
     replaceRow(row: Row, replacement: Row): void;
+    replaceRows(changes: readonly GridReplacedRow<Row>[]): void;
+    rowHeightsChanged(): void;
     get rowKey(): RowKeyOf<Row> | undefined;
+    get rowPanels(): RowPanels<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
     setPinnedRows(leading: number, trailing: number): void;
+    setRowFit(fit: GridRowFit<Row> | undefined): void;
     setSorts(sorts: readonly SortSpec[]): void;
     snapshot(): GridSourceState<Row>;
     subscribe(listener: () => void): () => void;
     summarize(request: GridSummaryRequest, signal: AbortSignal): Promise<GridSummaryResult>;
+    get tree(): RowTree<Row> | undefined;
+    get unsaved(): UnsavedChanges<Row> | undefined;
     get vouchesDistinctRows(): boolean;
 }
 
@@ -2050,6 +2837,8 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
     // @internal
     published(removed: readonly RowKey[]): void;
     // @internal
+    rearranged(rows: readonly Row[]): void;
+    // @internal
     replaced(index: number, row: Row, replacement: Row): void;
     setRowKind(rowKind: ((row: Row) => RowKind) | undefined): void;
     subscribe(listener: () => void): () => void;
@@ -2060,8 +2849,17 @@ export interface InMemorySourceOptions<Row> {
     readonly clock?: GridClock;
     readonly findAllRowLabel?: (row: Row) => string;
     readonly grouping?: GridRowGrouping<Row>;
+    readonly history?: GridUndoStack;
+    readonly onRestored?: (restored: GridRestored<Row>) => void;
+    readonly restoreRow?: (now: Row, from: Row, to: Row) => Row | undefined;
+    readonly rowHeightOf?: (row: Row) => number | undefined;
     readonly rowKey?: RowKeyOf<Row>;
+    readonly rowPanels?: GridRowPanels<Row>;
+    readonly trackUnsaved?: boolean | {
+        readonly rebase: RebaseRow<Row>;
+    };
     readonly trailingRows?: (result: readonly Row[]) => readonly Row[];
+    readonly tree?: GridRowTree<Row>;
 }
 
 // @public
@@ -2071,7 +2869,23 @@ export function instantOf(ticks: bigint, offsetMinutes: number): object;
 export const invariantMarker = "data-ex-grid=\"invariant\"";
 
 // @public
+export function isFilterGroup(condition: FilterCondition): condition is FilterGroup;
+
+// @public
+export interface IsoDay {
+    readonly day: number;
+    readonly month: number;
+    readonly year: number;
+}
+
+// @public
 export const japaneseGridWords: (id: string) => string | undefined;
+
+// @public
+export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () => void;
+
+// @public
+export function mapFilterSpecs(filter: GridFilter, map: (column: string, spec: FilterSpec) => FilterSpec): GridFilter;
 
 // @public
 export const markAttribute = "data-ex-mark";
@@ -2128,7 +2942,30 @@ export interface MenuKey {
 export type MenuKeyKind = 'none' | 'move' | 'run' | 'close' | 'filterFirst' | 'filterLast' | 'filterSearch';
 
 // @public
+export class MergedRanges {
+    at(position: CellPosition): SelectionRange | undefined;
+    equals(other: MergedRanges): boolean;
+    grown(range: SelectionRange): SelectionRange;
+    get isEmpty(): boolean;
+    static readonly none: MergedRanges;
+    static of(ranges: Iterable<SelectionRange>): MergedRanges;
+    readonly ranges: readonly SelectionRange[];
+    touching(range: SelectionRange): readonly SelectionRange[];
+}
+
+// @public
 export const nameBoxFieldAttribute = "data-ex-name-box-field";
+
+// @public
+export interface NumberEditor {
+    readonly kind: 'number';
+    readonly max?: number;
+    readonly min?: number;
+    readonly step?: number;
+}
+
+// @public
+export function onGridCellFontLoaded(element: HTMLElement, options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>, loaded: () => void): (() => void) | undefined;
 
 // @public
 export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions, loaded: () => void): () => void;
@@ -2165,6 +3002,9 @@ export interface PasteShape {
 }
 
 // @public
+export function periodLabelId(period: FilterPeriod): string;
+
+// @public
 export type PlacementRefusalReason = 'orderMoved' | 'sourceChanged' | 'columnsMoved';
 
 // @public
@@ -2198,7 +3038,27 @@ export type QueryInForce = Omit<GridQuery, 'range'>;
 export function readGridQueryJson(json: string): GridQuery;
 
 // @public
+export function readGridTable<Row>(source: GridSource<Row>, columns: readonly GridColumn<Row>[], options?: ReadGridTableOptions<Row>): Promise<ExportTable<Row>>;
+
+// @public
+export interface ReadGridTableOptions<Row> extends GridTableOptions<Row> {
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export function readGridViewStateJson(json: string, columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): GridViewState;
+
+// @public
+export function readTypedValue(type: ColumnType, text: string, locale: string, options?: ReadTypedValueOptions): TypedValue;
+
+// @public
+export interface ReadTypedValueOptions {
+    readonly dateType?: DateType | undefined;
+    readonly temporal?: TemporalLike | undefined;
+}
+
+// @public
+export type RebaseRow<Row> = (mine: Row, base: Row, theirs: Row) => Row;
 
 // @public
 export type ReferenceColour = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -2238,11 +3098,46 @@ export function replacedEntry(entry: string, pattern: GridFindPattern, replaceme
 // @public
 export interface RowGroups<Row> {
     readonly by: readonly QueryColumn<Row>[];
+    readonly depthOf: (row: Row) => number;
     readonly groupOf: (row: Row) => GridRowGroup<Row> | undefined;
     readonly isOpen: (row: Row) => boolean | undefined;
     readonly openLevels: (count: number) => void;
     readonly setBy: (by: readonly QueryColumn<Row>[]) => void;
     readonly setOpen: (row: Row, open: boolean) => void;
+    readonly setToggled: (paths: Iterable<readonly unknown[]>) => void;
+    readonly toggled: readonly (readonly unknown[])[];
+}
+
+// @public
+export const rowHeightLabelIds: Readonly<{
+    readonly title: 'row-height-title';
+    readonly field: 'row-height-field';
+    readonly fieldInPoints: 'row-height-field-in-points';
+    readonly apply: 'row-height-apply';
+    readonly cancel: 'row-height-cancel';
+    readonly outOfRange: 'row-height-out-of-range';
+    readonly outOfRangeInPoints: 'row-height-out-of-range-in-points';
+}>;
+
+// @public
+export interface RowHeightRun {
+    readonly count?: number;
+    readonly heightPx: number;
+    readonly row: number;
+}
+
+// @public
+export class RowHeights {
+    // @internal
+    atMost(heightPx: number): RowHeights;
+    readonly end: number;
+    equals(other: RowHeights): boolean;
+    heightOf(row: number): number | undefined;
+    static readonly maxResultHeightPx: number;
+    static readonly none: RowHeights;
+    static of(runs: Iterable<RowHeightRun>): RowHeights;
+    static ofRows(count: number, heightOf: (row: number) => number | undefined): RowHeights;
+    runs(): readonly RowHeightRun[];
 }
 
 // @public
@@ -2253,6 +3148,13 @@ export type RowKeyOf<Row> = (row: Row) => RowKey;
 
 // @public
 export type RowKind = 'detail' | 'group' | 'total';
+
+// @public
+export const rowLabelIds: Readonly<{
+    readonly added: 'rows-added';
+    readonly addedHidden: 'rows-added-hidden';
+    readonly deleted: 'rows-deleted';
+}>;
 
 // @public
 export interface RowMarkAdapter<Row> {
@@ -2329,9 +3231,54 @@ export type RowMarkStep = {
 };
 
 // @public
+export interface RowPanels<Row> {
+    closeAll(): void;
+    heightsChanged(): void;
+    isOpen(row: Row): boolean | undefined;
+    openAll(): void;
+    readonly openKeys: readonly RowKey[];
+    setOpen(row: Row, open: boolean): void;
+    setOpenKeys(keys: Iterable<RowKey>): void;
+}
+
+// @public
+export interface RowPanelsGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly rowPanels: RowPanels<Row>;
+}
+
+// @public
 export interface RowRange {
     readonly count: number;
     readonly start: number;
+}
+
+// @public
+export type RowsAdded<Row> = {
+    readonly rows: readonly Row[];
+} | {
+    readonly position: number | undefined;
+    readonly count: number;
+    readonly hidden: boolean;
+};
+
+// @public
+export const rowsRefusalLabelIds: Readonly<Record<RowsRefusalReason, string>>;
+
+// @public
+export type RowsRefusalReason =
+/** Nothing is selected, so no row is named. */
+'emptySelection'
+/** Whole columns are selected, and not whole rows: every row would be named by a gesture that names columns. */
+| 'wholeColumns';
+
+// @public
+export interface RowTree<Row> {
+    readonly depthOf: (row: Row) => number;
+    readonly isOpen: (row: Row) => boolean | undefined;
+    readonly nodeOf: (row: Row) => GridTreeNode<Row> | undefined;
+    readonly openLevels: (count: number) => void;
+    readonly openTo: (key: RowKey) => void;
+    readonly setOpen: (row: Row, open: boolean) => void;
 }
 
 // @public
@@ -2345,6 +3292,9 @@ export function sameGridFilter(a: GridFilter | undefined, b: GridFilter | undefi
 
 // @public
 export function sameGridQuery(a: GridQuery, b: GridQuery): boolean;
+
+// @public
+export function searchWords(text: string): readonly string[];
 
 // @public
 export type SelectAllState = 'checked' | 'unchecked' | 'mixed';
@@ -2394,6 +3344,18 @@ export interface SortSpec {
 export interface SourceCell {
     readonly column: number;
     readonly row: number;
+}
+
+// @public
+export interface StepLabelIds {
+    readonly cells: string;
+    readonly done: string;
+    readonly hidden: string;
+    readonly nothing: string;
+    readonly partHidden: string;
+    readonly refused: string;
+    readonly refusedCell: string;
+    readonly refusedColumn: string;
 }
 
 // @public
@@ -2468,6 +3430,75 @@ export interface TemporalLike {
 
 // @public
 export function textOf<Row>(column: Pick<QueryColumn<Row>, 'name' | 'value' | 'format'>, row: Row): string;
+
+// @public
+export interface TrackedGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly unsaved: UnsavedChanges<Row>;
+}
+
+// @public
+export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
+    readonly tree: RowTree<Row>;
+}
+
+// @public
+export type TypedValue = {
+    readonly refusal: undefined;
+    readonly value: unknown;
+} | {
+    readonly refusal: string;
+    readonly value: undefined;
+};
+
+// @public
+export function typedValueText(value: unknown, locale: string): string;
+
+// @public
+export class UnsavedChanges<Row> {
+    // Warning: (ae-forgotten-export) The symbol "UnsavedHost" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    constructor(host: UnsavedHost<Row>, rebase?: RebaseRow<Row>);
+    // @internal
+    broughtBack(key: RowKey, row: Row): Row;
+    get cellState(): (row: Row, column: GridColumn<Row>) => CellState;
+    get current(): UnsavedRows<Row>;
+    // @internal
+    deleted(key: RowKey, row: Row, after: RowKey | undefined): void;
+    discard(): void;
+    // @internal
+    edited(key: RowKey, before: Row, after: Row): void;
+    // @internal
+    inserted(key: RowKey, row: Row): void;
+    // @internal
+    isAdded(key: RowKey): boolean;
+    // Warning: (ae-forgotten-export) The symbol "Rebased" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    rebasedBatch(batch: GridChangeBatch<Row>): Rebased<GridChangeBatch<Row>>;
+    // @internal
+    rebasedList(rows: readonly Row[], held: readonly RowKey[]): Rebased<readonly Row[]>;
+    saved(taken: UnsavedRows<Row>): void;
+    readonly subscribe: (listener: () => void) => (() => void);
+    // @internal
+    tell(): void;
+}
+
+// @public
+export interface UnsavedRow<Row> {
+    readonly after: Row;
+    readonly before: Row;
+    readonly overtaken: boolean;
+}
+
+// @public
+export interface UnsavedRows<Row> {
+    readonly added: readonly Row[];
+    readonly changed: readonly UnsavedRow<Row>[];
+    readonly count: number;
+    readonly deleted: readonly Row[];
+    readonly lost: readonly Row[];
+}
 
 // @public
 export interface ValueListKeyEvent extends MenuItemKeyEvent {
@@ -2547,6 +3578,9 @@ export function wireMenuItems(contents: HTMLElement, context: GridMenuSlotContex
 
 // @public
 export function wireNameBox(contents: HTMLElement, context: GridNameBoxSlotContext): () => void;
+
+// @public
+export function withComputedColumns<Row>(columns: readonly GridColumn<Row>[], definitions: readonly ComputedColumnDefinition[], options?: ComputedColumnOptions): ColumnsWithComputed<Row>;
 
 // @public
 export function writeGridQueryJson(query: GridQuery): string;

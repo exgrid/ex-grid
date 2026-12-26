@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ExGrid.Columns;
 
@@ -52,6 +53,8 @@ internal static class ScriptColumns
             json.WriteString("filterUi", ScriptJson.Camel(column.FilterUi));
             json.WriteString("dateType", ScriptJson.Camel(column.DateType));
             json.WriteBoolean("queryable", column.IsQueryable);
+            if (!column.IsGroupable)
+                json.WriteBoolean("groupable", false);
             if (column.Format is { } format)
                 json.WriteString("format", FormattableString.Invariant($"{formats.NumberOf(format)} {culture}"));
             else
@@ -59,6 +62,8 @@ internal static class ScriptColumns
             // The browser asks .NET for the verdict, now or later alike: the commit is pending until it answers (ADR-0380).
             if (column.Validate is not null || column.ValidateAsync is not null)
                 json.WriteBoolean("validates", true);
+            if (column.Editor is { } editor)
+                WriteEditor(json, editor);
             // Each cell's content is the column's fragment, drawn in .NET from the row it holds and moved into the cell
             // by the script (ADR-0020, ADR-0410 section 6).
             if (column.Template is not null)
@@ -66,8 +71,30 @@ internal static class ScriptColumns
             // Each row carries the tone of each toned value, as it carries a formatted value's text (ADR-0006).
             if (column.Tone is not null)
                 json.WriteBoolean("tone", true);
+            // What a Computed Column was made from, which the grid's form shows and changes; its values are computed here (ADR-0894).
+            if (column.Computed is { } computed)
+            {
+                json.WriteStartObject("computed");
+                json.WriteString("name", computed.Name);
+                json.WriteString("header", computed.Header);
+                json.WriteString("formula", computed.Formula);
+                if (computed.Format is { } code)
+                    json.WriteString("format", code);
+                if (computed.After is { } after)
+                    json.WriteString("after", after);
+                json.WriteEndObject();
+            }
             if (column.IsMarkColumn)
                 json.WriteBoolean("mark", true);
+            if (column.Wrap is { } wrap)
+            {
+                json.WriteStartObject("wrap");
+                if (wrap.MaxLines is { } maxLines)
+                    json.WriteNumber("maxLines", maxLines);
+                json.WriteEndObject();
+            }
+            if (column.RepeatedValues == RepeatedValues.Once)
+                json.WriteBoolean("repeatsOnce", true);
             if (column.Actions.Count > 0)
             {
                 json.WriteStartArray("actions");
@@ -89,6 +116,33 @@ internal static class ScriptColumns
             json.WriteEndObject();
         }
         json.WriteEndArray();
+    }
+
+    // The column's editor as the core reads one (ADR-0850): choices a row answers are asked of .NET as an edit opens.
+    private static void WriteEditor<TRow>(Utf8JsonWriter json, ColumnEditor<TRow> editor)
+    {
+        json.WriteStartObject("editor");
+        json.WriteString("kind", ScriptJson.Camel(editor.Kind));
+        if (editor.Choices is { } choices)
+        {
+            json.WriteStartArray("choices");
+            foreach (var choice in choices)
+                json.WriteStringValue(choice);
+            json.WriteEndArray();
+        }
+        if (editor.AllowsOther)
+            json.WriteBoolean("allowOther", true);
+        if (editor.Min is { } min)
+            json.WriteNumber("min", min);
+        if (editor.Max is { } max)
+            json.WriteNumber("max", max);
+        if (editor.Step is { } step)
+            json.WriteNumber("step", step);
+        if (editor.FirstDay is { } first)
+            json.WriteString("min", first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        if (editor.LastDay is { } last)
+            json.WriteString("max", last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        json.WriteEndObject();
     }
 
     private static void WriteWidth(Utf8JsonWriter json, ColumnWidthSpec width)

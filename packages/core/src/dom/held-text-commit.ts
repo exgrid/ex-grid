@@ -8,6 +8,7 @@
 // field it typed into and supplies only the notification the browser does not.
 
 import { isA } from './any-window';
+import { isImeKey } from './ime-key';
 
 /** The field held typing last changed, its value before, the value the grid last wrote there, and whether that last
  * edit was the browser's own, which the browser commits itself. */
@@ -100,7 +101,7 @@ export class HeldTextCommit {
 
     readonly #enter = (event: Event): void => {
         // A textarea takes Enter as a line, and commits nothing on it.
-        if (this.#replaying || !isA(event, 'KeyboardEvent') || event.key !== 'Enter' || event.isComposing) return;
+        if (this.#replaying || !isA(event, 'KeyboardEvent') || event.key !== 'Enter' || isImeKey(event)) return;
         if (isA(event.currentTarget, 'HTMLInputElement')) this.#commit();
     };
 }

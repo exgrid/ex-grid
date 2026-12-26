@@ -54,7 +54,7 @@ public class PivotReportCaseTests
         {
             data = PivotCases.Data(document, entry);
             layout = PivotCases.Layout(PivotCases.Must(entry, "layout"));
-            if (entry["cubeOf"] is null && layout.Rows.Concat(layout.Columns).Concat(layout.Filters).Any(p => p.LabelFilter is not null || p.ValueFilter is not null))
+            if (entry["cubeOf"] is null && layout.Rows.Concat(layout.Columns).Concat(layout.Filters).Any(p => p.LabelFilter is not null || p.DateFilter is not null || p.ValueFilter is not null))
             {
                 // A Label or Value Filter is judged as the report is computed (ADR-0641): the cube is the effective layout's.
                 report = PivotEngine.Compute(data.Records, data.Fields, layout, options);

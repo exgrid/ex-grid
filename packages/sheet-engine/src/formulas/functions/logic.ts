@@ -43,6 +43,7 @@ function readLogicals(call: FunctionCall, take: (truth: boolean) => void): Opera
             case 'column':
             case 'array':
             case 'threeD':
+            case 'union':
                 for (const value of evaluator.rangeValues(operand)) {
                     if (value.isError) return Operand.of(value);
                     if (value.kind === 'number') take(value.number !== 0);
@@ -60,6 +61,8 @@ function readLogicals(call: FunctionCall, take: (truth: boolean) => void): Opera
                 if (truth !== undefined) take(truth);
                 break;
             }
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }
@@ -100,7 +103,7 @@ export function isNumber(call: FunctionCall): Operand {
  * as `ISERROR`'s (ADR-0047, ADR-0049): FALSE would be an answer about data that has not arrived, or about a
  * cycle.
  */
-function inspect(call: FunctionCall, test: (value: Value | undefined) => boolean): Operand {
+export function inspect(call: FunctionCall, test: (value: Value | undefined) => boolean): Operand {
     const operand = call.oneValue(0);
     if (isArray(operand)) return unlifted(call);
     const value = call.evaluator.scalarOf(operand);

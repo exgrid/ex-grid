@@ -14,7 +14,8 @@ three things, each marked **Changed when decided** below:*
   was built.)*
 
 The **Field List** is where a user builds a report: Excel's "PivotTable Fields" pane. It is
-ExPivot's own UI, not ExGrid's, and it stands beside the report, on the right by default.
+ExPivot's own UI, not ExGrid's, and it stands beside the report, on the right by default. *(Note, 2026-12-24: or at a
+place the Consumer gives it on the page, [ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md).)*
 
 - **At the top**, it lists every Pivot Field the source offers, each with a checkbox, and a search.
 - **Below that**, it shows the four **Areas** — Filters, Columns, Rows and Values — each listing the
@@ -47,7 +48,9 @@ and a server all apply the same ones
   remain.
   - It moves between Rows and Columns only.
   - In the first version, it always stands innermost in its Area (ADR-0060), so a drop anywhere in
-    the other Area moves it there, last.
+    the other Area moves it there, last. *(Note, 2026-12-24: it stands where it is dropped, and its menu moves it
+    among its Area's fields; a field dropped below it stands inside its blocks,
+    [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md) section 3.)*
 - **Some edits are refused**: hiding every Item of a field, and giving a Value Field a caption that
   another already carries (ADR-0060).
 
@@ -58,8 +61,11 @@ and a server all apply the same ones
 - It offers Remove Field, and Field Settings… or Value Field Settings….
 - **A field in Rows or Columns also carries the commands Excel puts on its dropdown in the report**:
   Sort A to Z, Sort Z to A, Filter…, and Expand and Collapse Entire Field. The report's headers here
-  carry no dropdown (ADR-0059).
+  carry no dropdown (ADR-0059). *(Note, 2026-12-24: they do now, over these same commands,
+  [ADR-0912](./0912-a-reports-headers-carry-excels-dropdowns-over-the-layouts-own-commands.md).)*
 - A field in Filters carries Filter….
+- *(Note, 2026-12-24: a field of numbers or dates in Rows or Columns also carries Group… and Ungroup, as Excel's Context
+  Menu does, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md) section 4.)*
 - **A command that would change nothing is disabled.** It is never offered and then ignored.
 
 The panels:
@@ -327,6 +333,10 @@ It is [ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)'s shape:
   do ([ADR-0039](./0039-a-popover-takes-the-keyboard-and-may-hold-popups-of-its-own.md)).
 - **A design system's own popup inside a panel**, such as a select's options, is an Inner Popup of
   that panel.
+
+*Note of 2026-12-24*: the list of fields may stand in folders of the Consumer's
+([ADR-0910](./0910-the-field-list-stands-in-the-consumers-folders-which-no-layout-knows.md)). A Chrome draws the view's `rows`; one that
+draws its `fields` keeps the flat list.
 
 ## Consequences
 

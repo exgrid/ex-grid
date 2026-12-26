@@ -40,6 +40,9 @@ public sealed partial class Sheet
             var array = anchor.Array!;
             var origin = anchor.Address;
             var blocked = origin.Row + array.Rows > RowCount || origin.Column + array.Columns > ColumnCount;
+            // An array of several cells lies over no Merged Cell, its Anchor's among them (ADR-0877).
+            if (!blocked && !MergedCells.IsEmpty && (array.Rows > 1 || array.Columns > 1))
+                blocked = MergedCells.Touching(new CellRange(origin, new CellAddress(origin.Row + array.Rows - 1, origin.Column + array.Columns - 1))).Count > 0;
             for (var r = 0; r < array.Rows && !blocked; r++)
             {
                 for (var c = 0; c < array.Columns && !blocked; c++)
@@ -48,6 +51,12 @@ public sealed partial class Sheet
                     var address = new CellAddress(origin.Row + r, origin.Column + c);
                     blocked = claimed.ContainsKey(address) || _cells.GetValueOrDefault(address)?.Entry is not null;
                 }
+            }
+            // Nor does an array spill into a table, or in one (ADR-0833).
+            if (!blocked)
+            {
+                var spill = new CellRange(origin, new CellAddress(origin.Row + array.Rows - 1, origin.Column + array.Columns - 1));
+                blocked = Workbook.Held.Tables.Any(t => t.Sheet == this && Formulas.SheetTables.Overlap(t.Range, spill));
             }
             // Whether it spills is what A1# reads: a change of it is a change, whatever the Value shows.
             if (anchor.SpillBlocked != blocked) changed.Add(anchor.Address);

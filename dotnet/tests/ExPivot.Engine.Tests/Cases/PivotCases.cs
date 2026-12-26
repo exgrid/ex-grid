@@ -296,10 +296,16 @@ internal static class PivotCases
     public static PivotLayout Layout(JsonNode written)
     {
         var json = written.DeepClone().AsObject();
-        // A layout with a Label or Value Filter is written as version 2 (ADR-0641), as the engine writes it.
+        // A layout that groups a field is written as version 4 (ADR-0783), one that places Σ Values as version 3
+        // (ADR-0782), and one with a Label or Value Filter as version 2 (ADR-0641), as the engine writes them.
         var text = written.ToJsonString();
-        json.Insert(0, "version", text.Contains("\"labelFilter\"", StringComparison.Ordinal) || text.Contains("\"valueFilter\"", StringComparison.Ordinal)
-            ? PivotLayoutJson.NewestVersion
+        json.Insert(0, "version", text.Contains("\"conditionalFormats\"", StringComparison.Ordinal) ? 8
+            : text.Contains("\"customAggregation\"", StringComparison.Ordinal) ? 7
+            : text.Contains("\"emptyCells\"", StringComparison.Ordinal) || text.Contains("\"showItemsWithNoData\"", StringComparison.Ordinal) ? 6
+            : text.Contains("\"dateFilter\"", StringComparison.Ordinal) || text.Contains("\"multipleFilters\"", StringComparison.Ordinal) ? 5
+            : text.Contains("\"groups\"", StringComparison.Ordinal) ? 4
+            : text.Contains("\"valuesPosition\"", StringComparison.Ordinal) ? 3
+            : text.Contains("\"labelFilter\"", StringComparison.Ordinal) || text.Contains("\"valueFilter\"", StringComparison.Ordinal) ? 2
             : PivotLayoutJson.Version);
         return PivotLayoutJson.Read(json.ToJsonString());
     }
@@ -313,8 +319,8 @@ internal static class PivotCases
         return json;
     }
 
-    /// <summary>The report's options: <c>locale</c>, a .NET culture name or <c>invariant</c>, and
-    /// <c>words</c> (<see cref="Words"/>).</summary>
+    /// <summary>The report's options: <c>locale</c>, a .NET culture name or <c>invariant</c>,
+    /// <c>words</c> (<see cref="Words"/>), and <c>today</c>, the day a Date Filter's periods are told from.</summary>
     public static PivotOptions Options(JsonObject file, JsonObject entry)
     {
         var locale = (string)Inherited(file, entry, "locale")!;
@@ -322,6 +328,7 @@ internal static class PivotCases
         {
             Culture = locale == "invariant" ? CultureInfo.InvariantCulture : ExGrid.Data.HeldCultures.Named(locale),
             Label = Words(Inherited(file, entry, "words")),
+            Today = (entry["today"] ?? file["today"]) is { } today ? DateOnly.FromDateTime(ExGrid.Readings.DateReading.Exact((string)today!, "yyyy-MM-dd", CultureInfo.InvariantCulture)) : null,
         };
     }
 

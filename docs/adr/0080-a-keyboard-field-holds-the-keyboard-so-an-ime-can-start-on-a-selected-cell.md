@@ -29,14 +29,34 @@ display-only grid has none, and keeps the keyboard on its root, as before.
   first key would open the edit (ADR-0012); and, with the Focus not painted, at the painted rows'
   top-left, held at the Viewport's left edge, until a composition reveals the Focus. It is unseen
   (opacity 0, no caret, no pointer events). Its value is the script's; no binding writes it.
+  *(2026-12-25: held at the left edge, and no longer at the top as well. The zero-size layer that rides the
+  Viewport stuck to its top too, and in a grid scrolled down that added the scroll once more: with the Focus in a
+  Pinned Column, or out of the painted rows, the field stood a Viewport's height below its cell. A composition
+  there was drawn off its cell in every browser, 392 px below A103 on a Sheet scrolled to row 100. Safari, which
+  brings a focused field into view as the page changes, scrolled the page and the grid to it besides. Layer 3
+  reads the field's place against its cell, scrolled.)*
 - **Keys.** The capture-phase listener on the root hears every key first, as before. The field counts
   as the root: ADR-0010's guard (`event.target === root`) widens to the root or this grid's own field,
   never a nested grid's. So the gate decides exactly what it decided. The keys it takes are prevented
   and never reach the field; a composing key (`isComposing`, keyCode 229) is left alone, as ADR-0010
   requires, and reaches the field, where the IME composes.
+  *(2026-12-25: the same two are asked by every keydown the products hear, in one function a package,
+  `isImeKey`. The sheet's tabs, its panels and the pivot's popups asked `isComposing` alone. Safari tells the key
+  that ends a composition after its `compositionend`, no longer composing and with 229 as its code, so the Enter
+  that confirmed 売上 renamed the tab, or applied the dialog, before the user had finished typing.)*
+- **The caret goes with the keyboard.** *(2026-12-25.)* As DOM focus leaves the field for another element, the
+  document's caret is taken out of it. WebKit types at the caret and not at DOM focus, and in Safari the caret could
+  stay behind: with Format Cells chosen by the mouse from ExSheet.MudBlazor's menu, the digit typed next went into
+  the cell behind the dialog, and the keyboard with it. A composition in the field, and a text selection of the
+  page's own, are left alone.
 - **Read-only where typing opens nothing.** Over a cell that is not Editable, or over a row not in
   hand, the field is `readonly`, so an IME stays off there as it did on the root. Chrome gives a
   read-only field no input context either.
+  *(2026-12-25: a row not in hand is no longer one of the two. Typing on a cell of an Editable column whose row was
+  scrolled away from, or is still being read, now waits for the row
+  ([ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+  section of that date), and a read-only field would keep an IME from typing at all. The field takes text there, and a
+  composition that ends on a cell whose row answers no opens nothing, as typing does.)*
 - **A composition.** When one starts in the field, the script marks it, and the stylesheet draws it
   as the Cell Editor is drawn, over the Focus cell, with the composition in it. The core is told, and
   reveals the Focus if a scroll had taken it away, as Excel scrolls to the active cell when typing

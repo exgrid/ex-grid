@@ -1,11 +1,11 @@
-import { test, expect, alterPage, circuitQuiet, setRoundTrip, record, watchNextKey, keySeenUntouched, settled, chromeHost } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, setRoundTrip, record, watchNextKey, keySeenUntouched, settled, chromeHost, SHEET_COMPRESSED } from './fixtures.mjs';
 import { SERVER } from './hosting.mjs';
 import { expectKeyboardOn, expectActiveDescendant, gridElement } from './keyboard.mjs';
 import {
     sheet, positions, openSheet, cell, clickCell, clickBarEnd, editor, bar, nameBox, expectFocusAt, goTo, enter,
     expectCovers, boxOf, readClipboard, candidates, typeSteadily, pressCell, expectSelectionIsCell, expectCaretShown,
     stretchesOf,
-    pressAt,
+    pressAt, enterText,
 } from './sheet-helpers.mjs';
 
 // The ExGrid declarations of ADR-0050, ADR-0051 and ADR-0057 (§26, DC-*), as ExSheet declares them on
@@ -18,6 +18,9 @@ import {
 // Tall enough that every Sheet on the page, Formula Bar to horizontal scrollbar, is inside the
 // window: a pointer below the window's edge reaches nothing, and the edge band sits there.
 test.use({ viewport: { width: 1280, height: 1000 } });
+
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
 
 test.beforeEach(async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -171,7 +174,7 @@ for (const chrome of ['builtin', 'mud']) {
             const grid = sheet(page);
             await pressCell(grid, 'F2');
             await clickBarEnd(grid);
-            await typeSteadily(page, bar(grid), '=RO');
+            await typeSteadily(page, bar(grid), '=ROU');
             await expect(items(grid).first()).toHaveText('ROUND');
             const list = await boxOf(completion(grid));
             const root = await boxOf(grid);
@@ -539,7 +542,7 @@ for (const chrome of ['builtin', 'mud']) {
             await pressCell(grid, 'D10');
             await clickBarEnd(grid);
             await expect(bar(grid)).toBeFocused();
-            await page.keyboard.insertText(typed);
+            await enterText(page, typed);
             await expect(bar(grid)).toHaveValue(typed);
             await expectCaretShown(bar(grid), { scrolled: true }, 'typed into the bar');
 
@@ -1731,6 +1734,8 @@ for (const chrome of ['builtin', 'mud']) {
 
 test('DC-13: the edge auto-scroll carries a fill past the bottom of the Viewport @behaviour', async ({ page }) => {
     const grid = sheet(page);
+    // The Sheet's foot is below the window as the page opens, and Firefox sends a press held there to nobody.
+    await grid.locator('.ex-scroller').evaluate((element) => element.scrollIntoView({ block: 'end' }));
     await enter(page, grid, 'E2', '1');
     await enter(page, grid, 'E3', '2');
     await clickCell(grid, 'E2');
@@ -1743,14 +1748,15 @@ test('DC-13: the edge auto-scroll carries a fill past the bottom of the Viewport
     }).toBe(true);
     const handle = await boxOf(grid.locator('.ex-fill-handle'));
     const scroller = await boxOf(grid.locator('.ex-scroller'));
+    const readable = await grid.locator('.ex-scroller').evaluate((element) => element.clientHeight);
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
     // A row down first: the fill drag has begun once its target outline is painted.
     await page.mouse.move(handle.x + handle.width / 2, handle.y + 28, { steps: 3 });
     await fillDragHeard(page, grid, handle.x + handle.width / 2, handle.y + 28);
     // Held in the band at the Viewport's bottom edge (ADR-0008): the rows scroll under the
-    // pointer and the target follows them.
-    await page.mouse.move(handle.x + handle.width / 2, scroller.y + scroller.height - 22, { steps: 10 });
+    // pointer and the target follows them. The edge is above the scroll bar, where one takes a strip.
+    await page.mouse.move(handle.x + handle.width / 2, scroller.y + readable - 10, { steps: 10 });
     // Read as the scroll offset: the band scrolls up to eight rows a tick, so any one row
     // passes through the Viewport faster than a locator polls for it.
     await expect.poll(() => grid.locator('.ex-scroller').evaluate((el) => el.scrollTop), { timeout: 10_000 })
@@ -1939,7 +1945,8 @@ test('DC-12/DC-13: a whole row\'s handle stands at the row\'s left, beside its H
     await expect(cell(grid, 'E6')).toHaveText('5');
 });
 
-test('DC-12/DC-13: with row 1 scrolled away, a whole column\'s handle stays at the top of the part in view and fills from there (the readings of 2026-10-12, R5 (5)) @behaviour', async ({ page }) => {
+test('DC-12/DC-13: with row 1 scrolled away, a whole column\'s handle stays at the top of the part in view and fills from there (the readings of 2026-10-12, R5 (5)) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', SHEET_COMPRESSED);
     const grid = sheet(page);
     await enter(page, grid, 'E1', '1');
     await enter(page, grid, 'E5', 'x');
@@ -2143,7 +2150,10 @@ async function pasteAsExcel(grid, cells, width) {
         data.setData('text/html', html);
         data.setData('text/rtf', '{\\rtf1\\ansi 6\\par}');
         data.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' }));
-        root.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+        // Firefox empties the data of a paste a script makes; one of the user's keeps it.
+        if (paste.clipboardData !== data) Object.defineProperty(paste, 'clipboardData', { value: data });
+        root.dispatchEvent(paste);
     }, { text: '6\r\n26/09/2026\r\n1,234.50\r\n', html: excelColumnHtml(width, cells) });
 }
 

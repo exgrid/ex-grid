@@ -6,8 +6,9 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ChartDefinition, type AxisScale, type ChartRange } from '@ex-grid/chart';
+import { ChartDefinition, SurfaceDefinition, type AxisScale, type ChartRange, type SurfaceView } from '@ex-grid/chart';
 import { ExChart, type ExChartChrome } from '../src/ex-chart';
+import { ExSurface } from '../src/ex-surface';
 
 /** What a Wrapper's contract run needs around the chart: a provider its components read, as a Consumer's page has. */
 export interface ChartContractHost {
@@ -30,6 +31,12 @@ const numbers = new ChartDefinition({
 const categories = new ChartDefinition({
     axis: { values: 'labels', labels: ['1M', '3M', '6M', '1Y'] },
     series: [{ id: 'vol', name: 'Vol', kind: 'level', points: [10, 11, 12, 13].map((y, x) => ({ x, y })) }],
+});
+
+// Two days a year apart, and the periods offered over them.
+const dated = new ChartDefinition({
+    axis: { values: 'dates', periods: ['3 months', '5 years', 'all'] },
+    series: [{ id: 'nav', name: 'NAV', kind: 'level', points: [{ x: 739_635, y: 1 }, { x: 740_000, y: 2 }] }],
 });
 
 interface Mounted {
@@ -122,6 +129,21 @@ export function chartSlotContract(name: string, chrome: ExChartChrome, host: Cha
     describe(`${name} keeps the chart slots' contract (ADR-0390 section 7)`, () => {
         afterEach(() => { cleanup(); });
 
+        it('ADR-0939: the periods over a chart of dates are one named group before the others, each on or not, and one that leaves nothing out is off', async () => {
+            const { root, ranges } = mounted(chrome, host, dated);
+            await settled();
+            const group = (): HTMLElement => {
+                const named = toolbarOf(root).querySelector<HTMLElement>('[role=group][aria-label="Period"]');
+                if (named === null) throw new Error('The Chrome drew no group of periods.');
+                return named;
+            };
+            expect([...toolbarOf(root).querySelectorAll('button')].slice(0, 3)).toEqual([...group().querySelectorAll('button')]);
+            expect(['3M', '5Y', 'All'].map(label => [enabled(button(group(), label)), button(group(), label).getAttribute('aria-pressed')])).toEqual([[true, 'false'], [false, 'false'], [true, 'true']]);
+            await press(button(group(), '3M'));
+            expect(ranges).toEqual([{ period: '3 months', from: 740_000 }]);
+            expect(['3M', 'All'].map(label => button(group(), label).getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+        });
+
         it('ADR-0281: the toolbar draws the chart\'s commands in its order, each enabled as the chart says, and runs them through the chart', async () => {
             const { root, ranges } = mounted(chrome, host);
             await settled();
@@ -142,6 +164,46 @@ export function chartSlotContract(name: string, chrome: ExChartChrome, host: Cha
             expect(button(toolbarOf(root), 'View as table').getAttribute('aria-expanded')).toBe('true');
             await press(button(toolbarOf(root), 'View as table'));
             expect(root.querySelector('.ex-chart-table')).toBeNull();
+        });
+
+        it('ADR-0969: a 3D surface\'s toolbar is drawn so too, its sides one named group in their place, and the toolbar of its slices\' chart', async () => {
+            const views: SurfaceView[] = [];
+            const definition = SurfaceDefinition.grid({ x: { title: 'Strike', values: [1, 2] }, y: { title: 'Tenor', values: ['1M', '1Y'] }, z: [[1, 2], [3, 4]], zTitle: 'Vol' });
+            const { container } = render(createElement(ExSurface, {
+                definition, title: 'Volatility', chrome, slices: [{ axis: 'y', value: '1M' }], onViewChanged: (view: SurfaceView) => { views.push(view); },
+            }), host);
+            await settled();
+            expect(container.querySelector('.ex-chart-toolbar')).toBeNull();
+            const [toolbar, slices, ...others] = [...container.querySelectorAll<HTMLElement>('[role=toolbar]')];
+            if (toolbar === undefined || slices === undefined) throw new Error('The Chrome drew no toolbar.');
+            expect([toolbar.getAttribute('aria-label'), slices.getAttribute('aria-label'), others.length]).toEqual(['Volatility', 'Vol at 1M', 0]);
+            const labels = ['Contour map', 'Front', 'Side', 'Above', 'Reset view', 'Compare slices', 'View as table', 'SVG', 'PNG'];
+            const all = [...toolbar.querySelectorAll('button')];
+            expect(all).toEqual(labels.map(label => button(toolbar, label)));
+            const group = toolbar.querySelector('[role=group][aria-label="View"]');
+            expect(group === null ? null : [...group.querySelectorAll('button')]).toEqual(all.slice(1, 4));
+            expect([enabled(button(toolbar, 'Reset view')), button(toolbar, 'Contour map').getAttribute('aria-pressed'), button(toolbar, 'Front').hasAttribute('aria-pressed')]).toEqual([false, 'false', false]);
+            await press(button(toolbar, 'Front'));
+            expect(views).toEqual([{ yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 }]);
+        });
+
+        it('ADR-0935: a chart whose points can be selected draws Select points, which says that its mode is on, and Clear selection', async () => {
+            const selections: number[] = [];
+            const { container } = render(createElement(ExChart, {
+                definition: numbers, title: 'Exposure', chrome, width: 600, height: 300,
+                selected: [{ seriesId: 'epe', position: 1 }], onSelectionChanged: selected => { selections.push(selected.length); },
+            }), host);
+            const root = container.querySelector('.ex-chart');
+            if (!(root instanceof HTMLElement)) throw new Error('The chart drew no root.');
+            await settled();
+            expect(button(toolbarOf(root), 'Select points').getAttribute('aria-pressed')).toBe('false');
+            expect(button(toolbarOf(root), 'Chart Filters').hasAttribute('aria-pressed')).toBe(false);
+            await press(button(toolbarOf(root), 'Select points'));
+            expect(button(toolbarOf(root), 'Select points').getAttribute('aria-pressed')).toBe('true');
+            expect(enabled(button(toolbarOf(root), 'Clear selection'))).toBe(true);
+            await press(button(toolbarOf(root), 'Clear selection'));
+            expect(selections).toEqual([0]);
+            expect(enabled(button(toolbarOf(root), 'Clear selection'))).toBe(false);
         });
 
         it('ADR-0273: Chart Filters hands the typed range to the chart, which says what it could not read, and keeps the typing across a new context', async () => {

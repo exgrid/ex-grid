@@ -25,9 +25,11 @@
   <ItemGroup>
     <!-- The shared cases of ExSheet.Xlsx (ADR-0370 section 3): written once as data, run here against ExSheet.Xlsx and by
          Vitest against @ex-grid/sheet-xlsx. A case writes its file as the .xlsx cases write one, and builds its Workbook
-         with the engine's case steps, so both runners are compiled in. tests/cases/README.md says what a file holds. -->
+         with the engine's case steps, so both runners are compiled in; a CSV as the .csv cases write one. tests/cases/README.md says what a file holds. -->
     <Compile Include="..\ExSheet.Engine.Tests\Cases\SheetCases.cs" Link="Cases\SheetCases.cs" />
+    <Compile Include="..\ExGrid.Data.Tests\Cases\CaseFile.cs" Link="Cases\CaseFile.cs" />
     <Compile Include="..\ExGrid.Data.Xlsx.Tests\Cases\XlsxCaseTests.Shared.cs" Link="Cases\XlsxCaseTests.Shared.cs" />
+    <Compile Include="..\ExGrid.Data.Xlsx.Tests\Cases\ProtectedFiles.cs" Link="Cases\ProtectedFiles.cs" />
     <Compile Include="..\ExGrid.Data.Xlsx.Tests\Fixtures.cs" Link="Cases\Fixtures.cs" />
     <None Include="..\..\..\tests\cases\sheet-xlsx\**\*" Link="cases\sheet-xlsx\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

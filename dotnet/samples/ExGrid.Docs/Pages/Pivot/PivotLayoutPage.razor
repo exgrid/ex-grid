@@ -21,7 +21,9 @@
                 or within an Area to change its order. A field stands in only one of Filters, Rows and Columns:
                 dropped into another of them, it moves there with its settings. Dropped into Values, it becomes
                 one more Value Field, so Values may hold the same field twice. With two or more Value Fields,
-                a <strong>Σ Values</strong> entry appears, which moves between Columns and Rows.
+                a <strong>Σ Values</strong> entry appears, which goes to any place in Columns or Rows, and a field
+                dropped below it is laid out <a href="expivot/values#where-the-values-stand">inside each Value
+                Field's block</a>.
             </li>
             <li>
                 <strong>Each placed entry has a menu</strong> (the ▾ beside it): move it up, down or to another
@@ -76,6 +78,77 @@
         </ul>
         <DocsExample Builtin="typeof(FieldsPane)" Mud="typeof(FieldsPaneMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Tick Country and Revenue, then drag Year from the list into Columns.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Folders in the Field List">
+        <p>
+            A source of a hundred fields is hard to look through in one flat list. <code>FieldFolders</code>
+            (<code>fieldFolders</code>) arranges them under names of yours, folders within folders where you want them, up to five
+            deep.
+        </p>
+        <ul>
+            <li>
+                <strong>A press on a folder opens or closes it</strong>, as do Enter and Space. Folders are closed at first,
+                except those you say are open, and what the user opened stays open while the pivot is on the page.
+            </li>
+            <li>
+                <strong>Each folder says how many of its fields the report has</strong>: <em>2/12</em>. One with any is written
+                strongly, so a field in use is found without opening every folder.
+            </li>
+            <li>
+                <strong>The search looks in every folder</strong> and opens those with a match. A folder whose own name matches
+                shows everything in it. Clear the search and the folders stand as they did.
+            </li>
+            <li>
+                <strong>A folder is only where a field is looked for.</strong> It is in no layout, so a saved report opens under
+                other folders, or none. A field no folder names stands after them; one the source lacks is passed over; one named
+                twice is refused.
+            </li>
+            <li>
+                <strong>A field <em>Group…</em> makes</strong> stands beside the field it groups.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FieldFolders)" Mud="typeof(FieldFoldersMud)" Files="@(["Examples/Pivot/Positions.cs"])">
+            113 fields. Open Risk's <em>Vega</em>, where 2 of 12 are in the report, then type <em>dec</em> in the search.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="The Field List elsewhere on the page">
+        <p>
+            The Field List can stand in a side panel, a drawer or a column of your page instead of beside the report, which
+            then has the pivot's whole width. It stays that pivot's: a field dragged from it onto the report is removed,
+            its menus and panels open in it, and the Pivot Toolbar's <em>Field List</em> button shows and hides it.
+        </p>
+        <ul class="docs-list">
+            <li>
+                <strong>In React</strong>, hand the pivot the element as <code>fieldListPlace</code>, usually from a state's
+                setter given to the element as its <code>ref</code>. <code>null</code> is a place that is not on the page
+                now, and leaving the option out puts the Field List back beside the report. Under Mantine and MUI,
+                <code>MantinePivotFieldList</code> and <code>MuiPivotFieldList</code> are that element in the theme's colours.
+            </li>
+            <li>
+                <strong>In Blazor</strong>, make one <code>PivotFieldListPlace</code> for each pivot, and hand it to the
+                pivot's <code>FieldListPlace</code> and to an <code>ExPivotFieldList</code> where you want it. Under
+                MudBlazor, put that in a <code>MudExGridPaper</code>, as the pivot is.
+            </li>
+            <li>
+                <strong>It fills its place</strong>: as wide as it, and as tall where it has a height. In a place with no
+                height it is as tall as its fields and Areas need. <code>FieldListWidth</code> says nothing there.
+            </li>
+            <li>
+                <strong>For a drawer, bind <code>ShowFieldList</code></strong> (<code>showFieldList</code> with
+                <code>onShowFieldListChanged</code>) to whether it is open. <em>Group…</em> chosen in the report then
+                opens the drawer, and its panel takes the keyboard once the drawer is there.
+            </li>
+        </ul>
+        <p>
+            Render nothing of your own in the element. It is an element of the same document, outside the pivot; any other
+            is refused by name (ADR-0784).
+        </p>
+        <DocsExample Builtin="typeof(FieldListPlace)" Mud="typeof(FieldListPlaceMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The Field List in the page's own panel, on the left. Drag Category from Rows onto the report to remove it, and
+            close the panel with its × or the toolbar's <em>Field List</em>.
         </DocsExample>
     </DocsSection>
 
@@ -175,6 +248,14 @@
                 Context Menu does a whole field. A collapsed Item still counts in every total.
             </li>
             <li>
+                <strong>The columns do the same.</strong> An outer Item over the columns carries its own
+                <code>−</code> or <code>+</code> in the header, and collapses to one column of its totals, or one for
+                each Value Field. From a cell under it, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> collapses it and
+                <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> expands it, and the Focus stays on its row. An Item is
+                collapsed wherever it stands, under every parent, as in Excel; its subtotal's column goes with the
+                columns it totals.
+            </li>
+            <li>
                 <strong>Hidden Items.</strong> The Items the user unticks in <em>Filter…</em> leave their records
                 out of the report, every total included, as in Excel. That is a filter, not a hidden row.
             </li>
@@ -188,10 +269,90 @@
         </ul>
         <p>
             ExPivot never sorts or filters the report grid itself: a header click selects the column, and the
-            grid's column menu is left out. Item order, Hidden Items, Label Filters and Value Filters belong to the layout.
+            grid's column menu is left out; <a href="expivot/layout#dropdowns-on-the-report-s-headers">the dropdowns on its headers</a>
+            are the pivot's own. Item order, Hidden Items, Label Filters and Value Filters belong to the layout.
         </p>
         <DocsExample Builtin="typeof(ItemsAndOrder)" Mud="typeof(ItemsAndOrderMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Regions collapsed except Europe, countries ordered by revenue, and Direct sales hidden.
+        </DocsExample>
+        <DocsExample Builtin="typeof(YearsAcross)" Mud="typeof(YearsAcrossMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Years across the columns: 2025 is collapsed to its total. Press the <code>+</code> beside it to show its
+            quarters, or the <code>−</code> beside 2026 to put them away.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Dropdowns on the report's headers">
+        <p>
+            <strong>Row Labels ▾</strong> and <strong>Column Labels ▾</strong> sort and filter from the report itself, as Excel's
+            do, whether the Field List is shown or not.
+        </p>
+        <ul>
+            <li>
+                <strong>The commands are those of the field's own menu</strong> that sort and filter: Sort A to Z and Z to A, Clear
+                Filter, Label, Date and Value Filters, Top 10 and <em>Filter…</em>.
+            </li>
+            <li>
+                <strong>Several fields share one button in the compact form.</strong> <em>Select field</em> at the top of its menu
+                says which one the commands are for. In the outline and tabular forms each row field has a button on its own
+                header.
+            </li>
+            <li>
+                <strong>The column fields' button</strong> stands over the labels, so it stays in sight as the report scrolls
+                sideways.
+            </li>
+            <li>
+                <strong>The button says what is on</strong>: a funnel while one of its fields carries a filter, an arrow for a
+                descending order or one by a Value Field.
+            </li>
+            <li>
+                <strong><kbd>Alt</kbd>+<kbd>↓</kbd> on a label</strong> opens its header's menu. The column fields' has no key: use
+                the Field List or the Context Menu.
+            </li>
+        </ul>
+        <p>
+            <code>ShowHeaderDropdowns="false"</code> (<code>showHeaderDropdowns={false}</code>) takes them away, and the header row
+            Column Labels stands in.
+        </p>
+        <DocsExample Builtin="typeof(HeaderDropdowns)" Mud="typeof(HeaderDropdownsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The Field List is hidden. Press <em>Row Labels ▾</em>, choose Country, and sort it Z to A or filter it.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Slicers">
+        <p>
+            A <strong>Slicer</strong> keeps a field's filter in sight: a box above the report with a button for each
+            Item, pressed while the report shows it. <em>Add as Slicer</em> in a placed field's menu makes one, and
+            <em>Remove Slicer</em> takes it away and leaves the filter as it is.
+        </p>
+        <ul>
+            <li>
+                <strong>A press</strong> shows that Item only. With <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac), or while
+                <em>Multi-Select</em> is on, it adds the Item or takes it away; with <kbd>Shift</kbd> it shows the run
+                from the Item pressed last. Taking the last one away shows them all, and so does
+                <em>Clear Filter</em>. The arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move among the Items.
+            </li>
+            <li>
+                <strong>It is the field's own filter</strong>, the Hidden Items that <em>Filter…</em> sets, so a Slicer
+                may stand on a field of Filters, Columns or Rows and moves with it. A report filter with a Slicer is not
+                drawn in the band above the report as well. An Item that first appears in later data is shown.
+            </li>
+            <li>
+                <strong>A Label, Date or Value Filter</strong> shows in the buttons too, and a press takes its place,
+                unless the layout lets a field carry several filters.
+            </li>
+            <li>
+                <strong>Up to 1,000 Items.</strong> A field of more says so in its box, and <em>Filter…</em>, which has
+                a search, filters it.
+            </li>
+        </ul>
+        <p>
+            In code, a placement carries <code>Slicer</code> (<code>slicer: 'buttons'</code> in TypeScript), and
+            <code>PivotLayoutEdits.SetSlicer</code> (<code>setSlicer</code>) sets or clears it. A field that stands
+            nowhere is placed in Filters by it. A saved layout carries the Slicer, and a version of ExPivot from before
+            Slicers reads it and shows the same figures.
+        </p>
+        <DocsExample Builtin="typeof(Slicers)" Mud="typeof(SlicersMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Region, Channel and Year as Slicers. Press Europe, then hold <kbd>Ctrl</kbd> and press another region.
         </DocsExample>
     </DocsSection>
 
@@ -213,7 +374,8 @@
             </li>
             <li>
                 <strong>One filter a field.</strong> Setting a Label Filter clears the field's unticked Items, and
-                unticking Items clears its Label Filter, as in Excel's default. A field moved to Filters drops it.
+                unticking Items clears its Label Filter, as in Excel's default, unless the layout allows several (see
+                Date filters below). A field moved to Filters drops it.
             </li>
             <li>
                 <strong>The engine judges it, the source only leaves out.</strong> ExPivot asks the Pivot Source for
@@ -259,7 +421,7 @@
             </li>
             <li>
                 <strong>One filter a field.</strong> A Value Filter, a Label Filter and unticked Items replace one
-                another; a field moved to Filters drops it. When a Value Field is removed, a filter that read it goes
+                another, unless the layout allows several; a field moved to Filters drops it. When a Value Field is removed, a filter that read it goes
                 with it, and one that read a later Value Field follows it to its new place.
             </li>
             <li>
@@ -286,6 +448,187 @@
             The two products with the most revenue in each category. Open Product's menu in the Field List and choose
             <em>Top 10…</em> to keep another count or the bottom ones, <em>Value Filters…</em> to compare revenue
             with an amount, or <em>Clear Filter</em> to show every product.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Date filters and several filters on a field">
+        <p>
+            A field of dates takes a <strong>Date Filter</strong>, Excel's <em>Date Filters</em>: before, after or
+            between days, one quarter or month of any year, or a period told from today, such as <em>Last Month</em>,
+            <em>This Week</em> or <em>Year to Date</em>. <em>Date Filters…</em> is in the menu of a date field in
+            Filters, Columns or Rows, and a report saved with <em>Last Month</em> shows another month a month later.
+        </p>
+        <ul>
+            <li>
+                <strong>Whole days.</strong> A value late on 28 February is in February, and equal to 28 February. A
+                week starts on Sunday, as Excel's does. <code>(blank)</code> passes only a negation.
+            </li>
+            <li>
+                <strong>In Filters too.</strong> Excel's report filter only lists Items; here it takes a Date Filter, and
+                the band above the report says it: <em>Last Month</em>. The field keeps it as it moves between Areas.
+            </li>
+            <li>
+                <strong>Today is the reader's.</strong> The day is read in the browser, also when a server computes the
+                report, and a report left open is asked again at midnight. Set <code>Today</code>
+                (<code>today</code>) to tell every period from a day of your own, for a month-end report say.
+            </li>
+            <li>
+                <strong>Dates only.</strong> A field in groups, or a part of a date such as its year, takes no Date
+                Filter: filter the date itself.
+            </li>
+        </ul>
+        <p>
+            <strong>Several filters on one field</strong> are off to start with, as in Excel. <em>Allow Multiple Filters
+            per Field</em> in the Layout menu lets a field carry unticked Items, a Label Filter, a Date Filter and a Value
+            Filter together. The Value Filter comes last and ranks what the others leave, so Top 10 beside
+            <em>Last Month</em> is ten days of last month. While a field carries several it cannot be turned off, because
+            one of them would have to go. <em>Clear Filter</em> takes them all away.
+        </p>
+        <p>
+            In code, a placement carries <code>DateFilter</code> (<code>dateFilter</code> in TypeScript, its days written
+            <code>yyyy-MM-dd</code>), set by <code>PivotLayoutEdits.SetDateFilter</code> (<code>setDateFilter</code>), and
+            a layout carries <code>MultipleFilters</code> (<code>multipleFilters</code>). A layout with either is layout
+            JSON version 5, which a version of ExPivot from before refuses rather than showing it unfiltered.
+        </p>
+        <DocsExample Builtin="typeof(DateFilters)" Mud="typeof(DateFiltersMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The five best days of last month, told from 15 September 2026. Open Date's menu in the Field List and choose
+            <em>Date Filters…</em> to look at another period.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Timelines">
+        <p>
+            A <strong>Timeline</strong> is the Slicer of a field of dates: a tile for each year, quarter, month or day,
+            from the first the data holds to the last, pressed while its days are in the report. <em>Add as Timeline</em>
+            in the field's menu makes one by months, and <em>Remove Timeline</em> takes it away and leaves the filter.
+        </p>
+        <ul>
+            <li>
+                <strong>A press</strong> shows that period. <strong>Drag</strong> over the tiles with a mouse for a run
+                of them, or press the last one with <kbd>Shift</kbd> or <kbd>Ctrl</kbd> (<kbd>⌘</kbd>), or while
+                <em>Multi-Select</em> is on, as a finger does. <em>Clear Filter</em> shows every day again.
+            </li>
+            <li>
+                <strong>It is the field's Date Filter</strong>, from the first day of the run to the last, so
+                <em>Date Filters…</em> and the Timeline show one filter. A period such as <em>Last Month</em> set there
+                is marked on the tiles. A tile with a dashed edge stands for a period the report shows in part.
+            </li>
+            <li>
+                <strong>The time level</strong>, Years, Quarters, Months or Days, is chosen in the box and saved with
+                the layout. It changes no figure.
+            </li>
+            <li>
+                <strong>Up to 4,000 tiles</strong>, ten years of days. With more, the box asks for a longer level.
+            </li>
+        </ul>
+        <p>
+            In code, a placement's <code>Slicer</code> is <code>PivotSlicer.Months</code>
+            (<code>slicer: 'months'</code> in TypeScript), or years, quarters or days. The field holds dates and stands
+            in no groups; any other is refused.
+        </p>
+        <DocsExample Builtin="typeof(Timeline)" Mud="typeof(TimelineMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by category for the second quarter of 2026. Drag over other months, or choose another level.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Group numbers and dates">
+        <p>
+            Excel's <em>Group…</em> turns a field of numbers into ranges, and a field of dates into years, quarters,
+            months, days, hours, minutes and seconds, without a change to your data. It is in the menu of a number or
+            date field placed in Rows or Columns, and in the Context Menu on its labels in the report.
+        </p>
+        <ul>
+            <li>
+                <strong>It opens on what the data holds</strong>: the smallest and the largest value, a width of 1, 10,
+                100 and so on that makes about ten ranges, and months for dates. They are the values as the panel opens.
+                A later value outside them stands in <code>&lt;0</code> or <code>&gt;100</code>, first or last, so no
+                record leaves the report. Empty a box for no start or no end.
+            </li>
+            <li>
+                <strong>Ranges</strong> are named as in Excel: <code>0-9</code>, <code>10-19</code> where the field's
+                numbers are all whole, and <code>0-10</code>, <code>10-20</code> where one is not. A number on a bound is
+                in the range that starts there, and the last range holds its end. Bounds are computed in decimal, so 0.3
+                by 0.1 is in the range that starts at 0.3.
+            </li>
+            <li>
+                <strong>Several units of a date</strong> are chosen together. The smallest takes the field's place, and
+                each larger one is a field of its own, <em>Years (Date)</em>, which the Field List offers and you drag as
+                any other. Months alone add up every January; put the years beside them to tell them apart.
+            </li>
+            <li>
+                <strong>Weeks</strong> are Days alone with a number of days, 7: <code>1/5/2026 - 1/11/2026</code>, counted
+                from the start.
+            </li>
+            <li>
+                <strong>The groups are Items.</strong> They sort by number or by the calendar, and are filtered, collapsed,
+                compared by Show Values As and opened by Show Details as any Items are. Grouping a field takes away the
+                filter and the collapsed Items it had, because they named Items it no longer has. <em>Ungroup</em> puts the
+                field back.
+            </li>
+            <li>
+                <strong>The Pivot Source groups the records</strong>, so a price with a million values is a handful of
+                ranges and never a million rows on the way. The sources ExPivot builds over records or a Snapshot do. A
+                server's source of your own says so in its features (<code>GroupsFields</code>,
+                <code>groupsFields</code>), and until it does <em>Group…</em> is disabled (ADR-0783).
+            </li>
+            <li>
+                <strong>Saved layouts.</strong> A layout that groups a field is layout JSON version 4, which an ExPivot
+                before this feature refuses rather than show every date.
+            </li>
+        </ul>
+        <p>
+            In code, a layout carries <code>Groups</code> (<code>groups</code> in TypeScript): each names the field it
+            groups, and the name Rows, Columns and Filters place it by, the field's own or another.
+            <code>PivotLayoutEdits.SetGrouping</code> (<code>setGrouping</code>) does what the panel's OK does. A field in
+            Values is always the source's own, so the sum of a field can stand beside its ranges. If you know which part of
+            a date your users want, you can still declare it as a field, as <em>Month</em> is in <code>Sales.cs</code>.
+        </p>
+        <DocsExample Builtin="typeof(SalesByMonth)" Mud="typeof(SalesByMonthMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            One date field in two groups: its months down the rows, its years across the columns. Open Date's menu in the
+            Field List and choose <em>Group…</em> to add quarters, or <em>Ungroup</em> to see every day.
+        </DocsExample>
+        <DocsExample Builtin="typeof(OrderSizes)" Mud="typeof(OrderSizesMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Orders by size: how many there are in each 2,000 of revenue, and what they add up to. Right-click a range and
+            choose <em>Group…</em> to change the width, the start or the end.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Items with no data and empty cells">
+        <p>
+            A report lays out the Items its records carry, so a month without a sale is not there. <em>Show Items with No
+            Data</em> in the menu of a field in Rows or Columns lays out every Item the field has, Excel's <em>Show items
+            with no data</em>.
+        </p>
+        <ul>
+            <li>
+                <strong>Which Items.</strong> Those anywhere in the data, those the field declares in <code>ItemOrder</code>
+                (<code>itemOrder</code>), and the ones between: every month or quarter of a date part, and every group of a
+                field in groups, from its start to its end.
+            </li>
+            <li>
+                <strong>Under each parent.</strong> Months under quarters show all twelve under each quarter, as in Excel.
+                Items you hid or filtered out stay out.
+            </li>
+            <li>
+                <strong>Show Values As</strong> reads them too: a running total carries over an empty month.
+            </li>
+            <li>
+                <strong>Not beside a Value Filter or Top 10</strong>, which keeps only Items with a value to rank. A report
+                that would grow past the limit on its rows or columns is refused, never cut short.
+            </li>
+        </ul>
+        <p>
+            <em>Empty Cells…</em> at the end of the Layout menu says what a cell with no value shows, Excel's <em>For empty
+            cells show</em>: a dash, <code>n/a</code> or <code>0</code>. It is text. No total adds it, and nothing is sorted
+            by it. Find, Copy and a report written to Excel carry it as you see it. There is no such setting for errors:
+            <code>#DIV/0!</code> stays <code>#DIV/0!</code>, because a figure that could not be worked out should say so.
+        </p>
+        <p>
+            In code, a placement carries <code>ShowItemsWithNoData</code> and the layout <code>EmptyCells</code>
+            (<code>showItemsWithNoData</code> and <code>emptyCells</code> in TypeScript).
+        </p>
+        <DocsExample Builtin="typeof(EmptyCells)" Mud="typeof(EmptyCellsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by month of 2026. The data ends in September, and the last three months are there with a dash.
         </DocsExample>
     </DocsSection>
 

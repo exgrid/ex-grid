@@ -7,14 +7,18 @@
 import { builtInLabelIds, type AggregateResult, type GridSelection, type GridSummaryRequest, type GridSummaryResult, type SelectionSummary } from '@ex-grid/core';
 import { decimalText } from '@ex-grid/data';
 import { crossingCalls, HeldMessages, takeMount, WireMetrics, type WireCellMetrics, type WirePresentationDefaults } from '@ex-grid/blazor-shared';
-import { createPivot, type PivotChrome, type PivotChromeStylesheet, type PivotHandle, type PivotShowDetailsEvent, type PivotViewOptions } from '@ex-grid/pivot';
-import { PivotJson, pivotWordIdList, readPivotLayoutJson, writePivotLayoutJson, type PivotLabel, type PivotLayout } from '@ex-grid/pivot-engine';
+import { createPivot, PivotPictureError, pivotReportPicture, printPivotReport, type PivotChrome, type PivotChromeStylesheet, type PivotHandle, type PivotShowDetailsEvent, type PivotViewOptions } from '@ex-grid/pivot';
+import {
+    emptyPivotLayout, LocalPivotReportSource, PivotJson, pivotReportTable, PivotTableError, pivotWordIdList, readPivotLayoutJson, writePivotLayoutJson,
+    type PivotHtmlOptions, type PivotLabel, type PivotLayout, type PivotReportTable,
+} from '@ex-grid/pivot-engine';
 import { DotNetPivotSource, type DotNetHandle, type WireSource } from './dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type WireRazorSlots } from './razor-pivot-slots';
 
 /** The events .NET listens to: each one the component has a handler for, and no other. The layout is always heard,
  * since the one the pivot raised is the one it is handed back. */
-export type HeardKind = 'layoutChanged' | 'showFieldListChanged' | 'showDetails' | 'selectionChanged' | 'summaryFiguresChanged' | 'selectionSummaryChanged' | 'fontProblem';
+export type HeardKind = 'layoutChanged' | 'showFieldListChanged' | 'showDetails' | 'selectionChanged' | 'summaryFiguresChanged' | 'selectionSummaryChanged' | 'fontProblem'
+    | 'saveReport' | 'deleteReport';
 
 /** Every id the pivot and the grid it draws through have words for: its own, a date part's, and the grid's. .NET
  * cannot hand a function across, so it answers each of them once and sends the words (ADR-0370 section 10). */
@@ -25,11 +29,11 @@ export function labelIds(): readonly string[] {
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
     | 'showFieldList' | 'fieldListWidth' | 'viewportHeight' | 'viewportWidth' | 'rowHeight' | 'density' | 'maxLeaves' | 'maxRows' | 'maxColumns'
-    | 'redrawInterval' | 'changeHighlightDuration' | 'detailsView' | 'showSelectionSummary' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font';
+    | 'redrawInterval' | 'changeHighlightDuration' | 'today' | 'detailsView' | 'showSelectionSummary' | 'showHeaderDropdowns' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font' | 'customAggregations' | 'fieldFolders';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFieldList', 'fieldListWidth', 'viewportHeight', 'viewportWidth', 'rowHeight', 'density', 'maxLeaves', 'maxRows', 'maxColumns',
-    'redrawInterval', 'changeHighlightDuration', 'detailsView', 'showSelectionSummary', 'summaryFigures', 'slicing', 'ariaLabel', 'font',
+    'redrawInterval', 'changeHighlightDuration', 'today', 'detailsView', 'showSelectionSummary', 'showHeaderDropdowns', 'summaryFigures', 'slicing', 'ariaLabel', 'font', 'customAggregations', 'fieldFolders',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends only what the Consumer set, and
@@ -41,6 +45,11 @@ export interface WireOptions extends Partial<Pick<PivotViewOptions, PassedOption
     /** A Wrapper's cascaded defaults (ADR-0030): the widths of the font it sets, its Density, hover band and Row Stripes. */
     readonly presentationDefaults?: WirePresentationDefaults;
     readonly hears: readonly HeardKind[];
+    /** The Consumer's Saved Reports (ADR-0887), each layout in PivotLayoutJson; none where absent. */
+    readonly savedReports?: readonly { readonly name: string; readonly layout: string }[];
+    /** Whether the Consumer gave the Field List a place on the page (ADR-0784), whose element .NET hands to
+     * {@link BlazorPivot.placeFieldList}. */
+    readonly fieldListPlaced?: boolean;
     /** The stylesheets the Consumer's Chrome brings (ADR-0123), whose notices the pivot's root renders: none where absent. */
     readonly stylesheets?: readonly PivotChromeStylesheet[];
 }
@@ -84,12 +93,52 @@ export interface BlazorPivot {
     /** Takes what the source of `generation` said, a `PivotSourceChanged` in PivotJson. A source the Consumer has
      * since replaced is heard of no more. */
     changed(generation: number, json: string): void;
+    /** The Field List's place on the page (ADR-0784), once .NET rendered it; `null` once it took it away. */
+    placeFieldList(place: HTMLElement | null): void;
     /** The call held as `held`, too large for a message of its own, as the stream .NET reads it from. Taken once. */
     take(held: number): Promise<Uint8Array<ArrayBuffer>>;
     /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
     slotRendered(id: number, version: number, contents: HTMLElement | null): void;
+    /** Prints the whole report under the layout on screen (ADR-0886), `json` a `PivotHtmlOptions`: `null` once the browser is
+     * done with its dialog, or a {@link WireNotWritten}. */
+    print(json: string): Promise<string | null>;
+    /** Paints the whole report under the layout on screen, in this pivot's own look, `json` its `title` and `scale`: the
+     * number {@link BlazorPivot.takePicture} takes it by, or a {@link WireNotWritten}. */
+    picture(json: string): Promise<string>;
+    /** The PNG painted as `picture`, as the stream .NET reads it from. Taken once. */
+    takePicture(picture: number): Uint8Array<ArrayBuffer>;
     /** Stops the pivot and empties its element. */
     dispose(): void;
+}
+
+/** Why a report was not printed or painted, as .NET throws it: the report source's refusal, or a picture no canvas holds. */
+export interface WireNotWritten {
+    readonly refused: 'table' | 'picture';
+    readonly message: string;
+    /** The kind of the report source's own refusal, and the field it names. */
+    readonly kind?: string;
+    readonly field?: string;
+}
+
+/** JSON of what `write` answers, or of why the report was not written. */
+async function writtenOrRefused(write: () => Promise<string | null>): Promise<string | null> {
+    try {
+        return await write();
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a refusal is an answer .NET throws by name; anything else is thrown again
+        let refused: WireNotWritten;
+        if (error instanceof PivotTableError) {
+            const { refusal } = error;
+            refused = {
+                refused: 'table', message: error.message, ...(refusal === undefined ? {} : { kind: refusal.kind }),
+                ...(refusal?.field === undefined ? {} : { field: refusal.field }),
+            };
+        } else if (error instanceof PivotPictureError) {
+            refused = { refused: 'picture', message: error.message };
+        } else {
+            throw error;
+        }
+        return JSON.stringify(refused);
+    }
 }
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: `ScriptBridge.Held`. */
@@ -128,7 +177,8 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     let layoutsSent = init.layoutsSent;
     // The Consumer's words, made into one label, the same function until .NET sends others: the pivot holds words by the
     // function they came from.
-    let label = labelOf(init.words);
+    let wordsHeld = init.words;
+    let label = labelOf(wordsHeld);
     const send = (kind: HeardKind, payload: unknown): Promise<unknown> => bridge.invokeMethodAsync('Heard', kind, payload);
     // Records .NET did not take, as its handler was let go after the browser last heard of it, open as nobody had heard
     // them: the double click is answered as it was taken.
@@ -140,6 +190,7 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     const early: EarlyHold[] = [];
     const grids: PivotGrids = {
         gridAround: element => made.pivot?.gridAround(element),
+        returnKeyboard: element => { made.pivot?.returnKeyboard(element); },
         holdSettled: element => {
             if (made.pivot !== undefined) return made.pivot.holdSettled(element);
             const hold: EarlyHold = { element, release: undefined, gone: false };
@@ -150,8 +201,31 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     const slots = init.razorSlots === null ? undefined : new RazorPivotSlots(bridge, init.razorSlots, grids);
     const chrome = dressedChrome(slots?.chrome());
     const metrics = new WireMetrics();
-    const pivot: PivotHandle = createPivot(root, pivotOptions(init.options, source, layout, label, heard, chrome(init.options), metrics));
+    let wire = init.options;
+    let place: HTMLElement | null = null;
+    const optionsOf = (next: WireOptions, asked: DotNetPivotSource, shown: PivotLayout | undefined, words: PivotLabel | undefined): PivotViewOptions => ({
+        ...pivotOptions(next, asked, shown, words, heard, chrome(next), metrics),
+        ...(next.fieldListPlaced === true ? { fieldListPlace: place } : {}),
+    });
+    const pivot: PivotHandle = createPivot(root, optionsOf(wire, source, layout, label));
     made.pivot = pivot;
+    // The whole report as the pivot on screen is asked for it: its source, its layout, its locale and its words. It is asked
+    // of a report source of its own, so the one on screen keeps the Window it holds.
+    const wholeReport = async (): Promise<PivotReportTable> => {
+        const reports = new LocalPivotReportSource(source);
+        try {
+            return await pivotReportTable(reports, layout === undefined ? emptyPivotLayout : layout, {
+                settings: {
+                    locale: wire.locale, ...(wordsHeld === null ? {} : { words: wordsHeld }), ...(wire.today === undefined ? {} : { today: wire.today }),
+                },
+                ...(wire.maxLeaves === undefined ? {} : { maxLeaves: wire.maxLeaves }),
+            });
+        } finally {
+            reports.dispose();
+        }
+    };
+    const pictures = new Map<number, Uint8Array<ArrayBuffer>>();
+    let painted = 0;
     for (const hold of early.splice(0)) if (!hold.gone) hold.release = pivot.holdSettled(hold.element);
     return Object.freeze({
         update: (text: string) => {
@@ -160,17 +234,46 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
             const nextSource = next.source === undefined ? source : sourceOf(next.source);
             const nextLayout = next.layout === undefined ? layout : readPivotLayoutJson(next.layout);
             const nextLabel = next.words === undefined ? label : labelOf(next.words);
-            pivot.update(pivotOptions(next.options, nextSource, nextLayout, nextLabel, heard, chrome(next.options), metrics));
+            pivot.update(optionsOf(next.options, nextSource, nextLayout, nextLabel));
+            wire = next.options;
             source = nextSource;
             layout = nextLayout;
             label = nextLabel;
+            if (next.words !== undefined) wordsHeld = next.words;
             if (next.layoutsSent !== undefined) layoutsSent = next.layoutsSent;
         },
         changed: (generation: number, text: string) => {
             if (generation === source.generation) source.hear(text);
         },
+        placeFieldList: (given: HTMLElement | null) => {
+            place = given;
+            pivot.update(optionsOf(wire, source, layout, label));
+        },
         take: (number: number) => held.take(number),
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots?.rendered(id, version, contents); },
+        print: (text: string) => writtenOrRefused(async () => {
+            await printPivotReport(await wholeReport(), parsed<PivotHtmlOptions>(text));
+            return null;
+        }),
+        picture: async (text: string) => {
+            const answer = await writtenOrRefused(async () => {
+                const { title, scale } = parsed<{ readonly title?: string; readonly scale?: number }>(text);
+                const png = await pivotReportPicture(await wholeReport(), {
+                    look: root, ...(title === undefined ? {} : { title }), ...(scale === undefined ? {} : { scale }),
+                });
+                painted += 1;
+                pictures.set(painted, new Uint8Array(await png.arrayBuffer()));
+                return JSON.stringify({ picture: painted });
+            });
+            if (answer === null) throw new Error('Internal: a picture was painted and not numbered.');
+            return answer;
+        },
+        takePicture: (number: number) => {
+            const png = pictures.get(number);
+            if (png === undefined) throw new Error(`Internal: .NET took the picture ${String(number)}, which the bridge does not hold.`);
+            pictures.delete(number);
+            return png;
+        },
         dispose: () => {
             stopped = true;
             held.clear();
@@ -200,7 +303,7 @@ export function parsed<T>(json: string): T {
 
 type Handlers = Required<Pick<PivotViewOptions,
     'onLayoutChanged' | 'onShowFieldListChanged' | 'onShowDetails' | 'onSelectionChanged' | 'onSummaryFiguresChanged' | 'onSelectionSummaryChanged'
-    | 'onFontProblem'>>;
+    | 'onFontProblem' | 'onSaveReport' | 'onDeleteReport'>>;
 
 // One function per event, made once, so the pivot sees the same handler on every update. The layout raised is kept
 // whether or not .NET listens, since it is the layout on screen.
@@ -216,6 +319,9 @@ function handlers(
         onShowFieldListChanged: event => { void send('showFieldListChanged', event.shown); },
         // A face of the pivot's font that failed to load, which .NET reads back as a GridFontProblem (ADR-0630).
         onFontProblem: problem => { void send('fontProblem', problem); },
+        // What the user asks of the Consumer's Saved Reports, whose list .NET hands back (ADR-0887).
+        onSaveReport: ({ name, layout }) => { void send('saveReport', { name, layout: writePivotLayoutJson(layout) }); },
+        onDeleteReport: ({ name }) => { void send('deleteReport', name); },
         // The figures menu's choice, which the pivot holds; .NET raises it as SummaryFigures.
         onSummaryFiguresChanged: figures => { void send('summaryFiguresChanged', figures); },
         // The Selection Summary as it stands, which .NET reads back as a SelectionSummary.
@@ -327,6 +433,9 @@ function pivotOptions(
         ...(hears.has('selectionChanged') ? { onSelectionChanged: heard.onSelectionChanged } : {}),
         ...(hears.has('summaryFiguresChanged') ? { onSummaryFiguresChanged: heard.onSummaryFiguresChanged } : {}),
         ...(hears.has('selectionSummaryChanged') ? { onSelectionSummaryChanged: heard.onSelectionSummaryChanged } : {}),
+        ...(wire.savedReports === undefined ? {} : { savedReports: wire.savedReports.map(({ name, layout: saved }) => ({ name, layout: readPivotLayoutJson(saved) })) }),
+        ...(hears.has('saveReport') ? { onSaveReport: heard.onSaveReport } : {}),
+        ...(hears.has('deleteReport') ? { onDeleteReport: heard.onDeleteReport } : {}),
         ...(hears.has('fontProblem') ? { onFontProblem: heard.onFontProblem } : {}),
     };
 }

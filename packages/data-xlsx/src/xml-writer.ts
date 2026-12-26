@@ -79,6 +79,12 @@ export class XmlTextWriter {
         this.#text += escapeText(value);
     }
 
+    /** `WriteRaw`: an element's text, already XML. */
+    raw(xml: string): void {
+        this.#close();
+        this.#text += xml;
+    }
+
     /** `WriteEndElement`. */
     end(): void {
         const name = this.#names.pop();

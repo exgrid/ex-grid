@@ -45,7 +45,7 @@ public class CsvReadCaseTests
     public void Csv_read(string file, string name)
     {
         var entry = Read(Path.Combine(Root, file))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
-        var bytes = Bytes(Must(entry, "file"));
+        var bytes = CaseFile.Bytes(Must(entry, "file"));
         var answer = Answer(entry, bytes, CsvLoad.DefaultBufferSize, int.MaxValue);
         // A file of 64 MiB is read once: through sixteen bytes at a time it would take minutes.
         if (bytes.Length < 1 << 20)
@@ -85,25 +85,28 @@ public class CsvReadCaseTests
         {
             return new JsonObject { ["refused"] = "argument" };
         }
-        return new JsonObject
-        {
-            ["rows"] = snapshot.RowCount,
-            ["recordKey"] = snapshot.RecordKey?.Name,
-            ["columns"] = new JsonArray([.. snapshot.Columns.Select(column =>
-            {
-                var shown = new JsonObject
-                {
-                    ["name"] = column.Name,
-                    ["caption"] = column.Caption,
-                    ["kind"] = column.Kind.ToString().ToLowerInvariant(),
-                    ["values"] = new JsonArray([.. snapshot.Rows.Select(row => Value(snapshot.ValueAt(row, column)))]),
-                };
-                if (column is TextColumn text)
-                    shown["dictionary"] = new JsonArray([.. text.Dictionary.Select(t => (JsonNode)t)]);
-                return (JsonNode)shown;
-            })]),
-        };
+        return Shown(snapshot);
     }
+
+    /// <summary>A Snapshot as a case writes one.</summary>
+    internal static JsonObject Shown(Snapshot snapshot) => new()
+    {
+        ["rows"] = snapshot.RowCount,
+        ["recordKey"] = snapshot.RecordKey?.Name,
+        ["columns"] = new JsonArray([.. snapshot.Columns.Select(column =>
+        {
+            var shown = new JsonObject
+            {
+                ["name"] = column.Name,
+                ["caption"] = column.Caption,
+                ["kind"] = column.Kind.ToString().ToLowerInvariant(),
+                ["values"] = new JsonArray([.. snapshot.Rows.Select(row => Value(snapshot.ValueAt(row, column)))]),
+            };
+            if (column is TextColumn text)
+                shown["dictionary"] = new JsonArray([.. text.Dictionary.Select(t => (JsonNode)t)]);
+            return (JsonNode)shown;
+        })]),
+    };
 
     // ---- reading a case ---------------------------------------------------------------------------
 
@@ -142,6 +145,7 @@ public class CsvReadCaseTests
                     "comma" => CsvSeparator.Comma,
                     "tab" => CsvSeparator.Tab,
                     "semicolon" => CsvSeparator.Semicolon,
+                    "pipe" => CsvSeparator.Pipe,
                     var other => throw new InvalidOperationException($"\"{other}\" is not a separator the cases name."),
                 },
             };
@@ -149,53 +153,33 @@ public class CsvReadCaseTests
         if (written["hasHeader"] is { } hasHeader)
             schema = schema with { HasHeader = (bool)hasHeader };
         if (written["encoding"] is { } encoding)
-        {
-            schema = schema with
-            {
-                Encoding = (string)encoding! switch
-                {
-                    "utf-8" => CsvEncoding.Utf8,
-                    "shift-jis" => CsvEncoding.ShiftJis,
-                    var other => throw new InvalidOperationException($"\"{other}\" is not an encoding the cases name."),
-                },
-            };
-        }
+            schema = schema with { Encoding = EncodingNamed((string)encoding!) ?? throw new InvalidOperationException($"{encoding.ToJsonString()} is not an encoding the cases name.") };
+        if (written["quote"] is { } quote)
+            schema = schema with { Quote = Enum.Parse<CsvQuote>((string)quote!, ignoreCase: true) };
+        if (written["skipLines"] is { } skipLines)
+            schema = schema with { SkipLines = (int)skipLines };
+        if (written["comment"] is { } comment)
+            schema = schema with { Comment = ((string)comment!)[0] };
+        if (written["skipEmptyLines"] is { } skipEmptyLines)
+            schema = schema with { SkipEmptyLines = (bool)skipEmptyLines };
         return schema;
     }
 
-    private static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
-
-    /// <summary>The file, as the case writes it: a list of pieces, each UTF-8 text, <c>{"hex": "ef bb bf"}</c>
-    /// bytes, or <c>{"repeat": "1\n", "times": 1024}</c> UTF-8 text written that many times.</summary>
-    internal static byte[] Bytes(JsonNode file)
+    /// <summary>The encoding the TypeScript `CsvEncoding` names so, or <see langword="null"/>.</summary>
+    internal static CsvEncoding? EncodingNamed(string name) => name switch
     {
-        var bytes = new List<byte>();
-        foreach (var piece in file.AsArray())
-        {
-            switch (piece)
-            {
-                case JsonValue text:
-                    bytes.AddRange(Encoding.UTF8.GetBytes((string)text!));
-                    break;
-                case JsonObject hex when hex["hex"] is { } written:
-                    bytes.AddRange(Convert.FromHexString(((string)written!).Replace(" ", "", StringComparison.Ordinal)));
-                    break;
-                case JsonObject repeat:
-                    var once = Encoding.UTF8.GetBytes((string)Must(repeat, "repeat")!);
-                    var times = (int)Must(repeat, "times");
-                    bytes.Capacity = bytes.Count + (once.Length * times);
-                    for (var i = 0; i < times; i++)
-                        bytes.AddRange(once);
-                    break;
-                default:
-                    throw new InvalidOperationException($"{piece?.ToJsonString()} is not a piece of a file.");
-            }
-        }
-        return [.. bytes];
-    }
+        "utf-8" => CsvEncoding.Utf8,
+        "shift-jis" => CsvEncoding.ShiftJis,
+        "utf-16le" => CsvEncoding.Utf16LittleEndian,
+        "utf-16be" => CsvEncoding.Utf16BigEndian,
+        "windows-1252" => CsvEncoding.Windows1252,
+        _ => null,
+    };
+
+    internal static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
 
     /// <summary>A value as the Arrow cases write it for its kind (<c>tests/cases/README.md</c>), a Blank <c>null</c>.</summary>
-    private static JsonNode? Value(object? value) => value switch
+    internal static JsonNode? Value(object? value) => value switch
     {
         null => null,
         string text => text,

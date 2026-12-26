@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridCellButton } from '../src/dom/cell-paint';
 import type { GridCellButtonPress, GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { cell } from '../src/selection/cell';
 import { GridSource } from '../src/source/grid-source';
@@ -38,6 +38,34 @@ function gridOf(extra: Partial<GridOptions<Line>> = {}, source = GridSource.from
     };
     const mounted = mount(options);
     return { ...mounted, source, heard, refused };
+}
+
+const none = (): Promise<never> => Promise.reject(new Error('Not asked of these rows.'));
+
+/** A source whose rows are replaced in place, in the same order, as a live one's or a Sheet's are. */
+function liveLines(): { readonly source: GridSource<Line>; readonly show: (rows: readonly Line[]) => void } {
+    const listeners = new Set<() => void>();
+    let rows = lines;
+    return {
+        source: {
+            rowKey: line => line.id,
+            subscribe: listener => {
+                listeners.add(listener);
+                return () => { listeners.delete(listener); };
+            },
+            snapshot: () => ({ window: rows, windowStart: 0, totalCount: rows.length, loading: false, rowSequenceVersion: 0, sorts: [], filter: undefined }),
+            setColumns: () => { /* nothing is queried */ },
+            setSorts: () => { throw new Error('Not sorted.'); },
+            setFilter: () => { throw new Error('Not filtered.'); },
+            needRange: () => Promise.resolve(),
+            rows: none,
+            distinctValues: none,
+        },
+        show: next => {
+            rows = next;
+            for (const listener of listeners) listener();
+        },
+    };
 }
 
 const buttons = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.ex-cell-button')];
@@ -155,6 +183,116 @@ describe('a Cell Button', () => {
         send(pressed, 'click');
         expect(heard).toEqual([]);
         expect(refused).toEqual([{ kind: 'cellButton', reason: 'rowLeftTheWindow', row: undefined, column: 'Desk' }]);
+    });
+
+    it('ADR-0774: one at the Focus stands beside its cell while the Focus is there, and in no other cell', async () => {
+        const { root, view, heard } = gridOf({ cellButton: (_line, column) => (column.name === 'Desk' ? { label: 'Pick a desk', atFocus: true } : undefined) });
+        await painted();
+        view.placeSelection({ topRow: 1, leftColumn: 0, rowCount: 1, columnCount: 1 }, cell(1, 0), 0);
+        await painted();
+        expect(buttons(root)).toHaveLength(1);
+        // Its left at the cell's right edge, down the middle of a row of 24, a square of 16.
+        expect([nth(root, 0).style.left, nth(root, 0).style.top]).toEqual(['160px', `${24 + 4}px`]);
+        expect(nth(root, 0).closest('.ex-cell')).toBe(null);
+        click(nth(root, 0));
+        expect(heard.map(({ row, column }) => [row.id, column])).toEqual([['1', 'Desk']]);
+        expect(view.readView().selection.focus).toEqual(cell(1, 0));
+        view.placeSelection({ topRow: 3, leftColumn: 0, rowCount: 1, columnCount: 1 }, cell(3, 0), 0);
+        await painted();
+        expect(buttons(root).map(button => button.style.top)).toEqual([`${72 + 4}px`]);
+        view.placeSelection({ topRow: 3, leftColumn: 1, rowCount: 1, columnCount: 1 }, cell(3, 1), 0);
+        await painted();
+        expect(buttons(root)).toEqual([]);
+    });
+
+    it('ADR-0774, ADR-0016: one at the Focus takes no room from its text, and its last column holds it inside', async () => {
+        const wide = GridSource.from([{ id: 'h', desk: 'Desk', amount: 123456789 }], { rowKey: (line: Line) => line.id });
+        const { root, view } = gridOf({
+            columns: [desk, { ...amount, width: 110 }], cellButton: (_line, column) => (column.name === 'Amount' ? { label: 'Pick', atFocus: true } : undefined),
+        }, wide);
+        await painted();
+        view.placeSelection({ topRow: 0, leftColumn: 1, rowCount: 1, columnCount: 1 }, cell(0, 1), 0);
+        await painted();
+        const text = root.querySelector('.ex-row .ex-cell:nth-child(2)');
+        expect([text?.textContent, text?.getAttribute('aria-haspopup'), text?.getAttribute('aria-label')]).toEqual(['123456789', 'dialog', null]);
+        expect(nth(root, 0).style.left).toBe(`${160 + 110 - 16}px`);
+    });
+
+    it('ADR-0774, ADR-0857: beside a trailing Pinned Column it is held inside its own cell, and in one it stands where the column is held', async () => {
+        const { root, view, told } = gridOf({
+            columns: [desk, amount, { ...amount, name: 'Pinned', width: 100 }], pinnedTrailingColumnCount: 1, viewportWidth: 160 + Number(amount.width) + 60,
+            cellButton: () => ({ label: 'Pick', atFocus: true }),
+        });
+        const amountPx = Number(amount.width);
+        told.viewport({ contentWidthPx: 160 + amountPx + 60 });
+        await painted();
+        view.placeSelection({ topRow: 0, leftColumn: 1, rowCount: 1, columnCount: 1 }, cell(0, 1), 0);
+        await painted();
+        expect(nth(root, 0).style.left).toBe(`${160 + amountPx - 16}px`);
+        view.placeSelection({ topRow: 0, leftColumn: 2, rowCount: 1, columnCount: 1 }, cell(0, 2), 0);
+        await painted();
+        expect(nth(root, 0).style.left).toBe(`${160 + amountPx + 60 - 16}px`);
+    });
+
+    it('ADR-0774, ADR-0003: one at the Focus paints no row again as it comes and goes', async () => {
+        const { root, view } = gridOf({ cellButton: () => ({ label: 'Pick', atFocus: true }) });
+        await painted();
+        const cells = [...root.querySelectorAll('.ex-row .ex-cell')];
+        for (const row of [1, 2]) {
+            view.placeSelection({ topRow: row, leftColumn: 0, rowCount: 1, columnCount: 1 }, cell(row, 0), 0);
+            await painted();
+            expect(buttons(root)).toHaveLength(1);
+        }
+        const after = [...root.querySelectorAll('.ex-row .ex-cell')];
+        expect(after).toHaveLength(cells.length);
+        expect(after.every((each, at) => each === cells[at])).toBe(true);
+    });
+
+    it('ADR-0774: at the Viewport\'s right edge it is held inside, over its own cell\'s right end', async () => {
+        const wide = Array.from({ length: 6 }, (_, at): GridColumn<Line> => ({ name: `C${at}`, type: 'text', value: line => line.desk, width: 100 }));
+        // The Viewport ends where the third column does; beside the second there is room.
+        const { root, view } = gridOf({ viewportWidth: 300, columns: wide, cellButton: () => ({ label: 'Pick', atFocus: true }) });
+        await painted();
+        for (const [column, left] of [[1, '200px'], [2, `${300 - 16}px`]] as const) {
+            view.placeSelection({ topRow: 1, leftColumn: column, rowCount: 1, columnCount: 1 }, cell(1, column), 0);
+            await painted();
+            expect(buttons(root).map(button => button.style.left)).toEqual([left]);
+        }
+    });
+
+    it('ADR-0774: Alt+↓ asks what the cell declares, before the button is painted; and an edit takes the button away', async () => {
+        const { root, view, heard } = gridOf({
+            hideColumnMenu: true, onEdit: () => { /* the edit is what is asked about */ }, columns: [desk, { ...amount, editable: true }], cellButton: () => ({ label: 'Pick', atFocus: true }),
+        });
+        await painted();
+        view.placeSelection({ topRow: 2, leftColumn: 1, rowCount: 1, columnCount: 1 }, cell(2, 1), 0);
+        altDown(root);
+        expect(heard.map(({ row, column }) => [row.id, column])).toEqual([['2', 'Amount']]);
+        await painted();
+        expect(buttons(root)).toHaveLength(1);
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+        await painted();
+        expect(buttons(root)).toEqual([]);
+    });
+
+    it('ADR-0774: the button stands for the row as it is now, though a new version of the row left its place alone', async () => {
+        const live = liveLines();
+        const { root, view, heard } = gridOf({ source: live.source, cellButton: () => ({ label: 'Pick', atFocus: true }) });
+        await painted();
+        view.placeSelection({ topRow: 1, leftColumn: 0, rowCount: 1, columnCount: 1 }, cell(1, 0), 0);
+        await painted();
+        const stood = nth(root, 0);
+        live.show(lines.map(line => (line.id === '1' ? { ...line, amount: 99 } : line)));
+        await painted();
+        expect(nth(root, 0)).toBe(stood);
+        click(stood);
+        expect(heard.map(({ row }) => row.amount)).toEqual([99]);
+    });
+
+    it('ADR-0774: an answer whose atFocus is not true or false is refused by name', () => {
+        // An untyped Consumer's answer.
+        const untyped = JSON.parse('{ "label": "Pick", "atFocus": "yes" }') as GridCellButton;
+        expect(() => { gridOf({ cellButton: () => untyped }); }).toThrow('atFocus is true or false');
     });
 
     it('ADR-0734, ADR-0033: a button with no words is refused by name', () => {

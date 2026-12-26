@@ -388,7 +388,7 @@
       },
       "refused": {
         "path": "series[0].edges",
-        "message": "series[0].edges belongs to an observation, whose points are the nodes."
+        "message": "series[0].edges belongs to an observation, whose points are the nodes, or to a series of kind \"node\", which the chart places."
       }
     },
     {

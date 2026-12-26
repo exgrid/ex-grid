@@ -1,0 +1,27 @@
+@using ExBoard
+@using ExBoard.Components
+
+<textarea rows="12" style="width: 100%; font-family: monospace; font-size: 12px" @bind="_call" @bind:after="Answer"></textarea>
+<div>
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" OnDiff="_onDiff" Width="840" />
+    }
+</div>
+<p role="status" style="font-size: 13px; white-space: pre-wrap">@_told</p>
+
+@code {
+    private string _call = DrawnBoard.Call;
+    private BoardSpecAnswer _answer = DrawnBoard.Answer(DrawnBoard.Call);
+    // What the model is told when it draws the Board again, with what the user has drawn on it by then.
+    private string _told = DrawnBoard.Answer(DrawnBoard.Call).Text;
+    private EventCallback<BoardDiff> _onDiff;
+
+    protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _told = DrawnBoard.Answer(_call, diff).Text);
+
+    private void Answer()
+    {
+        _answer = DrawnBoard.Answer(_call);
+        _told = _answer.Text;
+    }
+}

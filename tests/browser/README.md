@@ -17,7 +17,25 @@ verification**: VZ-10's real clause is about platforms whose scrollbars take spa
 A machine without Edge fails the `msedge` project by name — the honest outcome
 (ADR-0017 requires both browsers; passing on one does not satisfy it).
 
-A third project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
+**Safari's engine is the `webkit` project** (ADR-0017, "Desktop Safari"), headless, in Playwright's own build:
+
+```sh
+npx playwright install webkit
+EXGRID_HOSTING=react npx playwright test --project=webkit
+```
+
+**Firefox is two projects** (ADR-0017, "Desktop Firefox"), in Playwright's own build too (`npx playwright install
+firefox`): `firefox`, headless, and `firefox-window`, which runs in a window the few tests that need a scroll bar to take
+room, because Playwright hides a headless Firefox's. A test that fails there and reads `scrollbar` in its error may belong
+in `NEEDS_BARS` in `playwright.config.mjs`.
+
+CI runs both engines once a week on the React and the WebAssembly host (`.github/workflows/engines.yml`), and it gates nothing. A
+test that opens a DevTools session is skipped there by the call that opens it (`newContext` in `fixtures.mjs`), since
+only Chromium has one. A test of something Safari or Firefox does not have, or that reads it in a way the engine answers otherwise,
+says so itself: `test.skip(({ browserName }) => browserName === 'webkit', '<what, and why it is not a defect>')`. A
+test that fails in either for any other reason has found a defect.
+
+Another project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
 names. They are these, by file:
 
 - **What the Layout Ceiling broke (ADR-0053, VZ-15).** `virtualisation.spec.mjs`'s BIG-1, BIG-5
@@ -62,32 +80,64 @@ npx playwright test --project=chrome --project=chrome-150   # where Edge is abse
 ```
 
 **CI runs this suite on every push and every pull request that changes more than documents** (ADR-0041): Linux, the runner's
-installed Chrome and Edge, headed under `xvfb-run`, with this directory's own config
-unchanged — against each host, Chrome and Edge in four shards each and `chrome-150` in two,
-every shard on a runner of its own (`--project=chrome --shard=1/4` and so on). A shard is a set
-of whole spec files. One job per host, under the name the host's run has always had, passes only
-when all ten of its shards did, and a failure in any turns the run red. Each shard keeps `console.json`, `metrics.json`
+installed Chrome, headed under `xvfb-run`, with this directory's own config
+unchanged — two runners for the React host and for WebAssembly, three for the Server host, whose run is the longest
+(`--shard=1/3` to `3/3`), and `chrome-150` beside Chrome's. **Edge's run is the daily hunt's, the weekly run's, a
+dispatch's and a release's** (ADR-0920 section 7); a pull request that changes how the suite is run, `lanes.sh` or the
+config, say, is judged in both. Each runner drives four lanes at once (next
+section). One job, `verdict`, passes only when every job of the run did, and a failure in any turns the run
+red. Each job keeps `console.json`, `metrics.json`
 and any failure's trace as an artifact of its own. The weekly run, or a dispatch asking for the
 long run, adds the soak (`EXGRID_SOAK=1`). The VZ-14 test still skips itself off Windows, so it
 stays a run by hand.
 
-CI does not start the hosts with `dotnet run`. One job publishes the WebAssembly DemoHost, the
-Server host and the demo API server with `dotnet publish -c Release`, once, and every runner
-takes those files. `EXGRID_HOSTS` names the directory that holds them, as `wasm`, `server` and
-`api`. Then the config starts the published Server host and demo API server from their own
-directories, under `ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves
-the published WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does
-(the app for a path that names no file, a 404 for a missing file, `Blazor-Environment:
-Development`). Unset, the config runs the projects, which is the edit-and-rerun loop.
+**A tree a run has judged green is not judged again** (ADR-0920). The run leaves an artifact named for its git
+tree, kept for three days; the merge queue's group, `main`'s push and a pull request's push that build that very
+tree skip every job and name the run that judged it. **A stack of pull requests is judged once, at its top**, whose
+tree holds those under it (section 8): their runs judge nothing and name the one that does.
 
-To run one shard as CI does:
+CI does not start the hosts with `dotnet run`. One job publishes the React host, the WebAssembly
+DemoHost, the Server host and the demo API server once (`publish-hosts.sh`), sees that a page of each
+paints a grid (`hosts-start.sh`), and every runner takes those files. `EXGRID_HOSTS` names the
+directory that holds them, as `react`, `wasm`, `server` and `api`. Then the config starts the
+published Server host and demo API server from their own directories, under
+`ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves the published
+WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does (the app for a
+path that names no file, a 404 for a missing file, `Blazor-Environment: Development`). Unset, the
+config runs the projects, which is the edit-and-rerun loop.
+
+To run one job as CI does:
 
 ```sh
-for h in wasm:ExGrid.DemoHost server:ExGrid.DemoHost.Server api:ExGrid.DemoApi; do
-  (cd ../../dotnet && dotnet publish samples/${h#*:} -c Release -o /tmp/exgrid-hosts/${h%%:*})
-done
-EXGRID_HOSTS=/tmp/exgrid-hosts npx playwright test --project=chrome --shard=1/4
+./publish-hosts.sh
+EXGRID_HOSTS=$(realpath ../../hosts) ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
 ```
+
+## Lanes: several tests at once on one machine
+
+A test mostly waits, for a frame or for a circuit, and one at a time leaves three of a runner's four cores idle.
+`lanes.sh <n> <command>` runs the command with `n` X displays, and the config takes one worker for each (ADR-0920):
+
+```sh
+EXGRID_HOSTING=react ./lanes.sh 4 npx playwright test --project=chrome
+```
+
+A **lane** is everything a run shares on one machine, given to one worker alone (`hosting.mjs`): the display, and with
+it the OS clipboard and the window that holds the keyboard; the host and its port, ten up from the lane before; the
+demo API server and its trades; on the Server host the latency proxy and the host's log. The records every lane writes
+stay one file each, and a worker holds a lock while it writes (`fixtures.mjs`). Without `lanes.sh` there is one lane, on
+the machine's own display, which is what a Mac and an edit-and-rerun loop have. `--workers` alone does not make lanes: a
+worker with none is refused by name.
+
+- **Whatever a new test shares with the machine must be its lane's.** A port, a file at a fixed path, a named pipe: take
+  it from `hosting.mjs`, or from `os.tmpdir()` with a name of its own (`fs.mkdtempSync`).
+- **A spec file stays with one worker**, which boots its app once (ADR-0056). A file that outlasts the files around it
+  holds one lane while the others stand idle: `test.describe.configure({ mode: 'parallel' })` deals its tests out one
+  at a time, at the price of a boot in each lane. Every file whose tests take a minute and a half in one lane says so
+  (`grep -l "mode: 'parallel'" *.spec.mjs`).
+- **CI cuts a host's tests into shards by time**, and a run waits for the longest (`.github/layer3-shards.json`, ADR-0920
+  section 9). As the suite grows one outgrows the others: `node shard-weights.mjs <run id>...`, given a few whole runs,
+  says how long each took and which numbers would even them, and `--write` puts them in the file.
 
 ## Which host a test runs on
 
@@ -307,7 +357,10 @@ A layer-2 test reads every spec here and refuses five things (ADR-0220 §6, ADR-
   test needs instead.
 - **A read straight after an input**: the DOM, a scroll offset or a picture read (`textContent`,
   `inputValue`, `boundingBox`, `evaluate`, `count`, `screenshot`, `boxOf`, `readClipboard`, …) after
-  a key, a press, a fill or a resize, with nothing between them that waits for the grid's answer.
+  a key, a press, a fill, a resize or a scroll the test's script makes (`scrollTop = …`, `scrollBy`), with nothing
+  between them that waits for the grid's answer. The browser tells the grid of a scroll in its next frame, and until
+  then the grid is settled where it was: `settled(…)` straight after a script's scroll is refused too, until
+  `twoFrames(page)` stands between them. `scrollRowToTop` and `scrollToShare` wait for both.
   What waits is an awaited assertion that retries (`await expect(locator).toHaveText(…)` and the
   other `toHave…`/`toBe…` matchers of a locator), `expect.poll`, `circuitQuiet()`, `settled(…)`
   once the Settled Mark is in, and the helpers that wait through one of those (`pressCell`, `goTo`,
@@ -430,12 +483,15 @@ own, so each boots the app once as a file does. A test that fails one time in fi
 one run in a few, on a branch that did not touch it. `retries` stays 0 (ADR-0026): a retry
 would make that failure invisible, not rare.
 
-CI does the same for each push to a pull request. Its `browser-repeat` jobs run the spec files
-that push changed, among those the pull request adds or changes, three times, against each host
-on Chrome and on Edge (ADR-0056, note of 2026-10-02). The push that opens a pull request takes
-all of them. They take the files themselves, not those that import a helper the push changed:
-the full run covers those, and a push that changes no spec file repeats nothing and says so in
-the job's summary.
+CI does the same for a pull request. Its `browser-repeat` jobs run the spec files the pull request adds
+or changes three times, against each host on Chrome and on Edge, until each has passed that as it stands
+(ADR-0056 rule 4, notes of 2026-10-02 and 2026-12-25). A push repeats those that differ from the newest
+commit whose repeats passed, on its own branch or on the nearest one it stands on: a run that the next
+push replaced, or whose repeats were red, leaves its files to the next. They take the files themselves,
+not those that import a helper the pull request changed: the full run covers those. A push with nothing
+left to repeat starts none of these jobs, and says so in the summary of the `changes` job. Up to three
+runners a host share the files (`repeat-shards.mjs`, ADR-0920 section 9), cut as the hunt's shards are,
+below; a host that has no test in them has none.
 
 ### Every repetition counted, and the daily hunt
 
@@ -445,20 +501,20 @@ many times, writing the count to the job's summary (ADR-0220). `browser-repeat` 
 so does the daily hunt, `.github/workflows/hunt.yml`, which gates nothing:
 
 - **The hunt** runs all of layer 3, each test ten times, on the hosts its tag names in Chrome and Edge, in
-  ten shards each (ADR-0220 §4). A failure it finds is a defect to record and fix (§3), never one
+  three shards each, every one in four lanes (ADR-0220 §4, ADR-0920). A failure it finds is a defect to record and fix (§3), never one
   to re-run. A shard is a list of tests, chosen by `shard-files.mjs` from Playwright's own listing and
   handed to it as `--test-list`, never Playwright's `--shard`: that one cuts the tests after
   `--repeat-each` has multiplied them, and the hunt's first run took a third of a shard's repetitions
-  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except a file whose test
-  is tagged `SPREAD` (`{ tag: SPREAD }`, from `tags.mjs`, which `fixtures.mjs` passes on), whose tests go round the shards one at a
-  time: the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
+  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except where the file deals
+  them out (`test.describe.configure({ mode: 'parallel' })` at its top): those go round the shards one at a
+  time, among them the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
   stops its run with `--global-timeout` about half an hour before the job's own limit, and
   `counted-run.sh` writes the time each spec file took to the summary, so a shard that outgrows its job
   says which file took the time. To see what a night's shard took, with the seed that night's run drew
   (its run id):
 
 ```sh
-EXGRID_HOSTING=server EXGRID_SHARD=4/10 EXGRID_DIFF_SEED=<run id> node shard-files.mjs
+EXGRID_HOSTING=server EXGRID_SHARD=2/3 EXGRID_DIFF_SEED=<run id> node shard-files.mjs
 ```
 
   `counted-run.sh` hands a spec file named on its command line to Playwright as that file alone:
@@ -666,15 +722,13 @@ nobody had asked for. What that means when writing a test:
   editor's box is the cell's (ED-9), the runaway auto-scroll stops (SL-14/15), the
   Blazor error UI never shows (CON-5), and every class painted under a root — watched from
   `/features`, `/cells`, `/tones`, `/stripes`, `/marks`, `/appearance` and `/sheet` while their
-  states are put on — is one ADR-0029 names, stable or internal, by name, by an internal prefix
-  (`ex-popover-`, `ex-find-`) or as one of a Sheet's appearance families, transcribed from the ADR
-  (UX-4). A class nothing names fails it by name. What the walk does not put on, it does not
-  check: Placeholder rows (`ex-placeholder`), the pager (`ex-pager`; no route sets `PageSize`), the
-  Size Tip (`ex-size-tip`; no resize is held on a Sheet's headings), the change mark (`ex-changed`),
-  and a loading grid (`ex-loading`), which it meets on the way into a page but does not require.
+  states are put on — is one ADR-0029 names, stable or internal, in full, by the beginning a family
+  shares, or as one of the classes a Sheet's appearance is painted by, read from the ADR (UX-4). A class
+  nothing names fails it by name. What the walk does not put on, layer 1 holds: every class the core's
+  source writes is one the ADR names (`packages/core/test/class-names.test.ts`).
   The Copied Range (`ex-copied-range`) is reached only in a browser with the `clipboardchange`
   event — the installed Chrome and Edge from 143. In a browser without it, Playwright's own
-  Chromium among them, the walk says so in an annotation and goes on.
+  Chromium and WebKit among them, the walk says so in an annotation and goes on.
 - `virtualisation.spec.mjs` — the large-data criteria at the Definition of Done's own
   scenario, `/wide` at 10⁶ rows × 100 columns (§12): the far corner reached and painted
   (BIG-1), the same element count at 10³, 10⁵ and 10⁶ rows (VZ-1, BIG-2, DOM-1 —
@@ -1220,7 +1274,7 @@ nobody had asked for. What that means when writing a test:
   below.
 
 `windows-ime.spec.mjs` is ED-30 with a real IME (ADR-0450): the Microsoft IME, Japanese, which CI's
-`windows-ime` job installs on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
+`windows-ime` job switches on on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
 and the Windows runs' cases k1 to k16 (but k15, a case to record) and DC-47's on `/sheet`, `/features` and
 `/sheets`. Every key goes through the OS (`os-input.mjs`'s `osTyped`, which returns once the page has seen
 each key released, in order, by `code`, since a key the IME takes is `Process` by `key`), and so does every
@@ -1272,6 +1326,27 @@ any level of the WebAssembly host's log, which is the browser console (CON-6). W
 test's console said is kept in `console.json` beside `metrics.json`, third-party
 warnings included, for `results.md` to list. The dev server's own output is piped into
 the run's output, which Step 4 of §22 tees into `layer3.log`.
+
+## Whether the text can be read
+
+Every page the suite opens in Chrome or Edge reads its own text (`text-contrast.mjs`, UX-24, ADR-1010). Whenever the page
+changes, each kind of text and icon of the family's it has not met before is measured against the ground it stands on: as it is
+shipped, in the dark scheme, in a Wrapper's popover under a header of its own colours, and under the built-in Chrome beside the
+stylesheets of three applications, each put on and taken off again before the browser paints, so no test sees one. A kind is an
+element and the four above it, by class and state, so a cell is read once and not once a row. What reads below 4.5:1, or 3:1 for
+large text and icons, is written to the console as `layer 3: text that cannot be read, …`, naming the two colours, the text and
+where it stands, and the test that showed it fails (CON-1). It costs a run about a tenth of its time.
+
+- **When it names something new, the stylesheet is mended.** Most often a rule set a ground and left the letters to the page. A test never
+  names the line in `expectedErrors` to pass; only `text-contrast.spec.mjs`, which holds the reading itself, does.
+- **What is faint on purpose is listed in `LEFT_OUT` there, with its reason**: a disabled control, what a drag holds, a hidden series' legend
+  entry, a colour the document or the Consumer chose, a design system's own component. A new line is a decision, and is reviewed as one.
+- **A test's own colours are not read.** While a test sets Visual Tokens on the body nothing is read, and neither is what `stillPictures` has a
+  test draw in one colour (`A_TESTS_OWN`); both are read again once the test has let go. A test that paints the family's text some other way
+  is added there.
+- **What it does not see**: text over a picture or a gradient, a mark that another layer paints over a text, a placeholder's words, and
+  MudBlazor's dark scheme but where a test turns it on. A kind that stands for less than a tenth of a second may go unread, so a pass
+  says that what was read can be read.
 
 ## What it deliberately does not assert
 

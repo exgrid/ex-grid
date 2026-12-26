@@ -105,16 +105,22 @@ export const arrowStreamMediaType = "application/vnd.apache.arrow.stream";
 
 // @public
 export class BoardInput {
-    constructor(name: string, columns: readonly DataShapeColumn[]);
+    constructor(name: string, columns: readonly DataShapeColumn[], computed?: readonly ComputedColumnInput[], key?: readonly string[], entered?: readonly EnteredColumnInput[]);
     bind(snapshot: Snapshot): Snapshot;
     check(shape: DataShape): void;
     checkSource(source: ShapedSource, signal?: AbortSignal): Promise<DataShape>;
     column(name: string): DataShapeColumn | undefined;
     get columns(): readonly DataShapeColumn[];
+    get computed(): readonly ComputedColumn[];
+    get entered(): readonly EnteredColumn[];
     fromJson(json: string): Snapshot;
+    get key(): readonly string[];
     get name(): string;
     static read(name: string, declaration: JsonValue, path: string): BoardInput;
     get shape(): DataShape;
+    withComputed(snapshot: Snapshot): ComputedSnapshot;
+    withEntered(snapshot: Snapshot, values: ReadonlyMap<string, readonly SnapshotValue[]>): Snapshot;
+    writeDeclaration(): string;
 }
 
 // @public
@@ -141,6 +147,38 @@ export interface ChangeBatchInput {
     readonly added?: Snapshot;
     readonly changed?: Snapshot;
     readonly removedKeys?: readonly (string | bigint | number)[];
+}
+
+// @public
+export interface ComputedBlanks {
+    readonly column: string;
+    readonly count: number;
+    readonly missingValue: number;
+    readonly notFinite: number;
+    readonly zeroDivisor: number;
+}
+
+// @public
+export interface ComputedColumn {
+    readonly dividesBy: readonly string[];
+    readonly formula: string;
+    readonly isRatio: boolean;
+    readonly kind: 'decimal' | 'double';
+    readonly name: string;
+    readonly noRatioOfSums: string | undefined;
+    ratioOfSums(snapshot: Snapshot, rows: readonly number[]): SnapshotDecimal | number | null;
+}
+
+// @public
+export interface ComputedColumnInput {
+    readonly formula: string;
+    readonly name: string;
+}
+
+// @public
+export interface ComputedSnapshot {
+    readonly blanks: readonly ComputedBlanks[];
+    readonly snapshot: Snapshot;
 }
 
 // @public
@@ -174,10 +212,10 @@ export interface CsvColumnSuggestion {
 }
 
 // @public
-export type CsvDoubt = 'empty' | 'leadingZeros' | 'bothSeparators' | 'ambiguousSeparator' | 'mixedDateFormats' | 'dayOrMonth' | 'mixedKinds' | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount';
+export type CsvDoubt = 'empty' | 'leadingZeros' | 'bothSeparators' | 'ambiguousSeparator' | 'mixedDateFormats' | 'dayOrMonth' | 'mixedKinds' | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount' | 'skippedLines' | 'emptyLines';
 
 // @public
-export type CsvEncoding = 'utf-8' | 'shift-jis';
+export type CsvEncoding = 'utf-8' | 'shift-jis' | 'utf-16le' | 'utf-16be' | 'windows-1252';
 
 // @public
 export const csvExcelFalse: readonly string[];
@@ -195,17 +233,42 @@ export interface CsvMark {
 }
 
 // @public
-export interface CsvSchema {
-    readonly blankText?: readonly string[];
-    readonly columns: readonly CsvColumn[];
+export type CsvQuote = 'double' | 'single' | 'none';
+
+// @public
+export interface CsvRecordOptions extends SnapshotReadOptions {
+    readonly comment?: string;
+    readonly culture?: string;
     readonly encoding?: CsvEncoding;
-    readonly hasHeader?: boolean;
-    readonly recordKey?: string;
+    readonly quote?: CsvQuote;
     readonly separator?: CsvSeparator;
+    readonly skipEmptyLines?: boolean;
+    readonly skipLines?: number;
 }
 
 // @public
-export type CsvSeparator = 'comma' | 'tab' | 'semicolon';
+export interface CsvRecordReader {
+    readonly encoding: CsvEncoding;
+    read(): Promise<readonly (readonly string[])[] | undefined>;
+    readonly separator: CsvSeparator;
+}
+
+// @public
+export interface CsvSchema {
+    readonly blankText?: readonly string[];
+    readonly columns: readonly CsvColumn[];
+    readonly comment?: string;
+    readonly encoding?: CsvEncoding;
+    readonly hasHeader?: boolean;
+    readonly quote?: CsvQuote;
+    readonly recordKey?: string;
+    readonly separator?: CsvSeparator;
+    readonly skipEmptyLines?: boolean;
+    readonly skipLines?: number;
+}
+
+// @public
+export type CsvSeparator = 'comma' | 'tab' | 'semicolon' | 'pipe';
 
 // @public
 export interface CsvSuggestion {
@@ -218,12 +281,15 @@ export interface CsvSuggestion {
 
 // @public
 export interface CsvSuggestionOptions {
+    readonly comment?: string;
     readonly culture?: string;
     readonly encoding?: CsvEncoding;
     readonly hasHeader?: boolean;
+    readonly quote?: CsvQuote;
     readonly rows?: number;
     readonly separator?: CsvSeparator;
     readonly signal?: AbortSignal;
+    readonly skipLines?: number;
 }
 
 // @public
@@ -239,6 +305,8 @@ export interface DataShape {
 
 // @public
 export interface DataShapeColumn {
+    readonly computed?: ComputedColumn;
+    readonly entered?: EnteredColumn;
     readonly kind: SnapshotKind;
     readonly name: string;
 }
@@ -272,7 +340,13 @@ export function decimalDivide(a: SnapshotDecimal, count: number): SnapshotDecima
 export function decimalFromText(text: string): SnapshotDecimal;
 
 // @public
+export function decimalMultiply(a: SnapshotDecimal, b: SnapshotDecimal): SnapshotDecimal | undefined;
+
+// @public
 export function decimalOfWhole(value: bigint): SnapshotDecimal;
+
+// @public
+export function decimalQuotient(a: SnapshotDecimal, b: SnapshotDecimal): SnapshotDecimal | undefined;
 
 // @public
 export function decimalText(value: SnapshotDecimal): string;
@@ -289,10 +363,104 @@ export interface DoubleColumn extends SnapshotColumnBase<'double', number> {
 }
 
 // @public
+export interface EnteredColumn {
+    readonly ask: string | undefined;
+    readonly choices: readonly string[] | undefined;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly reads: readonly string[];
+    readonly startsAs: string | undefined;
+}
+
+// @public
+export interface EnteredColumnInput {
+    readonly ask?: string | undefined;
+    readonly choices?: readonly string[] | undefined;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly reads?: readonly string[] | undefined;
+    readonly startsAs?: string | undefined;
+}
+
+// @public
+export interface ExportColumn<Row> {
+    readonly header?: string;
+    readonly name: string;
+    readonly text?: (row: Row) => string;
+    readonly value: (row: Row) => unknown;
+}
+
+// @public
+export function exportCsv<Row>(table: ExportTable<Row>, options?: ExportCsvOptions): Promise<Blob>;
+
+// @public
+export interface ExportCsvOptions {
+    readonly byteOrderMark?: boolean;
+    readonly headers?: boolean;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sanitizeFormulas?: boolean;
+    readonly separator?: CsvSeparator;
+    readonly signal?: AbortSignal;
+    readonly values?: 'value' | 'text';
+}
+
+// @public
+export class ExportError extends Error {
+    constructor(refusal: ExportRefusal, reason: string, place?: ExportPlace);
+    readonly column: string | undefined;
+    readonly refusal: ExportRefusal;
+    readonly row: number | undefined;
+}
+
+// @public
+export interface ExportHeader {
+    readonly columnCount: number;
+    readonly firstColumn: number;
+    readonly label: string;
+}
+
+// @public
+export interface ExportPlace {
+    readonly column?: string;
+    readonly row?: number;
+}
+
+// @public
+export interface ExportProgress {
+    readonly rows: number;
+    readonly totalRows: number;
+}
+
+// @public
+export type ExportRefusal = 'value' | 'text' | 'tooManyRows' | 'tooManyColumns' | 'source';
+
+// @public
+export interface ExportTable<Row> {
+    readonly columns: readonly ExportColumn<Row>[];
+    readonly emphasised?: (row: Row) => boolean;
+    readonly headerTiers?: readonly (readonly ExportHeader[])[];
+    readonly rows: readonly Row[];
+}
+
+// @public
 export function finishExtremes(extremes: AggregateExtremes): void;
 
 // @public
 export function finishSum(sum: AggregateSum): void;
+
+// @public
+export type FormulaRefusal = {
+    readonly reason: 'not-a-formula' | 'no-column' | 'zero-divisor' | 'open-parenthesis';
+} | {
+    readonly reason: 'function';
+    readonly name: string;
+} | {
+    readonly reason: 'whole-column';
+    readonly name: string;
+} | {
+    readonly reason: 'unread';
+    readonly at: number;
+};
 
 // @public
 export function heldCulture(locale: string): HeldCultureConventions | undefined;
@@ -371,7 +539,13 @@ export function isJsonArray(value: JsonValue | undefined): value is readonly Jso
 export function isJsonObject(value: JsonValue | undefined): value is JsonObject;
 
 // @public
+export const jsonDateFormats: readonly string[];
+
+// @public
 export function jsonDoubleText(value: number): string;
+
+// @public
+export type JsonEpoch = 'seconds' | 'milliseconds' | 'microseconds' | 'nanoseconds';
 
 // @public
 export function jsonMember(object: JsonObject, name: string): JsonValue | undefined;
@@ -398,6 +572,27 @@ export function jsonRawText(value: JsonValue): string;
 
 // @public
 export function jsonStringText(text: string): string;
+
+// @public
+export interface JsonTableColumn {
+    readonly caption?: string;
+    readonly dateFormats?: readonly string[];
+    readonly epoch?: JsonEpoch;
+    readonly kind: SnapshotKind;
+    readonly member?: string;
+    readonly name: string;
+    readonly optional?: boolean;
+}
+
+// @public
+export type JsonTableLayout = 'rows' | 'lines' | 'columns';
+
+// @public
+export interface JsonTableSchema {
+    readonly columns: readonly JsonTableColumn[];
+    readonly layout?: JsonTableLayout;
+    readonly recordKey?: string;
+}
 
 // @public
 export class JsonTextError extends Error {
@@ -438,6 +633,15 @@ export function noVariance(): AggregateVariance;
 export type NumberConventions = Partial<HeldNumberConventions>;
 
 // @public
+export function openCsvRecords(file: Uint8Array | ArrayBuffer | Blob, options?: CsvRecordOptions): Promise<CsvRecordReader>;
+
+// @public
+export interface ParquetReadOptions extends SnapshotReadOptions {
+    readonly columns?: readonly string[];
+    readonly recordKey?: string;
+}
+
+// @public
 export function readAggregate(aggregation: Aggregation, counts: AggregateCounts, sum: AggregateSum | undefined, extremes: AggregateExtremes | undefined, product: number | undefined, variance: AggregateVariance | undefined): AggregateResult;
 
 // @public
@@ -450,7 +654,39 @@ export function readArrowSnapshot(arrow: Uint8Array | ArrayBuffer, options?: Sna
 export function readCsvSnapshot(schema: CsvSchema, file: Uint8Array | ArrayBuffer | Blob, options?: SnapshotReadOptions): Promise<Snapshot>;
 
 // @public
+export function readJsonSnapshot(schema: JsonTableSchema, file: Uint8Array | ArrayBuffer | Blob, options?: SnapshotReadOptions): Promise<Snapshot>;
+
+// @public
 export function readJsonText(text: string): JsonValue;
+
+// @public
+export function readParquetSnapshot(file: Uint8Array | ArrayBuffer | Blob, options?: ParquetReadOptions): Promise<Snapshot>;
+
+// @public
+export class RowFormula {
+    over(valueOf: (name: string) => SnapshotDecimal | null): SnapshotDecimal | null;
+    static read(text: string, columnOf: (name: string) => RowFormulaColumn): RowFormulaReading;
+    readonly reads: readonly string[];
+    static renamed(text: string, nameOf: (name: string) => string): string;
+    readonly text: string;
+}
+
+// @public
+export type RowFormulaColumn = 'number' | 'other' | undefined;
+
+// @public
+export type RowFormulaReading = {
+    readonly formula: RowFormula;
+} | {
+    readonly refusal: RowFormulaRefusal;
+    readonly says: string;
+};
+
+// @public
+export type RowFormulaRefusal = FormulaRefusal | {
+    readonly reason: 'unknown-column' | 'not-a-number';
+    readonly name: string;
+};
 
 // @public
 export function shapeColumn(shape: DataShape, name: string): DataShapeColumn | undefined;
@@ -554,11 +790,15 @@ export interface SnapshotProgress {
 
 // @public
 export interface SnapshotReadOptions {
+    readonly maxUnpackedBytes?: number;
     readonly onProgress?: (progress: SnapshotProgress) => void;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;
     readonly yield?: () => Promise<void>;
 }
+
+// @public
+export type SnapshotValue = string | SnapshotDecimal | number | bigint | boolean | null;
 
 // @public
 export function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, options?: CsvSuggestionOptions): Promise<CsvSuggestion>;
@@ -588,6 +828,9 @@ export function ticksOfTemporal(value: object): bigint | undefined;
 
 // @public
 export function ticksText(ticks: bigint): string;
+
+// @public
+export function toFifteenDigits(value: SnapshotDecimal): SnapshotDecimal;
 
 // @public
 export function writeArrowSnapshot(snapshot: Snapshot): Uint8Array;

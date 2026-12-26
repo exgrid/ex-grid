@@ -116,6 +116,11 @@ counted it from its own first row, so over hidden rows a list said "Row 5" of th
 Sheet's row number wherever rows are hidden or left out, whether or not the Row Headings are shown. Without it a row's
 number is its place in the order shown, as before; `aria-rowindex` stays that place.
 
+*(2026-12-26.)* The Row height… form ([ADR-0871](./0871-a-row-is-made-taller-by-its-headings-edge-and-the-consumer-keeps-the-height.md)) is one of those words: its accessible name, which a
+screen reader says as it opens, names the row as its Row Heading does, and by `rowNumber` where no Row Headings are
+shown. It had counted the place there, so with the headings off and row 3 hidden, it said "Row height, 3" and changed
+row 4.
+
 ## Questions to Excel (ADR-0208)
 
 Asked on the next Windows run, each built as written above until answered:
@@ -127,7 +132,8 @@ Asked on the next Windows run, each built as written above until answered:
 ## Rejected
 
 - **Rows of no height.** ADR-0013's geometry multiplies by one height; a row of 0 px would need ADR-0046's
-  one row height reopened, for no gain over leaving the row out.
+  one row height reopened, for no gain over leaving the row out. *(2026-12-24: it has been reopened, by [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md). The reason that stands is the
+  second one: a row left out costs nothing and needs no rule of its own. A hidden row keeps the height recorded for it, and is shown at it again.)*
 - **Hidden by the Consumer's options alone.** A file's hidden rows would open shown, and a user could not
   hide a row, which is what ADR-0046's row asked for.
 

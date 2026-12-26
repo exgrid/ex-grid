@@ -1,0 +1,37 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@(_shape == PartShape.Sunburst)" @onchange="e => Show(e.Value is true ? PartShape.Sunburst : PartShape.Treemap, _byMove)" /> As a sunburst</label>
+    <label><input type="checkbox" checked="@_byMove" @onchange="e => Show(_shape, e.Value is true)" /> Coloured by the day's move</label>
+</div>
+<ExChart Definition="_definition" Title="What the book is made of" Width="900" Height="@(_shape == PartShape.Sunburst ? 620 : 500)"
+         Selected="_selected" OnSelectionChanged="SelectionChanged" />
+<p class="docs-muted">@_said</p>
+
+@code {
+    private PartShape _shape = PartShape.Treemap;
+    private bool _byMove;
+    private ChartDefinition _definition = BookTree.Chart(PartShape.Treemap, false);
+    private ChartSelection _selected = ChartSelection.None;
+    private string _said = Asked;
+
+    private const string Asked = "Click a holding, or the name of a market or an asset class to choose all that is in it.";
+
+    // The parts are the same ones in either form and either colour, so what is chosen stays.
+    private void Show(PartShape shape, bool byMove)
+    {
+        (_shape, _byMove) = (shape, byMove);
+        _definition = BookTree.Chart(shape, byMove);
+    }
+
+    private void SelectionChanged(ChartSelection selection)
+    {
+        _selected = selection;
+        var ids = selection.Points.Select(p => p.Row).OfType<string>().ToHashSet();
+        var chosen = BookTree.Holdings.Where(h => ids.Contains(h.Id)).ToList();
+        _said = chosen.Count == 0 ? Asked
+            : $"{chosen.Count} of {BookTree.Holdings.Length} holdings, worth {chosen.Sum(h => h.Value):#,##0.0} USD m, made {chosen.Sum(h => h.Value * h.Move / 100):#,##0.00} USD m on the day.";
+    }
+}

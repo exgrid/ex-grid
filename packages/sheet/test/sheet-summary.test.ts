@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { GridSummaryRequest, GridSummaryResult } from '@ex-grid/core';
 import { CellAddress, Culture, NumberFormat, SheetEdit, Workbook, type Sheet } from '@ex-grid/sheet-engine';
 import { sheetSummaryCells, sheetSummaryDeclined, sheetWords, SheetWords } from '../src/index';
+import { SheetFonts } from '../src/sheet-fonts';
 import { SheetSource } from '../src/sheet-source';
 
 // A Formula ExSheet refuses because it cannot answer it as Excel does (MROUND-001): its cell is #VALUE!.
@@ -43,7 +44,7 @@ function shown(result: GridSummaryResult): readonly string[] {
 }
 
 async function summarised(sheet: Sheet, asked: GridSummaryRequest): Promise<readonly string[]> {
-    const source = new SheetSource(sheet, () => SheetWords.english);
+    const source = new SheetSource(sheet, () => SheetWords.english, () => new SheetFonts({}));
     return shown(await source.summarize(asked, new AbortController().signal));
 }
 
@@ -89,7 +90,7 @@ describe('SheetSource.summarize (ADR-0130), beside Excel\'s status bar in the se
 
     it('ADR-0130: a summary asked of a Sheet shown before the last one is given up, never answered over cells nobody read', async () => {
         const sheet = sheetOf(['A1', '1'], ['A2', '2']);
-        const source = new SheetSource(sheet, () => SheetWords.english);
+        const source = new SheetSource(sheet, () => SheetWords.english, () => new SheetFonts({}));
         source.show(sheetOf());
         source.show(sheet);
         await expect(source.summarize(request('A1:A2'), new AbortController().signal)).rejects.toMatchObject({ name: 'AbortError' });
@@ -127,7 +128,7 @@ describe('sheetSummaryCells', () => {
 
     it('ADR-0130, ADR-0047 (2026-10-13): a refused #NAME? declines, and the line names what the cell shows', () => {
         expect.hasAssertions();
-        const cells = sheetSummaryCells(sheetOf(['A1', '1'], ['A2', '=NPV(0.1,1,2)']), request('A1:A2'));
+        const cells = sheetSummaryCells(sheetOf(['A1', '1'], ['A2', '=CUBESET(0.1,1,2)']), request('A1:A2'));
         expect(cells).toMatchObject({ kind: 'refused', shown: '#NAME?' });
     });
 

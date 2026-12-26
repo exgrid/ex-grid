@@ -253,7 +253,7 @@ function filter(): { readonly context: GridFilterPanelSlotContext; move(view: Fi
         subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
         setSearch: () => undefined, setAddToCurrent: () => undefined,
         setChecked: (value, checked) => { ticked.push([value, checked]); },
-        toggleAll: () => undefined, setOperator: () => undefined, setOperand: () => undefined, setCombinator: () => undefined,
+        toggleAll: () => undefined, setPeriod: () => undefined, setOperator: () => undefined, setOperand: () => undefined, setCombinator: () => undefined,
         setSecond: () => undefined, setSecondOperand: () => undefined, apply: () => undefined, cancel: () => undefined,
         valueListKey: () => false, focusRequest: 0, focusTarget: undefined, innerPopupChanged: () => undefined, takeFocus: () => undefined,
     };
@@ -355,7 +355,7 @@ describe('a filter panel whose value list is on its way', () => {
         const { slots, slot, order } = made();
         const panel = filter();
         const conditions: FilterPanelView = {
-            kind: 'conditions', allowed: ['equals', 'contains'], first: { operator: 'equals', operand: '', takesOperand: true, refusal: undefined },
+            kind: 'conditions', allowed: ['equals', 'contains'], periods: [], period: undefined, first: { operator: 'equals', operand: '', takesOperand: true, refusal: undefined },
             combinator: 'and', second: undefined, canApply: true, fetching: true,
         };
         panel.move(conditions);
@@ -474,7 +474,7 @@ describe('a completion list filled with Razor', () => {
     });
 });
 
-const row = (id: number): BlazorRow => ({ id, key: undefined, cells: ['Alpha'], states: undefined, withheld: undefined, table: undefined, kind: undefined, marked: undefined, open: undefined, appearances: undefined, changedAt: undefined, notEditable: undefined });
+const row = (id: number): BlazorRow => ({ id, key: undefined, cells: ['Alpha'], states: undefined, withheld: undefined, table: undefined, kind: undefined, marked: undefined, open: undefined, toggleLabel: undefined, depth: undefined, appearances: undefined, changedAt: undefined, notEditable: undefined });
 const cell = (of: BlazorRow, focusRequest: number): GridTemplateCell<BlazorRow> => ({ row: of, column: 'Note', focusRequest, takeKeyboard: () => undefined });
 const sent = (dotnet: FakeDotNet, at: number): unknown => JSON.parse(String(dotnet.calls[at]?.args.at(-1)));
 
@@ -499,5 +499,37 @@ describe('a Template cell filled with Razor', () => {
         slots.template(slot, cell(row(7), 0));
         await Promise.resolve();
         expect((sent(dotnet, 2) as { readonly drawing: number }).drawing).not.toBe(drawn.drawing);
+    });
+});
+
+describe('a Row Panel filled with Razor (ADR-0876)', () => {
+    it('ADR-0876: .NET is handed the row by its id, a next version is drawn in the contents standing, and the contents say when they stand', async () => {
+        const { dotnet, slots, slot } = made();
+        const content = slots.rowPanel(slot, { row: row(7) });
+        if (typeof content === 'function' || content.rendered === undefined) throw new Error('a panel of .NET\'s takes its row\'s next version in place');
+        expect(dotnet.calls[0]?.args.slice(0, 3)).toEqual([1, 1, 'rowPanel']);
+        expect(sent(dotnet, 0)).toMatchObject({ row: 7 });
+        const settled: string[] = [];
+        void content.rendered()?.then(() => { settled.push('first'); });
+        await Promise.resolve();
+        expect(settled).toEqual([]);
+        const contents = rendered('<button>Alpha</button>');
+        contents.setAttribute('data-ex-version', '1');
+        slots.rendered(1, 1, contents);
+        await Promise.resolve();
+        expect(settled).toEqual(['first']);
+        expect(content.rendered()).toBeUndefined();
+        expect(contents.parentElement).toBe(slot);
+
+        content.update({ row: row(9) });
+        await Promise.resolve();
+        expect(dotnet.methods()).toEqual(['MountSlot', 'UpdateSlot']);
+        expect(sent(dotnet, 1)).toMatchObject({ row: 9 });
+        expect(contents.parentElement).toBe(slot);
+        // Taken away before .NET drew it, nothing waits on it.
+        void content.rendered()?.then(() => { settled.push('second'); });
+        content.unmount();
+        for (let turn = 0; turn < 3; turn++) await Promise.resolve();
+        expect(settled).toEqual(['first', 'second']);
     });
 });

@@ -147,15 +147,15 @@ public static class ChartSource
         }
     }
 
-    // A position as a Chart Spec reads one (ChartSpec): a date's day number, or a number.
+    // A position as a Chart Spec reads one (ChartSpec): a date's day number with its time, or a number.
     private static double PositionOf(object? value, AxisValues values, string data, int row)
     {
         switch (values)
         {
             case AxisValues.Dates when value is DateOnly d:
                 return d.DayNumber;
-            case AxisValues.Dates when value is DateTime t && t.TimeOfDay == TimeSpan.Zero:
-                return DateOnly.FromDateTime(t).DayNumber;
+            case AxisValues.Dates when value is DateTime t:
+                return Moments.PositionOf(t);
             case AxisValues.Numbers when NumberOf(value, data, row) is { } n:
                 return n;
         }
@@ -183,7 +183,7 @@ public static class ChartSource
     }
 
     // The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344).
-    internal static readonly string[] SeriesKeys = ["id", "name", "kind", "data", "x", "y", "panel", "axis", "fromZero", "step"];
+    internal static readonly string[] SeriesKeys = ["id", "name", "kind", "data", "x", "y", "panel", "axis", "fromZero", "step", "held", "format", "line", "marker", "colourAs", "pointLabels"];
 
     // The kinds a thinned line stands for.
     internal static readonly string[] Kinds = ["level", "rateOverInterval", "amountPerPeriod"];
@@ -193,6 +193,8 @@ public static class ChartSource
     {
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("surface", out _))
             throw new ChartSpecRefusedException("surface", "surface needs every point of its grid or its mesh, which a Chart Source does not thin; a chart read from one draws series.");
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("heatMap", out _))
+            throw new ChartSpecRefusedException("heatMap", "heatMap draws a cell for each row, and a Chart Source leaves rows out; a chart read from one draws lines.");
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("axis", out var axis) || axis.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("series", out var series) || series.ValueKind != JsonValueKind.Array)
             return (AxisValues.Numbers, []);
@@ -208,19 +210,60 @@ public static class ChartSource
                 throw new ChartSpecRefusedException(path, $"{path} is not an object: each series names its id, name, kind, data, x and y.");
             foreach (var p in s.EnumerateObject())
             {
-                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name))
-                    throw new ChartSpecRefusedException($"{path}.{p.Name}", $"{path}.{p.Name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.");
+                // What a distribution's whiskers reach, what a span lies between, and what a task says of itself, are refused with their kinds, below, or by the reader where they are said of another.
+                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name) && p.Name is not ("whiskers" or "outline" or "dots" or "from" or "to" or "ends" or "columns" or "levels" or "mirrored" or "task" or "done" or "milestone" or "group" or "after" or "links"))
+                    throw new ChartSpecRefusedException($"{path}.{p.Name}", p.Name == "stack"
+                        ? $"{path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel."
+                        : p.Name == "noRow" ? $"{path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are."
+                        : $"{path}.{p.Name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.");
             }
             var kind = s.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
             // A kind no Chart Spec knows is the reader's to refuse; one it knows and a thinned line cannot stand for, here.
             if (kind is not null && !Kinds.Contains(kind) && ChartSpec.KindNames.Contains(kind))
                 throw new ChartSpecRefusedException($"{path}.kind", kind == "observation"
                     ? $"{path}.kind \"observation\" draws each row as a point of its own, which a Chart Source does not thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod."
+                    : kind == "distribution" ? $"{path}.kind \"distribution\" needs every value of its boxes, and a Chart Source leaves rows out; a series read from one is a level, a rateOverInterval or an amountPerPeriod."
                     : $"{path}.kind \"{kind}\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.");
             string Text(string key) => s.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()!
                 : throw new ChartSpecRefusedException($"{path}.{key}", $"{path}.{key} names a column, and is needed: a series read from a Chart Source is asked for its \"data\", its \"x\" and its \"y\".");
             var (data, x, y) = (Text("data"), Text("x"), Text("y"));
             asked.Add((data, x, y));
+        }
+        if (root.TryGetProperty("referenceLines", out var lines) && lines.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var l in lines.EnumerateArray())
+            {
+                foreach (var key in l.ValueKind == JsonValueKind.Object ? ChartSpec.LineEnds : [])
+                    if (l.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Object)
+                        throw new ChartSpecRefusedException($"referenceLines[{i}].{key}", $"referenceLines[{i}].{key} is read from every row of its data, and a Chart Source answers only the points of a line it keeps: write the value itself.");
+                i++;
+            }
+        }
+        if (root.TryGetProperty("eventMarks", out var events) && events.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var m in events.EnumerateArray())
+            {
+                var path = $"eventMarks[{i++}]";
+                if (m.ValueKind != JsonValueKind.Object)
+                    continue;
+                if (m.TryGetProperty("data", out _))
+                    throw new ChartSpecRefusedException($"{path}.data", $"{path}.data is a table of events, and a Chart Source answers only the points of a line it keeps: write each event itself, with at and name.");
+                if (m.TryGetProperty("series", out _))
+                    throw new ChartSpecRefusedException($"{path}.series", $"{path}.series marks one point of a line, and a Chart Source may leave that point out: leave series out.");
+            }
+        }
+        if (root.TryGetProperty("sketches", out var sketches) && sketches.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var m in sketches.EnumerateArray())
+            {
+                var path = $"sketches[{i++}]";
+                foreach (var key in new[] { "from", "to" })
+                    if (m.ValueKind == JsonValueKind.Object && m.TryGetProperty(key, out var end) && end.ValueKind == JsonValueKind.Object && end.TryGetProperty("series", out _))
+                        throw new ChartSpecRefusedException($"{path}.{key}.series", $"{path}.{key}.series takes the value of one point of a line, and a Chart Source may leave that point out: write the value.");
+            }
         }
         return (values == "dates" ? AxisValues.Dates : AxisValues.Numbers, asked);
     }

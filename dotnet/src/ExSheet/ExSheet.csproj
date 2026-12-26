@@ -10,7 +10,8 @@
 
   <ItemGroup>
     <!-- The one direction there is (ADR-0046): ExSheet references the engine and ExGrid,
-         and nothing references ExSheet but the demo pages and its tests (SH-1). -->
+         and nothing references ExSheet but ExBoard, which lays a Sheet out among its views (ADR-0800),
+         the demo pages and its tests (SH-1). -->
     <ProjectReference Include="..\ExSheet.Engine\ExSheet.Engine.csproj" />
     <ProjectReference Include="..\ExGrid\ExGrid.csproj" />
   </ItemGroup>
@@ -37,7 +38,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)package-lock.json" />
     <!-- The Shared Script it imports, whose stamp it carries: built from more of blazor/src than this module reads, so a
          change there that reaches the Shared Script alone builds this module again. -->
@@ -88,6 +89,7 @@
     <Compile Include="..\Shared\Components\RazorSlotHolders.cs" Link="Components\RazorSlotHolders.cs" />
     <Compile Include="..\ExGrid\Components\RazorSlot.cs" Link="Components\RazorSlot.cs" />
     <Compile Include="..\ExGrid\Components\ScriptJson.cs" Link="Components\ScriptJson.cs" />
+    <Compile Include="..\Shared\Components\ScriptFunctionJson.cs" Link="Components\ScriptFunctionJson.cs" />
     <Compile Include="..\Shared\Components\ScriptMetricsJson.cs" Link="Components\ScriptMetricsJson.cs" />
   </ItemGroup>
 

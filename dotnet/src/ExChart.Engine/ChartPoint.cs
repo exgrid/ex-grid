@@ -1,7 +1,7 @@
 namespace ExChart.Engine;
 
 /// <summary>A point of a series: its position on the horizontal axis and its value, or null where it is missing — a gap, never a zero.</summary>
-/// <param name="X">The position: a day number, a number, or a category's index.</param>
+/// <param name="X">The position: a day number with the time of that day as its fraction, as <see cref="ChartAxis.PositionOf(DateTime)"/> gives it, a number, or a category's index.</param>
 /// <param name="Y">The value, or null where it is missing.</param>
 public readonly record struct ChartPoint(double X, ChartValue? Y)
 {
@@ -10,6 +10,9 @@ public readonly record struct ChartPoint(double X, ChartValue? Y)
 
     /// <summary>The Row Key of the row the point was read from, raised when it is clicked (ADR-0290); null when it has none.</summary>
     public object? Row { get; init; }
+
+    /// <summary>What the point of a Change is in its walk; a change by default (ADR-0751).</summary>
+    public WalkPart Part { get; init; }
 }
 
 /// <summary>
@@ -27,6 +30,26 @@ public sealed record PointDetail(string Title, IReadOnlyList<string?> Values);
 /// <param name="Method">The method's name, as the tooltip and the Notes say it.</param>
 /// <param name="Extrapolated">Whether the range lies beyond the quotes.</param>
 public sealed record Segment(double From, double To, string Method, bool Extrapolated = false);
+
+/// <summary>A range of a series' positions whose values the Consumer expects rather than measured, and what they are (ADR-0812).</summary>
+/// <param name="From">The first position of the part.</param>
+/// <param name="Meaning">What the values are: "Forecast", "Estimate", "Budget"; required.</param>
+public sealed record ForecastPart(double From, string Meaning)
+{
+    /// <summary>The last position, itself in the part; by default every point from <see cref="From"/> on is.</summary>
+    public double To { get; init; } = double.PositiveInfinity;
+}
+
+/// <summary>
+/// The labels a series writes on the chart beside its points (ADR-0813), at a bar past its end or inside it, or a chart past the end of each
+/// Stack (ADR-0817).
+/// </summary>
+/// <param name="At">Which points carry one; at least one.</param>
+public sealed record PointLabels(IReadOnlyList<LabelAt> At)
+{
+    /// <summary>What each says, always in the order series, name, value; the value alone by default.</summary>
+    public IReadOnlyList<LabelText> Text { get; init; } = [LabelText.Value];
+}
 
 /// <summary>The keys a series' look is chosen by; the same key always takes the same look (ADR-0256).</summary>
 /// <param name="Colour">The colour key.</param>

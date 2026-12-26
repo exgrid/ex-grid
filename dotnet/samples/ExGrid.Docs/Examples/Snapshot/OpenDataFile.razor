@@ -1,0 +1,44 @@
+@using Microsoft.AspNetCore.Components.Forms
+@inject HttpClient Http
+
+<p>
+    @foreach (var file in DataFiles.All)
+    {
+        <button title="@file.WrittenBy" @onclick="() => OpenAsync(file.Name, () => FetchAsync(file))">@file.Name</button>
+    }
+    <label>Your own <InputFile OnChange="args => OpenOwnAsync(args.File)" accept="@DataFiles.Accepted" /></label>
+</p>
+<p role="status">@_opened.Status</p>
+
+@if (_opened.Source is { } source)
+{
+    <ExGrid TRow="SnapshotLine" Source="source" Columns="_opened.Columns" ViewportHeight="280" ViewportWidth="ViewportSize.Stretch" />
+}
+
+@code {
+    // The largest file this page takes from a user; a file is read whole, into the browser's memory.
+    private const long Largest = 200 << 20;
+
+    private OpenedFile _opened = DataFiles.None;
+    private int _latest;
+
+    private async Task OpenAsync(string name, Func<Task<byte[]>> bytes)
+    {
+        // Two files asked for one after the other may be read the other way round.
+        var turn = ++_latest;
+        var opened = await DataFiles.OpenAsync(name, await bytes());
+        if (turn == _latest)
+            _opened = opened;
+    }
+
+    // An application's own files come from its server; here, from this site.
+    private Task<byte[]> FetchAsync(DataFile file) => Http.GetByteArrayAsync($"files/{file.Name}");
+
+    private Task OpenOwnAsync(IBrowserFile file) => OpenAsync(file.Name, async () =>
+    {
+        using var memory = new MemoryStream();
+        await using var stream = file.OpenReadStream(Largest);
+        await stream.CopyToAsync(memory);
+        return memory.ToArray();
+    });
+}

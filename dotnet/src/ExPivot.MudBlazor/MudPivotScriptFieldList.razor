@@ -9,7 +9,7 @@
    may change in any version. *@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 @* The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410): a
-   MudTextField to search, a MudCheckBox per field, the four Areas with an outlined MudButton per entry, and Defer
+   MudTextField to search, a button per folder (ADR-0910), a MudCheckBox per field, the four Areas with an outlined MudButton per entry, and Defer
    Layout Update with Update, each marked for the adapter's script, which hands every tick, press and drag to the pivot
    in the browser. The search opens with the text the script sends as it is mounted and is never written by a render
    after (SRV-7). The fields and the entries are keyed, so the element the browser drags stays through a render; each
@@ -28,23 +28,37 @@
                       UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "search", PivotScriptSlotAttributes.Control, "search")" />
         <div class="@(View.DropRemoves ? "mud-ex-pivot-fields mud-ex-pivot-drop-remove" : "mud-ex-pivot-fields")" role="list" aria-label="@View.Title"
              @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Fields, "")">
-            @foreach (var field in View.Fields)
+            @foreach (var row in View.Rows)
             {
-                <div @key="field.Name" role="listitem" draggable="true" class="@(field.Dragging ? "mud-ex-pivot-field mud-ex-pivot-dragging" : "mud-ex-pivot-field")"
-                     @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Field, field.Name)">
-                    <MudCheckBox T="bool" Value="field.Placed" Label="@field.Caption" Dense="true" Size="Size.Small" Color="Color.Primary"
-                                 Class="mud-ex-pivot-field-check" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Control, field.Key)" />
-                    @if (field.Filtered)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" Color="Color.Primary" Class="mud-ex-pivot-filtered-mark" aria-hidden="true" />
-                    }
-                    @if (field.Count is { } count)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-ex-pivot-field-count" title="@field.CountLabel" aria-label="@field.CountLabel">@count</MudText>
-                    }
-                    @* The grip a finger drags the field by (ADR-0700 section 13). *@
-                    <span class="ex-pivot-grip" aria-hidden="true">⠿</span>
-                </div>
+                @if (row.Folder is { } folder)
+                {
+                    <div @key="folder.Key" role="listitem" aria-level="@row.Level" class="mud-ex-pivot-folder">
+                        <button type="button" class="mud-ex-pivot-folder-button" aria-expanded="@(folder.Open ? "true" : "false")" aria-disabled="@(folder.Toggles ? null : "true")"
+                                @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, folder.Key)">
+                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="mud-ex-pivot-folder-arrow" aria-hidden="true" />
+                            <MudText Typo="@(folder.InUse ? Typo.subtitle2 : Typo.body2)" Class="mud-ex-pivot-folder-name" title="@folder.Name">@folder.Name</MudText>
+                            <MudText Typo="Typo.caption" role="img" title="@folder.UsedLabel" aria-label="@folder.UsedLabel">@folder.Used</MudText>
+                        </button>
+                    </div>
+                }
+                else if (row.Field is { } field)
+                {
+                    <div @key="field.Name" role="listitem" aria-level="@row.Level" draggable="true" class="@(field.Dragging ? "mud-ex-pivot-field mud-ex-pivot-dragging" : "mud-ex-pivot-field")"
+                         @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Field, field.Name)">
+                        <MudCheckBox T="bool" Value="field.Placed" Label="@field.Caption" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                     Class="mud-ex-pivot-field-check" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Control, field.Key)" />
+                        @if (field.Filtered)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.FilterAlt" Size="Size.Small" Color="Color.Primary" Class="mud-ex-pivot-filtered-mark" aria-hidden="true" />
+                        }
+                        @if (field.Count is { } count)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-ex-pivot-field-count" title="@field.CountLabel" aria-label="@field.CountLabel">@count</MudText>
+                        }
+                        @* The grip a finger drags the field by (ADR-0700 section 13). *@
+                        <span class="ex-pivot-grip" aria-hidden="true">⠿</span>
+                    </div>
+                }
             }
         </div>
         <MudText Typo="Typo.caption" Class="mud-ex-pivot-pane-caption">@View.DragCaption</MudText>
@@ -59,7 +73,7 @@
                     </div>
                     @if (area.OverCap is { } overCap)
                     {
-                        <MudText Typo="Typo.caption" Color="Color.Error" Class="mud-ex-pivot-over-cap" role="status">@overCap</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-ex-pivot-over-cap" role="status">@overCap</MudText>
                     }
                     <div class="mud-ex-pivot-area-entries" role="list" aria-label="@area.Title">
                         @foreach (var entry in area.Entries)

@@ -22,6 +22,7 @@ public class SheetCallCaseTests
     {
         ["CellAddress"] = typeof(CellAddress),
         ["CellRange"] = typeof(CellRange),
+        ["CellsWritten"] = typeof(CellsWritten),
         ["DateSerial"] = typeof(DateSerial),
         ["DeclaredFunction"] = typeof(DeclaredFunction),
         ["Entry"] = typeof(Entry),
@@ -184,7 +185,14 @@ public class SheetCallCaseTests
                     value = new Func<string, IReadOnlyList<string>?>(n => map.TryGetValue(n, out var columns) ? columns : null);
                     return true;
                 }
-                case "value" or "address" or "range" or "culture" or "lookup":
+                case "names" when type == typeof(Func<string, string?, Entry?>):
+                {
+                    // What each Defined Name stands for, by its name, or by its Sheet's and its own: Data!Rates.
+                    var map = given!.AsObject().ToDictionary(p => p.Key, p => Entry.Parse((string)p.Value!, CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase);
+                    value = new Func<string, string?, Entry?>((n, sheet) => map.TryGetValue(sheet is null ? n : $"{sheet}!{n}", out var held) ? held : null);
+                    return true;
+                }
+                case "value" or "address" or "range" or "culture" or "lookup" or "names":
                     return false;
                 default:
                     throw new InvalidDataException($"'{tag}' is no tag an argument takes.");

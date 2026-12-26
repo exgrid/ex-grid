@@ -1,0 +1,93 @@
+{
+  "about": "Row heights set by hand (ADR-0873): part of the Sheet Document, in points, recorded as runs and carried through insertions, deletions and undo; a row in none is automatic.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0873 §2 (SH-210): a height set by hand is one step on every row its ranges span, undone and redone exactly",
+      "steps": [
+        {"read": true, "expect": {"rowHeights": {}}},
+        {"do": {"setRowHeight": {"rows": ["2:4"], "height": 30}}, "expect": {"rowHeights": {"2:4": 30}, "change": {"rows": [], "columns": [], "resizesRows": true, "reformatsUnnamedRows": false}}},
+        {"do": {"setRowHeight": {"rows": ["3:3", "7:8"], "height": 45.75}}, "expect": {"rowHeights": {"2:2": 30, "3:3": 45.75, "4:4": 30, "7:8": 45.75}}},
+        {"undo": "last", "expect": {"rowHeights": {"2:4": 30}, "change": {"resizesRows": true}}},
+        {"redo": "last", "expect": {"rowHeights": {"2:2": 30, "3:3": 45.75, "4:4": 30, "7:8": 45.75}, "change": {"resizesRows": true}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §2 (SH-210): a height taken away makes the rows automatic again, and one set as it stands changes nothing",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["2:9"], "height": 30}}},
+        {"do": {"setRowHeight": {"rows": ["4:5"], "height": null}}, "expect": {"rowHeights": {"2:3": 30, "6:9": 30}, "change": {"resizesRows": true}}},
+        {"do": {"setRowHeight": {"rows": ["2:3"], "height": 30}}, "expect": {"rowHeights": {"2:3": 30, "6:9": 30}, "change": {"resizesRows": false}}},
+        {"do": {"setRowHeight": {"rows": ["4:5"], "height": 30}}, "expect": {"rowHeights": {"2:9": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §2 (SH-210): a height on every row is one run",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["1:1048576"], "height": 18.75}}, "expect": {"rowHeights": {"1:1048576": 18.75}}},
+        {"do": {"deleteRows": [4, 2]}, "expect": {"rowHeights": {"1:1048574": 18.75}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §2 (SH-210): rows inserted below a row of a height set by hand take it, and what is below moves; undo puts each back",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["3:3"], "height": 40}}},
+        {"do": {"setRowHeight": {"rows": ["6:7"], "height": 20}}},
+        {"do": {"insertRows": [3, 2]}, "expect": {"rowHeights": {"3:5": 40, "8:9": 20}, "change": {"resizesRows": true}}},
+        {"undo": "last", "expect": {"rowHeights": {"3:3": 40, "6:7": 20}}},
+        {"do": {"insertRows": [6]}, "expect": {"rowHeights": {"3:3": 40, "6:8": 20}}},
+        {"undo": "last"},
+        {"do": {"insertRows": [0]}, "expect": {"rowHeights": {"4:4": 40, "7:8": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §2 (SH-210): a deleted row's height goes with it, and undo brings it back",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["3:6"], "height": 40}}},
+        {"do": {"setRowHeight": {"rows": ["9:9"], "height": 20}}},
+        {"do": {"deleteRows": [4, 3]}, "expect": {"rowHeights": {"3:4": 40, "6:6": 20}, "change": {"resizesRows": true}}},
+        {"undo": "last", "expect": {"rowHeights": {"3:6": 40, "9:9": 20}}},
+        {"do": {"insertColumns": [0]}, "expect": {"rowHeights": {"3:6": 40, "9:9": 20}, "change": {"resizesRows": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §2 (SH-210): a height is more than 0 and at most 409.5 points",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["1:1"], "height": 409.5}}, "expect": {"rowHeights": {"1:1": 409.5}}},
+        {"do": {"setRowHeight": {"rows": ["1:1"], "height": 0}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setRowHeight": {"rows": ["1:1"], "height": -3}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setRowHeight": {"rows": ["1:1"], "height": 409.51}}, "expect": {"throws": {"refusal": "argument"}, "rowHeights": {"1:1": 409.5}}}
+      ]
+    },
+    {
+      "name": "ADR-0873, ADR-0048 (SH-211): the Sheet Document of version 20 records the heights as runs, and opens with them",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["3:5"], "height": 30}}},
+        {"do": {"setRowHeight": {"rows": ["7:7"], "height": 12.75}}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\",\"height\":30},{\"at\":\"7:7\",\"height\":12.75}],\"cells\":[]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"rowHeights": {"3:5": 30, "7:7": 12.75}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"7:7\",\"height\":12.75},{\"at\":\"3:4\",\"height\":30}],\"cells\":[]}"}, "expect": {"rowHeights": {"3:4": 30, "7:7": 12.75}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\",\"height\":0}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\",\"height\":9},{\"at\":\"5:6\",\"height\":9}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"C:D\",\"height\":9}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §5, ADR-0650 (SH-212): a Protected Sheet refuses a row height",
+      "steps": [
+        {"protect": true},
+        {"check": {"setRowHeight": {"rows": ["3:5"], "height": 30}}, "expect": {"refusal": {"reason": "sheetProtected"}}}
+      ]
+    },
+    {
+      "name": "ADR-0873, ADR-0331: a copy of a Sheet has its row heights",
+      "steps": [
+        {"do": {"setRowHeight": {"rows": ["3:5"], "height": 30}}},
+        {"do": {"copySheet": true}, "expect": {"stepSheet": "Sheet1 (2)"}},
+        {"on": "Sheet1 (2)", "read": true, "expect": {"rowHeights": {"3:5": 30}}}
+      ]
+    }
+  ]
+}

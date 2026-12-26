@@ -108,7 +108,9 @@ What this section said before is quoted beside each change.
      - **The corpus.** Any of ExSheet's Excel cases (`tests/ExSheet.Engine.Tests/ExcelCases`) is
        `uncertain` or `documented` without an `oracleSkip` that says why `oracle.ps1` cannot ask it. An
        `oracleSkip` that says "ask by keys" is no such reason, since `oracle.ps1 -Keys` asks the case;
-       nor is `engineDiffersByDecision`, since `oracle.ps1` asks that case too.
+       nor is `engineDiffersByDecision`, since `oracle.ps1` asks that case too. *(2026-12-25, decided with
+       the user: a case named in `verification/released-unasked.json`, released by decision before Excel is
+       asked, refuses no tag; ADR-0208's note of that date.)*
      - **The rows checked by hand.** For any row the Definition of Done checks by hand, at the tagged
        commit:
        - it has no record;
@@ -223,7 +225,7 @@ What this section said before is quoted beside each change.
 
 ### The family ships together *(added 2026-10-03)*
 
-A tag publishes seventeen packages, all at its one version *(sixteen until 2026-12-16, when ExPivot.Xlsx joined the train: the note of that date below; ten until 2026-10-19, when ExChart's three
+A tag publishes eighteen packages, all at its one version *(seventeen until 2026-12-24, when ExPivot.Chart joined the train, and sixteen until 2026-12-16, when ExPivot.Xlsx did: the notes of those dates below; ten until 2026-10-19, when ExChart's three
 joined the train: ADR-0283; thirteen until 2026-10-21, when ExBoard joined it: ADR-0340; fourteen until
 2026-10-24, when ExSheet.Xlsx and ExGrid.Data.Xlsx joined it: the note of that date below)*:
 
@@ -232,7 +234,7 @@ joined the train: ADR-0283; thirteen until 2026-10-21, when ExBoard joined it: A
 | ExGrid | `ExGrid`, `ExGrid.MudBlazor` |
 | ExSheet | `ExSheet.Engine`, `ExSheet`, `ExSheet.MudBlazor`, `ExSheet.Xlsx` |
 | The Snapshot | `ExGrid.Data`, `ExGrid.Data.Arrow`, `ExGrid.Data.Xlsx` |
-| ExPivot | `ExPivot.Engine`, `ExPivot`, `ExPivot.MudBlazor`, `ExPivot.Xlsx` |
+| ExPivot | `ExPivot.Engine`, `ExPivot`, `ExPivot.MudBlazor`, `ExPivot.Xlsx`, `ExPivot.Chart` |
 | ExChart | `ExChart.Engine`, `ExChart`, `ExChart.MudBlazor` |
 | ExBoard | `ExBoard` |
 
@@ -371,15 +373,20 @@ references a component.)*
 first carries it, making seventeen packages, and `@ex-grid/pivot-xlsx` joins npm's as a member of `packages/`. It
 references exactly the file layer and `ExPivot.Engine` it was built with, and no component.)*
 
+*(2026-12-24: `ExPivot.Chart`
+([ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md)) joins the train with the
+version that first carries it, making eighteen packages, and `@ex-grid/pivot-chart` joins npm's as a member of `packages/`,
+making twenty-five. It references exactly `ExPivot.Engine` and `ExChart.Engine` it was built with, and no component.)*
+
 *(2026-11-02, [ADR-0370](./0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md) section 5's
 note of that date: npm joins the train.)* A `v*` tag publishes, beside the sixteen NuGet packages and at the same
 version, every member of `packages/` not marked private, twenty-three that day, which ADR-0370 sections 5 and 9 had
 said the release would do and `release.yml` had not yet done. What holds for NuGet's holds for them:
 
-- **What CI tested is what is published.** CI's `script-core` job packs them with the tag's version and takes them as
-  a Consumer takes them (`tools/npm-package/check.mjs`), and the release's `publish-npm` job publishes exactly those
-  tarballs, refusing a set that is not every published member of `packages/` at the tag, in the order they depend on
-  one another, which is the order it publishes them in.
+- **What CI tested is what is published.** CI's `script-core` job (`npm-packages` since 2026-12-25, ADR-0920) packs them
+  with the tag's version and takes them as a Consumer takes them (`tools/npm-package/check.mjs`), and the release's
+  `publish-npm` job publishes exactly those tarballs, refusing a set that is not every published member of `packages/`
+  at the tag, in the order they depend on one another, which is the order it publishes them in.
 - **One version, exact pins.** A package's dependency on another of the family is exactly the version, as a
   `.nuspec`'s is `[version]`.
 - **Trusted Publishing, not a stored key.** Each package's Trusted Publisher on npmjs.com names this repository,
@@ -397,6 +404,8 @@ said the release would do and `release.yml` had not yet done. What holds for NuG
   over the version signed off from it, and the README's npm badge, which reads `next` beside NuGet's newest
   version, showed the candidate. npm moves a dist-tag through Trusted Publishing from npm 11.21.0, for a package
   whose Trusted Publisher allows npm dist-tag, so the move takes no stored key.)*
+  *(2026-12-26: the README gives the commands without a tag, and its badges read `latest` and NuGet's newest version
+  without a suffix, so it names what was signed off. It names `next` and `--prerelease` once, for the next version.)*
   *(2026-11-03: until then the admit job's `site` said it, the same question while only a stable version could
   publish the Docs Site. Once a prerelease could, ADR-0205, the two came apart: `0.1.1` after `0.2.0-beta.3`
   publishes no site and is still the latest stable line.)* One exception npm makes itself: a package's first version also takes `latest`, whatever its tag, and

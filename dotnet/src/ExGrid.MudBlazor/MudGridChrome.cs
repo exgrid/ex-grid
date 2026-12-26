@@ -126,7 +126,8 @@ public sealed class MudGridChrome : IGridChrome
         ArgumentNullException.ThrowIfNull(view);
         return builder =>
         {
-            builder.OpenElement(0, "input");
+            // A text of lines is edited in a text area, which keeps its line breaks (ADR-0879).
+            builder.OpenElement(0, view.Lines ? "textarea" : "input");
             builder.AddAttribute(1, "class", "mud-ex-editor");
             builder.AddAttribute(2, ScriptSlotAttributes.EditorField, "");
             builder.AddAttribute(3, "value", view.InitialText);
@@ -135,14 +136,14 @@ public sealed class MudGridChrome : IGridChrome
         };
     }
 
-    /// <summary>The Formula Bar's text field when the Script Core draws the grid (ADR-0410): the same bare input,
-    /// marked for the script, which hands it to the core. Its text, its name and its <c>readonly</c> are the core's,
+    /// <summary>The Formula Bar's text field when the Script Core draws the grid (ADR-0410): a bare text area, one line
+    /// high for every text, so one of lines keeps them (ADR-0879), marked for the script, which hands it to the core. Its text, its name and its <c>readonly</c> are the core's,
     /// set in the browser, and the stylesheet reads them there: the underline while it takes typing, dimmed while its
     /// text is borrowed. The core names it in the grid's words, not this Chrome's <see cref="Label"/>.</summary>
     public RenderFragment? FormulaBarText(GridFormulaBarTextView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return BarField("mud-ex-formula-bar-text", ScriptSlotAttributes.FormulaBarField);
+        return BarField("textarea", "mud-ex-formula-bar-text", ScriptSlotAttributes.FormulaBarField);
     }
 
     /// <summary>The Name Box when the Script Core draws the grid (ADR-0410): the same bare input, marked for the
@@ -151,7 +152,7 @@ public sealed class MudGridChrome : IGridChrome
     public RenderFragment? NameBox(GridNameBoxView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        return BarField("mud-ex-name-box", ScriptSlotAttributes.NameBoxField);
+        return BarField("input", "mud-ex-name-box", ScriptSlotAttributes.NameBoxField);
     }
 
     /// <summary>The completion list and the argument hint when the Script Core draws the grid (ADR-0410): the same
@@ -168,9 +169,9 @@ public sealed class MudGridChrome : IGridChrome
         };
     }
 
-    private static RenderFragment BarField(string className, string mark) => builder =>
+    private static RenderFragment BarField(string element, string className, string mark) => builder =>
     {
-        builder.OpenElement(0, "input");
+        builder.OpenElement(0, element);
         builder.AddAttribute(1, "class", className);
         builder.AddAttribute(2, mark, "");
         builder.CloseElement();
@@ -211,14 +212,26 @@ public sealed class MudGridChrome : IGridChrome
     {
         GridCommandIds.SortAscending => Icons.Material.Filled.ArrowUpward,
         GridCommandIds.SortDescending => Icons.Material.Filled.ArrowDownward,
+        GridCommandIds.InsertRowsAbove => Icons.Material.Filled.VerticalAlignTop,
+        GridCommandIds.InsertRowsBelow => Icons.Material.Filled.VerticalAlignBottom,
+        GridCommandIds.DeleteRows => Icons.Material.Filled.DeleteOutline,
         GridCommandIds.ClearFilter => Icons.Material.Filled.FilterListOff,
         GridCommandIds.Hide => Icons.Material.Filled.VisibilityOff,
         GridCommandIds.Pin => Icons.Material.Filled.PushPin,
+        GridCommandIds.PinTrailing => Icons.Material.Filled.PushPin,
         GridCommandIds.Unpin => Icons.Material.Outlined.PushPin,
         GridCommandIds.SizeToFit => Icons.Material.Filled.FitScreen,
         GridCommandIds.MoveLeft => Icons.Material.Filled.KeyboardArrowLeft,
         GridCommandIds.MoveRight => Icons.Material.Filled.KeyboardArrowRight,
         GridCommandIds.ColumnWidth => Icons.Material.Filled.SettingsEthernet,
+        GridCommandIds.GroupBy => Icons.Material.Filled.PlaylistAdd,
+        GridCommandIds.Ungroup => Icons.Material.Filled.PlaylistRemove,
+        GridCommandIds.AddComputedColumn => Icons.Material.Filled.Functions,
+        GridCommandIds.EditComputedColumn => Icons.Material.Filled.Edit,
+        GridCommandIds.RemoveComputedColumn => Icons.Material.Filled.Delete,
+        GridCommandIds.Columns => Icons.Material.Filled.ViewColumn,
+        GridCommandIds.RowHeight => Icons.Material.Filled.Height,
+        GridCommandIds.FitRowHeight => Icons.Material.Filled.FitScreen,
         GridCommandIds.Copy => Icons.Material.Filled.ContentCopy,
         GridCommandIds.CopyWithHeaders => Icons.Material.Filled.CopyAll,
         GridCommandIds.Paste => Icons.Material.Filled.ContentPaste,

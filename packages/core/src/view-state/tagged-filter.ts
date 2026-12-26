@@ -4,6 +4,7 @@
 
 import { ticksOfTemporal, type SnapshotDecimal } from '@ex-grid/data';
 import type { FilterClause, GridFilter } from '../query/filter';
+import { mapFilterSpecs } from '../query/filter-group';
 import type { FilteredColumn } from './engine-values';
 import { exactDecimalDigits, significantDigits } from './engine-values';
 import { integerRanges } from './operand-text';
@@ -26,7 +27,7 @@ const unixEpochTicks = 621_355_968_000_000_000n;
  */
 export function taggedFilterOf(filter: GridFilter | undefined, columnOf: (column: string) => FilteredColumn | undefined): GridFilter | undefined {
     if (filter === undefined) return undefined;
-    const specs = Object.entries(filter.columns).map(([name, spec]) => {
+    return mapFilterSpecs(filter, (name, spec) => {
         const column = columnOf(name);
         if (column === undefined) throw new TypeError(`The filter is on column '${name}', which the grid does not have.`);
         const clauses = spec.clauses.map((clause): FilterClause => {
@@ -37,9 +38,8 @@ export function taggedFilterOf(filter: GridFilter | undefined, columnOf: (column
                 ...(values === undefined ? {} : { values: values.map(one => (one === null ? null : tagged(one, column, name))) }),
             };
         });
-        return [name, { ...spec, clauses }] as const;
+        return { ...spec, clauses };
     });
-    return { ...filter, columns: Object.fromEntries(specs) };
 }
 
 function tagged(value: unknown, column: FilteredColumn, name: string): ViewStateOperand {

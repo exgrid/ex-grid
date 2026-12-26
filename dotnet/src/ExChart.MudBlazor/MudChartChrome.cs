@@ -10,7 +10,7 @@ namespace ExChart.MudBlazor;
 /// toggle, Reset range and View as table as text <c>MudButton</c>s, the downloads as a <c>MudButtonGroup</c>, and
 /// Chart Filters' ends as native fields in MudBlazor's outline, which the chart's script writes and reads (text in the
 /// axis' own writing, or a select of the categories on a category axis), with the axis switch — and the content of
-/// the chart's context menu.
+/// the chart's context menu. A 3D surface takes it too (ADR-0969), for its toolbar and its slices' chart.
 ///
 /// <para>It draws what ExChart hands it and calls back. Which commands there are, what a typed range
 /// means, what is refused and where the menu opens are ExChart's; swapping this Chrome for the
@@ -64,7 +64,17 @@ public sealed class MudChartChrome : IChartChrome
     {
         ChartCommandIds.Filters => Icons.Material.Filled.FilterList,
         ChartCommandIds.ResetRange => Icons.Material.Filled.ZoomOutMap,
+        ChartCommandIds.Select => Icons.Material.Filled.HighlightAlt,
+        ChartCommandIds.ClearSelection => Icons.Material.Filled.Deselect,
+        ChartCommandIds.Draw => Icons.Material.Filled.Draw,
+        ChartCommandIds.ClearDrawings => Icons.Material.Filled.LayersClear,
+        ChartCommandIds.EditDrawingText => Icons.Material.Filled.Edit,
+        ChartCommandIds.DeleteDrawing => Icons.Material.Filled.Delete,
         ChartCommandIds.Table => Icons.Material.Filled.TableChart,
+        ChartCommandIds.ContourMap => Icons.Material.Filled.Layers,
+        ChartCommandIds.Difference => Icons.Material.Filled.Difference,
+        ChartCommandIds.ResetView => Icons.Material.Filled.ZoomOutMap,
+        ChartCommandIds.CompareSlices => Icons.Material.Filled.StackedLineChart,
         ChartCommandIds.DownloadCsv => Icons.Material.Filled.Description,
         ChartCommandIds.DownloadSvg => Icons.Material.Filled.Image,
         ChartCommandIds.DownloadPng => Icons.Material.Filled.Image,

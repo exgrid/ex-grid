@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { BASE_URL, HOSTING, HOST_LOG, HOST_PORT, LATENCY_CONTROL_URL, REACT, SERVER } from './hosting.mjs';
+import { readTextContrast } from './text-contrast.mjs';
 
 // What every spec shares: the console capture that CON-1/2/3/6 are read from, the two
 // records a run writes — console.json and metrics.json — under one directory, and the app a
@@ -27,16 +28,37 @@ export const RECORD_DIR = (() => {
     return `../../verification/${day}-${platform}`;
 })();
 
-// Several tests write each file and the read-modify-write below is not atomic. It is
-// safe only because playwright.config.mjs pins `workers: 1, fullyParallel: false` — one
-// of the reasons it does (ADR-0056). If that ever relaxes, this needs a lock, and the
-// symptom will be a key missing from a record.
+// Several tests write each file, one worker of them in each of the run's lanes (ADR-0920), and the
+// read-modify-write below is not atomic: two at once would drop a key from a record. So one writes at
+// a time, holding the file's lock, a directory beside it, which only one process can make. A write takes
+// a millisecond, so a lock that stands for ten seconds was left by a worker that died inside one, and
+// that is said rather than waited out or written past.
 function update(file, change) {
     fs.mkdirSync(RECORD_DIR, { recursive: true });
     const path = `${RECORD_DIR}/${file}`;
-    const all = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
-    change(all);
-    fs.writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+    const lock = `${path}.lock`;
+    const until = Date.now() + 10_000;
+    for (;;) {
+        try {
+            fs.mkdirSync(lock);
+            break;
+        } catch (error) {
+            if (error.code !== 'EEXIST') {
+                throw error;
+            }
+            if (Date.now() > until) {
+                throw new Error(`${lock} has stood for ten seconds: a worker ended while it wrote ${file}. Remove it, and read the record for a key it lacks.`);
+            }
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+        }
+    }
+    try {
+        const all = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
+        change(all);
+        fs.writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+    } finally {
+        fs.rmdirSync(lock);
+    }
 }
 
 /** Merges observational numbers into metrics.json under the project's key. */
@@ -232,17 +254,47 @@ function leavesCircuits(context) {
     return context;
 }
 
+// WebKit asks nobody before a page writes the clipboard on a press, or reaches this machine, and Firefox nobody before it
+// reads the clipboard either, so Playwright knows none of those names there and refuses them. Only what an engine asks for
+// is granted.
+const NEVER_ASKED = {
+    webkit: ['clipboard-write', 'local-network-access'],
+    firefox: ['clipboard-read', 'clipboard-write', 'local-network-access'],
+};
+
+/**
+ * The context `browser` makes. In WebKit, Safari's engine, and in Firefox it is asked only what that engine knows
+ * (ADR-0017): the permissions it has, and never the DevTools protocol, which is Chromium's. A test that reads or drives
+ * the browser through that asks nothing they could answer, so the call that opens a session skips the test, saying so.
+ */
+async function newContext(browser, options) {
+    const engine = browser.browserType().name();
+    if (engine === 'chromium') {
+        const context = await browser.newContext(options);
+        await readTextContrast(context);
+        return context;
+    }
+    const asked = (permissions) => permissions.filter((name) => !NEVER_ASKED[engine].includes(name));
+    const context = await browser.newContext({ ...options, ...(options?.permissions ? { permissions: asked(options.permissions) } : {}) });
+    const grant = context.grantPermissions.bind(context);
+    context.grantPermissions = (permissions, ...rest) => grant(asked(permissions), ...rest);
+    context.newCDPSession = async () => {
+        base.info().skip(true, 'it reads or drives the browser through the DevTools protocol, which is Chromium\'s alone');
+    };
+    return context;
+}
+
 /**
  * A browser context of a spec's own, beside the file's: the browser's, with the given options, whose `close` closes its
  * pages and leaves their circuits, answered by the host, so no circuit outlives its page (CON-6). A spec makes its
  * contexts with this, not `browser.newContext` (the spec lint).
  */
 export async function ownContext(browser, options) {
-    return leavesCircuits(await browser.newContext(options));
+    return leavesCircuits(await newContext(browser, options));
 }
 
 async function harnessContext(browser, options) {
-    const context = leavesCircuits(widened(await browser.newContext({ ...options, baseURL: BASE_URL })));
+    const context = leavesCircuits(widened(await newContext(browser, { ...options, baseURL: BASE_URL })));
     await context.addInitScript(() => {
         if (window !== window.top) return;
         window.addEventListener('pointerdown', (event) => {
@@ -453,16 +505,23 @@ function listen(page, sinkOf) {
 
 // The console verdict every test ends with, and its entry in console.json. Soft: every check
 // is reported, and the record is written whatever the others found.
-function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHostLog, expectedWarnings, expectedErrors = [], expectedPageErrors = [] }, testInfo) {
+function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHostLog, expectedWarnings, expectedErrors = [], allowedErrors = [], expectedPageErrors = [] }, testInfo) {
     // An uncaught error a library raises by design, provoked on purpose by the test that pins it (Blazor's
     // send on a connection that is down, ADR-0240 section 11), is named by expectedPageErrors, as an error
     // the browser writes is by expectedErrors.
-    const pageErrors = allPageErrors.filter((text) => !expectedPageErrors.some((pattern) => pattern.test(text)));
+    //
+    // On the Blazor hosts WebKit says, while a page's stylesheet is still loading, that a ResizeObserver's round was
+    // not finished: it lays nothing out until the stylesheet is in or a script reads a size, and MudBlazor's tabs read
+    // one inside their own observer (2026-12-25; with that observer kept from running, nothing is said). The boxes are
+    // told in the next frame. The React host, whose grid is the same, is still held to CON-4 there, and Chrome on both.
+    const lateStylesheet = !REACT && testInfo.project.use.browserName === 'webkit' ? [/^(Error: )?ResizeObserver loop completed with undelivered notifications\.$/] : [];
+    const pageErrors = allPageErrors.filter((text) => ![...expectedPageErrors, ...lateStylesheet].some((pattern) => pattern.test(text)));
     // A console error the browser writes by design, provoked on purpose by the test that pins it
     // (a script the import map's integrity refuses, ADR-0123), is named by expectedErrors: not a
-    // CON-1 failure, and asserted to appear. Any other error still fails the test.
+    // CON-1 failure, and asserted to appear. One that only some builds of a browser write, of
+    // themselves, is named by allowedErrors, and need not appear. Any other error still fails the test.
     const allErrors = messages.filter((m) => m.type === 'error');
-    const errors = allErrors.filter((m) => !expectedErrors.some((pattern) => pattern.test(m.text)));
+    const errors = allErrors.filter((m) => ![...expectedErrors, ...allowedErrors].some((pattern) => pattern.test(m.text)));
     // What a test names must appear, unless the test was skipped before it could be provoked.
     const ran = testInfo.status !== 'skipped';
     const warnings = messages.filter((m) => m.type === 'warning');
@@ -1111,6 +1170,10 @@ function holdForcedPresses(page) {
 // session attached before can still end that script (endHungScript).
 const hangSessions = new WeakMap();
 async function watchForHang(page) {
+    if (page.context().browser().browserType().name() !== 'chromium') {
+        hangSessions.set(page, { refused: 'only Chromium has a session that could' });
+        return;
+    }
     hangSessions.set(page, await page.context().newCDPSession(page).then(
         (session) => ({ session }),
         (error) => ({ refused: `its session could not be attached when the page opened: ${error.message}` })));
@@ -1343,7 +1406,6 @@ async function sharedPage(app, context, viewport, use, options, testInfo) {
 // a host by default and none is left out by default.
 export const BEHAVIOUR = '@behaviour';
 export const BLAZOR = '@blazor';
-export { SPREAD } from './tags.mjs';
 
 /** A test run under each Chrome, named `mud` or `MudBlazor` for ExGrid.MudBlazor's: the built-in one is a behaviour spec, the MudBlazor one a Blazor one. */
 export const chromeHost = (chrome) => (/mud/i.test(chrome) ? BLAZOR : BEHAVIOUR);
@@ -1413,6 +1475,7 @@ export const test = base.extend({
     // A console error the browser writes by design, provoked on purpose by the test that pins it,
     // and named here the same way: not a CON-1 failure, and asserted to appear.
     expectedErrors: [[], { option: true }],
+    allowedErrors: [[], { option: true }],
     // Uncaught errors a test provokes on purpose, by pattern; each must appear.
     expectedPageErrors: [[], { option: true }],
     // A change a test makes outside its own page without alterPage, provoked on purpose by the
@@ -1448,8 +1511,8 @@ export const test = base.extend({
         await use(context);
         await context.clearPermissions().catch(() => { });
     },
-    page: async ({ app, context, viewport, freshDocument, hostStreams, expectedHostLog, expectedWarnings, expectedErrors, expectedPageErrors, expectedLeaks }, use, testInfo) => {
-        const options = { expectedHostLog, expectedWarnings, expectedErrors, expectedPageErrors, expectedLeaks };
+    page: async ({ app, context, viewport, freshDocument, hostStreams, expectedHostLog, expectedWarnings, expectedErrors, allowedErrors, expectedPageErrors, expectedLeaks }, use, testInfo) => {
+        const options = { expectedHostLog, expectedWarnings, expectedErrors, allowedErrors, expectedPageErrors, expectedLeaks };
         wire.streams = hostStreams;
         try {
             if (viewport === null || freshDocument) {
@@ -1462,6 +1525,32 @@ export const test = base.extend({
         }
     },
 });
+
+/**
+ * Puts the pointer at a plot's left edge and then at its right one, and expects the tooltip to name `ends` there, times
+ * that `read` turns into milliseconds, no more than `within` out. Chromium takes the pointer to 0.2 px of an edge. The
+ * others take a whole pixel, up to one away, and the tooltip names the position nearest it: so there an end may be out by
+ * a pixel's worth of the plot and half of `step`, the longest time between two positions. A year on 650 px is half a day
+ * to the pixel, and the day before is the nearer.
+ */
+export async function expectPlotEnds(page, chart, ends, { read = Date.parse, within = 0, step = 3 * 86_400_000 } = {}) {
+    const { x, y, width, height } = await chart.locator('.ex-chart-hit').first().boundingBox();
+    const [from, to] = ends.map(read);
+    const whole = page.context().browser().browserType().name() !== 'chromium';
+    const slack = within + (whole ? ((to - from) / width) + (step / 2) : 0);
+    const inside = whole ? [Math.ceil(x), Math.ceil(x + width) - 1] : [x + 0.2, x + width - 0.2];
+    for (const [at, end] of [[inside[0], from], [inside[1], to]]) {
+        await page.mouse.move(at, y + (height / 2));
+        await expect.poll(async () => Math.abs(read(await chart.locator('.ex-chart-tooltip-position').textContent()) - end),
+            { message: `the plot's ${end === from ? 'left' : 'right'} edge is at ${end === from ? ends[0] : ends[1]}` }).toBeLessThanOrEqual(slack);
+    }
+}
+
+/** The name a page saves a file under. Playwright's WebKit for Ubuntu hands it on with `_` for each space; the page asks for the space. */
+export function savedName(download) {
+    const name = download.suggestedFilename();
+    return download.page().context().browser().browserType().name() === 'webkit' ? name.replaceAll('_', ' ') : name;
+}
 
 /**
  * Ticks or unticks a pivot box — a Field List entry, Defer Layout Update, a box in a Filter… panel —
@@ -1553,14 +1642,26 @@ export async function revealRepainted(page) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+/** Why a test that scrolls the Sheet by a few pixels, and reads where a row then stands, is skipped in Firefox. */
+export const SHEET_COMPRESSED = 'Firefox holds a header a quarter as far down as Chrome does, so the Sheet\'s million rows are compressed there (ADR-0053) and move by more than the scroll';
+
+/**
+ * The Layout Ceiling a grid (its `.ex-grid` root) is told (ADR-0053), read off its probes: the first's height, or half the
+ * tallest of the others' in Firefox, which lays the first out at nothing. Read from layout: a rect is single precision, and
+ * that far down moves in steps.
+ */
+export const layoutCeiling = (grid) => grid.evaluate((root) => {
+    const [first, ...lower] = [...root.querySelectorAll(':scope > .ex-ceiling-probe > div')].map((probe) => probe.offsetHeight);
+    return first > 0 ? first : Math.max(...lower) / 2;
+});
+
 export async function layoutCeilingTold(grid) {
-    await expect.poll(() => grid.evaluate((root) => {
+    await expect.poll(async () => grid.evaluate((root, ceiling) => {
         const spacer = root.querySelector(':scope > .ex-scroller > .ex-spacer');
         // The custom property the height is declared through, which reads back as written (ADR-0590).
         const declared = Number(/(?:^|[;\s])--ex-spacer-height:\s*([\d.]+)px/.exec(spacer.getAttribute('style') ?? '')?.[1]);
-        const ceiling = root.querySelector(':scope > .ex-ceiling-probe > div').getBoundingClientRect().height;
         return declared <= ceiling;
-    }), { message: 'the grid was never told its Layout Ceiling (ADR-0053)', timeout: 10_000 }).toBe(true);
+    }, await layoutCeiling(grid)), { message: 'the grid was never told its Layout Ceiling (ADR-0053)', timeout: 10_000 }).toBe(true);
 }
 
 // The rows a grid's ARIA count holds before its first data row (ADR-0033, decided with the user
@@ -1583,6 +1684,50 @@ export const dataRowCount = (grid) => grid.evaluate((root) => {
 // The painted row at `row`, 0-based among the data rows, of a grid with `headerRows` header rows
 // (headerRowsOf): its aria-rowindex counts the header's rows first (ADR-0033).
 export const rowAt = (grid, row, headerRows) => grid.locator(`.ex-row[aria-rowindex="${row + 1 + headerRows}"]`);
+
+/**
+ * Scrolls a grid (its `.ex-grid` root) to a share of its way down, from 0 to 1, and returns once the rows the grid
+ * painted fill what is in view. `settled` alone does not say so: it answers for the inputs of the key gate, and the
+ * browser tells a scroll in its next frame, so until then the grid is settled at the place it left.
+ */
+export async function scrollToShare(grid, share) {
+    await grid.locator(':scope > .ex-scroller').evaluate((scroller, to) => {
+        scroller.scrollTop = to * (scroller.scrollHeight - scroller.clientHeight);
+    }, share);
+    await expect.poll(() => grid.evaluate((root) => {
+        const scroller = root.querySelector(':scope > .ex-scroller');
+        const top = scroller.querySelector('.ex-header').getBoundingClientRect().bottom;
+        const bottom = scroller.getBoundingClientRect().top + scroller.clientHeight;
+        const boxes = [...root.querySelectorAll('.ex-row')].map((row) => row.getBoundingClientRect());
+        return boxes.some((box) => box.top <= top + 1) && boxes.some((box) => box.bottom >= bottom - 1);
+    }), { message: `the grid never painted the rows at ${share} of its way down`, timeout: 10_000 }).toBe(true);
+    await settled(grid);
+}
+
+/**
+ * How many pixels of rows a grid (its `.ex-grid` root) shows for a pixel of scrolling, `k`, and its row height: 1 below the
+ * Layout Ceiling, k = (H − V) / (S − V − 2) above it, as scrollRowToTop below says (ADR-0053). Where the grid scrolls by
+ * itself it stops on a whole pixel, so a row it brings to an edge stands less than k px clear of it.
+ */
+export async function compressionOf(grid) {
+    await layoutCeilingTold(grid);
+    return grid.evaluate((root, headerRows) => {
+        const px = (style, name) => {
+            const m = new RegExp(`(?:^|[;\\s])${name}:\\s*([\\d.]+)px`).exec(style ?? '');
+            if (!m) throw new Error(`no ${name} in the style attribute "${style}"`);
+            return Number(m[1]);
+        };
+        const scroller = root.querySelector(':scope > .ex-scroller');
+        const spacer = scroller.querySelector(':scope > .ex-spacer');
+        const header = spacer.querySelector(':scope > .ex-header');
+        const band = header ? header.getBoundingClientRect().height : 0;
+        const rowHeight = px(root.getAttribute('style'), '--ex-row-height');
+        const contentHeight = (Number(spacer.querySelector(':scope > .ex-table')?.getAttribute('aria-rowcount')) - headerRows) * rowHeight;
+        const scrollHeight = px(spacer.getAttribute('style'), '--ex-spacer-height') - band;
+        const readable = scroller.clientHeight - band;
+        return { k: contentHeight > scrollHeight ? (contentHeight - readable) / (scrollHeight - readable - 2) : 1, rowHeight };
+    }, await headerRowsOf(grid));
+}
 
 // Scrolls a grid (its `.ex-grid` root) so that `row`, 0-based among the rows its scrollbar spans,
 // is the top row of the readable area — through ADR-0053's mapping, never as row × row height.
@@ -1608,31 +1753,22 @@ export const rowAt = (grid, row, headerRows) => grid.locator(`.ex-row[aria-rowin
 // Until it has, a row stands where the old slice put it: a box read in that moment and a picture
 // taken after it were rows apart, and at 150% on the Server host the Sheet's lines read nothing
 // where they were (CI, 2026-10-01; locally behind an 80 ms round trip, 22 of 26 line tests).
+//
+// And once that paint is the last of the scroll. A jump past the painted slice is a fling (ADR-0004): its rows are
+// Placeholders until the scroll has stood still for 150 ms, and are then built again, every cell a new element. A
+// Pinned Column's cell stands in a Placeholder too, so its box was read as the row went, and there was none (VZ-83,
+// ADR-0451, the hunt of 2026-12-25).
 export async function scrollRowToTop(grid, row) {
-    await layoutCeilingTold(grid);
+    const { k, rowHeight } = await compressionOf(grid);
     const headerRows = await headerRowsOf(grid);
-    const scrolled = await grid.evaluate((root, { row, headerRows }) => {
-        const px = (style, name) => {
-            const m = new RegExp(`(?:^|[;\\s])${name}:\\s*([\\d.]+)px`).exec(style ?? '');
-            if (!m) throw new Error(`no ${name} in the style attribute "${style}"`);
-            return Number(m[1]);
-        };
-        const scroller = root.querySelector(':scope > .ex-scroller');
-        const spacer = scroller.querySelector(':scope > .ex-spacer');
-        const header = spacer.querySelector(':scope > .ex-header');
-        const band = header ? header.getBoundingClientRect().height : 0;
-        const rowHeight = px(root.getAttribute('style'), '--ex-row-height');
-        const contentHeight = (Number(root.querySelector(':scope > .ex-scroller > .ex-spacer > .ex-table')?.getAttribute('aria-rowcount')) - headerRows) * rowHeight;
-        const scrollHeight = px(spacer.getAttribute('style'), '--ex-spacer-height') - band;
-        const readable = scroller.clientHeight - band;
-        const k = contentHeight > scrollHeight ? (contentHeight - readable) / (scrollHeight - readable - 2) : 1;
+    const scrolled = await grid.locator(':scope > .ex-scroller').evaluate((scroller, { row, k, rowHeight }) => {
         const content = row * rowHeight + (k > 1 ? 1 : 0);
         scroller.scrollTop = Math.ceil(content / k);
         for (let i = 0; i < 4 && scroller.scrollTop * k < content; i++) {
             scroller.scrollTop = Math.ceil(scroller.scrollTop) + 1;
         }
         return { scrollTop: scroller.scrollTop, k };
-    }, { row, headerRows });
+    }, { row, k, rowHeight });
     // Where the row stands is no witness: scrolled to row 0 at 150% it moves 0.42 px, and the slice
     // is rounded to a device pixel, a third of a pixel either way. The grid's own word is: the
     // offset it wrote on the Viewport before rounding (ExGrid.razor, ViewportStyle), which with the
@@ -1648,5 +1784,6 @@ export async function scrollRowToTop(grid, row) {
         const s = scroller.scrollTop;
         return Math.abs(Number(written[1]) + inside - (row * rowHeight - s * k + s)) < 0.1;
     }, { row, k: scrolled.k, headerRows }), { message: `the grid never painted row ${row} for the offset the browser holds (ADR-0053)`, timeout: 10_000 }).toBe(true);
+    await settled(grid);
     return scrolled;
 }

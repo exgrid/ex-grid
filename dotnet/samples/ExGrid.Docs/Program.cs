@@ -29,6 +29,8 @@ builder.RootComponents.Add<MudExChartStylesheet>("head::after");
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<FrameworkMemory>();
 builder.Services.AddScoped<DocsState>();
+// What the Examples that open a file fetch it with, from this site's own files.
+builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 var host = builder.Build();
 // The framework the reader chose last time (ADR-0350 §12), read before the first render draws a page.

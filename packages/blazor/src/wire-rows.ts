@@ -6,8 +6,8 @@
 // without, nor holds every row it ever sent.
 
 import {
-    actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type DateType, type EditVerdict, type FilterUi,
-    type GridAction, type GridColumn, type GridColumnWidth, type GridTemplate, type RowKey, type RowKind,
+    actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type ComputedColumnDefinition, type DateType, type EditVerdict, type FilterUi,
+    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type DateEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridColumnWrap, type GridTemplate, type RowKey, type RowKind,
 } from '@ex-grid/core';
 import { rowKeyOf, valueKey, valueOf } from './wire-values';
 
@@ -34,6 +34,10 @@ export interface BlazorRow {
     readonly marked: boolean | undefined;
     /** Whether the row's toggle shows it open, where the Consumer draws one in it (ADR-0710). */
     readonly open: boolean | undefined;
+    /** How deep the row stands, where the Consumer answers a depth other than 0 (ADR-0860). */
+    readonly depth: number | undefined;
+    /** The name its toggle is called by, where it draws one and the Consumer names it (ADR-0801). */
+    readonly toggleLabel: string | undefined;
     /** Each cell's Font, Fill and Borders, in the columns' order, where the Consumer answers one other than none for
      * any of them (ADR-0050 item 15): `null` is none. */
     readonly appearances: readonly (CellAppearance | null)[] | undefined;
@@ -66,6 +70,10 @@ export interface WireRow {
     readonly m?: boolean;
     /** Whether the row's toggle shows it open, where it draws one (ADR-0710). */
     readonly e?: boolean;
+    /** How deep the row stands, where that is not 0 (ADR-0860). */
+    readonly d?: number;
+    /** The name its toggle is called by, where it draws one and the Consumer names it (ADR-0801). */
+    readonly l?: string;
     /** For each column whose values .NET tones, the tone of the cell's value, `null` where the column tones nothing or
      * the cell is Blank (ADR-0006). */
     readonly o?: readonly (CellTone | null)[];
@@ -95,10 +103,15 @@ export interface WireColumn {
     readonly filterUi: FilterUi;
     readonly dateType: DateType;
     readonly queryable: boolean;
+    /** False where the user may not group by the column (ADR-0862). */
+    readonly groupable?: false;
     readonly format: string | null;
     /** Whether .NET judges a commit into the column (ADR-0034): the core asks, and the commit is pending until .NET
      * has answered (ADR-0380 section 5). */
     readonly validates?: true;
+    /** How the column's cells are written (ADR-0850): the core's own declaration, except that a list with no `choices` is
+     * one .NET answers for the row an edit opens on. */
+    readonly editor?: NumberEditor | CheckboxEditor | DateEditor | (Omit<ChoiceEditor<BlazorRow>, 'choices'> & { readonly choices?: readonly string[] });
     readonly actions?: readonly GridAction[];
     /** Whether .NET answers which of the column's actions a row carries (ADR-0020's note of 2026-12-10): each row
      * carries the positions of those it withholds, as it carries a cell's state. */
@@ -111,11 +124,20 @@ export interface WireColumn {
     readonly tone?: true;
     /** Whether the column is the Mark Column (ADR-0043). */
     readonly mark?: true;
+    /** What a Computed Column was made from (ADR-0894): the grid's form reads it, and the values are computed in .NET. */
+    readonly computed?: ComputedColumnDefinition;
+    /** How the column's text wraps, absent where it stands on one line (ADR-0872). */
+    readonly wrap?: GridColumnWrap;
+    /** Whether rows one after another that hold the same value in the column show it once (ADR-0878). */
+    readonly repeatsOnce?: true;
 }
 
 /** .NET's verdict on a commit into `column` of `row`, asked across the wire: `signal` aborts as the user cancels the
  * commit (ADR-0380 section 3). */
 export type VerdictOf = (row: BlazorRow, column: string, text: string, signal: AbortSignal) => Promise<EditVerdict>;
+
+/** .NET's choices for `column` of `row`, asked across the wire as an edit opens there (ADR-0850). */
+export type ChoicesOf = (row: BlazorRow, column: string) => Promise<readonly string[]>;
 
 /** One column's texts, by the value they are the text of. C#'s format is a function of the value alone, so a
  * value is shown one way wherever it stands. A text is kept while a row the grid can still read holds its value,
@@ -212,13 +234,15 @@ export class ColumnSet {
     #version = 0;
     readonly #verdict: VerdictOf | undefined;
     readonly #template: GridTemplate<BlazorRow> | undefined;
+    readonly #choices: ChoicesOf | undefined;
     readonly #valueLists = new Map<string, TextHolding>();
     readonly #awaited: { readonly version: number; readonly reached: () => void }[] = [];
 
     /** `verdict` asks .NET to judge a commit, for the columns it says it validates; `template` mounts a Template cell's
-     * content, which .NET draws, for the columns it says it templates. */
-    constructor(verdict?: VerdictOf, template?: GridTemplate<BlazorRow>) {
+     * content, which .NET draws, for the columns it says it templates; `choices` asks .NET for a row's choices. */
+    constructor(verdict?: VerdictOf, template?: GridTemplate<BlazorRow>, choices?: ChoicesOf) {
         this.#verdict = verdict;
+        this.#choices = choices;
         this.#template = template;
     }
 
@@ -238,7 +262,7 @@ export class ColumnSet {
             const signature = JSON.stringify(wire);
             const kept = before.get(signature);
             if (kept !== undefined && this.#held.indexOf(kept) === index) return kept;
-            return columnOf(wire, index, signature, this.#verdict, this.#template);
+            return columnOf(wire, index, signature, this.#verdict, this.#template, this.#choices);
         }));
         this.#indexes = new Map(this.#held.map((held, index) => [held.column, index]));
         this.#named = new Map(this.#held.map((held, index) => [held.column.name, index]));
@@ -310,6 +334,15 @@ export class ColumnSet {
         }
     }
 
+    /** The columns at `places`, each with the texts it keeps, where .NET formats it. */
+    textsAt(places: readonly number[]): readonly { readonly name: string; readonly texts: FormatTexts | undefined }[] {
+        return places.map(place => {
+            const held = this.#held[place];
+            if (held === undefined) throw new Error(`Internal: a copy reads column ${place} of the ${this.#held.length} .NET declared.`);
+            return { name: held.column.name, texts: held.texts };
+        });
+    }
+
     /** Holds the texts of a column's values, sent without their rows (the filter's value list), in place of the
      * list before it: the filter panel shows one list of a column at a time. */
     holdColumnTexts(name: string, values: readonly unknown[], texts: readonly unknown[]): void {
@@ -342,6 +375,7 @@ export class ColumnSet {
 
 function columnOf(
     wire: WireColumn, index: number, signature: string, verdict: VerdictOf | undefined, template: GridTemplate<BlazorRow> | undefined,
+    choices: ChoicesOf | undefined,
 ): HeldColumn {
     if (wire.actions !== undefined) {
         const options = { header: wire.header, width: wire.width };
@@ -375,7 +409,10 @@ function columnOf(
         headerAlign: wire.headerAlign,
         filterUi: wire.filterUi,
         queryable: wire.queryable,
+        ...(wire.groupable === false ? { groupable: false } : {}),
         ...(wire.type === 'date' ? { dateType: wire.dateType } : {}),
+        ...(wire.wrap === undefined ? {} : { wrap: wire.wrap }),
+        ...(wire.repeatsOnce === true ? { repeatedValues: 'once' as const } : {}),
         value: (row: BlazorRow) => cellOf(row, index),
         ...(texts === undefined ? {} : { format: (value: unknown) => texts.textOf(value) }),
         // A tone .NET read of the value, as a text it formatted: the core asks it of a value a painted row holds.
@@ -383,9 +420,20 @@ function columnOf(
         ...(wire.validates === true && verdict !== undefined
             ? { validate: (row: BlazorRow, text: string, signal: AbortSignal) => verdict(row, name, text, signal) }
             : {}),
+        ...(wire.editor === undefined ? {} : { editor: editorOf(wire.editor, name, choices) }),
         ...(wire.template === true && template !== undefined ? { template } : {}),
+        ...(wire.computed === undefined ? {} : { computed: wire.computed }),
     });
     return { signature, column, texts, tones };
+}
+
+// The column's editor as the core takes one: a list with no choices of its own asks .NET for the row's (ADR-0850).
+function editorOf(wire: NonNullable<WireColumn['editor']>, column: string, ask: ChoicesOf | undefined): ColumnEditor<BlazorRow> {
+    if (wire.kind !== 'choice') return wire;
+    const { choices } = wire;
+    if (choices !== undefined) return { ...wire, choices };
+    if (ask === undefined) throw new TypeError(`.NET declared column '${column}' answers its choices by row, and nothing here asks it.`);
+    return { ...wire, choices: row => ask(row, column) };
 }
 
 function toneOf(text: string): CellTone {
@@ -394,14 +442,101 @@ function toneOf(text: string): CellTone {
 }
 
 function cellOf(row: BlazorRow, index: number): unknown {
+    if (row instanceof CopiedRow) return row.valueAt(index);
     if (index >= row.cells.length) throw new Error(`Internal: a row of ${row.cells.length} cells was read at column ${index}.`);
     return row.cells[index];
 }
 
+/**
+ * A row read for a copy (ADR-0980): the values of the copied columns and nothing else, since a copy may read a million rows and
+ * reads nothing more of any. .NET sent no id with it, so it names no row back, and anything else asked of it is a defect said by
+ * name rather than an absence that would read as an answer.
+ */
+class CopiedRow implements BlazorRow {
+    readonly #answer: CopiedCells;
+    readonly #at: number;
+
+    constructor(answer: CopiedCells, at: number) {
+        this.#answer = answer;
+        this.#at = at;
+    }
+
+    valueAt(column: number): unknown {
+        return this.#answer.valueAt(this.#at, column);
+    }
+
+    get id(): number { return this.#unread('id'); }
+    get key(): RowKey | undefined { return this.#unread('Row Key'); }
+    get cells(): readonly unknown[] { return this.#unread('whole row'); }
+    get states(): readonly CellState[] | undefined { return this.#unread('Cell States'); }
+    get withheld(): BlazorRow['withheld'] { return this.#unread('withheld actions'); }
+    get table(): readonly unknown[] | undefined { return this.#unread('Linked Table row'); }
+    get kind(): RowKind | undefined { return this.#unread('Row Kind'); }
+    get marked(): boolean | undefined { return this.#unread('Row Mark'); }
+    get open(): boolean | undefined { return this.#unread('toggle'); }
+    get depth(): number | undefined { return this.#unread('depth'); }
+    get toggleLabel(): string | undefined { return this.#unread('toggle\'s name'); }
+    get appearances(): BlazorRow['appearances'] { return this.#unread('appearances'); }
+    get changedAt(): BlazorRow['changedAt'] { return this.#unread('change times'); }
+    get notEditable(): readonly number[] | undefined { return this.#unread('columns that take no write'); }
+
+    #unread(what: string): never {
+        throw new Error(`Internal: the ${what} of a row was read, and .NET sent the row for a copy, the values of the copied columns alone.`);
+    }
+}
+
+/** The rows of one copy's question (ADR-0980), as .NET sends them, a part at a time: the values of the copied columns, one row
+ * after another, each formatted column's value followed by its text. */
+export class CopiedCells {
+    readonly #columns: readonly { readonly name: string; readonly texts: FormatTexts | undefined }[];
+    // The place of each copied column among the values of a row, by its place among the grid's columns.
+    readonly #places: ReadonlyMap<number, number>;
+    readonly #values: unknown[] = [];
+    readonly #rows: BlazorRow[] = [];
+    readonly #holding: TextHolding;
+
+    constructor(columns: readonly { readonly name: string; readonly texts: FormatTexts | undefined }[], asked: readonly number[], holding: TextHolding) {
+        this.#columns = columns;
+        this.#places = new Map(asked.map((column, place) => [column, place]));
+        this.#holding = holding;
+    }
+
+    /** Takes the next rows .NET sent. */
+    take(cells: readonly unknown[]): void {
+        let at = 0;
+        while (at < cells.length) {
+            for (const { name, texts } of this.#columns) {
+                if (at >= cells.length) throw new TypeError('.NET sent a part of a row for a copy.');
+                const value = valueOf(cells[at]);
+                at += 1;
+                this.#values.push(value);
+                if (texts === undefined) continue;
+                const text = cells[at];
+                at += 1;
+                if (text === null && value === null) continue;
+                if (typeof text !== 'string' || value === null) throw new TypeError(`.NET sent a value of column '${name}' for a copy without its text, or a text for a Blank.`);
+                this.#holding.hold(texts, value, text);
+            }
+            this.#rows.push(new CopiedRow(this, this.#rows.length));
+        }
+    }
+
+    /** The rows taken so far. */
+    get rows(): readonly BlazorRow[] {
+        return this.#rows;
+    }
+
+    valueAt(row: number, column: number): unknown {
+        const place = this.#places.get(column);
+        if (place === undefined) throw new Error(`Internal: column ${column} of a row was read, which the copy .NET sent it for does not carry.`);
+        return this.#values[(row * this.#columns.length) + place];
+    }
+}
+
 /** What the bridge needs of the browser to let rows go: a registry that says when one was collected. */
 export interface RowCollector {
-    /** Registers `row`, made as the bridge's object number `held`. */
-    register(row: BlazorRow, held: number): void;
+    /** Registers a row, or the rows of a copy as one, made as the bridge's object number `held`. */
+    register(object: BlazorRow | CopiedCells, held: number): void;
 }
 
 interface HeldRow {
@@ -429,8 +564,9 @@ export class RowSet {
     #pending: number[] = [];
     #seen = 0;
     #stopped = false;
-    // Each row object made, by the number the collector says it by: the row it is, and the texts it holds.
-    readonly #objects = new Map<number, { readonly id: number; readonly holding: TextHolding }>();
+    // Each row object made, by the number the collector says it by: the row it is, and the texts it holds. The rows of a copy
+    // are one object, whose rows have no id.
+    readonly #objects = new Map<number, { readonly id: number | undefined; readonly holding: TextHolding }>();
     readonly #holdings = new WeakMap<BlazorRow, TextHolding>();
     #made = 0;
 
@@ -475,6 +611,17 @@ export class RowSet {
             });
             return wire;
         }), sequence, columns, clockOffset);
+    }
+
+    /** The rows of a copy about to be read (ADR-0980), whose `asked` columns .NET sends, by their places. Their texts are kept
+     * for as long as any of them is. */
+    copied(asked: readonly number[], columns: ColumnSet): CopiedCells {
+        const holding = new TextHolding();
+        const cells = new CopiedCells(columns.textsAt(asked), asked, holding);
+        this.#made += 1;
+        this.#objects.set(this.#made, { id: undefined, holding });
+        this.#collector.register(cells, this.#made);
+        return cells;
     }
 
     /** Takes .NET's answer to the rows the bridge let go: those it let go too, which no message names again. */
@@ -523,7 +670,7 @@ export class RowSet {
         if (wire.n?.some(column => !Number.isInteger(column) || column < 0 || column >= columns.count) === true) {
             throw new TypeError(`.NET named a column outside the ${columns.count} it declared among those row ${String(wire.i)} takes no write in.`);
         }
-        const signature = JSON.stringify([wire.k, wire.c, wire.s, wire.p, wire.r, wire.m, wire.e, wire.o, wire.a, wire.h, wire.w, wire.n]);
+        const signature = JSON.stringify([wire.k, wire.c, wire.s, wire.p, wire.r, wire.m, wire.e, wire.l, wire.d, wire.o, wire.a, wire.h, wire.w, wire.n]);
         const held = this.#held.get(wire.i);
         const kept = held?.signature === signature ? held.row.deref() : undefined;
         if (kept !== undefined) {
@@ -544,6 +691,8 @@ export class RowSet {
             kind,
             marked: wire.m,
             open: wire.e,
+            depth: wire.d,
+            toggleLabel: wire.l,
             appearances: wire.a === undefined ? undefined : Object.freeze([...wire.a]),
             changedAt: wire.h === undefined ? undefined : Object.freeze(wire.h.map(at => (at === null ? null : at + clockOffset))),
             notEditable: wire.n === undefined ? undefined : Object.freeze([...wire.n]),
@@ -563,6 +712,7 @@ export class RowSet {
         this.#objects.delete(made);
         object.holding.letGo();
         const { id } = object;
+        if (id === undefined) return;
         const live = this.#live.get(id);
         if (live === undefined) throw new Error(`Internal: row ${id} was collected without being counted.`);
         if (live > 1) {

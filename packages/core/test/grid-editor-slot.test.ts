@@ -8,7 +8,7 @@ import { defined } from '../src/must';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { CellEditorView, GridCellEditorSlotContext, GridChromeSlot } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { cell } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';
 import { editorFieldAttribute, wireCellEditor } from '../src/dom/slot-wiring';
@@ -143,12 +143,12 @@ describe('the Cell Editor\'s slot', () => {
         await painted();
         key('a');
         const context = defined(drawn.contexts[0], 'the editor drawn');
-        expect(context.view()).toEqual({ mode: 'overwrite', error: undefined, pending: false });
+        expect(context.view()).toEqual({ mode: 'overwrite', error: undefined, pending: false, lines: false });
         key('Enter');
         await painted();
         expect([field(root).getAttribute('aria-invalid'), field(root).getAttribute('aria-describedby'), document.activeElement])
             .toEqual(['true', q(root, '.ex-message').id, field(root)]);
-        expect(drawn.views.at(-1)).toEqual({ mode: 'overwrite', error: '\'a\' is not a number', pending: false });
+        expect(drawn.views.at(-1)).toEqual({ mode: 'overwrite', error: '\'a\' is not a number', pending: false, lines: false });
         key('F2');
         expect(context.view().mode).toBe('caret');
         // The Chrome's field carries the core's name and mode as the core's own does (ADR-0580).

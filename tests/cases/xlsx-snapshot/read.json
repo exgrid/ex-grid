@@ -1,0 +1,1403 @@
+{
+  "about": "A worksheet of an .xlsx read into a Snapshot under a declared Schema (ADR-1002): which cells are the records, how their columns are matched, and what a cell of each type is in a column of each kind.",
+  "kind": "xlsxSnapshot",
+  "cases": [
+    {
+      "name": "ADR-1002: each kind is read from its cells, matched by header, a column the Schema does not declare skipped and an empty cell a Blank in every kind",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text",
+            "caption": "Trading desk"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "Qty",
+            "kind": "integer"
+          },
+          {
+            "name": "When",
+            "kind": "date"
+          },
+          {
+            "name": "Price",
+            "kind": "double"
+          },
+          {
+            "name": "Live",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Extra</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"D1\" t=\"inlineStr\"><is><t>Qty</t></is></c><c r=\"E1\" t=\"inlineStr\"><is><t>When</t></is></c><c r=\"F1\" t=\"inlineStr\"><is><t>Price</t></is></c><c r=\"G1\" t=\"inlineStr\"><is><t>Live</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"C2\" s=\"3\"><v>1250000.5</v></c><c r=\"D2\"><v>12</v></c><c r=\"E2\" s=\"1\"><v>46295</v></c><c r=\"F2\"><v>101.25</v></c><c r=\"G2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"C3\"><v>0</v></c><c r=\"D3\"><v>-3</v></c><c r=\"E3\" s=\"2\"><v>46295.58621527778</v></c><c r=\"F3\"><v>0.5</v></c><c r=\"G3\" t=\"b\"><v>0</v></c></row><row r=\"4\"><c r=\"A4\"/><c r=\"B4\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"D4\"/></row>"
+          }
+        ],
+        "formats": [
+          0,
+          14,
+          "yyyy-mm-dd hh:mm:ss",
+          "#,##0.00"
+        ]
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Trading desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates",
+              null
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "1250000.5",
+              "0",
+              null
+            ]
+          },
+          {
+            "name": "Qty",
+            "caption": "Qty",
+            "kind": "integer",
+            "values": [
+              "12",
+              "-3",
+              null
+            ]
+          },
+          {
+            "name": "When",
+            "caption": "When",
+            "kind": "date",
+            "values": [
+              "2026-09-30",
+              "2026-09-30T14:04:09",
+              null
+            ]
+          },
+          {
+            "name": "Price",
+            "caption": "Price",
+            "kind": "double",
+            "values": [
+              101.25,
+              0.5,
+              null
+            ]
+          },
+          {
+            "name": "Live",
+            "caption": "Live",
+            "kind": "boolean",
+            "values": [
+              true,
+              false,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a header is a text, or a number by its digits; a column may be matched by another header than its name, or by its position",
+      "schema": {
+        "columns": [
+          {
+            "name": "Y2025",
+            "kind": "decimal",
+            "header": "2025"
+          },
+          {
+            "name": "Last",
+            "kind": "decimal",
+            "header": "2026"
+          },
+          {
+            "name": "Region",
+            "kind": "text",
+            "position": 0
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">Region </t></is></c><c r=\"B1\"><v>2025</v></c><c r=\"C1\"><v>2026</v></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>EMEA</t></is></c><c r=\"B2\"><v>1</v></c><c r=\"C2\"><v>2</v></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>APAC</t></is></c><c r=\"B3\"><v>3</v></c><c r=\"C3\"><v>4</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Y2025",
+            "caption": "Y2025",
+            "kind": "decimal",
+            "values": [
+              "1",
+              "3"
+            ]
+          },
+          {
+            "name": "Last",
+            "caption": "Last",
+            "kind": "decimal",
+            "values": [
+              "2",
+              "4"
+            ]
+          },
+          {
+            "name": "Region",
+            "caption": "Region",
+            "kind": "text",
+            "values": [
+              "EMEA",
+              "APAC"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: without a header row every row is a record, its columns in their places",
+      "schema": {
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "Note",
+            "kind": "text",
+            "position": 3
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B1\"><v>10</v></c><c r=\"C1\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"D1\" t=\"inlineStr\"><is><t>a</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B2\"><v>20</v></c><c r=\"C2\" t=\"inlineStr\"><is><t>skip</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          },
+          {
+            "name": "Note",
+            "caption": "Note",
+            "kind": "text",
+            "values": [
+              "a",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: with no Range the records begin at the first row that holds a value, and rows and columns that show none are passed over",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\"/><c r=\"B1\"/><c r=\"C1\"/><c r=\"D1\"/></row><row r=\"3\"><c r=\"B3\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"C3\"/><c r=\"D3\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"4\"><c r=\"B4\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"D4\"><v>10</v></c></row><row r=\"5\"><c r=\"B5\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"D5\"><v>20</v></c></row><row r=\"6\"><c r=\"B6\" t=\"str\"><f>IF(A6=\"\",\"\",A6)</f><v></v></c><c r=\"D6\"/></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Range holds the header row and the records: what stands around it is not read, and the empty rows at its end are none",
+      "schema": {
+        "range": "B3:C7",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Trades as of 30 September</t></is></c></row><row r=\"3\"><c r=\"B3\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"C3\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"D3\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"4\"><c r=\"B4\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"C4\"><v>10</v></c><c r=\"D4\" t=\"inlineStr\"><is><t>x</t></is></c></row><row r=\"5\"><c r=\"B5\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"C5\"><v>20</v></c><c r=\"D5\" t=\"inlineStr\"><is><t>y</t></is></c></row><row r=\"8\"><c r=\"B8\" t=\"inlineStr\"><is><t>Total</t></is></c><c r=\"C8\"><v>30</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Range of one cell is that cell and everything right of it and below, and a position counts from it",
+      "schema": {
+        "range": "$B$2",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Second",
+            "kind": "decimal",
+            "position": 1
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Title</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"C2\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"B3\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"C3\"><v>10</v></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>skip</t></is></c><c r=\"B4\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"C4\"><v>20</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Second",
+            "caption": "Second",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a header row with nothing below it is a Snapshot of no records",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": []
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a table is read by its name, on whichever worksheet it stands, its totals row no record",
+      "schema": {
+        "table": "Trades",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Notes",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>not this</t></is></c></row>"
+          },
+          {
+            "name": "Data",
+            "state": "hidden",
+            "data": "<row r=\"2\"><c r=\"B2\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"C2\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"3\"><c r=\"B3\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"C3\"><v>10</v></c></row><row r=\"4\"><c r=\"B4\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"C4\"><v>20</v></c></row><row r=\"5\"><c r=\"B5\" t=\"inlineStr\"><is><t>Total</t></is></c><c r=\"C5\"><v>30</v></c></row>",
+            "tables": [
+              {
+                "name": "Trades",
+                "ref": "B2:C5",
+                "columns": [
+                  "Desk",
+                  "Notional"
+                ],
+                "totals": true
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a table with no header row is matched by the names it gives its columns, and a position counts from its first",
+      "schema": {
+        "table": "Bare",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text",
+            "header": "Column1"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal",
+            "position": 1
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"2\"><c r=\"B2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"C2\"><v>10</v></c></row><row r=\"3\"><c r=\"B3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"C3\"><v>20</v></c></row>",
+            "tables": [
+              {
+                "name": "Other",
+                "ref": "H2:H3",
+                "columns": [
+                  "x"
+                ]
+              },
+              {
+                "name": "Bare",
+                "ref": "B2:C3",
+                "columns": [
+                  "Column1",
+                  "Column2"
+                ],
+                "headers": false
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a table of its header and one empty row holds no records",
+      "schema": {
+        "table": "New",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row>",
+            "tables": [
+              {
+                "name": "New",
+                "ref": "A1:A2",
+                "columns": [
+                  "Desk"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a totals row beside the columns read, or above and below them, is not among the records",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"D1\" t=\"inlineStr\"><is><t>Ccy</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>10</v></c><c r=\"D2\" t=\"inlineStr\"><is><t>EUR</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>20</v></c><c r=\"D3\" t=\"inlineStr\"><is><t>Total</t></is></c></row>",
+            "tables": [
+              {
+                "name": "Currencies",
+                "ref": "D1:D3",
+                "columns": [
+                  "Ccy"
+                ],
+                "totals": true
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "10",
+              "20"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: with no Sheet the only worksheet the workbook shows is read",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Config",
+            "state": "hidden",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          },
+          {
+            "name": "Cache",
+            "state": "veryHidden",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>y</t></is></c></row>"
+          },
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a worksheet is read by its name, a hidden one too",
+      "schema": {
+        "sheet": "Old & new",
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c></row>"
+          },
+          {
+            "name": "Old &amp; new",
+            "state": "hidden",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Rates</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "Rates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Decimal is the fifteen digits Excel holds of a number, and every digit of one written as whole digits alone",
+      "schema": {
+        "columns": [
+          {
+            "name": "Amount",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Amount</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>0.28999999999999998</v></c></row><row r=\"3\"><c r=\"A3\"><v>1.2345678901234568E+16</v></c></row><row r=\"4\"><c r=\"A4\"><v>12345678901234567890</v></c></row><row r=\"5\"><c r=\"A5\"><v>1E-3</v></c></row><row r=\"6\"><c r=\"A6\"><v>-0</v></c></row><row r=\"7\"><c r=\"A7\"><v>-1234.5600000000001</v></c></row><row r=\"8\"><c r=\"A8\"><v>5.5511151231257827E-17</v></c></row><row r=\"9\"><c r=\"A9\"><v>7.9228162514264337E+27</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 8,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Amount",
+            "caption": "Amount",
+            "kind": "decimal",
+            "values": [
+              "0.29",
+              "12345678901234600",
+              "12345678901234567890",
+              "0.001",
+              "0",
+              "-1234.56",
+              "0.0000000000000000555111512313",
+              "7922816251426430000000000000"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Double is the number the file writes, and an Integer a number with no fraction in the fifteen digits Excel holds",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "double"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>B</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>0.28999999999999998</v></c><c r=\"B2\"><v>2.9999999999999996</v></c></row><row r=\"3\"><c r=\"A3\"><v>1E+300</v></c><c r=\"B3\"><v>9223372036854775807</v></c></row><row r=\"4\"><c r=\"A4\"><v>-0.5</v></c><c r=\"B4\"><v>-1E+3</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "double",
+            "values": [
+              0.29,
+              1E+300,
+              -0.5
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              "3",
+              "9223372036854775807",
+              "-1000"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Text column takes a boolean by its spelling, and a number only where its number format shows the number itself",
+      "schema": {
+        "columns": [
+          {
+            "name": "Account",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Account</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>004417</t></is></c></row><row r=\"3\"><c r=\"A3\"><v>4417</v></c></row><row r=\"4\"><c r=\"A4\" s=\"1\"><v>4417</v></c></row><row r=\"5\"><c r=\"A5\" s=\"2\"><v>1234.5</v></c></row><row r=\"6\"><c r=\"A6\" s=\"3\"><v>12345678901234567</v></c></row><row r=\"7\"><c r=\"A7\" t=\"b\"><v>1</v></c></row><row r=\"8\"><c r=\"A8\" t=\"inlineStr\"><is><t xml:space=\"preserve\">  padded  </t></is></c></row>"
+          }
+        ],
+        "formats": [
+          0,
+          1,
+          49,
+          "General"
+        ]
+      },
+      "expect": {
+        "rows": 7,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Account",
+            "caption": "Account",
+            "kind": "text",
+            "values": [
+              "004417",
+              "4417",
+              "4417",
+              "1234.5",
+              "12345678901234567",
+              "TRUE",
+              "  padded  "
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Date is the day a date format shows, to the millisecond, Excel’s own 29 February 1900 stepped over",
+      "schema": {
+        "columns": [
+          {
+            "name": "When",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>When</t></is></c></row><row r=\"2\"><c r=\"A2\" s=\"0\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" s=\"0\"><v>59</v></c></row><row r=\"4\"><c r=\"A4\" s=\"0\"><v>61</v></c></row><row r=\"5\"><c r=\"A5\" s=\"1\"><v>46295.5</v></c></row><row r=\"6\"><c r=\"A6\" s=\"2\"><v>46295.999999999</v></c></row><row r=\"7\"><c r=\"A7\" s=\"3\"><v>46023</v></c></row><row r=\"8\"><c r=\"A8\" s=\"0\"><v>2958465</v></c></row><row r=\"9\"><c r=\"A9\" s=\"4\"><v>46295.25</v></c></row>"
+          }
+        ],
+        "formats": [
+          14,
+          22,
+          "yyyy-mm-dd hh:mm:ss.000",
+          "[$-411]ggge&quot;年&quot;m&quot;月&quot;d&quot;日&quot;",
+          "mmm yy"
+        ]
+      },
+      "expect": {
+        "rows": 8,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "When",
+            "caption": "When",
+            "kind": "date",
+            "values": [
+              "1900-01-01",
+              "1900-02-28",
+              "1900-03-01",
+              "2026-09-30T12:00:00",
+              "2026-10-01",
+              "2026-01-01",
+              "9999-12-31",
+              "2026-09-30T06:00:00"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a workbook that counts from 1904 reads the same days",
+      "schema": {
+        "columns": [
+          {
+            "name": "When",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>When</t></is></c></row><row r=\"2\"><c r=\"A2\" s=\"0\"><v>0</v></c></row><row r=\"3\"><c r=\"A3\" s=\"0\"><v>0.5</v></c></row><row r=\"4\"><c r=\"A4\" s=\"0\"><v>44833.25</v></c></row>"
+          }
+        ],
+        "formats": [
+          14
+        ],
+        "date1904": true
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "When",
+            "caption": "When",
+            "kind": "date",
+            "values": [
+              "1904-01-01",
+              "1904-01-01T12:00:00",
+              "2026-09-30T06:00:00"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a date the file writes as ISO 8601 is the clock it shows, its offset set aside",
+      "schema": {
+        "columns": [
+          {
+            "name": "When",
+            "kind": "date"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>When</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"d\"><v>2026-09-30</v></c></row><row r=\"3\"><c r=\"A3\" t=\"d\"><v>2026-09-30T14:05:09</v></c></row><row r=\"4\"><c r=\"A4\" t=\"d\"><v>2026-09-30T14:05:09.1234567Z</v></c></row><row r=\"5\"><c r=\"A5\" t=\"d\"><v>2026-09-30T14:05:09+09:00</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 4,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "When",
+            "caption": "When",
+            "kind": "date",
+            "values": [
+              "2026-09-30",
+              "2026-09-30T14:05:09",
+              "2026-09-30T14:05:09.1234567",
+              "2026-09-30T14:05:09"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a Formula gives the Value the file saved, and one that gives an empty text a Blank",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "Live",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Live</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"str\"><f>A9</f><v>FX</v></c><c r=\"B2\"><f>B9*2</f><v>20</v></c><c r=\"C2\" t=\"b\"><f>B9&gt;1</f><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"str\"><f>A10</f><v></v></c><c r=\"B3\"><f>B10*2</f><v>40</v></c><c r=\"C3\" t=\"b\"><f>B10&gt;1</f><v>0</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              null
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "20",
+              "40"
+            ]
+          },
+          {
+            "name": "Live",
+            "caption": "Live",
+            "kind": "boolean",
+            "values": [
+              true,
+              false
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: the texts and the Error Values the Schema names are Blanks, and a column’s own list replaces the Schema’s",
+      "schema": {
+        "blankText": [
+          "-",
+          "#N/A"
+        ],
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "Rate",
+            "kind": "decimal",
+            "blankText": [
+              "#DIV/0!"
+            ]
+          },
+          {
+            "name": "Note",
+            "kind": "text",
+            "blankText": []
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Rate</t></is></c><c r=\"D1\" t=\"inlineStr\"><is><t>Note</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>-</t></is></c><c r=\"C2\" t=\"e\"><v>#DIV/0!</v></c><c r=\"D2\" t=\"inlineStr\"><is><t>-</t></is></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>-</t></is></c><c r=\"B3\" t=\"e\"><v>#N/A</v></c><c r=\"C3\"><v>0.5</v></c><c r=\"D3\" t=\"inlineStr\"><is><t>#N/A?</t></is></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B4\"><v>5</v></c><c r=\"D4\" t=\"inlineStr\"><is><t>n/a</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              null,
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              null,
+              null,
+              "5"
+            ]
+          },
+          {
+            "name": "Rate",
+            "caption": "Rate",
+            "kind": "decimal",
+            "values": [
+              null,
+              "0.5",
+              null
+            ]
+          },
+          {
+            "name": "Note",
+            "caption": "Note",
+            "kind": "text",
+            "values": [
+              "-",
+              "#N/A?",
+              "n/a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: of merged cells the first holds the value, as Excel’s own Formulas and PivotTables read them",
+      "schema": {
+        "columns": [
+          {
+            "name": "Region",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Region</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>EMEA</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\"/><c r=\"B3\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>APAC</t></is></c><c r=\"B4\"><v>3</v></c></row>",
+            "tail": "<mergeCells count=\"1\"><mergeCell ref=\"A2:A3\"/></mergeCells>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Region",
+            "caption": "Region",
+            "kind": "text",
+            "values": [
+              "EMEA",
+              null,
+              "APAC"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "1",
+              "2",
+              "3"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a row a filter hides is a record like any other",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Notional",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Notional</t></is></c></row><row r=\"2\" hidden=\"1\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Rates</t></is></c><c r=\"B3\"><v>2</v></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "Notional",
+            "caption": "Notional",
+            "kind": "decimal",
+            "values": [
+              "1",
+              "2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a row that shows a value only in a column no one declared is a record of Blanks",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Desk</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Note</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>FX</t></is></c><c r=\"B2\" t=\"inlineStr\"><is><t>a</t></is></c></row><row r=\"3\"><c r=\"B3\" t=\"inlineStr\"><is><t>b</t></is></c></row><row r=\"4\"><c r=\"A4\" t=\"inlineStr\"><is><t>Rates</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              null,
+              "Rates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: the Record Key tells each record from every other",
+      "schema": {
+        "recordKey": "Id",
+        "columns": [
+          {
+            "name": "Id",
+            "kind": "integer"
+          },
+          {
+            "name": "Desk",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Id</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Desk</t></is></c></row><row r=\"2\"><c r=\"A2\"><v>7</v></c><c r=\"B2\" t=\"inlineStr\"><is><t>FX</t></is></c></row><row r=\"3\"><c r=\"A3\"><v>8</v></c><c r=\"B3\" t=\"inlineStr\"><is><t>Rates</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": "Id",
+        "columns": [
+          {
+            "name": "Id",
+            "caption": "Id",
+            "kind": "integer",
+            "values": [
+              "7",
+              "8"
+            ]
+          },
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: shared strings, one of them in runs of its own formatting, are read as their text",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text"
+          },
+          {
+            "name": "Note",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\" t=\"s\"><v>3</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>2</v></c></row>",
+          "sharedStrings": "<sst xmlns=\"{Main}\"><si><t>Desk</t></si><si><t>Note</t></si><si><t>FX</t></si><si><r><rPr><b/></rPr><t>two</t></r><r><t xml:space=\"preserve\"> runs</t></r></si></sst>"
+        }
+      },
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "FX"
+            ]
+          },
+          {
+            "name": "Note",
+            "caption": "Note",
+            "kind": "text",
+            "values": [
+              "two runs",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1002: a workbook protected with a password is read once it is given (ADR-1006)",
+      "schema": {
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "integer"
+          }
+        ]
+      },
+      "options": {
+        "password": "Tiger 7"
+      },
+      "file": {
+        "protected": {
+          "book": {
+            "sheetData": "<row r=\"1\"><c r=\"A1\"><v>42</v></c></row>"
+          }
+        },
+        "password": "Tiger 7"
+      },
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "integer",
+            "values": [
+              "42"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

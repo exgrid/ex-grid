@@ -4,8 +4,10 @@
 
 ```ts
 
+import type { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
 import { ChangeBatch } from '@ex-grid/data';
+import type { HeldNumberConventions } from '@ex-grid/data';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotChange } from '@ex-grid/data';
 import type { SnapshotColumn } from '@ex-grid/data';
@@ -24,10 +26,19 @@ export const blankItemKey: PivotItemKey;
 export function booleanItemKey(value: boolean): PivotItemKey;
 
 // @public
+export function carriesSeveralFilters(layout: PivotLayout): boolean;
+
+// @public
 export function chooseLayout(layout: PivotLayout, choice: PivotLayoutChoice): PivotLayout;
 
 // @public
+export function clearFilters(layout: PivotLayout, field: string): PivotLayout;
+
+// @public
 export function computePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout, options?: PivotOptions): PivotReport;
+
+// @public
+export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): PivotReport;
 
 // @public
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement;
@@ -39,10 +50,16 @@ export function createPivotLayout(input?: PivotLayoutInput): PivotLayout;
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField;
 
 // @public
+export function dateFiltersEqual(a: PivotDateFilter | undefined, b: PivotDateFilter | undefined): boolean;
+
+// @public
 export function dateItemKey(ticks: bigint): PivotItemKey;
 
 // @public
 export function datePartField(name: string, column: string, part: PivotDatePart, caption?: string): PivotField;
+
+// @public
+export function dayPassesDateFilter(filter: PivotDateFilter, day: string, today: string): boolean;
 
 // @public
 export function defaultAggregation(field: PivotFieldInfo): PivotAggregation;
@@ -57,10 +74,16 @@ export const defaultMaxLeaves = 200000;
 export const emptyPivotLayout: PivotLayout;
 
 // @public
+export function entriesIn(layout: PivotLayout, area: PivotArea): readonly PivotEntry[];
+
+// @public
 export const errorItemKey: PivotItemKey;
 
 // @public
 export function estimateLabelPx(metrics: PivotLabelMetrics, text: string): number;
+
+// @public
+export function excelFormatCode(format: string, numbers: HeldNumberConventions): string | undefined;
 
 // @public
 export class FetchingPivotSource implements PivotSource {
@@ -76,19 +99,31 @@ export class FetchingPivotSource implements PivotSource {
 }
 
 // @public
+export function fieldGroupsEqual(a: PivotFieldGroup, b: PivotFieldGroup): boolean;
+
+// @public
 export function fillPivotWord(template: string, ...args: readonly string[]): string;
+
+// @public
+export function filtersCarried(placement: PivotFieldPlacement): number;
 
 // @public
 export function formatPivotCount(count: number, locale: string): string;
 
 // @public
+export function formatPivotDay(day: string, locale: string, format?: string): string;
+
+// @public
 export function formatPivotDetailValue(value: PivotDetailValue, format: string | undefined, locale: string): string;
 
 // @public
-export function formatPivotFigure(value: PivotNumber, format: string, locale: string): string;
+export function formatPivotFigure(value: PivotNumber, format: string | undefined, locale: string): string;
 
 // @public
 export function formatPivotNumber(value: number, format: string, locale: string): string;
+
+// @public
+export function groupingOf(layout: PivotLayout, field: string): PivotGrouping | undefined;
 
 // @public
 export function isEmptyLayout(layout: PivotLayout): boolean;
@@ -101,6 +136,12 @@ export function isLayoutChosen(layout: PivotLayout, choice: PivotLayoutChoice): 
 
 // @public
 export function isLevelExpanded(rule: PivotLevelRule, item: PivotItemKey): boolean;
+
+// @public
+export function isPivotPercentage(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export function isPivotTimeline(slicer: PivotSlicer | undefined): slicer is PivotTimeLevel;
 
 // @public
 export function isValuesPseudoField(entry: PivotEntry): boolean;
@@ -122,6 +163,9 @@ export function labelFiltersEqual(a: PivotLabelFilter | undefined, b: PivotLabel
 
 // @public
 export function layoutChoiceChanges(layout: PivotLayout, choice: PivotLayoutChoice): boolean;
+
+// @public
+export function layoutReadsToday(layout: PivotLayout): boolean;
 
 // @public
 export function levelQueryForLayout(layout: PivotLayout, maxLeaves?: number, window?: PivotLevelWindowInput): PivotQuery;
@@ -154,13 +198,19 @@ export interface LocalPivotReportSourceOptions {
 }
 
 // @public
+export function localToday(): string;
+
+// @public
+export const mostGroupDays = 32767;
+
+// @public
 export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotArea, index: number, field: PivotFieldInfo | undefined): PivotLayout;
 
 // @public
 export function numberItemKey(number: number): PivotItemKey;
 
 // @public
-export type PivotAggregation = Aggregation;
+export type PivotAggregation = Aggregation | 'distinctCount' | 'median';
 
 // @public
 export function pivotAggregationNameId(aggregation: PivotAggregation): string;
@@ -174,6 +224,7 @@ export class PivotAnswer {
     readonly isLevels: boolean;
     get isRefused(): boolean;
     readonly leafCount: number;
+    merged(query: PivotQuery, leaves: Iterable<number>): PivotLeafTotal;
     mismatch(query: PivotQuery): string | undefined;
     recordsAt(leaf: number): number;
     readonly refusal: PivotSourceRefusal | undefined;
@@ -188,10 +239,11 @@ export class PivotAnswer {
 // @public
 export class PivotAnswerAxis {
     // @internal
-    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[]);
+    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[], wholeNumbers?: boolean);
     readonly field: string;
     itemAt(leaf: number): number;
     readonly items: readonly PivotItemKey[];
+    readonly wholeNumbers: boolean;
 }
 
 // @public
@@ -204,11 +256,16 @@ export class PivotAnswerBuilder {
     build(): PivotAnswer;
     get leafCount(): number;
     setCounts(leaf: number, value: number, values: number, numbers: number, nonFinite?: boolean): void;
+    setDistinctCount(leaf: number, value: number, count: number): void;
     setExtremes(leaf: number, value: number, min: PivotNumber, max: PivotNumber): void;
+    setItemTally(leaf: number, value: number, items: Iterable<readonly [PivotItemKey, number]>): void;
     setLevelSum(leaf: number, value: number, sum: PivotNumber, absoluteSum: number): void;
+    setMedian(leaf: number, value: number, median: PivotNumber): void;
+    setNumberTally(leaf: number, value: number, numbers: Iterable<readonly [PivotNumber, number]>): void;
     setProduct(leaf: number, value: number, product: number): void;
     setSum(leaf: number, value: number, sum: PivotNumber): void;
     setVariance(leaf: number, value: number, mean: number, m2: number): void;
+    setWholeNumbers(field: string): void;
 }
 
 // @public
@@ -220,13 +277,17 @@ export interface PivotAnswerRest {
 // @public
 export class PivotAnswerValues {
     absoluteSumAt(leaf: number): number | undefined;
+    distinctCountAt(leaf: number): number;
     readonly field: string;
+    itemTallyAt(leaf: number): readonly (readonly [PivotItemKey, number])[];
     m2At(leaf: number): number;
     maxAt(leaf: number): PivotNumber;
     meanAt(leaf: number): number;
+    medianAt(leaf: number): PivotNumber | undefined;
     minAt(leaf: number): PivotNumber;
     nonFiniteAt(leaf: number): boolean;
     numbersAt(leaf: number): number;
+    numberTallyAt(leaf: number): readonly (readonly [PivotNumber, number])[];
     get parts(): readonly PivotPart[];
     productAt(leaf: number): number;
     sumAt(leaf: number): PivotNumber;
@@ -244,10 +305,36 @@ export interface PivotAnswerWindow {
 export type PivotArea = 'filters' | 'columns' | 'rows' | 'values';
 
 // @public
+export interface PivotAverageRule extends PivotConditionalCells {
+    readonly below?: true;
+    readonly kind: 'average';
+    readonly look: PivotConditionalLook;
+    readonly orEqual?: true;
+}
+
+// @public
 export type PivotAxis = 'columns' | 'rows';
 
 // @public
+export type PivotBaseItem = 'previous' | 'next' | PivotItemKey;
+
+// @public
 export function pivotCaptionId(aggregation: PivotAggregation): string;
+
+// @public
+export type PivotCellComparison = Exclude<PivotValueComparison, 'top' | 'bottom'>;
+
+// @public
+export const pivotCellComparisons: readonly PivotCellComparison[];
+
+// @public
+export interface PivotCellRule extends PivotConditionalCells {
+    readonly comparison: PivotCellComparison;
+    readonly kind: 'cell';
+    readonly look: PivotConditionalLook;
+    readonly operand: number;
+    readonly operand2?: number;
+}
 
 // @public
 export class PivotChangeTimes {
@@ -257,7 +344,60 @@ export class PivotChangeTimes {
 }
 
 // @public
+export interface PivotColourScaleRule extends PivotConditionalCells {
+    readonly kind: 'colourScale';
+    readonly points: readonly PivotScalePoint[];
+}
+
+// @public
 export type PivotColumnRole = 'item' | 'subtotal' | 'grandTotal';
+
+// @public
+export interface PivotConditionalCells {
+    readonly cells?: 'all';
+}
+
+// @public
+export type PivotConditionalFormat = PivotCellRule | PivotTopRule | PivotAverageRule | PivotErrorRule | PivotColourScaleRule | PivotDataBarRule | PivotIconSetRule;
+
+// @public
+export function pivotConditionalFormat(input: PivotConditionalFormatInput): PivotConditionalFormat;
+
+// @public
+export type PivotConditionalFormatInput = Exclude<PivotConditionalFormat, PivotIconSetRule> | (Omit<PivotIconSetRule, 'steps'> & {
+    readonly steps?: readonly PivotIconStep[];
+});
+
+// @public
+export function pivotConditionalFormatsEqual(a: readonly PivotConditionalFormat[] | undefined, b: readonly PivotConditionalFormat[] | undefined): boolean;
+
+// @public
+export interface PivotConditionalLook {
+    readonly bold?: true;
+    readonly fill?: string;
+    readonly fontColour?: string;
+    readonly italic?: true;
+    readonly strikethrough?: true;
+    readonly underline?: true;
+}
+
+// @public
+export interface PivotConditionalScale {
+    readonly numbers?: readonly number[];
+    readonly rule: number;
+    readonly valueField: number;
+}
+
+// @public
+export type PivotCsvDelimiter = ',' | ';' | '\t';
+
+// @public
+export interface PivotCsvOptions {
+    readonly delimiter?: PivotCsvDelimiter;
+    readonly filters?: boolean;
+    readonly sanitizeFormulas?: boolean;
+    readonly values?: 'number' | 'text';
+}
 
 // @public
 export class PivotCube {
@@ -275,7 +415,69 @@ export function pivotCube(query: PivotQuery, answer: PivotAnswer, fields: readon
 export function pivotCubeAsync(query: PivotQuery, answer: PivotAnswer, fields: readonly PivotField[], slicing?: PivotSlicing, signal?: AbortSignal): Promise<PivotCube>;
 
 // @public
+export interface PivotCustomAggregation {
+    readonly expression: PivotExpression;
+    readonly name: string;
+}
+
+// @public
+export function pivotCustomAggregation(input: PivotCustomAggregation): PivotCustomAggregation;
+
+// @public
+export function pivotCustomAggregationsEqual(a: PivotCustomAggregation | undefined, b: PivotCustomAggregation | undefined): boolean;
+
+// @public
+export interface PivotDataBarRule extends PivotConditionalCells {
+    readonly colour: string;
+    readonly gradient?: false;
+    readonly kind: 'dataBar';
+    readonly max?: PivotScalePlace;
+    readonly min?: PivotScalePlace;
+    readonly negativeColour?: string;
+    readonly showsValue?: false;
+}
+
+// @public
+export type PivotDateComparison = 'equals' | 'doesNotEqual' | 'before' | 'beforeOrEqual' | 'after' | 'afterOrEqual' | 'between' | 'notBetween' | 'tomorrow' | 'today' | 'yesterday' | 'nextWeek' | 'thisWeek' | 'lastWeek' | 'nextMonth' | 'thisMonth' | 'lastMonth' | 'nextQuarter' | 'thisQuarter' | 'lastQuarter' | 'nextYear' | 'thisYear' | 'lastYear' | 'yearToDate' | 'quarter1' | 'quarter2' | 'quarter3' | 'quarter4' | 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december';
+
+// @public
+export const pivotDateComparisons: readonly PivotDateComparison[];
+
+// @public
+export interface PivotDateFilter {
+    readonly comparison: PivotDateComparison;
+    readonly value?: string;
+    readonly value2?: string;
+}
+
+// @public
+export function pivotDateFilter(comparison: PivotDateComparison, value?: string, value2?: string): PivotDateFilter;
+
+// @public
+export interface PivotDateGroup {
+    readonly days?: number;
+    readonly end?: string;
+    readonly field: string;
+    readonly kind: 'date';
+    readonly name: string;
+    readonly start?: string;
+    readonly unit: PivotDateUnit;
+}
+
+// @public
+export function pivotDateOperands(comparison: PivotDateComparison): 0 | 1 | 2;
+
+// @public
 export type PivotDatePart = 'year' | 'quarter' | 'month';
+
+// @public
+export type PivotDateUnit = 'year' | 'quarter' | 'month' | 'day' | 'hour' | 'minute' | 'second';
+
+// @public
+export const pivotDateUnits: readonly PivotDateUnit[];
+
+// @public
+export function pivotDay(text: string): string;
 
 // @public
 export class PivotDetailPage {
@@ -300,6 +502,7 @@ export interface PivotDetailRecord {
 export interface PivotDetailsQuery {
     readonly columnItems: readonly PivotFieldItem[];
     readonly count: number;
+    readonly groups?: readonly PivotFieldGroup[];
     readonly hiddenItems: readonly PivotQueryField[];
     readonly hiddenPaths: readonly (readonly PivotFieldItem[])[];
     readonly rowItems: readonly PivotFieldItem[];
@@ -316,6 +519,7 @@ export function pivotDetailsQuery(input: {
     readonly hiddenPaths?: readonly (readonly PivotFieldItem[])[];
     readonly start?: number;
     readonly count?: number;
+    readonly groups?: readonly PivotFieldGroupInput[];
 }): PivotDetailsQuery;
 
 // @public
@@ -355,7 +559,50 @@ export interface PivotEntry {
 }
 
 // @public
+export interface PivotErrorRule extends PivotConditionalCells {
+    readonly kind: 'error';
+    readonly look: PivotConditionalLook;
+}
+
+// @public
 export const pivotErrorText = "#NUM!";
+
+// @public
+export type PivotExpression = number | PivotAggregation | PivotFieldAggregate | PivotExpressionCall;
+
+// @public
+export type PivotExpressionCall = {
+    readonly add: readonly PivotExpression[];
+} | {
+    readonly subtract: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly multiply: readonly PivotExpression[];
+} | {
+    readonly divide: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly power: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly largest: readonly PivotExpression[];
+} | {
+    readonly smallest: readonly PivotExpression[];
+} | {
+    readonly abs: PivotExpression;
+} | {
+    readonly sqrt: PivotExpression;
+} | {
+    readonly ln: PivotExpression;
+} | {
+    readonly exp: PivotExpression;
+};
+
+// @public
+export interface PivotExpressionRead {
+    readonly aggregation: PivotAggregation;
+    readonly field: string;
+}
+
+// @public
+export function pivotExpressionReads(expression: PivotExpression, own: string): readonly PivotExpressionRead[];
 
 // @public
 export interface PivotFetchers {
@@ -372,6 +619,7 @@ export interface PivotField {
     readonly column?: string;
     readonly datePart?: PivotDatePart;
     readonly format?: string;
+    readonly group?: PivotFieldGroup;
     readonly itemOrder: readonly unknown[];
     readonly name: string;
     readonly orderKey?: PivotOrderKey;
@@ -380,6 +628,24 @@ export interface PivotField {
 
 // @public
 export function pivotField(input: PivotFieldInput): PivotField;
+
+// @public
+export type PivotFieldAggregate = {
+    [K in PivotAggregation]: {
+        readonly [P in K]: string;
+    };
+}[PivotAggregation];
+
+// @public
+export type PivotFieldGroup = PivotRangeGroup | PivotDateGroup;
+
+// @public
+export function pivotFieldGroup(input: PivotFieldGroupInput): PivotFieldGroup;
+
+// @public
+export type PivotFieldGroupInput = (Omit<PivotRangeGroup, 'name'> | Omit<PivotDateGroup, 'name'>) & {
+    readonly name?: string;
+};
 
 // @public
 export type PivotFieldInfo = Pick<PivotField, 'name' | 'caption' | 'type'>;
@@ -405,9 +671,12 @@ export interface PivotFieldItem {
 // @public
 export interface PivotFieldPlacement {
     readonly collapsed: boolean;
+    readonly dateFilter?: PivotDateFilter;
     readonly field: string;
     readonly hiddenItems: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly showItemsWithNoData?: boolean;
+    readonly slicer?: PivotSlicer;
     readonly sort: PivotSort;
     readonly subtotals: boolean;
     readonly toggledItems: readonly PivotItemKey[];
@@ -417,9 +686,12 @@ export interface PivotFieldPlacement {
 // @public
 export interface PivotFieldPlacementInput {
     readonly collapsed?: boolean;
+    readonly dateFilter?: PivotDateFilter;
     readonly field: string;
     readonly hiddenItems?: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly showItemsWithNoData?: boolean;
+    readonly slicer?: PivotSlicer;
     readonly sort?: PivotSort;
     readonly subtotals?: boolean;
     readonly toggledItems?: readonly PivotItemKey[];
@@ -427,12 +699,38 @@ export interface PivotFieldPlacementInput {
 }
 
 // @public
+export function pivotFieldsUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined): readonly PivotField[];
+
+// @public
 export type PivotFieldType = 'text' | 'number' | 'date' | 'boolean';
+
+// @public
+export function pivotFoldedText(text: string): string;
 
 // @public
 export class PivotFormatError extends Error {
     constructor(message: string, options?: ErrorOptions);
 }
+
+// @public
+export type PivotGrouping = {
+    readonly kind: 'range';
+    readonly width: number;
+    readonly start?: number;
+    readonly end?: number;
+} | {
+    readonly kind: 'date';
+    readonly units: readonly PivotDateUnit[];
+    readonly days?: number;
+    readonly start?: string;
+    readonly end?: string;
+};
+
+// @public
+export type PivotGroupingProblem = 'endsBeforeStart' | 'tooNarrow' | 'noRoom';
+
+// @public
+export function pivotGroupingProblem(grouping: PivotGrouping): PivotGroupingProblem | undefined;
 
 // @public
 export interface PivotHeaderSpan {
@@ -442,6 +740,45 @@ export interface PivotHeaderSpan {
     readonly tier: number;
     readonly tierSpan: number;
 }
+
+// @public
+export interface PivotHtmlOptions {
+    readonly css?: string;
+    readonly orientation?: PivotPaperOrientation;
+    readonly paper?: PivotPaper;
+    readonly title?: string;
+}
+
+// @public
+export function pivotIconCount(set: PivotIconSetName): number;
+
+// @public
+export type PivotIconSetName = typeof pivotIconSets[number];
+
+// @public
+export interface PivotIconSetRule extends PivotConditionalCells {
+    readonly kind: 'iconSet';
+    readonly reversed?: true;
+    readonly set: PivotIconSetName;
+    readonly showsValue?: false;
+    readonly steps: readonly PivotIconStep[];
+}
+
+// @public
+export const pivotIconSets: readonly ["3Arrows", "3ArrowsGray", "3Flags", "3TrafficLights1", "3TrafficLights2", "3Signs", "3Symbols", "3Symbols2", "4Arrows", "4ArrowsGray", "4RedToBlack", "4Rating", "4TrafficLights", "5Arrows", "5ArrowsGray", "5Rating", "5Quarters", "3Stars", "3Triangles", "5Boxes"];
+
+// @public
+export interface PivotIconStep {
+    readonly at: 'number' | 'percent' | 'percentile';
+    readonly orEqual?: false;
+    readonly value: number;
+}
+
+// @public
+export function pivotIsTotalColumn(role: PivotColumnRole, layoutHasColumns: boolean): boolean;
+
+// @public
+export function pivotIsTotalRow(role: PivotRowRole, labels: readonly PivotRowLabel[], form: PivotReportForm): boolean;
 
 // @public
 export class PivotItemCounts {
@@ -468,10 +805,13 @@ export interface PivotItemKey {
 export function pivotItemKey(kind: PivotItemKind, value?: string): PivotItemKey;
 
 // @public
-export function pivotItemKeyAt(column: SnapshotColumn, row: number): PivotItemKey;
+export function pivotItemKeyAt(column: SnapshotColumn, row: number, group?: PivotFieldGroup): PivotItemKey;
 
 // @public
 export function pivotItemKeyId(key: PivotItemKey): string;
+
+// @public
+export function pivotItemKeyOf(value: PivotDetailValue, group?: PivotFieldGroup): PivotItemKey;
 
 // @public
 export type PivotItemKind = 'number' | 'date' | 'text' | 'boolean' | 'error' | 'blank';
@@ -483,16 +823,18 @@ export const pivotItemKinds: readonly PivotItemKind[];
 export class PivotItemPage {
     get isRefused(): boolean;
     get items(): readonly PivotItemKey[];
-    static of(sourceVersion: string, items: readonly PivotItemKey[], total: number): PivotItemPage;
+    static of(sourceVersion: string, items: readonly PivotItemKey[], total: number, wholeNumbers?: boolean): PivotItemPage;
     readonly refusal: PivotSourceRefusal | undefined;
     static refused(refusal: PivotSourceRefusal): PivotItemPage;
     get sourceVersion(): string;
     get total(): number;
+    readonly wholeNumbers: boolean;
 }
 
 // @public
 export interface PivotItemsQuery {
     readonly field: string;
+    readonly group?: PivotFieldGroup;
     readonly max: number;
     readonly search?: string;
     readonly sourceVersion: string;
@@ -504,6 +846,7 @@ export function pivotItemsQuery(input: {
     readonly sourceVersion: string;
     readonly search?: string;
     readonly max?: number;
+    readonly group?: PivotFieldGroupInput;
 }): PivotItemsQuery;
 
 // @public
@@ -572,15 +915,19 @@ export interface PivotLabelMetrics {
 // @public
 export interface PivotLayout {
     readonly columns: readonly PivotFieldPlacement[];
+    readonly emptyCells?: string;
     readonly filters: readonly PivotFieldPlacement[];
     readonly form: PivotReportForm;
     readonly grandTotalColumn: boolean;
     readonly grandTotalRow: boolean;
+    readonly groups?: readonly PivotFieldGroup[];
+    readonly multipleFilters?: boolean;
     readonly repeatItemLabels: boolean;
     readonly rows: readonly PivotFieldPlacement[];
     readonly subtotalsAtTop: boolean;
     readonly values: readonly PivotValueField[];
     readonly valuesAxis: PivotAxis;
+    readonly valuesPosition?: number;
 }
 
 // @public
@@ -592,19 +939,23 @@ export const pivotLayoutChoices: readonly PivotLayoutChoice[];
 // @public
 export interface PivotLayoutInput {
     readonly columns?: readonly (string | PivotFieldPlacementInput)[];
+    readonly emptyCells?: string;
     readonly filters?: readonly (string | PivotFieldPlacementInput)[];
     readonly form?: PivotReportForm;
     readonly grandTotalColumn?: boolean;
     readonly grandTotalRow?: boolean;
+    readonly groups?: readonly PivotFieldGroupInput[];
+    readonly multipleFilters?: boolean;
     readonly repeatItemLabels?: boolean;
     readonly rows?: readonly (string | PivotFieldPlacementInput)[];
     readonly subtotalsAtTop?: boolean;
     readonly values?: readonly (string | PivotValueFieldInput)[];
     readonly valuesAxis?: PivotAxis;
+    readonly valuesPosition?: number;
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 2;
+export const pivotLayoutJsonNewestVersion = 8;
 
 // @public
 export const pivotLayoutJsonVersion = 1;
@@ -614,6 +965,12 @@ export function pivotLeafBound(layout: PivotLayout, counts: PivotItemCounts): nu
 
 // @public
 export const pivotLeafBoundMost: number;
+
+// @public
+export class PivotLeafTotal {
+    read(value: number, aggregation: PivotAggregation): AggregateResult;
+    readonly recordCount: number;
+}
 
 // @public
 export interface PivotLevelOrder {
@@ -686,6 +1043,7 @@ export function pivotNumberValue(number: PivotNumber): number;
 export interface PivotOptions {
     readonly label?: PivotLabel;
     readonly locale?: string;
+    readonly today?: string;
 }
 
 // @public
@@ -701,7 +1059,13 @@ export class PivotOrderKeyError extends Error {
 export type PivotOrderKeyValue = string | number | bigint | boolean;
 
 // @public
-export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance';
+export type PivotPaper = 'a4' | 'a3' | 'letter' | 'legal';
+
+// @public
+export type PivotPaperOrientation = 'portrait' | 'landscape';
+
+// @public
+export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance' | 'itemTally' | 'numberTally';
 
 // @public
 export const pivotParts: readonly PivotPart[];
@@ -710,6 +1074,7 @@ export const pivotParts: readonly PivotPart[];
 export interface PivotQuery {
     readonly columns: readonly PivotQueryField[];
     readonly filters: readonly PivotQueryField[];
+    readonly groups?: readonly PivotFieldGroup[];
     readonly levels?: PivotLevels;
     readonly maxLeaves: number;
     readonly rows: readonly PivotQueryField[];
@@ -740,6 +1105,7 @@ export interface PivotQueryInput {
         readonly field: string;
         readonly hiddenItems?: readonly PivotItemKey[];
     })[];
+    readonly groups?: readonly PivotFieldGroupInput[];
     readonly levels?: {
         readonly rows?: readonly PivotLevelRuleInput[];
         readonly columns?: readonly PivotLevelRuleInput[];
@@ -758,6 +1124,19 @@ export interface PivotQueryValue {
     readonly field: string;
     readonly parts: readonly PivotPart[];
 }
+
+// @public
+export interface PivotRangeGroup {
+    readonly end?: number;
+    readonly field: string;
+    readonly kind: 'range';
+    readonly name: string;
+    readonly start?: number;
+    readonly width: number;
+}
+
+// @public
+export function pivotReadsOwnField(expression: PivotExpression): boolean;
 
 // @public
 export interface PivotRecordField<TRecord> extends PivotField {
@@ -781,6 +1160,8 @@ export const PivotRefusals: Readonly<{
     unknownField: (field: string) => PivotSourceRefusal;
     aggregationNotOffered: (field: string, aggregations: readonly PivotAggregation[]) => PivotSourceRefusal;
     pathsNotExcluded: (field: string) => PivotSourceRefusal;
+    groupsNotOffered: (field: string) => PivotSourceRefusal;
+    fieldNotGroupable: (field: string, message: string) => PivotSourceRefusal;
     sourceVersionNotHeld: (sourceVersion: string) => PivotSourceRefusal;
 }>;
 
@@ -789,6 +1170,8 @@ export class PivotReport {
     columnPath(valueColumn: number): readonly PivotFieldItem[];
     readonly cube: PivotCube;
     detailsQuery(row: PivotReportRow, valueColumn: number, start?: number, count?: number): PivotDetailsQuery;
+    // @internal
+    figureAt(row: PivotReportRow, valueColumn: number): number | undefined;
     hasSameRowsAs(other: PivotReport | undefined): boolean;
     hasSameRowsAsAsync(other: PivotReport | undefined, slicing?: PivotSlicing, signal?: AbortSignal): Promise<boolean>;
     readonly headerSpans: readonly PivotHeaderSpan[];
@@ -856,10 +1239,19 @@ export interface PivotReportCopyResult {
 }
 
 // @public
+export function pivotReportCsv(table: PivotReportTable, options?: PivotCsvOptions): string;
+
+// @public
 export function pivotReportDetailsQuery(metadata: PivotReportMetadata, row: PivotDisplayRow, valueColumn: number, start?: number, count?: number): PivotDetailsQuery;
 
 // @public
+export function pivotReportFilterText(source: PivotReportSource, metadata: PivotReportMetadata, placement: PivotFieldPlacement, signal?: AbortSignal): Promise<string>;
+
+// @public
 export type PivotReportForm = 'compact' | 'outline' | 'tabular';
+
+// @public
+export function pivotReportHtml(table: PivotReportTable, options?: PivotHtmlOptions): string;
 
 // @public
 export interface PivotReportItemsQuery {
@@ -881,6 +1273,7 @@ export interface PivotReportItemsResult {
 // @public
 export interface PivotReportMetadata {
     readonly changeMarks: readonly string[];
+    readonly conditionalScales?: readonly PivotConditionalScale[];
     readonly filteredItems: readonly PivotQueryField[];
     readonly headerSpans: readonly PivotHeaderSpan[];
     readonly headerTierCount: number;
@@ -894,7 +1287,13 @@ export interface PivotReportMetadata {
     readonly valueCaptions: readonly string[];
     readonly valueColumns: readonly PivotDisplayColumn[];
     readonly version: string;
+    readonly wholeNumbers?: readonly string[];
 }
+
+// @public
+export function pivotReportNumbers(settings: {
+    readonly locale?: string;
+}): HeldNumberConventions;
 
 // @public
 export interface PivotReportRange {
@@ -949,6 +1348,7 @@ export interface PivotReportSettings {
     readonly labelMetrics?: PivotLabelMetrics;
     readonly locale?: string;
     readonly orderKeyPolicies?: Readonly<Record<string, string>>;
+    readonly today?: string;
     readonly words?: Readonly<Record<string, string>>;
 }
 
@@ -998,6 +1398,27 @@ export interface PivotReportSummaryResult {
 }
 
 // @public
+export interface PivotReportTable {
+    readonly filters: readonly PivotTableFilter[];
+    readonly headerTiers: readonly (readonly PivotTableHeader[])[];
+    readonly labelHeaders: readonly string[];
+    readonly locale: string | undefined;
+    readonly rows: readonly PivotTableRow[];
+    readonly sourceVersion: string;
+    readonly valueHeaders: readonly string[];
+}
+
+// @public
+export function pivotReportTable(source: PivotReportSource, layout: PivotLayout, options?: PivotReportTableOptions): Promise<PivotReportTable>;
+
+// @public
+export interface PivotReportTableOptions {
+    readonly maxLeaves?: number;
+    readonly settings?: PivotReportSettings;
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export type PivotReportUpdate = PivotReportAnswer | PivotReportRefused;
 
 // @public
@@ -1034,6 +1455,19 @@ export interface PivotRowLabel {
 export type PivotRowRole = 'item' | 'group' | 'subtotal' | 'grandTotal' | 'pending';
 
 // @public
+export type PivotScalePlace = {
+    readonly at: 'min' | 'max';
+} | {
+    readonly at: 'number' | 'percent' | 'percentile';
+    readonly value: number;
+};
+
+// @public
+export type PivotScalePoint = PivotScalePlace & {
+    readonly colour: string;
+};
+
+// @public
 export interface PivotServerChangeBatch {
     readonly added: readonly (readonly PivotDetailValue[])[];
     readonly from: string;
@@ -1052,13 +1486,19 @@ export interface PivotServerChanged {
 export type PivotServerNotice = PivotServerChanged | PivotServerChangeBatch;
 
 // @public
-export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal';
+export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal' | 'percentOf' | 'percentOfParentRowTotal' | 'percentOfParentColumnTotal' | 'percentOfParentTotal' | 'differenceFrom' | 'percentDifferenceFrom' | 'runningTotalIn' | 'percentRunningTotalIn' | 'rankSmallestToLargest' | 'rankLargestToSmallest' | 'index';
 
 // @public
 export const pivotShowValuesAsList: readonly PivotShowValuesAs[];
 
 // @public
 export function pivotShowValuesAsNameId(showValuesAs: PivotShowValuesAs): string;
+
+// @public
+export type PivotSlicer = 'buttons' | PivotTimeLevel;
+
+// @public
+export const pivotSlicers: readonly PivotSlicer[];
 
 // @public
 export interface PivotSlicing {
@@ -1097,13 +1537,14 @@ export interface PivotSourceChanged {
 
 // @public
 export class PivotSourceFeatures {
-    constructor(aggregations: Iterable<PivotAggregation>, canRefresh?: boolean, countsItems?: boolean, answersLevels?: boolean, excludesPaths?: boolean);
+    constructor(aggregations: Iterable<PivotAggregation>, canRefresh?: boolean, countsItems?: boolean, answersLevels?: boolean, excludesPaths?: boolean, groupsFields?: boolean);
     readonly aggregations: readonly PivotAggregation[];
     static readonly all: PivotSourceFeatures;
     readonly answersLevels: boolean;
     readonly canRefresh: boolean;
     readonly countsItems: boolean;
     readonly excludesPaths: boolean;
+    readonly groupsFields: boolean;
     missingFor(part: number): readonly PivotAggregation[];
     offers(aggregation: PivotAggregation): boolean;
 }
@@ -1117,7 +1558,62 @@ export interface PivotSourceRefusal {
 }
 
 // @public
-export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded';
+export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded' | 'groupsNotOffered' | 'fieldNotGroupable';
+
+// @public
+export function pivotStartingSteps(set: PivotIconSetName): readonly PivotIconStep[];
+
+// @public
+export class PivotTableError extends Error {
+    constructor(message: string, refusal?: PivotReportRefusal);
+    readonly refusal: PivotReportRefusal | undefined;
+}
+
+// @public
+export interface PivotTableFilter {
+    readonly caption: string;
+    readonly shows: string;
+}
+
+// @public
+export interface PivotTableHeader {
+    readonly columnCount: number;
+    readonly firstColumn: number;
+    readonly label: string;
+    readonly rowCount: number;
+}
+
+// @public
+export interface PivotTableLabel {
+    readonly indent: number;
+    readonly text: string;
+}
+
+// @public
+export interface PivotTableRow {
+    readonly labels: readonly PivotTableLabel[];
+    readonly role: PivotRowRole;
+    readonly values: readonly PivotTableValue[];
+}
+
+// @public
+export interface PivotTableValue {
+    readonly kind: 'number' | 'error' | 'empty';
+    readonly raw: string;
+    readonly text: string;
+}
+
+// @public
+export function pivotTakesBaseField(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export function pivotTakesBaseItem(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export type PivotTimeLevel = 'years' | 'quarters' | 'months' | 'days';
+
+// @public
+export const pivotTimeLevels: readonly PivotTimeLevel[];
 
 // @public
 export interface PivotToggle {
@@ -1132,6 +1628,15 @@ export const pivotTopBases: readonly PivotTopBasis[];
 
 // @public
 export type PivotTopBasis = 'items' | 'percent' | 'sum';
+
+// @public
+export interface PivotTopRule extends PivotConditionalCells {
+    readonly bottom?: true;
+    readonly count: number;
+    readonly kind: 'top';
+    readonly look: PivotConditionalLook;
+    readonly percent?: true;
+}
 
 // @public
 export interface PivotValue {
@@ -1153,7 +1658,11 @@ export const pivotValueComparisons: readonly PivotValueComparison[];
 // @public
 export interface PivotValueField {
     readonly aggregation: PivotAggregation;
+    readonly baseField?: string;
+    readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
+    readonly conditionalFormats?: readonly PivotConditionalFormat[];
+    readonly customAggregation?: PivotCustomAggregation;
     readonly field: string;
     readonly numberFormat?: string;
     readonly showValuesAs: PivotShowValuesAs;
@@ -1162,7 +1671,11 @@ export interface PivotValueField {
 // @public
 export interface PivotValueFieldInput {
     readonly aggregation?: PivotAggregation;
+    readonly baseField?: string;
+    readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
+    readonly conditionalFormats?: readonly PivotConditionalFormatInput[];
+    readonly customAggregation?: PivotCustomAggregation;
     readonly field: string;
     readonly numberFormat?: string;
     readonly showValuesAs?: PivotShowValuesAs;
@@ -1211,6 +1724,11 @@ export const pivotWordIds: Readonly<{
     valuesPseudoField: "values-pseudo-field";
     dateYear: "date-year";
     dateQuarter: "date-quarter";
+    dateDay: "date-day";
+    dateHourBeforeNoon: "date-hour-am";
+    dateHourFromNoon: "date-hour-pm";
+    dateMinute: "date-minute";
+    dateSecond: "date-second";
     tooManyCombinations: "refused-too-many-combinations";
     tooManyCombinationsCounted: "refused-too-many-combinations-counted";
     tooManyCombinationsRemedy: "refused-too-many-combinations-remedy";
@@ -1262,16 +1780,37 @@ export function refusalWord(refusal: PivotRefusal): string;
 export function removeEntry(layout: PivotLayout, entry: PivotEntry): PivotLayout;
 
 // @public
+export function rowsShown(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): readonly number[];
+
+// @public
 export function setCollapsed(layout: PivotLayout, field: string, item: PivotItemKey, collapsed: boolean): PivotLayout;
 
 // @public
+export function setDateFilter(layout: PivotLayout, field: string, filter: PivotDateFilter | undefined): PivotLayout;
+
+// @public
+export function setEmptyCells(layout: PivotLayout, text: string): PivotLayout;
+
+// @public
 export function setFieldCollapsed(layout: PivotLayout, field: string, collapsed: boolean): PivotLayout;
+
+// @public
+export function setGrouping(layout: PivotLayout, field: string, grouping: PivotGrouping | undefined, fields: readonly PivotField[], options?: PivotOptions): PivotLayout;
 
 // @public
 export function setHiddenItems(layout: PivotLayout, field: string, hidden: Iterable<PivotItemKey>, items: readonly PivotItemKey[]): PivotEditResult;
 
 // @public
 export function setLabelFilter(layout: PivotLayout, field: string, filter: PivotLabelFilter | undefined): PivotLayout;
+
+// @public
+export function setMultipleFilters(layout: PivotLayout, allowed: boolean): PivotLayout;
+
+// @public
+export function setShowItemsWithNoData(layout: PivotLayout, field: string, show: boolean): PivotLayout;
+
+// @public
+export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout;
 
 // @public
 export function setSort(layout: PivotLayout, field: string, sort: PivotSort): PivotLayout;
@@ -1317,7 +1856,9 @@ export const unitedKingdomPivotWords: PivotLabel;
 export function untickField(layout: PivotLayout, field: string): PivotLayout;
 
 // @public
-export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): void;
+export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, PivotField | {
+    readonly field: PivotField;
+}>): void;
 
 // @public
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean;

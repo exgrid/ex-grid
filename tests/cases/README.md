@@ -17,6 +17,12 @@ runners went with it, as above: `clipboard`, `operand`, `edgeBand` and `held` ar
 alone now, as `selection`'s `headingMarks` is, and the sixteen `calls` files whose subjects left .NET
 say `scriptCalls`. The cases are unchanged.)*
 
+*(2026-12-25: what that grid's arithmetic had left behind in .NET, reached by nothing but its own tests,
+was removed too. `selection` and `range` are read by Vitest alone now, and the `calls` files of
+`AutoWidth`, `ColumnGeometry`, `HeaderGroupLayout`, `ViewportGeometry` and what a value becomes when it
+does not fit say `scriptCalls`. What only the C# tests held went into the cases first
+(`selection/heading-toggles.json`, and cases of `headings.json` and `range.json`).)*
+
 A runner never fills in a key a case leaves out: every key a gesture's table row names is written, and
 a missing one fails the case, where a default would let a misspelt key pass on a value nobody chose.
 The one exception is said where it applies (`times`).
@@ -40,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `csvRecords`, `constantReading`, `jsonTableRead`, `parquetRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `xlsxSnapshot`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -82,9 +88,11 @@ or `expect`, `save` or `restore`.
 | `{"selectColumn": column, "focusRow": row}` | Click on a column header that selects |
 | `{"selectRow": row, "focusColumn": column}` | Click on a Row Heading |
 | `{"placeRanges": ranges, "focus": cell}` | A Consumer's placement of a list of ranges (`scriptSelection` alone) |
+| `{"refit": ranges}` | The cells merged from here on, `""` for none, under the order there was (`scriptSelection` alone) |
 
 A file of kind `scriptSelection` is read as a `selection` file is, by Vitest alone: the cases of behaviour new to the
-Script Core, which the C# `GridSelection` does not take (`placed-ranges.json`, ADR-0050 item 4's note of 2026-11-12).
+Script Core, which the C# `GridSelection` does not take (`placed-ranges.json`, ADR-0050 item 4's note of 2026-11-12;
+`merged-cells.json`, ADR-0877). A case there may name `"merged"`, the ranges merged under it.
 
 `cycle` and `nextCorner` take `"times"`, how often the key is pressed, and `"focuses"`, the Focus
 expected after each press (which also sets how often, when `times` is absent). With neither, the key is
@@ -106,6 +114,7 @@ answer that cannot be followed). A step that throws leaves the selection as it w
 | `rangeAt` | `[index, range]`: the range at that index |
 | `includesRange` | A range that is among them |
 | `focus`, `extent`, `focusRange` | The Focus, the Extent and the Focus range; `null` for none |
+| `focusSpan`, `isOneCell` | The cells the Focus takes, and whether what is selected is one cell, a Merged Cell being one (ADR-0877; `scriptSelection` alone) |
 | `cellCount` | The selected-cell count |
 | `contains`, `notContains` | Cells inside and outside the selection |
 | `coversColumn`, `coversRow` | `[[index, covered], …]` |
@@ -203,6 +212,12 @@ case reads its Window by key (`keys`), since a row it hands over is new and stan
 step hands over is an entry: its values, a new object, or `{"same": key}`, the object last handed under that
 key, the rows' own to begin with.
 
+A case with a `grouping` makes a source that groups its rows (ADR-0710): `by` names the columns, `openLevels` how many
+levels are open, and `groupRow` the figures a group's row shows, each column's an Aggregation of that column's own values
+over the group (`{"Trade": "count"}`), beside the group's path in the columns grouped by and `null` elsewhere.
+`orderValue`, written as `groupRow` is, is the number a group is ordered by for each column it names, and nothing for any
+other (ADR-0801). A group's row stands for no place, so a grouped Window is read as `values`.
+
 A row of `rows` written `{"sameAs": place}` is the object at that earlier place again, one row by identity
 (ADR-0003), and reads as that place.
 
@@ -237,6 +252,31 @@ A column a `source` file declares may name a `format`, which both runners know b
 number rounded to a whole one, as C#'s custom format `0` writes it (the cases hold no negative half, where
 JavaScript's `Math.round` and C# part).
 
+## `undo`
+
+The bundled undo stack over an in-memory source (ADR-0790), run by `packages/core/test/undo.test.ts` and
+`dotnet/tests/ExGrid.Tests/Cases/UndoCaseTests.cs`. A case gives its `rows` as values, the column whose value is each
+row's Row Key (`rowKey`, left out for rows named by identity), the stack's `limit`, `restoreRow: true` where the
+source is given one, and `trackUnsaved: true` where it tracks its Unsaved Changes, with `rebase: true` where the runner's function puts a row's two versions together, cell by cell. `undo.json` holds the edits, and
+`undo-rows.json` the rows added and deleted. The clock is a fake one only `advance` moves. A row is named by its `Id`, the first value, as it is
+held when the step begins.
+
+| Step | Does |
+|---|---|
+| `{"setColumns"}`, `{"setSorts"}`, `{"setFilter"}`, `{"advance"}`, `{"publishGathered"}`, `{"cellChangedAt"}` | As a `source` case's |
+| `{"replaceRow": id, "with": values}` | Replaces the row by a new object, the user's own write |
+| `{"replaceRows": [values]}` | Replaces several rows as one change |
+| `{"insertRows": [values], "after": id}` | Adds rows after a row, or `before` one, or at the end with neither (ADR-0858) |
+| `{"deleteRows": [ids]}` | Deletes those rows |
+| `{"saved": true}`, `{"discard": true}` | Tells the Unsaved Changes that everything was saved, or puts them back |
+| `{"asOneStep": [steps]}` | Takes those steps inside `asOneStep` |
+| `{"record": name}` | Records a step of the Consumer's own, which writes its `name` to the log as it is undone or redone; `"refuses": true` answers a refusal, `"fails": true` throws |
+| `{"undo": outcome}`, `{"redo": outcome}` | Takes a step, and holds its answer to `"done"`, `"nothing"` or `{"refused": {"key", "column", "message"}}`, naming the row and the column that stopped it and the message, each where there is one |
+| `{"clear": true}` | Empties the stack |
+| `{"apply": batch, "by": by}`, `{"replaceAll": [values], "by": by}` | Hands rows over as a feed does, or as a store does under `by`; `"keeping": [ids]` hands back the objects already held for those rows |
+| `{"mark": id}` | Marks the row |
+| `{"expect": {…}}` | Reads the source and the stack: `values` or `keys` of the Window, `same: true` (every row the very object the case began with), `rowsKept: true` (every row the very object it was at the last `expect`), `version`, `heard`, `canUndo`, `canRedo`, `log`, `told` (each `onRestored`), `marked`, `changedAt`, `unsaved` (the ids `added`, `changed` and `deleted`), and `restored`: its `direction`, the `cells` found in the file's columns, whether some are `hidden` and `wentFrom`, the position the first row stood at where the step only took rows out, `null` for a state that says none; `restoredKept: true` is the same object as at the last `expect` |
+
 ## `fetch`
 
 `GridSource.fetch` (ADR-0025), the source over a result a server holds, run by
@@ -257,7 +297,9 @@ so far, from 0. Each step is read once the promises it set going have run.
 | `{"dispose": true}` | Disposes the source |
 | `{"needRange": [start, count], "as": name}` | Says the grid needs those rows, and names the promise it is answered with; `"throws"` in place of `as` for a range refused as it is asked |
 | `{"rows": [start, count], "as": name}` | Reads rows for a copy (ADR-0005), and names the promise |
-| `{"answer": i, "page": {"start", "count", "total", "orderToken"}}` | Answers fetch `i` with a page of `count` rows from `start`, or the `rows` it lists, of a result `total` rows long, with the server's order token if any |
+| `{"readAgain": true, "as": name}` | Says the server took a write of the user's (ADR-0790), and names the promise |
+| `{"readRestored": direction, "as": name}` | Says the server took an undo or a redo, with a fetch of the step's own, and names the promise |
+| `{"answer": i, "page": {"start", "count", "total", "orderToken"}}` | Answers fetch `i` with a page of `count` rows from `start`, or the `rows` it lists, of a result `total` rows long, with the server's order token if any, and in answer to a step's own fetch `restored`: its `runs`, whether some of it is `hidden`, and `wentFrom` where the step only took rows out |
 | `{"fail": i, "error": text}` | Fails fetch `i` with that message |
 | `{"settled": name}` | The named promise has settled, and was fulfilled; with `throws` and `saying` it was refused as a `query` case says, and with `"rejects": text` it rejected with the failure of that message |
 | `{"pending": name}` | The named promise has not settled |
@@ -265,7 +307,7 @@ so far, from 0. Each step is read once the promises it set going have run.
 | `{"read": name, "is": [rows]}` | The rows the named read answered with |
 | `{"asked": i, "range": [start, count], "sorts": [...], "filtered": [columns]}` | What fetch `i` asked: its range, its Sort, and the columns its Filter names |
 | `{"distinctValues": column, "is": [values], "handed": [columns]}` | A column's value list, and the columns the Filter handed to the Consumer's value list names; `"tooMany": true` in place of `is` |
-| `{"expect": {…}}` | Reads the source: `calls`, the range of every fetch asked so far; `cancelled`, whether each was called off; `windowStart`, `windowCount`, `first` (the Window's first row), `totalCount`, `loading`, `version`, `sorts`, `filter`; `lastError`, `null` or a text its message holds; `reported`, texts the messages of the failures heard since the last `expect` hold, in order; `vouches`; and `heard`, the changes heard since the last `expect` |
+| `{"expect": {…}}` | Reads the source: `calls`, the range of every fetch asked so far; `cancelled`, whether each was called off; `ofStep`, whether each was asked of a step's own fetch; `restored`, what the state says a step put back, or `null`; `restoredKept: true`, the same object as at the last `expect`; `windowStart`, `windowCount`, `first` (the Window's first row), `totalCount`, `loading`, `version`, `sorts`, `filter`; `lastError`, `null` or a text its message holds; `reported`, texts the messages of the failures heard since the last `expect` hold, in order; `vouches`; and `heard`, the changes heard since the last `expect` |
 
 ## `displayText`
 
@@ -274,6 +316,21 @@ The text a value cell displays (ADR-0006, ADR-0350 section 16), run by
 `packages/core/test/display-text.test.ts` against the Script Core's `textFor`. A case lists `texts`, each a
 `value` written as a `query` case writes it, an optional `format` as a `source` column names one, and the
 text it `is`.
+
+## `cellSparkline` and `cellColourScale`
+
+What two functions a Consumer calls make for a cell's appearance, run by
+`dotnet/tests/ExGrid.Tests/Cases/CellSparklineCaseTests.cs` against `CellSparkline.Of` and `CellColourScale.Of` and
+`packages/core/test/cell-sparkline.test.ts` against the Script Core's `cellSparkline` and `cellColourScale`.
+
+A `cellSparkline` case (ADR-0956) lists `values`, numbers and `null` for a missing one, and the `options` as the Script Core
+takes them. `is` is the drawing's paths, or `none` is true where there is no drawing. `refused` is the kind of refusal. A
+long list is written with `zeros`, how many numbers of zero, and `but`, the numbers that stand at an index in place of one;
+`points` is then how many points the drawing's line has, and `holds` a part of its path.
+
+A `cellColourScale` case (ADR-0957) has the scale's `points`, each `at` and `colour`, and in `of` one entry a number asked:
+`[number, fill, text colour]`, with `null` for a missing number and for no paint. `refused` is as above, of the points, or of
+the number `asked`.
 
 ## `operand`
 
@@ -343,6 +400,15 @@ of the eleven answers: `"empty"`, `{"error": "divideByZero" | "notANumber" | "er
 Selection Summary's six figures, which show nothing for a figure that reads numbers where no value is one
 (`packages/core/test/summary-aggregation.test.ts`), and a cell of ExPivot's engine, for the cases without an error
 value (`packages/pivot-engine/test/aggregation-cases.test.ts`).
+
+## `decimalArithmetic`
+
+A decimal's sum, product and quotient as .NET's `decimal` answers them (ADR-0802), under `data/`: 28 places and 96 bits,
+rounded once, half to even. A case names its `operation` (`sum`, `product` or `quotient`), its `pairs`, each two decimals as
+text, and `is`, the answer to each pair: a decimal without trailing zeros, or `null` where it is too wide for a `decimal`.
+**.NET writes the answers and nobody types one**: `dotnet/tests/ExGrid.Data.Tests/Cases/DecimalArithmeticCaseTests.cs` holds
+the runtime to the file, and writes `is` with `EXGRID_WRITE_DATA_CASES=1`. Vitest holds `@ex-grid/data`'s own arithmetic to it
+(`packages/data/test/decimal-arithmetic-cases.test.ts`).
 
 ## `formatCode`
 
@@ -468,6 +534,10 @@ answer is the definition or the surface itself:
 | `"slice": {axis, value}`, `"slicePath": {axis, value}` | A slice as a 2D chart (`null` where the surface holds no such slice), and its line on the surface |
 | `"reading": {metrics, view, style, independentScales, legend, at}` | The tooltip of the scene laid out with the same keys as `scene` (ADR-0270): `at` is `{position, panel, pointerY}` (`ChartReadings.At`, `readingAt`), `{mark}`, an index into the scene's marks (`OfMark`, `readingOfMark`), or `{edge}`, an index into its edge marks (`OfEdge`, `readingOfEdge`). Its `metrics` and `view` are always written, `{}` for the whole chart |
 | `"summary": {metrics, view, style, independentScales, legend, title, description}` | What a screen reader says of that scene (`ChartSummary.Of`, `chartSummary`, ADR-0275) |
+| `"figures": {metrics, view, style, independentScales, legend}` | The key figures an AI is told of each visible series, a list of lines (`ChartSummary.Figures`, `chartFigures`, ADR-0761) |
+| `"indicator": {of, kind, periods, width, fast, slow, signal, smoothed, restarts}` | An Indicator of the series `of` (ADR-0940; `Indicator.Rsi` and its siblings, `indicatorOf`), by its `kind` and the numbers that kind takes. Answers `{name, series, referenceLines, panelHeights, note}`, each series as a definition holds it, or `throws` `argument` for one that cannot be computed |
+| `"priceForm": {of, kind, box, reversal, read}` | A Price Form of the series `of` (ADR-0943; `PriceForm.Renko` and its siblings, `priceFormOf`), by its `kind` and what that kind takes. Answers `{name, series, note}`, the series as a definition holds it, or `throws` `argument` for one that cannot be made |
+| `"marketDepth": {id, name, bids, asks, within, formatCode}` | The depth of an order book (ADR-0944; `MarketDepth.Of`, `marketDepthOf`), each side a list of `[price, quantity]`, a quantity `null` where it is not known. Answers `{series, referenceLines, note}`, each series as a definition holds it, or `throws` `argument` for a book that cannot be added up |
 | `"curve": {method, x, y, degree, space, at}` | A fit a Consumer calls (ADR-0291): `method` `leastSquares`, `theilSen` or `polynomial`, which alone reads a `degree` (`Fit.LeastSquares`/`TheilSen`/`Polynomial`, `fitLeastSquares`/`fitTheilSen`/`fitPolynomial`), over the points `x` and `y`, each a list of numbers or a run `{"run": {count, from, step}}`, in the `space` `linear`, `logY` or `logLog`, the method's default where it names none. Answers the fitted curve, or, with `at`, a list of positions, its value at each (`null` outside the range it was fitted on) |
 | `"interpolate": {method, x, y, z, points, triangles, at}` | An interpolation a Consumer calls (ADR-0257): `method` `linear` or `naturalCubicSpline`, through the points `x` and `y`; `bilinear`, on the grid `x`, `y` and its rows `z` (`null` a missing value); or `triangles`, on the `points` `[x, y, z]` and the `triangles` `[a, b, c]` (`Interpolate.Linear`/`NaturalCubicSpline`/`Bilinear`/`Triangles`, `interpolateLinear`/`interpolateNaturalCubicSpline`/`interpolateBilinear`/`interpolateTriangles`). Each method reads only its own keys. Answers the interpolant, or, with `at`, its value at each position (a curve) or each point `[x, y]` (a surface), `null` where it has none |
 | `"sourceThin": {table, query, version}` | The reference Chart Source over one of the file's `tables` (ADR-0344; `ChartSource.Thin`, `thinChartData`): `query` is `{data, x, y, values, from, to, pixels}`, every key written, `from` and `to` `null` for the data's own ends. Answers `{version, rows, thinned}`, each kept row `{x, y}` as numbers, a date by its day number and `y` `null` for a gap, and what each thinned pixel held. A refusal of a row's value is `chartSpecRefused` |
@@ -587,6 +657,16 @@ written), and the schema's `metadata` whole — and `written`, the path of what 
 Each runner writes the Snapshot, holds the schema to `expect`, reads it back as the Snapshot it was, and
 reads `written` the same way.
 
+## `unpack`
+
+What LZ4, ZSTD, Snappy and GZIP packed, unpacked ([ADR-1000](../../docs/adr/1000-a-file-packed-with-lz4-or-zstd-is-unpacked-by-the-package-itself.md),
+[ADR-1008](../../docs/adr/1008-a-parquet-file-is-read-into-a-snapshot-by-the-package-itself.md)), under `compression/`: xUnit runs them against ExGrid.Data.Arrow (`dotnet/tests/ExGrid.Data.Arrow.Tests/Cases/UnpackCaseTests.cs`)
+and Vitest against `@ex-grid/data` (`packages/data/test/unpack-cases.test.ts`); both stay. `packed/` holds the
+bytes, which the codecs' own libraries packed (`make_files.py`).
+
+A case names its `codec` (`zstd`, `lz4Frame`, `lz4Raw` for a block with no frame, `snappy` or `gzip`), its `packed` bytes and the `size` the file around them says they unpack to, and gives
+the `sha256` of what they are, or `refused`, the reason.
+
 ## `changeBatch`
 
 A Change Batch applied to a Snapshot ([ADR-0064](../../docs/adr/0064-the-snapshot-is-the-familys-immutable-data-held-in-columns.md),
@@ -623,9 +703,11 @@ answer alike, because how the bytes arrive is ExGrid.Data's own.
 
 A case gives a `schema`, written as `@ex-grid/data`'s `CsvSchema` is (`columns`, each with its `name` and `kind` and any
 of `header`, `position`, `caption`, `culture` as a language tag, `decimalPoint`, `thousandsSeparator`, `dateFormats`,
-`trueText`, `falseText` and `blankText`; and any of `separator`, `hasHeader`, `encoding`, `blankText` and `recordKey`), a
-key left out being one the Schema leaves out; and a `file`, a list of pieces joined in order: a string is its UTF-8 bytes,
-`{"hex": "ef bb bf"}` the bytes written, and `{"repeat": "1\n", "times": 1500}` the string's UTF-8 bytes that many times.
+`trueText`, `falseText` and `blankText`; and any of `separator`, `hasHeader`, `encoding`, `quote`, `skipLines`, `comment`,
+`skipEmptyLines`, `blankText` and `recordKey`), a key left out being one the Schema leaves out; and a `file`, a list of pieces
+joined in order: a string is its UTF-8 bytes, `{"hex": "ef bb bf"}` the bytes written, `{"base64": "H4sI…"}` the bytes it
+holds (a file packed with gzip), `{"utf-16le": "A\n"}` and `{"utf-16be": "A\n"}` the string's UTF-16 without a mark, and
+`{"repeat": "1\n", "times": 1500}` the string's UTF-8 bytes that many times.
 
 Its `expect` is the Snapshot read, its `rows`, `recordKey` (`null` for none) and `columns`, each with its `name`, `caption`,
 `kind`, `values` written as an `arrowRead` case writes them, and a Text column's `dictionary`; or `{"refused": {message,
@@ -633,6 +715,58 @@ row, column}}`, the `SnapshotException` or `SnapshotError` whole; or `{"refused"
 byte is read (`ArgumentException`, `TypeError`). A reading the Script Core refuses where .NET reads it (a calendar other
 than the Gregorian or the Thai Buddhist, a standard date format in a culture, `U`, the era) is not a shared case; Vitest holds
 it in `csv-read.test.ts`.
+
+## `exportCsv` and `exportXlsx`
+
+An Export Table written as a file ([ADR-1004](../../docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md)),
+under `export/`: `csv.json` run against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/ExportCsvCaseTests.cs`) and
+`@ex-grid/data` (`packages/data/test/export-csv-cases.test.ts`), `xlsx.json` against ExGrid.Data.Xlsx
+(`dotnet/tests/ExGrid.Data.Xlsx.Tests/Cases/ExportXlsxCaseTests.cs`) and `@ex-grid/data-xlsx`
+(`packages/data-xlsx/test/export-xlsx-cases.test.ts`). Both sides stay, for the reason `csvRead`'s do. The C# runners write
+the answers, with `EXGRID_WRITE_DATA_CASES=1` and `EXGRID_WRITE_XLSX_CASES=1`, and nobody types one.
+
+A case gives a `table`: its `columns`, each with its `name` and any of `header` and `shown`, the texts the column shows in
+the order of the rows; its `rows`, each a list of values; and any of `headerTiers`, lines of `[label, first column, columns]`,
+and `emphasised`, the numbers of the rows that stand out, from 1. A value is a JSON `null`, text, boolean or number, which is
+a double, or an object for what JSON has no word for:
+
+| Value | Is |
+|---|---|
+| `{"integer": "9007199254740993"}` | A `long`; a `bigint` |
+| `{"decimal": "1250000.00"}` | A `decimal`; `{ mantissa, scale }` |
+| `{"double": "NaN"}`, `"Infinity"`, `"-Infinity"`, `"-0"` | A `double`; a `number` |
+| `{"date": "2026-09-30"}` | A `DateOnly`; a `Temporal.PlainDate` |
+| `{"dateTime": "2026-09-30T12:00:00"}` | A `DateTime`; a `Temporal.PlainDateTime` |
+| `{"offset": "2026-09-30T12:00:00+09:00"}` | A `DateTimeOffset`; a `Temporal.ZonedDateTime` of that offset |
+| `{"time": "09:30:00"}` | A `TimeOnly`; a `Temporal.PlainTime` |
+| `{"utf16": "a \\uD83D b"}` | The string, its `\\uXXXX` read as code units, for half of a surrogate pair |
+| `{"repeat": "x", "times": 32768}` | The string that many times |
+
+Its `options` are the writer's, as TypeScript names them. Its `expect` is `{"text": …}`, the whole CSV with its byte order mark;
+`{"parts": …}`, the workbook's parts that hold what was asked, by their names; or `{"refused": {…}}`, the refusal, with the row
+and the column it names.
+
+## `jsonTableRead`
+
+A JSON file of rows read under a declared Schema ([ADR-1007](../../docs/adr/1007-a-json-file-of-rows-is-read-under-a-declared-schema-in-three-layouts.md)),
+in `data/json-table-read.json`: xUnit runs them against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/JsonTableReadCaseTests.cs`), through two
+buffers as `csvRead`'s, and Vitest against `@ex-grid/data` (`packages/data/test/json-table-read-cases.test.ts`). The C# runner writes the answers,
+with `EXGRID_WRITE_DATA_CASES=1`.
+
+A case gives a `schema`, written as `@ex-grid/data`'s `JsonTableSchema` is (`columns`, each with its `name` and `kind` and any of `member`,
+`caption`, `dateFormats`, `epoch` and `optional`; and any of `layout` and `recordKey`), a `file` and an `expect`, both written as a `csvRead` case
+writes them.
+
+## `parquetRead`
+
+A Parquet file read into a Snapshot ([ADR-1008](../../docs/adr/1008-a-parquet-file-is-read-into-a-snapshot-by-the-package-itself.md)), in
+`parquet/parquet-read.json`: xUnit runs them against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/ParquetReadCaseTests.cs`), from memory
+and from streams that can and cannot be moved about in, and Vitest against `@ex-grid/data` (`packages/data/test/parquet-read-cases.test.ts`), from
+bytes and from a `Blob`. Neither runner writes the answers. `make_files.py` writes the files and the cases together: the values are those it handed
+to pyarrow, Polars, DuckDB, fastparquet or pandas, and a file none of them writes is made there byte by byte.
+
+A case names its `file`, and may give the `columns` read, the `recordKey` and `maxUnpackedBytes`. Its `expect` is written as a `csvRead`
+case's.
 
 ## `csvSuggest`
 
@@ -643,9 +777,9 @@ The C# runner writes the answers, with `EXGRID_WRITE_DATA_CASES=1`, reading each
 as is asked of it, so the sample is the one a `Uint8Array` or a `Blob` gives the Script Core.
 
 A case gives a `file`, written as a `csvRead` case writes one, and may give `options`, written as `@ex-grid/data`'s
-`CsvSuggestionOptions` are (`rows`, `encoding`, `separator`, `hasHeader`, and `culture` as a language tag); a separator or an
-encoding neither package reads with stands for one refused. Its `expect` is the suggestion: the `schema`, written as a
-`csvRead` case writes one with its `separator`, `hasHeader` and `encoding` stated; `columns`, each with its `marks`,
+`CsvSuggestionOptions` are (`rows`, `encoding`, `separator`, `quote`, `comment`, `skipLines`, `hasHeader`, and `culture` as a
+language tag); a separator, an encoding or a quote neither package reads with stands for one refused. Its `expect` is the suggestion: the `schema`, written as a
+`csvRead` case writes one with its `separator`, `hasHeader` and `encoding` stated, and the rest where it is not the default; `columns`, each with its `marks`,
 `isUnclear` and `examples`, in the Schema's order; the file's `marks`, each a `doubt` (the `CsvDoubt` member in camel case)
 and its `note`; `sampledRows`; and `isUnclear`. Or `{"refused": {message}}`, the `SnapshotException` or `SnapshotError`, or
 `{"refused": "argument"}` for options refused (`ArgumentException`, `TypeError`, `RangeError`).
@@ -700,37 +834,46 @@ it; `{Main}` and `{Rel}` stand for SpreadsheetML's main and relationships namesp
 takes the API's own default when it is left out. An enumeration is written as its C# name with the first letter lowered
 (`sharedString`, `tooManyCells`), and a colour's ARGB as eight hex digits (`FFC00000`).
 
-**`xlsxRead`.** A case gives a `file`; any of `options` (`maxUncompressedBytes`, `maxCells`); `holds`, the aspects of the read
-its answer writes (`workbook`, `sharedStrings`, `styles`, `theme`, `sheets`, `batches`; `sheets` when it names none); and
+**`xlsxRead`.** A case gives a `file`; any of `options` (`maxUncompressedBytes`, `maxCells`, `password`); `holds`, the aspects of the read
+its answer writes (`workbook`, `sharedStrings`, `styles`, `theme`, `sheets`, `batches`, `comments`; `sheets` when it names none); and
 `saying`, the words a refusal's message starts with where the rest is the platform's own (an XML or zlib error), written as
 the answer's message. The file is one of:
 
 | `file` | The file |
 |---|---|
-| `{"bytes": [pieces]}` | Bytes, as a `csvRead` file's pieces |
+| `{"bytes": [pieces]}` | Bytes, as a `csvRead` file's pieces, or `{"base64": [lines]}` for a file another program wrote |
 | `{"ole": [names]}` | An OLE compound file whose directory lists the names, four to a sector |
 | `{"zip": [[name, text], …]}` | A zip of the parts, each UTF-8, deflated |
 | `{"book": {…}}` | A workbook of one worksheet, `Sheet1`, laid out as the C# tests' `Fixtures.Book`: `sheet` (the part whole) or `sheetData` with any of `head` and `tail`, and any of `sharedStrings`, `styles`, `theme`, `metadata` and `workbook`, each a part related from the workbook part |
+| `{"protected": file, "password": text}` | Any of these protected with the password (ADR-1006), which the runner does with its platform's own cipher |
 
-and a zip may take `"stored": true` (every part stored), `"damage": part` (that part's deflate stream begins with the reserved
+A `protected` file takes any of `scheme` (`agile`, or `standard`, Excel 2007's), `hash` (`SHA512`), `keyBits`, `spinCount` (1,000, so
+that a case is quick), `integrity` (`false`: no HMAC is written), `edits` (`[from, to]` pairs of text replaced in Agile's XML), `info` (the
+`EncryptionInfo` stream's own bytes, as pieces), `sectorSize`, and `damage`: `package` (one bit of the encrypted workbook turned),
+`length` (it says it is longer than it is), `chain` (its last sector is missing from the chain) or `circle` (its chain comes back to
+its first sector). Its sectors lie in the file the other way round, so that a reader follows the chain. And a zip may take `"stored": true` (every part stored), `"damage": part` (that part's deflate stream begins with the reserved
 block type) and `"lie": {"part", "declared"}` (that part's uncompressed size declared as `declared`).
 
 Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missing one `null`, or an object of the aspects held:
 `workbook` (`part`, `sheets` with each one's `name`, `sheetId`, `visibility`, `part` and `kind`, `activeSheet`, `date1904`,
-`definedNames` with each one's `name`, `text`, `localSheet` and `hidden`, `hasTheme`, and `parts` in ordinal order);
+`definedNames` with each one's `name`, `text`, `localSheet` and `hidden`, `hasTheme`, `hasMacros` where the workbook holds any
+(ADR-1005), and `parts` in ordinal order);
 `sharedStrings`, each `[text, rich]`; `styles` (`numberFormats` by id, `fonts`, `fills`, `borders`, `cellFormats`,
 `indexedColors`), where a key at its default is left out and a colour is `{kind, value, tint, resolved}`, `resolved` being what
 the workbook's theme and palette paint it; `theme`, the scheme's twelve colours; `sheets`, each `null` for a sheet that holds no
-cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows` and
-`frozenPanes`; and `batches`, each sheet's `[cells, rows]` per batch. A cell is `{at, type, value}` with `text`, `formula`
+cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows`,
+`frozenPanes` and, where any row has a height set by hand, `rowHeights` (each `[first, last, points]`), where the sheet merges cells,
+`mergedCells` (each its range in A1) and, for those it could not read, `mergedCellsNotRead` (each the `ref` as the file writes it); `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
+`notes`, `threads` and `notRead`, each cell by its `at`. A cell is `{at, type, value}` with `text`, `formula`
 (`{text}` with any of `kind`, `ref`, `si`, `dynamic`), `style` and `rich` where they are not their default; an element is
 `{name}` with `attributes`, `children`, `text` and `cut` where it has them.
 
 **`xlsxWrite`.** A case gives `steps`, taken in order on a writer made with its `options` (`styles`, as `styles` above with a
 list left out taken from the default styles, `activeSheet`, `date1904`, `fullCalculationOnLoad`, `definedNames`,
 `maxUncompressedBytes`); and may ask for `"parts": true`, the parts written, and `read`, the aspects of reading them back. A
-step is `{"addSheet": name}` with any of `columns`, `visibility` and `frozen` (`[rows, columns]`, the panes its view freezes), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
-[row, style]}`, `{"addTable": table}`, `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
+step is `{"addSheet": name}` with any of `columns`, `visibility`, `frozen` (`[rows, columns]`, the panes its view freezes) and `rowHeights`
+(each `[first, last, points]`), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
+[row, style]}`, `{"addTable": table}`, `{"addPivotTable": {definition, cache}}` (each the text of its part's element, ADR-0889), `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"mergeCells": [[firstRow, firstColumn, lastRow, lastColumn], …]}`, `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
 cell is written as an answer's is. Its `expect` is `create` (`null`, or how creating the writer threw, when nothing else
 follows), `outcomes`, one per step, `null` or how it threw, as `{kind, message}` with `kind` one of the refusals above or
 `{"kind": "refused", reason, part, sheet, message}`, and, where asked, `parts`, each `[name, text]` in the zip's order with its
@@ -740,6 +883,24 @@ line ends written as `\n` (`null` for a workbook never completed), and `read`.
 `false`. **`xlsxEscape`** gives `written`, answered by the text Excel's `_xHHHH_` escapes decode to. **`xlsxColor`** gives a
 `color`, resolved through Office's theme or the `theme` it names and the default palette or the `indexedColors` it names, and
 answered by its ARGB or `null`; or an `argb` and a `tint`, answered by the tint applied.
+
+## `xlsxSnapshot`
+
+A worksheet of an `.xlsx` read into a Snapshot under a Schema ([ADR-1002](../../docs/adr/1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md)),
+under `xlsx-snapshot/`: xUnit runs them against ExGrid.Data.Xlsx (`dotnet/tests/ExGrid.Data.Xlsx.Tests/Cases/XlsxSnapshotCaseTests.cs`) and
+Vitest against `@ex-grid/data-xlsx` (`packages/data-xlsx/test/xlsx-snapshot-cases.test.ts`). Both runners stay, for the reason
+`xlsxRead`'s do, and the C# runner writes the answers with `EXGRID_WRITE_XLSX_CASES=1`.
+
+A case gives a `schema`, its keys the TypeScript Schema's (`columns` with each one's `name`, `kind`, `header`, `position`, `caption` and
+`blankText`; `sheet`, `table`, `range`, `hasHeader`, `blankText`, `recordKey`), any of `options` (`maxCells`, `password`), and the workbook:
+`file`, one of the `xlsxRead` cases' files, or `workbook`, written sheet by sheet: `sheets`, each a `name`, its `data` (the rows as the
+part holds them), and any of `state` (`hidden`), `tail` (what follows the rows) and `tables` (each `name`, `ref`, `columns`, and `headers`
+`false` or `totals` `true`); `formats`, the cell formats `s` counts, each a built-in Number Format's id or a code; and `date1904`. Its texts stand in the parts as they are, so they
+are XML.
+
+Its `expect` is `{rows, recordKey, columns}`, each column a `name`, `caption`, `kind` and `values`, where a Decimal and an Integer are text,
+so that JSON keeps every digit, a Date is ISO 8601 and a Blank `null`; `{"refused": {message, row, column}}` for what the worksheet holds;
+`{"file": {reason, message}}` for a file refused; or `{"schema": message}` for a Schema that contradicts itself.
 
 ## `sheetXlsx` and `sheetXlsxCall`
 
@@ -755,7 +916,7 @@ row, and the list of Excel's newer functions against the engine's declared ones.
 Workbook starts with. A case is a list of steps on a Workbook, each one of these, or any step of a `sheet` case, which the engine's
 runner takes on the Workbook as it stands:
 
-- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`), and opens
+- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`, `unreadCells`, `password`), and opens
   the document it answers. The file is `"saved"`, the bytes the last `save` wrote; a `file` of the `xlsxRead` cases; or
   `{"pages": [...], "options": {...}, "edits": [...]}`, a workbook the file layer's writer writes. A page is `{name, cells}` with
   any of `columns`, `rows` (each `[row, style]`) and `visibility`, its cells and rows written in the sheet's order; a cell is a
@@ -764,8 +925,10 @@ runner takes on the Workbook as it stands:
   new], ...]}` replaces every occurrence, `{part, regex: [[pattern, replacement], ...]}` every match, and `{add: part, text}` adds
   a part; each must change something. Its answer is `{document, report}`, the Workbook Document's JSON read back as an object
   (`"document": false` leaves it out) and the report's `isEmpty`, `notCarried` (each `{kind, sheet, detail, description}`) and
-  `unsupportedFunctions` (each `{sheet, cell, functions}`), or `{"refused": {reason, sheet, cell, held, message, fileRefusal}}`.
-- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`); its answer is `{partNames}` with `parts` when the
+  `unsupportedFunctions` (each `{sheet, cell, functions}`) and, where it has any, `unreadCells` (each `{sheet, cell, reason,
+  formula, description}`), or `{"refused": {reason, sheet, cell, held, message, fileRefusal}}`.
+- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`, `unreadFormulas`, and `linkedTableFormats`, a Number
+  Format's code by `Table.Column`, ADR-0891); its answer is `{partNames}` with `parts` when the
   step asks for them (`true`, or a list of names) and `file`, the `xlsxRead` aspects of the bytes read back; or
   `{"refused": {reason, sheet, cell, held, message}}`, after which nothing reached the stream; or `{"outOfRange": message}`.
 - `{"workbook": document}` opens a Workbook Document written as JSON; `{"entries": {cell: text | {"formula": text}}}` sets
@@ -773,6 +936,13 @@ runner takes on the Workbook as it stands:
   and `{"sameAs": {kept, range, currencyWritten}}` answers, for every Sheet, each cell of the `range` and the last cell of the
   Sheet, its Cell Format and what it shows (`text`, `cannotShow`, `alignment`, `colour`, `isNumber`), and the range's column
   widths, against the Workbook kept, a built-in currency compared as the file writes it when `currencyWritten` says so.
+
+- `{"openCsv": file}` opens a CSV (ADR-1003), written as a `csvRead` case writes one or `"saved"`, under the step's `culture` and with
+  its `options` (`separator`, `culture`, `sheetName`, `allText`, `textColumns`, `maxCells`). Its answer is `{document, keptAsText,
+  separator}`, each of `keptAsText` `{column, reason, count, firstCell, firstText}`, or `{"refused": message}`, the message
+  `argument` for an option no file is read with. `{"saveCsv": options}` writes one Sheet (`sheet`, `values`, `culture`, `separator`,
+  `byteOrderMark`, `sanitizeFormulas`), answered by the file's `text`, its byte order mark with it, or `{"refused": "text"}` for a text
+  no file can carry and `{"refused": "argument"}`.
 
 An answer holding text JSON cannot carry, half of a surrogate pair, is written `{"utf16": "Desk\\uD800"}`.
 
@@ -792,12 +962,48 @@ and Vitest against `@ex-grid/data` (`packages/data/test/board-input-cases.test.t
 Board's inputs as a browser does.
 
 A case does one of four things. `read` is a declaration's text, read as input `trades` standing at `inputs.trades`, and
-`columns` is what it declares, each `name` and `type`. The other three start from `declared`, a declaration's columns:
+`columns` is what it declares, each `name` and `type`, and `writes`, where the case gives it, the text the declaration is
+written as again. The other three start from `declared`, a declaration's columns:
 `check` is a source's shape, checked against it; `checkSource` is the shape a source answers when asked, or `null` for one
 that says none; and `fromJson` is rows as JSON text, made a Snapshot. `binds: true` says a check passed, and `snapshot` is
 each column's `name`, `kind` and `values`, written as an `arrowRead` case writes them except that a double that is no
 number is written by its name, `"NaN"`, because .NET's NaN and JavaScript's carry different bits. A refusal is `refused`,
 its `path` and its `message` whole, or `saying`, the words before a platform's own JSON parser speaks.
+
+## `computedColumn`
+
+A Board Input's Computed Columns
+([ADR-0802](../../docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)), under `data/`:
+xUnit runs them against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/ComputedColumnCaseTests.cs`) and Vitest against
+`@ex-grid/data` (`packages/data/test/computed-column-cases.test.ts`). The answers are worked by hand from the ADR.
+
+`read` is a declaration's text, read as input `trades` standing at `inputs.trades`. A case without `rows` says what was read:
+`columns`, the declared ones, each `name` and `type`; `shape`, the same of every column the input has; `computed`, each
+Computed Column's `name`, `formula`, `type`, `isRatio`, `dividesBy` and `noRatioOfSums` (the reason, or `null`); and
+`written`, the declaration written again, byte for byte. A case with `rows`, JSON text, makes them a Snapshot of the declared
+columns, or of those `holds` names where the source holds others, and says what is computed over it: `computes`, each
+Computed Column's `name`, `kind` and `values`, written as a `boardInput` case writes them; `blanks`, for each of them how many
+rows are Blank for a `missingValue`, for a `zeroDivisor` and as `notFinite`; and `ratioOfSums`, each a `column`, the `rows`
+read, from 0, and what it `is`. A case gives only the keys it is about. A refusal is `refused`, its `path` and its `message`
+whole.
+
+## `rowFormula`
+
+A formula over one row
+([ADR-0894](../../docs/adr/0894-a-user-adds-a-computed-column-to-a-grid-and-the-consumer-holds-it.md)), under `data/`: xUnit runs them
+against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/RowFormulaCaseTests.cs`) and Vitest against `@ex-grid/data`
+(`packages/data/test/row-formula-cases.test.ts`). `text` is the formula, over the columns `about` names. One that reads has `reads`,
+the columns it names, and `rows`, each the row's values as decimals' text and the answer, `null` a Blank; one refused has `says`,
+the sentence, and `refusal`, the reason the grid's form words, which the Script Core alone is asked. A case with `rename` writes a
+formula's columns by other `names`, and is `renamed`.
+
+## `gridComputedColumn`
+
+A grid's Computed Columns (ADR-0894), under `columns/`: xUnit runs them against ExGrid
+(`dotnet/tests/ExGrid.Tests/Cases/ComputedColumnCaseTests.cs`) and Vitest against `@ex-grid/core`
+(`packages/core/test/computed-columns.test.ts`). `definitions` are what the Consumer holds. A case with `change` says what they are
+after it, `changed`. Every other says the names of the `columns` they make, in order, the `refused` ones with why, and for each of its
+`rows` what the computed columns show, `null` a Blank.
 
 ## `boardSpec`
 
@@ -807,10 +1013,21 @@ and Vitest against `@ex-grid/board` (`packages/board/test/board-spec-cases.test.
 Board with ExBoard.Spec as a browser reads it.
 
 `read` is a Board's text. A case read whole says what the reading holds in `expect`: its `title`, its `inputs` as a
-`boardInput` case writes a declaration, each view's `id`, `kind`, `title` and the inputs it reads (`data`), a grid's
-`columns` (`column`, `kind`, `header`, `format` or `null`) and a pivot's `rows`, `columns` and `values` fields, the
-`layout` as each row's `cells`, `[view, width]`, and `height`, and the `links` and `outputs`. A case about links or outputs
-alone says only those, in `links` or `outputs`. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
+`boardInput` case writes a declaration, with the `computed` of one that computes columns, each `name`, `formula` and `type`
+([ADR-0802](../../docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)), each view's
+`id`, `kind`, `title` and the inputs it reads (`data`), a grid's
+`columns` (`column`, `kind`, `header`, `format` or `null`, a `tone` and an `aggregation` where it has one, and `computed`, the formula of one
+the input computes) and, where it has them, its `groupBy`, its `openLevels` and its `grandTotalRow`
+([ADR-0801](../../docs/adr/0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md)), a pivot's `rows`, `columns` and `values` fields, a
+`pivotChart`'s `chart`, how it draws the pivot it names
+([ADR-0895](../../docs/adr/0895-a-boards-chart-may-be-the-chart-of-one-of-its-pivots.md)), and a `figure` whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
+`compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:
+`values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the
+a `sheet`'s `sheets` whole ([ADR-0800](../../docs/adr/0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md)), each with its
+`cells` by address as they were filled (text as `{"text"}`, a Formula with its References moved), its `dates`, `formats`, `widths` and `frozen`; the
+`layout` as each row's `cells`, `[view, width]`, and `height`, the charts read together (`sync`), and the `links` and `outputs`, one of what the user filled in
+([ADR-0806](../../docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)) with `entered`. A case about links, outputs
+or charts read together alone says only those. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
 the words before a platform's own JSON parser speaks.
 
 ## `boardDiff`
@@ -832,11 +1049,19 @@ A call of the `draw_board` tool whose inputs are bound by value
 against ExBoard's `BoardSpec.Answer` (`dotnet/tests/ExBoard.Tests/Cases/BoardCallCaseTests.cs`) and Vitest against
 `@ex-grid/board`'s `answerBoardSpec` (`packages/board/test/board-call-cases.test.ts`). The host of these cases knows no
 Data Handle. `call` is the tool's input as text; `accepted` and `text` are its answer whole: the Board said in words, with
-each input read by value said by its rows, its number columns' sums and its Blanks, or the refusal with its path.
+each input read by value said by its rows, its number columns' sums and its Blanks, and the figures its views show
+([ADR-0761](../../docs/adr/0761-draw-boards-answer-tells-the-ai-the-key-figures-of-what-it-drew.md)), or the refusal with its path.
 A case with `drawn` and `diff` answers a Board sent again
 ([ADR-0722](../../docs/adr/0722-an-ai-redraws-a-board-whole-and-keeps-what-the-user-changed-unless-it-changed-it-too.md)):
 `drawn` is the call drawn before, read as `call` is, and `diff` the Board Diff the user made on it, as the host hands both
-to the answer.
+to the answer. `asks`, where a case has it, says that the host has an AI that answers AI Columns
+([ADR-0893](../../docs/adr/0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md)). `width`, where a case has it, is the width the host draws the Board at
+([ADR-0892](../../docs/adr/0892-the-answer-tells-the-ai-what-is-cut-or-out-of-sight.md)). `revisions`, where a case has it, is the cells the call changes, whole
+([ADR-0890](../../docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)). `file`, where a case has it,
+is the sheet `view` made into a Workbook for a file at `now`
+([ADR-0891](../../docs/adr/0891-a-boards-sheet-is-written-as-an-excel-file-where-nothing-draws-it.md)): `widths` is every column
+given a width, by `Sheet!Column`, in characters to six places; `shown` what cells of its first Sheet show; `formats` the Number
+Format's code the writer is told for a table's column, by `table.column`, or `null` for General.
 
 ## `dataDescription`
 
@@ -846,14 +1071,14 @@ ExBoard's `BoardSpec.Describe` (`dotnet/tests/ExBoard.Tests/Cases/DescribeDataCa
 with `declared` and `rows` makes the table as a `boardInput` case's `fromJson` does and says in `text` its description, byte
 for byte. A case with `call` answers the tool's input for a host that knows no Data Handle, `accepted` and `text`.
 
-## `boardTools`
+## `boardSheetReading`
 
-`board/tools.json` holds the definitions of `draw_board` and `describe_data` as a host hands them to its model, each
-with its `name`, `description` and `inputSchema` (the JSON Schema of its input, as JSON)
-([ADR-0723](../../docs/adr/0723-draw-boards-definition-teaches-a-chart-and-a-pivot-in-full.md)). Vitest holds
-`@ex-grid/board`'s `boardSpecTool` and `describeDataTool` to it (`packages/board/test/board-tool.test.ts`), and xUnit
-ExBoard's `BoardSpec.Tool` and `BoardSpec.DescribeTool` (`dotnet/tests/ExBoard.Tests/BoardToolTests.cs`), whatever the
-order of an object's keys. A change to a definition is made in both packages and here.
+What `read_sheet` tells the AI of the cells of a sheet
+([ADR-0805](../../docs/adr/0805-an-ai-reads-a-sheets-cells-and-is-told-what-looks-wrong.md)), under `board/`: xUnit runs them against ExBoard's
+`BoardSpec.ReadSheet` (`dotnet/tests/ExBoard.Tests/Cases/SheetReadingCaseTests.cs`) and Vitest against `@ex-grid/board`'s
+`answerReadSheet` (`packages/board/test/sheet-reading-cases.test.ts`). `board` is a `draw_board` call that binds its data by
+value, `diff` the Board Diff the user has made on it, where there is one, and `said` what `draw_board` answers of the two, with what is
+worth checking. `call` is `read_sheet`'s input over that Board, answered by `accepted` and `text`.
 
 ## ExPivot's engine, under `pivot/`
 
@@ -914,8 +1139,9 @@ on the step before's. An edit is a Field List gesture or a Layout menu choice: `
 (with `area` and `index`), `move` (an entry `{area, index}` or `"values"`, the Σ Values field, with `to`,
 `index` and the `field` it is), `remove`, `setHiddenItems` (with `hidden` and `items`), `setSort` (`sort`),
 `setSubtotals` (`subtotals`), `setCollapsed` (`item`, `collapsed`), `setFieldCollapsed` (`collapsed`),
-`setValueField` (an index, with `value`) and `choose`. Each is answered by the `layout` it makes, `same` where
-it hands back the layout it was given, `refused` and the refusal's English `word` where it may be refused,
+`setValueField` (an index, with `value`), `setGrouping` (a field, with the `grouping` Group… sets, or `null` for
+Ungroup) and `choose`. Each is answered by the `layout` it makes, `same` where
+it hands back the layout it was given, the grouping Group… `opens` on for the field the edit names, `refused` and the refusal's English `word` where it may be refused,
 or a refusal; `menu` also reads the Layout menu's `chosen` and `enabled` choices, and `report` the report
 the layout makes. `pivotLayoutJson`: a saved layout `read` and written again, or what refuses it.
 
@@ -932,19 +1158,23 @@ and `replies`, an answer document its server sends whatever it is asked. Each of
 | Ask | Answer |
 |---|---|
 | `{"fields": true}` | Each field's `name`, `caption`, `type`, and its `format`, `column` and `datePart` where it has one |
-| `{"aggregate": question}` | The Leaf Aggregates: `leaves`, each axis's `field` and `items`, each `leaf`'s Item at every level (`at`, rows then columns) and `records`, and each value's `parts` and what it carries at every leaf — `values`, `numbers`, `nonFinite`, and `sum`, `min`, `max`, `product`, `mean`, `m2` as asked for, to the last bit. A question is `rows`, `columns`, `filters` (a field by name, or with its `hiddenItems`), `values` (a field, its counts, or with the `parts` it asks for: `sum`, `extremes`, `product`, `variance`) and `maxLeaves`, and `levels`, one rule a row and a column field (`{}`, or with `collapsed`, its `toggledItems` and, on a row field, the `order` its sibling sets are windowed by: the `value` it reads, from 0, its `aggregation` and `descending`), and a `window` (its `limit`, and `starts`, each a parent's `rows` Items and the `start` asked under it), for Level Aggregates: a level answer adds `"levels": true`, an Item of −1 below each cell's depth, and beside a sum that is a double its `absoluteSum`; a windowed one adds `windows`, each its `parent`'s Items as indexes and the siblings `before` and `after` it, and marks each rest cell's leaf with its `rest`, the `window` and the `side`. With `"order": "any"`, each axis's Items are listed in the ordinal order of their kind and value and the leaves in the order of their Items: after a batch that changes records, ExGrid.Data reads rows in its storage's order and the Script Core in the Snapshot's (ADR-0067), and such a step holds what both say |
+| `{"aggregate": question}` | The Leaf Aggregates: `leaves`, each axis's `field` and `items`, each `leaf`'s Item at every level (`at`, rows then columns) and `records`, and each value's `parts` and what it carries at every leaf — `values`, `numbers`, `nonFinite`, and `sum`, `min`, `max`, `product`, `mean`, `m2` as asked for, to the last bit; and a leaf's Tallies (ADR-0880), an `itemTally` as `Kind:value xcount` in ordinal order with its `distinctCount`, a `numberTally` as `[number, count]` from the least with its `median`. A question is `rows`, `columns`, `filters` (a field by name, or with its `hiddenItems`), `values` (a field, its counts, or with the `parts` it asks for: `sum`, `extremes`, `product`, `variance`, `itemTally`, `numberTally`) and `maxLeaves`, and `levels`, one rule a row and a column field (`{}`, or with `collapsed`, its `toggledItems` and, on a row field, the `order` its sibling sets are windowed by: the `value` it reads, from 0, its `aggregation` and `descending`), and a `window` (its `limit`, and `starts`, each a parent's `rows` Items and the `start` asked under it), for Level Aggregates: a level answer adds `"levels": true`, an Item of −1 below each cell's depth, and beside a sum that is a double its `absoluteSum`; a windowed one adds `windows`, each its `parent`'s Items as indexes and the siblings `before` and `after` it, and marks each rest cell's leaf with its `rest`, the `window` and the `side`. With `"order": "any"`, each axis's Items are listed in the ordinal order of their kind and value and the leaves in the order of their Items: after a batch that changes records, ExGrid.Data reads rows in its storage's order and the Script Core in the Snapshot's (ADR-0067), and such a step holds what both say |
 | `{"apply": batch}` | A Change Batch applied to a source over a Snapshot (keyed by the column its `snapshot` names as `recordKey`, or with no key): its `added` and `changed` records, rows in the data set's columns, and its `removedKeys`. Answered by the Snapshot version it made (`applied`) and the Source Versions the source `told` its listeners of, each written `{version}` where it is the one the source answers under now; or by the Snapshot's refusal (`"refusal": "snapshot"`) and what was told |
 | `{"items": field}` | A page of the field's Items, with `search` and `max`: `total` and `items`, under the last answer's Source Version, or `"under"` an earlier answer's (`{"answer": n}`, from 0), the version a source over a Snapshot answers under now (`"current"`), or one no source held (`"stale"`) |
 | `{"details": cell}` | A page of the records behind a cell: its `rows` and `columns` path (each a `field` and its `item`), the `hiddenItems` of placed fields, `start` and `count`, under a version as a page of Items is; answered by `start`, `total`, `fields` and `records` |
 | `{"report": layout}` | The report the layout makes from the source's answer, read as a `pivotReport` case reads one, `also` included |
 | `{"cube": question, "from": question}` | Whether a cube is made of one question from the answer to another |
 | `{"itemCounts": true}` | Each field's count of Items (ADR-0370 section 3): `counts`, by field, and the `version` counted, `"answered"` where it is the last answer's |
+| `{"rowsShown": layout}` | The rows of the case's Snapshot the layout shows, by position, once its Hidden Items and filters are judged (`rows`; ADR-0884) |
 | `{"leafBound": layout}` | The most leaves the layout can make by the counts last answered (`bound`), or `null` where a field it places in Rows or Columns was not counted |
 | `{"asked": true}` | How often the fetching source asked its server for Leaf Aggregates |
 | `{"refresh": true}` | The source made again over the same data, which is Excel's Refresh |
 
 A fetching source's every question and answer crosses `PivotJson`, written and read back, as a server's
 would, so each `fetch` case holds the wire too.
+
+A question's `groups` (ADR-0783), a page of Items' `group` and a page of records' `groups` are Field Groups as a saved
+layout writes them; an answer says `wholeNumbers` for a grouped field whose numbers are all whole.
 
 A page says `"version": "asked"` when it was answered under the version it was asked under. A source's
 refusal is `{"refused": kind, "field", "limit", "saying"}`, the version asked under written `{version}`.
@@ -980,7 +1210,16 @@ is answered in turn:
 
 A report source's refusal is `{"refused": kind, "field", "saying"}`; what it throws is a refusal as above.
 
-### `pivotXlsx` and `pivotXlsxFormat`
+### `pivotReportFile`
+
+A whole report read and written as text ([ADR-0886](../../docs/adr/0886-a-report-leaves-as-csv-as-a-page-to-print-and-as-a-picture-from-one-table-read-whole.md)):
+xUnit runs it against ExPivot.Engine (`dotnet/tests/ExPivot.Engine.Tests/Cases/PivotReportFileCaseTests.cs`), which writes the
+answers with `EXGRID_WRITE_PIVOT_CASES=1`, and Vitest against `@ex-grid/pivot-engine` (`packages/pivot-engine/test/report-files.test.ts`).
+A case names its data, `locale`, `words`, `today` and `maxLeaves` as a report source's do, its `layout`, and in `csv` and `html`
+the options of each file it is written as. It is answered by `csv` and `html`, the texts in that order, or by `refused`, the
+kind of the source's refusal or `argument`, with what it says.
+
+### `pivotXlsx`, `pivotTableXlsx` and `pivotXlsxFormat`
 
 A Pivot Report written to `.xlsx` as the cells it shows (ADR-0640): xUnit runs them against ExPivot.Xlsx
 (`dotnet/tests/ExPivot.Xlsx.Tests/Cases/PivotXlsxCaseTests.cs`) and Vitest against `@ex-grid/pivot-xlsx`
@@ -995,8 +1234,30 @@ format was `notCarried` (`valueField`, `caption`, `format`), and the `parts` of 
 by `{"refused": reason, "saying", "source"}`, `source` the report source's own kind where it refused; a sheet name
 the file layer refuses by a refusal as an engine case's.
 
+**`pivotTableXlsx`.** The same report written as a PivotTable of Excel's own over its records (ADR-0889), its `dataSheetName`
+in the place of `sheetName`. It is answered by the counts, `recordCount` with them, what was `notCarried` and the
+`fieldsNotCarried` (`field`, `what`), and the `parts` the case `holds`: the PivotTable's definition and its cache's where it
+names none.
+
 **`pivotXlsxFormat`.** Each of a case's `formats`, a .NET number format, is answered by the Excel format code that
 shows the same under the case's `locale`, or `null` where Excel has none.
+
+### `pivotChart`
+
+The chart of a Pivot Report (ADR-0752): xUnit runs them against ExPivot.Chart
+(`dotnet/tests/ExPivot.Chart.Tests/Cases/PivotChartCaseTests.cs`) and Vitest against `@ex-grid/pivot-chart`
+(`packages/pivot-chart/test/pivot-chart-cases.test.ts`). ExPivot.Chart writes the answers, with
+`EXGRID_WRITE_PIVOT_CHART_CASES=1`, and each was read before it went in.
+
+A report source over a Pivot Source of the data set, made as a `pivotXlsx` case makes one, is read under the case's
+`layout`, `locale` and `words`, with the `options` it names: `kind`, `stack`, `across`, `down`, `maxLeaves`, and
+`valueFields`, a list by the Value Field's place of what `valueField` answers for it. It is answered by the chart's
+`title`, its `notes`, its `axis` (what stands across and its title, with the `labels` where it stands by name,
+their `groups` where any has one, and `down`
+where it does), and its `series`: each one's `id`, `name`, `kind`, `panel`, colour key, Excel format code, whatever else it
+declares, and its `points`, each `[position, figure, the figure as the chart writes it, the Items of its row, the value
+column it was read from]`, the last two through `cellOf`. A reading refused by name is answered by
+`{"refused": reason, "saying", "source"}`.
 
 ## ExSheet's engine, under `sheet/`
 
@@ -1034,7 +1295,7 @@ to the Sheet in the browser, and the Script Core's `readSheetEdit` reads it (ADR
 edit of every case through it, so the corpus holds the writer and the reader together: xUnit writes the edit it read with
 `SheetWire`, reads that text back and requires the same text again, and Vitest reads the case's edit with `readSheetEdit`
 itself. A `block`, written `{"source", "cells"}` with each cell's `entry`, `numberFormat`, `alignment`, `font`, `fill` and
-`borders`, is the wire's form of a copied block and may be pasted as a literal. The verb `doWire` is an edit as `SheetWire`
+`borders`, and the `conditionalFormats` over them where there are any, is the wire's form of a copied block and may be pasted as a literal. The verb `doWire` is an edit as `SheetWire`
 writes it, character for character: xUnit requires its own text to equal it, and Vitest does it as `do` does, so that a
 text the reader takes is one the writer writes. A `cellFormats` reading is held to both sides too: Vitest writes each Cell
 Format with `writeCellFormat`, and xUnit reads the expected one back with `SheetWire.ReadCellFormat`. The `rows` a
@@ -1046,15 +1307,23 @@ An expectation names readings: per cell, `values` (a string is text, a number a 
 Boolean, `null` a Blank, `{"error": "#N/A"}` an Error Value, which compares in full, so that one written without
 `"refused": true` is never a refusal; a Value a case gives written so is a refusal as a Consumer holds one read from a
 refused cell), `displays`, `texts`, `formulas`, `entryTexts`,
-`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry` and `spilledFrom`; per
+`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `placements` (its `verticalAlignment`, `wrap` and `indent`, ADR-0873), `widthOnEntry`, `unreadMarks` (each `{kind, reason, anchor, code}`
+of what it has, or `null`), `spilledFrom`, `looks` (the
+Conditional Look its rules show on it, the parts it sets with the rest `null`, or `null` for none; ADR-0770) and
+`shownFormats` (its Cell Format with that look over it, as painted), `choices` (what its Data Validation's drop-down offers, each
+`[text, value, format]`, or `null` for no list; ADR-0773) and `entryBreaks` (per text typed there, whether it would break the cell's
+Data Validation, the runner holding that judging it changed nothing); per
 text being typed, its caret marked `|`, `completions` (the Sheet's completion there, `{start, length, candidates}`, each
 candidate `{name, kind, insertText, description}`, or `null` for none); per text being edited, `references` (the References the Sheet answers in it, each `{start, length, cells, linkedColumn}`, `cells` a range
 and `linkedColumn` a `{table, column}`, the other `null`); per
-range, `cellFormats` (the Cell Formats it shows, each once), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
+range, `cellFormats` (the Cell Formats it shows, each once), `looked` (its cells a Conditional Format shows something on), `invalid` (its cells whose Value breaks their Data Validation), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
 each a set written in the ordinal order of its members' JSON text as `JSON.stringify` writes it; `alike`, groups of
 cells whose Values are one another's, a refusal alike only to a refusal, where the fact is that two Formulas answer the same
 and not what they answer; of
-the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
+the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
+(its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
+ranges, `null` for one that reads them all), `annotations` (its Annotations, as its document records them, `[]` for none; ADR-0776), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
+(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `rowHeights` (the heights set by hand as runs, `{"3:5": 30}`), `wrappedTexts` (every cell that wraps and holds text, by address), `largestFontSizes` (the largest size on each row that has one larger than the Normal Font's, `{"3": 20}`, ADR-0875), `mergedCells` (its Merged Cells as ranges in reading order, ADR-0877), `normalFont` (its Workbook's, `{name, size}`), `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a
 redo or a push reached, in order), `tableColumns` (what `readTable` read, `null` while the table waits), `heldTables` (each snapshot held, as it stands now), and

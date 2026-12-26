@@ -79,7 +79,10 @@ internal static class PivotSourceCases
                 ? offers.AsArray().Select(a => PivotCases.Member<PivotAggregation>((string)a!)).ToArray()
                 : inner.Features.Aggregations;
             var counts = fetch["counts"];
-            var features = new PivotSourceFeatures(offered, inner.Features.CanRefresh, countsItems: counts is not null, answersLevels: fetch["levels"] is not null);
+            var features = new PivotSourceFeatures(offered, inner.Features.CanRefresh)
+            {
+                CountsItems = counts is not null, AnswersLevels = fetch["levels"] is not null, GroupsFields = fetch["groups"] is not null,
+            };
             var instead = fetch["answers"] is { } other ? Query(other.AsObject()) : null;
             // "replies": the answer document the server sends, whatever it is asked.
             var replies = fetch["replies"]?.ToJsonString();
@@ -129,15 +132,26 @@ internal static class PivotSourceCases
         if (step["items"] is { } field)
         {
             var under = Under(bench, step);
-            var page = await source.ItemsAsync(new PivotItemsQuery((string)field!, under, (string?)step["search"], step["max"] is { } max ? (int)max : PivotItemsQuery.DefaultMax), ct);
+            var page = await source.ItemsAsync(new PivotItemsQuery((string)field!, under, (string?)step["search"], step["max"] is { } max ? (int)max : PivotItemsQuery.DefaultMax)
+            {
+                Group = step["group"] is { } group ? Groups(new JsonArray(group.DeepClone()))[0] : null,
+            }, ct);
             if (page.IsRefused)
                 return Refused(page.Refusal!, under);
-            return new JsonObject
+            var listed = new JsonObject
             {
                 ["version"] = page.SourceVersion == under ? "asked" : page.SourceVersion,
                 ["total"] = page.Total,
                 ["items"] = new JsonArray([.. page.Items.Select(PivotCases.ItemKey)]),
             };
+            if (page.WholeNumbers)
+                listed["wholeNumbers"] = true;
+            return listed;
+        }
+        if (step["rowsShown"] is { } showing)
+        {
+            var shown = PivotEngine.RowsShown(((SnapshotPivotSource)source).Snapshot, PivotCases.Layout(showing), options);
+            return new JsonObject { ["rows"] = new JsonArray([.. shown.Select(row => (JsonNode)row)]) };
         }
         if (step["itemCounts"] is not null)
         {
@@ -277,11 +291,16 @@ internal static class PivotSourceCases
         return new PivotQuery(Placed("rows"), Placed("columns"), Placed("filters"), values, written["maxLeaves"] is { } max ? (int)max : PivotQuery.DefaultMaxLeaves)
         {
             Levels = written["levels"] is { } levels ? new PivotLevels(Rules(levels, "rows"), Rules(levels, "columns"), Window(levels)) : null,
+            Groups = Groups(written["groups"]),
         };
     }
 
+    // The Field Groups a question carries, as a layout's JSON writes them (ADR-0783).
+    private static IReadOnlyList<PivotFieldGroup> Groups(JsonNode? written)
+        => written is null ? [] : PivotCases.Layout(new JsonObject { ["groups"] = written.DeepClone() }).Groups;
+
     // The records behind a cell as a case writes them: the row's and the column's Items, each a field and
-    // its Item's key, the Hidden Items of placed fields, and the page.
+    // its Item's key, the Hidden Items of placed fields, the page, and the Field Groups among its fields.
     private static PivotDetailsQuery Details(string version, JsonObject written)
     {
         IReadOnlyList<PivotFieldItem> Path(string key) => written[key] is { } path
@@ -291,7 +310,10 @@ internal static class PivotSourceCases
             ? [.. fields.AsArray().Select(f => new PivotQueryField((string)f!["field"]!, [.. f["hiddenItems"]!.AsArray().Select(k => PivotCases.ItemKeyOf(k!))]))]
             : [];
         return new PivotDetailsQuery(version, Path("rows"), Path("columns"), hidden,
-            written["start"] is { } start ? (int)start : 0, written["count"] is { } count ? (int)count : int.MaxValue);
+            written["start"] is { } start ? (int)start : 0, written["count"] is { } count ? (int)count : int.MaxValue)
+        {
+            Groups = Groups(written["groups"]),
+        };
     }
 
     // ---- What a source says ----------------------------------------------------------------------
@@ -326,10 +348,12 @@ internal static class PivotSourceCases
     /// carries at every leaf, its numbers to the last bit.</summary>
     internal static JsonObject AnswerJson(PivotAnswer answer)
     {
-        JsonArray Axes(IReadOnlyList<PivotAnswerAxis> axes) => new([.. axes.Select(a => (JsonNode)new JsonObject
+        JsonArray Axes(IReadOnlyList<PivotAnswerAxis> axes) => new([.. axes.Select(a =>
         {
-            ["field"] = a.Field,
-            ["items"] = new JsonArray([.. a.Items.Select(PivotCases.ItemKey)]),
+            var axis = new JsonObject { ["field"] = a.Field, ["items"] = new JsonArray([.. a.Items.Select(PivotCases.ItemKey)]) };
+            if (a.WholeNumbers)
+                axis["wholeNumbers"] = true;
+            return (JsonNode)axis;
         })]);
         var levels = answer.Rows.Concat(answer.Columns).ToArray();
         var leaves = new JsonArray();
@@ -371,12 +395,27 @@ internal static class PivotSourceCases
                     carried["mean"] = Double(value.MeanAt(leaf));
                     carried["m2"] = Double(value.M2At(leaf));
                 }
+                // A Tally whatever order its values were met in (ADR-0880); a level answer's cells carry the figures.
+                if ((value.Parts & PivotParts.ItemTally) != 0)
+                {
+                    carried["distinctCount"] = value.DistinctCountAt(leaf);
+                    if (!answer.IsLevels)
+                        carried["itemTally"] = Ordinal(value.ItemTallyAt(leaf).Select(e => $"{e.Key} x{e.Value}"));
+                }
+                if ((value.Parts & PivotParts.NumberTally) != 0)
+                {
+                    if (value.MedianAt(leaf) is { } median)
+                        carried["median"] = Number(median);
+                    if (!answer.IsLevels)
+                        carried["numberTally"] = new JsonArray([.. value.NumberTallyAt(leaf).OrderBy(e => e.Key.Value)
+                            .Select(e => new JsonArray(Number(e.Key), JsonValue.Create(e.Value)))]);
+                }
                 at.Add(carried);
             }
             values.Add(new JsonObject
             {
                 ["field"] = value.Field,
-                ["parts"] = new JsonArray([.. new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance }
+                ["parts"] = new JsonArray([.. new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance, PivotParts.ItemTally, PivotParts.NumberTally }
                     .Where(p => (value.Parts & p) != 0).Select(p => JsonValue.Create(PivotCases.Name(p)))]),
                 ["leaves"] = at,
             });
@@ -404,6 +443,9 @@ internal static class PivotSourceCases
         }
         return json;
     }
+
+    private static JsonArray Ordinal(IEnumerable<string> tallied)
+        => new([.. tallied.Order(StringComparer.Ordinal).Select(entry => JsonValue.Create(entry))]);
 
     /// <summary>An answer whatever order an engine met its records in: each axis's Items in the ordinal order of
     /// their kinds and values, and the leaves in the order of their Items. After a Change Batch ExGrid.Data

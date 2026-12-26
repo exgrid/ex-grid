@@ -5,7 +5,8 @@ extent, 1,048,576 rows by 16,384 columns, held sparsely — and computes the **V
 cell from its **Entry**:
 
 - Formulas in Excel's syntax, written the same way in every culture (`,` between arguments, `.`
-  as the decimal separator, English function names)
+  as the decimal separator, English function names), array constants (`{1,2;3,4}`), the reference operators (`:` on a
+  computed side, a union in parentheses, a space for the cells two ranges share) and `@` (ADR-0834)
 - a declared set of functions, each giving Excel's result; a function outside the set is `#NAME?`,
   never an approximation
 - recalculation of only what a change reaches, publishing Values only from a completed
@@ -196,6 +197,177 @@ them:
 | `TRANSPOSE` | `array` |
 | `LET` | `name1, name_value1, calculation_or_name2, [name_value2, calculation_or_name3...]` |
 | `SUMPRODUCT` | `array1, [array2], ...` |
+| `AVERAGEA`, `MAXA`, `MINA`, `STDEVA`, `STDEVPA`, `VARA`, `VARPA` | `value1, [value2], ...` |
+| `STDEV`, `STDEVP`, `VAR`, `VARP`, `SUMSQ` | `number1, [number2], ...` |
+| `RANK`, `RANK.AVG` | `number, ref, [order]` |
+| `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2` | `array_x, array_y` |
+| `PERCENTILE`, `PERCENTILE.INC`, `PERCENTILE.EXC` | `array, k` |
+| `QUARTILE`, `QUARTILE.INC`, `QUARTILE.EXC` | `array, quart` |
+| `PERCENTRANK`, `PERCENTRANK.INC`, `PERCENTRANK.EXC` | `array, x, [significance]` |
+| `MODE`, `MODE.SNGL`, `MODE.MULT`, `GEOMEAN`, `HARMEAN`, `AVEDEV`, `DEVSQ`, `SKEW`, `SKEW.P`, `KURT` | `number1, [number2], ...` |
+| `TRIMMEAN` | `array, percent` |
+| `CORREL`, `PEARSON`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S` | `array1, array2` |
+| `RSQ`, `SLOPE`, `INTERCEPT`, `STEYX` | `known_y's, known_x's` |
+| `FORECAST`, `FORECAST.LINEAR` | `x, known_y's, known_x's` |
+| `FREQUENCY` | `data_array, bins_array` |
+| `STANDARDIZE` | `x, mean, standard_dev` |
+| `PROB` | `x_range, prob_range, lower_limit, [upper_limit]` |
+| LOOKUP | `(lookup_value, lookup_vector, [result_vector])` or `(lookup_value, array)` |
+| ADDRESS | `(row_num, column_num, [abs_num], [a1], [sheet_text])` |
+| FORMULATEXT, ISFORMULA | `(reference)` |
+| N, T, TYPE, ISERR, ISLOGICAL, ISNONTEXT, ISREF | `(value)` |
+| ISEVEN, ISODD | `(number)` |
+| TRUE, FALSE | `()` |
+| WEEKNUM | `(serial_number, [return_type])` |
+| ISOWEEKNUM | `(date)` |
+| DAYS360 | `(start_date, end_date, [method])` |
+| NETWORKDAYS.INTL | `(start_date, end_date, [weekend], [holidays])` |
+| WORKDAY.INTL | `(start_date, days, [weekend], [holidays])` |
+| DATEVALUE | `(date_text)` |
+| TIMEVALUE | `(time_text)` |
+| `CEILING`, `FLOOR` | `number, significance` |
+| `CEILING.PRECISE`, `ISO.CEILING`, `FLOOR.PRECISE` | `number, [significance]` |
+| `EVEN`, `ODD`, `FACT`, `FACTDOUBLE`, `SQRTPI`, `BIN2DEC`, `HEX2DEC`, `OCT2DEC`, `CHAR`, `UNICHAR` | `number` |
+| `QUOTIENT` | `numerator, denominator` |
+| `GCD`, `LCM`, `MULTINOMIAL` | `number1, [number2], ...` |
+| `COMBIN`, `COMBINA`, `PERMUT`, `PERMUTATIONA` | `number, number_chosen` |
+| `SERIESSUM` | `x, n, m, coefficients` |
+| `ROMAN` | `number, [form]` |
+| `ARABIC`, `CODE`, `UNICODE`, `CLEAN`, `ENCODEURL`, `ASC`, `DBCS` | `text` |
+| `BASE` | `number, radix, [min_length]` |
+| `DECIMAL` | `text, radix` |
+| `MMULT` | `array1, array2` |
+| `MDETERM`, `MINVERSE` | `array` |
+| `MUNIT` | `dimension` |
+| `BIN2HEX`, `BIN2OCT`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`, `HEX2BIN`, `HEX2OCT`, `OCT2BIN`, `OCT2HEX` | `number, [places]` |
+| `BITAND`, `BITOR`, `BITXOR` | `number1, number2` |
+| `BITLSHIFT`, `BITRSHIFT` | `number, shift_amount` |
+| `DELTA` | `number1, [number2]` |
+| `GESTEP` | `number, [step]` |
+| `FIXED` | `number, [decimals], [no_commas]` |
+| `DOLLAR` | `number, [decimals]` |
+| `VALUETOTEXT` | `value, [format]` |
+| `ARRAYTOTEXT` | `array, [format]` |
+| `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP` | `database, field, criteria` |
+| `LINEST`, `LOGEST` | `known_y's, [known_x's], [const], [stats]` |
+| `TREND`, `GROWTH` | `known_y's, [known_x's], [new_x's], [const]` |
+| `NORM.DIST`, `NORMDIST`, `LOGNORM.DIST` | `x, mean, standard_dev, cumulative` |
+| `NORM.INV`, `NORMINV`, `LOGNORM.INV`, `LOGINV` | `probability, mean, standard_dev` |
+| `NORM.S.DIST` | `z, cumulative` |
+| `NORMSDIST`, `GAUSS` | `z` |
+| `NORM.S.INV`, `NORMSINV` | `probability` |
+| `LOGNORMDIST` | `x, mean, standard_dev` |
+| `PHI`, `GAMMALN`, `GAMMALN.PRECISE`, `FISHER`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE` | `x` |
+| `CONFIDENCE.NORM`, `CONFIDENCE`, `CONFIDENCE.T` | `alpha, standard_dev, size` |
+| `Z.TEST`, `ZTEST` | `array, x, [sigma]` |
+| `EXPON.DIST`, `EXPONDIST` | `x, lambda, cumulative` |
+| `WEIBULL.DIST`, `WEIBULL`, `GAMMA.DIST`, `GAMMADIST` | `x, alpha, beta, cumulative` |
+| `GAMMA.INV`, `GAMMAINV` | `probability, alpha, beta` |
+| `GAMMA` | `number` |
+| `CHISQ.DIST`, `T.DIST` | `x, deg_freedom, cumulative` |
+| `CHISQ.DIST.RT`, `CHIDIST`, `T.DIST.RT`, `T.DIST.2T` | `x, deg_freedom` |
+| `CHISQ.INV`, `CHISQ.INV.RT`, `CHIINV`, `T.INV`, `T.INV.2T`, `TINV` | `probability, deg_freedom` |
+| `CHISQ.TEST`, `CHITEST` | `actual_range, expected_range` |
+| `POISSON.DIST`, `POISSON` | `x, mean, cumulative` |
+| `BETA.DIST` | `x, alpha, beta, cumulative, [A], [B]` |
+| `BETADIST` | `x, alpha, beta, [A], [B]` |
+| `BETA.INV`, `BETAINV` | `probability, alpha, beta, [A], [B]` |
+| `F.DIST` | `x, deg_freedom1, deg_freedom2, cumulative` |
+| `F.DIST.RT`, `FDIST` | `x, deg_freedom1, deg_freedom2` |
+| `F.INV`, `F.INV.RT`, `FINV` | `probability, deg_freedom1, deg_freedom2` |
+| `F.TEST`, `FTEST` | `array1, array2` |
+| `TDIST` | `x, deg_freedom, tails` |
+| `T.TEST`, `TTEST` | `array1, array2, tails, type` |
+| `FISHERINV` | `y` |
+| `BINOM.DIST`, `BINOMDIST` | `number_s, trials, probability_s, cumulative` |
+| `BINOM.DIST.RANGE` | `trials, probability_s, number_s, [number_s2]` |
+| `BINOM.INV`, `CRITBINOM` | `trials, probability_s, alpha` |
+| `NEGBINOM.DIST` | `number_f, number_s, probability_s, cumulative` |
+| `NEGBINOMDIST` | `number_f, number_s, probability_s` |
+| `HYPGEOM.DIST` | `sample_s, number_sample, population_s, number_pop, cumulative` |
+| `HYPGEOMDIST` | `sample_s, number_sample, population_s, number_pop` |
+| `ERF` | `lower_limit, [upper_limit]` |
+| `VSTACK` | `array1, [array2], ...` |
+| `HSTACK` | `array1, [array2], ...` |
+| `TAKE` | `array, rows, [columns]` |
+| `DROP` | `array, rows, [columns]` |
+| `CHOOSECOLS` | `array, col_num1, [col_num2], ...` |
+| `CHOOSEROWS` | `array, row_num1, [row_num2], ...` |
+| `EXPAND` | `array, rows, [columns], [pad_with]` |
+| `TOCOL` | `array, [ignore], [scan_by_column]` |
+| `TOROW` | `array, [ignore], [scan_by_column]` |
+| `WRAPROWS` | `vector, wrap_count, [pad_with]` |
+| `WRAPCOLS` | `vector, wrap_count, [pad_with]` |
+| `TRIMRANGE` | `range, [trim_rows], [trim_cols]` |
+| `RANDARRAY` | `[rows], [columns], [min], [max], [integer]` |
+| `PERCENTOF` | `data_subset, data_all` |
+| `TEXTSPLIT` | `text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]` |
+| `TEXTBEFORE` | `text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]` |
+| `TEXTAFTER` | `text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]` |
+| `REGEXTEST` | `text, pattern, [case_sensitivity]` |
+| `REGEXEXTRACT` | `text, pattern, [return_mode], [case_sensitivity]` |
+| `REGEXREPLACE` | `text, pattern, replacement, [occurrence], [case_sensitivity]` |
+| `NPV` | `rate, value1, [value2], ...` |
+| `IRR` | `values, [guess]` |
+| `XIRR` | `values, dates, [guess]` |
+| `RATE` | `nper, pmt, pv, [fv], [type], [guess]` |
+| `MIRR` | `values, finance_rate, reinvest_rate` |
+| `NPER` | `rate, pmt, pv, [fv], [type]` |
+| `IPMT` | `rate, per, nper, pv, [fv], [type]` |
+| `PPMT` | `rate, per, nper, pv, [fv], [type]` |
+| `CUMIPMT` | `rate, nper, pv, start_period, end_period, type` |
+| `CUMPRINC` | `rate, nper, pv, start_period, end_period, type` |
+| `ISPMT` | `rate, per, nper, pv` |
+| `FVSCHEDULE` | `principal, schedule` |
+| `PDURATION` | `rate, pv, fv` |
+| `RRI` | `nper, pv, fv` |
+| `EFFECT` | `nominal_rate, npery` |
+| `NOMINAL` | `effect_rate, npery` |
+| `DOLLARDE` | `fractional_dollar, fraction` |
+| `DOLLARFR` | `decimal_dollar, fraction` |
+| `SLN` | `cost, salvage, life` |
+| `SYD` | `cost, salvage, life, per` |
+| `DB` | `cost, salvage, life, period, [month]` |
+| `DDB` | `cost, salvage, life, period, [factor]` |
+| `VDB` | `cost, salvage, life, start_period, end_period, [factor], [no_switch]` |
+| `AMORLINC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
+| `AMORDEGRC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
+| `ACCRINT` | `issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]` |
+| `ACCRINTM` | `issue, settlement, rate, par, [basis]` |
+| `COUPDAYBS` | `settlement, maturity, frequency, [basis]` |
+| `COUPDAYS` | `settlement, maturity, frequency, [basis]` |
+| `COUPDAYSNC` | `settlement, maturity, frequency, [basis]` |
+| `COUPNCD` | `settlement, maturity, frequency, [basis]` |
+| `COUPNUM` | `settlement, maturity, frequency, [basis]` |
+| `COUPPCD` | `settlement, maturity, frequency, [basis]` |
+| `DISC` | `settlement, maturity, pr, redemption, [basis]` |
+| `DURATION` | `settlement, maturity, coupon, yld, frequency, [basis]` |
+| `INTRATE` | `settlement, maturity, investment, redemption, [basis]` |
+| `MDURATION` | `settlement, maturity, coupon, yld, frequency, [basis]` |
+| `ODDFPRICE` | `settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, [basis]` |
+| `ODDFYIELD` | `settlement, maturity, issue, first_coupon, rate, pr, redemption, frequency, [basis]` |
+| `ODDLPRICE` | `settlement, maturity, last_interest, rate, yld, redemption, frequency, [basis]` |
+| `ODDLYIELD` | `settlement, maturity, last_interest, rate, pr, redemption, frequency, [basis]` |
+| `PRICE` | `settlement, maturity, rate, yld, redemption, frequency, [basis]` |
+| `PRICEDISC` | `settlement, maturity, discount, redemption, [basis]` |
+| `PRICEMAT` | `settlement, maturity, issue, rate, yld, [basis]` |
+| `RECEIVED` | `settlement, maturity, investment, discount, [basis]` |
+| `TBILLEQ` | `settlement, maturity, discount` |
+| `TBILLPRICE` | `settlement, maturity, discount` |
+| `TBILLYIELD` | `settlement, maturity, pr` |
+| `YIELD` | `settlement, maturity, rate, pr, redemption, frequency, [basis]` |
+| `YIELDDISC` | `settlement, maturity, pr, redemption, [basis]` |
+| `YIELDMAT` | `settlement, maturity, issue, rate, pr, [basis]` |
+| `LAMBDA` | `parameter_or_calculation, ...` |
+| `MAP` | `array1, lambda_or_array2, ...` |
+| `REDUCE` | `[initial_value], array, lambda` |
+| `SCAN` | `[initial_value], array, lambda` |
+| `BYROW` | `array, lambda` |
+| `BYCOL` | `array, lambda` |
+| `MAKEARRAY` | `rows, cols, lambda` |
+| `ISOMITTED` | `argument` |
+| `GROUPBY` | `row_fields, values, function, [field_headers], [total_depth], [sort_order], [filter_array], [field_relationship]` |
+| `PIVOTBY` | `row_fields, col_fields, values, function, [field_headers], [row_total_depth], [row_sort_order], [col_total_depth], [col_sort_order], [filter_array], [relative_to]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
@@ -203,8 +375,9 @@ Entry of their own. `Sheet.SpilledFrom(address)` names the Anchor of a spilled c
 another spill in the way, or the Sheet's edge, makes the Anchor `#SPILL!`, and the spill is laid
 out again when the obstacle is cleared; of two spills that would overlap, the Anchor first in
 address order spills. `A1#` reads the spill of the Formula in A1, and is `#REF!` where A1 does not
-spill. Operators work element by element over ranges, and a function that reduces (`SUM`,
-`SUMPRODUCT`) takes an array whole. A blank in a spilled array shows 0. Among `SORT`'s and
+spill. Operators work element by element over ranges, a function that wants one Value is applied to
+each Value of an array given there (`=ROUND(A1:A3,0)`, `=SUM(SUMIF(A:A,{"East","West"},C:C))`, ADR-0836),
+and a function that reduces (`SUM`, `SUMPRODUCT`) takes an array whole. A blank in a spilled array shows 0. Among `SORT`'s and
 `SORTBY`'s keys a blank sorts after numbers, text and booleans, in either order, blanks keeping
 their order: Excel's `SORT` was seen to sort it so after numbers and text in either order and after
 a boolean ascending, keeping two blank keys in their order in a descending sort, and its `SORTBY`
@@ -253,11 +426,11 @@ reads one is refused and shows `#VALUE!`, and a name Excel does not have is Exce
 refused Anchor whose array's shape its text settles spills refusals over that shape; where the shape
 could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
 
-- **Functions are not lifted over arrays yet** (ADR-0125). An array where a function wants one
-  Value — `ROUND(A1:A3,0)`, `IF(A1:A3>1,…)` — makes the Formula `#VALUE!`, where Excel 365 applies
-  the function to each Value and spills. The refusal is the Formula's: `IFERROR`, `ISERROR`,
-  `COUNTA` and the rest do not turn it into an answer, given the range or around a call that was
-  given it, so `=IFERROR(LEN(A1:A3),0)` is `#VALUE!`. The `@` operator is refused on entry.
+- **An array that a function is not applied to each Value of** (ADR-0836): one whose elements would each be
+  several Values (`XLOOKUP` with several keys and several columns to return, `SEQUENCE`, `OFFSET` and `INDIRECT`
+  given an array), `TEXTJOIN`'s delimiters, `XLOOKUP`'s and `XMATCH`'s modes, `RANDBETWEEN`, and a range given to
+  `EOMONTH`, `EDATE`, `NETWORKDAYS`, `WORKDAY`, `YEARFRAC` or `MROUND`, which Excel refuses too: write
+  `=EOMONTH(+A1:A3,0)`. The refusal is the Formula's: `IFERROR`, `ISERROR` and `COUNTA` do not turn it into an answer.
 - **An array larger than the engine holds**, more than 2^24 Values, is `#NUM!` (ADR-0125).
 - **`XLOOKUP`'s and `XMATCH`'s binary search** (`search_mode` 2 and −2) answers only over a lookup array sorted
   as the mode says — one kind of value, no blanks, text of ASCII letters, digits and spaces; it is
@@ -274,8 +447,8 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   format would under the Sheet's culture (ADR-0120). `General` is fitted to 11 characters, as a
   cell's General is fitted to a wide column, and a minus sign is not one of them
   (`TEXT(-1/3,"General")` is `-0.333333333`); a lone `@` shows a number as that General does; and an
-  empty code shows a number as empty text, as Excel's do. A code outside the cell formats' subset is
-  `#VALUE!`, a fraction or a condition among them, though Excel answers both.
+  empty code shows a number as empty text, as Excel's do. A `*` fills nothing in a text, as in
+  Excel's. A code outside the cell formats' subset, `[Color10]` among them, is `#VALUE!`, though Excel answers it.
 - **Asked of Excel before they are answered**, each refused until the next Windows run says what
   Excel gives: `PMT` where a quantity the
   evaluations Excel's payments left compute passes a double's range or falls below its normal numbers,
@@ -285,7 +458,7 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   that run 18a's answers leave give different answers, and at a cell of its values or dates that is not
   a number (`#VALUE!`); `SORT` and `SORTBY` with two different Error Value keys whose readings
   part, or in a descending sort (`#VALUE!`); a blank `UNIQUE`, `SORT`, `SORTBY`, `FILTER` or `TRANSPOSE` keeps, read
-  by a function whose readings of it part, such as `MATCH`'s lookup array or `LEN` (`#VALUE!`). Each of
+  by a function whose readings of it part, such as `MATCH`'s lookup array (`#VALUE!`). Each of
   these refusals is the Formula's, and every Formula's that reads its cell: no Formula catches it.
 - **Answered as Windows run 18a read Excel** (2026-10-14). `EDATE` from serial 0 counts day 0 by
   `DATE`'s arithmetic at every edge: `EDATE(0,0)` is 0, `EDATE(0,2)` the day that never existed, 60,
@@ -433,9 +606,7 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   option that is not whole is truncated (`SUBTOTAL(9.5,…)` is `SUBTOTAL(9,…)`), and `AGGREGATE`'s
   array form takes a Value given directly as an array of that one Value: a number is that number, and
   text or a boolean holds none (`#NUM!`). `#VALUE!`: an argument that is no reference when it is
-  computed, and `AGGREGATE`'s function numbers for functions the engine does not support: 13
-  (`MODE.SNGL`) and 16 to 19 (`PERCENTILE` and `QUARTILE`), where Excel answers (AGGREGATE-027 to 031
-  record its answers).
+  computed.
 - **More of the refusal of unlifted functions.** `CONCATENATE` over a range of several cells, and a
   `TEXTJOIN` delimiter of several cells, are `#VALUE!`; `CONCAT` and `TEXTJOIN`'s texts take ranges.
 
@@ -502,11 +673,12 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
   `=SEARCH("ア","あいう")` is refused. Other characters and other sigma contexts are refused. These
   explicit mappings do not depend on the operating system's Unicode casing tables.
 
-`IRR`, `XIRR` and `RATE` remain undeclared (`#NAME?`). The solver experiment in
-`spikes/exsheet-financial-solvers/` does not yet reproduce Excel's chosen roots, stopping results
-and failures. `NPV` is undeclared too (ADR-0202, note of 2026-10-12): no evaluation in
-`spikes/exsheet-financial-evaluation/` gives every double Excel gave for it. The October 3
-observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
+`NPV`, `IRR`, `XIRR`, `RATE` and the functions on loans and depreciation give the mathematically exact value, rounded
+once (ADR-0844). Excel's search for a rate stops earlier: its `IRR` differs from about the 13th significant digit, its
+`RATE` from the 12th and its `XIRR` from the 8th. A guess chooses nothing. Cash flows whose signs leave room for more
+than one rate are refused, unless the rate found is proved the only one. The functions of bonds, bills and discounted securities give
+the exact value of Microsoft's formulas, and a bond's are refused where the days on either side of the settlement do not
+make up its coupon's period: nearly always under `basis` 2 and 3. The October 3 observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
 
 ## Operations, and undoing them
 

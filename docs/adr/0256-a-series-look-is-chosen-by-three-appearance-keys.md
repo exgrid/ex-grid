@@ -39,3 +39,8 @@ case.
 decided with the user: under the MudBlazor Wrapper, slots 1 to 3 take the theme's `Primary`, `Secondary`
 and `Tertiary`, slots 4 to 10 keep the default palette, and `Error`, `Warning`, `Success` and `Info` are
 never a series' colour.)*
+
+*(2026-12-24, [ADR-0811](./0811-a-chart-spec-splits-a-long-table-into-a-series-a-value-and-names-a-series-look.md):
+a line-style key that is a pattern's own name, `solid`, `dashed`, `dotted` or `dashDotted`, takes that slot, and a marker key
+that is a shape's, `circle`, `square`, `diamond` or `triangle`, takes that one, wherever they stand; every other key takes the
+next slot, as above.)*

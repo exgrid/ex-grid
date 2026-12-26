@@ -32,4 +32,14 @@
     <Using Include="ExGrid.Cultures" />
   </ItemGroup>
 
+  <!-- The forms General chooses between, which ExPivot.Engine's is written with too (ADR-0047, ADR-0060). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Numbers\*.cs" LinkBase="Numbers" />
+  </ItemGroup>
+
+  <!-- The family's own reading of a date (ADR-0560): the moment a Comment was posted (ADR-0776). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
+  </ItemGroup>
+
 </Project>

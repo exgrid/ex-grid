@@ -4,6 +4,11 @@
 
 ```ts
 
+import { ExportProgress } from '@ex-grid/data';
+import { ExportTable } from '@ex-grid/data';
+import { Snapshot } from '@ex-grid/data';
+import type { SnapshotKind } from '@ex-grid/data';
+
 // @public
 export function applyTint(argb: number, tint: number): number;
 
@@ -47,6 +52,18 @@ export const elementMaxDepth = 3;
 export const elementMaxText = 1024;
 
 // @public
+export function exportXlsx<Row>(table: ExportTable<Row>, options?: ExportXlsxOptions): Promise<Blob>;
+
+// @public
+export interface ExportXlsxOptions {
+    readonly numberFormats?: ReadonlyMap<string, string>;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sheetName?: string;
+    readonly signal?: AbortSignal;
+    readonly tableName?: string;
+}
+
+// @public
 export const firstCustomNumberFormat = 164;
 
 // @public
@@ -68,6 +85,9 @@ export const maxColumns = 16384;
 export const maxRows = 1048576;
 
 // @public
+export function mergedCellReference(cell: XlsxMergedCell): string;
+
+// @public
 export const noBorder: XlsxBorder;
 
 // @public
@@ -81,6 +101,9 @@ export function openXlsx(file: Uint8Array | ArrayBuffer | Blob, options?: XlsxRe
 
 // @public
 export function parseCell(text: string): XlsxPlaceOfCell | undefined;
+
+// @public
+export function readXlsxSnapshot(schema: XlsxSchema, source: Uint8Array | ArrayBuffer | Blob | XlsxReader, options?: XlsxReadOptions): Promise<Snapshot>;
 
 // @public
 export function referenceOf(cell: {
@@ -215,6 +238,16 @@ export type XlsxColorKind =
 | 'indexed';
 
 // @public
+export interface XlsxColorScalePoint {
+    readonly color: XlsxColor;
+    readonly type: XlsxColorScalePointType;
+    readonly value?: string;
+}
+
+// @public
+export type XlsxColorScalePointType = 'num' | 'percent' | 'max' | 'min' | 'formula' | 'percentile';
+
+// @public
 export interface XlsxColumn {
     readonly bestFit: boolean;
     readonly collapsed: boolean;
@@ -241,10 +274,185 @@ export interface XlsxColumnInput {
 }
 
 // @public
+export interface XlsxComment {
+    readonly author?: XlsxPerson;
+    readonly hasMentions?: boolean;
+    readonly id?: string;
+    readonly posted?: string;
+    readonly text: string;
+}
+
+// @public
+export interface XlsxCommentsRead {
+    readonly notes: readonly XlsxNote[];
+    readonly notRead: readonly string[];
+    readonly threads: readonly XlsxCommentThread[];
+}
+
+// @public
+export interface XlsxCommentThread {
+    readonly column: number;
+    readonly comments: readonly XlsxComment[];
+    readonly isResolved?: boolean;
+    readonly row: number;
+}
+
+// @public
+export interface XlsxConditionalFormat {
+    readonly aboveAverage?: boolean;
+    readonly bottom?: boolean;
+    readonly colorScale?: readonly XlsxColorScalePoint[];
+    readonly dataBar?: XlsxDataBar;
+    readonly equalAverage?: boolean;
+    readonly format?: XlsxDifferentialFormat;
+    readonly formulas?: readonly string[];
+    readonly iconSet?: XlsxIconSet;
+    readonly isExtension?: boolean;
+    readonly operator?: XlsxConditionalOperator;
+    readonly percent?: boolean;
+    readonly priority: number;
+    readonly rank?: number;
+    readonly reference: string;
+    readonly stdDev?: number;
+    readonly stopIfTrue?: boolean;
+    readonly text?: string;
+    readonly timePeriod?: XlsxTimePeriod;
+    readonly type: XlsxConditionalFormatType;
+}
+
+// @public
+export interface XlsxConditionalFormatsRead {
+    readonly formats: readonly XlsxConditionalFormat[];
+    readonly notRead: readonly string[];
+}
+
+// @public
+export type XlsxConditionalFormatType =
+/** The cell's value against one operand, or two, by `operator`. */
+'cellIs'
+/** A Formula that is true. */
+| 'expression'
+/** A colour between the points of `colorScale`. */
+| 'colorScale'
+/** A bar as long as the value is large, by `dataBar`. */
+| 'dataBar'
+/** The icon of the step the value has reached, by `iconSet`. */
+| 'iconSet'
+/** The top (or `bottom`) `rank` values, or as many `percent` of them. */
+| 'top10'
+/** Above (or not `aboveAverage`) the average, or `stdDev` standard deviations from it. */
+| 'aboveAverage'
+/** A value no other cell of the ranges holds. */
+| 'uniqueValues'
+/** A value another cell of the ranges holds too. */
+| 'duplicateValues'
+/** Text that holds `text`. */
+| 'containsText'
+/** Text that does not hold `text`. */
+| 'notContainsText'
+/** Text that begins with `text`. */
+| 'beginsWith'
+/** Text that ends with `text`. */
+| 'endsWith'
+/** A blank cell, or one of spaces. */
+| 'containsBlanks'
+/** A cell not blank. */
+| 'notContainsBlanks'
+/** An Error Value. */
+| 'containsErrors'
+/** No Error Value. */
+| 'notContainsErrors'
+/** A date in `timePeriod`. */
+| 'timePeriod';
+
+// @public
+export type XlsxConditionalOperator = 'lessThan' | 'lessThanOrEqual' | 'equal' | 'notEqual' | 'greaterThanOrEqual' | 'greaterThan' | 'between' | 'notBetween';
+
+// @public
+export interface XlsxConditionalValue {
+    readonly greaterOrEqual?: boolean;
+    readonly type: XlsxConditionalValueType;
+    readonly value?: string;
+}
+
+// @public
+export type XlsxConditionalValueType = XlsxColorScalePointType | 'autoMin' | 'autoMax';
+
+// @public
 export interface XlsxCustomFilter {
     readonly operator: XlsxFilterOperator;
     readonly value: string;
 }
+
+// @public
+export interface XlsxDataBar {
+    readonly axisColor?: XlsxColor;
+    readonly axisPosition?: XlsxDataBarAxisPosition;
+    readonly borderColor?: XlsxColor;
+    readonly color: XlsxColor;
+    readonly direction?: XlsxDataBarDirection;
+    readonly gradient?: boolean;
+    readonly max: XlsxConditionalValue;
+    readonly maxLength?: number;
+    readonly min: XlsxConditionalValue;
+    readonly minLength?: number;
+    readonly negativeBorderColor?: XlsxColor;
+    readonly negativeColor?: XlsxColor;
+    readonly showValue?: boolean;
+}
+
+// @public
+export type XlsxDataBarAxisPosition = 'automatic' | 'middle' | 'none';
+
+// @public
+export type XlsxDataBarDirection = 'context' | 'leftToRight' | 'rightToLeft';
+
+// @public
+export interface XlsxDataValidation {
+    readonly allowBlank?: boolean;
+    readonly error?: string;
+    readonly errorStyle?: XlsxDataValidationErrorStyle;
+    readonly errorTitle?: string;
+    readonly formulas?: readonly string[];
+    readonly hidesDropDown?: boolean;
+    readonly imeMode?: string;
+    readonly isExtension?: boolean;
+    readonly operator?: XlsxConditionalOperator;
+    readonly prompt?: string;
+    readonly promptTitle?: string;
+    readonly reference: string;
+    readonly showsErrorMessage?: boolean;
+    readonly showsInputMessage?: boolean;
+    readonly type: XlsxDataValidationType;
+}
+
+// @public
+export type XlsxDataValidationErrorStyle = 'stop' | 'warning' | 'information';
+
+// @public
+export interface XlsxDataValidationsRead {
+    readonly notRead: readonly string[];
+    readonly validations: readonly XlsxDataValidation[];
+}
+
+// @public
+export type XlsxDataValidationType =
+/** Anything: a validation that has a prompt alone. */
+'none'
+/** A whole number, by `operator`. */
+| 'whole'
+/** A number, by `operator`. */
+| 'decimal'
+/** One of the values its Formula names: a range, or a text of values separated by commas, as `"open,closed"`. */
+| 'list'
+/** A date, by `operator`. */
+| 'date'
+/** A time, by `operator`. */
+| 'time'
+/** A text as long as `operator` says. */
+| 'textLength'
+/** What makes its Formula true. */
+| 'custom';
 
 // @public
 export interface XlsxDefinedName {
@@ -260,6 +468,23 @@ export interface XlsxDefinedNameInput {
     readonly localSheet?: number | null;
     readonly name: string;
     readonly text: string;
+}
+
+// @public
+export interface XlsxDifferentialFont {
+    readonly bold?: boolean;
+    readonly color?: XlsxColor;
+    readonly italic?: boolean;
+    readonly strike?: boolean;
+    readonly underline?: XlsxUnderline;
+}
+
+// @public
+export interface XlsxDifferentialFormat {
+    readonly border?: XlsxBorder;
+    readonly fill?: XlsxFill;
+    readonly font?: XlsxDifferentialFont;
+    readonly numberFormat?: string;
 }
 
 // @public
@@ -356,6 +581,42 @@ export interface XlsxFrozenPanes {
 export type XlsxHorizontalAlignment = 'general' | 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
 
 // @public
+export interface XlsxIcon {
+    readonly index: number;
+    readonly set: XlsxIconSetType;
+}
+
+// @public
+export interface XlsxIconSet {
+    readonly icons?: readonly (XlsxIcon | null)[];
+    readonly reverse?: boolean;
+    readonly set: XlsxIconSetType;
+    readonly showValue?: boolean;
+    readonly values: readonly XlsxConditionalValue[];
+}
+
+// @public
+export type XlsxIconSetType = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
+
+// @public
+export interface XlsxMergedCell {
+    readonly firstColumn: number;
+    readonly firstRow: number;
+    readonly lastColumn: number;
+    readonly lastRow: number;
+}
+
+// @public
+export interface XlsxNote {
+    readonly author: string;
+    readonly column: number;
+    readonly isOpen?: boolean;
+    readonly isRich?: boolean;
+    readonly row: number;
+    readonly text: string;
+}
+
+// @public
 export interface XlsxOutline {
     readonly rows?: readonly XlsxOutlineRun[];
     readonly summaryAbove?: boolean;
@@ -368,6 +629,19 @@ export interface XlsxOutlineRun {
     readonly first: number;
     readonly last: number;
     readonly level: number;
+}
+
+// @public
+export interface XlsxPerson {
+    readonly name: string;
+    readonly providerId?: string;
+    readonly userId?: string;
+}
+
+// @public
+export interface XlsxPivotTable {
+    readonly cache: string;
+    readonly definition: string;
 }
 
 // @public
@@ -404,10 +678,13 @@ export interface XlsxReader {
     readonly cellsRead: number;
     readonly date1904: boolean;
     readonly definedNames: readonly XlsxDefinedName[];
+    readonly hasMacros: boolean;
     readonly hasTheme: boolean;
     openSheet(index: number): Promise<XlsxSheetReader>;
     readonly parts: readonly string[];
+    readComments(index: number): Promise<XlsxCommentsRead>;
     readSheet(index: number): Promise<XlsxWorksheet>;
+    readTables(index: number): Promise<readonly XlsxTableRead[]>;
     readonly sharedStrings: XlsxSharedStrings;
     readonly sheetBytes: number;
     readonly sheets: readonly XlsxSheetInfo[];
@@ -421,6 +698,7 @@ export interface XlsxReadOptions {
     readonly maxCells?: number;
     readonly maxUncompressedBytes?: number;
     readonly onProgress?: (progress: XlsxProgress) => void;
+    readonly password?: string;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;
     readonly yield?: () => Promise<void>;
@@ -432,13 +710,15 @@ export type XlsxRefusal =
 'notAZip'
 /** A zip package, but not a spreadsheet: it has no workbook part (a `.docx`, a `.pptx`, any other zip). */
 | 'notAWorkbook'
-/** A workbook with macros (`.xlsm`, `.xltm`, `.xlam`): its content types name a macro-enabled workbook or a VBA project. */
+/** An Excel add-in (`.xlam`), which holds macros for other workbooks to use. A workbook that holds macros (`.xlsm`, `.xltm`)
+* is read without them (`XlsxReader.hasMacros`, ADR-1005). */
 | 'macroEnabled'
 /** A binary workbook (`.xlsb`). */
 | 'binary'
 /** A legacy Excel 97–2003 workbook (`.xls`): an OLE compound file that holds no encrypted package. */
 | 'legacy'
-/** An encrypted (password-protected) workbook: an OLE compound file holding an `EncryptedPackage`. */
+/** A workbook protected with a password, and none was given: ask for it, and read the file again with
+* `XlsxReadOptions.password` (ADR-1006). */
 | 'encrypted'
 /** A workbook written as Strict Open XML, whose parts use other namespaces than the transitional ones Excel saves by default. */
 | 'strictOpenXml'
@@ -449,7 +729,12 @@ export type XlsxRefusal =
 /** The file holds more uncompressed bytes than a read allows; or a workbook written would hold more than a write allows. */
 | 'tooLarge'
 /** The workbook holds more cells than a read allows. */
-| 'tooManyCells';
+| 'tooManyCells'
+/** The password given is not the one the file is protected with. */
+| 'wrongPassword'
+/** The file is encrypted in a way no password opens here: with rights management (IRM), a certificate, RC4, or another
+* algorithm Excel does not write to an `.xlsx`. */
+| 'unsupportedEncryption';
 
 // @public
 export interface XlsxRow {
@@ -458,9 +743,35 @@ export interface XlsxRow {
 }
 
 // @public
+export interface XlsxRowHeightRun extends XlsxRowRun {
+    readonly height: number;
+}
+
+// @public
 export interface XlsxRowRun {
     readonly first: number;
     readonly last: number;
+}
+
+// @public
+export interface XlsxSchema {
+    readonly blankText?: readonly string[];
+    readonly columns: readonly XlsxSchemaColumn[];
+    readonly hasHeader?: boolean;
+    readonly range?: string;
+    readonly recordKey?: string;
+    readonly sheet?: string;
+    readonly table?: string;
+}
+
+// @public
+export interface XlsxSchemaColumn {
+    readonly blankText?: readonly string[];
+    readonly caption?: string;
+    readonly header?: string;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly position?: number;
 }
 
 // @public
@@ -489,17 +800,33 @@ export type XlsxSheetKind =
 | 'other';
 
 // @public
+export interface XlsxSheetOptions {
+    readonly columns?: readonly XlsxColumnInput[];
+    readonly frozen?: XlsxFrozenPanes;
+    readonly hiddenRows?: readonly XlsxRowRun[];
+    readonly outline?: XlsxOutline;
+    readonly rowHeights?: readonly XlsxRowHeightRun[];
+    readonly tabColor?: XlsxColor;
+    readonly visibility?: XlsxSheetVisibility;
+}
+
+// @public
 export interface XlsxSheetReader {
     readonly autoFilter: XlsxAutoFilterRead | null;
     readonly cells: readonly XlsxCell[];
     close(): Promise<void>;
     readonly columns: readonly XlsxColumn[];
+    readonly conditionalFormats: XlsxConditionalFormatsRead;
     readonly customRowHeights: boolean;
+    readonly dataValidations: XlsxDataValidationsRead;
     readonly frozenPanes: boolean;
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
+    readonly mergedCells: readonly XlsxMergedCell[];
+    readonly mergedCellsNotRead: readonly string[];
     readonly otherElements: readonly XlsxElement[];
     read(): Promise<boolean>;
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
@@ -516,9 +843,15 @@ export type XlsxSheetVisibility =
 
 // @public
 export interface XlsxSheetWriter {
+    addCommentThread(thread: XlsxCommentThread): void;
+    addConditionalFormat(format: XlsxConditionalFormat): void;
+    addDataValidation(validation: XlsxDataValidation): void;
+    addNote(note: XlsxNote): void;
+    addPivotTable(table: XlsxPivotTable): void;
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;
+    mergeCells(cells: readonly XlsxMergedCell[]): void;
     readonly name: string;
     protect(): void;
     write(cell: XlsxCellInput): void;
@@ -539,12 +872,58 @@ export interface XlsxStyles {
 // @public
 export interface XlsxTable {
     readonly autoFilter?: boolean;
+    readonly calculated?: readonly (XlsxTableFormula | null)[];
     readonly columns: readonly string[];
     readonly dataRows: number;
+    readonly filterColumns?: readonly XlsxFilterColumn[];
     readonly firstColumn: number;
+    readonly hasHeaders?: boolean;
     readonly headerRow: number;
     readonly name: string;
+    readonly style?: XlsxTableStyle | null;
+    readonly totals?: readonly (XlsxTableTotal | null)[];
 }
+
+// @public
+export interface XlsxTableFormula {
+    readonly isArray: boolean;
+    readonly text: string;
+}
+
+// @public
+export interface XlsxTableRead {
+    readonly autoFilter: XlsxAutoFilterRead | null;
+    readonly columns: readonly string[];
+    readonly firstColumn: number;
+    readonly firstRow: number;
+    readonly hasHeaders: boolean;
+    readonly hasTotals: boolean;
+    readonly lastColumn: number;
+    readonly lastRow: number;
+    readonly name: string;
+    readonly style: XlsxTableStyle | null;
+}
+
+// @public
+export interface XlsxTableStyle {
+    readonly columnStripes: boolean;
+    readonly firstColumn: boolean;
+    readonly lastColumn: boolean;
+    readonly name: string | null;
+    readonly rowStripes: boolean;
+}
+
+// @public
+export type XlsxTableTotal = {
+    readonly kind: 'label';
+    readonly text: string;
+} | {
+    readonly kind: 'function';
+    readonly function: XlsxTotalFunction;
+} | {
+    readonly kind: 'formula';
+    readonly text: string;
+};
 
 // @public
 export class XlsxTheme {
@@ -554,6 +933,12 @@ export class XlsxTheme {
     readonly schemeColors: readonly number[];
     slotColor(slot: number): number;
 }
+
+// @public
+export type XlsxTimePeriod = 'today' | 'yesterday' | 'tomorrow' | 'last7Days' | 'thisMonth' | 'lastMonth' | 'nextMonth' | 'thisWeek' | 'lastWeek' | 'nextWeek';
+
+// @public
+export type XlsxTotalFunction = 'sum' | 'min' | 'max' | 'average' | 'count' | 'countNums' | 'stdDev' | 'var';
 
 // @public
 export type XlsxUnderline = 'none' | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';
@@ -570,6 +955,7 @@ export interface XlsxWorksheet {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
@@ -588,7 +974,8 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    addSheet(name: string, options: XlsxSheetOptions): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 

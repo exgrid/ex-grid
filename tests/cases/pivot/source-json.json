@@ -449,10 +449,10 @@
     {
       "name": "ADR-0066: a part this reader does not know is refused",
       "document": "query",
-      "read": "{\"version\":1,\"type\":\"query\",\"values\":[{\"field\":\"A\",\"parts\":[\"median\"]}]}",
+      "read": "{\"version\":1,\"type\":\"query\",\"values\":[{\"field\":\"A\",\"parts\":[\"mode\"]}]}",
       "expect": {
         "refusal": "format",
-        "saying": "'median' is not a part this reader knows."
+        "saying": "'mode' is not a part this reader knows."
       }
     },
     {
@@ -752,10 +752,10 @@
     {
       "name": "ADR-0370 (section 3): an order by an Aggregation the reader does not know is refused",
       "document": "query",
-      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Book\"}],\"columns\":[],\"filters\":[],\"values\":[{\"field\":\"Amount\",\"parts\":[\"sum\"]}],\"maxLeaves\":30,\"levels\":{\"rows\":[{},{\"order\":{\"value\":0,\"aggregation\":\"median\",\"descending\":true}}],\"columns\":[],\"window\":{\"limit\":3,\"starts\":[{\"rows\":[{\"kind\":\"text\",\"value\":\"East\"}],\"start\":3}]}}}",
+      "read": "{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Book\"}],\"columns\":[],\"filters\":[],\"values\":[{\"field\":\"Amount\",\"parts\":[\"sum\"]}],\"maxLeaves\":30,\"levels\":{\"rows\":[{},{\"order\":{\"value\":0,\"aggregation\":\"mode\",\"descending\":true}}],\"columns\":[],\"window\":{\"limit\":3,\"starts\":[{\"rows\":[{\"kind\":\"text\",\"value\":\"East\"}],\"start\":3}]}}}",
       "expect": {
         "refusal": "format",
-        "saying": "'median' is not an Aggregation this reader knows."
+        "saying": "'mode' is not an Aggregation this reader knows."
       }
     },
     {

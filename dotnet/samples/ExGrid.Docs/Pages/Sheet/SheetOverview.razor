@@ -38,7 +38,8 @@
                 <b>It answers as Excel does, or says it cannot.</b> A function Excel has that ExSheet does not support
                 is <code>#NAME?</code>, which no Formula catches, a name Excel does not have is Excel's own
                 <code>#NAME?</code>, a circular reference is <code>#CIRC!</code>, and a number that does not fit its
-                column shows <code>####</code> — never an approximation.
+                column shows <code>####</code> — never an approximation. Rest the pointer on one, or on a text cut at its
+                column's edge, to read it whole.
             </li>
             <li>
                 <b>A cell takes what is typed, as Excel's does.</b> ExSheet asks no verdict of yours before an Entry
@@ -120,12 +121,24 @@
                 read as if typed under the Sheet's culture.
             </li>
             <li>
+                One edit writes at most 1,048,576 cells, as many as one whole column holds. A paste, a fill or a
+                <kbd>Ctrl</kbd>+<kbd>Enter</kbd> that would write more, over <kbd>Ctrl</kbd>+<kbd>A</kbd> say, is refused before
+                anything is written, and the notice says so. Whole columns are written one at a time. Delete and a
+                format have no such limit: they cost what the Sheet holds, not what is selected.
+            </li>
+            <li>
                 A Sheet taller than the window scrolls the page with the Focus: an arrow, Enter or Tab, Ctrl+arrow,
                 and an edit opening bring the cell into the window at the nearest edge, as
                 <a href="exgrid/selection#the-page-follows-the-focus">ExGrid's moves do</a>. Where the browser scrolls
                 the Sheet's own cells by itself, when your code focuses the field that holds the keyboard, say, the editor
                 is brought in below the Column Headings and right of the Row Headings and any frozen column, never under them.
-                Typing into a cell the wheel has left partly under them brings the whole cell back the same way first.
+                Typing into a cell the wheel has left partly under them brings the whole cell back the same way first, and
+                typing into one it has left far behind goes back to that cell and starts the edit there, as in Excel.
+            </li>
+            <li>
+                However far you scroll, the Formula Bar goes on showing the active cell, and takes an edit of it with the
+                rows left where they are. So a Formula reaches a cell off the screen as in Excel: type <code>=</code>,
+                turn the wheel to that cell, press it, and <kbd>Enter</kbd> enters the Formula in the cell you began in.
             </li>
             <li>
                 A copy or a paste the grid refuses — a block that would run past the Sheet's last cell, say — is announced once,
@@ -138,6 +151,13 @@
                 letters are addresses, not headers.
                 A large paste on Blazor Server says it is under way while it is read, and <kbd>Escape</kbd> then
                 cancels it, as <a href="exgrid/clipboard#a-paste-under-way-and-escape">ExGrid's does</a>.
+            </li>
+            <li>
+                One whole column copies, all 1,048,576 cells of it, however few hold anything: select it by its letter and
+                press <kbd>Ctrl</kbd>+<kbd>C</kbd>. The copy says how far it has come and <kbd>Escape</kbd> cancels it, as
+                <a href="exgrid/clipboard#a-copy-that-takes-time">ExGrid's does</a>, and it pastes back into a Sheet with its
+                Formulas. It holds the Sheet as it stood when you copied, though you go on editing. Two whole columns are more
+                than one copy takes, and are refused in words.
             </li>
         </ul>
     </DocsSection>
@@ -188,7 +208,8 @@
             measured again, and the columns with it; one that fails to load is told to <code>OnFontProblem</code>, and the
             cells keep the face the browser fell back to. A size whose line, 1.2 times the size, is taller than
             <code>RowHeight</code> is refused by name, and the Sheet keeps what it had. The document's own Cell Formats
-            (bold, italic, a colour) still apply; a font size or family set per cell is not carried yet.
+            still apply, and a cell's own size is painted
+            in proportion to this one (<a href="exsheet/formatting#typefaces-and-sizes">Typefaces and sizes</a>).
         </p>
         <DocsExample Title="A sheet at any size and family" Builtin="typeof(SizedFontSheet)" Mud="typeof(SizedFontSheetMud)"
                      Files="@(["Examples/Sheet/FontSheetBook.cs"])" />
@@ -322,7 +343,8 @@
             through <code>onWorkbookChanged</code>, and <code>undefined</code> in its place opens an empty Sheet in
             <code>locale</code>. A workbook from Excel opens through
             <code>OpenAsync</code> and saves through <code>SaveAsync</code>, each in its place among the user's
-            keys: see <a href="exsheet/xlsx">Open and save .xlsx</a>.
+            keys: see <a href="exsheet/xlsx">Open and save .xlsx</a>, and <a href="exsheet/csv">Open and save CSV</a> for a
+            CSV.
         </p>
         <p>
             Handing over a different document replaces the Sheet and clears its undo stack. If the user has an

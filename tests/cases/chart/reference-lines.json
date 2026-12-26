@@ -1,0 +1,1216 @@
+{
+  "about": "The lines a chart's values are read against (ADR-0814): where each stands and what it says, how far its axis reaches, where its label stands, what the Notes say of one the chart does not show, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0814: a line stands at its value across the plot, its name and value written along it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 13}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 13"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 13",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 72, "x2": 792, "y2": 72}],
+              "label": {"text": "Limit: 13", "x": 788.5, "y": 61.85, "anchor": "end"}
+            }
+          ]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: the axis reaches a line however far above the values it lies",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 50}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": 0},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 50},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 50",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 26, "x2": 792, "y2": 26}],
+              "label": {"text": "Limit: 50", "x": 788.5, "y": 33.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: the axis reaches a line below the values, past zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Stop loss", "at": -20}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": -20},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 20},
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Stop loss: -20"]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line that asks for no reach leaves the axis, and the Notes say where it is",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 50, "reach": false}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": 0},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 15},
+        {"at": "panels.0.referenceLines", "empty": true},
+        {"at": "notes", "is": ["Not shown, being outside the range drawn: Limit: 50."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line that asks for no reach and lies on the axis is drawn",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 12, "reach": false}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 12"]}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a band between two values is a box with a line at each end",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Target", "from": 8, "to": 11}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Target: 8 to 11"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Target: 8 to 11",
+              "tone": null,
+              "band": {"x": 91.6, "y": 118.00000000000003, "width": 700.4, "height": 68.99999999999997},
+              "lines": [{"x1": 91.6, "y1": 187, "x2": 792, "y2": 187}, {"x1": 91.6, "y1": 118.00000000000003, "x2": 792, "y2": 118.00000000000003}],
+              "label": {"text": "Target: 8 to 11", "x": 788.5, "y": 125.35000000000002, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a band above a value runs to the plot's head, with a line at its own end alone",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Breach", "from": 13, "tone": "negative"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Breach: above 13"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Breach: above 13",
+              "tone": "negative",
+              "band": {"x": 91.6, "y": 26, "width": 700.4, "height": 46},
+              "lines": [{"x1": 91.6, "y1": 72, "x2": 792, "y2": 72}],
+              "label": {"text": "Breach: above 13", "x": 788.5, "y": 33.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a band below a value runs to its foot",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Loss", "to": 7, "tone": "negative"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Loss: below 7"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Loss: below 7",
+              "tone": "negative",
+              "band": {"x": 91.6, "y": 210, "width": 700.4, "height": 161},
+              "lines": [{"x1": 91.6, "y1": 210, "x2": 792, "y2": 210}],
+              "label": {"text": "Loss: below 7", "x": 788.5, "y": 217.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a tone is carried as its word",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 13, "tone": "negative"}, {"name": "Target", "at": 11, "tone": "positive"}, {"name": "Budget", "at": 8}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "map": "tone", "is": ["negative", "positive", null]}]
+    },
+    {
+      "name": "ADR-0814: a value is written by its axis' code with every digit it has",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 0.1], [1, 0.14]], "formatCode": "0%"}],
+        "referenceLines": [{"name": "Limit", "at": 0.1525}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 15.25%"]}]
+    },
+    {
+      "name": "ADR-0814: a value on an axis whose series write differently is a plain number",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "A", "kind": "level", "points": [[0, 0.1], [1, 0.14]], "formatCode": "0%"},
+          {"id": "b", "name": "B", "kind": "level", "points": [[0, 0.1], [1, 0.12]], "formatCode": "0.0%"}
+        ],
+        "referenceLines": [{"name": "Limit", "at": 0.1525}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 0.1525"]}]
+    },
+    {
+      "name": "ADR-0814: a line on the right axis is placed and written by it",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "w", "name": "Vol", "kind": "level", "points": [[0, 0.1], [1, 0.3], [2, 0.2]], "axis": "right", "formatCode": "0%"}
+        ],
+        "referenceLines": [{"name": "Cap", "at": 0.25, "axis": "right"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Cap: 25%"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "right",
+              "says": "Cap: 25%",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 83.5, "x2": 708.4, "y2": 83.5}],
+              "label": {"text": "Cap: 25%", "x": 704.9, "y": 73.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a line belongs to the panel it names",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14]], "panel": "Risk"},
+          {"id": "p", "name": "P&L", "kind": "level", "points": [[0, 1], [1, -3]], "panel": "P&L"}
+        ],
+        "referenceLines": [{"name": "Limit", "at": 13, "panel": "Risk"}, {"name": "Floor", "at": -5, "panel": "P&L"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 13"]},
+        {"at": "panels.1.referenceLines", "map": "says", "is": ["Floor: -5"]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line on the axis of the positions stands upright, its label its name alone",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Audit", "at": 1.5, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Audit: 1.5"]},
+        {"at": "panels.0.referenceLines.0.label.text", "is": "Audit"},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "Audit: 1.5",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 354.25, "y1": 26, "x2": 354.25, "y2": 371}],
+              "label": {"text": "Audit", "x": 357.75, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a band of dates runs from the first to the last",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "referenceLines": [{"name": "Quarter 2", "axis": "positions", "from": {"date": "2026-04-01"}, "to": {"date": "2026-06-01"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Quarter 2: 2026-04-01 to 2026-06-01"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "Quarter 2: 2026-04-01 to 2026-06-01",
+              "tone": null,
+              "band": {"x": 496.30198675496695, "y": 26, "width": 274.2980132450331, "height": 345},
+              "lines": [{"x1": 496.30198675496695, "y1": 26, "x2": 496.30198675496695, "y2": 371}, {"x1": 770.6, "y1": 26, "x2": 770.6, "y2": 371}],
+              "label": {"text": "Quarter 2", "x": 499.80198675496695, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a band of dates past the last is cut at the plot, with no line where it is cut",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [
+              [{"date": "2026-01-01"}, 10],
+              [{"date": "2026-02-01"}, 14],
+              [{"date": "2026-03-01"}, 12],
+              [{"date": "2026-04-01"}, 6],
+              [{"date": "2026-05-01"}, 9],
+              [{"date": "2026-06-01"}, 8]
+            ]
+          }
+        ],
+        "referenceLines": [{"name": "Half 2", "axis": "positions", "from": {"date": "2026-05-01"}, "to": {"date": "2026-12-31"}}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Half 2: 2026-05-01 to 2026-12-31"]},
+        {"at": "panels.0.referenceLines.0.lines", "count": true, "is": 1},
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a band open to one side says from where or to where",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "New desk", "axis": "positions", "from": 3}, {"name": "Before", "axis": "positions", "to": 1}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["New desk: from 3", "Before: to 1"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "New desk: from 3",
+              "tone": null,
+              "band": {"x": 616.9, "y": 26, "width": 175.10000000000002, "height": 345},
+              "lines": [{"x1": 616.9, "y1": 26, "x2": 616.9, "y2": 371}],
+              "label": {"text": "New desk", "x": 620.4, "y": 33.35, "anchor": "start"}
+            },
+            {
+              "axis": "positions",
+              "says": "Before: to 1",
+              "tone": null,
+              "band": {"x": 91.6, "y": 26, "width": 175.1, "height": 345},
+              "lines": [{"x1": 266.7, "y1": 26, "x2": 266.7, "y2": 371}],
+              "label": {"text": "Before", "x": 95.1, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a band of categories takes the whole of each one's slot",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9], [5, 8]]}],
+        "referenceLines": [{"name": "Spring", "axis": "positions", "from": 2, "to": 4}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Spring: Mar to May"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "Spring: Mar to May",
+              "tone": null,
+              "band": {"x": 325.0666666666666, "y": 26, "width": 350.20000000000005, "height": 345},
+              "lines": [
+                {"x1": 325.0666666666666, "y1": 26, "x2": 325.0666666666666, "y2": 371},
+                {"x1": 675.2666666666667, "y1": 26, "x2": 675.2666666666667, "y2": 371}
+              ],
+              "label": {"text": "Spring", "x": 328.5666666666666, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a line at a category stands at its middle",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9], [5, 8]]}],
+        "referenceLines": [{"name": "Audit", "at": 2, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Audit: Mar"]},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "Audit: Mar",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 383.4333333333333, "y1": 26, "x2": 383.4333333333333, "y2": 371}],
+              "label": {"text": "Audit", "x": 386.9333333333333, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a position past the data is not on the chart, and the Notes say so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Release", "at": 9, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "empty": true}, {"at": "notes", "is": ["Not shown, being outside the range drawn: Release: 9."]}]
+    },
+    {
+      "name": "ADR-0814: a day the packed axis leaves out is not on the chart, and the Notes say so",
+      "definition": {
+        "axis": {"values": "dates", "packed": true},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {"name": "Audit", "at": {"date": "2026-01-10"}, "axis": "positions"},
+          {"name": "Rate cut", "at": {"date": "2026-01-09"}, "axis": "positions"}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Rate cut: 2026-01-09"]},
+        {
+          "at": "notes",
+          "is": [
+            "Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.",
+            "Not shown, being outside the range drawn: Audit: 2026-01-10."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a line on the positions runs through every panel, a volume panel too, and is named in the first",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "referenceLines": [{"name": "Rate cut", "at": {"date": "2026-01-09"}, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Rate cut: 2026-01-09"]},
+        {"at": "panels.1.referenceLines", "map": "says", "is": ["Rate cut: 2026-01-09"]},
+        {"at": "panels.0.referenceLines.0.label.text", "is": "Rate cut"},
+        {"at": "panels.1.referenceLines.0.label", "is": null}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line on the positions that names a panel stands in it alone",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 9]], "panel": "Risk"},
+          {"id": "p", "name": "P&L", "kind": "level", "points": [[0, 1], [1, -3], [2, 2]], "panel": "P&L"}
+        ],
+        "referenceLines": [{"name": "Audit", "at": 1, "axis": "positions", "panel": "P&L"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "panels.0.referenceLines", "empty": true}, {"at": "panels.1.referenceLines.0.label.text", "is": "Audit"}]
+    },
+    {
+      "name": "ADR-0814: narrowing the range past a line leaves it out and says so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Audit", "at": 4, "axis": "positions"}, {"name": "Limit", "at": 13}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"from": 0, "to": 2}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Limit: 13"]},
+        {"at": "notes", "is": ["Not shown, being outside the range drawn: Audit: 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: narrowing the left axis past a line leaves it out and says so",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 50}, {"name": "Floor", "at": 7}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yFrom": 5, "yTo": 15}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": 5},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 15},
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Floor: 7"]},
+        {"at": "notes", "is": ["Not shown, being outside the range drawn: Limit: 50."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line on an axis whose series are all hidden goes with them, unsaid",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "w", "name": "Vol", "kind": "level", "points": [[0, 1], [1, 3]], "axis": "right"}
+        ],
+        "referenceLines": [{"name": "Limit", "at": 13}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["v"]}},
+      "expect": [{"at": "panels.0.referenceLines", "empty": true}, {"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a label keeps off the series where another place along its line is freer",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 2], [1, 3], [2, 4], [3, 12.6], [4, 12.4], [5, 12.8]]}],
+        "referenceLines": [{"name": "Limit", "at": 12}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 12",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 95, "x2": 792, "y2": 95}],
+              "label": {"text": "Limit: 12", "x": 788.5, "y": 102.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a label lies over no mark",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 10.5], [1, 9.5], [2, 10.5], [3, 9.5]],
+            "keys": {"colour": "v", "marker": "circle"}
+          }
+        ],
+        "referenceLines": [{"name": "Budget", "at": 10}]
+      },
+      "scene": {"metrics": {"width": 320, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Budget: 10",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 95, "x2": 312, "y2": 95}],
+              "label": {"text": "Budget: 10", "x": 140.5, "y": 84.85, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: the last value and the peak have their places before a line's label",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 2], [1, 3], [2, 4], [3, 5], [4, 14]],
+            "pointLabels": {"at": ["last", "highest"]}
+          }
+        ],
+        "referenceLines": [{"name": "Breach", "from": 13}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Breach: above 13",
+              "tone": null,
+              "band": {"x": 91.6, "y": 26, "width": 669.6, "height": 46},
+              "lines": [{"x1": 91.6, "y1": 72, "x2": 761.2, "y2": 72}],
+              "label": {"text": "Breach: above 13", "x": 757.7, "y": 33.35, "anchor": "end"}
+            }
+          ]
+        },
+        {"at": "panels.0.labels", "map": "text", "is": ["14"]}
+      ]
+    },
+    {
+      "name": "ADR-0814: of lines closer than a line of text only the outer ones are named beside themselves, and the Notes say the others",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Tier 1", "at": 10}, {"name": "Tier 2", "at": 10.2}, {"name": "Tier 3", "at": 10.4}, {"name": "Tier 4", "at": 10.6}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "map": "label",
+          "near": 1e-06,
+          "is": [
+            {"text": "Tier 1: 10", "x": 788.5, "y": 148.35, "anchor": "end"},
+            null,
+            null,
+            {"text": "Tier 4: 10.6", "x": 788.5, "y": 117.04999999999998, "anchor": "end"}
+          ]
+        },
+        {"at": "notes", "is": ["Drawn with no room for a label: Tier 2: 10.2, Tier 3: 10.4."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: two lines at one value are named one above it and one below",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Budget", "at": 10}, {"name": "Target", "at": 10}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "map": "label",
+          "near": 1e-06,
+          "is": [
+            {"text": "Budget: 10", "x": 788.5, "y": 130.85, "anchor": "end"},
+            {"text": "Target: 10", "x": 788.5, "y": 148.35, "anchor": "end"}
+          ]
+        },
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Budget: 10",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 141, "x2": 792, "y2": 141}],
+              "label": {"text": "Budget: 10", "x": 788.5, "y": 130.85, "anchor": "end"}
+            },
+            {
+              "axis": "left",
+              "says": "Target: 10",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 141, "x2": 792, "y2": 141}],
+              "label": {"text": "Target: 10", "x": 788.5, "y": 148.35, "anchor": "end"}
+            }
+          ]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: two lines on the positions a few pixels apart are each named on their own side",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "New desk", "at": 2, "axis": "positions"}, {"name": "Audit", "at": 2.04, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "map": "label",
+          "near": 1e-06,
+          "is": [
+            {"text": "New desk", "x": 438.29999999999995, "y": 33.35, "anchor": "end"},
+            {"text": "Audit", "x": 452.304, "y": 33.35, "anchor": "start"}
+          ]
+        },
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "New desk: 2",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 441.79999999999995, "y1": 26, "x2": 441.79999999999995, "y2": 371}],
+              "label": {"text": "New desk", "x": 438.29999999999995, "y": 33.35, "anchor": "end"}
+            },
+            {
+              "axis": "positions",
+              "says": "Audit: 2.04",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 448.804, "y1": 26, "x2": 448.804, "y2": 371}],
+              "label": {"text": "Audit", "x": 452.304, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: a chart too small for a label says what the line is in the Notes",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit approved by the committee", "at": 13}]
+      },
+      "scene": {"metrics": {"width": 200, "height": 120}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "label", "near": 1e-06, "is": [null]},
+        {"at": "notes", "is": ["Drawn with no room for a label: Limit approved by the committee: 13."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a mean's line says it is one, of how many values, and is written as an axis' end is",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, null], [5, 9.1]],
+            "formatCode": "0.0"
+          }
+        ],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Average: 10.2"]},
+        {"at": "notes", "is": ["Average: the mean of the 5 values of VaR."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a mean does not move as the range is narrowed",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"from": 0, "to": 1}},
+      "expect": [{"at": "panels.0.referenceLines", "map": "says", "is": ["Average: 10.2"]}]
+    },
+    {
+      "name": "ADR-0814: a median is the middle value, or the mean of the two in the middle",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+          {"id": "w", "name": "W", "kind": "level", "points": [[0, 1], [1, 2], [2, 4], [3, 9]]}
+        ],
+        "referenceLines": [{"name": "Median", "medianOf": 0}, {"name": "Of four", "medianOf": 1}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Median: 10", "Of four: 3"]},
+        {"at": "notes", "is": ["Median: the median of the 5 values of VaR.", "Of four: the median of the 4 values of W."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a logarithmic axis cannot place a line at zero or below, and stays proportional",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Floor", "at": 0}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": 0},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 15},
+        {"at": "notes", "is": ["The vertical axis stays proportional: 'Floor' stands at 0, which a logarithmic axis cannot place."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a logarithmic axis reaches a line above zero",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 2000}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [
+        {"at": "panels.0.left.min", "near": 1e-09, "is": 1},
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 10000},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 2000",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 86.28616287398165, "x2": 792, "y2": 86.28616287398165}],
+              "label": {"text": "Limit: 2000", "x": 788.5, "y": 76.13616287398165, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814: the summary says each line, one on the positions first and once however many panels it runs through",
+      "expect": [
+        {
+          "at": "chart",
+          "is": "Months, 0 to 4. Audit: 1. Left axis, 0 to 15. Limit: 13. VaR: maximum 14 at 1. P&L: Left axis, -6 to 2. P&L: Stop loss: -5. P&L: maximum 2 at 2."
+        }
+      ],
+      "build": {
+        "chart": {
+          "definition": {
+            "axis": {"values": "numbers", "title": "Months"},
+            "series": [
+              {"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]},
+              {"id": "p", "name": "P&L", "kind": "level", "points": [[0, 1], [1, -3], [2, 2]], "panel": "P&L"}
+            ],
+            "referenceLines": [{"name": "Limit", "at": 13}, {"name": "Audit", "at": 1, "axis": "positions"}, {"name": "Stop loss", "at": -5, "panel": "P&L"}]
+          },
+          "summary": {"metrics": {"width": 800, "height": 400}, "view": {}}
+        }
+      }
+    },
+    {
+      "name": "ADR-0814: a line without a name is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": " ", "at": 13}]
+      },
+      "throws": "chartRefused",
+      "saying": "A Reference Line does not say what it is: name it (\"Limit\", \"Target\", \"Average\")."
+    },
+    {
+      "name": "ADR-0814: a line with no value is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' has no value: a line stands at one, and a band runs from one, to one, or between two."
+    },
+    {
+      "name": "ADR-0814: a line at a value with a band's end is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Limit", "at": 13, "to": 15}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands at a value and has a band's ends too: it is a line or a band."
+    },
+    {
+      "name": "ADR-0814: a band that ends before it starts is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Target", "from": 11, "to": 8}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Target' is a band that ends before it starts, or where it does: a line stands at one value."
+    },
+    {
+      "name": "ADR-0814: a line on an axis no series reads on is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Cap", "at": 13, "axis": "right"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Cap' stands on the right axis, which no series reads on."
+    },
+    {
+      "name": "ADR-0814: a line in a panel no series is drawn in is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Cap", "at": 13, "panel": "Risk"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Cap' stands on the left axis of the panel 'Risk', which no series reads on: leave its panel out."
+    },
+    {
+      "name": "ADR-0814: a line on the positions in a panel there is not is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14], [2, 12], [3, 6], [4, 9]]}],
+        "referenceLines": [{"name": "Audit", "at": 1, "axis": "positions", "panel": "Risk"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Audit' stands in the panel 'Risk', which no series is drawn in."
+    },
+    {
+      "name": "ADR-0814: a line on the axis of an Amount per period is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [1, 120]]}],
+        "referenceLines": [{"name": "Limit", "at": 100}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands on the axis of 'CVA', an Amount per period, which is drawn as an amount a year: no amount of its data stands at its own height there."
+    },
+    {
+      "name": "ADR-0814: a mean of a rate over an interval is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "r", "name": "Forward", "kind": "rateOverInterval", "points": [[0, 0.01], [2, 0.03]]}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The mean of 'Forward' would count each value once, and its values stand for intervals, which may differ in length."
+    },
+    {
+      "name": "ADR-0814: a median of candles is refused",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "n",
+            "name": "N225",
+            "kind": "priceRange",
+            "bars": [
+              [{"date": "2026-01-08"}, 100, 104, 98, 103, 10],
+              [{"date": "2026-01-09"}, 103, 110, 101, 108, 12],
+              [{"date": "2026-01-12"}, 108, 109, 95, 97, 9],
+              [{"date": "2026-01-13"}, 97, 102, 96, 101, 14]
+            ]
+          }
+        ],
+        "referenceLines": [{"name": "Median", "medianOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The median of 'N225' is not one value: each of its candles holds four prices."
+    },
+    {
+      "name": "ADR-0814: a mean of a function is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "f", "name": "Fit", "kind": "level", "sampler": {"from": 0, "to": 3, "value": {"line": [1, 2]}}}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The mean of 'Fit' would be of the samples it is drawn from: it is a function, which has no values of its own."
+    },
+    {
+      "name": "ADR-0814: a mean of points a source thinned is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "level",
+            "points": [[0, 6], [1, 14], [2, 9]],
+            "thinned": [{"from": 0, "to": 1, "min": 6, "max": 14, "count": 50}]
+          }
+        ],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The mean of 'VaR' would be of the points its Chart Source kept, and not of its values."
+    },
+    {
+      "name": "ADR-0814: a mean of no values is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, null], [1, null]]}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The mean of 'VaR' is of no values: every one is missing."
+    },
+    {
+      "name": "ADR-0814, ADR-0750: a limit stands over an amount's bars, its label clear of every bar's end",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "Limit", "at": 6, "tone": "negative"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 6",
+              "tone": "negative",
+              "band": null,
+              "lines": [{"x1": 91.6, "y1": 95, "x2": 792, "y2": 95}],
+              "label": {"text": "Limit: 6", "x": 788.5, "y": 84.85, "anchor": "end"}
+            }
+          ]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0753: on a down axis a limit stands upright and is named at the plot's head",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"], "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "Limit", "at": 6}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Limit: 6",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 616.6, "y1": 26, "x2": 616.6, "y2": 371}],
+              "label": {"text": "Limit: 6", "x": 620.1, "y": 33.35, "anchor": "start"}
+            }
+          ]
+        },
+        {"at": "notes", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0753: on a down axis the values' axis reaches a line, and a band is as high as the plot",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"], "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "Breach", "from": 12}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.left.max", "near": 1e-09, "is": 15},
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "left",
+              "says": "Breach: above 12",
+              "tone": null,
+              "band": {"x": 650, "y": 26, "width": 100.20000000000005, "height": 345},
+              "lines": [{"x1": 650, "y1": 26, "x2": 650, "y2": 371}],
+              "label": {"text": "Breach: above 12", "x": 646.5, "y": 33.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0753: on a down axis a line at a category lies across it, and a band takes its rows",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"], "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "New desk", "at": 2, "axis": "positions"}, {"name": "Core", "from": 0, "to": 1, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "New desk: FX",
+              "tone": null,
+              "band": null,
+              "lines": [{"x1": 82.2, "y1": 241.625, "x2": 750.2, "y2": 241.625}],
+              "label": {"text": "New desk", "x": 85.7, "y": 231.475, "anchor": "start"}
+            },
+            {
+              "axis": "positions",
+              "says": "Core: Rates to Credit",
+              "tone": null,
+              "band": {"x": 82.2, "y": 26, "width": 668, "height": 172.5},
+              "lines": [{"x1": 82.2, "y1": 26, "x2": 750.2, "y2": 26}, {"x1": 82.2, "y1": 198.5, "x2": 750.2, "y2": 198.5}],
+              "label": {"text": "Core", "x": 746.7, "y": 33.35, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0753: a band on numbers that rise up a down axis is a box from its higher end",
+      "definition": {
+        "axis": {"values": "numbers", "down": true},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "At the money", "from": 1, "to": 2, "axis": "positions"}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "near": 1e-06,
+          "is": [
+            {
+              "axis": "positions",
+              "says": "At the money: 1 to 2",
+              "tone": null,
+              "band": {"x": 49.8, "y": 155.375, "width": 700.4000000000001, "height": 86.25},
+              "lines": [{"x1": 49.8, "y1": 241.625, "x2": 750.2, "y2": 241.625}, {"x1": 49.8, "y1": 155.375, "x2": 750.2, "y2": 155.375}],
+              "label": {"text": "At the money", "x": 746.7, "y": 231.475, "anchor": "end"}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0753: on a down axis what stays proportional is the values' axis",
+      "definition": {
+        "axis": {"values": "numbers", "down": true},
+        "series": [{"id": "v", "name": "VaR", "kind": "level", "points": [[0, 10], [1, 14]]}],
+        "referenceLines": [{"name": "Floor", "at": 0}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"yScale": "logarithmic"}},
+      "expect": [{"at": "notes", "is": ["The values' axis stays proportional: 'Floor' stands at 0, which a logarithmic axis cannot place."]}]
+    },
+    {
+      "name": "ADR-0814, ADR-0750: a mean of an amount's values is a height its bars are read against",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [
+        {"at": "panels.0.referenceLines", "map": "says", "is": ["Average: 3"]},
+        {"at": "notes", "is": ["Average: the mean of the 4 values of P&L."]}
+      ]
+    },
+    {
+      "name": "ADR-0814, ADR-0750: a mean of an amount in a stack is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "points": [[0, 4], [1, -2], [2, 7], [3, 3]], "stack": "Desks"}],
+        "referenceLines": [{"name": "Average", "meanOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The mean of 'P&L' is no height of the Stack 'Desks', where its bars stand on the others'."
+    },
+    {
+      "name": "ADR-0814, ADR-0751: a median of a change's steps is refused",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Rates", "Credit", "FX", "Equities"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "points": [[0, 4], [1, -2], [2, 7], [3, 3]]}],
+        "referenceLines": [{"name": "Median", "medianOf": 0}]
+      },
+      "throws": "chartRefused",
+      "saying": "The median of 'P&L' is no height its walk comes to: its values are the steps between them, and its totals."
+    }
+  ]
+}

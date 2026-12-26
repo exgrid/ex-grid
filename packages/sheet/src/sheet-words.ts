@@ -3,13 +3,17 @@
 // Consumer replaces any of them through a label function that answers a word for an id, or `undefined` to
 // keep ExSheet's; ExSheet's Japanese is chosen in one line, `sheetWords({ japanese: true })` (ADR-0370, section
 // 10; ADR-0036 and ADR-0203 for ExGrid; ADR-0060 for ExPivot's). The words never follow the locale on their own.
-// An id is the C# member's name in camelCase, with the case after a dot where one member says several things.
+// An id is the name of the member that says it, with the case after a dot where one member says several things.
 //
 // A sentence with arguments is a function of them here, and a template by its id: {0}, {1} and {2} stand for
 // its arguments in the order the function takes them, so a language that orders them otherwise moves them.
 
-import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
-import { SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal } from '@ex-grid/sheet-engine';
+import type { CellIconDrawing, CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
+import {
+    NumberFormat, SheetSize, Value, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
+    type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal, type UnreadMark,
+    type UnreadReason, type ValidationAlertStyle, type ValidationNumberKind, type VerticalAlignment,
+} from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
     PaletteSwatch, StandardColourName, ThemeColourName,
@@ -26,7 +30,9 @@ export type PointingRefusalWordCase = PointingRefusalReason | 'severalCellsTaken
 export type FormatCellsRefusal =
     | { readonly kind: 'noNumberFormatCode' }
     | { readonly kind: 'numberFormatNotRead'; readonly code: string; readonly reason: string }
-    | { readonly kind: 'notAColour'; readonly target: ColourTarget; readonly text: string };
+    | { readonly kind: 'notAColour'; readonly target: ColourTarget; readonly text: string }
+    | { readonly kind: 'notAFontName'; readonly text: string }
+    | { readonly kind: 'notAFontSize'; readonly text: string };
 
 /**
  * A label of Format Cells' own under the built-in Chrome (ADR-0071): its legends, fields and buttons, worded by
@@ -34,7 +40,7 @@ export type FormatCellsRefusal =
  */
 export type FormatCellsLabel =
     | 'tabs' | 'category' | 'generalHint' | 'textHint' | 'decimalPlaces' | 'thousandsSeparator' | 'negativeNumbers'
-    | 'type' | 'codes' | 'horizontal' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
+    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'merge' | 'fontName' | 'fontNames' | 'fontSize' | 'fontSizes' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
     | 'strikethrough' | 'normalFont' | 'colour' | 'lineStyle' | 'presets' | 'border' | 'preview' | 'backgroundColour'
     | 'automatic' | 'noColour' | 'moreColours' | 'locked' | 'lockedHint' | 'ok' | 'cancel';
 
@@ -46,15 +52,20 @@ export type SheetTabCommand = 'rename' | 'delete' | 'moveLeft' | 'moveRight' | '
 
 /** One of ExSheet's own Context Menu commands (ADR-0036). */
 export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' | 'deleteColumns' | 'hideRows' | 'unhideRows' | 'hideColumns'
-    | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'formatCells';
+    | 'unhideColumns' | 'mergeCells' | 'unmergeCells' | 'sortAscending' | 'sortDescending' | 'customSort' | 'newComment' | 'newNote' | 'replyToComment' | 'deleteComment'
+    | 'editNote' | 'deleteNote' | 'formatCells';
 
-/** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
+/** One of ExSheet's own Toolbar Items (ADR-0100), in Excel's Home tab order: the default row's, and those a row of the Consumer's may hold. */
 export type SheetToolbarCommand =
-    | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter';
+    | 'fontName' | 'fontSize' | 'increaseFontSize' | 'decreaseFontSize' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignTop' | 'alignMiddle' | 'alignBottom'
+    | 'alignLeft' | 'alignCenter' | 'alignRight' | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'mergeCells' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
+    | 'dataValidation' | 'comments';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
+
+/** A choice of the Merge & Center list (ADR-0877 section 2), Excel's four in its order. */
+export type SheetMergeChoice = 'mergeCenter' | 'mergeAcross' | 'mergeCells' | 'unmergeCells';
 
 /** A choice of the Sort menu (ADR-0732 section 5), Excel's Home tab's Sort & Filter less its filter. */
 export type SheetSortChoice = 'ascending' | 'descending' | 'custom';
@@ -71,6 +82,90 @@ export type SheetFilterWord = 'title' | 'sortAscending' | 'sortDescending' | 'so
 /** A choice of the Filter item's list (ADR-0733 section 4), as Excel's Sort & Filter menu names them. */
 export type SheetFilterChoice = 'filter' | 'clear' | 'reapply';
 
+/** A choice of the Conditional Formatting item's list (ADR-0770 section 5), Excel's menu; the first five open a list of their own. */
+export type SheetRulesChoice = 'highlight' | 'topBottom' | 'dataBars' | 'colourScales' | 'iconSets' | 'newRule' | 'clearSelected' | 'clearSheet' | 'manage';
+
+/** A choice of Highlight Cells Rules or of Top/Bottom Rules (ADR-0770 section 5): the rule dialog opened on that rule. */
+export type SheetRulePreset = 'greaterThan' | 'lessThan' | 'between' | 'equal' | 'textContains' | 'dateOccurring' | 'duplicate'
+    | 'top10' | 'top10Percent' | 'bottom10' | 'bottom10Percent' | 'aboveAverage' | 'belowAverage' | 'moreRules';
+
+/** One of Excel's twelve colour scales (ADR-0770 section 5), named from the highest number's colour to the lowest's. */
+export type SheetColourScaleName = 'greenYellowRed' | 'redYellowGreen' | 'greenWhiteRed' | 'redWhiteGreen' | 'blueWhiteRed' | 'redWhiteBlue'
+    | 'whiteRed' | 'redWhite' | 'greenWhite' | 'whiteGreen' | 'greenYellow' | 'yellowGreen';
+
+/** The colour of one of Excel's ready Data Bars (ADR-0772 section 5). */
+export type SheetDataBarName = 'blue' | 'green' | 'red' | 'orange' | 'lightBlue' | 'purple';
+
+/** How a Data Bar is filled (ADR-0772 section 5): the two headings Excel lists its ready ones under. */
+export type SheetDataBarFill = 'gradient' | 'solid';
+
+/** A heading Excel lists the icon sets under (ADR-0772 section 5). */
+export type SheetIconSetGroup = 'directional' | 'shapes' | 'indicators' | 'ratings';
+
+/** One of the drawings the icon sets are made of (ADR-0772 section 4), which a reader is told with the number beside it. */
+export type SheetIconName = CellIconDrawing;
+
+/** A rule type of the rule dialog: Excel's six (ADR-0770 section 5), its first in three, a colour scale, a Data Bar and an Icon Set (ADR-0772). */
+export type SheetRuleType = 'colourScale' | 'dataBar' | 'iconSet' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';
+
+/** What a rule of `Format only cells that contain` looks at. */
+export type SheetRuleSubject = 'value' | 'text' | 'date' | 'blank' | 'notBlank' | 'error' | 'notError';
+
+/** How a rule compares a cell with the average of its range. */
+export type SheetRuleAverage = 'above' | 'below' | 'equalOrAbove' | 'equalOrBelow';
+
+/** One of the looks the rule dialog offers ready, Excel's six, or one chosen part by part. */
+export type SheetRuleLook = 'lightRedFillDarkRedText' | 'yellowFillDarkYellowText' | 'greenFillDarkGreenText' | 'lightRedFill' | 'redText' | 'redBorder' | 'custom';
+
+/** A label of the rule dialog or of the Rules Manager. */
+export type SheetRuleLabel = 'appliesTo' | 'type' | 'contains' | 'comparison' | 'value' | 'from' | 'to' | 'text' | 'period' | 'rank' | 'top' | 'bottom'
+    | 'percentOfRange' | 'average' | 'occurs' | 'duplicate' | 'unique' | 'formula' | 'scaleOf' | 'scaleOf2' | 'scaleOf3' | 'minimum' | 'midpoint' | 'maximum'
+    | 'pointType' | 'pointValue' | 'colour' | 'format' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'border' | 'preview'
+    | 'barOnly' | 'barFill' | 'negativeBar' | 'ownFill' | 'ownBorder' | 'axis' | 'direction'
+    | 'iconStyle' | 'iconCustom' | 'reverseIcons' | 'iconOnly' | 'icon' | 'noIcon' | 'stepOperator' | 'otherwise'
+    | 'sample' | 'stopIfTrue' | 'rules' | 'newRule' | 'editRule' | 'deleteRule' | 'moveUp' | 'moveDown' | 'noRules' | 'ok' | 'cancel';
+
+/** A fixed word of the rule dialog or of the Rules Manager (ADR-0770 section 5), worded by {@link SheetWords.rule}. */
+export type SheetRuleWord = 'title.new' | 'title.edit' | 'title.manage' | `type.${SheetRuleType}` | `subject.${SheetRuleSubject}` | `operator.${ConditionOperator}`
+    | `textOperator.${ConditionTextOperator}` | `period.${ConditionPeriod}` | `average.${SheetRuleAverage}` | `point.${DataBarEnd['at']}` | `look.${SheetRuleLook}`
+    | `barFill.${SheetDataBarFill}` | `axis.${DataBarAxis}` | `direction.${DataBarDirection}` | 'step.orEqual' | 'step.above' | `label.${SheetRuleLabel}`;
+
+/** How the Rules Manager says what a rule asks (ADR-0770 section 5), worded by {@link SheetWords.ruleSays}. */
+export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date' | 'blank' | 'notBlank' | 'error' | 'notError' | 'duplicate' | 'unique'
+    | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale' | 'dataBar' | 'iconSet';
+
+/** Why the rule dialog's OK cannot take what it shows (ADR-0770 section 5), worded by {@link SheetWords.ruleRefused}. */
+export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'table';
+
+/** What the Data Validation dialog's Allow lists (ADR-0773): Excel's eight. */
+export type SheetValidationKind = 'any' | ValidationNumberKind | 'list' | 'custom';
+
+/** A choice of the Data Validation item's list (ADR-0773 section 7). */
+export type SheetValidationChoice = 'open' | 'circle' | 'clearCircles';
+
+/** A tab of the Data Validation dialog. */
+export type SheetValidationTab = 'settings' | 'input' | 'alert';
+
+/** A label of the Data Validation dialog. */
+export type SheetValidationLabel = 'allow' | 'data' | 'minimum' | 'maximum' | 'value' | 'length' | 'startDate' | 'endDate' | 'date' | 'startTime' | 'endTime' | 'time'
+    | 'source' | 'formula' | 'ignoreBlank' | 'dropDown' | 'alike' | 'clearAll' | 'showInput' | 'showAlert' | 'style' | 'title' | 'inputText' | 'alertText';
+
+/** A fixed word of data validation (ADR-0773), worded by {@link SheetWords.validation}: the dialog's, an Error Alert's own, and the
+ * question a Warning or an Information asks. */
+export type SheetValidationWord = 'title' | `tab.${SheetValidationTab}` | `label.${SheetValidationLabel}` | `kind.${SheetValidationKind}` | `style.${ValidationAlertStyle}`
+    | `menu.${SheetValidationChoice}` | 'mixed' | 'default' | 'continue' | 'yes' | 'no' | 'list' | 'listWaits' | 'listEmpty' | 'listMoved' | 'circled' | 'itemsHint';
+
+/** Why the Data Validation dialog's OK cannot take what it shows (ADR-0773 section 7), worded by {@link SheetWords.validationRefused}. */
+export type SheetValidationRefusal = 'order' | 'date' | 'time' | 'itemComma' | 'listTooLong';
+
+/** A fixed word of Notes and Comments (ADR-0776), worded by {@link SheetWords.annotation}: what a cell's mark is told as, the Comments
+ * item's list, and the two panels'. */
+export type SheetAnnotationWord = 'mark.note' | 'mark.thread' | 'mark.resolved' | 'menu.delete' | 'menu.previous' | 'menu.next' | 'label.note' | 'label.comment'
+    | 'label.reply' | 'label.comments' | 'author' | 'resolved' | 'post' | 'resolve' | 'reopen' | 'deleteThread' | 'edit' | 'save' | 'close';
+
+/** Why a command or a panel of Notes and Comments did nothing (ADR-0776 section 4), worded by {@link SheetWords.annotationRefused}. */
+export type SheetAnnotationRefusal = 'empty' | 'changed' | 'none' | 'noneSelected' | 'noCell' | 'editing';
+
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
 
@@ -79,27 +174,35 @@ export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 
  * reason or a name in it takes the reason or the name as the union beside it spells it.
  */
 export type SheetWordId =
-    | 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged'
+    | 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'nameOfNoPlace' | 'nameNeedsOneRange' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged'
     | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened'
     | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded'
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
-    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
+    | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'rowsTooTall'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
-    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
+    | `merge.${SheetMergeChoice}` | 'mergeWarning.title' | 'mergeWarning.said' | 'mergeWarning.merge' | 'mergeWarning.cancel'
+    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'tooManyCells' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
+    | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}`
+    | `dataBarFill.${SheetDataBarFill}` | `dataBar.${SheetDataBarName}` | `iconSetGroup.${SheetIconSetGroup}` | `iconSet.${IconSetName}` | `icon.${SheetIconName}`
+    | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
+    | `validation.${SheetValidationWord}` | `validation.refused.${SheetValidationRefusal}`
+    | `annotation.${SheetAnnotationWord}` | `annotation.refused.${SheetAnnotationRefusal}` | 'annotation.more' | 'annotation.noteTitle' | 'annotation.threadTitle'
+    | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesNeedSelection' | 'rulesWhileEditing'
     | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
     | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded'
     | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied'
+    | `unreadCell.${UnreadReason}` | 'unreadCell.savedValue' | 'unreadCell.noSavedValue' | 'unreadCell.dependent' | 'unreadCell.numberFormat'
     | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName'
     | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}`
     | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet'
     | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle'
-    | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument'
+    | 'lastSheet' | 'editDiscardedByNewDocument'
     | `editDiscarded.${EditDiscardReason}`
     | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused'
     | 'pasteTooNarrowToShow'
@@ -115,8 +218,9 @@ export type SheetWordId =
     | `formatCells.category.${NumberFormatCategory}`
     | `formatCells.disabled.${DisabledNumberFormatCategory}`
     | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead'
-    | 'formatCells.notAColour'
+    | 'formatCells.notAColour' | 'formatCells.notAFontName' | 'formatCells.notAFontSize' | 'normalFontName'
     | `formatCells.alignment.${HorizontalAlignment}`
+    | `formatCells.vertical.${VerticalAlignment}`
     | `formatCells.fontStyle.${FontStyle}`
     | `formatCells.edge.${BorderEdge}`
     | `formatCells.preset.${BorderPreset}`
@@ -171,8 +275,8 @@ export function sheetWords(choice: SheetWordsChoice = {}): SheetWords {
 
 /**
  * The words ExSheet shows, each through the Consumer's label function, else ExSheet's own (ADR-0370,
- * section 10). Its members are named as the C# package's SheetWords names them: a sentence that says something
- * of the moment is a function of what it names, and its arguments are put into the template its id answers.
+ * section 10). A sentence that says something of the moment is a function of what it names, and its arguments are
+ * put into the template its id answers.
  */
 export class SheetWords {
     readonly #label: SheetLabel | undefined;
@@ -213,6 +317,16 @@ export class SheetWords {
         return this.#say('addressUnreadable', typed);
     }
 
+    /** A Defined Name typed into the Name Box that stands for no place on a Sheet: a constant, or a Formula (ADR-0832). */
+    nameOfNoPlace(name: string): string {
+        return this.#say('nameOfNoPlace', name);
+    }
+
+    /** A new Defined Name typed into the Name Box while nothing, or more than one range, is selected (ADR-0832). */
+    nameNeedsOneRange(name: string): string {
+        return this.#say('nameNeedsOneRange', name);
+    }
+
     /** What was typed into the Name Box is a place past the Sheet Size, whose last cell is `edge` (ADR-0460). */
     addressPastEdge(typed: string, edge: CellAddress): string {
         return this.#say('addressPastEdge', typed, edge.toString());
@@ -241,6 +355,11 @@ export class SheetWords {
     /** Why Hide over every row, or every column, changed nothing: a Sheet shows at least one (ADR-0731 section 5). */
     hideEvery(rows: boolean): string {
         return this.word(rows ? 'hideEveryRow' : 'hideEveryColumn');
+    }
+
+    /** Why a height set on rows changed nothing: the Sheet would be taller than a grid can scroll (ADR-0873 section 2). */
+    get rowsTooTall(): string {
+        return this.word('rowsTooTall');
     }
 
     /** A refusal of the engine's, in its own words: the engine's refusals carry no id yet. */
@@ -377,6 +496,21 @@ export class SheetWords {
         return this.word('toolbar.moreNumberFormats');
     }
 
+    /** A choice of the Merge & Center list (ADR-0877): `Merge Across`. */
+    mergeChoice(choice: SheetMergeChoice): string {
+        return this.word(`merge.${choice}`);
+    }
+
+    /** What is asked before a merge that would discard values, and its two choices (ADR-0877 section 2). */
+    mergeWarning(part: 'title' | 'merge' | 'cancel'): string {
+        return this.word(`mergeWarning.${part}`);
+    }
+
+    /** Excel's words for it, with how many cells would lose what they hold. */
+    mergeWarningSaid(discarded: number): string {
+        return this.#say('mergeWarning.said', String(discarded));
+    }
+
     /** A choice of the Sort menu and the Context Menu (ADR-0732 section 5): `Sort A to Z`. */
     sortChoice(choice: SheetSortChoice): string {
         return this.word(`sort.${choice}`);
@@ -400,6 +534,35 @@ export class SheetWords {
     /** A sort refused over a cell of a Spill Range, in Excel's words (ADR-0732 section 4). */
     get sortCutsArray(): string {
         return this.word('sortCutsArray');
+    }
+
+    /** Rows not deleted because a Sheet Table would lose its header row or its last row of data (ADR-0833). */
+    get tableKeepsRows(): string {
+        return this.word('tableKeepsRows');
+    }
+
+    /** A paste, a fill or a Ctrl+Enter refused because it would write more than `most` cells, written as `culture` groups
+     * a number's digits (ADR-0050 item 10). */
+    tooManyCells(most: number, culture: Culture): string {
+        return this.#say('tooManyCells', NumberFormat.parse('#,##0').format(Value.fromNumber(most), culture).text);
+    }
+
+    /** A sort refused because it would move the Unread Cell `cell` (ADR-0835). */
+    sortMovesUnread(cell: CellAddress): string {
+        return this.#say('sortMovesUnread', cell.toString());
+    }
+
+    /**
+     * Why a cell shows what the engine did not compute, or could not show as its file does (ADR-0835): shown at the cell
+     * the Focus or the pointer rests on. `lacksValue` where the file saved no Value for its Formula.
+     */
+    unreadMark(mark: UnreadMark, lacksValue: boolean): string {
+        switch (mark.kind) {
+            case 'formula': return this.#say(lacksValue ? 'unreadCell.noSavedValue' : 'unreadCell.savedValue', this.word(`unreadCell.${mark.reason}`));
+            case 'dependent': return this.word('unreadCell.dependent');
+            case 'numberFormat': return this.#say('unreadCell.numberFormat', mark.code);
+            default: return unreachable(mark);
+        }
     }
 
     /** A sort refused because `sheet` is protected (ADR-0732 section 4, ADR-0650). */
@@ -495,6 +658,111 @@ export class SheetWords {
     /** OK refused in the Sort dialog where two levels sort by one column, in Excel's words. */
     sortSameColumnTwice(column: string): string {
         return this.#say('sortDialog.sameColumnTwice', column);
+    }
+
+    /** A choice of the Conditional Formatting item's list (ADR-0770 section 5): `Manage Rules…`. */
+    rulesChoice(choice: SheetRulesChoice): string {
+        return this.word(`rulesMenu.${choice}`);
+    }
+
+    /** A choice of Highlight Cells Rules or Top/Bottom Rules: `Greater Than…`, `Top 10%…`. */
+    rulePreset(preset: SheetRulePreset): string {
+        return this.word(`rulePreset.${preset}`);
+    }
+
+    /** One of Excel's colour scales, in the list that names them: `Green - Yellow - Red`. */
+    colourScaleName(name: SheetColourScaleName): string {
+        return this.word(`colourScale.${name}`);
+    }
+
+    /** A heading of the Data Bars list (ADR-0772 section 5): `Gradient Fill`. */
+    dataBarFill(heading: SheetDataBarFill): string {
+        return this.word(`dataBarFill.${heading}`);
+    }
+
+    /** One of Excel's ready Data Bars, in the list that names them: `Blue Data Bar`. */
+    dataBarName(name: SheetDataBarName): string {
+        return this.word(`dataBar.${name}`);
+    }
+
+    /** A heading of the Icon Sets list (ADR-0772 section 5): `Directional`. */
+    iconSetGroup(group: SheetIconSetGroup): string {
+        return this.word(`iconSetGroup.${group}`);
+    }
+
+    /** One of the twenty icon sets, in the list that names them: `3 Arrows (Coloured)`. */
+    iconSetName(set: IconSetName): string {
+        return this.word(`iconSet.${set}`);
+    }
+
+    /** What an icon shows (ADR-0772 section 4), told a reader after the number: `green up arrow`. */
+    iconName(name: SheetIconName): string {
+        return this.word(`icon.${name}`);
+    }
+
+    /** A fixed word of the rule dialog or the Rules Manager: `Applies to`, `Light Red Fill`. */
+    rule(word: SheetRuleWord): string {
+        return this.word(`rule.${word}`);
+    }
+
+    /** What a rule asks, as the Rules Manager lists it, its operands in their places: `Cell Value > 5`. */
+    ruleSays(saying: SheetRuleSaying, ...operands: readonly string[]): string {
+        return this.#say(`rule.says.${saying}`, ...operands);
+    }
+
+    /** Why the rule dialog's OK takes nothing: `Type a value for {0}.` */
+    ruleRefused(refusal: SheetRuleRefusal, argument: string): string {
+        return this.#say(`rule.refused.${refusal}`, argument);
+    }
+
+    /** A fixed word of data validation (ADR-0773): `In-cell dropdown`, `Circle Invalid Data`. */
+    validation(word: SheetValidationWord): string {
+        return this.word(`validation.${word}`);
+    }
+
+    /** How a list's items are typed, beside their field, `separator` parting them: `Type the items with , between them, …`. */
+    validationItemsHint(separator: string): string {
+        return this.#say('validation.itemsHint', separator);
+    }
+
+    /** Why the Data Validation dialog's OK takes nothing: `{0} must not be above {1}.` */
+    validationRefused(refusal: SheetValidationRefusal, ...arguments_: readonly string[]): string {
+        return this.#say(`validation.refused.${refusal}`, ...arguments_);
+    }
+
+    /** A fixed word of Notes and Comments (ADR-0776): `Resolve Thread`, `has a note`. */
+    annotation(word: SheetAnnotationWord): string {
+        return this.word(`annotation.${word}`);
+    }
+
+    /** Why nothing was done to a Note or a Comment: `Type a text first.` */
+    annotationRefused(refusal: SheetAnnotationRefusal): string {
+        return this.word(`annotation.refused.${refusal}`);
+    }
+
+    /** What ends a text cut beside its cell (ADR-0776 section 3): the key that shows the rest. */
+    annotationMore(key: string): string {
+        return this.#say('annotation.more', key);
+    }
+
+    /** What the panel of `cell`'s Note or Comment Thread is called. */
+    annotationTitle(kind: 'note' | 'thread', cell: CellAddress): string {
+        return this.#say(`annotation.${kind}Title`, cell.toString());
+    }
+
+    /** Which cell a rule's Formula is written for, beside its field: `Write it for B2, …`. */
+    ruleFormulaFrom(cell: CellAddress): string {
+        return this.#say('rule.formulaFrom', cell.toString());
+    }
+
+    /** A rule for the Selection asked for while no cell is selected (ADR-0770 section 5). */
+    get rulesNeedSelection(): string {
+        return this.word('rulesNeedSelection');
+    }
+
+    /** A rule neither added nor taken away because a cell is being edited (ADR-0770 section 5). */
+    get rulesWhileEditing(): string {
+        return this.word('rulesWhileEditing');
     }
 
     /** A choice of the Freeze Panes menu (ADR-0730 section 4): `Freeze Top Row`. */
@@ -670,11 +938,6 @@ export class SheetWords {
         return this.word('lastSheet');
     }
 
-    /** Why the Sheet Toolbar has no Comma Style (ADR-0100): it pads with `*`, as Accounting does. */
-    get commaStyleUnread(): string {
-        return this.word('commaStyleUnread');
-    }
-
     /** What was typed, thrown away by another Sheet Document opened during the edit. */
     get editDiscardedByNewDocument(): string {
         return this.word('editDiscardedByNewDocument');
@@ -828,6 +1091,16 @@ export class SheetWords {
         return this.word(`formatCells.alignment.${alignment}`);
     }
 
+    /** A vertical alignment's name, as the Alignment tab lists it (ADR-0873). */
+    verticalAlignmentName(alignment: VerticalAlignment): string {
+        return this.word(`formatCells.vertical.${alignment}`);
+    }
+
+    /** The Normal Font (ADR-0875), as the Font tab and the Sheet Toolbar list it with its typeface's name: `Normal (Calibri)`. A Sheet draws it in its own font. */
+    normalFontName(name: string): string {
+        return this.#say('normalFontName', name);
+    }
+
     /** A font style's name, as the Font tab lists it. */
     fontStyleName(style: FontStyle): string {
         return this.word(`formatCells.fontStyle.${style}`);
@@ -877,6 +1150,10 @@ export class SheetWords {
                 return this.#say('formatCells.numberFormatNotRead', refusal.code, refusal.reason);
             case 'notAColour':
                 return this.#say('formatCells.notAColour', refusal.text.trim());
+            case 'notAFontName':
+                return this.#say('formatCells.notAFontName', refusal.text.trim());
+            case 'notAFontSize':
+                return this.#say('formatCells.notAFontSize', refusal.text.trim());
             default:
                 return unreachable(refusal);
         }

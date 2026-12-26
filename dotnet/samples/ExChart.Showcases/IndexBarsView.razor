@@ -79,7 +79,7 @@
 
     private const int AverageDays = 25;
     private const double ChartWidth = 760, ChartHeight = 480;
-    private static readonly ViewportSize GridHeight = 520;
+    private static readonly ViewportSize GridHeight = 560;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private static readonly (string Value, string Label)[] Colours =
@@ -140,7 +140,7 @@
     private static readonly ChartDefinition Packed = Make(packed: true);
 
     private bool _packed;
-    private string _colours = "shape";
+    private string _colours = "west";
     private ChartRange? _range;
     private string _said = "";
     private GridChartBridge<IndexRow> _bridge = null!;

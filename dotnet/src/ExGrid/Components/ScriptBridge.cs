@@ -28,6 +28,9 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
     public Task<string?> Message(long row, string column) => Calls.InOrder(() => grid.MessageAsync(row, column));
 
     [JSInvokable]
+    public Task<string?> Choices(int columnsVersion, long row, string column) => Calls.InOrder(() => grid.ChoicesAsync(columnsVersion, row, column));
+
+    [JSInvokable]
     public Task<string?> FindError(long number, int generation, JsonElement request) => Calls.InOrder(() => grid.FindErrorAsync(number, generation, request));
 
     [JSInvokable]
@@ -94,10 +97,20 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
     public Task HoldRow(int generation, long? row) => Calls.InOrder(() => grid.HoldRowAsync(generation, row));
 
     [JSInvokable]
+    public Task HoldPosition(int generation, int? position) => Calls.InOrder(() => grid.HoldPositionAsync(generation, position));
+
+    [JSInvokable]
     public Task SetPinnedRows(int generation, int leading, int trailing) => Calls.InOrder(() => grid.SetPinnedRowsAsync(generation, leading, trailing));
 
     [JSInvokable]
-    public Task<string> Rows(int generation, long id, int start, int count) => Calls.InOrder(() => grid.RowsAsync(generation, id, start, count));
+    public Task SetRowFit(int generation, JsonElement terms) => Calls.InOrder(() => grid.SetRowFitAsync(generation, terms));
+
+    [JSInvokable]
+    public Task<string> Rows(int generation, long id, int start, int count, int[]? columns, int columnsVersion)
+        => Calls.InOrder(() => grid.RowsAsync(generation, id, start, count, columns, columnsVersion));
+
+    [JSInvokable]
+    public Task<string> MoreRows(long id) => Calls.InOrder(() => grid.MoreRowsAsync(id));
 
     [JSInvokable]
     public Task<string> DistinctValues(int generation, long id, string column) => Calls.InOrder(() => grid.DistinctValuesAsync(generation, id, column));
@@ -183,6 +196,9 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
                 return null;
             case nameof(Release):
                 return grid.Release([.. At(0).EnumerateArray().Select(id => id.GetInt64())], At(1).GetInt64());
+            case nameof(SetRowFit):
+                await grid.SetRowFitAsync(At(0).GetInt32(), At(1));
+                return null;
             case nameof(MountSlot):
                 grid.MountSlot(At(0).GetInt64(), At(1).GetInt32(), Text(2), Text(3));
                 return null;

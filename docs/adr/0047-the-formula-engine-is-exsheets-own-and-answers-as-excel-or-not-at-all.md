@@ -12,6 +12,12 @@ arithmetic on those. `^` and `POWER` are not one correctly rounded function: a w
 power rounded once, and a power whose exponent is not whole is still e^(b ln a), as observed below, from
 a correctly rounded ln and e^x. See "The platform's math library is not used", at the end.)*
 
+*(2026-12-24: a name that nothing in the Formula binds is a Defined Name's where the Workbook defines one, and `#NAME?`
+otherwise, [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md).)*
+
+*(2026-12-24: a structured reference reads a Sheet Table too, in every form Excel documents,
+[ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md).)*
+
 *(Decided with the user, 2026-09-27, in the design grilling that started ExSheet —
 [ADR-0046](./0046-exsheet-is-a-general-purpose-sheet-drawn-by-exgrid-as-its-consumer.md).)*
 
@@ -384,7 +390,8 @@ Each disagreement goes to Excel's answer, except where a refusal is named.
   - `5-Oct` under en-GB shows `05-Oct`: the built-in `d-mmm` is shown in the culture's own form.
   - `-B2 C2` is **refused by name**, as a Formula using the intersection operator, which the
     engine does not implement. Excel makes it the Formula `=-B2 C2` (`#NULL!`). Taking it as text
-    would show a plausible entry where Excel shows an error.
+    would show a plausible entry where Excel shows an error. *(2026-12-24: the engine reads the operator
+    now, and `-B2 C2` is `=-B2 C2`, as in Excel: [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md).)*
 - **A Formula's result format follows every observed case** (FF-023..029, with FF-011, 013, 020,
   027 and ARITH-006, 064): a date referred to gives a date for `/` and inside `SUM` as for `+`
   (`=A1/2`, `=SUM(A1,5)`); a percent constant alone or multiplied gives General (`=50%`,
@@ -654,7 +661,9 @@ The rows of the function catalogue that still waited on a decision were put to t
   [ADR-0180](./0180-rand-and-randbetween-draw-from-the-sheet-seed-and-draw-again-at-each-change.md).
 - **`LET`** binds names inside one Formula, as Excel's keyboard accepts them:
   [ADR-0181](./0181-let-binds-names-inside-one-formula-as-excel-accepts-them-from-the-keyboard.md).
-- **`IRR`, `XIRR` and `RATE` stay undeclared, and no work goes into them for now.**
+- **`IRR`, `XIRR` and `RATE` stay undeclared, and no work goes into them for now.** *(Superseded on 2026-12-24, decided
+  with the user: they and `NPV` are declared and answer the exact value, said to differ from Excel's last digits:
+  [ADR-0844](./0844-the-financial-functions-answer-the-exact-value-and-refuse-cash-flows-with-more-than-one-rate.md).)*
   - Microsoft documents only their iteration's limits and tolerances. Those are eight to ten
     orders of magnitude coarser than the fifteen digits this ADR compares, and the iteration
     itself is not documented.
@@ -1104,3 +1113,14 @@ the other way. e^x and ln x are held by `CorrectlyRoundedTests` and by every Exc
 difference between the two engines, a last bit included, fails it. It compares the C# engine on Linux's
 .NET with the TypeScript engine on Node's V8 only; the Windows runtime and the other browsers' engines are
 held by the absence of any call into their libraries, which the table checks only at its own arguments.
+
+*(2026-12-24: what this ADR refuses because a function wants one Value and is given an array is answered since
+[ADR-0836](./0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md):
+IF-014, IFERROR-009 and 017, and the ten other cases kept as differences by decision are Excel's answers.)*
+
+## The rest of Excel's functions, from Microsoft's documentation *(2026-12-24, asked for by the user)*
+
+[ADR-0840](./0840-functions-are-admitted-from-microsofts-documentation-and-refused-where-it-leaves-a-case-open.md)
+says how a function no Windows run has asked Excel about is admitted, and lists each group: the statistics first,
+which also give `AGGREGATE` its function numbers 13 and 16 to 19. The rule of this ADR stands for each of them: Excel's
+answer, or a refusal.

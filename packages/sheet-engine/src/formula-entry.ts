@@ -13,16 +13,27 @@ import type { ArgumentValue } from './formulas/function-definition';
 import { findFunction } from './formulas/function-library';
 import { matchReference, readReference, readStructuredReference, type ReferenceMatch, type ReferenceMatchPart } from './formulas/lexer';
 import { quoteSheetName } from './formulas/reference';
+import { escapeColumn, StructuredReference } from './formulas/structured-reference';
 import { elementAt } from './must';
 import { formulaConstantLongest, writtenText } from './number-text';
 import type { Value } from './value';
 
 /**
  * What a completion candidate names: a function of the declared set (`DeclaredFunction`), a Linked Table
- * declared on the Workbook (ADR-0049), a column of the Linked Table named before `[` (ADR-0058), or one of the
- * values an argument takes from a fixed list (ADR-0058).
+ * declared on the Workbook (ADR-0049), a column of the Linked Table named before `[` (ADR-0058), one of the values an
+ * argument takes from a fixed list (ADR-0058), a Defined Name (ADR-0832), or a Sheet Table or a column of one (ADR-0833).
  */
-export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue';
+export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue' | 'definedName' | 'sheetTable' | 'sheetTableColumn';
+
+/** A Sheet Table as completion offers it (ADR-0833). */
+export interface CompletionTable {
+    /** Its name. */
+    readonly name: string;
+    /** Its columns' names, in order. */
+    readonly columns: readonly string[];
+    /** Whether the Formula being typed stands in it, which reads it with no name before the brackets (`[@Revenue]`). */
+    readonly holdsFormula: boolean;
+}
 
 /** One candidate completion offers (ADR-0051, ADR-0058). */
 export interface CompletionCandidate {
@@ -165,10 +176,8 @@ interface CycleTarget {
     readonly parts: readonly { readonly part: ReferenceMatchPart; readonly column: boolean }[];
 }
 
-const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
-const columnSpecials = ['[', ']', '#', '@', "'"];
-const namePattern = /^[A-Za-z_\\][A-Za-z0-9_.]*$/;
-const pointedPattern = /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?$/;
+const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', '@'];
+const namePattern = /^[\p{L}_\\][\p{L}0-9_.?\\]*$/u;
 /** What may follow the colon of a range still being typed: nothing yet, or the start of a cell's address (`B`, `$B$`, `B1`). */
 const secondCornerBegun = /^\$?[A-Za-z]{0,3}\$?[0-9]{0,7}$/;
 /** A number constant with one sign before it; white space after it is read apart, as .NET's `\s` reads it. */
@@ -184,8 +193,8 @@ const errorKey = 'An Error Value is not a key a lookup finds (ADR-0058).';
 /**
  * What completion offers at the caret, following Excel's triggers (ADR-0051, ADR-0058):
  *
- * - at the end of a name standing where an operand can start, the declared functions and `linkedTables`
- *   beginning with it, without regard to case;
+ * - at the end of a name standing where an operand can start, the declared functions, `linkedTables` and
+ *   `definedNames` beginning with it, without regard to case;
  *
  * - inside the brackets of `Table[`, the columns of that table beginning with the column typed so far, in the
  *   table's order, and nothing else: not `@` or `#All`, which the grammar refuses (ADR-0047). The brackets are
@@ -205,9 +214,12 @@ const errorKey = 'An Error Value is not a key a lookup finds (ADR-0058).';
  * @param columnsOf - The columns of the Linked Table a name names, found without regard to case, in the
  * table's order; `undefined` for a name no table has. Left out, no table's columns are known, and nothing is
  * listed after `Table[`.
+ * @param customFunctions - The Custom Functions the application declares (`Workbook.customFunctions`), listed among the others.
+ * @param definedNames - The Defined Names the Formula can read (ADR-0832); none when left out.
  */
 export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>,
-    columnsOf?: (name: string) => readonly string[] | undefined): FormulaCompletion | undefined {
+    columnsOf?: (name: string) => readonly string[] | undefined, customFunctions: readonly DeclaredFunction[] = [],
+    definedNames: Iterable<string> = [], sheetTables: Iterable<CompletionTable> = []): FormulaCompletion | undefined {
     if (!isFormula(text, caret)) return undefined;
     const tokens = scan(text);
     const index = tokens.findIndex(t => t.start < caret && caret <= t.end);
@@ -216,28 +228,33 @@ export function completeFormula(text: string, caret: number, linkedTables: Itera
     // Inside Table['s brackets a structured reference is being typed, a context of its own as a grouping
     // parenthesis is: its columns are listed at any argument (decided with the user, 2026-10-01).
     if (bracketed !== undefined && insideBrackets(text, caret, bracketed)) {
-        return operandMayStart(tokens, index) && columnsOf !== undefined ? completeColumn(text, caret, bracketed, columnsOf) : undefined;
+        if (!operandMayStart(tokens, index)) return undefined;
+        const name = text.slice(bracketed.start, indexWithin(text, '[', bracketed.start, bracketed.end));
+        const table = [...sheetTables].find(t => (name.length === 0 ? t.holdsFormula : equalsIgnoreCase(t.name, name)));
+        if (table !== undefined) return completeTableColumn(text, caret, bracketed, table.columns);
+        return columnsOf !== undefined ? completeColumn(text, caret, bracketed, columnsOf) : undefined;
     }
     // An argument whose values are a fixed list is completed with them alone: letters there list no function
     // and no table, as Excel's do not (ADR-0058, the thirteenth run, Q54).
-    const argument = valueArgumentAt(text, tokens, caret);
+    const argument = valueArgumentAt(text, tokens, caret, customFunctions);
     if (argument !== undefined) return completeValue(text, caret, tokens, argument.start, argument.values);
     // Before a structured reference's brackets or past them, no name is being typed.
     if (bracketed !== undefined) return undefined;
-    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables) : undefined;
+    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables, customFunctions, definedNames, sheetTables) : undefined;
 }
 
 /**
  * The hint for the innermost function call whose argument list holds the caret, counting arguments by the
  * commas at its own depth; grouping parentheses inside it belong to it, and text in quotes is one argument
- * whatever it holds. `undefined` outside any call, or when that function is not declared. Throws a RangeError
+ * whatever it holds. `undefined` outside any call, or when that function is neither declared nor one of
+ * `customFunctions`, the application's own (`Workbook.customFunctions`). Throws a RangeError
  * when the caret lies outside 0 to the text's length.
  */
-export function formulaHintAt(text: string, caret: number): ArgumentHint | undefined {
+export function formulaHintAt(text: string, caret: number, customFunctions: readonly DeclaredFunction[] = []): ArgumentHint | undefined {
     if (!isFormula(text, caret)) return undefined;
     for (const frame of framesAt(text, scan(text), caret).toReversed()) {
         if (frame.function === undefined) continue;
-        const declared = DeclaredFunction.find(frame.function);
+        const declared = functionNamed(frame.function, customFunctions);
         if (declared === undefined) return undefined;
         return { function: declared, argumentIndex: frame.commas, currentArgument: argumentName(declared, frame.commas) };
     }
@@ -256,23 +273,6 @@ export function formulaPointAt(text: string, caret: number): PointSite | undefin
     const before = tokens.findLastIndex(t => t.end <= caret);
     if (!operandMayStart(tokens, before + 1) || !mayFollowOperand(tokens, caret)) return undefined;
     return { start: caret, length: 0 };
-}
-
-/**
- * The Reference that ends at the caret and stands where Point mode could have written it — the one a further
- * arrow key replaces while the user is pointing (ADR-0051). `undefined` when no Reference ends at the caret
- * in such a place. Only the component knows whether it is pointing; typed by hand, the same text is not
- * pointed. Kept off the package's surface, as the C# engine keeps it internal, until ExSheet's component is ported.
- */
-export function pointedReferenceAt(text: string, caret: number): PointSite | undefined {
-    if (!isFormula(text, caret)) return undefined;
-    const tokens = scan(text);
-    const index = tokens.findIndex(t => t.end === caret);
-    if (index < 0) return undefined;
-    const token = elementAt(tokens, index);
-    if (token.kind !== 'operand' || !pointedPattern.test(text.slice(token.start, token.end))) return undefined;
-    if (!operandMayStart(tokens, index) || !mayFollowOperand(tokens, caret)) return undefined;
-    return { start: token.start, length: token.end - token.start };
 }
 
 /**
@@ -541,8 +541,9 @@ export function cycleReference(text: string, selectionStart: number, selectionEn
  *
  * @param text - The text being edited.
  * @param sheetName - This Sheet's name: a Reference qualified with it, without regard to case, names this Sheet's cells.
+ * @param tableCells - The cells of this Sheet that a structured reference, as written, reads of a Sheet Table (ADR-0833); none where left out.
  */
-export function formulaReferences(text: string, sheetName: string): readonly FormulaReference[] {
+export function formulaReferences(text: string, sheetName: string, tableCells?: (written: string) => CellRange | undefined): readonly FormulaReference[] {
     const lead = text.charAt(0);
     if (lead !== '=' && lead !== '+' && lead !== '-') return [];
 
@@ -552,9 +553,11 @@ export function formulaReferences(text: string, sheetName: string): readonly For
         const length = token.end - token.start;
         if (token.hasBrackets) {
             const structured = readStructuredReference(text, token.start);
-            if (structured !== undefined && structured.length === length) {
-                references.push({ start: token.start, length, cells: undefined, linkedColumn: new LinkedTableColumn(structured.table, structured.column) });
-            }
+            if (structured?.length !== length) continue;
+            const cells = tableCells?.(text.slice(token.start, token.end));
+            const { table, columnAlone } = structured.reference;
+            if (cells !== undefined) references.push({ start: token.start, length, cells, linkedColumn: undefined });
+            else if (columnAlone !== undefined) references.push({ start: token.start, length, cells: undefined, linkedColumn: new LinkedTableColumn(table, columnAlone) });
             continue;
         }
         const read = readOperandReference(text, token.start, length);
@@ -607,8 +610,14 @@ function indexWithin(text: string, c: string, from: number, end: number): number
     return index >= 0 && index < end ? index : -1;
 }
 
-/** The functions and tables beginning with the name that ends at the caret. */
-function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>): FormulaCompletion | undefined {
+/** The function a call names, of the declared set or one of the application's own, without regard to case. */
+function functionNamed(name: string, customFunctions: readonly DeclaredFunction[]): DeclaredFunction | undefined {
+    return DeclaredFunction.find(name) ?? customFunctions.find(f => equalsIgnoreCase(f.name, name));
+}
+
+/** The functions, tables and Defined Names beginning with the name that ends at the caret. */
+function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>, customFunctions: readonly DeclaredFunction[],
+    definedNames: Iterable<string>, sheetTables: Iterable<CompletionTable>): FormulaCompletion | undefined {
     const token = elementAt(tokens, index);
     if (token.kind !== 'operand' || token.unterminated) return undefined;
     const prefix = text.slice(token.start, caret);
@@ -621,11 +630,17 @@ function completeName(text: string, caret: number, tokens: readonly Token[], ind
     }
 
     const candidates: CompletionCandidate[] = [];
-    for (const f of DeclaredFunction.all) {
+    for (const f of [...DeclaredFunction.all, ...customFunctions]) {
         if (startsWithAtIgnoreCase(f.name, 0, prefix)) candidates.push({ name: f.name, kind: 'function', insertText: `${f.name}(`, description: f.description });
     }
     for (const t of linkedTables) {
         if (startsWithAtIgnoreCase(t, 0, prefix)) candidates.push({ name: t, kind: 'linkedTable', insertText: t, description: undefined });
+    }
+    for (const { name } of sheetTables) {
+        if (startsWithAtIgnoreCase(name, 0, prefix)) candidates.push({ name, kind: 'sheetTable', insertText: name, description: undefined });
+    }
+    for (const n of definedNames) {
+        if (startsWithAtIgnoreCase(n, 0, prefix)) candidates.push({ name: n, kind: 'definedName', insertText: n, description: undefined });
     }
     return candidates.length === 0
         ? undefined
@@ -674,14 +689,41 @@ function completeColumn(text: string, caret: number, token: Token, columnsOf: (n
     return candidates.length === 0 ? undefined : { start, length: (end >= 0 ? end : caret) - start, candidates };
 }
 
-/** A column's name as a structured reference writes it: `'` before each character the grammar reads specially. */
-function escapeColumn(column: string): string {
-    let escaped = '';
-    for (const c of column) {
-        if (columnSpecials.includes(c)) escaped += "'";
-        escaped += c;
+/**
+ * The columns of a Sheet Table inside its brackets (ADR-0833): after the first `[`, after `@`, and in a bracket of a column's
+ * own. Accepting one writes its name as the place takes it, in brackets of its own after `@` where it needs them.
+ */
+function completeTableColumn(text: string, caret: number, token: Token, columns: readonly string[]): FormulaCompletion | undefined {
+    const open = indexWithin(text, '[', token.start, token.end);
+    let start: number | undefined = open + 1;
+    let row = false;
+    let typed = '';
+    for (let i = open + 1; i < caret; i++) {
+        const c = text.charAt(i);
+        if (c === "'") {
+            if (i + 1 >= caret) return undefined;
+            typed += text.charAt(++i);
+        } else if (c === '[' || (c === '@' && i === open + 1)) {
+            start = i + 1;
+            row = c === '@';
+            typed = '';
+        } else if (c === ']' || c === '#') {
+            start = undefined;
+        } else {
+            typed += c;
+        }
     }
-    return escaped;
+    if (start === undefined) return undefined;
+    let end = caret;
+    while (end < token.end && text.charAt(end) !== ']') {
+        if (text.charAt(end) === '[') return undefined;
+        end += text.charAt(end) === "'" ? 2 : 1;
+    }
+    const candidates = columns.filter(column => startsWithAtIgnoreCase(column, 0, typed)).map((column): CompletionCandidate => ({
+        name: column, kind: 'sheetTableColumn', description: undefined,
+        insertText: row ? new StructuredReference('', 'thisRow', column, undefined).write().slice(2, -1) : escapeColumn(column),
+    }));
+    return candidates.length === 0 ? undefined : { start, length: (end < token.end ? end : caret) - start, candidates };
 }
 
 /**
@@ -690,10 +732,10 @@ function escapeColumn(column: string): string {
  * Inside a grouping parenthesis the caret stands in an expression of its own, as inside a call of its own
  * (decided with the user, 2026-10-01).
  */
-function valueArgumentAt(text: string, tokens: readonly Token[], caret: number): { start: number; values: readonly ArgumentValue[] } | undefined {
+function valueArgumentAt(text: string, tokens: readonly Token[], caret: number, customFunctions: readonly DeclaredFunction[]): { start: number; values: readonly ArgumentValue[] } | undefined {
     const call = framesAt(text, tokens, caret).at(-1);
     if (call?.function === undefined) return undefined;
-    const declared = DeclaredFunction.find(call.function);
+    const declared = functionNamed(call.function, customFunctions);
     if (declared === undefined) return undefined;
     const values = declared.valuesOf(call.commas);
     return values.length === 0 ? undefined : { start: call.argumentStart, values };
@@ -850,7 +892,8 @@ function nextForm(target: CycleTarget): { column: boolean; row: boolean } {
  * Sheet name, and what follows it must be the start of a second corner and no more.
  */
 function readOperandReference(text: string, start: number, length: number): ReturnType<typeof readReference> {
-    const whole = readReference(text, start);
+    // A cell before the range operator, `A1` of `A1:INDEX(`, ends where its token does (ADR-0834).
+    const whole = readReference(text.charAt(start + length) === ':' ? text.slice(0, start + length) : text, start);
     if (whole !== undefined && whole.length === length) return whole;
     const bang = text.lastIndexOf('!', start + length - 1);
     const from = bang >= start ? bang + 1 : start;
@@ -875,6 +918,16 @@ function mayFollowOperand(tokens: readonly Token[], caret: number): boolean {
 
 function makeToken(kind: TokenKind, start: number, end: number, text: string, unterminated = false, hasBrackets = false): Token {
     return { kind, start, end, text, unterminated, hasBrackets };
+}
+
+/** Where the array constant that opens at `at` ends, past its `}`; the text's end where it is not closed. */
+function arrayEnd(text: string, at: number): number {
+    let quoted = false;
+    for (let i = at + 1; i < text.length; i++) {
+        if (text.charAt(i) === '"') quoted = !quoted;
+        else if (text.charAt(i) === '}' && !quoted) return i + 1;
+    }
+    return text.length;
 }
 
 /**
@@ -913,6 +966,12 @@ function scan(text: string): Token[] {
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(makeToken(c === '(' ? 'open' : c === ')' ? 'close' : 'comma', i, i + 1, c));
             i++;
+            continue;
+        }
+        // An array constant, whose commas part no argument (ADR-0834).
+        if (c === '{') {
+            i = arrayEnd(text, i);
+            tokens.push(makeToken('operand', start, i, text.slice(start, i), text.charAt(i - 1) !== '}'));
             continue;
         }
         const op = operators.find(o => startsWithAt(text, i, o));
@@ -972,6 +1031,14 @@ function scan(text: string): Token[] {
             i++;
         }
         if (i === start) i++;
+        // The range operator before a call: `A1:INDEX(` is A1, `:` and INDEX (ADR-0834).
+        const range = text.charAt(i) === '(' && !unterminated ? text.lastIndexOf(':', i - 1) : -1;
+        if (range >= start && !text.slice(range, i).includes("'")) {
+            if (range > start) tokens.push(makeToken('operand', start, range, text.slice(start, range), false, brackets));
+            tokens.push(makeToken('operator', range, range + 1, ':'));
+            if (range + 1 < i) tokens.push(makeToken('operand', range + 1, i, text.slice(range + 1, i)));
+            continue;
+        }
         tokens.push(makeToken('operand', start, i, text.slice(start, i), unterminated, brackets));
     }
     return tokens;

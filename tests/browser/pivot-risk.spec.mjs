@@ -37,7 +37,7 @@ async function open(page, chrome) {
 async function paintedHeaders(page) {
     const grid = report(page);
     const count = Number(await gridElement(grid).getAttribute('aria-colcount'));
-    const headers = await grid.locator('[role=columnheader]').evaluateAll((cells) => cells
+    const headers = await grid.locator('.ex-header-cell').evaluateAll((cells) => cells
         .map((cell) => ({ index: Number(cell.getAttribute('aria-colindex')), text: cell.textContent.trim() }))
         .sort((a, b) => a.index - b.index));
     const whole = headers.length === count && headers.every((header, i) => header.index === i + 1);

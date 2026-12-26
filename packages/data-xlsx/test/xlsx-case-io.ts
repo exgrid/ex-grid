@@ -2,18 +2,21 @@
 // whose cases write their files and read them back as these do (tests/cases/README.md).
 import { expect } from 'vitest';
 import {
-    XlsxError, automaticColor, defaultStyles, formatCell, indexedColor, openXlsx, parseCell, rgbColor, themeColor,
+    XlsxError, automaticColor, defaultStyles, formatCell, indexedColor, mergedCellReference, openXlsx, parseCell, rgbColor, themeColor,
     type XlsxAlignment, type XlsxProtection, type XlsxBorderEdge, type XlsxBorderStyle, type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColor,
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
-    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
-    type XlsxOutline, type XlsxOutlineRun, type XlsxWriteOptions,
+    type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxMergedCell, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
+    type XlsxBorder, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
+    type XlsxComment, type XlsxCommentsRead, type XlsxCommentThread, type XlsxDataBar, type XlsxDataValidation, type XlsxDataValidationsRead, type XlsxDataValidationType, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill, type XlsxIconSet,
+    type XlsxNote, type XlsxOutline, type XlsxOutlineRun, type XlsxPerson, type XlsxWriteOptions,
 } from '../src/index';
+import { defined } from '../src/must';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
 import {
     type Json, type JsonObject, flag, hex, key, known, list, number, object, optional, orNull, parseHex, string, text,
 } from './case-json';
 
-export const aspects = ['workbook', 'sharedStrings', 'styles', 'theme', 'sheets', 'batches'];
+export const aspects = ['workbook', 'sharedStrings', 'styles', 'theme', 'sheets', 'batches', 'comments'];
 
 /** The aspects of a read a case holds, `sheets` when it names none. */
 export function holdsOf(listed: Json | undefined): readonly string[] {
@@ -37,6 +40,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                 definedNames: reader.definedNames.map(n => ({ name: n.name, text: n.text, localSheet: n.localSheet, hidden: n.hidden })),
                 hasTheme: reader.hasTheme,
                 parts: [...reader.parts].toSorted(),
+                // Only where the file holds macros, so that the cases written before ADR-1005 stand as they are.
+                ...(reader.hasMacros ? { hasMacros: true } : {}),
             };
         }
         if (holds.includes('sharedStrings')) {
@@ -75,14 +80,30 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
                     // The runs of grouped rows, only where a row is grouped, for the same reason.
                     ...(sheet.rowOutlineRuns.length > 0 ? { rowOutlineRuns: sheet.rowOutlineRuns.map(run => [run.first, run.last, run.level, run.collapsed]) } : {}),
+                    // The runs of rows of a height set by hand, only where a row has one, for the same reason.
+                    ...(sheet.rowHeights.length > 0 ? { rowHeights: sheet.rowHeights.map(run => [run.first, run.last, run.height]) } : {}),
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     ...(sheet.autoFilter === null ? {} : { autoFilter: autoFilterAnswer(sheet.autoFilter) }),
+                    // The conditional formats, only where the sheet has some.
+                    ...(sheet.conditionalFormats.formats.length === 0 && sheet.conditionalFormats.notRead.length === 0 ? {}
+                        : { conditionalFormats: conditionalFormatsAnswer(sheet.conditionalFormats) }),
+                    // The data validations, only where the sheet has some.
+                    ...(sheet.dataValidations.validations.length === 0 && sheet.dataValidations.notRead.length === 0 ? {}
+                        : { dataValidations: dataValidationsAnswer(sheet.dataValidations) }),
+                    // The Merged Cells, and the references of one that name no range, only where the sheet has one, for the same reason.
+                    ...(sheet.mergedCells.length > 0 ? { mergedCells: sheet.mergedCells.map(mergedCellReference) } : {}),
+                    ...(sheet.mergedCellsNotRead.length > 0 ? { mergedCellsNotRead: [...sheet.mergedCellsNotRead] } : {}),
                 });
                 everyBatch.push(batches);
                 await sheet.close();
             }
             if (holds.includes('sheets')) result['sheets'] = sheets;
             if (holds.includes('batches')) result['batches'] = everyBatch;
+        }
+        if (holds.includes('comments')) {
+            const said: Json[] = [];
+            for (const [i, sheet] of reader.sheets.entries()) said.push(sheet.part === null ? null : commentsAnswer(await reader.readComments(i)));
+            result['comments'] = said;
         }
         if (saying !== undefined) throw new Error(`The case expects a refusal saying "${saying}", and the file was read.`);
         return result;
@@ -310,6 +331,215 @@ function autoFilterAnswer(given: XlsxAutoFilterRead): Json {
     };
 }
 
+/** A colour in the model's shape: its kind, its value and its tint. */
+function colorAnswer(color: XlsxColor): Json {
+    return {
+        kind: color.kind,
+        ...(color.kind === 'automatic' ? {} : { value: color.kind === 'rgb' ? hex(color.value) : color.value }),
+        ...(color.tint === 0 ? {} : { tint: color.tint }),
+    };
+}
+
+/** What a worksheet says about its cells as read, as a case expects it: the model's shape, each cell by its place. */
+function commentsAnswer({ notes, threads, notRead }: XlsxCommentsRead): Json {
+    return {
+        notes: notes.map(({ row, column, ...note }) => ({ at: formatCell(row, column), ...note })),
+        threads: threads.map(({ row, column, comments, ...thread }) => ({
+            at: formatCell(row, column), ...thread,
+            comments: comments.map(({ author, ...comment }) => ({ ...comment, ...(author === undefined ? {} : { author: { ...author } }) })),
+        })),
+        notRead: [...notRead],
+    };
+}
+
+/** A Note as a case writes it, the shape `commentsAnswer` gives one. */
+export function noteInput(value: Json): XlsxNote {
+    const note = object(value);
+    known(note, 'at', 'author', 'text', 'isOpen');
+    return {
+        ...commentPlace(note), author: text(key(note, 'author')), text: text(key(note, 'text')),
+        ...(note['isOpen'] === undefined ? {} : { isOpen: flag(note['isOpen']) }),
+    };
+}
+
+/** A thread as a case writes it, the shape `commentsAnswer` gives one. */
+export function threadInput(value: Json): XlsxCommentThread {
+    const thread = object(value);
+    known(thread, 'at', 'comments', 'isResolved');
+    return {
+        ...commentPlace(thread), comments: list(key(thread, 'comments')).map(commentInput),
+        ...(thread['isResolved'] === undefined ? {} : { isResolved: flag(thread['isResolved']) }),
+    };
+}
+
+function commentInput(value: Json): XlsxComment {
+    const { author, posted, text: said, id, ...rest } = object(value);
+    known(rest);
+    return {
+        ...(author === undefined ? {} : { author: personInput(author) }),
+        ...(posted === undefined ? {} : { posted: string(posted) }),
+        text: text(must(said)),
+        ...(id === undefined ? {} : { id: string(id) }),
+    };
+}
+
+function personInput(value: Json): XlsxPerson {
+    const { name, userId, providerId, ...rest } = object(value);
+    known(rest);
+    return {
+        name: text(must(name)),
+        ...(userId === undefined ? {} : { userId: text(userId) }),
+        ...(providerId === undefined ? {} : { providerId: text(providerId) }),
+    };
+}
+
+/** The cell a Note or a thread is on: its `at`, or a `[row, column]` no sheet has. */
+function commentPlace(on: JsonObject): { row: number; column: number } {
+    const at = key(on, 'at');
+    if (!Array.isArray(at)) return defined(parseCell(string(at)), `the cell ${string(at)}`);
+    const [row, column] = at.map(number);
+    return { row: defined(row, 'a row'), column: defined(column, 'a column') };
+}
+
+/** A worksheet's data validations as read, as a case expects them: the model's shape, what one leaves out left out. */
+function dataValidationsAnswer({ validations, notRead }: XlsxDataValidationsRead): Json {
+    return {
+        validations: validations.map(({ formulas, ...rest }) => ({ ...rest, ...(formulas === undefined ? {} : { formulas: [...formulas] }) })),
+        notRead: [...notRead],
+    };
+}
+
+/** A data validation as a case writes it, the model's shape as `dataValidationsAnswer` writes it. */
+export function dataValidationInput(value: Json): XlsxDataValidation {
+    const validation = object(value);
+    known(validation, 'reference', 'type', 'operator', 'formulas', 'allowBlank', 'hidesDropDown', 'showsInputMessage', 'showsErrorMessage',
+        'errorStyle', 'errorTitle', 'error', 'promptTitle', 'prompt', 'imeMode', 'isExtension');
+    const { reference, type, formulas, errorTitle, error, promptTitle, prompt, ...rest } = validation;
+    return {
+        ...rest,
+        reference: text(must(reference)), type: string(must(type)) as XlsxDataValidationType,
+        ...(formulas === undefined ? {} : { formulas: list(formulas).map(text) }),
+        ...(errorTitle === undefined ? {} : { errorTitle: text(errorTitle) }), ...(error === undefined ? {} : { error: text(error) }),
+        ...(promptTitle === undefined ? {} : { promptTitle: text(promptTitle) }), ...(prompt === undefined ? {} : { prompt: text(prompt) }),
+    };
+}
+
+/** A worksheet's conditional formats as read, as a case expects them: the model's shape, what a rule leaves out left out. */
+function conditionalFormatsAnswer({ formats, notRead }: XlsxConditionalFormatsRead): Json {
+    return { formats: formats.map(conditionalFormatAnswer), notRead: [...notRead] };
+}
+
+function conditionalFormatAnswer({ formulas, colorScale, dataBar, iconSet, format, ...rest }: XlsxConditionalFormat): Json {
+    return {
+        ...rest,
+        ...(dataBar === undefined ? {} : { dataBar: dataBarAnswer(dataBar) }),
+        ...(iconSet === undefined ? {} : { iconSet: iconSetAnswer(iconSet) }),
+        ...(formulas === undefined ? {} : { formulas: [...formulas] }),
+        ...(colorScale === undefined ? {} : { colorScale: colorScale.map(point => ({ ...point, color: colorAnswer(point.color) })) }),
+        ...(format === undefined ? {} : { format: differentialAnswer(format) }),
+    };
+}
+
+function iconSetAnswer({ values, icons, ...rest }: XlsxIconSet): Json {
+    return {
+        ...rest, values: values.map(value => ({ ...value })), ...(icons === undefined ? {} : { icons: icons.map(icon => (icon === null ? null : { ...icon })) }),
+    };
+}
+
+const dataBarColors = ['color', 'borderColor', 'negativeColor', 'negativeBorderColor', 'axisColor'] as const;
+
+function dataBarAnswer(bar: XlsxDataBar): Json {
+    return {
+        ...(bar as unknown as JsonObject), min: { ...bar.min }, max: { ...bar.max },
+        ...Object.fromEntries(dataBarColors.flatMap(name => (bar[name] === undefined ? [] : [[name, colorAnswer(bar[name])]]))),
+    };
+}
+
+function dataBarInput(bar: JsonObject): XlsxDataBar {
+    known(bar, 'min', 'max', 'minLength', 'maxLength', 'showValue', 'gradient', 'axisPosition', 'direction', ...dataBarColors);
+    return {
+        ...bar, ...Object.fromEntries(dataBarColors.flatMap(name => (bar[name] === undefined ? [] : [[name, colorInput(bar[name])]]))),
+    } as unknown as XlsxDataBar;
+}
+
+function differentialAnswer({ numberFormat, font, fill, border }: XlsxDifferentialFormat): Json {
+    const edge = (e: XlsxBorderEdge): Json => (e.color === null ? { style: e.style } : { style: e.style, color: colorAnswer(e.color) });
+    return {
+        ...(numberFormat === undefined ? {} : { numberFormat }),
+        ...(font === undefined ? {} : { font: fontAnswer(font) }),
+        ...(fill === undefined ? {} : {
+            fill: {
+                pattern: fill.pattern,
+                ...(fill.foreground === null ? {} : { foreground: colorAnswer(fill.foreground) }),
+                ...(fill.background === null ? {} : { background: colorAnswer(fill.background) }),
+                ...(fill.isGradient ? { gradient: true } : {}),
+            },
+        }),
+        ...(border === undefined ? {} : {
+            border: {
+                left: edge(border.left), right: edge(border.right), top: edge(border.top), bottom: edge(border.bottom), diagonal: edge(border.diagonal),
+                ...(border.diagonalUp ? { diagonalUp: true } : {}), ...(border.diagonalDown ? { diagonalDown: true } : {}),
+            },
+        }),
+    };
+}
+
+function fontAnswer({ color, ...parts }: XlsxDifferentialFont): Json {
+    return { ...parts, ...(color === undefined ? {} : { color: colorAnswer(color) }) };
+}
+
+function fontInput({ color, ...parts }: JsonObject): XlsxDifferentialFont {
+    return { ...parts, ...(color === undefined ? {} : { color: colorInput(color) }) };
+}
+
+/** A conditional format as a case writes it, the model's shape as `conditionalFormatAnswer` writes it. */
+export function conditionalFormatInput(value: Json): XlsxConditionalFormat {
+    const rule = object(value);
+    known(rule, 'reference', 'type', 'priority', 'stopIfTrue', 'operator', 'formulas', 'text', 'timePeriod', 'rank', 'percent', 'bottom',
+        'aboveAverage', 'equalAverage', 'stdDev', 'colorScale', 'dataBar', 'iconSet', 'format', 'isExtension');
+    const { reference, type, priority, formulas, text: sought, colorScale, dataBar, iconSet, format, ...rest } = rule;
+    return {
+        ...rest,
+        ...(dataBar === undefined ? {} : { dataBar: dataBarInput(object(dataBar)) }),
+        ...(iconSet === undefined ? {} : { iconSet: object(iconSet) as unknown as XlsxIconSet }),
+        reference: text(must(reference)), type: string(must(type)) as XlsxConditionalFormatType, priority: number(must(priority)),
+        ...(formulas === undefined ? {} : { formulas: list(formulas).map(text) }),
+        ...(sought === undefined ? {} : { text: text(sought) }),
+        ...(colorScale === undefined ? {} : {
+            colorScale: list(colorScale).map(object).map((point): XlsxColorScalePoint => ({
+                type: string(key(point, 'type')) as XlsxColorScalePointType,
+                ...(point['value'] === undefined ? {} : { value: text(point['value']) }),
+                color: colorInput(key(point, 'color')),
+            })),
+        }),
+        ...(format === undefined ? {} : { format: differentialInput(object(format)) }),
+    };
+}
+
+function must(value: Json | undefined): Json {
+    if (value === undefined) throw new Error('The case names no reference, type or priority.');
+    return value;
+}
+
+function differentialInput(format: JsonObject): XlsxDifferentialFormat {
+    known(format, 'numberFormat', 'font', 'fill', 'border');
+    const { numberFormat, font, fill, border } = format;
+    return {
+        ...(numberFormat === undefined ? {} : { numberFormat: text(numberFormat) }),
+        ...(font === undefined ? {} : { font: fontInput(object(font)) }),
+        ...(fill === undefined ? {} : { fill: fillInput(object(fill)) }),
+        ...(border === undefined ? {} : { border: borderInput(object(border)) }),
+    };
+}
+/** A Merged Cell as a case writes it: `[first row, first column, last row, last column]`, from zero. */
+export function mergedCellInput(value: Json): XlsxMergedCell {
+    const [firstRow, firstColumn, lastRow, lastColumn] = list(value).map(number);
+    if (firstRow === undefined || firstColumn === undefined || lastRow === undefined || lastColumn === undefined) {
+        throw new Error(`${JSON.stringify(value)} is not a Merged Cell's four corners.`);
+    }
+    return { firstRow, firstColumn, lastRow, lastColumn };
+}
+
 /** An AutoFilter as a case writes it, the model's shape: each column's filter with its `kind`. */
 export function autoFilterInput(value: Json): XlsxAutoFilter {
     const filter = object(value);
@@ -352,17 +582,8 @@ function stylesInput(styles: JsonObject): XlsxStyles {
             strike: optional(f, 'strike', flag, false),
             color: optional<XlsxColor | null>(f, 'color', colorInput, null),
         })), defaultStyles.fonts),
-        fills: optional(styles, 'fills', v => list(v).map(object).map(f => ({
-            pattern: key(f, 'pattern') === null ? null : string(key(f, 'pattern')),
-            foreground: optional<XlsxColor | null>(f, 'foreground', colorInput, null),
-            background: optional<XlsxColor | null>(f, 'background', colorInput, null),
-            isGradient: optional(f, 'gradient', flag, false),
-        })), defaultStyles.fills),
-        borders: optional(styles, 'borders', v => list(v).map(object).map(b => ({
-            left: edgeInput(key(b, 'left')), right: edgeInput(key(b, 'right')), top: edgeInput(key(b, 'top')),
-            bottom: edgeInput(key(b, 'bottom')), diagonal: edgeInput(key(b, 'diagonal')),
-            diagonalUp: optional(b, 'diagonalUp', flag, false), diagonalDown: optional(b, 'diagonalDown', flag, false),
-        })), defaultStyles.borders),
+        fills: optional(styles, 'fills', v => list(v).map(object).map(fillInput), defaultStyles.fills),
+        borders: optional(styles, 'borders', v => list(v).map(object).map(borderInput), defaultStyles.borders),
         cellFormats: optional(styles, 'cellFormats', v => list(v).map(object).map(x => ({
             numberFormatId: optional(x, 'numberFormat', number, 0),
             fontId: optional(x, 'font', number, 0),
@@ -374,6 +595,23 @@ function stylesInput(styles: JsonObject): XlsxStyles {
             }), null),
         })), defaultStyles.cellFormats),
         indexedColors: optional<readonly number[] | null>(styles, 'indexedColors', v => (v === null ? null : list(v).map(parseHex)), defaultStyles.indexedColors),
+    };
+}
+
+function fillInput(f: JsonObject): XlsxFill {
+    return {
+        pattern: key(f, 'pattern') === null ? null : string(key(f, 'pattern')),
+        foreground: optional<XlsxColor | null>(f, 'foreground', colorInput, null),
+        background: optional<XlsxColor | null>(f, 'background', colorInput, null),
+        isGradient: optional(f, 'gradient', flag, false),
+    };
+}
+
+function borderInput(b: JsonObject): XlsxBorder {
+    return {
+        left: edgeInput(key(b, 'left')), right: edgeInput(key(b, 'right')), top: edgeInput(key(b, 'top')),
+        bottom: edgeInput(key(b, 'bottom')), diagonal: edgeInput(key(b, 'diagonal')),
+        diagonalUp: optional(b, 'diagonalUp', flag, false), diagonalDown: optional(b, 'diagonalDown', flag, false),
     };
 }
 

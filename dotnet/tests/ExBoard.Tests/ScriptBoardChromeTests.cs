@@ -138,7 +138,7 @@ public sealed class ScriptBoardChromeTests : BunitContext
         Assert.Equal("""{"grid":[],"pivot":["menu"],"pivotGrid":[],"chart":["menu"]}""", SlotsSent());
 
         await cut.InvokeAsync(() => Bridge().MountSlot(1, 1, "chart.menu",
-            """{"name":"P&L","commands":[{"id":"download-csv","label":"CSV","enabled":true,"expanded":null,"title":null}]}"""));
+            """{"name":"P&L","commands":[{"id":"download-csv","label":"CSV","enabled":true,"expanded":null,"pressed":null,"title":null}]}"""));
         await cut.InvokeAsync(() => Bridge().MountSlot(2, 1, "menu",
             """{"name":"Layout","commands":[{"id":"refresh","label":"Refresh","enabled":true,"checked":null,"heading":null}]}"""));
         Assert.Equal(["chart's P&L menu", "pivot's Layout menu"], cut.FindAll(".ex-razor-slot").Select(slot => slot.TextContent));

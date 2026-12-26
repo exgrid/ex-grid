@@ -6,7 +6,10 @@
 // culture, and only the decimal separator is the culture's.
 
 import type { SnapshotDecimal } from '@ex-grid/data';
-import type { NumberCulture } from '../culture/culture-data';
+import { decimalForm, scientificForm } from '../../../shared/src/general-forms';
+import type { PivotNumber } from '../cube/answer';
+import { cultureOf, type NumberCulture } from '../culture/culture-data';
+import { defined } from '../must';
 import { invariantNumbers } from './invariant';
 import { formatDecimal, formatDouble } from './number-text';
 
@@ -18,7 +21,7 @@ export function generalOfDouble(number: number, culture: NumberCulture): string 
     if (!Number.isFinite(number)) return formatDouble(number, undefined, culture);
     const magnitude = Math.abs(number);
     return form(number < 0, formatDouble(magnitude, 'E14', invariantNumbers),
-        (decimalForm, scientific) => Math.abs(Number(decimalForm) - magnitude) <= Math.abs(Number(scientific) - magnitude), culture);
+        (asDecimal, asScientific) => Math.abs(Number(asDecimal) - magnitude) <= Math.abs(Number(asScientific) - magnitude), culture);
 }
 
 /** An exact decimal in General: its own digits are rounded, never a double's, so a sum of money is shown
@@ -29,7 +32,7 @@ export function generalOfDecimal(number: SnapshotDecimal, culture: NumberCulture
     const e14 = formatDecimal(magnitude, 'E14', invariantNumbers);
     const fifteen = exactOf(e14);
     return form(number.mantissa < 0n, e14,
-        (decimalForm, scientific) => compareMagnitudes(distance(exactOf(decimalForm), fifteen), distance(exactOf(scientific), fifteen)) <= 0,
+        (asDecimal, asScientific) => compareMagnitudes(distance(exactOf(asDecimal), fifteen), distance(exactOf(asScientific), fifteen)) <= 0,
         culture);
 }
 
@@ -63,68 +66,28 @@ function compareMagnitudes(a: Exact, b: Exact): number {
 
 /** The form of a magnitude written `d.ddddddddddddddE±xxx`: fifteen significant digits, rounded again
  * from there. */
-function form(minus: boolean, e14: string, decimalIsCloser: (decimalForm: string, scientific: string) => boolean,
+function form(minus: boolean, e14: string, decimalIsCloser: (asDecimal: string, asScientific: string) => boolean,
     culture: NumberCulture): string {
     const digits = e14.charAt(0) + e14.slice(2, 16);
     if (/^0+$/.test(digits)) return '0';
     const exponent = Number(e14.slice(17));
-    const decimalForm = decimalText(digits, exponent, generalCharacters);
-    const scientific = scientificText(digits, exponent, generalCharacters);
-    let chosen = decimalForm !== undefined && decimalIsCloser(decimalForm, scientific) ? decimalForm : scientific;
+    const asDecimal = decimalForm(digits, exponent, generalCharacters);
+    // Eleven characters always hold a scientific form: the longest exponent, E-324, takes five.
+    const asScientific = defined(scientificForm(digits, exponent, generalCharacters), 'the scientific form');
+    let chosen = asDecimal !== undefined && decimalIsCloser(asDecimal, asScientific) ? asDecimal : asScientific;
     const separator = culture.decimal;
     if (separator !== '.') chosen = chosen.replaceAll('.', separator);
     return (minus ? '-' : '') + chosen;
 }
 
-/** The decimal form, invariant, in at most `limit` characters, or `undefined` where none fits. */
-function decimalText(digits: string, exponent: number, limit: number): string | undefined {
-    const integerDigits = exponent >= 0 ? exponent + 1 : 1;
-    if (integerDigits > limit) return undefined;
-    const fraction = Math.max(0, limit - integerDigits - 1);
-    const [rounded, at] = round(digits, exponent, exponent + 1 + fraction);
-    if (rounded.length === 0) return '0';
-    const digitAt = (power: number): string => {
-        const i = at - power;
-        return i >= 0 && i < rounded.length ? rounded.charAt(i) : '0';
-    };
-    let text = at < 0 ? '0' : '';
-    for (let p = at; p >= 0; p--) text += digitAt(p);
-    let fractionText = '';
-    for (let p = -1; p >= -fraction; p--) fractionText += digitAt(p);
-    const trimmed = fractionText.replace(/0+$/, '');
-    if (trimmed.length > 0) text += `.${trimmed}`;
-    return text.length <= limit ? text : undefined;
-}
-
-/** The scientific form, invariant, in at most `limit` characters; eleven always hold one. */
-function scientificText(digits: string, exponent: number, limit: number): string {
-    for (let mantissaFraction = Math.max(0, limit - 6); mantissaFraction >= 0; mantissaFraction--) {
-        const [rounded, at] = round(digits, exponent, 1 + mantissaFraction);
-        const mantissa = rounded.replace(/0+$/, '');
-        let text = mantissa.charAt(0);
-        if (mantissa.length > 1) text += `.${mantissa.slice(1)}`;
-        const power = Math.abs(at);
-        text += (at < 0 ? 'E-' : 'E+') + power.toString().padStart(power >= 100 ? 3 : 2, '0');
-        if (text.length <= limit) return text;
-    }
-    throw new Error(`Internal: no scientific form of ${digits}E${exponent} fits ${limit} characters.`);
-}
-
-/** `digits` (the first at 10^`exponent`) rounded half away from zero to `keep` significant digits: the
- * digits kept, and the power of ten of the first. Empty when the number rounds to zero. */
-function round(digits: string, exponent: number, keep: number): [string, number] {
-    if (keep >= digits.length) return [digits, exponent];
-    if (keep < 0) return ['', exponent];
-    if (keep === 0) return digits.charCodeAt(0) >= 53 ? ['1', exponent + 1] : ['', exponent];
-    const kept = digits.slice(0, keep).split('');
-    if (digits.charCodeAt(keep) >= 53) {
-        let i = keep - 1;
-        while (i >= 0 && kept[i] === '9') {
-            kept[i] = '0';
-            i--;
-        }
-        if (i < 0) return [`1${kept.join('')}`, exponent + 1];
-        kept[i] = String.fromCharCode((kept[i] ?? '0').charCodeAt(0) + 1); // oxlint-disable-line ex-grid/no-stand-in-default -- i lies within kept, checked by the loop above
-    }
-    return [kept.join(''), exponent];
+/**
+ * A figure written in a number format in `locale`, as C#'s `ToString(format, culture)` writes the decimal or the
+ * double it is: a Selection Summary's figure in the Focus value's format, as the report shows that value (ADR-0130).
+ * With no format it is written in General, at most eleven characters besides a minus sign, as a report writes a Value
+ * Field that has none (ADR-0060). A format .NET cannot format a number with throws a `PivotFormatError`.
+ */
+export function formatPivotFigure(value: PivotNumber, format: string | undefined, locale: string): string {
+    const culture = cultureOf(locale).data.number;
+    if (format === undefined) return value.kind === 'exact' ? generalOfDecimal(value.value, culture) : generalOfDouble(value.value, culture);
+    return value.kind === 'exact' ? formatDecimal(value.value, format, culture) : formatDouble(value.value, format, culture);
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using ExSheet.Engine.Formulas;
 
 namespace ExSheet.Engine;
@@ -14,23 +15,25 @@ namespace ExSheet.Engine;
 /// The subset read: up to four sections (positive; negative; zero; text), where a text section
 /// (<c>@</c>) may also end a format of two or three, as in <c>0;[Red]@</c>; the digit placeholders
 /// <c>0 # ?</c>, the decimal point, thousands separators and scaling commas, <c>%</c>, scientific
-/// <c>E+00</c> with one integer placeholder, <c>@</c>, quoted text, <c>\</c> escapes, <c>_</c>
+/// <c>E+00</c> (in thousands' powers with <c>##0.0E+0</c>), <c>@</c>, quoted text, <c>\</c> escapes, <c>_</c>
 /// spacing, and the date and time codes <c>y m d h s</c> with <c>AM/PM</c> and <c>A/P</c>. A
 /// colour named at the start of a section (<c>[Red]</c>, <c>[Blue]</c>, …) is kept in the code,
 /// so the format goes back to Excel intact, and formatting a Value answers it with the text when
 /// that section shows the Value, to be painted over the Font colour
 /// (<see cref="NumberFormatColour"/>, ADR-0071). A numbered colour (<c>[Color10]</c>, in any case
-/// and any section) is refused, as Excel refused it (FMT-075..077, ADR-0047 third run). A code
-/// outside the subset — conditions,
-/// locales and elapsed time in brackets, fractions, fractional seconds, <c>*</c> fill, era codes,
-/// unquoted letters — is refused rather than shown some other way.
+/// and any section) is refused, as Excel refused it (FMT-075..077, ADR-0047 third run). Beside those it
+/// reads what the files of a working day hold (ADR-0830): <c>*</c> fill, conditions, a currency or a
+/// locale in brackets, elapsed time, fractions of a second and of a number, <c>General</c> among text,
+/// and the Japanese eras. A code outside the subset — another calendar or other digits, a locale whose
+/// names the engine lacks, unquoted letters — is refused rather than shown some other way.
 /// </remarks>
-public sealed class NumberFormat : IEquatable<NumberFormat>
+public sealed partial class NumberFormat : IEquatable<NumberFormat>
 {
     private readonly Section[] _sections;
 
-    private NumberFormat(string code, Section[] sections)
+    private NumberFormat(string code, Section[] sections, bool isUnread = false)
     {
+        IsUnread = isUnread;
         Code = code;
         _sections = sections;
     }
@@ -38,11 +41,22 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
     /// <summary>Excel's <c>General</c>: at most 15 significant digits, the culture's decimal separator.</summary>
     public static NumberFormat General { get; } = new("General", []);
 
+    /// <summary>
+    /// A code the engine does not read, kept as an <c>.xlsx</c> file spells it (ADR-0835): a Value takes General in its place,
+    /// and the cell is marked. Of a built-in format whose code the file does not spell out, <c>Number Format 44</c> names its id.
+    /// </summary>
+    /// <exception cref="ArgumentException">The engine reads the code.</exception>
+    public static NumberFormat Unread(string code) =>
+        TryParse(code, out _, out _) ? throw new ArgumentException($"The engine reads the Number Format '{code}'.", nameof(code)) : new(code, [], isUnread: true);
+
+    /// <summary>Whether the code is one the engine does not read, kept as a file spells it (<see cref="Unread"/>; ADR-0835).</summary>
+    public bool IsUnread { get; }
+
     /// <summary>The code as given, such as <c>#,##0.00</c>.</summary>
     public string Code { get; }
 
     /// <summary>Whether this is <c>General</c>.</summary>
-    public bool IsGeneral => _sections.Length == 0;
+    public bool IsGeneral => _sections.Length == 0 && !IsUnread;
 
     /// <summary>Whether a number shows as a date or time: its first section holds date or time codes.</summary>
     public bool IsDate => _sections.Length > 0 && _sections[0].Kind == SectionKind.Date;
@@ -87,13 +101,15 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                 reason = "@ belongs in the last section.";
                 return false;
             }
-            if (i == 3 && section.Kind is not (SectionKind.Text or SectionKind.Literal))
+            if (i == 3 && section.Kind is not (SectionKind.Text or SectionKind.Literal or SectionKind.General))
             {
                 reason = "the fourth section is for text.";
                 return false;
             }
             sections[i] = section;
         }
+        reason = ConditionsRefused(sections);
+        if (reason is not null) return false;
         format = new NumberFormat(code, sections);
         reason = null;
         return true;
@@ -101,6 +117,9 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
 
     /// <summary>Whether a number shows in Excel's General form: the format is General, or holds only a text section (<c>@</c>).</summary>
     internal bool ShowsNumbersAsGeneral => NumberSections == 0;
+
+    /// <summary>Whether the width a number is shown in changes its text: General alone, and General among a section's text.</summary>
+    internal bool FitsNumbers => ShowsNumbersAsGeneral || _sections.Any(section => section.Kind == SectionKind.General);
 
     /// <summary>
     /// How many sections show numbers. A text section (<c>@</c>) that ends a format of fewer than
@@ -117,19 +136,19 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
     /// character charged one digit width (ADR-0047): a number in General is fitted to the width
     /// as Excel's General fits it, and any other number whose text is longer than the width
     /// cannot be shown (<c>####</c>, ADR-0016). Text, booleans and Error Values are never fitted.
-    /// The colour is the section's, as <see cref="Format(Value, CultureInfo)"/> answers it, and a
+    /// The colour is the section's, as <see cref="Format(Value, CultureInfo, int?)"/> answers it, and a
     /// number that cannot be shown keeps it; General fitted to the width uses no section and has none.
     /// </summary>
-    internal (string Text, bool CannotShow, NumberFormatColour? Colour) Format(Value value, CultureInfo culture, int characters)
+    internal FormattedValue FormatIn(Value value, CultureInfo culture, int characters)
     {
         culture = HeldCulture.Of(culture);
         if (value.Kind != ValueKind.Number) return Format(value, culture);
         if (ShowsNumbersAsGeneral)
         {
-            return NumberText.General(value.Number, characters, culture) is { } fitted ? (fitted, false, null) : ("", true, null);
+            return NumberText.General(value.Number, characters, culture) is { } fitted ? new(fitted, false, null) : new("", true, null);
         }
-        var (text, cannotShow, colour) = Format(value, culture);
-        return cannotShow || text.Length > characters ? ("", true, colour) : (text, false, colour);
+        var shown = Format(value, culture, characters);
+        return shown.CannotShow || shown.Text.Length > characters ? new("", true, shown.Colour) : shown;
     }
 
     /// <summary>
@@ -528,44 +547,98 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
     /// A Value as this format shows it under <paramref name="culture"/>, and the colour the
     /// section that showed it names (ADR-0071, SH-40), or <see langword="null"/> where it names
     /// none or no section showed the Value: General, booleans and Error Values, which show as
-    /// themselves, and text in a format with no text section.
+    /// themselves, and text in a format with no text section. <paramref name="characters"/> is the width
+    /// General is fitted to where a section holds it among text; in full without one.
     /// </summary>
-    internal (string Text, bool CannotShow, NumberFormatColour? Colour) Format(Value value, CultureInfo culture)
+    internal FormattedValue Format(Value value, CultureInfo culture, int? characters = null)
     {
         culture = HeldCulture.Of(culture);
-        if (value.Kind == ValueKind.Number && LocalIn(culture) is { } local) return local.Format(value, culture);
+        if (value.Kind == ValueKind.Number && (SystemIn(culture) ?? LocalIn(culture)) is { } local) return local.Format(value, culture);
         switch (value.Kind)
         {
             case ValueKind.Boolean:
             case ValueKind.Error:
-                return (value.ToString(), false, null);
+                return new(value.ToString(), false, null);
             case ValueKind.Text:
                 var textSection = TextSection;
-                return textSection is null ? (value.Text, false, null) : (textSection.FormatText(value.Text), false, textSection.Colour);
+                if (textSection is null) return new(value.Text, false, null);
+                var (own, _, ownFill) = textSection.FormatText(value.Text);
+                return new(own, false, textSection.Colour, ownFill);
         }
 
         var number = value.Number;
         if (ShowsNumbersAsGeneral)
         {
-            return (NumberText.General(number, culture), false, null);
+            return new(NumberText.General(number, culture), false, null);
         }
-        Section chosen;
-        var automaticMinus = false;
-        if (number < 0 && NumberSections >= 2)
+        // No section is for this number, and Excel fills the cell with #.
+        if (SectionFor(number) is not var (chosen, negative)) return new("", true, null);
+        var (text, cannotShow, fill) = chosen.FormatNumber(Math.Abs(number), number < 0 && !negative, culture, characters);
+        return new(text, cannotShow, chosen.Colour, fill);
+    }
+
+    /// <summary>
+    /// The section that shows a number, and whether it shows negative numbers alone, which it then writes
+    /// without the minus sign: the second of two or more, and one whose condition is for the negative
+    /// numbers (ADR-0830). <see langword="null"/> where no section is for the number.
+    /// </summary>
+    private (Section Section, bool Negative)? SectionFor(double number)
+    {
+        var count = NumberSections;
+        var first = _sections[0];
+        if (first.Condition is not { } one)
         {
-            chosen = _sections[1];
+            if (number < 0 && count >= 2) return (_sections[1], true);
+            return (number == 0 && count >= 3 ? _sections[2] : first, false);
         }
-        else if (number == 0 && NumberSections >= 3)
+        if (one.Holds(number)) return (first, one.IsNegativeAlone);
+        if (count < 2) return null;
+        // A second section with no condition is for every number the first is not for.
+        if (_sections[1].Condition is not { } two) return (_sections[1], one.LeavesNegativeAlone);
+        if (two.Holds(number)) return (_sections[1], two.IsNegativeAlone);
+        if (count < 3) return null;
+        // The rest are the negative numbers alone where the two before leave no other: [>0]…;[=0]…;….
+        Condition[] rest = [one, two];
+        var none = rest.Any(c => c.LeavesNegativeAlone) || (rest.Any(c => c is { Operator: ">", Operand: 0 }) && rest.Any(c => c is { Operator: "=", Operand: 0 }));
+        return (_sections[2], none);
+    }
+
+    /// <summary>
+    /// Why a format's conditions cannot be read, or <see langword="null"/>. They stand on the first section, or
+    /// on the first two; the section after them takes the rest. Which numbers a middle section with no condition
+    /// is for beside one that has one is not known, so three sections take two.
+    /// </summary>
+    private static string? ConditionsRefused(Section[] sections)
+    {
+        var numbers = sections.Length == 4 || sections[^1].Kind == SectionKind.Text ? sections[..^1] : sections;
+        if (sections.Length > numbers.Length && sections[^1].Condition is not null) return "the section for text takes no condition.";
+        var system = numbers.Any(section => section.System is not null);
+        if (!numbers.Any(section => section.Condition is not null))
         {
-            chosen = _sections[2];
+            return numbers.Length > 1 && system ? "the system's long date or time stands alone in its format." : null;
         }
-        else
+        if (numbers[0].Condition is null || (numbers.Length == 3 && (numbers[2].Condition is not null || numbers[1].Condition is null)))
         {
-            chosen = _sections[0];
-            automaticMinus = number < 0;
+            return "conditions stand on the first section, or on the first two of three.";
         }
-        var (text, cannotShow) = chosen.FormatNumber(Math.Abs(number), automaticMinus, culture);
-        return (text, cannotShow, chosen.Colour);
+        return system ? "the system's long date or time stands alone in its format." : null;
+    }
+
+    private static readonly Dictionary<(string Culture, string System), NumberFormat> Systems = [];
+
+    /// <summary>The system's own long date or time in the culture's form, where the format asks for it (<c>[$-F800]</c>, <c>[$-F400]</c>), or <see langword="null"/>.</summary>
+    private NumberFormat? SystemIn(CultureInfo culture)
+    {
+        if (_sections.Length == 0 || _sections[0].System is not { } system) return null;
+        lock (Systems)
+        {
+            if (!Systems.TryGetValue((culture.Name, system), out var shown))
+            {
+                shown = Parse(NumberFormatLocale.SystemCode(system, culture));
+                Systems[(culture.Name, system)] = shown;
+            }
+            return shown;
+        }
     }
 
     /// <summary>Two formats are equal when their codes are (ordinal).</summary>
@@ -666,9 +739,42 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
         return parts;
     }
 
+    /// <summary>The numbers a section is for, as <c>[&gt;=1000]</c> writes them: a comparison with one number (ADR-0830).</summary>
+    private sealed record Condition(string Operator, double Operand)
+    {
+        /// <summary>
+        /// Whether it is for the negative numbers, <c>[&lt;0]</c>, which its section then writes without the minus
+        /// sign, as the second of two sections does. One for some of them, such as <c>[&lt;-25]</c>, keeps the sign:
+        /// what Excel shows there is not settled, and a sign lost would be a wrong number.
+        /// </summary>
+        public bool IsNegativeAlone => Operator == "<" && Operand == 0;
+
+        /// <summary>Whether what it leaves over is the negative numbers: every one but <c>[&gt;=0]</c>'s.</summary>
+        public bool LeavesNegativeAlone => Operator == ">=" && Operand == 0;
+
+        /// <summary>Whether it holds for a number.</summary>
+        public bool Holds(double number) => Operator switch
+        {
+            "<" => number < Operand,
+            "<=" => number <= Operand,
+            "=" => number == Operand,
+            "<>" => number != Operand,
+            ">=" => number >= Operand,
+            _ => number > Operand,
+        };
+    }
+
+    /// <summary>
+    /// The two parts of a fraction section: the digits kept for each, and the denominator the code writes out, or
+    /// <see langword="null"/> where the number chooses it.
+    /// </summary>
+    private sealed record FractionShape(bool Mixed, int NumeratorDigits, int DenominatorDigits, bool Pads, int? Fixed);
+
     private enum SectionKind
     {
         Number,
+        Fraction,
+        General,
         Date,
         Text,
         Literal,
@@ -683,13 +789,18 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
         Percent,
         Exponent,
         DateCode,
+        Elapsed,
+        SecondFraction,
         AmPm,
         TextValue,
+        General,
+        Fill,
+        Fraction,
     }
 
     private sealed record Part(PartKind Kind, string Text, char Code = '\0', int Count = 0);
 
-    private sealed class Section
+    private sealed partial class Section
     {
         private readonly List<Part> _parts;
 
@@ -706,8 +817,17 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
         /// <summary>The colour named at the start of the section, or <see langword="null"/>.</summary>
         public NumberFormatColour? Colour { get; private set; }
 
+        /// <summary>The numbers the section is for, or <see langword="null"/> where it names none.</summary>
+        public Condition? Condition { get; private set; }
+
+        /// <summary>The system's own long date or time, where the section's locale asks for it (<c>[$-F800]</c>, <c>[$-F400]</c>).</summary>
+        public string? System => _locale?.System;
+
+        private NumberFormatLocale? _locale;
+        private FractionShape? _fraction;
+
         /// <summary>Whether a date section shows a time of day.</summary>
-        public bool HasTime => _parts.Any(p => p.Kind == PartKind.AmPm || (p.Kind == PartKind.DateCode && p.Code is 'h' or 's'));
+        public bool HasTime => _parts.Any(p => p.Kind is PartKind.AmPm or PartKind.Elapsed || (p.Kind == PartKind.DateCode && p.Code is 'h' or 's'));
 
         private int _scale;
         private bool _thousands;
@@ -721,6 +841,8 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
             reason = null;
             var parts = new List<Part>();
             NumberFormatColour? colour = null;
+            Condition? condition = null;
+            NumberFormatLocale? locale = null;
             for (var i = 0; i < text.Length; i++)
             {
                 var c = text[i];
@@ -751,8 +873,14 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         i++;
                         continue;
                     case '*':
-                        reason = "* repeats a character to fill the column, which depends on its width.";
-                        return null;
+                        if (i + 1 >= text.Length || parts.Any(p => p.Kind == PartKind.Fill))
+                        {
+                            reason = i + 1 >= text.Length ? "* repeats nothing." : "* fills the column once in a section.";
+                            return null;
+                        }
+                        parts.Add(new Part(PartKind.Fill, text[i + 1].ToString()));
+                        i++;
+                        continue;
                     case '[':
                         var bracketEnd = text.IndexOf(']', i + 1);
                         if (bracketEnd > i && text[(i + 1)..bracketEnd].StartsWith("Color", StringComparison.OrdinalIgnoreCase))
@@ -773,8 +901,10 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                             i = bracketEnd;
                             continue;
                         }
-                        reason = "conditions, locales and elapsed time in brackets are not supported.";
-                        return null;
+                        reason = ReadBracket(text[(i + 1)..bracketEnd], parts, ref condition, ref locale);
+                        if (reason is not null) return null;
+                        i = bracketEnd;
+                        continue;
                     case '@':
                         parts.Add(new Part(PartKind.TextValue, "@"));
                         continue;
@@ -798,6 +928,12 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                     i++;
                     continue;
                 }
+                if (string.Compare(text, i, "General", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+                {
+                    parts.Add(new Part(PartKind.General, text.Substring(i, 7)));
+                    i += 6;
+                    continue;
+                }
                 if (string.Compare(text, i, "AM/PM", 0, 5, StringComparison.OrdinalIgnoreCase) == 0)
                 {
                     parts.Add(new Part(PartKind.AmPm, text.Substring(i, 5)));
@@ -811,10 +947,18 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                     continue;
                 }
                 var lower = char.ToLowerInvariant(c);
-                if (lower is 'y' or 'm' or 'd' or 'h' or 's')
+                if (lower is 'y' or 'm' or 'd' or 'h' or 's' or 'g' or 'e' or 'a')
                 {
                     var run = 1;
                     while (i + run < text.Length && char.ToLowerInvariant(text[i + run]) == lower) run++;
+                    reason = (lower, run) switch
+                    {
+                        ('g', > 3) => "an era is one to three g.",
+                        ('e', > 2) => "an era's year is e or ee.",
+                        ('a', not (3 or 4)) => $"'{c}' is not a format code; quote text that should show as it is.",
+                        _ => null,
+                    };
+                    if (reason is not null) return null;
                     parts.Add(new Part(PartKind.DateCode, text.Substring(i, run), lower, run));
                     i += run - 1;
                     continue;
@@ -824,17 +968,148 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                     reason = $"'{c}' is not a format code; quote text that should show as it is.";
                     return null;
                 }
-                parts.Add(new Part(PartKind.Literal, c.ToString()));
+                parts.Add(new Part(PartKind.Literal, c.ToString(), Bare));
             }
-            var section = Classify(parts, out reason);
-            if (section is not null) section.Colour = colour;
+            var section = Classify(parts, locale, out reason);
+            if (section is null) return null;
+            section.Colour = colour;
+            section.Condition = condition;
+            section._locale = locale;
             return section;
         }
 
-        private static Section? Classify(List<Part> parts, out string? reason)
+        /// <summary>A literal character that stands bare in the code, neither quoted nor escaped: a <c>/</c> that is a fraction's, a digit that is its denominator's.</summary>
+        private const char Bare = '!';
+
+        private static bool IsBareDigit(Part part) => part is { Kind: PartKind.Literal, Code: Bare, Text: [>= '0' and <= '9'] };
+
+        /// <summary>The comparisons a condition is written with, each before any that begins it.</summary>
+        private static readonly string[] Comparisons = ["<=", "<>", "<", ">=", ">", "="];
+
+        [GeneratedRegex(@"^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$", RegexOptions.CultureInvariant)]
+        private static partial Regex OperandPattern();
+
+        /// <summary>Reads a section's bracket that names no colour into the section, or says why it cannot be read (ADR-0830).</summary>
+        private static string? ReadBracket(string inside, List<Part> parts, ref Condition? condition, ref NumberFormatLocale? locale)
+        {
+            if (inside.Length is 1 or 2 && char.ToLowerInvariant(inside[0]) is 'h' or 'm' or 's' && char.ToLowerInvariant(inside[0]) == char.ToLowerInvariant(inside[^1]))
+            {
+                if (parts.Any(p => p.Kind == PartKind.Elapsed)) return "elapsed time is counted once in a section.";
+                parts.Add(new Part(PartKind.Elapsed, "", char.ToLowerInvariant(inside[0]), inside.Length));
+                return null;
+            }
+            if (Array.Find(Comparisons, c => inside.StartsWith(c, StringComparison.Ordinal)) is { } comparison)
+            {
+                var operand = inside[comparison.Length..].Trim();
+                if (!OperandPattern().IsMatch(operand)) return $"the condition [{inside}] compares with no number.";
+                if (parts.Count > 0 || condition is not null) return "a condition is read only once, at the start of its section.";
+                condition = new Condition(comparison, double.Parse(operand, NumberStyles.Float, CultureInfo.InvariantCulture));
+                return null;
+            }
+            if (!inside.StartsWith('$')) return $"[{inside}] is not one of the brackets the engine reads.";
+            // A currency's own text may hold a dash only where no locale follows: [$-409], [$€-407], [$INR].
+            var noSymbol = inside.StartsWith("$-", StringComparison.Ordinal);
+            var dash = noSymbol ? 1 : inside.LastIndexOf('-');
+            if (dash >= 0)
+            {
+                var named = inside[(dash + 1)..];
+                if (NumberFormatLocale.Named(named) is not { } read) return $"the locale '{named}' is not one the engine reads.";
+                // A section shows its names in one language: a currency's locale beside the same one again changes nothing.
+                if (locale is not null && (locale.Names?.Name != read.Names?.Name || locale.System != read.System)) return "a section names one locale.";
+                locale = read;
+            }
+            var symbol = dash < 0 ? inside[1..] : inside[1..dash];
+            if (symbol.Length > 0) parts.Add(new Part(PartKind.Literal, symbol));
+            return null;
+        }
+
+        /// <summary>A date section, or why its codes cannot be shown: digits that are no fraction of a second, a locale whose dates the engine does not write.</summary>
+        private static Section? DateSection(List<Part> given, NumberFormatLocale? locale, out string? reason)
         {
             reason = null;
-            var hasDate = parts.Any(p => p.Kind is PartKind.DateCode or PartKind.AmPm);
+            var parts = new List<Part>();
+            for (var i = 0; i < given.Count; i++)
+            {
+                if (given[i].Kind == PartKind.DecimalPoint && i + 1 < given.Count && given[i + 1].Kind == PartKind.Digit)
+                {
+                    var count = given.Skip(i + 1).TakeWhile(p => p is { Kind: PartKind.Digit, Code: '0' }).Count();
+                    if (count is 0 or > 3 || parts.Count == 0 || parts[^1] is not { Kind: PartKind.DateCode or PartKind.Elapsed, Code: 's' })
+                    {
+                        reason = "a fraction of a second is .0, .00 or .000 right after the seconds.";
+                        return null;
+                    }
+                    parts.Add(new Part(PartKind.SecondFraction, "", '\0', count));
+                    i += count;
+                    continue;
+                }
+                parts.Add(given[i]);
+            }
+            if (parts.Any(p => p.Kind is PartKind.Digit or PartKind.Exponent or PartKind.Percent)) reason = "a date or time format holds no digits of a number.";
+            else if (parts.Any(p => p is { Kind: PartKind.DateCode, Code: 'g' }) && !parts.Any(p => p is { Kind: PartKind.DateCode, Code: 'e' })) reason = "an era (g) is shown with its year (e).";
+            else if (locale is { System: null, Names: null }
+                && (!locale.IsGregorian || parts.Any(p => p.Kind == PartKind.AmPm || p is { Kind: PartKind.DateCode, Code: 'g' or 'e' or 'a' } or { Kind: PartKind.DateCode, Code: 'm' or 'd', Count: > 2 })))
+            {
+                reason = "the engine holds no dates of the locale the format names.";
+            }
+            else if (locale?.Names is { } names && parts.Any(p => p.Kind == PartKind.AmPm) && names.TwoLetterISOLanguageName is not ("en" or "ja"))
+            {
+                reason = "what AM/PM shows in the locale the format names is not known.";
+            }
+            if (reason is not null) return null;
+            return new Section(Literalise(parts, PartKind.Comma, PartKind.DecimalPoint), SectionKind.Date) { _twelveHour = parts.Any(p => p.Kind == PartKind.AmPm) };
+        }
+
+        /// <summary>A fraction section, or why it cannot be read; <paramref name="slash"/> is the place of its <c>/</c>.</summary>
+        private static Section? FractionSection(List<Part> parts, int slash, out string? reason)
+        {
+            reason = null;
+            if (parts.Any(p => p.Kind is PartKind.Comma or PartKind.DecimalPoint or PartKind.Percent or PartKind.Exponent))
+            {
+                reason = "a fraction holds no decimal point, separator, percent sign or exponent.";
+                return null;
+            }
+            var from = slash;
+            while (from > 0 && parts[from - 1].Kind == PartKind.Digit) from--;
+            var over = parts[from..slash];
+            var under = parts.Skip(slash + 1).TakeWhile(p => p.Kind == PartKind.Digit || IsBareDigit(p)).ToList();
+            var written = string.Concat(under.Select(p => p.Text));
+            int? denominator = written.Length is > 0 and <= 5 && written[0] is >= '1' and <= '9' && written.All(char.IsAsciiDigit)
+                ? int.Parse(written, NumberStyles.None, CultureInfo.InvariantCulture)
+                : null;
+            static bool IsPlaceholder(Part p) => p.Kind == PartKind.Digit && p.Code != '0';
+            if (over.Count == 0 || !over.TrueForAll(IsPlaceholder) || (denominator is null && (under.Count is 0 or > 7 || !under.TrueForAll(IsPlaceholder))))
+            {
+                reason = "a fraction is written with # or ? on both sides of its /, up to seven below it, or with its denominator, as in # ?/? and # ??/16.";
+                return null;
+            }
+            var after = parts[(slash + 1 + under.Count)..];
+            if (after.Exists(p => p.Kind == PartKind.Digit))
+            {
+                reason = "a fraction ends its number.";
+                return null;
+            }
+            var before = parts[..from];
+            var placeholders = before.Count(p => p.Kind == PartKind.Digit);
+            return new Section([.. before, new Part(PartKind.Fraction, ""), .. after], SectionKind.Fraction)
+            {
+                _integerPlaceholders = placeholders,
+                _fraction = new FractionShape(placeholders > 0, over.Count, under.Count, over.Exists(p => p.Code == '?'), denominator),
+            };
+        }
+
+        private static Section? Classify(List<Part> parts, NumberFormatLocale? locale, out string? reason)
+        {
+            reason = null;
+            var hasDate = parts.Any(p => p.Kind is PartKind.DateCode or PartKind.AmPm or PartKind.Elapsed);
+            if (parts.Any(p => p.Kind == PartKind.General))
+            {
+                if (parts.Any(p => p.Kind is not (PartKind.General or PartKind.Literal or PartKind.Fill)) || parts.Count(p => p.Kind == PartKind.General) > 1)
+                {
+                    reason = "General shares its section only with text.";
+                    return null;
+                }
+                return new Section(parts, SectionKind.General);
+            }
             var hasDigits = parts.Any(p => p.Kind == PartKind.Digit);
             var hasText = parts.Any(p => p.Kind == PartKind.TextValue);
             if (hasText && (hasDate || hasDigits))
@@ -844,18 +1119,11 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
             }
             if (hasText) return new Section(Literalise(parts, PartKind.Comma, PartKind.DecimalPoint, PartKind.Percent), SectionKind.Text);
 
-            if (hasDate)
+            if (hasDate) return DateSection(parts, locale, out reason);
+            if (locale?.System is not null)
             {
-                if (hasDigits || parts.Any(p => p.Kind is PartKind.Exponent or PartKind.Percent))
-                {
-                    reason = "fractional seconds and numbers inside a date or time format are not supported.";
-                    return null;
-                }
-                var section = new Section(Literalise(parts, PartKind.Comma, PartKind.DecimalPoint), SectionKind.Date)
-                {
-                    _twelveHour = parts.Any(p => p.Kind == PartKind.AmPm),
-                };
-                return section;
+                reason = "the system's long date or time stands in for date codes, and the section holds none.";
+                return null;
             }
 
             if (!hasDigits)
@@ -864,6 +1132,12 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                 {
                     Percent = parts.Count(p => p.Kind == PartKind.Percent),
                 };
+            }
+
+            static bool IsDigit(Part p) => p.Kind == PartKind.Digit || IsBareDigit(p);
+            for (var i = 1; i < parts.Count - 1; i++)
+            {
+                if (parts[i] is { Kind: PartKind.Literal, Code: Bare, Text: "/" } && parts.Take(i).Any(IsDigit) && parts.Skip(i + 1).Any(IsDigit)) return FractionSection(parts, i, out reason);
             }
 
             // A number section: decide what each comma and point means.
@@ -913,17 +1187,15 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         result.Add(part);
                         break;
                     case PartKind.Exponent:
-                        if (seenExponent || number._integerPlaceholders != 1)
+                        if (seenExponent || number._integerPlaceholders == 0
+                            || parts.Take(i).Where(p => p.Kind == PartKind.Digit).Take(number._integerPlaceholders - 1).Any(p => p.Code != '#'))
                         {
-                            reason = "scientific notation is supported with one integer placeholder, as in 0.00E+00.";
+                            reason = "scientific notation is written with one digit before its point, as in 0.00E+00, or with # before it, as in ##0.0E+0.";
                             return null;
                         }
                         seenExponent = true;
                         result.Add(part);
                         break;
-                    case PartKind.Literal when part.Text == "/" && parts.Skip(i + 1).Any(p => p.Kind == PartKind.Digit):
-                        reason = "fractions are not supported.";
-                        return null;
                     default:
                         result.Add(part);
                         break;
@@ -940,36 +1212,106 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
         private static List<Part> Literalise(List<Part> parts, params PartKind[] kinds) =>
             [.. parts.Select(p => Array.IndexOf(kinds, p.Kind) >= 0 ? new Part(PartKind.Literal, p.Text) : p)];
 
-        public string FormatText(string text)
-        {
-            var output = new StringBuilder();
-            foreach (var part in _parts) output.Append(part.Kind == PartKind.TextValue ? text : part.Text);
-            return output.ToString();
-        }
+        /// <summary>What a number that cannot be shown gives.</summary>
+        private static readonly (string Text, bool CannotShow, NumberFormatFill? Fill) NotShown = ("", true, null);
 
-        public (string Text, bool CannotShow) FormatNumber(double magnitude, bool minus, CultureInfo culture) => Kind switch
-        {
-            SectionKind.Date => FormatDate(magnitude, minus, culture),
-            SectionKind.Literal => ((minus ? "-" : "") + string.Concat(_parts.Select(p => p.Text)), false),
-            _ => FormatDigits(magnitude, minus, culture) is { } digits ? (digits, false) : ("", true),
-        };
+        public (string Text, bool CannotShow, NumberFormatFill? Fill) FormatText(string text) =>
+            Around("", part => part.Kind is PartKind.TextValue or PartKind.General ? text : part.Text);
 
         /// <summary>
-        /// The number in this section's digits, or null where its percent signs scale it past the largest double,
+        /// The number as the section shows it. <paramref name="characters"/> is the width General takes where the
+        /// section holds it, and General in full without one.
+        /// </summary>
+        public (string Text, bool CannotShow, NumberFormatFill? Fill) FormatNumber(double magnitude, bool minus, CultureInfo culture, int? characters) => Kind switch
+        {
+            SectionKind.Date => FormatDate(magnitude, minus, culture),
+            SectionKind.Literal => Around(minus ? "-" : "", part => part.Text),
+            SectionKind.General => FormatGeneral(magnitude, minus, culture, characters),
+            SectionKind.Fraction => FormatFraction(magnitude, minus),
+            _ => FormatDigits(magnitude, minus, culture),
+        };
+
+        /// <summary><paramref name="lead"/>, then each part as <paramref name="shown"/> writes it, with the place the section's <c>*</c> fills.</summary>
+        private (string Text, bool CannotShow, NumberFormatFill? Fill) Around(string lead, Func<Part, string> shown)
+        {
+            var output = new StringBuilder(lead);
+            NumberFormatFill? fill = null;
+            foreach (var part in _parts)
+            {
+                if (part.Kind == PartKind.Fill) fill = new NumberFormatFill(output.Length, part.Text[0]);
+                else output.Append(shown(part));
+            }
+            return (output.ToString(), false, fill);
+        }
+
+        /// <summary>General with the section's own text about it: fitted to what that text leaves of <paramref name="characters"/>, in full without them.</summary>
+        private (string Text, bool CannotShow, NumberFormatFill? Fill) FormatGeneral(double magnitude, bool minus, CultureInfo culture, int? characters)
+        {
+            var lead = minus ? "-" : "";
+            var besides = Around(lead, part => part.Kind == PartKind.General ? "" : part.Text).Text.Length;
+            var general = characters is { } width ? NumberText.General(magnitude, width - besides, culture) : NumberText.General(magnitude, culture);
+            return general is null ? NotShown : Around(lead, part => part.Kind == PartKind.General ? general : part.Text);
+        }
+
+        /// <summary>The number as a fraction (ADR-0830): the whole number, and the fraction or as many spaces where there is none.</summary>
+        private (string Text, bool CannotShow, NumberFormatFill? Fill) FormatFraction(double magnitude, bool minus)
+        {
+            var shape = _fraction!;
+            var (whole, numerator, denominator) = shape.Fixed is { } given
+                ? (Math.Floor(magnitude), Math.Round((magnitude - Math.Floor(magnitude)) * given, MidpointRounding.AwayFromZero), given)
+                : NumberFormatFraction.Of(magnitude, PortableMath.PowWhole(10, shape.DenominatorDigits) - 1);
+            if (numerator == denominator && shape.Fixed is not null)
+            {
+                whole++;
+                numerator = 0;
+            }
+            if (!shape.Mixed)
+            {
+                numerator += whole * denominator;
+                whole = 0;
+            }
+            // Past 2^53 a double no longer holds each whole number, and the digits would be made up.
+            if (whole > MostWhole || numerator > MostWhole) return NotShown;
+            var none = shape.Mixed && numerator == 0;
+            var lead = minus && (whole > 0 || numerator > 0) ? "-" : "";
+            static string Digits(double number) => ((long)number).ToString(CultureInfo.InvariantCulture);
+            var over = none ? "" : Digits(numerator);
+            var under = none ? "" : Digits(denominator);
+            var fraction = shape.Pads
+                ? over.PadLeft(shape.NumeratorDigits) + (none ? " " : "/") + under.PadRight(shape.DenominatorDigits)
+                : none ? "" : over + "/" + under;
+            var wholeDigits = whole == 0 && !none ? "" : Digits(whole);
+            var wholeAt = _integerPlaceholders;
+            return Around(lead, part =>
+            {
+                if (part.Kind == PartKind.Fraction) return fraction;
+                if (part.Kind != PartKind.Digit) return part.Text;
+                // The placeholders of the whole number take its digits right-aligned; those past them go with the first.
+                var from = wholeDigits.Length - wholeAt;
+                var digits = wholeAt == _integerPlaceholders ? wholeDigits[..Math.Max(0, from + 1)] : from < 0 ? "" : wholeDigits[from].ToString();
+                wholeAt--;
+                return digits.Length > 0 ? digits : part.Code == '0' ? "0" : part.Code == '?' ? " " : "";
+            });
+        }
+
+        private const double MostWhole = 9_007_199_254_740_991;
+
+        /// <summary>
+        /// The number in this section's digits, or not shown where its percent signs scale it past the largest double,
         /// which no digits can show: the cell cannot show it and TEXT is <c>#VALUE!</c>, as for a date out of range.
         /// </summary>
-        private string? FormatDigits(double magnitude, bool minus, CultureInfo culture)
+        private (string Text, bool CannotShow, NumberFormatFill? Fill) FormatDigits(double magnitude, bool minus, CultureInfo culture)
         {
             // One power for both, so percent signs and thousands commas that cancel never overflow or underflow on the way.
             var shift = 2 * Percent - 3 * _scale;
             var value = shift >= 0 ? magnitude * PortableMath.PowWhole(10, shift) : magnitude / PortableMath.PowWhole(10, -shift);
-            if (!double.IsFinite(value)) return null;
+            if (!double.IsFinite(value)) return NotShown;
             string integerDigits;
             string fractionDigits;
             var exponent = 0;
             if (_exponentPlaceholders > 0)
             {
-                (integerDigits, fractionDigits, exponent) = Scientific(value, _fractionPlaceholders);
+                (integerDigits, fractionDigits, exponent) = Scientific(value, _fractionPlaceholders, _integerPlaceholders);
             }
             else
             {
@@ -1046,11 +1388,15 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
             var exponentAt = 0;
             var exponentDigits = Math.Abs(exponent).ToString(CultureInfo.InvariantCulture).PadLeft(_exponentPlaceholders, '0');
             var inExponent = false;
+            NumberFormatFill? fill = null;
             afterPoint = false;
             foreach (var part in _parts)
             {
                 switch (part.Kind)
                 {
+                    case PartKind.Fill:
+                        fill = new NumberFormatFill(output.Length, part.Text[0]);
+                        break;
                     case PartKind.Digit when inExponent:
                         // All exponent digits come out at the first exponent placeholder.
                         if (exponentAt++ == 0) output.Append(exponentDigits);
@@ -1063,6 +1409,8 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         break;
                     case PartKind.DecimalPoint:
                         afterPoint = true;
+                        // With no placeholder before the point, the whole number stands there all the same: 3.14 in .00 is 3.14.
+                        if (_integerPlaceholders == 0) output.Append(integerDigits);
                         output.Append(format.NumberDecimalSeparator);
                         break;
                     case PartKind.Exponent:
@@ -1076,7 +1424,7 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         break;
                 }
             }
-            return output.ToString();
+            return (output.ToString(), false, fill);
         }
 
         private static string Group(string integer, NumberFormatInfo format)
@@ -1127,12 +1475,17 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
             return (integer, fraction);
         }
 
-        /// <summary>One integer digit, the fraction digits rounded half away from zero, and the exponent.</summary>
-        private static (string Integer, string Fraction, int Exponent) Scientific(double value, int fractionDigits)
+        /// <summary>
+        /// The integer digits, the fraction digits rounded half away from zero, and the exponent, which is a multiple
+        /// of the integer placeholders: any with one, and thousands' with the three of <c>##0.0E+0</c> (ADR-0830).
+        /// </summary>
+        private static (string Integer, string Fraction, int Exponent) Scientific(double value, int fractionDigits, int placeholders)
         {
             if (value == 0) return ("0", new string('0', fractionDigits), 0);
             var (mantissa, exponent) = Arithmetic.FifteenDigits(value);
-            var keep = Math.Min(1 + fractionDigits, 15);
+            // The integer digits past the first, at the exponent the digits have.
+            int Past() => ((exponent % placeholders) + placeholders) % placeholders;
+            var keep = Math.Min(1 + Past() + fractionDigits, 15);
             var digits = mantissa[..keep].ToCharArray();
             if (keep < 15 && mantissa[keep] >= '5')
             {
@@ -1154,17 +1507,26 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                     exponent++;
                 }
             }
-            var all = new string(digits).PadRight(1 + fractionDigits, '0');
-            return (all[..1], all[1..], exponent);
+            var more = Past();
+            var all = new string(digits).PadRight(1 + more + fractionDigits, '0')[..(1 + more + fractionDigits)];
+            return (all[..(1 + more)], all[(1 + more)..], exponent - more);
         }
 
-        private (string Text, bool CannotShow) FormatDate(double magnitude, bool minus, CultureInfo culture)
+        private (string Text, bool CannotShow, NumberFormatFill? Fill) FormatDate(double magnitude, bool minus, CultureInfo given)
         {
-            if (minus || magnitude >= DateSerial.Maximum + 1) return ("", true);
-            // To the second: a time is shown rounded to the nearest second.
-            var totalSeconds = (long)Math.Round(magnitude * 86_400, MidpointRounding.AwayFromZero);
+            if (minus || magnitude >= DateSerial.Maximum + 1) return NotShown;
+            // A section that names no language shows the Sheet's; one whose names the engine lacks was refused as the code was read.
+            var culture = _locale?.Names ?? given;
+            var japanese = culture.TwoLetterISOLanguageName == "ja";
+            // An era and a day named in Japanese belong to Japanese: under another culture what Excel shows is not known.
+            if (!japanese && _parts.Any(p => p is { Kind: PartKind.DateCode, Code: 'g' or 'a' })) return NotShown;
+            // To the second, or to the fraction of one the section shows: a time is shown rounded to its last digit.
+            var places = _parts.Where(p => p.Kind == PartKind.SecondFraction).Select(p => p.Count).DefaultIfEmpty(0).Max();
+            var units = (long)PortableMath.PowWhole(10, places);
+            var totalUnits = (long)Math.Round(magnitude * 86_400 * units, MidpointRounding.AwayFromZero);
+            var totalSeconds = totalUnits / units;
             var serial = (int)(totalSeconds / 86_400);
-            if (serial > DateSerial.Maximum) return ("", true);
+            if (serial > DateSerial.Maximum) return NotShown;
             var secondOfDay = (int)(totalSeconds % 86_400);
             var (year, month, day) = DateSerial.ToDate(serial);
             var hour = secondOfDay / 3600;
@@ -1173,11 +1535,22 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
             var names = culture.DateTimeFormat;
 
             var output = new StringBuilder();
+            NumberFormatFill? fill = null;
             for (var i = 0; i < _parts.Count; i++)
             {
                 var part = _parts[i];
                 switch (part.Kind)
                 {
+                    case PartKind.Fill:
+                        fill = new NumberFormatFill(output.Length, part.Text[0]);
+                        break;
+                    case PartKind.Elapsed:
+                        var elapsed = totalSeconds / (part.Code switch { 'h' => 3600, 'm' => 60, _ => 1 });
+                        output.Append(elapsed.ToString(CultureInfo.InvariantCulture).PadLeft(part.Count, '0'));
+                        break;
+                    case PartKind.SecondFraction:
+                        output.Append(culture.NumberFormat.NumberDecimalSeparator).Append((totalUnits % units).ToString(CultureInfo.InvariantCulture).PadLeft(places, '0').AsSpan(0, part.Count));
+                        break;
                     case PartKind.DateCode:
                         switch (part.Code)
                         {
@@ -1210,6 +1583,18 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                                 var shown = _twelveHour ? (hour % 12 == 0 ? 12 : hour % 12) : hour;
                                 output.Append(part.Count == 1 ? shown.ToString(CultureInfo.InvariantCulture) : shown.ToString("00", CultureInfo.InvariantCulture));
                                 break;
+                            case 'g':
+                                output.Append(NumberFormatLocale.EraOf(serial, year).Names[part.Count - 1]);
+                                break;
+                            case 'e':
+                                // The year of the era in Japanese, and the year itself in any other language, as Excel shows it.
+                                var yearShown = japanese ? NumberFormatLocale.EraOf(serial, year).Year : year;
+                                output.Append(japanese && yearShown == 1 && _locale is { WritesFirstYear: true } ? "元"
+                                    : yearShown.ToString(part.Count == 1 ? "0" : "00", CultureInfo.InvariantCulture));
+                                break;
+                            case 'a':
+                                output.Append((part.Count == 3 ? names.AbbreviatedDayNames : names.DayNames)[DateSerial.DayOfWeek(serial)]);
+                                break;
                             default:
                                 output.Append(part.Count == 1 ? second.ToString(CultureInfo.InvariantCulture) : second.ToString("00", CultureInfo.InvariantCulture));
                                 break;
@@ -1217,7 +1602,7 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         break;
                     case PartKind.AmPm:
                         var afternoon = hour >= 12;
-                        output.Append(part.Text.Length == 5
+                        output.Append(_locale?.Names is not null && japanese && part.Text.Length == 5 ? (afternoon ? "午後" : "午前") : part.Text.Length == 5
                             ? (afternoon ? part.Text[3..5] : part.Text[..2])
                             : (afternoon ? part.Text[2..3] : part.Text[..1]));
                         break;
@@ -1226,7 +1611,7 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
                         break;
                 }
             }
-            return (output.ToString(), false);
+            return (output.ToString(), false, fill);
         }
 
         /// <summary>An <c>m</c> is minutes right after an hour code or right before a seconds code, as in Excel.</summary>
@@ -1234,13 +1619,13 @@ public sealed class NumberFormat : IEquatable<NumberFormat>
         {
             for (var i = index - 1; i >= 0; i--)
             {
-                if (_parts[i].Kind != PartKind.DateCode) continue;
+                if (_parts[i].Kind is not (PartKind.DateCode or PartKind.Elapsed)) continue;
                 if (_parts[i].Code == 'h') return true;
                 break;
             }
             for (var i = index + 1; i < _parts.Count; i++)
             {
-                if (_parts[i].Kind != PartKind.DateCode) continue;
+                if (_parts[i].Kind is not (PartKind.DateCode or PartKind.Elapsed)) continue;
                 return _parts[i].Code == 's';
             }
             return false;

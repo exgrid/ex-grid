@@ -1,8 +1,9 @@
 // What each Field List gesture means (ADR-0061), as pure functions from a layout to the next. The
 // component, a substituted Chrome and a server apply the same rules: a field stands at most once across
 // Filters, Rows and Columns and its settings travel with it; it may stand in Values any number of times;
-// Σ Values moves between Rows and Columns only and always stands last; and an index is where the entry is
-// inserted in the Area as it stands, the Area's count being its end. The C# engine's PivotLayoutEdits.
+// Σ Values stands in Rows or Columns only, at any place among their fields (ADR-0782); and an index is where the
+// entry is inserted among the Area's entries as they stand (`entriesIn`), Σ Values counted where it stands, the
+// entries' count being the end. The C# engine's PivotLayoutEdits.
 
 import { fieldMetas, numberFormatProblem, type PivotField } from '../fields/pivot-field';
 import { itemKeysEqual, publicKeyId, type PivotItemKey } from '../items/item-key';
@@ -10,18 +11,22 @@ import { elementAt } from '../must';
 import { resolveOptions, type PivotOptions } from '../report/labels';
 import { valueCaptions } from '../report/report';
 import { compareOrdinalIgnoringCase, isWhiteSpaceOnly } from '../text/casing';
-import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm } from './pivot-enums';
+import { fillWord } from '../words/pivot-words';
 import {
-    createPivotFieldPlacement, createPivotValueField, isItemCollapsed, labelFiltersEqual, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
-    withPlacement, type PivotFieldPlacement, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
+    endsBeforeStart, fieldGroupsEqual, groupNamed, noRoomForDays, pivotDateUnits, pivotFieldGroups, sameGroupOf, tooManyRanges, type PivotDateUnit, type PivotFieldGroup,
+} from './field-group';
+import { isPivotTimeline, type PivotAggregation, type PivotArea, type PivotAxis, type PivotReportForm, type PivotSlicer } from './pivot-enums';
+import {
+    createPivotFieldPlacement, createPivotLayout, createPivotValueField, dateFiltersEqual, filtersCarried, isItemCollapsed, labelFiltersEqual, pivotDateFilter, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
+    valuesPlace, withPlacement, type PivotFieldPlacement, type PivotDateFilter, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
 } from './pivot-layout';
 
 /** A placed entry of an Area, as the Field List shows it (ADR-0061): a field in Filters, Rows or Columns,
- * a Value Field, or Σ Values, whose index is −1 and which stands last in its Area. */
+ * a Value Field, or Σ Values, whose index is −1 wherever it stands among them. */
 export interface PivotEntry {
     /** The Area it stands in. */
     readonly area: PivotArea;
-    /** Its index in that Area's list; −1 for Σ Values. */
+    /** Its index in that Area's list of the layout; −1 for Σ Values. */
     readonly index: number;
 }
 
@@ -33,6 +38,15 @@ export function valuesPseudoField(axis: PivotAxis): PivotEntry {
 /** Whether an entry is Σ Values. */
 export function isValuesPseudoField(entry: PivotEntry): boolean {
     return entry.index === -1;
+}
+
+/** An Area's entries in the order the Field List shows them, Σ Values among them where it stands (ADR-0782): the
+ * entries the indexes of {@link placeField} and {@link moveEntry} count. */
+export function entriesIn(layout: PivotLayout, area: PivotArea): readonly PivotEntry[] {
+    const entries: PivotEntry[] = (area === 'values' ? layout.values : placementsIn(layout, area)).map((_, index) => Object.freeze({ area, index }));
+    const place = area === 'rows' || area === 'columns' ? valuesPlace(layout, area) : undefined;
+    if (place !== undefined) entries.splice(place, 0, valuesPseudoField(area === 'rows' ? 'rows' : 'columns'));
+    return Object.freeze(entries);
 }
 
 /** What the Field List reads of a field: its name, caption and declared type. */
@@ -97,21 +111,27 @@ function newValue(field: string, aggregation: PivotAggregation): PivotValueField
 }
 
 /** Ticking a field (ADR-0061): one standing nowhere goes to the end of Values when it is declared Number,
- * and to the end of Rows otherwise. A field already standing somewhere is left where it is. */
+ * and last among the fields of Rows otherwise, before Σ Values where that is innermost (ADR-0782); one in groups goes to
+ * Rows whatever it is declared (ADR-0783). A field already standing somewhere is left where it is. */
 export function tickField(layout: PivotLayout, field: PivotFieldInfo): PivotLayout {
     if (placementOf(layout, field.name) !== undefined || layout.values.some(v => v.field === field.name)) return layout;
-    return field.type === 'number'
+    return field.type === 'number' && groupNamed(layout.groups, field.name) === undefined
         ? withLayout(layout, { values: Object.freeze([...layout.values, newValue(field.name, defaultAggregation(field))]) })
-        : withLayout(layout, { rows: Object.freeze([...layout.rows, createPivotFieldPlacement(field.name)]) });
+        : insert(layout, 'rows', createPivotFieldPlacement(field.name), lastFieldIndex(layout, 'rows'));
+}
+
+// The index that puts a field last among an Area's fields and leaves an innermost Σ Values innermost (ADR-0782): where
+// an edit that names no place puts one.
+function lastFieldIndex(layout: PivotLayout, area: PivotArea): number {
+    const entries = entriesIn(layout, area);
+    const last = entries.at(-1);
+    return last !== undefined && isValuesPseudoField(last) ? entries.length - 1 : entries.length;
 }
 
 /** Unticking a field: it leaves every Area it stands in, each of its Value Fields included (ADR-0061). */
 export function untickField(layout: PivotLayout, field: string): PivotLayout {
-    let result = withLayout(layout, {
-        filters: Object.freeze(layout.filters.filter(p => p.field !== field)),
-        rows: Object.freeze(layout.rows.filter(p => p.field !== field)),
-        columns: Object.freeze(layout.columns.filter(p => p.field !== field)),
-    });
+    let result = layout;
+    for (let at = placementOf(result, field); at !== undefined; at = placementOf(result, field)) result = removePlacement(result, at.area, at.index);
     for (let i = result.values.length - 1; i >= 0; i--) {
         if (elementAt(result.values, i).field === field) result = removeValue(result, i);
     }
@@ -120,9 +140,10 @@ export function untickField(layout: PivotLayout, field: string): PivotLayout {
 
 /** A field dropped from the list of fields on an Area at `index` (ADR-0061): in Values it is a new Value
  * Field, whatever else it stands in; in Filters, Rows or Columns it is placed there, moving out of
- * whichever of them it stood in, with its settings. */
+ * whichever of them it stood in, with its settings. A group with a name of its own takes no place in Values, where a
+ * field is the source's (ADR-0783): the layout is the one given. */
 export function placeField(layout: PivotLayout, field: PivotFieldInfo, area: PivotArea, index: number): PivotLayout {
-    if (area === 'values') return insertValue(layout, newValue(field.name, defaultAggregation(field)), index);
+    if (area === 'values') return isOwnGroup(layout, field.name) ? layout : insertValue(layout, newValue(field.name, defaultAggregation(field)), index);
     checkArea(area);
     const at = placementOf(layout, field.name);
     if (at !== undefined) return moveEntry(layout, at, area, index, field);
@@ -133,16 +154,11 @@ export function placeField(layout: PivotLayout, field: PivotFieldInfo, area: Piv
  * A placed entry dropped on an Area at `index` (ADR-0061). Within its own Area it is a reorder. A field
  * moving between Filters, Rows and Columns keeps its settings; one moving to Values leaves its Area and
  * becomes a Value Field; a Value Field moving to another Area leaves Values and its field is placed there.
- * Σ Values moves between Rows and Columns only — anywhere else it stays — and always stands last. `field`
- * is the dragged entry's field, whose declared type decides a new Value Field's Aggregation; it is not read
+ * Σ Values moves within and between Rows and Columns only (ADR-0782); anywhere else it stays. `field` is the dragged entry's field, whose declared type decides a new Value Field's Aggregation; it is not read
  * for Σ Values.
  */
 export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotArea, index: number, field: PivotFieldInfo | undefined): PivotLayout {
-    if (isValuesPseudoField(entry)) {
-        if (area === 'rows') return layout.valuesAxis === 'rows' ? layout : withLayout(layout, { valuesAxis: 'rows' });
-        if (area === 'columns') return layout.valuesAxis === 'columns' ? layout : withLayout(layout, { valuesAxis: 'columns' });
-        return layout;
-    }
+    if (isValuesPseudoField(entry)) return area === 'rows' || area === 'columns' ? moveValuesPseudoField(layout, area, index) : layout;
     if (field === undefined) throw new TypeError('A dragged field entry names its field.');
 
     if (entry.area === 'values') {
@@ -151,9 +167,12 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
         if (field.name !== value.field) throw new TypeError(`The dragged Value Field is '${value.field}', not '${field.name}'.`);
         if (area === 'values') return moveValue(layout, entry.index, index);
         const withoutValue = removeValue(layout, entry.index);
+        // Σ Values, which the index counts, may have left with the Value Field.
+        const values = placeIn(layout, area);
+        const target = values !== undefined && index > values && placeIn(withoutValue, area) === undefined ? index - 1 : index;
         const placed = placementOf(withoutValue, value.field);
-        if (placed !== undefined) return moveEntry(withoutValue, placed, area, index, field);
-        return insert(withoutValue, area, createPivotFieldPlacement(value.field), index);
+        if (placed !== undefined) return moveEntry(withoutValue, placed, area, target, field);
+        return insert(withoutValue, area, createPivotFieldPlacement(value.field), target);
     }
 
     checkArea(entry.area);
@@ -162,20 +181,22 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
     const placement = elementAt(from, entry.index);
     if (field.name !== placement.field) throw new TypeError(`The dragged field is '${placement.field}', not '${field.name}'.`);
     if (area === 'values') {
-        const without = replace(layout, entry.area, from.filter((_, i) => i !== entry.index));
+        if (isOwnGroup(layout, placement.field)) return layout;
+        const without = removePlacement(layout, entry.area, entry.index);
         return insertValue(without, newValue(placement.field, defaultAggregation(field)), index);
     }
     checkArea(area);
     if (area === entry.area) {
-        const target = clamp(index, from.length);
-        if (target === entry.index || target === entry.index + 1) return layout;
-        const reordered = from.filter((_, i) => i !== entry.index);
-        reordered.splice(target > entry.index ? target - 1 : target, 0, placement);
-        return replace(layout, area, reordered);
+        const entries = entriesIn(layout, area);
+        const at = entries.findIndex(candidate => candidate.index === entry.index);
+        const target = clamp(index, entries.length);
+        if (target === at || target === at + 1) return layout;
+        return insert(removePlacement(layout, area, entry.index), area, placement, target > at ? target - 1 : target);
     }
-    const removed = replace(layout, entry.area, from.filter((_, i) => i !== entry.index));
-    // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind.
-    const moved = area === 'filters' && isFiltered(placement) ? createPivotFieldPlacement(withoutFilters(placement)) : placement;
+    const removed = removePlacement(layout, entry.area, entry.index);
+    // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind. Its Date Filter
+    // goes with it (ADR-0882).
+    const moved = area === 'filters' && isFiltered(placement) ? createPivotFieldPlacement(withoutAxisFilters(placement)) : placement;
     return insert(removed, area, moved, index);
 }
 
@@ -188,9 +209,8 @@ export function removeEntry(layout: PivotLayout, entry: PivotEntry): PivotLayout
         return removeValue(layout, entry.index);
     }
     checkArea(entry.area);
-    const from = placementsIn(layout, entry.area);
-    checkIndex(from.length, entry.index);
-    return replace(layout, entry.area, from.filter((_, i) => i !== entry.index));
+    checkIndex(placementsIn(layout, entry.area).length, entry.index);
+    return removePlacement(layout, entry.area, entry.index);
 }
 
 /**
@@ -208,16 +228,27 @@ export function setHiddenItems(layout: PivotLayout, field: string, hidden: Itera
         set.push(key);
     }
     if (items.length > 0 && items.every(item => ids.has(publicKeyId(item)))) return refused(layout, 'hidesEveryItem');
-    return made(update(layout, field, p => createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: set })));
+    return made(update(layout, field, p => createPivotFieldPlacement({ ...besideOthers(layout, p), hiddenItems: set })));
 }
 
 function isFiltered(placement: PivotFieldPlacement): boolean {
     return placement.labelFilter !== undefined || placement.valueFilter !== undefined;
 }
 
-// The placement without its Label and Value Filters: a field carries one filter at a time (ADR-0641).
-function withoutFilters(placement: PivotFieldPlacement): PivotFieldPlacementInput {
+// The placement without the filters only a row or column field carries.
+function withoutAxisFilters(placement: PivotFieldPlacement): PivotFieldPlacementInput {
     const { labelFilter: _label, valueFilter: _value, ...rest } = placement;
+    return rest;
+}
+
+// The placement a filter is set on: with nothing else that filters it, since a field carries one filter at a time
+// (ADR-0641), or with all it carries where the layout lets it carry several (ADR-0882).
+function besideOthers(layout: PivotLayout, placement: PivotFieldPlacement): PivotFieldPlacementInput {
+    return layout.multipleFilters === true ? placement : withoutEveryFilter(placement);
+}
+
+function withoutEveryFilter(placement: PivotFieldPlacement): PivotFieldPlacementInput {
+    const { labelFilter: _label, valueFilter: _value, dateFilter: _date, hiddenItems: _hidden, ...rest } = placement;
     return rest;
 }
 
@@ -226,10 +257,47 @@ function withoutValueFilter(placement: PivotFieldPlacement): PivotFieldPlacement
     return rest;
 }
 
+/** Everything that filters a field taken away, as Clear Filter does: its Hidden Items and each filter it carries. */
+export function clearFilters(layout: PivotLayout, field: string): PivotLayout {
+    return update(layout, field, p => {
+        return filtersCarried(p) === 0 ? p : createPivotFieldPlacement(withoutEveryFilter(p));
+    });
+}
+
+/** Whether a field of the layout carries more than one filter, which only a layout that allows it does (ADR-0882). */
+export function carriesSeveralFilters(layout: PivotLayout): boolean {
+    return [...layout.filters, ...layout.rows, ...layout.columns].some(placement => filtersCarried(placement) > 1);
+}
+
+/** Whether a field may carry several filters at once: Excel's "Allow multiple filters per field" (ADR-0882). Refused
+ * turned off while a field carries several, which would drop some of them and change the figures unasked. */
+export function setMultipleFilters(layout: PivotLayout, allowed: boolean): PivotLayout {
+    if ((layout.multipleFilters === true) === allowed) return layout;
+    if (allowed) return withLayout(layout, { multipleFilters: true });
+    if (carriesSeveralFilters(layout)) throw new TypeError('A field of the layout carries several filters; clear all but one before a field may carry one alone (ADR-0882).');
+    const { multipleFilters: _allowed, ...rest } = layout;
+    return Object.freeze(rest);
+}
+
+/** The Date Filter of a field of dates, as Date Filters… applies it, or `undefined` for none (ADR-0882). It clears the
+ * field's other filters, unless the layout lets a field carry several. A field in any Area but Values carries one. */
+export function setDateFilter(layout: PivotLayout, field: string, filter: PivotDateFilter | undefined): PivotLayout {
+    return update(layout, field, p => {
+        if (filter === undefined) {
+            if (p.dateFilter === undefined) return p;
+            const { dateFilter: _dropped, ...rest } = p;
+            return createPivotFieldPlacement(rest);
+        }
+        const checked = pivotDateFilter(filter.comparison, filter.value, filter.value2);
+        if (dateFiltersEqual(p.dateFilter, checked)) return p;
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), dateFilter: checked });
+    });
+}
+
 /**
- * A field's Label Filter, as Label Filters… applies it, or `undefined` as Clear Filter removes it
- * (ADR-0641). A field carries one filter at a time, so setting one clears the field's Hidden Items. Refused
- * for a field in Filters, which carries none.
+ * A field's Label Filter, as Label Filters… applies it, or `undefined` for none (ADR-0641). It clears the field's other
+ * filters and its Hidden Items, unless the layout lets a field carry several (ADR-0882). Refused for a field in Filters,
+ * which carries none.
  */
 export function setLabelFilter(layout: PivotLayout, field: string, filter: PivotLabelFilter | undefined): PivotLayout {
     const at = placementOf(layout, field);
@@ -242,13 +310,13 @@ export function setLabelFilter(layout: PivotLayout, field: string, filter: Pivot
         }
         const checked = pivotLabelFilter(filter.comparison, filter.value, filter.value2);
         if (labelFiltersEqual(p.labelFilter, checked)) return p;
-        return createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], labelFilter: checked });
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), labelFilter: checked });
     });
 }
 
 /**
- * A field's Value Filter, as Value Filters… or Top 10… applies it, or `undefined` as Clear Filter removes it
- * (ADR-0641). Setting one clears the field's Hidden Items and Label Filter. Refused for a field in Filters, and
+ * A field's Value Filter, as Value Filters… or Top 10… applies it, or `undefined` for none (ADR-0641). It clears the
+ * field's other filters and its Hidden Items, unless the layout lets a field carry several (ADR-0882). Refused for a field in Filters, and
  * for a Value Field the layout does not have.
  */
 export function setValueFilter(layout: PivotLayout, field: string, filter: PivotValueFilter | undefined): PivotLayout {
@@ -261,8 +329,41 @@ export function setValueFilter(layout: PivotLayout, field: string, filter: Pivot
             throw new RangeError(`The layout has ${layout.values.length} Value Fields, and the Value Filter names ${checked.value}.`);
         }
         if (valueFiltersEqual(p.valueFilter, checked)) return p;
-        return createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], valueFilter: checked });
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), valueFilter: checked });
     });
+}
+
+/**
+ * A field's slicer, as Add as Slicer and Remove Slicer set it, or `undefined` for none (ADR-0881). A field that stands
+ * nowhere among Filters, Rows and Columns is placed last in Filters, since what filters a report stands in an Area; one
+ * that has its slicer taken away stays where it stands, and its filter with it. A timeline's level is changed the same way
+ * (ADR-0883).
+ */
+export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout {
+    if (placementOf(layout, field) === undefined) {
+        return slicer === undefined ? layout : insert(layout, 'filters', createPivotFieldPlacement({ field, slicer }), layout.filters.length);
+    }
+    return update(layout, field, p => {
+        if (p.slicer === slicer) return p;
+        const { slicer: _held, ...rest } = p;
+        return createPivotFieldPlacement(slicer === undefined ? rest : { ...rest, slicer });
+    });
+}
+
+/** Whether a field shows its Items with no data, as Excel's "Show items with no data" sets it (ADR-0885). */
+export function setShowItemsWithNoData(layout: PivotLayout, field: string, show: boolean): PivotLayout {
+    return update(layout, field, p => {
+        if ((p.showItemsWithNoData === true) === show) return p;
+        const { showItemsWithNoData: _held, ...rest } = p;
+        return createPivotFieldPlacement({ ...rest, showItemsWithNoData: show });
+    });
+}
+
+/** What a value cell with no value shows, or nothing for empty text (ADR-0885). */
+export function setEmptyCells(layout: PivotLayout, text: string): PivotLayout {
+    if ((layout.emptyCells ?? '') === text) return layout; // oxlint-disable-line ex-grid/no-stand-in-default -- a layout that says nothing shows nothing
+    const { emptyCells: _held, ...rest } = layout;
+    return createPivotLayout({ ...rest, emptyCells: text });
 }
 
 /** A field's Item order — Sort A to Z, Z to A, or by a Value Field. */
@@ -329,6 +430,149 @@ export function setValueField(layout: PivotLayout, index: number, value: PivotVa
  */
 export function pivotValueCaptions(layout: PivotLayout, fields: readonly PivotField[], options?: PivotOptions): readonly string[] {
     return valueCaptions(layout.values, fieldMetas(fields), resolveOptions(options));
+}
+
+// ---- Group… and Ungroup (ADR-0783) --------------------------------------------------------------
+
+/** What Group… is given: ranges of one width, or the units of dates chosen, with a start and an end where the boxes hold
+ * one (ADR-0783). `days` is of the unit `day`. */
+export type PivotGrouping =
+    | { readonly kind: 'range'; readonly width: number; readonly start?: number; readonly end?: number }
+    | { readonly kind: 'date'; readonly units: readonly PivotDateUnit[]; readonly days?: number; readonly start?: string; readonly end?: string };
+
+/** Why a grouping's start, end and size do not go together (ADR-0783): the end is before the start; ranges so narrow that
+ * numbers as large as a bound do not tell one from the next; ranges of days the calendar has no room for beside a bound. */
+export type PivotGroupingProblem = 'endsBeforeStart' | 'tooNarrow' | 'noRoom';
+
+/** Why {@link setGrouping} would refuse the bounds of `grouping`, for a panel to say in its reader's words before it is
+ * applied; `undefined` where they go together. */
+export function pivotGroupingProblem(grouping: PivotGrouping): PivotGroupingProblem | undefined {
+    if (grouping.kind === 'range') {
+        const { start, end, width } = grouping;
+        if (start !== undefined && end !== undefined && end < start) return 'endsBeforeStart';
+        return [start, end].some(bound => bound !== undefined && tooManyRanges(bound, width)) ? 'tooNarrow' : undefined;
+    }
+    const { start, end, days } = grouping;
+    if (start !== undefined && end !== undefined && endsBeforeStart(start, end)) return 'endsBeforeStart';
+    return days !== undefined && days > 1 && noRoomForDays(days, start, end) ? 'noRoom' : undefined;
+}
+
+/** How a layout groups a field of the source, or `undefined` where it does not: what Group… opens with. */
+export function groupingOf(layout: PivotLayout, field: string): PivotGrouping | undefined {
+    const its = groupsOf(layout, field);
+    const first = its[0];
+    if (first === undefined) return undefined;
+    if (first.kind === 'range') return Object.freeze({ kind: 'range', width: first.width, ...bounds(first.start, first.end) });
+    const units = its.flatMap(group => (group.kind === 'date' ? [group.unit] : []));
+    const days = its.flatMap(group => (group.kind === 'date' && group.days !== undefined ? [group.days] : []))[0];
+    return Object.freeze({
+        kind: 'date', units: Object.freeze(pivotDateUnits.filter(unit => units.includes(unit))), ...(days === undefined ? {} : { days }), ...bounds(first.start, first.end),
+    });
+}
+
+/**
+ * A field of the source grouped, as Group… applies it, or `undefined` as Ungroup does (ADR-0783).
+ *
+ * Ranges, and the smallest unit of dates, take the field's own place; each larger unit is a field of its own, *Years
+ * (Date)* in the report's words, placed before the next smaller one. Applied again, a larger unit still chosen keeps its
+ * place and its name, and one no longer chosen leaves. Ungrouping takes them all away, and leaves the field where it
+ * stands. A setting that names an Item goes where the Items change with the groups: the field's Hidden Items, toggled
+ * Items and filters, and a Value Field shown against one of its Items, which shows No Calculation again. A layout
+ * grouped so already is the layout given.
+ */
+export function setGrouping(layout: PivotLayout, field: string, grouping: PivotGrouping | undefined, fields: readonly PivotField[], options?: PivotOptions): PivotLayout {
+    const source = fields.find(candidate => candidate.name === field);
+    if (source === undefined || source.group !== undefined) throw new TypeError(`'${field}' is no field of the source, and only those are grouped (ADR-0783).`);
+    const before = groupsOf(layout, field);
+    const after = grouping === undefined ? [] : groupsMade(layout, source, grouping, before, fields, options);
+    if (before.length === after.length && after.every(group => before.some(held => fieldGroupsEqual(held, group)))) return layout;
+    const groups = Object.freeze([...(layout.groups ?? []).filter(group => group.field !== field), ...after]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+    const { groups: _groups, ...rest } = layout;
+    let result: PivotLayout = Object.freeze(groups.length === 0 ? rest : { ...rest, groups });
+    for (const name of new Set([field, ...before.map(group => group.name)])) {
+        if (name !== field && !after.some(group => group.name === name)) {
+            const at = placementOf(result, name);
+            if (at !== undefined) result = removePlacement(result, at.area, at.index);
+            result = withoutBaseField(result, name, () => true);
+        } else if (!sameGroupOf(name, before, after)) {
+            if (placementOf(result, name) !== undefined) {
+                result = update(result, name, p => {
+                    const { slicer, ...kept } = withoutEveryFilter(p);
+                    // A timeline is of dates, and the field now holds groups (ADR-0883).
+                    return createPivotFieldPlacement({ ...kept, ...(slicer === undefined || isPivotTimeline(slicer) ? {} : { slicer }), toggledItems: [] });
+                });
+            }
+            result = withoutBaseField(result, name, value => typeof value.baseItem === 'object');
+        }
+    }
+    // Each larger unit new to the layout, the smallest first, before the unit after it.
+    for (let i = after.length - 2; i >= 0; i--) {
+        const name = elementAt(after, i).name;
+        if (placementOf(result, name) !== undefined || before.some(group => group.name === name)) continue;
+        const next = placementOf(result, elementAt(after, i + 1).name);
+        if (next !== undefined) result = insertBefore(result, next, createPivotFieldPlacement(name));
+    }
+    return result;
+}
+
+function groupsOf(layout: PivotLayout, field: string): readonly PivotFieldGroup[] {
+    return (layout.groups ?? []).filter(group => group.field === field); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+}
+
+function bounds<T>(start: T | undefined, end: T | undefined): { start?: T; end?: T } {
+    return { ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) };
+}
+
+// Whether a name is a group's own, and no field's of the source: it takes no place in Values.
+function isOwnGroup(layout: PivotLayout, name: string): boolean {
+    const group = groupNamed(layout.groups, name);
+    return group !== undefined && group.field !== name;
+}
+
+// The groups Group… makes of a field, the largest unit first, each named.
+function groupsMade(layout: PivotLayout, source: PivotField, grouping: PivotGrouping, before: readonly PivotFieldGroup[], fields: readonly PivotField[],
+    options: PivotOptions | undefined): readonly PivotFieldGroup[] {
+    const field = source.name;
+    // The last group takes the field's own place where the field stands somewhere, or stood in groups there.
+    const inPlace = placementOf(layout, field) !== undefined || before.some(group => group.name === field);
+    if (grouping.kind === 'range') {
+        const held = before.find(group => group.kind === 'range');
+        return pivotFieldGroups([{ kind: 'range', name: inPlace || held === undefined ? field : held.name, field, width: grouping.width, ...bounds(grouping.start, grouping.end) }]);
+    }
+    const units = pivotDateUnits.filter(unit => grouping.units.includes(unit));
+    if (units.length === 0) throw new TypeError(`'${field}' is grouped by at least one unit of dates (ADR-0783).`);
+    const words = resolveOptions(options);
+    const taken = new Set([...fields.map(each => each.name), ...(layout.groups ?? []).map(group => group.name)]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+    return pivotFieldGroups(units.map((unit, i) => {
+        const held = before.find(group => group.kind === 'date' && group.unit === unit);
+        const last = i === units.length - 1;
+        let name = last && (inPlace || held === undefined) ? field : held?.name;
+        if (name === undefined || (!last && name === field)) {
+            const wanted = fillWord(words.word('group-field-name'), words.word(`group-unit-${unit}`), source.caption);
+            name = wanted;
+            for (let number = 2; taken.has(name); number++) name = `${wanted} ${number}`;
+            taken.add(name);
+        }
+        return { kind: 'date' as const, name, field, unit, ...(unit === 'day' && grouping.days !== undefined ? { days: grouping.days } : {}), ...bounds(grouping.start, grouping.end) };
+    }));
+}
+
+// The layout with each Value Field calculated in a Base Field that is gone, or against an Item it no longer has, showing
+// No Calculation: another Item would be another figure (ADR-0783).
+function withoutBaseField(layout: PivotLayout, name: string, named: (value: PivotValueField) => boolean): PivotLayout {
+    if (!layout.values.some(value => value.baseField === name && named(value))) return layout;
+    return withLayout(layout, {
+        values: Object.freeze(layout.values.map(value => {
+            if (value.baseField !== name || !named(value)) return value;
+            const { baseField: _field, baseItem: _item, showValuesAs: _shown, ...rest } = value;
+            return createPivotValueField(rest);
+        })),
+    });
+}
+
+// A field placed just before another of its Area, on the same side of Σ Values.
+function insertBefore(layout: PivotLayout, at: { readonly area: PivotArea; readonly index: number }, placement: PivotFieldPlacement): PivotLayout {
+    return insert(layout, at.area, placement, entriesIn(layout, at.area).findIndex(entry => entry.index === at.index));
 }
 
 // ---- The Layout menu (ADR-0061) -----------------------------------------------------------------
@@ -447,10 +691,43 @@ function clamp(index: number, count: number): number {
     return Math.min(Math.max(index, 0), count);
 }
 
+// The layout with Σ Values after `place` of its axis' fields: innermost, which the layout says by naming no position,
+// where that is all of them.
+function withValuesPlace(layout: PivotLayout, place: number): PivotLayout {
+    const { valuesPosition: _position, ...rest } = layout;
+    return place >= placementsIn(layout, layout.valuesAxis).length ? Object.freeze(rest) : Object.freeze({ ...rest, valuesPosition: place });
+}
+
+// Where Σ Values stands among an Area's fields, or `undefined` where it stands in another or nowhere.
+function placeIn(layout: PivotLayout, area: PivotArea): number | undefined {
+    return area === 'rows' || area === 'columns' ? valuesPlace(layout, area) : undefined;
+}
+
+// `index` counts the Area's entries, Σ Values among them: a field dropped before it moves it one along, and one dropped
+// after it stands inside its blocks.
 function insert(layout: PivotLayout, area: PivotArea, placement: PivotFieldPlacement, index: number): PivotLayout {
     const list = [...placementsIn(layout, area)];
-    list.splice(clamp(index, list.length), 0, placement);
-    return replace(layout, area, list);
+    const values = placeIn(layout, area);
+    const at = clamp(index, list.length + (values === undefined ? 0 : 1));
+    const after = values !== undefined && at > values;
+    list.splice(after ? at - 1 : at, 0, placement);
+    const inserted = replace(layout, area, list);
+    return values === undefined ? inserted : withValuesPlace(inserted, after ? values : values + 1);
+}
+
+function removePlacement(layout: PivotLayout, area: PivotArea, index: number): PivotLayout {
+    const values = placeIn(layout, area);
+    const removed = replace(layout, area, placementsIn(layout, area).filter((_, i) => i !== index));
+    return values === undefined ? removed : withValuesPlace(removed, index < values ? values - 1 : values);
+}
+
+function moveValuesPseudoField(layout: PivotLayout, axis: PivotAxis, index: number): PivotLayout {
+    const fields = placementsIn(layout, axis).length;
+    const at = valuesPlace(layout, axis);
+    if (at === undefined && layout.valuesAxis === axis) return layout;
+    if (at === undefined) return withValuesPlace(withLayout(layout, { valuesAxis: axis }), clamp(index, fields));
+    const target = clamp(index, fields + 1);
+    return target === at || target === at + 1 ? layout : withValuesPlace(layout, target > at ? target - 1 : target);
 }
 
 function insertValue(layout: PivotLayout, value: PivotValueField, index: number): PivotLayout {
@@ -479,8 +756,11 @@ function moveValue(layout: PivotLayout, from: number, index: number): PivotLayou
 
 function removeValue(layout: PivotLayout, index: number): PivotLayout {
     const values = Object.freeze(layout.values.filter((_, i) => i !== index));
+    // Σ Values leaves with the second-to-last Value Field, and stands innermost when it comes back (ADR-0782).
+    const { valuesPosition: _position, ...innermost } = layout;
+    const removed = values.length < 2 ? Object.freeze({ ...innermost, values }) : withLayout(layout, { values });
     // An order by the removed Value Field falls back to its label, in the same direction.
-    return remap(withLayout(layout, { values }), old => (old === index ? undefined : old > index ? old - 1 : old));
+    return remap(removed, old => (old === index ? undefined : old > index ? old - 1 : old));
 }
 
 function remap(layout: PivotLayout, map: (old: number) => number | undefined): PivotLayout {

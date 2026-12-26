@@ -1,3 +1,5 @@
+using ExGrid.Data;
+
 namespace ExPivot.Engine;
 
 /// <summary>
@@ -130,6 +132,34 @@ public sealed class PivotAnswer
         if (_rests is null || _rests[cell] < 0)
             return null;
         return new PivotAnswerRest(_rests[cell] / 2, _rests[cell] % 2 == 0 ? PivotRestSide.Before : PivotRestSide.After);
+    }
+
+    /// <summary>
+    /// The leaves given merged into one set of records, as a total of a report merges the leaves beneath it (ADR-0066): the
+    /// sum of their sums and their variances merged, never a total of totals, so what is read of it is what the records
+    /// themselves would give (ADR-0762). A leaf given twice is counted twice.
+    /// </summary>
+    /// <param name="query">The question this answers.</param>
+    /// <param name="leaves">The leaves, each by its index.</param>
+    /// <exception cref="InvalidOperationException">This answers another question, or holds Level Aggregates, whose cells
+    /// overlap.</exception>
+    public PivotLeafTotal Merged(PivotQuery query, IEnumerable<int> leaves)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(leaves);
+        if ((IsLevels ? "it holds Level Aggregates, whose cells overlap" : Mismatch(query)) is { } mismatch)
+            throw new InvalidOperationException($"The answer does not answer the question: {mismatch} (ADR-0066).");
+        var into = _values.Select(values => new PartColumns(values.Parts, 1)).ToArray();
+        var records = 0L;
+        foreach (var leaf in leaves)
+        {
+            records += RecordsAt(leaf);
+            for (var v = 0; v < into.Length; v++)
+                into[v].Merge(0, _values[v].Columns, leaf);
+        }
+        foreach (var columns in into)
+            columns.Canonicalize(1);
+        return new PivotLeafTotal(records, into);
     }
 
     /// <summary>
@@ -300,13 +330,35 @@ public sealed class PivotAnswerRest
     public PivotRestSide Side { get; }
 }
 
+/// <summary>Some leaves of an answer merged into one set of records (<see cref="PivotAnswer.Merged"/>).</summary>
+public sealed class PivotLeafTotal
+{
+    private readonly PartColumns[] _values;
+
+    internal PivotLeafTotal(long recordCount, PartColumns[] values)
+    {
+        RecordCount = recordCount;
+        _values = values;
+    }
+
+    /// <summary>How many records the leaves hold, whatever their values.</summary>
+    public long RecordCount { get; }
+
+    /// <summary>An Aggregation of a field in Values over the leaves' records.</summary>
+    /// <param name="value">The field, by its place in the question.</param>
+    /// <param name="aggregation">The Aggregation; one that reads a part the question did not ask for throws.</param>
+    public AggregateResult Read(int value, PivotAggregation aggregation) => (uint)value < (uint)_values.Length
+        ? _values[value].ResultAt(0, aggregation)
+        : throw new ArgumentOutOfRangeException(nameof(value), value, $"The question has {_values.Length} fields in Values.");
+}
+
 /// <summary>One row or column field of an answer (ADR-0066): its Items and each leaf's Item.</summary>
 public sealed class PivotAnswerAxis
 {
     private readonly PivotItemKey[] _items;
 
-    internal PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, int leafCount, bool levels = false)
-        : this(field, items, itemOfLeaf)
+    internal PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, int leafCount, bool levels = false, bool wholeNumbers = false)
+        : this(field, items, itemOfLeaf, wholeNumbers)
     {
         for (var leaf = 0; leaf < leafCount; leaf++)
         {
@@ -315,8 +367,9 @@ public sealed class PivotAnswerAxis
         }
     }
 
-    private PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf)
+    private PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, bool wholeNumbers)
     {
+        WholeNumbers = wholeNumbers;
         Field = field;
         _items = items;
         ItemOfLeaf = itemOfLeaf;
@@ -325,7 +378,12 @@ public sealed class PivotAnswerAxis
     /// <summary>An axis the bundled source assembled, whose every leaf names one of
     /// <paramref name="items"/> by construction: not walked again to check it, which a source's
     /// answer read from elsewhere is.</summary>
-    internal static PivotAnswerAxis Made(string field, PivotItemKey[] items, int[] itemOfLeaf) => new(field, items, itemOfLeaf);
+    internal static PivotAnswerAxis Made(string field, PivotItemKey[] items, int[] itemOfLeaf, bool wholeNumbers) => new(field, items, itemOfLeaf, wholeNumbers);
+
+    /// <summary>Whether every number of the field is whole over all the data, for a field the question groups into ranges:
+    /// its labels are then <c>0-9</c> and not <c>0-10</c> (ADR-0783). False where it is not grouped so, or was not
+    /// said.</summary>
+    public bool WholeNumbers { get; }
 
     /// <summary>The Pivot Field's name.</summary>
     public string Field { get; }
@@ -419,6 +477,42 @@ public sealed class PivotAnswerValues
     /// <summary>The sum of squared deviations from the mean of a leaf's numbers.</summary>
     public double M2At(int leaf) => (Columns.Variances ?? throw NotCarried(PivotParts.Variance))[At(leaf)].M2;
 
+    /// <summary>Each distinct Item among a leaf's values that are not Blank, and how many records carry
+    /// it (ADR-0880), in the order they were met. A cell of Level Aggregates carries
+    /// <see cref="DistinctCountAt"/> in its place.</summary>
+    public IReadOnlyList<KeyValuePair<PivotItemKey, long>> ItemTallyAt(int leaf)
+    {
+        var at = Tallied(leaf, PivotParts.ItemTally);
+        return Columns.ItemTallies![at] is { } tally ? [.. tally.Entries] : [];
+    }
+
+    /// <summary>Each distinct number among a leaf's values, and how many records carry it (ADR-0880), in
+    /// the order they were met. A cell of Level Aggregates carries <see cref="MedianAt"/> in its
+    /// place.</summary>
+    public IReadOnlyList<KeyValuePair<PivotNumber, long>> NumberTallyAt(int leaf)
+    {
+        var at = Tallied(leaf, PivotParts.NumberTally);
+        return Columns.NumberTallies![at] is { } tally ? [.. tally.Entries] : [];
+    }
+
+    /// <summary>How many distinct Items are among a leaf's values that are not Blank.</summary>
+    public long DistinctCountAt(int leaf)
+        => (Parts & PivotParts.ItemTally) != 0 ? Columns.DistinctCountAt(At(leaf)) : throw NotCarried(PivotParts.ItemTally);
+
+    /// <summary>The median of a leaf's numbers, or null for a leaf of no number, or of one that is not
+    /// finite.</summary>
+    public PivotNumber? MedianAt(int leaf)
+        => (Parts & PivotParts.NumberTally) != 0 ? Columns.MedianAt(At(leaf)) : throw NotCarried(PivotParts.NumberTally);
+
+    private int Tallied(int leaf, PivotParts part)
+    {
+        if ((Parts & part) == 0)
+            throw NotCarried(part);
+        if (Columns.Figures)
+            throw new InvalidOperationException($"The answer's cells carry the figures of '{Field}', and not their Tallies (ADR-0880).");
+        return At(leaf);
+    }
+
     private int At(int leaf) => PivotAnswerAxis.Check(leaf, _leafCount);
 
     private InvalidOperationException NotCarried(PivotParts part)
@@ -451,6 +545,7 @@ public sealed class PivotAnswerBuilder
     private readonly Dictionary<LeafKey, int> _windowOf = [];
     private int[] _rests = new int[16];
     private bool? _levels;
+    private readonly HashSet<string> _wholeNumbers = new(StringComparer.Ordinal);
     private bool _built;
 
     /// <summary>Starts an answer to <paramref name="query"/> under a Source Version.</summary>
@@ -539,6 +634,20 @@ public sealed class PivotAnswerBuilder
         return cell;
     }
 
+    /// <summary>Says that every number of a field the question groups into ranges is whole over all the data, not over
+    /// the leaves alone (ADR-0783): its ranges are then labelled <c>0-9</c> and not <c>0-10</c>. Refuses a field the
+    /// question does not group so.</summary>
+    /// <param name="field">The name the group is placed under.</param>
+    public void SetWholeNumbers(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (_built)
+            throw new InvalidOperationException("This answer has been built already.");
+        if (_query.Groups.Named(field) is not PivotRangeGroup || !_query.Rows.Concat(_query.Columns).Any(placed => placed.Field == field))
+            throw new ArgumentException($"The question groups no row or column field '{field}' into ranges (ADR-0783).", nameof(field));
+        _wholeNumbers.Add(field);
+    }
+
     /// <summary>
     /// Adds a sibling set answered as a window, and returns its index (ADR-0370 section 3): the
     /// children of the row group <paramref name="parentRows"/> names, of which
@@ -618,8 +727,11 @@ public sealed class PivotAnswerBuilder
         if (_levels is null)
         {
             _levels = true;
-            foreach (var parts in _values)
+            for (var v = 0; v < _values.Length; v++)
             {
+                // Nothing is set yet: the first cell comes now. A cell carries what its Tallies answer
+                // (ADR-0880).
+                var parts = _values[v] = new PartColumns(_values[v].Parts, 16, figures: true);
                 if (parts.Sums is not null)
                     parts.TrackAbsolutes();
             }
@@ -713,6 +825,86 @@ public sealed class PivotAnswerBuilder
     public void SetVariance(int leaf, int value, double mean, double m2)
         => (Columns(leaf, value).Variances ?? throw NotAsked(value, PivotParts.Variance))[leaf] = new VariancePart { Mean = mean, M2 = m2 };
 
+    /// <summary>A field's Tally of Items at a leaf (ADR-0880): each distinct Item among its values that
+    /// are not Blank, and how many of its records carry it, as <c>GROUP BY</c> over the leaf's fields and
+    /// this one answers. An Item given twice is counted together.</summary>
+    /// <param name="leaf">The leaf.</param>
+    /// <param name="value">The field, by its place in the question's Values.</param>
+    /// <param name="items">Each distinct Item and its records.</param>
+    public void SetItemTally(int leaf, int value, IEnumerable<KeyValuePair<PivotItemKey, long>> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var columns = Columns(leaf, value);
+        CheckTallied("Tally of Items", nameof(SetDistinctCount));
+        var tallies = columns.ItemTallies ?? throw NotAsked(value, PivotParts.ItemTally);
+        tallies[leaf] = TallyOf(items, item => item.Kind == PivotItemKind.Blank
+            ? throw new ArgumentException("A Tally of Items holds no Blank: a Blank is no value (ADR-0880).", nameof(items))
+            : item);
+    }
+
+    /// <summary>A field's Tally of numbers at a leaf (ADR-0880): each distinct number among its values,
+    /// and how many of its records carry it.</summary>
+    /// <param name="leaf">The leaf.</param>
+    /// <param name="value">The field, by its place in the question's Values.</param>
+    /// <param name="numbers">Each distinct number and its records.</param>
+    public void SetNumberTally(int leaf, int value, IEnumerable<KeyValuePair<PivotNumber, long>> numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        var columns = Columns(leaf, value);
+        CheckTallied("Tally of numbers", nameof(SetMedian));
+        var tallies = columns.NumberTallies ?? throw NotAsked(value, PivotParts.NumberTally);
+        tallies[leaf] = TallyOf(numbers, Finite);
+    }
+
+    /// <summary>A field's count of distinct Items at a cell of Level Aggregates (ADR-0880), as
+    /// <c>COUNT(DISTINCT …)</c> answers it.</summary>
+    public void SetDistinctCount(int leaf, int value, long count)
+    {
+        var columns = Columns(leaf, value);
+        CheckFigured(nameof(SetItemTally));
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        (columns.DistinctCounts ?? throw NotAsked(value, PivotParts.ItemTally))[leaf] = count;
+    }
+
+    /// <summary>A field's median at a cell of Level Aggregates (ADR-0880); a cell of no number, or of
+    /// one that is not finite, is given none.</summary>
+    public void SetMedian(int leaf, int value, PivotNumber median)
+    {
+        var columns = Columns(leaf, value);
+        CheckFigured(nameof(SetNumberTally));
+        (columns.Medians ?? throw NotAsked(value, PivotParts.NumberTally))[leaf] = Finite(median);
+    }
+
+    private static Tally<T>? TallyOf<T>(IEnumerable<KeyValuePair<T, long>> values, Func<T, T> read)
+        where T : notnull
+    {
+        var numbering = new MetNumbering<T>();
+        Tally<T>? tally = null;
+        foreach (var (value, count) in values)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+            tally = (tally ?? new(numbering)).With(numbering.NumberOf(read(value)), count);
+        }
+        return tally;
+    }
+
+    private static PivotNumber Finite(PivotNumber number)
+        => number.IsExact ? number
+            : !double.IsFinite(number.Value) ? throw new ArgumentOutOfRangeException(nameof(number), number, "The number is not finite, and is in no Tally and no median (ADR-0880).")
+            : number.Value == 0 ? PivotNumber.Double(0) : number; // -0 is 0
+
+    private void CheckTallied(string what, string instead)
+    {
+        if (_levels == true)
+            throw new InvalidOperationException($"A cell of Level Aggregates carries no {what}; it is given its figure with {instead} (ADR-0880).");
+    }
+
+    private void CheckFigured(string instead)
+    {
+        if (_levels != true)
+            throw new InvalidOperationException($"A leaf carries a Tally, which its totals are merged from; it is given it with {instead} (ADR-0880).");
+    }
+
     /// <summary>The answer; or, when more leaves were added than the question allows, the refusal
     /// a source gives for them (ADR-0066). A builder builds once.</summary>
     public PivotAnswer Build()
@@ -722,15 +914,22 @@ public sealed class PivotAnswerBuilder
         _built = true;
         if (LeafCount > _query.MaxLeaves)
             return PivotAnswer.Refused(PivotSourceRefusal.TooManyLeaves(_query.MaxLeaves));
-        foreach (var parts in _values)
-            parts.Finish(LeafCount);
+        for (var v = 0; v < _values.Length; v++)
+        {
+            _values[v].Finish(LeafCount);
+            for (var leaf = 0; leaf < LeafCount; leaf++)
+            {
+                if (_values[v].TallyProblem(leaf) is { } problem)
+                    throw new InvalidOperationException($"Leaf {leaf} of '{_query.Values[v].Field}' {problem} (ADR-0880).");
+            }
+        }
         var levels = _levels == true;
         var rows = new PivotAnswerAxis[_query.Rows.Count];
         var columns = new PivotAnswerAxis[_query.Columns.Count];
         for (var level = 0; level < _levelCount; level++)
         {
             var field = level < rows.Length ? _query.Rows[level].Field : _query.Columns[level - rows.Length].Field;
-            var axis = new PivotAnswerAxis(field, [.. _items[level]], _itemOfLeaf[level], LeafCount, levels);
+            var axis = new PivotAnswerAxis(field, [.. _items[level]], _itemOfLeaf[level], LeafCount, levels, _wholeNumbers.Contains(field));
             if (level < rows.Length)
                 rows[level] = axis;
             else

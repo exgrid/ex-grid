@@ -1,0 +1,64 @@
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+@implements IDisposable
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle2">Price</MudText>
+        <MudSpacer />
+        <MudSwitch T="bool" @bind-Value="_live" Label="Live" Color="Color.Success" />
+    </ToolBarContent>
+    <ChildContent>
+        <ExChart Definition="_chart" Title="Price" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private readonly PriceFeed _feed = new();
+    private readonly CancellationTokenSource _stop = new();
+    private ChartDefinition _chart = default!;
+    private bool _live = true;
+
+    protected override void OnInitialized() =>
+        _chart = new ChartDefinition(ChartAxis.Dates(), [ChartSeries.Of("price", "Price", SeriesKind.Level, _feed.SoFar()) with { FromZero = false, FormatCode = "0.00" }]);
+
+    // What came, and no more: the chart it is put into has the rest, and lets go of what is older than ninety minutes.
+    private void Show(ChartPoint price) =>
+        _chart = _chart.Updated(ChartUpdate.Of("price", price) with
+        {
+            From = price.X - 90 / 1440.0,
+            ReferenceLines = [new ReferenceLine("Last") { At = price.Y }],
+        });
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            _ = ListenAsync(_stop.Token);
+    }
+
+    private async Task ListenAsync(CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(600));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                if (!_live)
+                    continue;
+                Show(_feed.Next());
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page went.
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

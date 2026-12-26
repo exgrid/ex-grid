@@ -3,8 +3,8 @@
   <PropertyGroup>
     <!-- Single-target net10.0; newer runtimes load it as-is (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <Description>ExSheet's .xlsx support: a workbook read into a Workbook Document, every worksheet a Sheet with its constants and Formulas, beside an Open Report of what the file held that was not carried, and a Workbook written back to a file, each Formula with its Value. Anything that would change a Value is refused by name, naming the Sheet and the cell. No component, so a server converts files with no Blazor in the process. Ships at the same version as ExSheet.Engine and ExGrid.Data.Xlsx, and depends on exactly those versions.</Description>
-    <PackageTags>excel;xlsx;spreadsheet;sheet;workbook;openxml</PackageTags>
+    <Description>ExSheet's .xlsx support: a workbook read into a Workbook Document, every worksheet a Sheet with its constants and Formulas, beside an Open Report of what the file held that was not carried, and a Workbook written back to a file, each Formula with its Value; and a CSV opened and saved, a code such as 00123 kept as it is written. Anything that would change a Value is refused by name, naming the Sheet and the cell. No component, so a server converts files with no Blazor in the process. Ships at the same version as ExSheet.Engine and ExGrid.Data.Xlsx, and depends on exactly those versions.</Description>
+    <PackageTags>excel;xlsx;csv;spreadsheet;sheet;workbook;openxml</PackageTags>
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
@@ -13,6 +13,17 @@
          documents. It references no component, and neither package it references knows it exists. -->
     <ProjectReference Include="..\ExGrid.Data.Xlsx\ExGrid.Data.Xlsx.csproj" />
     <ProjectReference Include="..\ExSheet.Engine\ExSheet.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The family's own reading of a date, the same on every .NET (ADR-0560). -->
+    <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
+    <Using Include="ExGrid.Readings" />
+    <!-- Which number formats show a date, as ExGrid.Data.Xlsx reads them too (ADR-1002). -->
+    <Compile Include="..\Shared\Workbooks\*.cs" LinkBase="Workbooks" />
+    <Using Include="ExGrid.Workbooks" />
+    <!-- How wide a text is, as the family's written worksheets count it: a CSV's columns open by it (ADR-1003). -->
+    <Compile Include="..\Shared\Exports\TextWidth.cs" LinkBase="Exports" />
   </ItemGroup>
 
   <ItemGroup>

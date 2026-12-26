@@ -85,6 +85,6 @@ public sealed class PivotDetails
     /// <param name="cancellationToken">Cancels the question.</param>
     public ValueTask<PivotDetailPage> DetailsAsync(int start, int count, CancellationToken cancellationToken = default)
         => _details(
-            new PivotDetailsQuery(Query.SourceVersion, Query.RowItems, Query.ColumnItems, Query.HiddenItems, start, count) { HiddenPaths = Query.HiddenPaths },
+            new PivotDetailsQuery(Query.SourceVersion, Query.RowItems, Query.ColumnItems, Query.HiddenItems, start, count) { HiddenPaths = Query.HiddenPaths, Groups = Query.Groups },
             cancellationToken);
 }

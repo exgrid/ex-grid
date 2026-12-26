@@ -114,8 +114,6 @@ internal static class PortableRegex
     }
 
     /// <summary>The pattern in .NET's syntax, meaning what it means to PCRE2; <see langword="null"/> when it uses a construct outside the accepted set.</summary>
-    internal static string? Translate(string pattern) => Translate(pattern, out _);
-
     /// <param name="pattern">The pattern, in PCRE2's syntax.</param>
     /// <param name="unicode">Whether it uses a Unicode class (<c>\d \w \s \b \p{…}</c>), whose reading of a character outside the Basic Multilingual Plane differs between the two engines.</param>
     private static string? Translate(string pattern, out bool unicode)

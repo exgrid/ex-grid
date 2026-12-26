@@ -1,4 +1,5 @@
 @page "/exsheet/functions"
+@using ExGrid.Docs.Examples.Sheet
 @using global::ExSheet.Engine
 
 @* ExSheet's functions (ADR-0110, ADR-0047), a reference page: every function the engine supports, from its
@@ -21,6 +22,14 @@
     <p class="docs-muted">
         Where the engine cannot give Excel's answer for an argument, it gives an Error Value rather than a different
         answer: see <a href="exsheet/formulas#supported-functions">Formulas</a>.
+    </p>
+    <p class="docs-muted">
+        The functions new in 0.7.0 follow Microsoft's pages and have not been compared with Excel itself yet: the
+        distributions, the database, financial, matrix and regression functions, <code>LAMBDA</code> and the functions that
+        take one, <code>REGEXTEST</code> and its kin, <code>VSTACK</code> and its kin, and the others the Release Notes name.
+        The report <code>GROUPBY</code> and <code>PIVOTBY</code> lay out is read from published accounts of Excel, so a total
+        or a label may stand elsewhere than in Excel. A difference that the comparison finds is corrected in the version
+        after it.
     </p>
     <p class="docs-muted">
         The functions a platform's math library would answer (EXP, LN, LOG, LOG10, POWER, the trigonometric and the
@@ -48,6 +57,145 @@
         <p class="docs-notes-none">No supported function's name or description holds “@_filter”.</p>
     }
 
+    <DocsSection Title="Functions at work">
+        @* The Examples of the functions, by kind. *@
+        <DocsExample Title="Statistics" Builtin="typeof(SalesStatistics)" Mud="typeof(SalesStatisticsMud)" Files="@(["Examples/Sheet/WeeklySales.cs"])">
+            Type another figure in column C and every statistic follows it. <code>FREQUENCY</code> in I2 spills one count more
+            than there are bins: the last counts the weeks above them all. <code>FORECAST.LINEAR</code> reads the line of least
+            squares that <code>SLOPE</code> gives the steepness of.
+        </DocsExample>
+        <DocsExample Title="Lookup, information and calendar" Builtin="typeof(OrderCalendar)" Mud="typeof(OrderCalendarMud)" Files="@(["Examples/Sheet/SupplierOrders.cs"])">
+            Change a supplier in B2 to B9: <code>LOOKUP(2,1/(B2:B9="Aoki"),C2:C9)</code> answers from the last row that
+            meets the condition. <code>WORKDAY.INTL</code> counts five workdays on with Sundays off, and <code>FORMULATEXT</code>
+            in A12 to A17 shows the Formula beside its answer.
+        </DocsExample>
+        <DocsExample Title="Whole numbers, matrices and conversions" Builtin="typeof(PackingSums)" Mud="typeof(PackingSumsMud)" Files="@(["Examples/Sheet/PackingPlan.cs"])">
+            Change a carton's size in C2 to C5: <code>QUOTIENT</code> counts the full cartons and <code>CEILING</code> rounds
+            the order up to whole ones. Row 9 solves the two weights with <code>MMULT(MINVERSE(B7:C8),D7:D8)</code>. ExSheet
+            computes <code>MDETERM</code> and <code>MINVERSE</code> exactly and rounds once, so a matrix of whole numbers with
+            no inverse is always <code>#NUM!</code>, where Excel's rounding can leave a very large number.
+        </DocsExample>
+        <DocsExample Title="Database functions and regression" Builtin="typeof(CriteriaAndTrend)" Mud="typeof(CriteriaAndTrendMud)" Files="@(["Examples/Sheet/VisitRecords.cs"])">
+            Change the criteria in A2 to B3: the two of one row must both hold, and the rows are alternatives. A region is
+            found by how it begins, so <code>N</code> finds North as well. <code>LINEST</code> gives the slope and the
+            constant of the line through visits and sales, and <code>TREND</code> what it expects at 70 visits.
+        </DocsExample>
+        <DocsExample Title="Probability distributions" Builtin="typeof(Distributions)" Mud="typeof(DistributionsMud)" Files="@(["Examples/Sheet/FillingWeights.cs"])">
+            Change the target, the deviation or a weight. <code>NORM.DIST</code> gives the share of packs under 495 g,
+            <code>NORM.INV</code> the weight 99% stay under, and <code>T.TEST</code> how likely the two lines are to
+            differ this much by chance. Each answer is the mathematically exact one, rounded once, down to a tail as
+            small as the last row's. Excel computes these by approximations of its own, so its last digits can differ.
+        </DocsExample>
+        <DocsExample Title="Arrays put together" Builtin="typeof(ReshapingArrays)" Mud="typeof(ReshapingArraysMud)" Files="@(["Examples/Sheet/StackingTables.cs"])">
+            Change a figure of either table, or a Formula under a bold label. <code>VSTACK</code> puts one table under the
+            other, and the functions that follow take what it gives: <code>CHOOSECOLS</code> the columns,
+            <code>TAKE</code> the last rows. A result that needs more cells spills into them.
+        </DocsExample>
+        <DocsExample Title="Texts taken apart" Builtin="typeof(SplittingTexts)" Mud="typeof(SplittingTextsMud)" Files="@(["Examples/Sheet/ContactEntries.cs"])">
+            Change an entry. <code>TEXTSPLIT</code> cuts it at each delimiter, <code>TEXTBEFORE</code> and
+            <code>TEXTAFTER</code> keep one side, and <code>REGEXEXTRACT</code> finds the phone number by its shape.
+            The patterns are PCRE2's, as Excel's are. One that ExSheet does not read, and an accented letter under
+            <code>\w</code>, whose answer depends on a setting Excel does not publish, are refused with
+            <code>#VALUE!</code>.
+        </DocsExample>
+        <DocsExample Title="Loans, rates and depreciation" Builtin="typeof(LoansAndRates)" Mud="typeof(LoansAndRatesMud)" Files="@(["Examples/Sheet/FinancingPlan.cs"])">
+            Change the loan, a date or a cash flow. <code>IPMT</code> and <code>PPMT</code> split each payment, and
+            <code>IRR</code> and <code>XIRR</code> find the rate at which the project is worth nothing, exactly. Type
+            <code>-20000</code> in the project's last row: the money changes direction twice, so there may be two rates
+            or none, and <code>IRR</code> is refused with <code>#VALUE!</code> where Excel would show one figure or none.
+            <a href="exsheet/formulas">Formulas</a> says how far Excel's own search is off.
+        </DocsExample>
+        <DocsExample Title="Bonds and bills" Builtin="typeof(Bonds)" Mud="typeof(BondsMud)" Files="@(["Examples/Sheet/BondDesk.cs"])">
+            Change a price, a coupon or a date. <code>YIELD</code> is the exact yield at the price typed, and
+            <code>PRICE</code> says what a yield one percentage point higher does to it. Bond B matures on the last day of June, so its
+            coupons fall on the last days of June and December. Type 2 as a <code>basis</code>: the yield is refused with
+            <code>#VALUE!</code>, because Microsoft's page counts the days of such a coupon period in two ways, and the
+            coupon dates still answer.
+        </DocsExample>
+        <DocsExample Title="A calculation of your own, with LAMBDA" Builtin="typeof(Lambdas)" Mud="typeof(LambdasMud)" Files="@(["Examples/Sheet/RegionTargets.cs"])">
+            Each of <code>E2</code>, <code>F2</code>, <code>G2</code> and <code>H2</code> is one Formula for the four regions.
+            <code>BYROW</code> hands its <code>LAMBDA</code> one row at a time, and <code>SUM</code> alone stands for a
+            <code>LAMBDA</code> that sums. <code>H2</code> names a calculation, <code>pay</code>, and calls it twice: with the
+            bonus above the total in <code>B13</code>, and without it below, where <code>ISOMITTED</code> tells that it was left
+            out. Change a figure or a rate, or type a function of your own:
+            <code>=LAMBDA(x,y,x*(1+y))(200,10%)</code>.
+        </DocsExample>
+        <DocsExample Title="Grouped totals in one Formula" Builtin="typeof(Groupings)" Mud="typeof(GroupingsMud)" Files="@(["Examples/Sheet/SalesByRegion.cs"])">
+            Change a sale, a region or a quarter, and the three tables follow. <code>F1</code> totals each region, the largest
+            first. <code>F8</code> sets the regions against the quarters with <code>PIVOTBY</code>, and leaves a crossing with no
+            sales blank. <code>F14</code> groups by region and product, with a total of each region and each group's part of the
+            whole. In an empty cell such as <code>A16</code>, a <code>LAMBDA</code> totals as you say:
+            <code>=GROUPBY(A2:A13,D2:D13,LAMBDA(v,MAX(v)-MIN(v)))</code>.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Functions of your own">
+        <p>
+            Your application can declare functions beside Excel's: a fee schedule, a check digit, a figure your server
+            holds. A Formula calls one by its name, completion lists it with your sentence, and the hint names its
+            arguments. Under React, <code>functions</code> takes them, each with the <code>calculate</code> that
+            answers. Blazor's <code>Functions</code> takes the same declaration, and names a function exported from a
+            JavaScript module your application serves, because a Formula is computed in the browser and at once, on
+            Blazor Server too.
+        </p>
+        <DocsExample Builtin="typeof(CustomFunctions)" Mud="typeof(CustomFunctionsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/DeskSums.cs", "wwwroot/js/desk-functions.js"])">
+            Change a trade or its desk, or a digit of an ISIN. Type <code>=DESK.</code> in an empty cell to see the three
+            functions listed, and <code>=DESK.FEE(A2,</code> to see the desks it takes. <code>DESK.REPAY</code> answers
+            an array, which spills. Type <code>=DESK.FEE("a lot","house")</code>: the engine answers
+            <code>#VALUE!</code> without calling the function.
+        </DocsExample>
+        <ul>
+            <li>
+                <b>The name</b> is letters, digits, <code>.</code> and <code>_</code>. A name Excel has is refused, even
+                one ExSheet does not support, and so is one that reads as a cell. A prefix with a dot, as here, keeps yours
+                apart from what Excel adds later.
+            </li>
+            <li>
+                <b>Each argument says what it takes</b>: a number, a text, a boolean, a Value as it stands, or a range. It
+                is read as Excel's own functions read theirs, and the first Error Value among them is the answer, unless
+                the argument asks for Error Values. A wrong count of arguments is <code>#VALUE!</code>.
+            </li>
+            <li>
+                <b>The answer</b> is a number, a text, a boolean, an Error Value (<code>call.error('#N/A')</code>), or rows
+                of them. What your function throws, or an answer that is none of these, refuses the Formula: the cell shows
+                <code>#VALUE!</code>, no <code>IFERROR</code> hides it, and <code>onFunctionFailed</code>, Blazor's
+                <code>OnFunctionFailed</code>, tells you the cell and what was thrown.
+            </li>
+            <li>
+                <b>Data that has not come</b>: answer <code>call.error('#GETTING_DATA')</code>. Once it has come, call
+                <code>recalculateFunctions('DESK.FEE')</code>, or <code>RecalculateFunctionsAsync</code>, and the Formulas
+                that call it are calculated again. A function cannot answer a promise. One declared <code>volatile</code>
+                is calculated at every change, as <code>NOW</code> is.
+            </li>
+            <li>
+                <b>A <a href="exsheet/formatting#conditional-formatting">conditional format</a>'s rule calls them too</b>,
+                as <code>=DESK.FEE($A2,$B2)&gt;40</code>. The cells are judged again when a function is declared, taken
+                away or recalculated. A rule whose function throws or waits for its data colours nothing, and
+                <code>onFunctionFailed</code> names the cell it was judged for. Excel does not have your function, so in
+                an <code>.xlsx</code> file such a rule colours nothing there.
+            </li>
+            <li>
+                <b>So does a <a href="exsheet/workbook#data-validation">data validation</a>'s</b>: a rule of
+                <code>=DESK.ISIN(A2)</code> stops an ISIN whose check digit is wrong as it is typed. A function that throws
+                or waits for its data lets the entry in.
+            </li>
+            <li>
+                <b>Declare them once, outside a render</b>: a function is the same one while it is the same object, and a
+                new one calculates its Formulas again. Blazor's are set as the Sheet is made, which is shown once their
+                modules have loaded.
+            </li>
+            <li>
+                <b>They are code, never part of a document.</b> A document opened where they are not declared shows
+                <code>#NAME?</code>, and so does Excel once it calculates an <code>.xlsx</code> file that holds one; until
+                then it shows the figure ExSheet saved. Name them in the options of
+                <code>openXlsxWorkbook</code> (<code>customFunctions</code>) or of <code>XlsxWorkbookReader.ReadAsync</code>
+                (<code>XlsxOpenOptions.CustomFunctions</code>), and the Open Report does not list them as functions
+                ExSheet does not support.
+            </li>
+        </ul>
+    </DocsSection>
+
     @if (FunctionCatalogue.Pending.Count > 0)
     {
         <section class="docs-section" id="@PendingAnchor">
@@ -56,7 +204,7 @@
             </MudText>
             <p>
                 Excel functions the catalogue lists, which the engine does not answer yet: in a Formula each is
-                <code>#NAME?</code> today, which no Formula catches: <code>=IFERROR(NPV(0.1,A1:A3),0)</code> is not
+                <code>#NAME?</code> today, which no Formula catches: <code>=IFERROR(LEFTB(A1,2),0)</code> is not
                 0, and a cell that reads such a Formula is <code>#VALUE!</code>. Each links the place on the Roadmap
                 that holds the work on it.
             </p>

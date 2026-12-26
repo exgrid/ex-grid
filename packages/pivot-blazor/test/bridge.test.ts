@@ -71,6 +71,7 @@ const wire: WireSource = {
     countsItems: false,
     answersLevels: false,
     excludesPaths: true,
+    groupsFields: true,
 };
 
 /** A promise the test settles: `open` lets go what awaits it. */
@@ -90,7 +91,19 @@ describe('a C# Pivot Source seen from the browser (ADR-0370 sections 1 and 3)', 
             ['Region', 'text', undefined, ['West']],
             ['Amount', 'number', '#,##0.00', []],
         ]);
-        expect(source.features).toEqual(new PivotSourceFeatures(wire.aggregations, true, false, false, true));
+        expect(source.features).toEqual(new PivotSourceFeatures(wire.aggregations, true, false, false, true, true));
+    });
+
+    it('ADR-0783 (PV-73): asks .NET with the Field Groups of a question, and none of a source that groups no field', async () => {
+        const dotnet = new FakeDotNet();
+        const groups = [{ name: 'Amount', field: 'Amount', kind: 'range', width: 10 }] as const;
+        const grouped = pivotQuery({ rows: [{ field: 'Amount' }], groups });
+        await new DotNetPivotSource(dotnet, wire).aggregate(grouped);
+        expect(PivotJson.readQuery(String(dotnet.calls[0]?.args[2]))).toEqual(grouped);
+
+        const refused = await new DotNetPivotSource(dotnet, { ...wire, groupsFields: false }).aggregate(grouped);
+        expect(refused.refusal?.kind).toBe('groupsNotOffered');
+        expect(dotnet.calls.filter(call => call.method === 'Aggregate').length).toBe(1);
     });
 
     it('asks .NET each question as PivotJson, under its generation, and answers with what .NET answered', async () => {

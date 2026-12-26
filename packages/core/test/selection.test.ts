@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GridExtent } from '../src/selection/cell';
 import { edgeBandRowsPerTick } from '../src/selection/edge-band';
 import { HeldSelection } from '../src/selection/held';
+import { MergedRanges } from '../src/selection/merged-ranges';
 import { markedColumns, markedRows, wholeColumnRuns, wholeRowRuns } from '../src/selection/heading-marks';
 import { fromCorners, rangeCellCount, rangeContains, selectionRange, subtractArea, subtractCell } from '../src/selection/range';
 import { Selection } from '../src/selection/selection';
@@ -14,6 +15,8 @@ import { apply, type Step } from './gestures';
 
 interface SelectionCase {
     readonly extent?: readonly [number, number];
+    /** The cells merged under it (ADR-0877). */
+    readonly merged?: string | readonly RangeText[];
     readonly steps: readonly Step[];
 }
 
@@ -39,6 +42,8 @@ function holds(selection: Selection, expected: Record<string, unknown>, before: 
             case 'focus': expect(selection.focus, key).toEqual(nullable(value, readCell)); break;
             case 'extent': expect(selection.extent, key).toEqual(nullable(value, readCell)); break;
             case 'focusRange': expect(selection.focusRange, key).toEqual(nullable(value, readRange)); break;
+            case 'focusSpan': expect(selection.focusSpan, key).toEqual(nullable(value, readRange)); break;
+            case 'isOneCell': expect(selection.isOneCell, key).toBe(value); break;
             case 'cellCount': expect(selection.cellCount, key).toBe(value); break;
             case 'contains':
                 for (const c of value as CellText[]) expect(selection.contains(readCell(c)), `contains ${JSON.stringify(c)}`).toBe(true);
@@ -69,6 +74,9 @@ function holds(selection: Selection, expected: Record<string, unknown>, before: 
 
 const extentOf = (pair: readonly [number, number]): GridExtent => ({ rowCount: pair[0], columnCount: pair[1] });
 
+const merging = (extent: GridExtent, merged: string | readonly RangeText[]): GridExtent =>
+    ({ ...extent, mergedCells: merged === '' ? MergedRanges.none : MergedRanges.of(readRanges(merged)) });
+
 
 /** The Heading Mark's runs (ADR-0008): `columns` and `rows` it marks, and `wholeColumns` and `wholeRows` it
  * covers whole under the case's extent, or under `under` when the case names another. */
@@ -93,7 +101,8 @@ for (const file of [...caseFiles<SelectionCase>('selection', 'selection'), ...ca
         for (const c of file.cases) {
             it(c.name, () => {
                 expect.hasAssertions();
-                const extent = extentOf(c.extent ?? defined(file.extent, `the extent of ${file.file}`));
+                const cells = extentOf(c.extent ?? defined(file.extent, `the extent of ${file.file}`));
+                let extent = c.merged === undefined ? cells : merging(cells, c.merged);
                 const saved = new Map<string, Selection>();
                 let selection = Selection.empty;
                 let before = selection;
@@ -102,6 +111,9 @@ for (const file of [...caseFiles<SelectionCase>('selection', 'selection'), ...ca
                         holds(selection, step['expect'] as Record<string, unknown>, before, saved, extent);
                     } else if ('save' in step) {
                         saved.set(step['save'] as string, selection);
+                    } else if ('refit' in step) {
+                        extent = merging(cells, step['refit'] as string | readonly RangeText[]);
+                        selection = selection.refitted(extent);
                     } else if ('restore' in step) {
                         selection = savedAs(saved, step['restore']);
                     } else {

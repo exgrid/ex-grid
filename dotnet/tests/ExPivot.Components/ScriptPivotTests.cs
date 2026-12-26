@@ -61,17 +61,18 @@ public class ScriptPivotTests : BunitContext
     private static async Task<JsonElement> GrandTotalDetails(PivotSource source, int generation, params IReadOnlyList<PivotFieldItem>[] hiddenPaths)
     {
         var version = (await source.AggregateAsync(new PivotQuery(), Xunit.TestContext.Current.CancellationToken)).SourceVersion;
-        var payload = JsonSerializer.Serialize(new
-        {
-            generation,
-            title = "Details: Grand Total",
-            rowItems = Array.Empty<object>(),
-            columnItems = Array.Empty<object>(),
-            valueField = "Sum of Amount",
-            query = PivotJson.Write(new PivotDetailsQuery(version, start: 0, count: 100) { HiddenPaths = hiddenPaths }),
-        });
-        return Parsed(payload);
+        return Payload(generation, new PivotDetailsQuery(version, start: 0, count: 100) { HiddenPaths = hiddenPaths });
     }
+
+    private static JsonElement Payload(int generation, PivotDetailsQuery query) => Parsed(JsonSerializer.Serialize(new
+    {
+        generation,
+        title = "Details: Grand Total",
+        rowItems = Array.Empty<object>(),
+        columnItems = Array.Empty<object>(),
+        valueField = "Sum of Amount",
+        query = PivotJson.Write(query),
+    }));
 
     [Fact] // A11Y-20's note of 2026-10-30: the element the script mounts on is Busy and says it is mounting until the script attaches, and a refused script's says neither
     public void A11Y20_the_mount_is_busy_until_the_script_attaches_and_a_refused_one_is_not()
@@ -216,6 +217,22 @@ public class ScriptPivotTests : BunitContext
 
         var page = await taken!.DetailsAsync(0, 100, Xunit.TestContext.Current.CancellationToken);
         Assert.Equal(SalesData.Records.Where(sale => sale is not ({ Region: "East", Product: "Pears" } or { Region: "West", Product: "Plums" })), page.Records.Select(record => record.Record));
+    }
+
+    [Fact] // ADR-0783: the records a handler pages are those of the cell's groups
+    public async Task ADR0783_the_records_are_those_of_the_groups_a_cell_names()
+    {
+        var source = SalesData.Bundled();
+        PivotDetails? taken = null;
+        var cut = Pivot(source, ps => ps.Add(p => p.OnShowDetails, (PivotDetails details) => taken = details));
+        var version = (await source.AggregateAsync(new PivotQuery(), Xunit.TestContext.Current.CancellationToken)).SourceVersion;
+        var query = new PivotDetailsQuery(version, rowItems: [new("Amount (50)", PivotItemKey.Number(50))]) { Groups = [new PivotRangeGroup("Amount", 50, name: "Amount (50)")] };
+
+        await cut.InvokeAsync(() => Bridge().Value.Heard("showDetails", Payload(1, query)));
+
+        var page = await taken!.DetailsAsync(0, 100, Xunit.TestContext.Current.CancellationToken);
+        Assert.False(page.IsRefused);
+        Assert.Equal(SalesData.Records.Where(sale => sale.Amount is >= 50 and < 100), page.Records.Select(record => record.Record));
     }
 
     [Fact] // ADR-0059, spine rule 6: records whose handler was let go before they arrived are answered as not taken, and the browser opens them
@@ -421,6 +438,24 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal(day.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), item[1].GetProperty("bigint").GetString());
     }
 
+    [Fact] // ADR-0783 (PV-73), ADR-0412: the groups of a field are no Items its Order Key was given for, so none is asked for their keys
+    public async Task ADR0783_the_groups_of_a_field_with_an_order_key_cross_without_keys()
+    {
+        var source = PivotSource.From(SalesData.Records, [
+            new PivotField<Sale>("Day", PivotFieldType.Date, _ => new DateTime(2026, 10, 28)) { OrderKey = item => ((DateTime)item).Ticks },
+            .. SalesData.Fields,
+        ]);
+        Pivot(source);
+        var month = new PivotDateGroup("Day", PivotDateUnit.Month);
+
+        var answer = await Bridge().Value.Aggregate(1, 1, PivotJson.Write(new PivotQuery(rows: [new PivotQueryField("Day")]) { Groups = [month] }));
+        var page = await Bridge().Value.Items(1, 2, PivotJson.Write(new PivotItemsQuery("Day", PivotJson.ReadAnswer(answer).SourceVersion, max: 10) { Group = month }));
+
+        Assert.DoesNotContain('\n', answer);
+        Assert.DoesNotContain('\n', page);
+        Assert.Equal([PivotItemKey.Number(10)], PivotJson.ReadItemPage(page).Items);
+    }
+
     [Fact] // ADR-0412: a field's Order Key, a .NET function, crosses as the key of each Item an answer names, as the browser compares it
     public async Task ADR0412_an_order_key_crosses_as_each_answered_items_key()
     {
@@ -548,5 +583,121 @@ public class ScriptPivotTests : BunitContext
 
         var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
         Assert.Equal("de-CH-x-exgrid-pmrg45ln-mjsxeir2-pmrgo4tp-ovyceorc-e4rh27i", options.GetProperty("locale").GetString());
+    }
+
+    [Fact] // ADR-0784
+    public async Task The_Field_Lists_place_reaches_the_browser_in_either_order_and_when_it_leaves()
+    {
+        _pivot.SetupVoid("placeFieldList", _ => true).SetVoidResult();
+        var place = new PivotFieldListPlace();
+        var source = PivotSource.From(SalesData.Records, SalesData.Fields);
+
+        // The place first, then the pivot, which says it was given one as it attaches.
+        var list = Render<ExPivotFieldList>(ps => ps.Add(p => p.Place, place));
+        var pivot = Pivot(source, ps => ps.Add(p => p.FieldListPlace, place));
+        pivot.WaitForAssertion(() => Assert.Single(_pivot.Invocations["placeFieldList"]));
+        Assert.True(Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options").GetProperty("fieldListPlaced").GetBoolean());
+        Assert.NotNull(_pivot.Invocations["placeFieldList"][0].Arguments[0]);
+
+        // A second component takes the place over before the first is gone, whose going then says nothing.
+        var again = Render<ExPivotFieldList>(ps => ps.Add(p => p.Place, place));
+        pivot.WaitForAssertion(() => Assert.Equal(2, _pivot.Invocations["placeFieldList"].Count));
+        await list.InvokeAsync(list.Instance.Dispose);
+        await again.InvokeAsync(again.Instance.Dispose);
+        pivot.WaitForAssertion(() => Assert.Equal(3, _pivot.Invocations["placeFieldList"].Count));
+        Assert.Null(_pivot.Invocations["placeFieldList"][2].Arguments[0]);
+
+        // Without a place, the browser is told to stand it beside the report again.
+        pivot.Render(ps => ps.Add(p => p.FieldListPlace, null));
+        pivot.WaitForAssertion(() => Assert.False(Parsed(_pivot.Invocations["update"][^1].Arguments[0]).GetProperty("options").TryGetProperty("fieldListPlaced", out _)));
+    }
+
+    [Fact] // ADR-0886
+    public async Task ADR0886_a_print_and_a_picture_cross_with_their_options()
+    {
+        _pivot.Setup<string?>("print", _ => true).SetResult(null);
+        _pivot.Setup<string>("picture", _ => true).SetResult("""{"picture":3}""");
+        _pivot.Setup<IJSStreamReference>("takePicture", 3).SetResult(new Png([137, 80, 78, 71]));
+        var cut = Pivot(SalesData.Bundled());
+
+        await cut.InvokeAsync(() => cut.Instance.PrintAsync(new() { Title = "Sales", Paper = PivotPaper.Letter, Orientation = PivotPaperOrientation.Portrait }));
+        var print = Parsed(Assert.Single(_pivot.Invocations["print"]).Arguments[0]);
+        Assert.Equal(("Sales", "letter", "portrait"), (print.GetProperty("title").GetString(), print.GetProperty("paper").GetString(), print.GetProperty("orientation").GetString()));
+
+        Assert.Equal([137, 80, 78, 71], await cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 2 })));
+        Assert.Equal(2, Parsed(Assert.Single(_pivot.Invocations["picture"]).Arguments[0]).GetProperty("scale").GetDouble());
+    }
+
+    [Fact] // ADR-0886: neither is handed over cut or empty
+    public async Task ADR0886_a_report_or_a_picture_refused_in_the_browser_is_thrown_by_name()
+    {
+        _pivot.Setup<string?>("print", _ => true).SetResult("""{"refused":"table","message":"Too many Leaves.","kind":"sourceRefused"}""");
+        _pivot.Setup<string>("picture", _ => true).SetResult("""{"refused":"picture","message":"Too tall."}""");
+        var cut = Pivot(SalesData.Bundled());
+
+        var table = await Assert.ThrowsAsync<PivotTableException>(() => cut.InvokeAsync(() => cut.Instance.PrintAsync()));
+        Assert.Equal(("Too many Leaves.", PivotReportRefusalKind.SourceRefused), (table.Message, table.Refusal?.Kind));
+        var picture = await Assert.ThrowsAsync<PivotPictureException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync()));
+        Assert.Equal("Too tall.", picture.Message);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 0 })));
+    }
+
+    [Fact] // ADR-0888
+    public void ADR0888_the_custom_aggregations_offered_cross_as_the_data_they_are()
+    {
+        Pivot(SalesData.Bundled(), ps => ps.Add(p => p.CustomAggregations,
+        [
+            new("Average price", PivotExpression.Sum("Amount") / PivotExpression.Sum("Units")) { Fields = ["Amount"], NumberFormat = "0.00" },
+            new("Range", PivotExpression.Max() - PivotExpression.Min()),
+        ]));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.Equal(
+            """[{"name":"Average price","expression":{"divide":[{"sum":"Amount"},{"sum":"Units"}]},"fields":["Amount"],"numberFormat":"0.00"},{"name":"Range","expression":{"subtract":["max","min"]}}]""",
+            options.GetProperty("customAggregations").GetRawText());
+    }
+
+    [Fact] // ADR-0910 (PV-109)
+    public void ADR0910_the_field_lists_folders_cross_in_their_order_and_with_the_folders_in_them()
+    {
+        Pivot(SalesData.Bundled(), ps => ps.Add(p => p.FieldFolders,
+        [
+            new("Trade", "Units") { Open = true, Folders = [new("Where", "Region")] },
+        ]));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.Equal(
+            """[{"name":"Trade","fields":["Units"],"folders":[{"name":"Where","fields":["Region"],"folders":[],"open":false}],"open":true}]""",
+            options.GetProperty("fieldFolders").GetRawText());
+    }
+
+    [Fact] // ADR-0887
+    public async Task ADR0887_saved_reports_cross_with_their_layouts_and_what_the_user_asks_comes_back()
+    {
+        var saved = new List<PivotSavedReport>();
+        var deleted = new List<string>();
+        // Changed in place, as a component keeps a list: the next render still tells the browser.
+        var reports = new List<PivotSavedReport> { new("By region", new() { Rows = [new("Region")] }) };
+        var cut = Pivot(SalesData.Bundled(), ps => ps.Add(p => p.SavedReports, reports).Add(p => p.OnSaveReport, saved.Add).Add(p => p.OnDeleteReport, deleted.Add));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        var sent = Assert.Single(options.GetProperty("savedReports").EnumerateArray());
+        Assert.Equal(("By region", PivotLayoutJson.Write(reports[0].Layout)), (sent.GetProperty("name").GetString(), sent.GetProperty("layout").GetString()));
+        Assert.Superset(new HashSet<string?> { "saveReport", "deleteReport" }, options.GetProperty("hears").EnumerateArray().Select(kind => kind.GetString()).ToHashSet());
+
+        var layout = PivotLayoutJson.Write(new PivotLayout { Rows = [new("Country")] });
+        await cut.InvokeAsync(() => Bridge().Value.Heard("saveReport", System.Text.Json.JsonSerializer.SerializeToElement(new { name = "Mine", layout })));
+        await cut.InvokeAsync(() => Bridge().Value.Heard("deleteReport", System.Text.Json.JsonSerializer.SerializeToElement("By region")));
+        cut.WaitForAssertion(() => Assert.Equal("By region", Assert.Single(deleted)));
+        Assert.Equal("Mine", Assert.Single(saved).Name);
+        Assert.Equal(layout, PivotLayoutJson.Write(saved[0].Layout));
+
+        reports.Add(saved[0]);
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(2, Parsed(_pivot.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("savedReports").GetArrayLength()));
+    }
+
+    private sealed class Png(byte[] bytes) : IJSStreamReference
+    {
+        public long Length => bytes.Length;
+        public ValueTask<Stream> OpenReadStreamAsync(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => new(new MemoryStream(bytes));
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

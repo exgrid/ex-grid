@@ -4,9 +4,10 @@ import { defined } from '../src/must';
 import type { CopyFlavours } from '../src/clipboard/clipboard-data';
 import type { BrowserReports, FontLoadReport, ViewportReport } from '../src/dom/browser-reports';
 import type { VisualRect } from '../src/dom/menu-popover';
-import { measuredGlyphs, measuredWeights, runLength, type FontKey, type FontReading } from '../src/columns/measured-font';
+import { measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont } from '../src/columns/measured-font';
 import type { GridColumn } from '../src/dom/grid-column';
-import { GridView, type GridOptions } from '../src/dom/grid-view';
+import { GridView } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { FakeClock } from './fake-clock';
 
 export interface Trade {
@@ -28,15 +29,17 @@ export class Told implements BrowserReports {
     readonly clock = new FakeClock();
     #viewport: ((report: ViewportReport) => void) | undefined;
     #ceiling: ((px: number) => void) | undefined;
+    #ceilingTold: (() => void) | undefined;
 
     observeViewport(_scroller: HTMLElement, tell: (report: ViewportReport) => void): () => void {
         this.#viewport = tell;
         return () => { this.#viewport = undefined; };
     }
 
-    observeCeiling(_probe: HTMLElement, tell: (px: number) => void): () => void {
-        this.#ceiling = tell;
-        return () => { this.#ceiling = undefined; };
+    observeCeiling(_tallest: HTMLElement, _lower: readonly HTMLElement[], hear: (px: number) => void, tell: () => void): () => void {
+        this.#ceiling = hear;
+        this.#ceilingTold = tell;
+        return () => { this.#ceiling = this.#ceilingTold = undefined; };
     }
 
     /** The Device Pixel ratio told once, at attach. */
@@ -54,7 +57,17 @@ export class Told implements BrowserReports {
     }
 
     ceiling(px = 33_554_428): void {
+        this.hearCeiling(px);
+        this.tellCeiling();
+    }
+
+    /** The ceiling heard inside the browser's observation, before the task of `tellCeiling` lets the grid paint. */
+    hearCeiling(px: number): void {
         defined(this.#ceiling, 'the ceiling\'s listener')(px);
+    }
+
+    tellCeiling(): void {
+        defined(this.#ceilingTold, 'the ceiling\'s listener')();
     }
 
     #frames: (() => void)[] = [];
@@ -150,6 +163,33 @@ export class Told implements BrowserReports {
         return Promise.resolve(this.readable);
     }
 
+    /** Whether the page may write the clipboard without a copy event, as one served over plain HTTP may not (ADR-0980). */
+    clipboardWritable = true;
+
+    writesClipboard(_element: HTMLElement): boolean {
+        return this.clipboardWritable;
+    }
+
+    // Where a test holds the parts of a Large Copy, what lets the next one run.
+    #parts: { waiting: (() => void)[] } | undefined;
+
+    /** Holds the parts a Large Copy is made in, so a test stops between two of them (ADR-0980). */
+    holdParts(): void {
+        this.#parts = { waiting: [] };
+    }
+
+    /** Lets the parts held so far run, and every one after them. */
+    letPartsRun(): void {
+        const parts = this.#parts;
+        this.#parts = undefined;
+        parts?.waiting.forEach(run => { run(); });
+    }
+
+    nextTask(): Promise<void> {
+        const parts = this.#parts;
+        return parts === undefined ? new Promise(resolve => { setTimeout(resolve, 0); }) : new Promise(resolve => { parts.waiting.push(resolve); });
+    }
+
     async writeClipboard(_element: HTMLElement, flavours: Promise<CopyFlavours | undefined>): Promise<boolean> {
         this.writing += 1;
         const held = this.#held;
@@ -194,10 +234,14 @@ export class Told implements BrowserReports {
         return key.sizePx * share * (weight >= 700 ? 1.05 : 1);
     };
 
-    readFont(_element: HTMLElement, key: FontKey): FontReading {
+    /** The weight each of {@link fontReads} was read for: undefined for a grid's own font, read at every one (ADR-0875). */
+    readonly weightReads: (CellWeight | undefined)[] = [];
+
+    readFont(_element: HTMLElement, key: FontKey, weightRead?: CellWeight): FontReading {
         this.fontReads.push(key);
+        this.weightReads.push(weightRead);
         return {
-            weights: [...measuredWeights.regular, measuredWeights.bold].map(weight => {
+            weights: weightsOf(weightRead).map(weight => {
                 const alone = measuredGlyphs.map(glyph => this.glyphWidth(glyph, key, weight));
                 return { weight, alone, run: alone.map(px => px * runLength) };
             }),
@@ -209,7 +253,7 @@ export class Told implements BrowserReports {
 
     readonly #fontLoad = new Set<(report: FontLoadReport) => void>();
 
-    observeFontLoading(_element: HTMLElement, tell: (report: FontLoadReport) => void): () => void {
+    observeFontLoading(_element: HTMLElement, _fonts: readonly HeardFont[], tell: (report: FontLoadReport) => void): () => void {
         this.#fontLoad.add(tell);
         return () => { this.#fontLoad.delete(tell); };
     }

@@ -1,0 +1,27 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<p>
+    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Undo" Disabled="@(_past.Count == 0)" OnClick="Undo">Undo</MudButton>
+    <span class="docs-muted">@_drawn.Items.Count drawn, @_drawn.ToJson().Length characters of JSON to keep.</span>
+</p>
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="IndexDrawing.Definition" Title="Equity index" Width="720" Height="380"
+             Sketches="_drawn" OnSketchesChanged="Draw" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    // Every change is a whole list, so undoing one is handing the last back.
+    private readonly Stack<ChartSketches> _past = new();
+    private ChartSketches _drawn = IndexDrawing.AtFirst();
+
+    private void Draw(ChartSketches sketches)
+    {
+        _past.Push(_drawn);
+        _drawn = sketches;
+    }
+
+    private void Undo() => _drawn = _past.Pop();
+}

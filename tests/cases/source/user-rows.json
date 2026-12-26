@@ -1,0 +1,143 @@
+{
+  "about": "The user's own rows added to and taken out of GridSource.from (ADR-0858): one change each, placed in the source's own order, refused whole by name.",
+  "kind": "source",
+  "columns": [{"name": "Name", "type": "text"}, {"name": "Amount", "type": "number"}],
+  "cases": [
+    {
+      "name": "ADR-0858: rows go before the row named, in their order, as one change",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"expect": {"version": 0}},
+        {"insertRows": [["New 1", 9], ["New 2", 8]], "before": 1},
+        {"expect": {"values": [["Alpha", 3], ["New 1", 9], ["New 2", 8], ["Beta", 1], ["Gamma", 2]], "version": 1, "heard": 1, "totalCount": 5}}
+      ]
+    },
+    {
+      "name": "ADR-0858: after the row named, and at the end where none is",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"insertRows": [["New 1", 9]], "after": 0},
+        {"insertRows": [["New 2", 8]]},
+        {"expect": {"values": [["Alpha", 3], ["New 1", 9], ["Beta", 1], ["Gamma", 2], ["New 2", 8]], "version": 2}}
+      ]
+    },
+    {
+      "name": "ADR-0858: a Sort in force places the row by its value",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Amount", "direction": "ascending"}]},
+        {"expect": {"window": [1, 2, 0]}},
+        {"insertRows": [["New", 2.5]], "before": 0},
+        {"expect": {"values": [["Beta", 1], ["Gamma", 2], ["New", 2.5], ["Alpha", 3]]}},
+        {"setSorts": []},
+        {"expect": {"values": [["New", 2.5], ["Alpha", 3], ["Beta", 1], ["Gamma", 2]]}}
+      ]
+    },
+    {
+      "name": "ADR-0858: a row the Filter leaves out is held and not shown, and nobody is told",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"setFilter": {"columns": {"Name": {"clauses": [{"operator": "equals", "value": "Alpha"}]}}}},
+        {"expect": {"window": [0]}},
+        {"insertRows": [["New", 9]]},
+        {"expect": {"window": [0], "heard": 0, "version": 1}},
+        {"setFilter": null},
+        {"expect": {"values": [["Alpha", 3], ["Beta", 1], ["Gamma", 2], ["New", 9]]}}
+      ]
+    },
+    {
+      "name": "ADR-0858: rows deleted leave as one change, and the marks of the rest stay with their rows",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"markRow": 0, "marked": true},
+        {"markRow": 2, "marked": true},
+        {"expect": {"marksHeard": 2}},
+        {"deleteRows": [1, 0]},
+        {"expect": {"window": [2], "version": 1, "heard": 1, "marked": [2], "markCounts": [1, 1, 0], "marksHeard": 1}},
+        {"insertRows": [["New", 9]], "before": 2},
+        {"expect": {"marked": [2], "markCounts": [1, 2, 0], "marksHeard": 0}}
+      ]
+    },
+    {
+      "name": "ADR-0858: what is not in the source is refused, and nothing is written",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"insertRows": [["New", 9]], "before": {"stranger": ["Other", 0]}, "throws": "argument", "saying": "not in this source"},
+        {"insertRows": [0], "throws": "argument"},
+        {"deleteRows": [0, {"stranger": ["Other", 0]}], "throws": "argument", "saying": "not in this source"},
+        {"deleteRows": [0, 0], "throws": "argument", "saying": "twice"},
+        {"insertRows": []},
+        {"deleteRows": []},
+        {"expect": {"window": [0, 1, 2], "version": 0, "heard": 0}}
+      ]
+    },
+    {
+      "name": "ADR-0858: ownRowsAt reads each row once from top to bottom, and none past the end",
+      "rows": [["Alpha", 3], ["Beta", 1], ["Gamma", 2]],
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Amount", "direction": "ascending"}]},
+        {"ownRowsAt": [{"start": 2, "count": 5}, {"start": 0, "count": 1}, {"start": 0, "count": 1}], "is": ["Beta", "Alpha"]},
+        {"ownRowsAt": [{"start": 0, "count": 1}], "version": 0, "is": [], "throws": "outOfRange", "saying": "other rows now"}
+      ]
+    },
+    {
+      "name": "ADR-0858: under a Row Key, a row goes beside the one named and marks no change",
+      "rows": [["a", 3], ["b", 1], ["c", 2]],
+      "rowKey": "Name",
+      "steps": [
+        {"setColumns": true},
+        {"cellChangedAt": true},
+        {"insertRows": [["n", 9]], "before": 1},
+        {"expect": {"keys": ["a", "n", "b", "c"], "version": 1, "heard": 1, "changedAt": {"n": {"Name": null, "Amount": null}}}},
+        {"insertRows": [["z", 0]]},
+        {"expect": {"keys": ["a", "n", "b", "c", "z"], "version": 2}}
+      ]
+    },
+    {
+      "name": "ADR-0858: under a Row Key, the user's rows bring the live changes gathered with them",
+      "rows": [["a", 3], ["b", 1], ["c", 2]],
+      "rowKey": "Name",
+      "steps": [
+        {"setColumns": true},
+        {"gatherInterval": 1000},
+        {"apply": {"changed": [["a", 30]]}},
+        {"expect": {"heard": 1}},
+        {"apply": {"changed": [["b", 10]]}},
+        {"expect": {"heard": 0}},
+        {"insertRows": [["n", 9]], "after": {"same": "c"}},
+        {"expect": {"values": [["a", 30], ["b", 10], ["c", 2], ["n", 9]], "heard": 1}}
+      ]
+    },
+    {
+      "name": "ADR-0858: under a Row Key, a row a live change replaced since is not deleted, and neither is any other",
+      "rows": [["a", 3], ["b", 1], ["c", 2]],
+      "rowKey": "Name",
+      "steps": [
+        {"setColumns": true},
+        {"apply": {"changed": [["a", 30]]}},
+        {"expect": {"heard": 1}},
+        {"deleteRows": [1, 0], "throws": "argument", "saying": "live change"},
+        {"expect": {"keys": ["a", "b", "c"], "heard": 0}},
+        {"deleteRows": [1, {"same": "a"}]},
+        {"expect": {"keys": ["c"], "version": 1, "heard": 1}}
+      ]
+    },
+    {
+      "name": "ADR-0858: under a Row Key, a key already held is not added",
+      "rows": [["a", 3], ["b", 1], ["c", 2]],
+      "rowKey": "Name",
+      "steps": [
+        {"setColumns": true},
+        {"insertRows": [["n", 1], ["b", 9]], "throws": "argument", "saying": "already"},
+        {"expect": {"keys": ["a", "b", "c"], "version": 0}}
+      ]
+    }
+  ]
+}

@@ -51,6 +51,19 @@ public enum PivotScriptSlots
     /// <summary>Value Filters… and Top 10…, through <see cref="IPivotChrome.ValueFilter(PivotValueFilterView)"/>
     /// (ADR-0641).</summary>
     ValueFilter = 2048,
+
+    /// <summary>Group…, through <see cref="IPivotChrome.Group(PivotGroupView)"/> (ADR-0783).</summary>
+    Group = 4096,
+
+    /// <summary>Empty Cells…, through <see cref="IPivotChrome.EmptyCells(PivotEmptyCellsView)"/> (ADR-0885).</summary>
+    EmptyCells = 8192,
+
+    /// <summary>Save Report As…, through <see cref="IPivotChrome.SaveReport(PivotSaveReportView)"/> (ADR-0887).</summary>
+    SaveReport = 16384,
+
+    /// <summary>Conditional Formatting…, through <see cref="IPivotChrome.ConditionalFormats(PivotConditionalFormatsView)"/>
+    /// (ADR-0913).</summary>
+    ConditionalFormats = 32768,
 }
 
 /// <summary>
@@ -66,26 +79,28 @@ public static class PivotScriptSlotAttributes
     /// first enabled one the keyboard as the menu opens.</summary>
     public const string MenuItem = "data-ex-pivot-menu-item";
 
-    /// <summary>On a button: what a press on it does. The Pivot Toolbar's <c>layout</c> (Layout ▾),
+    /// <summary>On a button: what a press on it does. The Pivot Toolbar's <c>reports</c> (Reports ▾), <c>layout</c> (Layout ▾),
     /// <c>refresh</c> and <c>field-list</c> (the Field List's toggle); the Stale Report's <c>retry</c>; a panel's
     /// <c>ok</c> and <c>cancel</c>; on the report filter band, the field whose Filter… it opens. The script
     /// runs it in the pivot's Input Order (ADR-0240).</summary>
     public const string Press = "data-ex-pivot-press";
 
-    /// <summary>On a control the pivot gives the keyboard to, by its name: the Pivot Toolbar's <c>layout</c>,
+    /// <summary>On a control the pivot gives the keyboard to, by its name: the Pivot Toolbar's <c>reports</c>, <c>layout</c>,
     /// <c>refresh</c> and <c>field-list</c>; the Stale Report's <c>retry</c>; a report filter's button, by its
     /// field. After a menu closes, the keyboard
     /// goes back to the button that opened it.</summary>
     public const string Control = "data-ex-pivot-control";
 
     /// <summary>On an element the pivot places a popup's frame in, by its name: the Pivot Toolbar's
-    /// <c>layout</c>, inside an element positioned around Layout ▾; <c>report-filters</c>, where the report
+    /// <c>reports</c> and <c>layout</c>, each inside an element positioned around its button; <c>report-filters</c>, where the report
     /// filter band stands; and a report filter's field, inside an element positioned around its button. Draw it empty: the pivot's frame stands in it alone, and a Razor child beside the frame
     /// would be moved around it by Blazor's diff.</summary>
     public const string Anchor = "data-ex-pivot-anchor";
 
-    /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, and Value Field
-    /// Settings…' <c>caption</c> and <c>number-format</c>. The script reads its text as it is typed, and writes the
+    /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
+    /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
+    /// <c>days</c>, Empty Cells…'s <c>text</c>, Save Report As…'s <c>name</c>, and Conditional
+    /// Formatting…'s numbers and colours by their ids. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
     public const string Text = "data-ex-pivot-text";
@@ -102,7 +117,8 @@ public static class PivotScriptSlotAttributes
     public const string Value = "data-ex-pivot-value";
 
     /// <summary>On Filter…'s checkbox for one Item: the Item's index in <see cref="PivotItemFilterView.Items"/>. The
-    /// script ticks the Item the checkbox was drawn for.</summary>
+    /// script ticks the Item the checkbox was drawn for. On Group…'s checkbox for one unit of dates: the unit's index in
+    /// <see cref="PivotGroupView.Units"/>, and on Conditional Formatting…'s, its <see cref="PivotFormatControlView.Item"/>.</summary>
     public const string Item = "data-ex-pivot-item";
 
     /// <summary>On Filter…'s (Select All): a press ticks every Item listed, or unticks them while all are.</summary>
@@ -164,9 +180,10 @@ public sealed record PivotMenuView(string Name, IReadOnlyList<PivotMenuItemView>
 /// The Pivot Toolbar when the Script Core draws the pivot (ADR-0061, ADR-0410): data only, drawn again at each
 /// change. The Razor draws, on the left, an element marked <see cref="PivotScriptSlotAttributes.Anchor"/>
 /// <c>report-filters</c> where the report filter band stands while <see cref="ReportFilters"/>, and on the right,
-/// in this order, Layout ▾, Refresh where <see cref="RefreshLabel"/> is given, and the Field List's toggle, each
+/// in this order, Reports ▾ where <see cref="ReportsLabel"/> is given, Layout ▾, Refresh where <see cref="RefreshLabel"/> is given, and the Field List's toggle, each
 /// marked with <see cref="PivotScriptSlotAttributes.Press"/> and <see cref="PivotScriptSlotAttributes.Control"/>;
-/// Layout ▾ stands in a positioned element holding the anchor <c>layout</c>, where the Layout menu opens.
+/// Reports ▾ and Layout ▾ each stand in a positioned element holding the anchor <c>reports</c> or <c>layout</c>, where its
+/// menu opens.
 /// </summary>
 /// <param name="LayoutLabel">Layout ▾'s words.</param>
 /// <param name="LayoutMenuOpen">Whether the Layout menu is open.</param>
@@ -184,7 +201,15 @@ public sealed record PivotToolbarView(
     string FieldListLabel,
     bool FieldListShown,
     bool ReportFilters,
-    string? Refusal);
+    string? Refusal)
+{
+    /// <summary>Reports ▾'s words, while the Consumer hands Saved Reports (ADR-0887); null otherwise, and then there is no
+    /// button.</summary>
+    public string? ReportsLabel { get; init; }
+
+    /// <summary>Whether the menu of Saved Reports is open.</summary>
+    public bool ReportsMenuOpen { get; init; }
+}
 
 /// <summary>
 /// The Stale Report's notice when the Script Core draws the pivot (ADR-0067, ADR-0410): data only. The Razor draws
@@ -297,17 +322,45 @@ public sealed record PivotValueFieldSettingsView(
     string ShowValuesAsLabel,
     string NumberFormatLabel,
     string OkLabel,
-    string CancelLabel);
+    string CancelLabel)
+{
+    /// <summary>
+    /// The Base Field, drawn under Show Values As as a native select marked
+    /// <see cref="PivotScriptSlotAttributes.Choice"/> <c>base-field</c>; null where Show Values As takes none
+    /// (ADR-0780).
+    /// </summary>
+    public PivotBaseChoiceView? BaseField { get; init; }
+
+    /// <summary>
+    /// The Base Item, drawn under the Base Field as a native select marked
+    /// <see cref="PivotScriptSlotAttributes.Choice"/> <c>base-item</c>; null where Show Values As takes none
+    /// (ADR-0780). Its choices are another list once the Base Field is another, so the select is keyed by
+    /// <see cref="BaseField"/>'s chosen value.
+    /// </summary>
+    public PivotBaseChoiceView? BaseItem { get; init; }
+}
 
 /// <summary>
-/// Label Filters… when the Script Core draws the pivot (ADR-0641, ADR-0410): the draft as data, drawn again at each
-/// change. The Razor draws the comparison as a native select marked <see cref="PivotScriptSlotAttributes.Choice"/>
-/// <c>comparison</c> and <see cref="PivotScriptSlotAttributes.First"/>, its options' values the comparisons' indexes;
-/// the operand's text field marked <see cref="PivotScriptSlotAttributes.Text"/> <c>value</c>, and, while
-/// <see cref="Between"/>, <see cref="And"/> and the second operand's marked <c>value2</c>; the hints; and OK and Cancel,
-/// marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// What a Show Values As is calculated in or against, in Value Field Settings… (ADR-0780): the Base Field or the Base
+/// Item.
 /// </summary>
-/// <param name="Title">The panel's title: <c>Label Filter (Region)</c>.</param>
+/// <param name="Label">Its words.</param>
+/// <param name="Chosen">The draft's, as its choice's value.</param>
+/// <param name="Choices">Every one offered: each Pivot Field, or (previous), (next) and the Base Field's Items.</param>
+/// <param name="Note">What to say under it: that the Items are on their way, that only the first of them are listed, or
+/// why they cannot be; null otherwise.</param>
+public sealed record PivotBaseChoiceView(string Label, string Chosen, IReadOnlyList<PivotChoiceView> Choices, string? Note);
+
+/// <summary>
+/// Label Filters… and Date Filters… when the Script Core draws the pivot (ADR-0641, ADR-0882, ADR-0410): the draft as
+/// data, drawn again at each change. The Razor draws the comparison as a native select marked <see cref="PivotScriptSlotAttributes.Choice"/>
+/// <c>comparison</c> and <see cref="PivotScriptSlotAttributes.First"/>, its options' values the comparisons' indexes;
+/// while <see cref="PivotLabelFilterView.Operand"/>, the operand's text field, or date input where
+/// <see cref="PivotLabelFilterView.Dates"/>, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>value</c>, and, while
+/// <see cref="Between"/>, <see cref="And"/> and the second operand's marked <c>value2</c>; the hints; the refusal; and OK and
+/// Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Label Filter (Region)</c> or <c>Date Filter (Placed)</c>.</param>
 /// <param name="Show">The words before the comparison, which also name the operands.</param>
 /// <param name="Comparisons">The comparisons there are, each by its words, in the engine's order.</param>
 /// <param name="Comparison">The draft's comparison, by its index in <paramref name="Comparisons"/>.</param>
@@ -316,7 +369,7 @@ public sealed record PivotValueFieldSettingsView(
 /// <param name="Between">Whether the comparison takes a second operand.</param>
 /// <param name="And">The word between the two operands.</param>
 /// <param name="Hints">The lines on the wildcards under the operands; empty for an ordering comparison.</param>
-/// <param name="FrameLabel">The panel's name: <c>Label Filters…</c>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Label Filters…</c> or <c>Date Filters…</c>.</param>
 /// <param name="OkLabel">OK's words.</param>
 /// <param name="CancelLabel">Cancel's words.</param>
 public sealed record PivotLabelFilterView(
@@ -331,7 +384,19 @@ public sealed record PivotLabelFilterView(
     IReadOnlyList<string> Hints,
     string FrameLabel,
     string OkLabel,
-    string CancelLabel);
+    string CancelLabel)
+{
+    /// <summary>Whether it is Date Filters… (ADR-0882), whose operands are days: draw each in a date input, whose value is
+    /// written <c>yyyy-MM-dd</c>.</summary>
+    public bool Dates { get; init; }
+
+    /// <summary>Whether the comparison takes an operand: every one does but a period of Date Filters…, such as last
+    /// month.</summary>
+    public bool Operand { get; init; } = true;
+
+    /// <summary>Why the last OK did nothing, until the draft changes, or null.</summary>
+    public string? Refusal { get; init; }
+}
 
 /// <summary>
 /// Value Filters… or Top 10… when the Script Core draws the pivot (ADR-0641, ADR-0410): the draft as data, drawn again
@@ -382,6 +447,182 @@ public sealed record PivotValueFilterView(
     string FrameLabel,
     string ValueFieldLabel,
     string BasisLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>One unit Group… offers a field of dates (ADR-0783).</summary>
+/// <param name="Label">What it is called: Years.</param>
+/// <param name="Chosen">Whether the draft groups by it.</param>
+public sealed record PivotGroupUnitView(string Label, bool Chosen);
+
+/// <summary>
+/// Group… when the Script Core draws the pivot (ADR-0783, ADR-0410): the draft as data, drawn again at each change. The
+/// Razor draws the start's text field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>start</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>, and the end's, marked <c>end</c>, both inputs of the type
+/// <see cref="BoundType"/>; for numbers the width's, marked <c>width</c>; for <see cref="Dates"/> a checkbox per unit,
+/// marked <see cref="PivotScriptSlotAttributes.Item"/> with its index, and the number of days' field, marked
+/// <c>days</c>; the note, the refusal; and OK and Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Grouping (Age)</c>.</param>
+/// <param name="Dates">Whether the field holds dates: grouped by <paramref name="Units"/>, and not by a width.</param>
+/// <param name="BoundType">The type of the inputs the start and the end are typed in: <c>text</c>, <c>date</c> or
+/// <c>datetime-local</c>.</param>
+/// <param name="StartLabel">The start's words.</param>
+/// <param name="Start">The start its field opens with; the script writes the draft's after.</param>
+/// <param name="EndLabel">The end's words.</param>
+/// <param name="End">The end its field opens with; the script writes the draft's after.</param>
+/// <param name="ByLabel">The width's words, and the units'.</param>
+/// <param name="Width">The width its field opens with; the script writes the draft's after. Empty for dates.</param>
+/// <param name="Units">The units, the smallest first; empty for numbers.</param>
+/// <param name="DaysLabel">The number of days' words.</param>
+/// <param name="Days">The number of days its field opens with; the script writes the draft's after. Empty for
+/// numbers.</param>
+/// <param name="DaysEnabled">Whether the number of days may be set: Days is the one unit chosen.</param>
+/// <param name="Note">What is said of the start and the end while the field's smallest and largest value are asked for,
+/// and why they could not be told; <see langword="null"/> otherwise.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Group…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotGroupView(
+    string Title,
+    bool Dates,
+    string BoundType,
+    string StartLabel,
+    string Start,
+    string EndLabel,
+    string End,
+    string ByLabel,
+    string Width,
+    IReadOnlyList<PivotGroupUnitView> Units,
+    string DaysLabel,
+    string Days,
+    bool DaysEnabled,
+    string? Note,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>
+/// Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410): the draft as data, drawn again at each change.
+/// The Razor draws the name's field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>name</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>; the note, in an element of the role <c>status</c> that always stands; the
+/// refusal; and OK and Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Save Report</c>.</param>
+/// <param name="NameLabel">The name's words: <c>Report name</c>.</param>
+/// <param name="Name">The name its field opens with; the script writes the draft's after.</param>
+/// <param name="Note">That the name is a Saved Report's, which OK replaces, or <see langword="null"/>.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Save Report As…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotSaveReportView(
+    string Title,
+    string NameLabel,
+    string Name,
+    string? Note,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>
+/// Empty Cells… when the Script Core draws the pivot (ADR-0885, ADR-0410): the draft as data, drawn again at each change.
+/// The Razor draws the text's field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>text</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>; the refusal; and OK and Cancel, marked
+/// <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Empty Cells</c>.</param>
+/// <param name="TextLabel">The text's words: <c>For empty cells show</c>.</param>
+/// <param name="Text">The text its field opens with; the script writes the draft's after.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Empty Cells…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotEmptyCellsView(
+    string Title,
+    string TextLabel,
+    string Text,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>What a control of Conditional Formatting… is (ADR-0913).</summary>
+public enum PivotFormatControlKind
+{
+    /// <summary>One of several choices: a native select marked <see cref="PivotScriptSlotAttributes.Choice"/> with the control's
+    /// id.</summary>
+    Choice,
+
+    /// <summary>A number as typed: a text field marked <see cref="PivotScriptSlotAttributes.Text"/> with the control's id.</summary>
+    Number,
+
+    /// <summary>A colour: an <c>input</c> of the type <c>color</c>, marked as a number's field is.</summary>
+    Colour,
+
+    /// <summary>On or off: a checkbox marked <see cref="PivotScriptSlotAttributes.Item"/> with the control's
+    /// <see cref="PivotFormatControlView.Item"/>.</summary>
+    Check,
+}
+
+/// <summary>A control of a rule's in Conditional Formatting… (ADR-0913).</summary>
+/// <param name="Id">The control, by a name no other rule's has: key it by this.</param>
+/// <param name="Label">What it is called, which it carries as its accessible name.</param>
+/// <param name="Kind">What it is.</param>
+/// <param name="Value">The chosen value, or the text its field opens with; null for a checkbox.</param>
+/// <param name="Choices">The choices of a <see cref="PivotFormatControlKind.Choice"/>; empty for any other.</param>
+/// <param name="Item">A checkbox's number in the panel; null for any other.</param>
+/// <param name="Checked">Whether a checkbox is on.</param>
+public sealed record PivotFormatControlView(string Id, string Label, PivotFormatControlKind Kind, string? Value, IReadOnlyList<PivotChoiceView> Choices, int? Item, bool Checked);
+
+/// <summary>A line of a rule's controls in Conditional Formatting… (ADR-0913).</summary>
+/// <param name="Id">The line, by a name no other rule's has: key it by this.</param>
+/// <param name="Label">What stands before the controls; empty where they say it themselves.</param>
+/// <param name="Controls">The controls, in order.</param>
+public sealed record PivotFormatRowView(string Id, string Label, IReadOnlyList<PivotFormatControlView> Controls);
+
+/// <summary>A rule in Conditional Formatting…'s list (ADR-0913).</summary>
+/// <param name="Key">The rule: its button is marked <see cref="PivotScriptSlotAttributes.Press"/> with this.</param>
+/// <param name="Label">What it says: <c>is greater than 1000 (Light Red Fill)</c>.</param>
+/// <param name="Selected">Whether its controls are the ones shown.</param>
+public sealed record PivotFormatRuleView(string Key, string Label, bool Selected);
+
+/// <summary>A button under Conditional Formatting…'s list (ADR-0913).</summary>
+/// <param name="Id">What it does, <c>new</c>, <c>delete</c>, <c>up</c> or <c>down</c>: it is marked
+/// <see cref="PivotScriptSlotAttributes.Press"/> with this.</param>
+/// <param name="Label">What it is called.</param>
+/// <param name="Enabled">Whether it can be pressed.</param>
+public sealed record PivotFormatCommandView(string Id, string Label, bool Enabled);
+
+/// <summary>
+/// Conditional Formatting… when the Script Core draws the pivot (ADR-0913, ADR-0410): the draft as data, drawn again at each
+/// change. The Razor draws the rules' buttons, the selected one, or <c>new</c> where there is no rule, also marked
+/// <see cref="PivotScriptSlotAttributes.First"/>; the buttons under the list; the selected rule's controls, each marked as its
+/// <see cref="PivotFormatControlKind"/> says; the refusal; and OK and Cancel, marked
+/// <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Conditional Formatting: Sum of Revenue</c>.</param>
+/// <param name="RulesLabel">The list's accessible name: <c>Rules</c>.</param>
+/// <param name="Rules">The rules, the first to set a part of a look first.</param>
+/// <param name="None">What stands in place of an empty list.</param>
+/// <param name="Commands">The buttons under the list, in order.</param>
+/// <param name="Rows">The selected rule's controls, a line at a time; none without a rule.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Conditional Formatting…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotConditionalFormatsView(
+    string Title,
+    string RulesLabel,
+    IReadOnlyList<PivotFormatRuleView> Rules,
+    string None,
+    IReadOnlyList<PivotFormatCommandView> Commands,
+    IReadOnlyList<PivotFormatRowView> Rows,
+    string? Refusal,
+    string FrameLabel,
     string OkLabel,
     string CancelLabel);
 
@@ -445,6 +686,24 @@ public sealed record PivotItemFilterView(
 /// <param name="Dragging">Whether it is the one being dragged.</param>
 public sealed record PivotFieldListFieldView(string Name, string Key, string Caption, bool Placed, bool Filtered, string? Count, string? CountLabel, bool Dragging);
 
+/// <summary>A folder in the Field List (ADR-0910).</summary>
+/// <param name="Key">The name its button is marked with (<see cref="PivotScriptSlotAttributes.Press"/>).</param>
+/// <param name="Name">What it is called.</param>
+/// <param name="Open">Whether what it holds is listed under it.</param>
+/// <param name="Toggles">Whether a press opens or closes it: not while a search stands, which opens every folder it
+/// leaves. Mark the button <c>aria-disabled</c> then, never disabled.</param>
+/// <param name="InUse">Whether the report has any field of it, or of its folders.</param>
+/// <param name="Used">How many of its fields the report has: "2/14".</param>
+/// <param name="UsedLabel">The same as said: "2 of 14 fields in the report".</param>
+public sealed record PivotFieldListFolderView(string Key, string Name, bool Open, bool Toggles, bool InUse, string Used, string UsedLabel);
+
+/// <summary>A row of the Field List's list (ADR-0910): a folder or a field, the other null.</summary>
+/// <param name="Level">Its level, from 1, for <c>aria-level</c> and the indent; null where the list has no
+/// folders.</param>
+/// <param name="Folder">The folder it is.</param>
+/// <param name="Field">The field it is, one of <see cref="PivotFieldListView.Fields"/>.</param>
+public sealed record PivotFieldListRowView(int? Level, PivotFieldListFolderView? Folder, PivotFieldListFieldView? Field);
+
 /// <summary>A placed entry of an Area (ADR-0061).</summary>
 /// <param name="Key">The name its element (<see cref="PivotScriptSlotAttributes.Entry"/>), its button
 /// (<see cref="PivotScriptSlotAttributes.Press"/>, <see cref="PivotScriptSlotAttributes.Control"/>) and the anchor
@@ -463,7 +722,7 @@ public sealed record PivotFieldListEntryView(string Key, string Caption, string 
 /// <param name="Name">The Area's name as the script reads it, which marks its box
 /// (<see cref="PivotScriptSlotAttributes.Area"/>).</param>
 /// <param name="Title">Its words: Filters, Columns, Rows, Values.</param>
-/// <param name="Entries">What stands in it, Σ Values last where it stands.</param>
+/// <param name="Entries">What stands in it, in order, Σ Values where it stands.</param>
 /// <param name="DropTarget">Whether what is dragged is over it, and may be dropped there.</param>
 /// <param name="OverCap">While a drop there would pass the leaf cap, the words that say so, as a status: a hint,
 /// never a refusal (ADR-0370 section 3); null otherwise.</param>
@@ -475,7 +734,8 @@ public sealed record PivotFieldListAreaView(PivotArea Area, string Name, string 
 /// the search, marked <see cref="PivotScriptSlotAttributes.Text"/> and <see cref="PivotScriptSlotAttributes.Control"/>
 /// <c>search</c>, drawn with the text it opens with and no value bound after; the list of fields, marked
 /// <see cref="PivotScriptSlotAttributes.Fields"/>, one draggable element per field marked
-/// <see cref="PivotScriptSlotAttributes.Field"/> holding its checkbox; the four Areas' boxes and their entries, each
+/// <see cref="PivotScriptSlotAttributes.Field"/> holding its checkbox, and a button per folder pressed by its key
+/// (<see cref="Rows"/>, ADR-0910); the four Areas' boxes and their entries, each
 /// entry's button pressed and handed in by its key and an empty anchor under it, where its menu and panels open;
 /// and Defer Layout Update (<see cref="PivotScriptSlotAttributes.Defer"/>) with Update
 /// (<see cref="PivotScriptSlotAttributes.Press"/> <c>update</c>). Every drag and drop is the browser's, read by the
@@ -486,7 +746,8 @@ public sealed record PivotFieldListAreaView(PivotArea Area, string Name, string 
 /// <param name="ChooseCaption">The caption above the fields.</param>
 /// <param name="SearchLabel">The search's accessible name and placeholder.</param>
 /// <param name="Search">The search its field opens with; the script writes the pane's after.</param>
-/// <param name="Fields">The declared fields the search leaves, in declaration order.</param>
+/// <param name="Fields">The declared fields the search leaves, in declaration order, whatever folder they stand
+/// in.</param>
 /// <param name="DragCaption">The caption above the Areas.</param>
 /// <param name="Areas">The four Areas, in Excel's order.</param>
 /// <param name="DropRemoves">Whether a drop on the list of fields takes what is dragged out of the layout.</param>
@@ -507,7 +768,12 @@ public sealed record PivotFieldListView(
     string DeferLabel,
     bool Deferred,
     string UpdateLabel,
-    bool CanUpdate);
+    bool CanUpdate)
+{
+    /// <summary>The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the
+    /// list has no folders, a row for each of <see cref="Fields"/>.</summary>
+    public IReadOnlyList<PivotFieldListRowView> Rows { get; init; } = [.. Fields.Select(field => new PivotFieldListRowView(null, null, field))];
+}
 
 /// <summary>A sheet tab at the report's foot (ADR-0059): the report's own, first, or a Show Details sheet's.</summary>
 /// <param name="Key">The name the tab is marked and handed in by (<see cref="PivotScriptSlotAttributes.Tab"/>,

@@ -1,0 +1,28 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_held" ValueChanged="Show" Color="Color.Primary" Label="What is held, as discs" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="A bond book by country" Width="760" Height="560"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@CountryExposures.Say(_selected)</p>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="CountryExposures.ByOffice" Title="Sales by office" Width="760" Height="380" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private bool _held = true;
+    private ChartDefinition _definition = CountryExposures.ByCountry(held: true);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool held)
+    {
+        _held = held;
+        _definition = CountryExposures.ByCountry(held);
+    }
+}

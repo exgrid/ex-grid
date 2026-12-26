@@ -266,6 +266,18 @@ export function errorStepOf(press: KeyPress): 'next' | 'previous' | undefined {
 }
 
 /**
+ * The Row Panel keys (ADR-0876 section 6): F6 goes into the panel under the Focus's row and Shift+F6 comes back, as Excel's
+ * go from pane to pane. Outside the table: they are the core's only on a grid given `rowPanel`.
+ */
+export const rowPanelKeys: readonly string[] = Object.freeze(['F6', 'Shift+F6']);
+
+/** What a press asks of a Row Panel, or `undefined`. */
+export function rowPanelKeyOf(press: KeyPress): 'enter' | 'leave' | undefined {
+    const canonical = canonicalKey(press);
+    return canonical === 'F6' ? 'enter' : canonical === 'Shift+F6' ? 'leave' : undefined;
+}
+
+/**
  * The Header Group keys (ADR-0400 section 4, decided with the user 2026-10-27): Alt+Shift+↓ expands and Alt+Shift+↑
  * collapses, Google Sheets' keys, since Excel's own route is ribbon key tips a browser takes for its menu. Outside the
  * table: they are the core's only on a grid given `onHeaderGroupToggled`, and a grid without it leaves them to the page
@@ -277,6 +289,22 @@ export const headerGroupKeys: readonly string[] = Object.freeze(['Shift+Alt+Arro
 export function headerGroupKeyOf(press: KeyPress): 'expand' | 'collapse' | undefined {
     const canonical = canonicalKey(press);
     return canonical === 'Shift+Alt+ArrowDown' ? 'expand' : canonical === 'Shift+Alt+ArrowUp' ? 'collapse' : undefined;
+}
+
+/**
+ * The keys that add and delete rows (ADR-0858), Excel's: Ctrl+Shift+Plus, or Ctrl and the number pad's Plus, and
+ * Ctrl+Minus. Outside the table: each is the core's only on a grid given its handler, and a grid without it leaves them to
+ * the page, whose browser zooms by them, or to a Consumer that declares them.
+ */
+export const insertRowsKeys: readonly string[] = Object.freeze(['Control+Shift++', 'Control++']);
+
+/** The key that deletes rows (ADR-0858). */
+export const deleteRowsKeys: readonly string[] = Object.freeze(['Control+-']);
+
+/** What a key asks of the rows selected (ADR-0858): `'insert'`, `'delete'`, or `undefined` for any other key. */
+export function rowEditKeyOf(press: KeyPress): 'insert' | 'delete' | undefined {
+    const canonical = canonicalKey(press);
+    return insertRowsKeys.includes(canonical) ? 'insert' : deleteRowsKeys.includes(canonical) ? 'delete' : undefined;
 }
 
 /**
@@ -318,6 +346,7 @@ interface Parsed {
     readonly control: boolean;
     readonly meta: boolean;
     readonly alt: boolean;
+    readonly shift: boolean;
     readonly key: string;
 }
 
@@ -339,11 +368,11 @@ function parseCanonical(declared: string): Parsed | undefined {
     // The Alt key's own keydown, nothing else held, is the one modifier a Consumer may declare, as a
     // press of it canonicalises (ADR-0100; ADR-0050 item 14, note of 2026-10-02).
     if (rest === 'Alt' && alt && !control && !meta && !shift) {
-        return { control, meta, alt, key: rest };
+        return { control, meta, alt, shift, key: rest };
     }
     const named = rest.length > 0 && (rest === '+' || !rest.includes('+'))
         && rest !== 'Control' && rest !== 'Meta' && rest !== 'Shift' && rest !== 'Alt';
-    return named ? { control, meta, alt, key: rest } : undefined;
+    return named ? { control, meta, alt, shift, key: rest } : undefined;
 }
 
 /** What the core does with a declared key, in words, or `undefined` when it leaves the key alone. */
@@ -357,9 +386,9 @@ function coreAnswer(canonical: string, parsed: Parsed): string | undefined {
     if (outside !== undefined) {
         return outside;
     }
-    // The typing rules (ADR-0010): a character or F2 (one UTF-16 unit, as the C# core counts it) with nothing but Shift opens the Cell Editor on a grid
-    // that edits, and Control with Alt together is AltGr typing one.
-    if (!parsed.control && !parsed.meta && !parsed.alt && (parsed.key.length === 1 || parsed.key === 'F2')) {
+    // The typing rules (ADR-0010): a character (one UTF-16 unit, as the C# core counted it) with nothing but Shift, or F2 alone, opens the Cell Editor
+    // on a grid that edits, and Control with Alt together is AltGr typing one.
+    if (!parsed.control && !parsed.meta && !parsed.alt && (parsed.key.length === 1 || (parsed.key === 'F2' && !parsed.shift))) {
         return 'typing, which opens the Cell Editor (ADR-0010)';
     }
     if (parsed.control && parsed.alt && parsed.key.length === 1) {

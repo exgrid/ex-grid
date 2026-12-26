@@ -41,3 +41,9 @@ variance that spans decades needs its positions placed by their value, or by the
   scale, and its vertical axis is logarithmic when the surface's is.
 - **.NET places every point.** The 3D entry is handed fractions of the floor and values on the vertical
   scale, and only projects them (ADR-0255).
+
+*(2026-12-25: seen flat, a surface on a logarithmic vertical scale has its contour lines at 1, 2 and 5 of each decade, or at decades where those are more than nine bands
+([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).)*
+
+*(2026-12-26: an axis placed by value has its lines at round numbers where its values are nobody's, a function's samples or a grid that says it was sampled, and where they are more than twelve. An axis of strikes or tenors keeps a line at each of its values
+([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md)). So the slice of a function runs along round numbers too.)*

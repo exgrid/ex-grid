@@ -3,7 +3,8 @@
 // paints and decides is the core's, tested there; here, that .NET's values arrive as the values it held, that a
 // row sent again unchanged is the same row (ADR-0003), that a row the browser let go is let go in .NET only once
 // .NET has not sent it again, and that what the grid tells its source and its Consumer reaches .NET in order.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
 import { GridPointedAt } from '@ex-grid/core';
 import { attach, latestOnly, loadScripts, type BlazorGrid, type WireAttach, type WireOptions } from '../src/blazor-grid';
 import { ScriptFunctionError, type LoadedScriptFunction, type WireScript } from '../src/script-functions';
@@ -14,6 +15,7 @@ import { operandOf } from '../src/wire-query';
 import { valueKey, valueOf } from '../src/wire-values';
 import { WriteGate, type Sent } from '../src/write-gate';
 import { InputNumbers } from '../src/input-numbers';
+import type { WireCellMetrics } from '../src/wire-metrics';
 
 /** What .NET answers an edit, a paste or a fill it took, refused or kept from being written (ADR-0380, ED-34). */
 const takenAnswer = '{"taken":true}';
@@ -104,6 +106,14 @@ const state = (seq: number, window: readonly WireRow[], overrides: Partial<WireS
 
 const rates: WireRow = { i: 1, c: ['Rates', 1500], t: [null, '1,500.00'] };
 const credit: WireRow = { i: 2, c: ['Credit', 2500], t: [null, '2,500.00'] };
+
+const wrapped: WireColumn = { ...book, width: { px: 117, minPx: 40, maxPx: 400 }, wrap: {} };
+
+// Every character ten pixels wide, and twenty where it is bold.
+const tenPx: WireCellMetrics = {
+    wideWidthPx: 10, digitWidthPx: 10, narrowWidthPx: 10, fullWidthPx: 14, otherWidthPx: 10, cellHorizontalPaddingPx: 8,
+    boldWideWidthPx: 20, boldDigitWidthPx: 20, boldNarrowWidthPx: 20, boldOtherWidthPx: 20,
+};
 
 const attached: BlazorGrid[] = [];
 
@@ -375,6 +385,104 @@ describe('rows let go', () => {
         expect(dotnet.calls.filter(call => call.method === 'HoldRow').map(call => call.args)).toEqual([[1, 2], [1, null]]);
     });
 
+    it('ADR-0051 / DC-21b: the Focus\'s position is told to .NET once the rows asked for leave it out, ahead of them, and not for a move among them', async () => {
+        const dotnet = new FakeDotNet();
+        const source = sourceOf(dotnet);
+        const told = (): unknown[] => dotnet.calls.filter(call => ['HoldPosition', 'NeedRange'].includes(call.method)).map(call => [call.method, ...call.args.slice(1)]);
+        await source.needRange({ start: 0, count: 20 });
+        source.holdPosition(2);
+        source.holdPosition(3);
+        expect(told()).toEqual([['NeedRange', 0, 20]]);
+        await source.needRange({ start: 400, count: 20 });
+        await source.needRange({ start: 800, count: 20 });
+        expect(told().slice(1)).toEqual([['HoldPosition', 3], ['NeedRange', 400, 20], ['NeedRange', 800, 20]]);
+
+        // Back at the row it stays held, for a state already on its way without it, until the Focus moves.
+        await source.needRange({ start: 0, count: 20 });
+        source.holdPosition(4);
+        expect(told().slice(4)).toEqual([['NeedRange', 0, 20], ['HoldPosition', null]]);
+
+        // Placed on a row outside the ones asked for, it is told at once.
+        source.holdPosition(900);
+        source.holdPosition(undefined);
+        source.holdPosition(901);
+        source.stop();
+        source.holdPosition(undefined);
+        expect(told().slice(6)).toEqual([['HoldPosition', 900], ['HoldPosition', null], ['HoldPosition', 901]]);
+    });
+
+    it('ADR-0876: the Row Panels .NET has open come as its row heights do, beside them and under a version of their own', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60], panels: 2, panelHeights: [4, 1, 120] }));
+        expect(source.snapshot().rowPanelHeights?.runs()).toEqual([{ row: 4, count: 1, heightPx: 120 }]);
+        expect(source.snapshot().rowHeights?.runs()).toEqual([{ row: 2, count: 2, heightPx: 60 }]);
+        source.take(state(2, [credit], { totalCount: 50, heights: 1 }));
+        expect(source.snapshot().rowPanelHeights).toBeUndefined();
+        expect(() => { source.take(state(3, [credit], { totalCount: 50, panels: 5 })); }).toThrow('row heights 5');
+    });
+
+    it('ADR-0870: the heights .NET sends once stand under every state that names their version, and one that names others without them is refused', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60, 10, 1, 33.5] }));
+        const heights = source.snapshot().rowHeights;
+        expect(heights?.runs()).toEqual([{ row: 2, count: 2, heightPx: 60 }, { row: 14, count: 1, heightPx: 33.5 }]);
+
+        source.take(state(2, [credit], { totalCount: 50, heights: 1 }));
+        expect(source.snapshot().rowHeights).toBe(heights);
+        expect(() => { source.take(state(3, [credit], { totalCount: 50, heights: 2 })); }).toThrow('row heights 2');
+
+        source.take(state(4, [credit], { totalCount: 50 }));
+        expect(source.snapshot().rowHeights).toBeUndefined();
+    });
+
+    it('ADR-0872: .NET is told what the wrapped columns are laid out by, in the shape its ScriptRowFit reads, and nothing once it has let the grid go', () => {
+        const dotnet = new FakeDotNet();
+        const cellMetrics: WireCellMetrics = { ...tenPx, glyphWidths: { measuredAtPx: 7, glyphs: [['i', 1, 1.5]] }, fontSizePx: 14 };
+        const wired = options({ columns: [wrapped, { ...wrapped, name: 'Note', wrap: { maxLines: 2 } }, notional], cellMetrics });
+        const rows = [{ i: 1, c: ['Rates', 'a', 1500], t: [null, null, '1,500.00'] }];
+        const { grid } = mount({ options: wired, source: { generation: 3, rowKey: false, vouchesDistinctRows: false, finds: false, fitsRows: true }, state: state(1, rows) }, dotnet);
+        const told = (): readonly (readonly unknown[])[] => dotnet.calls.filter(call => call.method === 'SetRowFit').map(call => call.args);
+
+        const widths = { wideWidthPx: 10, digitWidthPx: 10, narrowWidthPx: 10, fullWidthPx: 14, otherWidthPx: 10, cellHorizontalPaddingPx: 8 };
+        const bold = { wideWidthPx: 20, digitWidthPx: 20, narrowWidthPx: 20, fullWidthPx: 20, otherWidthPx: 20, cellHorizontalPaddingPx: 8 };
+        expect(told()).toEqual([[3, {
+            rowHeightPx: 28, linePitchPx: 20, linesInRow: 1, columns: [{ column: 'Book', roomPx: 100 }, { column: 'Note', roomPx: 100, maxLines: 2 }],
+            text: widths, boldText: bold, glyphs: [[105, 2, 3]],
+        }]]);
+
+        // The parameters handed again as they were lay nothing out anew; columns that wrap no more say so.
+        grid.update(JSON.stringify({ options: wired }));
+        expect(told()).toHaveLength(1);
+        grid.update(JSON.stringify({ options: options({ columnsVersion: 2, cellMetrics }), state: state(2, [rates], { cv: 2 }) }));
+        expect(told().slice(1)).toEqual([[3, null]]);
+
+        grid.update(JSON.stringify({ options: { ...wired, columnsVersion: 3 }, state: state(3, rows, { cv: 3 }) }));
+        expect(told()).toHaveLength(3);
+        attached.splice(attached.indexOf(grid), 1);
+        grid.dispose();
+        expect(told()).toHaveLength(3);
+    });
+
+    it('ADR-0878: a column .NET shows repeats once in is painted so: two dates .NET sent apart are one value, and figures of one text are two', () => {
+        const once = { ...book, repeatsOnce: true } as const;
+        const { root } = mount({
+            options: options({ columns: [{ ...once, name: 'AsOf', type: 'date' }, { ...once, name: 'Rate', type: 'number', format: 'N2 en-GB' }] }),
+            state: state(1, [1.234, 1.234, 1.2341].map((rate, at) => ({ i: at + 1, c: [{ $: 'd', v: '639029952000000000' }, rate], t: [null, '1.23'] }))),
+        });
+        const shown = [1, 2].map(column => Array.from(root.querySelectorAll(`.ex-row > [aria-colindex="${column}"]`), cell => cell.textContent));
+        expect(shown.map(texts => texts.map(text => text !== ''))).toEqual([[true, false, false], [true, false, true]]);
+    });
+
+    it('ADR-0872: a .NET source that does not fit its rows is told nothing, and its wrapped cells show the lines their rows hold', () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({
+            options: options({ columns: [{ ...book, wrap: {} }, notional], cellMetrics: tenPx }),
+            state: state(1, [{ ...rates, c: ['one line and another line', 1500] }], { heights: 1, rowHeights: [0, 1, 48] }),
+        }, dotnet);
+        expect(dotnet.calls.filter(call => call.method === 'SetRowFit')).toEqual([]);
+        expect(root.querySelector('.ex-wrapped')?.textContent.split('\n')).toHaveLength(2);
+    });
+
     it('the spine\'s sixth rule: rows read by columns .NET has since replaced are asked for again', async () => {
         const dotnet = new FakeDotNet();
         const columns = new ColumnSet();
@@ -386,7 +494,7 @@ describe('rows let go', () => {
             if (method !== 'Rows') return null;
             asked += 1;
             // The first answer was read by the columns before the second declaration.
-            return asked === 1 ? JSON.stringify({ seq: 1, cv: 1, rows: [rates] }) : JSON.stringify({ seq: 2, cv: 2, rows: [{ i: 1, c: ['Rates'] }] });
+            return asked === 1 ? JSON.stringify({ seq: 1, cv: 1, of: 1, rows: [rates] }) : JSON.stringify({ seq: 2, cv: 2, of: 1, rows: [{ i: 1, c: ['Rates'] }] });
         };
         const answered = source.rows({ start: 0, count: 1 }, new AbortController().signal);
         columns.take([book], 2);
@@ -483,7 +591,7 @@ describe('questions', () => {
         columns.take([book, notional], 1);
         const source = new DotNetSource(dotnet, new RowSet(new FakeCollector().make, () => { /* collected rows are not this test's */ }), columns,
             { generation: 1, rowKey: false, vouchesDistinctRows: false, finds: false }, noFind);
-        dotnet.answer = method => (method === 'Rows' ? JSON.stringify({ seq: 1, cv: 2, rows: [{ i: 1, c: ['Rates'] }] }) : null);
+        dotnet.answer = method => (method === 'Rows' ? JSON.stringify({ seq: 1, cv: 2, of: 1, rows: [{ i: 1, c: ['Rates'] }] }) : null);
         const answered = source.rows({ start: 0, count: 1 }, new AbortController().signal);
         await new Promise(resolve => { setTimeout(resolve, 0); });
         columns.take([book], 2);
@@ -562,6 +670,19 @@ describe('the grid', () => {
         expect([named, renamed, unnamed.root.querySelector('.ex-table')?.getAttribute('aria-label')]).toEqual(['Rates', 'Rates, London', 'Grid']);
     });
 
+    it('ADR-0710, ADR-0801: a row\'s toggle is called by the name that came with the row, and follows the name a row named by its id brings', async () => {
+        const { root, grid } = mount({ options: options({ rowToggleColumn: 'Book' }), state: state(1, [{ ...rates, e: true, l: 'Rates, Ann' }, credit]) });
+        const names = (): (string | null)[] => [...root.querySelectorAll('.ex-row-toggle')].map(toggle => toggle.getAttribute('aria-label'));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates, Ann']);
+        grid.state(JSON.stringify(state(2, [{ i: 1, e: true, l: 'Rates, Bob' }, { i: 2 }])));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates, Bob']);
+        grid.state(JSON.stringify(state(3, [{ i: 1, e: true }, { i: 2 }])));
+        await Promise.resolve();
+        expect(names()).toEqual(['Collapse Rates']);
+    });
+
     it('ADR-0142: another source .NET sends replaces the one the grid reads, with its own state', async () => {
         const { root, grid } = mount();
         grid.update(JSON.stringify({
@@ -602,6 +723,16 @@ describe('the grid', () => {
         source.take(state(3, [rates], { asked: 2 }));
         expect(source.snapshot()).toMatchObject({ sorts: [], filter: undefined, loading: false, window: [{ id: 1 }] });
         expect(() => { source.take(state(4, [rates], { asked: 3 })); }).toThrow('Internal: .NET took in query 3, and the grid asked for 2.');
+    });
+
+    it('FL-48 / ADR-0859: a fetch that failed in .NET is a failure of the source\'s here, until an answer lands', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, []));
+        expect(source.snapshot().lastError).toBeUndefined();
+        source.take(state(2, [], { failed: true }));
+        expect(source.snapshot().lastError).toBeInstanceOf(Error);
+        source.take(state(3, [rates]));
+        expect(source.snapshot().lastError).toBeUndefined();
     });
 
     it('ADR-0001: a sort .NET answers before the call returns, as WebAssembly does, is taken in as answered', () => {
@@ -648,7 +779,7 @@ describe('the grid', () => {
         const asked = new AbortController();
         const rows = source.rows({ start: 0, count: 2 }, asked.signal);
         asked.abort(new Error('Given up.'));
-        for (const answer of answers) answer(JSON.stringify({ seq: 2, cv: 1, rows: [rates, credit] }));
+        for (const answer of answers) answer(JSON.stringify({ seq: 2, cv: 1, of: 2, rows: [rates, credit] }));
         await expect(rows).rejects.toThrow(/Given up/);
         const cancel = dotnet.calls.find(call => call.method === 'Cancel');
         const ask = dotnet.calls.find(call => call.method === 'Rows');
@@ -713,6 +844,17 @@ describe('a Pointing Scope held in the page (ADR-0430)', () => {
         let made = 0;
         leaving.push(holdPointingScope('failing', () => { made += 1; return scope; }).release);
         expect(made).toBe(1);
+    });
+});
+
+describe('search', () => {
+    it('FL-22 / ADR-0852: the box and the handle hand the Search to .NET inside the Filter', () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: { ...options(), showSearchBox: true } }, dotnet);
+        grid.search(' rates  5 ');
+        const asked = dotnet.calls.filter(call => call.method === 'SetFilter').at(-1)?.args.find(arg => typeof arg === 'string' && arg.includes('search'));
+        expect(JSON.parse(String(asked))).toMatchObject({ version: 2, filter: { search: { text: 'rates  5', columns: ['Book', 'Notional'] } } });
+        expect(root.querySelector('.ex-search-box input')).not.toBeNull();
     });
 });
 
@@ -885,6 +1027,51 @@ describe('answers .NET gives later (ADR-0380 section 5)', () => {
         expect(editorOf(root)?.value).toBe('Delta');
     });
 
+    it('ED-65: a row\'s choices are asked of .NET as its edit opens, and the choice written crosses with what it reads as', async () => {
+        const dotnet = new FakeDotNet();
+        dotnet.answer = (method, args) => (method === 'Choices' ? '["Rates","Repo"]' : isWrite(method, args) ? takenAnswer : null);
+        const { root } = mount({ options: options({ columns: [{ ...book, editor: { kind: 'choice' } }, notional], rowHeight: 24, hears: ['edit'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        type('re');
+        key('Enter');
+        await turns();
+        expect(dotnet.calls.filter(call => call.method === 'Choices').map(call => call.args)).toEqual([[1, 1, 'Book']]);
+        expect(dotnet.heard('edit')).toMatchObject([{ column: 'Book', value: 'Repo', read: { value: 'Repo' } }]);
+        expect(editorOf(root)).toBeNull();
+    });
+
+    it('ADR-0850: a number read crosses as its text, never as a JSON number', async () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({
+            options: options({ columns: [book, { ...notional, format: null, editable: true, editor: { kind: 'number' } }], rowHeight: 24, hears: ['edit'] }),
+            state: state(1, [{ i: 1, c: ['Rates', 1500] }]),
+        }, dotnet);
+        await turns();
+        press(root, 130, 5);
+        type('1,300.25');
+        key('Enter');
+        await turns();
+        expect(dotnet.heard('edit')).toMatchObject([{ column: 'Notional', value: '1,300.25', read: { number: '1300.25' } }]);
+    });
+
+    it.each([['dateOnly', '2026-01-01', { ticks: '639028224000000000', dateOnly: true }], ['dateTime', '2026-01-01', { ticks: '639028224000000000', dateOnly: false }]] as const)(
+        'ED-75: a %s read crosses by its ticks, never as its text', async (dateType, typed, read) => {
+            vi.stubGlobal('Temporal', Temporal);
+            onTestFinished(() => { vi.unstubAllGlobals(); });
+            const dotnet = new FakeDotNet();
+            const { root } = mount({
+                options: options({ columns: [book, { ...notional, type: 'date', dateType, format: null, editable: true, editor: { kind: 'date' } }], rowHeight: 24, hears: ['edit'] }),
+                state: state(1, [{ i: 1, c: ['Rates', null] }]),
+            }, dotnet);
+            await turns();
+            press(root, 130, 5);
+            type(typed);
+            key('Enter');
+            await turns();
+            expect(dotnet.heard('edit')).toMatchObject([{ column: 'Notional', value: typed, read }]);
+        });
+
     it('ED-35: an edit .NET refuses holds the editor with the Consumer\'s sentence, and one it takes ends the edit', async () => {
         const dotnet = new FakeDotNet();
         dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'edit'
@@ -1010,6 +1197,105 @@ describe('input lost while the circuit is down (ADR-0240 section 11)', () => {
         grid.inputsLost(1, 1, lostWords);
         await turns();
         expect(root.querySelector('.ex-announce')?.textContent).toBe(lostWords);
+    });
+});
+
+const said = (root: HTMLElement): string | null | undefined => root.querySelector('.ex-announce')?.textContent;
+
+describe('undo and redo through .NET\'s history (ADR-0790)', () => {
+    const history = { rowHeight: 24, history: true, hears: ['refused', 'edit'] } as const;
+    const putBack = { direction: 'undo', runs: [{ start: 1, count: 1, columns: ['Book', 'Notional'] }], hidden: false } as const;
+
+    it('ADR-0790: each press is asked of .NET, numbered, and what .NET sent before its answer is what the grid shows and says', async () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options({ ...history, hears: ['refused', 'selectionChanged'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        await turns();
+        dotnet.answer = (method, args) => {
+            if (method !== 'Heard' || args[0] !== 'step') return null;
+            grid.state(JSON.stringify({ ...state(2, [rates, { i: 3, c: ['Swaps', 1500], t: [null, '1,500.00'] }]), restored: putBack }));
+            return '{"kind":"done"}';
+        };
+        key('z', { ctrlKey: true });
+        await turns();
+        await new Promise(resolve => { requestAnimationFrame(() => { resolve(undefined); }); });
+        await turns();
+        expect([dotnet.heard('step'), dotnet.numbers]).toEqual([['undo'], [1]]);
+        expect(said(root)).toBe('Undone. Cells: 2');
+        expect(focusHeard(dotnet)).toEqual({ row: 1, column: 0 });
+
+        // The next state says no step, and the one already shown is not shown again.
+        press(root, 10, 5);
+        grid.state(JSON.stringify(state(3, [rates, credit])));
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 0, column: 0 });
+    });
+
+    it('ADR-0790: where a step only took rows out, the Focus goes to where .NET says the first of them stood, in its own column', async () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options({ ...history, hears: ['refused', 'selectionChanged'] }) }, dotnet);
+        await turns();
+        press(root, 120, 5);
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 0, column: 1 });
+        grid.state(JSON.stringify({ ...state(2, [rates, credit]), restored: { direction: 'undo', runs: [], hidden: false, wentFrom: 1 } }));
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 1, column: 1 });
+    });
+
+    it('ADR-0790: .NET says when there is nothing to redo, in the grid\'s words, and why a step was refused, in its own; neither is raised back to it', async () => {
+        const dotnet = new FakeDotNet();
+        dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'step'
+            ? args[1] === 'redo' ? '{"kind":"nothing"}' : '{"kind":"refused","message":"Trade 7 was settled."}'
+            : null);
+        const { root } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('y', { ctrlKey: true });
+        await turns();
+        expect(said(root)).toBe('There is nothing to redo.');
+        key('z', { ctrlKey: true });
+        await turns();
+        expect(said(root)).toBe('Trade 7 was settled.');
+        expect(dotnet.heard('refused')).toEqual([]);
+    });
+
+    it('ADR-0790, ADR-0240: an undo lost on the way did nothing, and is said once as lost', async () => {
+        const words = 'Input made while the connection to the server was lost was not carried out. Make it again.';
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        dotnet.down = true;
+        key('z', { ctrlKey: true });
+        await turns();
+        dotnet.down = false;
+        grid.inputsLost(1, 1, words);
+        await turns();
+        expect(said(root)).toBe(words);
+        expect(dotnet.heard('refused')).toEqual([]);
+    });
+
+    it('ADR-0790: a history that is slow to answer holds the next key, and not the live data .NET sends', async () => {
+        const dotnet = new FakeDotNet();
+        let undone: ((answer: string) => void) | undefined;
+        dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'step' ? new Promise(resolve => { undone = resolve; }) : null);
+        const { root, grid } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('z', { ctrlKey: true });
+        key('F2');
+        await turns();
+        grid.state(JSON.stringify(state(2, [{ i: 3, c: ['Swaps', 1500], t: [null, '1,500.00'] }, credit])));
+        await turns();
+        expect(root.querySelector('.ex-row .ex-cell')?.textContent).toBe('Swaps');
+        expect(editorOf(root)).toBeNull();
+        if (undone === undefined) throw new Error('The undo crossed to .NET.');
+        undone('{"kind":"done"}');
+        await turns();
+        expect(editorOf(root)?.value).toBe('Swaps');
+        expect(said(root)).toBe('Undone.');
     });
 });
 
@@ -1401,6 +1687,27 @@ describe('what .NET answers of each row, and asks of the user\'s gestures (ADR-0
         await turns();
         expect(dotnet.calls.filter(call => call.method === 'Copy').map(call => call.args[0])).toEqual([1]);
         expect(await navigator.clipboard.readText()).toBe('Rates (desk)');
+    });
+
+    it('ADR-0050 item 9 / ADR-0440: the marks of a pasted table of the family\'s own cross beside its fields, none where a field carried none', async () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({ options: options({ rowHeight: 24, hears: ['paste'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('ArrowDown', { shiftKey: true });
+        await turns();
+        for (const carried of [' data-ex-mark="refused:TODAY"', '']) {
+            const html = `<table data-ex-grid="invariant"><tr><td${carried}>#VALUE!</td></tr><tr><td>Rates</td></tr></table>`;
+            const paste = new Event('paste', { bubbles: true, cancelable: true });
+            Object.defineProperty(paste, 'clipboardData', { value: { getData: (flavour: string) => (flavour === 'text/html' ? html : '#VALUE!\nRates') } });
+            document.activeElement?.dispatchEvent(paste);
+            await turns();
+        }
+        const crossed = dotnet.heard('paste').map(payload => JSON.parse(JSON.stringify(payload)) as { readonly values: unknown; readonly marks?: unknown });
+        expect(crossed.map(({ values, marks }) => [values, marks])).toEqual([
+            [[['#VALUE!'], ['Rates']], [['refused:TODAY'], [null]]],
+            [[['#VALUE!'], ['Rates']], undefined],
+        ]);
     });
 
     it('ADR-0440: a declared key crosses as a write with the selection it was pressed on', async () => {

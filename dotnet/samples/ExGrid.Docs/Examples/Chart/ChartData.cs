@@ -71,4 +71,116 @@ public static class ChartData
         ChartSeries.Of("cva", "CVA", SeriesKind.AmountPerPeriod,
             [new(0, null), new(0.25, 300m), new(0.5, 290m), new(1, 560m), new(2, 1_050m), new(3, 980m), new(5, 1_800m), new(10, 3_900m)])
         with { Format = Money };
+
+    /// <summary>Six trading desks, the bars' names.</summary>
+    public static readonly string[] Desks = ["Rates", "FX", "Credit", "Equities", "Commodities", "XVA"];
+
+    /// <summary>One amount a name, in USD millions: a null is one that has not reported, and draws no bar.</summary>
+    private static ChartSeries Amounts(string id, string name, decimal?[] values) =>
+        ChartSeries.Of(id, name, SeriesKind.Amount, values.Select((v, i) => new ChartPoint(i, v is { } held ? ChartValue.Of(held) : null)))
+        with { FormatCode = "#,##0.0" };
+
+    /// <summary>The month's P&amp;L beside its budget, two amounts a desk.</summary>
+    public static IReadOnlyList<ChartSeries> ActualAndBudget() =>
+    [
+        Amounts("actual", "Actual", [18.4m, 9.2m, -6.3m, 12.7m, 4.1m, -2.5m]),
+        Amounts("budget", "Budget", [15.0m, 10.0m, 5.0m, 11.0m, 6.0m, 0.0m]),
+    ];
+
+    /// <summary>What the same P&amp;L came from, stacked: Commodities' vega is missing, so that stack has no total.</summary>
+    public static IReadOnlyList<ChartSeries> Explained() =>
+    [
+        Amounts("carry", "Carry", [5.2m, 1.1m, 3.4m, 0.6m, 0.9m, 1.2m]) with { Stack = "P&L" },
+        Amounts("delta", "Delta", [9.8m, 6.4m, -11.2m, 8.9m, 3.2m, -4.6m]) with { Stack = "P&L" },
+        Amounts("vega", "Vega", [3.4m, 1.7m, 1.5m, 3.2m, null, 0.9m]) with { Stack = "P&L" },
+    ];
+
+    /// <summary>What is outstanding in each currency, by product, in USD billions.</summary>
+    public static IReadOnlyList<ChartSeries> NotionalByCurrency() =>
+    [
+        Amounts("swaps", "Swaps", [820m, 640m, 310m, 280m, 120m]) with { Stack = "Notional", FormatCode = "#,##0" },
+        Amounts("options", "Options", [410m, 280m, 150m, 110m, 35m]) with { Stack = "Notional", FormatCode = "#,##0" },
+        Amounts("futures", "Futures", [260m, 190m, 95m, 40m, 20m]) with { Stack = "Notional", FormatCode = "#,##0" },
+    ];
+
+    /// <summary>The currencies, the bars' names.</summary>
+    public static readonly string[] Currencies = ["USD", "EUR", "GBP", "JPY", "CHF"];
+
+    /// <summary>Three figures of each desk, a panel each.</summary>
+    public static IReadOnlyList<ChartSeries> FiguresByDesk() =>
+    [
+        Amounts("pnl", "P&L", [18.4m, 9.2m, -6.3m, 12.7m, 4.1m, -2.5m]) with { Panel = "P&L" },
+        Amounts("var", "VaR", [6.1m, 3.2m, 4.8m, 5.5m, 2.2m, 1.4m]) with { Panel = "VaR" },
+        Amounts("notional", "Notional", [1840m, 960m, 420m, 610m, 300m, 220m]) with { Panel = "Notional", FormatCode = "#,##0" },
+    ];
+
+    /// <summary>From one day's value of a book to the next, the steps' names.</summary>
+    public static readonly string[] ExplainSteps = ["Yesterday", "Trades", "Delta", "Gamma", "Vega", "Theta", "Today"];
+
+    /// <summary>What moved the book's value, in USD millions, between two values handed in: the steps leave 1.5 unexplained.</summary>
+    public static ChartSeries NpvExplain() =>
+        ChartSeries.Of("npv", "NPV", SeriesKind.Change,
+        [
+            new(0, 100.0m) { Part = WalkPart.Total },
+            new(1, 9.5m), new(2, 14.2m), new(3, 3.1m), new(4, -8.4m), new(5, -5.2m),
+            new(6, 114.7m) { Part = WalkPart.Total },
+        ])
+        with { FormatCode = "#,##0.0" };
+
+    /// <summary>The desks, and after them the firm they make up.</summary>
+    public static readonly string[] DesksAndFirm = [.. Desks, "Firm"];
+
+    /// <summary>Each desk's P&amp;L as its step to the firm's, which the chart adds up.</summary>
+    public static ChartSeries DesksToFirm() =>
+        ChartSeries.Of("pnl", "P&L", SeriesKind.Change,
+        [
+            new(0, 18.4m), new(1, 9.2m), new(2, -6.3m), new(3, 12.7m), new(4, 4.1m), new(5, -2.5m),
+            new(6, null) { Part = WalkPart.Sum },
+        ])
+        with { FormatCode = "#,##0.0" };
+
+    /// <summary>Twelve counterparties, the greatest exposure first.</summary>
+    public static readonly string[] Counterparties =
+    [
+        "Northern Reserve Bank", "Harbour Pension Fund", "Alder Insurance Group", "Sable Energy Trading",
+        "Kestrel Shipping Lines", "Meridian Clearing House", "Union of Municipal Lenders", "Lark Aviation Leasing",
+        "Granite Infrastructure Partners", "Tidewater Utilities", "Orchard Food Holdings", "Willow Real Estate Trust",
+    ];
+
+    /// <summary>Five quarters of months: each month's own name, and the year and the quarter it stands in.</summary>
+    public static readonly (string Year, string Quarter, string Month)[] Months =
+    [
+        ("2025", "Q4", "Oct"), ("2025", "Q4", "Nov"), ("2025", "Q4", "Dec"),
+        ("2026", "Q1", "Jan"), ("2026", "Q1", "Feb"), ("2026", "Q1", "Mar"),
+        ("2026", "Q2", "Apr"), ("2026", "Q2", "May"), ("2026", "Q2", "Jun"),
+        ("2026", "Q3", "Jul"), ("2026", "Q3", "Aug"), ("2026", "Q3", "Sep"),
+        ("2026", "Q4", "Oct"), ("2026", "Q4", "Nov"), ("2026", "Q4", "Dec"),
+    ];
+
+    /// <summary>One amount a month, in USD millions.</summary>
+    public static IReadOnlyList<ChartSeries> PnlByMonth() =>
+        [Amounts("pnl", "P&L", [6.1m, 3.3m, 1.2m, 2.9m, 4.8m, 5.5m, -3.1m, -0.9m, 2.4m, 3.7m, 4.9m, 1.8m, 0.4m, 5.2m, 6.6m])];
+
+    /// <summary>The books, and the desk each belongs to: Treasury is a book of no desk.</summary>
+    public static readonly (string? Desk, string Book)[] Books =
+    [
+        ("Rates", "USD Swaps"), ("Rates", "EUR Swaps"), ("Rates", "Inflation"),
+        ("Credit", "Investment Grade"), ("Credit", "High Yield"), ("Credit", "Emerging Markets"),
+        ("FX", "Spot and Forwards"), ("FX", "Options"),
+        (null, "Treasury"),
+    ];
+
+    /// <summary>One amount a book beside its budget, in USD millions.</summary>
+    public static IReadOnlyList<ChartSeries> PnlByBook() =>
+    [
+        Amounts("actual", "Actual", [9.8m, 6.4m, 2.2m, 3.1m, -8.2m, -1.2m, 5.6m, 3.6m, 1.4m]),
+        Amounts("budget", "Budget", [7.0m, 6.0m, 2.0m, 2.5m, 1.5m, 1.0m, 6.0m, 4.0m, 1.0m]),
+    ];
+
+    /// <summary>What each counterparty owes beside the collateral held against it, in USD millions.</summary>
+    public static IReadOnlyList<ChartSeries> ExposureAndCollateral() =>
+    [
+        Amounts("exposure", "Exposure", [412m, 388m, 351m, 340m, 322m, 298m, 271m, 254m, 231m, 214m, 190m, 174m]) with { FormatCode = "#,##0" },
+        Amounts("collateral", "Collateral", [380m, 120m, 300m, 340m, 90m, 298m, 0m, 60m, 45m, 200m, 25m, 110m]) with { FormatCode = "#,##0" },
+    ];
 }

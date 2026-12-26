@@ -11,9 +11,46 @@
             <code>Axis = AxisSide.Right</code> is read on the panel's right-hand axis, whose zero stands at the
             same height as the left one's, in the middle of the panel where one axis' values lie above zero and all of the
             other's below it; a panel named in <code>IndependentScales</code> keeps each axis'
-            own scale, and a note under the chart says the axes put zero at different heights.
+            own scale, and a note under the chart says the axes put zero at different heights. Where the axis runs
+            <a href="exchart/series#horizontal-bars">down the chart's side</a>, the panels share the names there and
+            stand side by side. Charts that stand apart on a page are
+            <a href="exchart/tooltip#charts-read-together">read and narrowed together</a> by a <code>ChartSync</code>.
         </p>
         <DocsExample Builtin="typeof(Panels)" Mud="typeof(PanelsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="How high a panel stands">
+        <p>
+            Panels stand equally high until the page says otherwise. <code>PanelHeights</code> (<code>panelHeights</code>) names a panel and says how high it is
+            against the others: <code>new Dictionary&lt;string, double&gt; { ["RSI 14"] = 0.5 }</code> gives that panel half of what the others have
+            (ADR-0941). It is a proportion, not pixels, so the chart keeps the height you gave it. The
+            <a href="exchart/candles#indicators">price chart with indicators</a> draws its oscillators half as high as the prices, and each indicator hands over the
+            height of its own panel.
+        </p>
+        <p>
+            The panel of the series that name none is <code>""</code>. A price range's volumes stand 0.35 as high as its prices, and
+            <code>["Index volume"] = 0.2</code> says otherwise. A name no series is drawn in is refused, so a height written for a panel that is spelled another way
+            does not go unnoticed. Side by side, the panels stay equally wide.
+        </p>
+        <p>
+            <b>A low panel has fewer steps on its axis.</b> Where the labels would stand closer than a line of text is high, the axis takes the next coarser round
+            step: 0, 1,000, 2,000 instead of 0, 500, 1,000, 1,500, 2,000.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Prices on a logarithmic axis">
+        <p>
+            On a logarithmic axis equal heights are equal ratios, so a rise from 100 to 200 is as high as one from 5,000 to 10,000. <code>YScale = AxisScale.Logarithmic</code>
+            (<code>yScale: 'logarithmic'</code>) in the definition declares it, and the same setting beside the definition is a switch for the reader, which wins where you hand it over
+            (ADR-0964).
+        </p>
+        <p>
+            <b>Each panel has its own answer.</b> Below, the index is on a logarithmic axis and what was traded, which is drawn from zero, is not. A panel that cannot take the
+            scale stays proportional and the Notes say why: an amount or a change is drawn from zero, and a value at or below zero has no place. Where that is what you meant,
+            <code>PanelScales</code> says so, as <code>["Traded"] = AxisScale.Proportional</code> does here, and nothing is noted. It is the other way round for one panel that alone is to be
+            logarithmic. An <a href="exchart/candles#indicators">indicator</a> hands over the scale of its own panel, so an RSI under logarithmic prices keeps its even steps.
+        </p>
+        <DocsExample Builtin="typeof(ReadByRatios)" Mud="typeof(ReadByRatiosMud)" Files="@(["Examples/Chart/FortyYears.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Appearance Keys">
@@ -24,6 +61,21 @@
             on, never a colour in C#. Past the last slot the colours repeat, and the chart writes a note that
             they do. Under MudBlazor the theme's Primary, Secondary and Tertiary colour the first three slots;
             Error, Warning, Success and Info never colour a series.
+        </p>
+        <p>
+            A line style key and a marker key are given slots in the order they first appear, as a colour key is,
+            unless the key is the name of a look: <code>solid</code>, <code>dashed</code>, <code>dotted</code> or
+            <code>dashDotted</code> for a line, <code>circle</code>, <code>square</code>, <code>diamond</code> or
+            <code>triangle</code> for a marker. Such a key draws that look whatever the other series carry, so a limit
+            whose <code>LineStyleKey</code> is <code>dashed</code> is dashed on every chart (ADR-0811). A Chart Spec
+            says the same with <code>line</code> and <code>marker</code>.
+        </p>
+        <p>
+            Keys take their looks in the order they are met, so a chart made again from some of its rows would give the
+            first desk left the first colour. A page that filters rows puts the whole chart's keys first,
+            <code>FirstKeys</code> (<code>firstKeys</code>), and each series keeps its look;
+            <code>ChartSpecReading.WithLooksOf</code> (<code>withLooksOf</code>) does it for a Chart Spec. A
+            <a href="exboard#links-narrow-by-values">Board</a> does it by itself.
         </p>
     </DocsSection>
 

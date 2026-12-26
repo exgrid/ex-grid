@@ -52,6 +52,8 @@ Font, Fill and Border (`CONTEXT.md`). The code's word for the first two, "style"
     ([ADR-0013](./0013-fixed-row-height.md), ADR-0046). Excel grows a row for a larger font or
     wrapped text. A Sheet cannot, so these would cut text.
   - Text of one size in a row of one height has nothing to align vertically.
+  - *(2026-12-24: wrapped text and vertical alignment are in, with an indent, as the Cell Format's seventh part, the Text Placement, since a Sheet's rows
+    now have heights of their own: [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md). Font size and typeface are in the same day, as parts of the Font: [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md). Rotation stays out.)*
   - A typeface changes the widths that the `####` decision rests on
     ([ADR-0016](./0016-column-width-and-overflow.md)).
 - **Diagonal borders.** They are rare, and they cross the cell where the Focus and the Selection are
@@ -194,9 +196,11 @@ every font. It errs towards `####`, never towards a cut number.
     Hidden stays out.)*
   - **Number**: Excel's categories in Excel's order.
     - A category whose codes ExSheet does not read is shown disabled, with the reason. These are
-      Accounting, which pads with `*`, and Fraction.
+      Accounting, which pads with `*`, and Fraction. *(2026-12-24: both are read and offered
+      ([ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)
+      section 3). Special is the one left disabled.)*
     - Custom takes a code, and a code ExSheet does not read is refused by name.
-  - **Alignment**: horizontal only.
+  - **Alignment**: horizontal only. *(2026-12-24, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md): a fifth beside General, Left, Center and Right, Center Across Selection. The dialog and code set it; no button does, as in Excel.)*
   - **Palette**: Excel's default. That is the theme colours in six tints, ten standard colours, and
     More Colours. The values are the current Excel's, as the eleventh run reads them. Excel's
     default theme changed with Aptos.
@@ -405,11 +409,14 @@ Ticket 44 measured the candidates. Its comment holds the tables. The result file
 ## Not in it
 
 - **The Font and Border exclusions above**: font size, typeface, wrapped text, vertical alignment,
-  rotation, diagonal borders and rich text.
+  rotation, diagonal borders and rich text. *(2026-12-24: wrapped text and vertical alignment are ADR-0873's, font size and typeface ADR-0875's.)*
 - **Fills and colours**: pattern and gradient fills, and theme colours. Theme colours come with
   `.xlsx`.
-- **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions.
-- **Conditional formatting**, named Cell Styles, Paste Special and the Format Painter.
+- **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions. *(2026-12-24: all but
+  `[ColorN]` are read, [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md).)*
+- Named Cell Styles, Paste Special and the Format Painter. *(Conditional formatting was in this list until
+  2026-12-24: [ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)
+  paints a rule's look over the Cell Format, which it leaves as recorded.)*
 - **Cell Format across the clipboard beyond today's.** A paste from elsewhere reads no styles.
   `mso-number-format` is still not read. A copy outward still writes only the Number Format
   (ADR-0048).
@@ -973,7 +980,7 @@ records those parts on each selected cell, as any part touched is recorded, so a
 Font no longer shows through there. Excel writes the Normal style's font on the cell, which comes to
 the same. It shows checked while every part the draft holds is the default, and unchecked once one is
 changed. ExSheet has no Normal style, and the box does not give it one: a typeface and a size stay out
-(above).
+(above). *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): a Font has both, a Workbook has a **Normal Font**, and the box sets its name and size too.)*
 
 **Seen beside the readings.**
 - **The Row Headings' edge is `#ABABAB`**, Excel's, on a Sheet: the heading rule's grey at the alpha

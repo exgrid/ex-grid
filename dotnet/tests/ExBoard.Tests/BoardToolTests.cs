@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ExChart.Engine;
 using ExGrid.Data;
 
@@ -54,35 +55,49 @@ public sealed class BoardToolTests
         Assert.Equal("draw_board", BoardSpec.Tool.Name);
         using var schema = JsonDocument.Parse(BoardSpec.Tool.InputSchema);
         var board = schema.RootElement.GetProperty("properties").GetProperty("board").GetProperty("properties");
-        Assert.Equal(["version", "title", "inputs", "views", "layout", "links", "outputs"], board.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["version", "title", "inputs", "views", "layout", "links", "sync", "outputs"], board.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["text", "decimal", "double", "integer", "date", "boolean"],
             board.GetProperty("inputs").GetProperty("additionalProperties").GetProperty("properties").GetProperty("columns")
                 .GetProperty("items").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
     }
 
-    [Fact] // ADR-0723: draw_board and describe_data are the definitions tests/cases/board/tools.json writes, which @ex-grid/board is held to as well
-    public void The_tools_are_the_definitions_the_shared_file_writes()
+    [Fact] // ADR-0723: draw_board, describe_data and read_sheet are what their files write, which @ex-grid/board bundles as well
+    public void The_tools_are_the_definitions_the_shared_files_write()
     {
-        var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases", "board", "tools.json")))!;
-        Assert.Equal("boardTools", (string?)expected["kind"]);
-        var tools = new JsonArray(
-            Definition(BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema),
-            Definition(BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema));
-        Assert.True(JsonNode.DeepEquals(expected["tools"], tools), tools.ToJsonString());
+        var drawBoard = Written("draw-board.json");
+        foreach (var (name, definition) in Written("chart-spec-definitions.json"))
+            drawBoard["inputSchema"]!["$defs"]!.AsObject().Add(name, definition!.DeepClone());
+        Same(drawBoard, BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema);
+        Same(Written("describe-data.json"), BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema);
+        Same(Written("read-sheet.json"), BoardSpec.ReadSheetTool.Name, BoardSpec.ReadSheetTool.Description, BoardSpec.ReadSheetTool.InputSchema);
+
+        static JsonObject Written(string file) =>
+            JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "tools", file)))!.AsObject();
+
+        static void Same(JsonObject written, string name, string description, string inputSchema)
+        {
+            var tool = new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = JsonNode.Parse(inputSchema) };
+            Assert.True(JsonNode.DeepEquals(written, tool), tool.ToJsonString());
+        }
     }
 
-    private static JsonObject Definition(string name, string description, string inputSchema) =>
-        new() { ["name"] = name, ["description"] = description, ["inputSchema"] = JsonNode.Parse(inputSchema) };
+    [Fact] // ADR-0723: a schema holds every definition it refers to, and no other
+    public void The_schema_holds_every_definition_it_refers_to_and_no_other()
+    {
+        var referred = Regex.Matches(BoardSpec.Tool.InputSchema, """
+            "\$ref":"#/\$defs/(\w+)"
+            """).Select(match => match.Groups[1].Value).Distinct();
+        Assert.Equal(JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject().Select(d => d.Key).Order(StringComparer.Ordinal), referred.Order(StringComparer.Ordinal));
+    }
 
-    [Fact] // ADR-0723: a chart view is described by the Chart Spec's own definitions, word for word, so neither moves alone
+    [Fact] // ADR-0723: a chart view is described by the Chart Spec's own definitions, word for word
     public void A_chart_view_is_described_by_the_chart_specs_own_definitions()
     {
         var board = JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject();
         var chart = JsonNode.Parse(ChartSpec.Tool.InputSchema)!["$defs"]!.AsObject();
-        string[] series = ["axis", "series", "interval", "edges", "colour", "size"];
-        // A definition the Chart Spec gains is either a Board's too, or left out as a surface is, by a decision.
-        Assert.Equal(["axis", "colour", "edges", "interval", "series", "size", "surface", "triangles"], chart.Select(d => d.Key).Order(StringComparer.Ordinal));
-        foreach (var name in series)
+        // A definition the Chart Spec gains is a Board's too, a surface's among them (ADR-0965).
+        Assert.Equal(["axis", "colour", "edges", "eventMark", "forecast", "interval", "lineValue", "pointLabels", "referenceLine", "series", "size", "sketch", "sketchEnd", "surface", "triangles", "where"], chart.Select(d => d.Key).Order(StringComparer.Ordinal));
+        foreach (var name in chart.Select(d => d.Key))
             Assert.True(JsonNode.DeepEquals(chart[name], board[name]), name);
     }
 
@@ -104,7 +119,8 @@ public sealed class BoardToolTests
         Assert.True(answer.Accepted, answer.Text);
         Assert.StartsWith("Board \"Desk P&L\": 3 views in 2 rows. blotter (\"Trades\") is a grid of 3 rows over trades, showing Day, desk and P&L. "
             + "byDesk is a pivot of 3 rows of trades: rows desk; values Sum of pnl. daily is a chart. ", answer.Text, StringComparison.Ordinal);
-        Assert.EndsWith(" A selection in blotter narrows byDesk and daily on desk. \"Send to review\" hands on day of the rows selected in blotter, as output review.",
+        // What follows is the key figures, ADR-0761's.
+        Assert.Contains(" A selection in blotter narrows byDesk and daily on desk. \"Send to review\" hands on day of the rows selected in blotter, as output review.\nFigures, ",
             answer.Text, StringComparison.Ordinal);
         Assert.Equal(["trades"], answer.Board!.Inputs.Select(i => i.Name));
         Assert.Equal(3, answer.Bound!.Data["trades"].RowCount);

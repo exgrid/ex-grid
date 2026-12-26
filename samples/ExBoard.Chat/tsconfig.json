@@ -17,9 +17,13 @@
       "@ex-grid/chart": ["../../packages/chart/src/index.ts"],
       "@ex-grid/chart-react": ["../../packages/chart-react/src/index.ts"],
       "@ex-grid/data": ["../../packages/data/src/index.ts"],
+      "@ex-grid/pivot-chart": ["../../packages/pivot-chart/src/index.ts"],
       "@ex-grid/pivot-engine": ["../../packages/pivot-engine/src/index.ts"],
       "@ex-grid/pivot": ["../../packages/pivot/src/index.ts"],
       "@ex-grid/pivot-react": ["../../packages/pivot-react/src/index.ts"],
+      "@ex-grid/sheet-engine": ["../../packages/sheet-engine/src/index.ts"],
+      "@ex-grid/sheet": ["../../packages/sheet/src/index.ts"],
+      "@ex-grid/sheet-react": ["../../packages/sheet-react/src/index.ts"],
       "@ex-grid/board": ["../../packages/board/src/index.ts"],
       "@ex-grid/board-react": ["../../packages/board-react/src/index.ts"]
     }

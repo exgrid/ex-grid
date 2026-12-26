@@ -1,6 +1,6 @@
 {
-  "about": "The Overflow decision (ADR-0016): Text and Boolean show their value, a Number or Date that does not fit becomes a run of #. From dotnet/tests/ExGrid.Tests/OverflowRuleTests.cs, CellTextMetricsClassTests.cs and BoldWidthTests.cs; what C# alone can say (an interned run, its allocation, a null text, default metrics, an undefined type) stays there.",
-  "kind": "calls",
+  "about": "The Overflow decision (ADR-0016): Text and Boolean show their value, a Number or Date that does not fit becomes a run of #. From the C# core's tests of it; which types may hash is in overflow-types.json, and a value read back at its Auto width in overflow-rules.test.ts.",
+  "kind": "scriptCalls",
   "subject": "OverflowRules",
   "cases": [
     {
@@ -70,15 +70,6 @@
       "name": "ADR-0016: a resolved width that is not a number is refused by name",
       "expect": [
         {"static": "decide", "args": ["number", "1", "NaN", {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 4}}], "throws": "outOfRange"}
-      ]
-    },
-    {
-      "name": "ADR-0016: the Number/Date-versus-Text/Boolean split has one home",
-      "expect": [
-        {"static": "hashesWhenOverflowing", "args": ["number"], "is": true},
-        {"static": "hashesWhenOverflowing", "args": ["date"], "is": true},
-        {"static": "hashesWhenOverflowing", "args": ["text"], "is": false},
-        {"static": "hashesWhenOverflowing", "args": ["boolean"], "is": false}
       ]
     },
     {

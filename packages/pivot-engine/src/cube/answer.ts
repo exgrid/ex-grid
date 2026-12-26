@@ -12,10 +12,12 @@
 // passing the question's window limit is answered as a window: its siblings from where the window starts, a
 // margin on either side, and rest cells merging the siblings beyond each margin, one a shown column group.
 
-import type { SnapshotDecimal } from '@ex-grid/data';
-import { decimalCanonical, decimalDivide, decimalEquals, decimalToNumber } from '../aggregates/exact-decimal';
+import type { AggregateResult, SnapshotDecimal } from '@ex-grid/data';
+import { decimalCanonical, decimalDivide, decimalToNumber } from '../aggregates/exact-decimal';
 import { PartColumns, partsText } from '../aggregates/parts';
+import { MetNumbering, Tally, tallyNumberId } from '../aggregates/tally';
 import { itemKeyText, pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
+import { groupNamed } from '../layout/field-group';
 import { aggregationTitle, type PivotAggregation } from '../layout/pivot-enums';
 import { PivotFormatError } from '../errors';
 import { levelAnswerMismatch } from '../levels/level-shown';
@@ -23,7 +25,8 @@ import { elementAt } from '../must';
 import { partBits, partList, placedFields, type PivotPart, type PivotQuery } from './query';
 
 /** Why a Pivot Source refused a question (ADR-0066). */
-export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded';
+export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded' | 'groupsNotOffered'
+    | 'fieldNotGroupable';
 
 /** A Pivot Source's refusal to answer: its kind, a sentence a person can read, and the field or the cap it
  * concerns. The report stays on the layout it had and says why. */
@@ -65,6 +68,14 @@ export const PivotRefusals = Object.freeze({
         message: `The source cannot leave Item paths out, which the Value Filter of '${field}' needs; filter the outermost field of the axis, or use a source that can.`,
         field,
     }),
+    /** A question that groups a field, asked of a source that groups none (ADR-0783). */
+    groupsNotOffered: (field: string): PivotSourceRefusal => Object.freeze({
+        kind: 'groupsNotOffered',
+        message: `The source groups no field, which the layout asks of '${field}'; ungroup it, or use a source that can.`,
+        field,
+    }),
+    /** A field whose values are in no groups of the kind asked, saying which (ADR-0783). */
+    fieldNotGroupable: (field: string, message: string): PivotSourceRefusal => Object.freeze({ kind: 'fieldNotGroupable', message, field }),
     /** A question asked under a Source Version the source no longer holds. */
     sourceVersionNotHeld: (sourceVersion: string): PivotSourceRefusal => Object.freeze({
         kind: 'sourceVersionNotHeld', message: `The data has changed since version '${sourceVersion}'; refresh the report.`,
@@ -96,12 +107,6 @@ export function pivotNumberAverage(sum: PivotNumber, count: number): PivotNumber
         : Object.freeze({ kind: 'double', value: sum.value / count });
 }
 
-/** Whether two numbers are one: both exact and equal, or both doubles with the same bits. */
-export function pivotNumbersEqual(a: PivotNumber, b: PivotNumber): boolean {
-    if (a.kind === 'exact') return b.kind === 'exact' && decimalEquals(a.value, b.value);
-    return b.kind === 'double' && Object.is(a.value, b.value);
-}
-
 function exact(value: SnapshotDecimal): PivotNumber {
     return Object.freeze({ kind: 'exact', value });
 }
@@ -116,11 +121,15 @@ export class PivotAnswerAxis {
     readonly field: string;
     /** Its Items that some leaf carries. */
     readonly items: readonly PivotItemKey[];
+    /** Whether every number of the field is whole over all the data, for a field the question groups into ranges: its
+     * labels are then `0-9` and not `0-10` (ADR-0783). `false` where it is not grouped so, or was not said. */
+    readonly wholeNumbers: boolean;
     readonly #itemOfLeaf: readonly number[];
 
     /** @internal */
-    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[]) {
+    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[], wholeNumbers = false) {
         this.field = field;
+        this.wholeNumbers = wholeNumbers;
         this.items = Object.freeze([...items]);
         this.#itemOfLeaf = itemOfLeaf;
     }
@@ -219,6 +228,45 @@ export class PivotAnswerValues {
     /** The running sum of squared deviations of a leaf's numbers. */
     m2At(leaf: number): number {
         return elementAt(this.#carried(this.#columns.variances, 'Variance'), this.#at(leaf)).m2;
+    }
+
+    /** Each distinct Item among a leaf's values that are not Blank, and how many records carry it (ADR-0880), in the order
+     * they were met. A cell of Level Aggregates carries {@link PivotAnswerValues.distinctCountAt} in its place. */
+    itemTallyAt(leaf: number): readonly (readonly [PivotItemKey, number])[] {
+        const at = this.#at(leaf);
+        const tally = this.#carried(this.#tallied(this.#columns.itemTallies), 'ItemTally')[at];
+        return tally === undefined ? [] : [...tally.entries()];
+    }
+
+    /** Each distinct number among a leaf's values, and how many records carry it (ADR-0880), in the order they were met. A
+     * cell of Level Aggregates carries {@link PivotAnswerValues.medianAt} in its place. */
+    numberTallyAt(leaf: number): readonly (readonly [PivotNumber, number])[] {
+        const at = this.#at(leaf);
+        const tally = this.#carried(this.#tallied(this.#columns.numberTallies), 'NumberTally')[at];
+        return tally === undefined ? [] : [...tally.entries()];
+    }
+
+    /** How many distinct Items are among a leaf's values that are not Blank. */
+    distinctCountAt(leaf: number): number {
+        const at = this.#at(leaf);
+        this.#carries('itemTally', 'ItemTally');
+        return this.#columns.distinctCountAt(at);
+    }
+
+    /** The median of a leaf's numbers, or `undefined` for a leaf of no number, or of one that is not finite. */
+    medianAt(leaf: number): PivotNumber | undefined {
+        const at = this.#at(leaf);
+        this.#carries('numberTally', 'NumberTally');
+        return this.#columns.medianAt(at);
+    }
+
+    #carries(part: PivotPart, name: string): void {
+        this.#carried(this.parts.includes(part) ? part : undefined, name);
+    }
+
+    #tallied<T>(tallies: T | undefined): T | undefined {
+        if (this.#columns.figures) throw new Error(`The answer's cells carry the figures of '${this.field}', and not their Tallies (ADR-0880).`);
+        return tallies;
     }
 
     #at(leaf: number): number {
@@ -342,6 +390,32 @@ function checkDepth(axes: readonly PivotAnswerAxis[], cell: number): void {
     }
 }
 
+let makeTotal: (recordCount: number, values: readonly PartColumns[]) => PivotLeafTotal;
+
+/** Some leaves of an answer merged into one set of records ({@link PivotAnswer.merged}). */
+export class PivotLeafTotal {
+    /** How many records the leaves hold, whatever their values. */
+    readonly recordCount: number;
+    readonly #values: readonly PartColumns[];
+
+    private constructor(recordCount: number, values: readonly PartColumns[]) {
+        this.recordCount = recordCount;
+        this.#values = values;
+        Object.freeze(this);
+    }
+
+    static {
+        makeTotal = (recordCount, values) => new PivotLeafTotal(recordCount, values);
+    }
+
+    /** An Aggregation of a field in Values over the leaves' records, the field by its place in the question. An
+     * Aggregation that reads a part the question did not ask for throws. */
+    read(value: number, aggregation: PivotAggregation): AggregateResult {
+        if (!Number.isInteger(value) || value < 0 || value >= this.#values.length) throw new RangeError(`The question has ${this.#values.length} fields in Values.`);
+        return elementAt(this.#values, value).result(0, aggregation);
+    }
+}
+
 /** A Pivot Source's answer: the Leaf Aggregates under a Source Version, or a refusal. */
 export class PivotAnswer {
     /** The refusal, when the source refused. */
@@ -434,6 +508,27 @@ export class PivotAnswer {
         return code < 0 ? undefined : { window: Math.floor(code / 2), side: code % 2 === 0 ? 'before' : 'after' };
     }
 
+    /**
+     * The leaves given merged into one set of records, as a total of a report merges the leaves beneath it (ADR-0066):
+     * the sum of their sums and their variances merged, never a total of totals, so what is read of it is what the records
+     * themselves would give (ADR-0762). A leaf given twice is counted twice. An answer to another question than `query` is
+     * refused by name, and so is one of Level Aggregates, whose cells overlap.
+     */
+    merged(query: PivotQuery, leaves: Iterable<number>): PivotLeafTotal {
+        const mismatch = this.isLevels ? 'it holds Level Aggregates, whose cells overlap' : this.mismatch(query);
+        if (mismatch !== undefined) throw new Error(`The answer does not answer the question: ${mismatch} (ADR-0066).`);
+        const from = this.values.map(columnsOfValues);
+        const into = from.map(columns => new PartColumns(columns.parts));
+        for (const columns of into) columns.addCell();
+        let records = 0;
+        for (const leaf of leaves) {
+            records += this.recordsAt(leaf);
+            into.forEach((columns, value) => { columns.merge(0, elementAt(from, value), leaf); });
+        }
+        for (const columns of into) columns.canonicalize();
+        return makeTotal(records, into);
+    }
+
     /** What does not answer the question, in words, or `undefined` when the answer answers it. */
     mismatch(query: PivotQuery): string | undefined {
         if (this.refusal !== undefined) return `the source refused: ${this.refusal.message}`;
@@ -481,6 +576,7 @@ export class PivotAnswerBuilder {
     readonly #windows: PivotAnswerWindow[] = [];
     readonly #windowOf = new Map<string, number>();
     readonly #rests: number[] = [];
+    readonly #whole = new Set<number>();
     #cells: boolean | undefined;
     #built = false;
 
@@ -499,6 +595,19 @@ export class PivotAnswerBuilder {
     /** How many leaves have been added. */
     get leafCount(): number {
         return this.#records.length;
+    }
+
+    /**
+     * Says that every number of a row or column field is whole, over all the data: a field the question groups into
+     * ranges is then labelled `0-9` and not `0-10` (ADR-0783). Refuses a field the question does not group so.
+     */
+    setWholeNumbers(field: string): void {
+        if (this.#built) throw new Error('This answer has been built already.');
+        const level = placedFields(this.#query).slice(0, this.#levels).findIndex(placed => placed.field === field);
+        if (level < 0 || groupNamed(this.#query.groups, field)?.kind !== 'range') {
+            throw new TypeError(`The question groups no row or column field '${field}' into ranges (ADR-0783).`);
+        }
+        this.#whole.add(level);
     }
 
     /** Adds a leaf of `records` records (at least 1) at one Item per row and column field, outermost row
@@ -603,7 +712,12 @@ export class PivotAnswerBuilder {
         if (this.#cells === false) throw new Error('This answer holds leaves; it is given them with addLeaf (ADR-0370 section 3).');
         if (this.#cells === undefined) {
             this.#cells = true;
-            for (const parts of this.#values) if (parts.sums !== undefined) parts.trackAbsolutes();
+            this.#values.forEach((asked, v) => {
+                // Nothing is set yet: the first cell comes now. A cell carries what its Tallies answer (ADR-0880).
+                const parts = new PartColumns(asked.parts, true);
+                if (parts.sums !== undefined) parts.trackAbsolutes();
+                this.#values[v] = parts;
+            });
         }
     }
 
@@ -681,16 +795,77 @@ export class PivotAnswerBuilder {
         this.#asked(this.#columnsOf(leaf, value).variances, value, 'Variance')[leaf] = { mean, m2 };
     }
 
+    /** Sets a leaf's Tally of Items for a field in Values (ADR-0880): each distinct Item among its values that are not Blank,
+     * and how many of its records carry it, as `GROUP BY` over the leaf's fields and this one answers. */
+    setItemTally(leaf: number, value: number, items: Iterable<readonly [PivotItemKey, number]>): void {
+        const columns = this.#columnsOf(leaf, value);
+        this.#refuseTally('Tally of Items', 'setDistinctCount');
+        const numbering = new MetNumbering<PivotItemKey>();
+        let tally: Tally<PivotItemKey> | undefined;
+        for (const [item, count] of items) {
+            checkTallied(count);
+            const key = pivotItemKey(item.kind, item.value);
+            if (key.kind === 'blank') throw new TypeError('A Tally of Items holds no Blank: a Blank is no value (ADR-0880).');
+            tally = (tally ?? new Tally(numbering)).with(numbering, numbering.numberOf(publicKeyId(key), key), count);
+        }
+        this.#asked(columns.itemTallies, value, 'ItemTally')[leaf] = tally;
+    }
+
+    /** Sets a leaf's Tally of numbers for a field in Values (ADR-0880): each distinct number among its values, and how many of
+     * its records carry it. */
+    setNumberTally(leaf: number, value: number, numbers: Iterable<readonly [PivotNumber, number]>): void {
+        const columns = this.#columnsOf(leaf, value);
+        this.#refuseTally('Tally of numbers', 'setMedian');
+        const numbering = new MetNumbering<PivotNumber>();
+        let tally: Tally<PivotNumber> | undefined;
+        for (const [number, count] of numbers) {
+            checkTallied(count);
+            checkFinite(number);
+            tally = (tally ?? new Tally(numbering)).with(numbering, numbering.numberOf(tallyNumberId(number), number), count);
+        }
+        this.#asked(columns.numberTallies, value, 'NumberTally')[leaf] = tally;
+    }
+
+    /** Sets a cell of Level Aggregates' count of distinct Items (ADR-0880), as `COUNT(DISTINCT …)` answers it. */
+    setDistinctCount(leaf: number, value: number, count: number): void {
+        const columns = this.#columnsOf(leaf, value);
+        this.#refuseFigure('setItemTally');
+        if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`A count of distinct Items is a whole number, not below 0, not ${count}.`);
+        this.#asked(columns.distinctCounts, value, 'ItemTally')[leaf] = count;
+    }
+
+    /** Sets a cell of Level Aggregates' median (ADR-0880); a cell of no number, or of one that is not finite, is given none. */
+    setMedian(leaf: number, value: number, median: PivotNumber): void {
+        const columns = this.#columnsOf(leaf, value);
+        this.#refuseFigure('setNumberTally');
+        checkFinite(median);
+        this.#asked(columns.medians, value, 'NumberTally')[leaf] = median;
+    }
+
+    #refuseTally(what: string, instead: string): void {
+        if (this.#cells === true) throw new Error(`A cell of Level Aggregates carries no ${what}; it is given its figure with ${instead} (ADR-0880).`);
+    }
+
+    #refuseFigure(instead: string): void {
+        if (this.#cells !== true) throw new Error(`A leaf carries a Tally, which its totals are merged from; it is given it with ${instead} (ADR-0880).`);
+    }
+
     /** The answer, once: one with more leaves than the question allows is refused. */
     build(): PivotAnswer {
         if (this.#built) throw new Error('This answer has been built already.');
         this.#built = true;
         const leafCount = this.#records.length;
         if (leafCount > this.#query.maxLeaves) return PivotAnswer.refused(PivotRefusals.tooManyLeaves(this.#query.maxLeaves));
-        for (const parts of this.#values) parts.finish();
+        this.#values.forEach((parts, v) => {
+            parts.finish();
+            for (let leaf = 0; leaf < leafCount; leaf++) {
+                const problem = parts.tallyProblem(leaf);
+                if (problem !== undefined) throw new Error(`Leaf ${leaf} of '${elementAt(this.#query.values, v).field}' ${problem} (ADR-0880).`);
+            }
+        });
         const rowCount = this.#query.rows.length;
         const axes = placedFields(this.#query).slice(0, this.#levels).map((field, level) =>
-            new PivotAnswerAxis(field.field, elementAt(this.#items, level), elementAt(this.#itemOfLeaf, level)));
+            new PivotAnswerAxis(field.field, elementAt(this.#items, level), elementAt(this.#itemOfLeaf, level), this.#whole.has(level)));
         const values = this.#values.map((parts, v) => makeValues(elementAt(this.#query.values, v).field, parts, leafCount));
         try {
             const windowing = this.#windows.length === 0 ? noWindowing : Object.freeze({ windows: Object.freeze([...this.#windows]), rests: Object.freeze([...this.#rests]) });
@@ -716,6 +891,14 @@ export class PivotAnswerBuilder {
         }
         return part;
     }
+}
+
+function checkTallied(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 1) throw new RangeError(`A Tally counts at least one record of each value, not ${count} (ADR-0880).`);
+}
+
+function checkFinite(number: PivotNumber): void {
+    if (number.kind === 'double' && !Number.isFinite(number.value)) throw new RangeError(`${number.value} is not finite, and is in no Tally and no median (ADR-0880).`);
 }
 
 /** An answer with its leaves, or with its cells of Level Aggregates (`levels`), as a pass, a builder or a

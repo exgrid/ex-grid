@@ -8,12 +8,13 @@ pass over a million rows is a loop over arrays rather than over objects.
 - **Six kinds**: Text, Decimal, Double, Integer, Date and Boolean, with a **Blank** possible in each,
   kept apart from `""` and 0.
 - **Ways in** that yield a Snapshot or refuse whole, naming the row and the column: the Consumer's
-  objects through typed accessors, which box nothing and keep the objects by reference; a CSV read
-  as bytes under a **Schema** the Consumer declares, with nothing guessed; a `DbDataReader`, each
-  column by its own type; and columns, a value or a span at a time, for data a reader has read
-  itself.
+  objects through typed accessors, which box nothing and keep the objects by reference; a CSV or a
+  JSON file read as bytes under a **Schema** the Consumer declares, with nothing guessed; a Parquet
+  file, by the types it says; a `DbDataReader`, each column by its own type; and columns, a value or
+  a span at a time, for data a reader has read itself.
 - **Loads in slices**, yielding between them and reporting progress, with a `CancellationToken`,
   so a browser keeps painting while a million rows load.
+- **A table out as CSV**: `ExportCsv` writes an `ExportTable`, columns and rows of any object, to a stream.
 - **Change Batches**: records added, changed and removed by a **Record Key** make the next Snapshot,
   sharing everything the batch did not touch. A reader is told what left and what came, so it can
   fold the change in rather than start again.
@@ -86,7 +87,11 @@ column missing from the header is refused by name, and a column the Schema does 
 skipped. UTF-8 is read with or without its byte-order mark. Shift-JIS, which Excel on Japanese
 Windows saves, is read when the Schema declares `Encoding = CsvEncoding.ShiftJis`; only that member
 refers to the code pages, so a trimmed browser application that never asks for it does not download
-them.
+them. UTF-16 is read by its byte-order mark, and Windows-1252 when declared.
+
+What is around the records is declared too: `SkipLines` for a report's title above the table,
+`Comment` for lines that are none, `SkipEmptyLines`, and `Quote` for a file quoted otherwise or not
+at all. A file packed with gzip is unpacked, up to `SnapshotLoadOptions.MaxUnpackedBytes`.
 
 For a file nobody has described, a Schema can be suggested from its first rows. It marks each
 column whose kind is not clear — digits with leading zeros, mixed date formats, a comma that could
@@ -99,6 +104,40 @@ foreach (var column in suggestion.Columns.Where(c => c.IsUnclear))
 // Show it to the user; read the file under it, or under what they changed, once they confirm.
 Snapshot confirmed = await suggestion.Schema.ReadAsync("unknown.csv", cancellationToken: token);
 ```
+
+## From a JSON file of rows
+
+```csharp
+var schema = new JsonTableSchema(
+[
+    new JsonTableColumn("Desk", SnapshotKind.Text) { Member = "desk_name" },
+    new JsonTableColumn("Notional", SnapshotKind.Decimal),                    // exactly, from a number or its digits in a string
+    new JsonTableColumn("Updated", SnapshotKind.Date) { Epoch = JsonEpoch.Milliseconds },
+])
+{
+    Layout = JsonTableLayout.Lines,     // NDJSON; or Rows, a list of objects, or Columns, a list for each column
+};
+
+Snapshot snapshot = await schema.ReadAsync("trades.ndjson.gz", options, token);
+```
+
+A `null` and a missing member are Blanks. A value that does not convert is refused by row and
+column, a declared member no row has by name (unless the column is `Optional`), and a file that is
+not JSON by its line.
+
+## From a Parquet file
+
+```csharp
+Snapshot snapshot = await SnapshotParquet.ReadAsync("trades.parquet", new ParquetReadOptions
+{
+    Columns = ["TradeId", "Desk", "Notional"],   // every column when left out
+    RecordKey = "TradeId",
+}, options, token);
+```
+
+The file says its own types, so nothing is declared, and a `DECIMAL` is read exactly. Of a stream that
+can seek, only the footer and the pages of the columns named are read. A column of a type a Snapshot
+does not hold, such as a list, is refused by name; name the columns to read to leave it out.
 
 ## From a DbDataReader
 
@@ -136,6 +175,20 @@ Snapshot snapshot = await columns.BuildAsync();
 
 Whole spans append at once, a text column may come as codes into another producer's dictionary,
 which is taken under the Snapshot's rules, and a bulk append takes Blanks as a bit set.
+
+## A table as CSV
+
+```csharp
+var table = new ExportTable<Trade>(
+    [new("Desk", t => t.Desk), new("Pv", t => t.Pv, header: "PV (EUR)"), new("TradeDate", t => t.TradeDate)],
+    trades);
+await ExportCsv.WriteAsync(table, stream, new() { SanitizeFormulas = true }, token);
+```
+
+A cell is written by what its value is: a number in invariant digits and in full, a date as `2026-09-30`. A value no file
+holds refuses the write by name (`ExportException`) before a byte is written. An ExGrid grid's own table is
+`GridTable.ReadAsync(source, columns)` in `ExGrid`, and `ExGrid.Data.Xlsx` writes the same table as an `.xlsx`.
+`SanitizeFormulas`, off unless set, puts a single quote before a text a spreadsheet would read as a formula.
 
 ## Live data
 

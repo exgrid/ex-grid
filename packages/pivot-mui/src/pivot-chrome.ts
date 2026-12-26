@@ -8,12 +8,12 @@
 
 import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import {
-    Alert, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
+    Alert, Button, ButtonBase, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -116,12 +116,13 @@ function MuiFieldSettings({ context }: { readonly context: PivotFieldSettingsSlo
         panelActions(context, size));
 }
 
-/** Label Filters…: the comparison, which takes the keyboard, its operand or two, and the wildcards' hints. */
+/** Label Filters… and Date Filters…: the comparison, which takes the keyboard, its operand or two, the wildcards' hints,
+ * and the pivot's refusal. */
 function MuiLabelFilter({ context }: { readonly context: PivotLabelFilterSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const { size } = useMuiSize();
     const operand = (value: string, change: (text: string) => void, key: string): ReactElement => createElement(TextField, {
-        key, size, value, fullWidth: true, ...claimsNothing, slotProps: { htmlInput: { 'aria-label': view.show } },
+        key, size, type: view.operandType, value, fullWidth: true, ...claimsNothing, slotProps: { htmlInput: { 'aria-label': view.show } },
         onChange: event => { change(event.target.value); },
     });
     return createElement('div', { className: 'mui-ex-pivot-panel' },
@@ -131,10 +132,11 @@ function MuiLabelFilter({ context }: { readonly context: PivotLabelFilterSlotCon
             slotProps: { select: { native: true }, inputLabel: { shrink: true } },
             onChange: event => { context.setComparison(Number(event.target.value)); },
         }, ...view.comparisons.map((comparison, index) => createElement('option', { key: index, value: String(index) }, comparison))),
-        operand(view.value, context.setValue, 'value'),
+        view.operand ? operand(view.value, context.setValue, 'value') : null,
         view.between ? createElement(Typography<'div'>, { component: 'div', variant: textVariant(size) }, view.and) : null,
         view.between ? operand(view.value2, context.setValue2, 'value2') : null,
         ...view.hints.map((hint, at) => createElement(Typography<'div'>, { key: `hint-${at}`, component: 'div', variant: 'caption', color: 'textSecondary' }, hint)),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
 
@@ -169,6 +171,94 @@ function MuiValueFilter({ context }: { readonly context: PivotValueFilterSlotCon
         panelActions(context, size));
 }
 
+/** Group…: the start, which takes the keyboard, the end, the width of a field of numbers, or the units of a field of
+ * dates and their number of days; what the pivot says of the boxes, and its refusal. */
+function MuiGroup({ context }: { readonly context: PivotGroupSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    const box = (key: string, label: string, type: string, value: string, change: (text: string) => void, more: { readonly disabled?: boolean; readonly inputRef?: typeof first } = {}): ReactElement =>
+        createElement(TextField, {
+            key, size, label, type, value, fullWidth: true, ...claimsNothing, ...more,
+            slotProps: { inputLabel: { shrink: true }, htmlInput: type === 'text' ? { inputMode: 'decimal' } : {} },
+            onChange: event => { change(event.target.value); },
+        });
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        box('start', view.startLabel, view.boundType, view.start, context.setStart, { inputRef: first }),
+        box('end', view.endLabel, view.boundType, view.end, context.setEnd),
+        ...(view.dates
+            ? [
+                createElement('div', { key: 'units', role: 'group', 'aria-label': view.byLabel, className: 'mui-ex-pivot-units' }, ...view.units.map((unit, at) => labelled(unit.label,
+                    createElement(Checkbox, { size, checked: unit.chosen, onChange: event => { context.setUnit(at, event.target.checked); } }), size, claimsNothing, at))),
+                box('days', view.daysLabel, 'text', view.days, context.setDays, { disabled: !view.daysEnabled }),
+            ]
+            : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
+        view.note === undefined ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Empty Cells… (ADR-0885): the text an empty value cell shows, which takes the keyboard, and the pivot's refusal. */
+function MuiEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement(TextField, {
+            size, inputRef: first, label: view.textLabel, value: view.text, fullWidth: true, ...claimsNothing,
+            slotProps: { inputLabel: { shrink: true } },
+            onChange: event => { context.setText(event.target.value); },
+        }),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** A control of a rule's (ADR-0913), whichever it is: a list, a number, a colour or a checkbox. */
+function formatControl(control: PivotFormatControl, set: PivotConditionalFormatsSlotContext['set'], size: MuiExGridSize['size']): ReactElement {
+    const { id, label } = control;
+    switch (control.kind) {
+        case 'choice': return createElement(TextField, {
+            key: id, size, select: true, value: control.value, ...claimsNothing, className: 'mui-ex-pivot-format-choice',
+            slotProps: { select: { native: true }, htmlInput: { 'aria-label': label } }, onChange: event => { set(id, event.target.value); },
+        }, ...control.choices.map(choice => createElement('option', { key: choice.value, value: choice.value }, choice.label)));
+        case 'number': return createElement(TextField, {
+            key: id, size, value: control.value, ...claimsNothing, className: 'mui-ex-pivot-format-number',
+            slotProps: { htmlInput: { 'aria-label': label, inputMode: 'decimal' } }, onChange: event => { set(id, event.target.value); },
+        });
+        // The browser's own colour input, which holds a colour in small letters: MUI has none.
+        case 'colour': return createElement('input', {
+            key: id, type: 'color', 'aria-label': label, value: control.value.toLowerCase(), ...claimsNothing, className: 'mui-ex-pivot-format-colour',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'check': return labelled(label, createElement(Checkbox, { size, checked: control.value, onChange: event => { set(id, event.target.checked); } }), size, claimsNothing, id);
+        default: throw new Error(`Internal: '${String(control satisfies never)}' is no kind of control.`);
+    }
+}
+
+/** Conditional Formatting… (ADR-0913): the rules, the selected one taking the keyboard, or New Rule where there is none; the
+ * buttons that change the list; the selected rule's controls, a line at a time; and the pivot's refusal. */
+function MuiConditionalFormats({ context }: { readonly context: PivotConditionalFormatsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement('div', { role: 'group', 'aria-label': view.rulesLabel, className: 'mui-ex-pivot-format-rules' },
+            view.rules.length === 0 ? createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'text.secondary' }, view.none) : null,
+            ...view.rules.map(rule => createElement(Button, {
+                key: rule.key, type: 'button', size, variant: rule.selected ? 'contained' : 'text', disableElevation: true, 'aria-pressed': rule.selected, ...(rule.selected ? { ref: first } : {}),
+                className: 'mui-ex-pivot-format-rule', onClick: () => { context.select(rule.key); }, ...claimsClick,
+            }, rule.label))),
+        createElement('div', { className: 'mui-ex-pivot-format-commands' }, ...view.commands.map(command => createElement(Button, {
+            key: command.id, type: 'button', size, variant: 'outlined', disabled: !command.enabled, ...(command.id === 'new' && view.rules.length === 0 ? { ref: first } : {}),
+            onClick: () => { context.press(command.id); }, ...claimsClick,
+        }, command.label))),
+        ...view.rows.map(row => createElement('div', { key: row.id },
+            row.label === '' ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), gutterBottom: true }, row.label),
+            createElement('div', { className: 'mui-ex-pivot-format-controls' }, ...row.controls.map(control => formatControl(control, context.set, size))))),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
 /** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As and the number
  * format, its sample, and the pivot's refusal. */
 function MuiValueFieldSettings({ context }: { readonly context: PivotValueFieldSettingsSlotContext }): ReactElement {
@@ -186,6 +276,12 @@ function MuiValueFieldSettings({ context }: { readonly context: PivotValueFieldS
             value => { context.setAggregation(offered(value, view.aggregations, 'an Aggregation')); }, size),
         nativeSelect(context.label('show-values-as'), view.showValuesAs, view.showValuesAsChoices,
             value => { context.setShowValuesAs(offered(value, view.showValuesAsChoices, 'a Show Values As')); }, size),
+        view.baseField === undefined || view.baseFields === undefined ? null
+            : nativeSelect(context.label('base-field'), view.baseField, view.baseFields, context.setBaseField, size),
+        view.baseItem === undefined || view.baseItems === undefined ? null
+            : nativeSelect(context.label('base-item'), view.baseItem, view.baseItems, context.setBaseItem, size),
+        view.baseItemNote === undefined ? null
+            : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.baseItemNote),
         createElement(TextField, {
             size, label: context.label('number-format'), value: view.numberFormat, placeholder: view.numberFormatPlaceholder, fullWidth: true, ...claimsNothing,
             slotProps: { inputLabel: { shrink: true } },
@@ -228,7 +324,23 @@ function MuiItemFilter({ context }: { readonly context: PivotItemFilterSlotConte
         panelActions(context, size, view.canApply));
 }
 
-/** The Pivot Toolbar: the report filter band's anchor on its left; Layout ▾ in the anchor its menu opens in, Refresh
+/** Save Report As… (ADR-0887): the name, which takes the keyboard, whether it replaces a report, and the pivot's refusal. */
+function MuiSaveReport({ context }: { readonly context: PivotSaveReportSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement(TextField, {
+            size, inputRef: first, label: view.nameLabel, value: view.name, fullWidth: true, ...claimsNothing,
+            slotProps: { inputLabel: { shrink: true } },
+            onChange: event => { context.setName(event.target.value); },
+        }),
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary', role: 'status' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** The Pivot Toolbar: the report filter band's anchor on its left; Reports ▾ where there are Saved Reports, Layout ▾ in the anchor its menu opens in, Refresh
  * where the source can be refreshed, and the Field List's toggle on its right; and the refusal of the user's last
  * change beneath. */
 function MuiPivotToolbar({ context }: { readonly context: PivotToolbarSlotContext }): ReactElement {
@@ -238,6 +350,10 @@ function MuiPivotToolbar({ context }: { readonly context: PivotToolbarSlotContex
         createElement('div', { role: 'toolbar', className: 'mui-ex-pivot-toolbar' },
             createElement('div', { ref: context.anchor('report-filters'), className: 'mui-ex-pivot-toolbar-start' }),
             createElement('div', { className: 'mui-ex-pivot-toolbar-end' },
+                view.reports === undefined ? null : createElement('span', { ref: context.anchor('reports'), className: 'mui-ex-pivot-anchor' }, createElement(Button, {
+                    ref: context.control('reports'), type: 'button', size, variant: view.reports.open ? 'outlined' : 'text', className: 'mui-ex-pivot-button',
+                    endIcon: opens, 'aria-haspopup': 'menu', 'aria-expanded': view.reports.open, onClick: context.toggleReportsMenu, ...claimsClick,
+                }, view.reports.label)),
                 createElement('span', { ref: context.anchor('layout'), className: 'mui-ex-pivot-anchor' }, createElement(Button, {
                     ref: context.control('layout'), type: 'button', size, variant: view.layoutMenu.open ? 'outlined' : 'text', className: 'mui-ex-pivot-button',
                     endIcon: opens, 'aria-haspopup': 'menu', 'aria-expanded': view.layoutMenu.open, onClick: context.toggleLayoutMenu, ...claimsClick,
@@ -304,8 +420,18 @@ function MuiFieldList({ context }: { readonly context: PivotFieldListSlotContext
     const view = usePivotPart(context);
     const { size } = useMuiSize();
     const variant = textVariant(size);
-    const fields = view.fields.map(field => createElement('div', {
-        key: field.name, role: 'listitem', draggable: true,
+    const rows = view.rows.map(({ level, field, folder }) => folder !== undefined ? createElement('div', {
+        key: folder.key, role: 'listitem', 'aria-level': level, className: 'mui-ex-pivot-folder',
+    }, createElement(ButtonBase, {
+        type: 'button', className: 'mui-ex-pivot-folder-button', 'aria-expanded': folder.open, 'aria-disabled': folder.toggles ? undefined : true,
+        onClick: () => { context.toggleFolder(folder.key); }, ...claimsClick,
+    },
+    createElement('span', { 'aria-hidden': true, className: 'mui-ex-pivot-folder-arrow' }, '▸'),
+    createElement(Typography<'span'>, {
+        component: 'span', variant, title: folder.name, className: folder.inUse ? 'mui-ex-pivot-strong mui-ex-pivot-folder-name' : 'mui-ex-pivot-folder-name',
+    }, folder.name),
+    createElement(Typography<'span'>, { component: 'span', variant, color: 'textSecondary', role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
+        key: field.key, role: 'listitem', 'aria-level': level, draggable: true,
         className: field.dragging ? 'mui-ex-pivot-field mui-ex-pivot-dragging' : 'mui-ex-pivot-field',
         onDragStart: (event: DragEvent<HTMLElement>) => { context.startDrag(event.nativeEvent, { field: field.name }); },
         onDragEnd: context.endDrag,
@@ -356,7 +482,7 @@ function MuiFieldList({ context }: { readonly context: PivotFieldListSlotContext
                 className: view.dropRemoves ? 'mui-ex-pivot-fields mui-ex-pivot-drop-remove' : 'mui-ex-pivot-fields',
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
-            }, ...fields),
+            }, ...rows),
             createElement(Typography<'div'>, { component: 'div', variant, color: 'textSecondary' }, view.dragCaption),
             createElement('div', { className: 'mui-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mui-ex-pivot-defer' },
@@ -428,6 +554,10 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     fieldSettings: (context: PivotFieldSettingsSlotContext) => createElement(MuiFieldSettings, { context }),
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MuiLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
+    group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
+    emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MuiEmptyCells, { context }),
+    conditionalFormats: (context: PivotConditionalFormatsSlotContext) => createElement(MuiConditionalFormats, { context }),
+    saveReport: (context: PivotSaveReportSlotContext) => createElement(MuiSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MuiPivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MuiReportFilters, { context }),

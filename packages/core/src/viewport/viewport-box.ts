@@ -59,11 +59,6 @@ export class ViewportBox {
     get visibleHeightPx(): number {
         return this.outerHeightPx - this.gutterHeightPx;
     }
-
-    /** The same box with another gutter: how an observation is applied, the declared size untouched. */
-    withGutter(gutterWidthPx: number, gutterHeightPx: number): ViewportBox {
-        return new ViewportBox({ outerWidthPx: this.outerWidthPx, outerHeightPx: this.outerHeightPx, gutterWidthPx, gutterHeightPx });
-    }
 }
 
 // Both axes are checked alike, and each refusal names the gutter rather than the remainder: a Consumer

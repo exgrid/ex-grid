@@ -56,6 +56,12 @@
             Under React the server's reference is <code>applyQuery(rows, columns, filter, sorts)</code>, and
             <code>GridSource.fetch(fetch, { distinctValues, find, summarize })</code> takes the same answers.
         </p>
+        <p>
+            <strong>When you have written to the server</strong>, call <code>ReadAgainAsync</code> (<code>readAgain</code> under
+            React) and wait for it: it ends once rows read after your write have arrived. For a change somebody else made,
+            <code>NotifyChanged</code> is right, which gathers what comes in a burst and marks what changed. To undo a write
+            and show where it went, see <a href="exgrid/editing#undo-and-redo">Undo and redo</a>.
+        </p>
         <DocsExample Title="100,000 trades from a slow server" Builtin="typeof(FetchGrid)" Mud="typeof(FetchGridMud)"
                      Files="@(["Examples/Grid/TradeServer.cs", "Examples/Data/Trade.cs"])">
             The simulated server answers after 250&nbsp;ms. Drag the scrollbar a long way: only the range you land on
@@ -144,7 +150,11 @@
             columns say <code>IsQueryable = false</code>: a header click sorts nothing, and a column's menu offers its
             commands only. Its fetch still refuses a sort or a filter rather than answer one it ignored. ExGrid for React takes the same million through
             <code>GridSource.fetch</code>, aborts the <code>AbortSignal</code> it handed a fetch it no longer needs, and
-            lets a column say <code>queryable: false</code>.
+            lets a column say <code>queryable: false</code>. A source of your own there is a
+            <code>GridSource&lt;Row&gt;</code>, and may take <code>holdPosition</code>: the grid tells it the position of
+            the selected cell's row, and it names that row in <code>beyond</code> while its <code>window</code> does not
+            hold it. The Formula Bar then goes on showing the cell, and an edit of it is entered, however far the rows are
+            scrolled.
         </p>
         <DocsExample Title="A million rows, made on demand" Builtin="typeof(MillionRows)" Mud="typeof(MillionRowsMud)"
                      Files="@(["Examples/Grid/MillionTrades.cs", "Examples/Data/Trade.cs"])">
@@ -216,8 +226,9 @@
             when that cell's value last changed, or <code>null</code>. The grid compares nothing itself — it keeps no
             values between renders — so the answer comes from what you know, such as a feed naming the fields that
             changed. Cells that changed within <code>ChangeHighlightDuration</code> (one second by default) are marked
-            in one colour, <code>--ex-change-highlight-background</code>, without animation, and the grid takes the mark
-            away itself. The mark belongs to the row and column, not to the element, so it stays with its row as you scroll.
+            in one colour, a light tint of blue, without animation, and the grid takes the mark away itself. To mark them
+            in another, set the token on the grid's wrapper or your theme's root, as in
+            <code>--ex-change-highlight-background: rgb(255 193 7 / 0.25)</code>. The mark belongs to the row and column, not to the element, so it stays with its row as you scroll.
         </p>
         <p>
             Keep the delegate in a field. It is asked of each cell of a row as the row is sent to the browser, so it
@@ -287,7 +298,9 @@
         <p>
             The Filter comes first, so every figure is of the rows it leaves. A Sort orders the rows within a group, and
             the groups by what their own rows show: sort by an amount, and the desk with the largest subtotal comes
-            first. Where the Sort does not decide, groups stand in the order of their names.
+            first. Where the Sort does not decide, groups stand in the order of their names. A figure that is not a value of
+            its column's type, such as a count in a column of text, cannot be sorted by as it is: answer the number to order
+            a group by with <code>OrderValue</code> (<code>orderValue</code> in ExGrid for React).
         </p>
         <p>
             Three parameters put a toggle in the grid. <code>RowToggleColumn</code> names the column it stands in,
@@ -295,8 +308,17 @@
             <kbd>Space</kbd> with the Focus in its cell. The grid opens nothing itself. The source holds what is open in
             its <code>Groups</code>: hand the first question to <code>Groups.IsOpen</code> and the answer to
             <code>Groups.SetOpen</code>. <code>Groups.OpenLevels</code> opens so many levels at once, and
-            <code>Groups.SetBy</code> groups by other columns. The Focus stays on the row you toggled; the rest of the
-            Selection is dropped, since the rows under it have moved.
+            <code>Groups.SetBy</code> groups by other columns. To open the same groups another day, keep
+            <code>Groups.Toggled</code>, the groups opened or closed one by one, each by its values, and hand it to
+            <code>Groups.SetToggled</code>; a group with no rows that day is kept until it has some. The Focus stays on the row you toggled; the rest of the
+            Selection is dropped, since the rows under it have moved. A screen reader is told the toggle as "Expand" or
+            "Collapse" and the cell's text; where that text is the same on several rows, <code>RowToggleLabel</code>
+            (<code>rowToggleLabel</code>) names each row in its place.
+        </p>
+        <p>
+            A fourth, <code>RowDepth</code>, says how deep a row stands, and the grid sets its toggle and its text in by
+            one toggle's width for each level: hand it <code>Groups.DepthOf</code>. The value is as it was, so a copy and
+            a search see the name without an indent, and a screen reader is told the level.
         </p>
         <p>
             While an open group's rows scroll by, its row stays under the header, one row for each level, so you can see
@@ -304,6 +326,17 @@
             goes to it. The rows held take at most half the height, and none is held under a pager. Set
             <code>HoldGroupRows</code> to false on the grouping to let them scroll away. A source of your own has the
             same by being an <code>IGroupSpansSource</code>, which says how far each open group reaches.
+        </p>
+        <p>
+            To let the user choose the columns, set <code>ShowGroupPanel</code>. A band above the header, as high as the
+            header row and taken off <code>ViewportHeight</code>, shows the columns in <code>GroupedBy</code>, outermost
+            first. Drop a header on it to group by that column, drag a chip onto another to take its place, and press a
+            chip's &times; to stop. The grid only asks: <code>OnGroupedByChanged</code> hands you the whole new list of
+            names, for you to pass to <code>Groups.SetBy</code> and set as <code>GroupedBy</code>. The column menu has the
+            same as <em>Group by this column</em> and <em>Stop grouping by this column</em>, for the keyboard and for a
+            finger, and it has them without the band too. Set <code>IsGroupable</code> to false on a column that makes no
+            sense as a group, such as an amount. While the band is shown, dragging along the headers no longer selects
+            columns.
         </p>
         <p>Three things to know:</p>
         <ul>
@@ -322,15 +355,124 @@
         </ul>
         <p>
             In ExGrid for React it is <code>GridSource.from(rows, { grouping: { by, groupRow, subtotalRow } })</code>, and
-            <code>rowToggleColumn</code>, <code>rowOpen</code> and <code>onRowToggled</code> on the grid; the option is
-            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. To turn rows into
+            <code>rowToggleColumn</code>, <code>rowOpen</code>, <code>rowDepth</code> and <code>onRowToggled</code> on the
+            grid, with <code>source.groups.depthOf</code> for the depth; the option is
+            <code>holdGroupRows</code>, and a source of your own hands <code>groupSpans</code> in its state. The band is
+            <code>showGroupPanel</code>, <code>groupedBy</code> and <code>onGroupedByChanged</code>, and a column's option is
+            <code>groupable</code>. To turn rows into
             columns as well, or to let the user choose the figures, use <a href="expivot">ExPivot</a>.
         </p>
         <DocsExample Title="Positions grouped by desk and instrument" Builtin="typeof(GroupedRows)" Mud="typeof(GroupedRowsMud)"
                      Files="@(["Examples/Grid/GroupedLine.cs"])">
             Open a desk with its toggle, or put the Focus on its name and press Space. Sort by P&amp;L from its header: the
             desks change places by their subtotals, and the lines inside each are sorted too. Filter Instrument: the
-            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top.
+            figures follow, and a desk with nothing left goes. Open a desk and scroll: its row stays at the top. Drag
+            Instrument in the band onto Desk, and the instruments are outermost; press a chip's &times; to stop grouping by it.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Rows as a tree">
+        <p>
+            Where your rows already name the row they are part of, an account in an account or a person under a manager, give
+            <code>GridSource.From</code> a <code>GridRowTree</code> with the parent's Row Key, and a <code>rowKey</code>.
+            Each row stands under its parent, siblings in the order you gave them or by the Sort. The grid's
+            <code>RowToggleColumn</code>, <code>RowOpen</code>, <code>RowDepth</code> and <code>OnRowToggled</code> are
+            those of row groups above, answered by the source's <code>Tree</code>.
+        </p>
+        <p>
+            Set <code>ParentRow</code> and a parent shows figures from the rows under it. You are handed the parent and
+            answer the row to show in its place: a copy of it with the sums put in. <code>Aggregate</code> adds up the rows
+            that have none under them, so nothing is counted twice; pass <code>GridTreeRows.All</code> where a parent has an amount
+            of its own as well. The row you hold is not changed, so build an edit on
+            <code>Tree.NodeOf(row).Row</code>: one built on the row shown would write a sum into your data, and is refused.
+        </p>
+        <p>
+            A Filter leaves the rows that match and every parent over them, and the sums are of the rows that match. It
+            opens nothing: a match under a closed row shows when you open that row. Set <code>FilterKeeps</code> to <code>GridTreeFilter.Branches</code> to keep everything under
+            a match as well.
+        </p>
+        <p>Four things to know:</p>
+        <ul>
+            <li>
+                As with groups, the rows under a closed row are not in the result: they are not selected, copied, found or
+                marked. <code>Tree.OpenTo</code> opens the parents over a row you want to show.
+            </li>
+            <li>
+                A row under a key that no row has, or under itself, is refused by name, and so is a Change Batch that would
+                leave one. Remove a parent with the rows under it, or move them first.
+            </li>
+            <li>
+                To load children when they are asked for, answer <code>HasChildren</code>. The row then shows a closed
+                toggle; when it is pressed, open it with <code>Tree.SetOpen</code> and add the rows with <code>Apply</code>.
+            </li>
+            <li>
+                A parent is one of your rows, so it is edited, selected and marked like any other. Marking it does not
+                mark the rows under it.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React it is
+            <code>GridSource.from(rows, { rowKey, tree: { parentKey, parentRow, openLevels } })</code>, with
+            <code>source.tree.isOpen</code>, <code>depthOf</code>, <code>setOpen</code> and <code>nodeOf</code>;
+            <code>filterKeeps</code> is <code>'parents'</code> or <code>'branches'</code>, and an aggregate over a parent as
+            well takes <code>'rows'</code>.
+        </p>
+        <DocsExample Title="A budget by account" Builtin="typeof(AccountTree)" Mud="typeof(AccountTreeMud)"
+                     Files="@(["Examples/Grid/BudgetLine.cs"])">
+            Open Rent and type another budget for London: Rent, Places and Running costs follow. Their own budgets are sums and
+            take no edit. Open all and filter Account for Compute: it stays under its parents, and their sums are of it
+            alone. Sort by Left: accounts change places within the one they are part of.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="A panel under a row">
+        <p>
+            A row can open a panel under it, for what belongs to that row and has no place in a column: an order's fills
+            in a grid of their own, a chart, a form. It is room between the row and the next one, and not a row. The count,
+            the Selection, a copy, a paste, Find, a sort and a filter know nothing of it.
+        </p>
+        <p>
+            Give a source with a Row Key a <code>RowPanelHeightOf</code>, which says how tall the panel of a row is, or
+            <code>null</code> for a row with none. Its <code>RowPanels</code> then holds which are open, by Row Key, so a
+            panel stays open through a sort, a filter and a new version of its row. Put what a panel shows in the grid's
+            <code>RowPanel</code>. The toggle is the one a group has: hand <code>RowOpen</code> the source's
+            <code>RowPanels.IsOpen</code>, and <code>OnRowToggled</code> its <code>RowPanels.SetOpen</code>. A page that
+            keeps what was open reads <code>OpenKeys</code> and gives them back to <code>SetOpenKeys</code>.
+        </p>
+        <p>
+            The height is yours to say. The grid measures no content: where a row stands in a million depends on every panel
+            open above it. Contents taller than their panel scroll in it. When a height you answered from something beside
+            the rows changes, call <code>RowPanels.HeightsChanged</code>.
+        </p>
+        <ul>
+            <li>
+                <kbd>F6</kbd> on an open row puts the keyboard on the first control in its panel, and
+                <kbd>Shift</kbd>+<kbd>F6</kbd> brings it back to the row. <kbd>Esc</kbd> comes back too, unless what you are in
+                has a use for it. Everything else you type or press in a panel is its contents' own.
+            </li>
+            <li>
+                A panel is as wide as the part of the grid in view, and stays there while the columns scroll sideways.
+            </li>
+            <li>
+                What scrolls out of view is taken away and drawn again when it comes back, so ten thousand open panels cost
+                as much as those on screen. Keep what a user typed on your page, not in the panel. The panel that has the
+                keyboard is kept while it has it.
+            </li>
+            <li>
+                A server names the panels open in a page of rows, with their heights, as <code>GridPage.RowPanelHeights</code>;
+                a source of your own is an <code>IRowPanelsSource</code>.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React the source is <code>GridSource.from(rows, { rowKey, rowPanels: { heightOf } })</code>, and the
+            grid's <code>rowPanel</code> is a function of the row that answers what to render. In the Script Core it is a
+            function of the element to fill and the row, and answers how to take the content away.
+        </p>
+        <DocsExample Title="Positions with their fills under them" Builtin="typeof(OpenPositions)" Mud="typeof(OpenPositionsMud)"
+                     Files="@(["Examples/Grid/PositionFillsPanel.razor", "Examples/Grid/PositionFill.cs", "Examples/Grid/Position.cs"])">
+            Open a position with its toggle, or put the Focus on its name and press <kbd>Space</kbd>. Press <kbd>F6</kbd> to go
+            to its fills and <kbd>Shift</kbd>+<kbd>F6</kbd> to come back. Drag a selection across an open row and copy it:
+            the panel is not in what you copied. Sort by P&amp;L: what was open is open still.
         </DocsExample>
     </DocsSection>
 
@@ -339,6 +481,9 @@
         <ApiTable Type="typeof(GridRowGrouping<>)" />
         <ApiTable Type="typeof(GridRowGroup<>)" />
         <ApiTable Type="typeof(RowGroups<>)" />
+        <ApiTable Type="typeof(GridRowTree<>)" />
+        <ApiTable Type="typeof(GridTreeNode<>)" />
+        <ApiTable Type="typeof(RowTree<>)" />
         <ApiTable Type="typeof(FetchingGridSource<>)" />
         <ApiTable Type="typeof(GridQuery)" />
         <ApiTable Type="typeof(GridPage<>)" />

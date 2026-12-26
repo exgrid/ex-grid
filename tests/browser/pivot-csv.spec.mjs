@@ -152,7 +152,8 @@ for (const chrome of ['builtin', 'mud']) {
             // The bar is the file's bytes, and moves as they are read; the line counts the rows.
             const progress = page.locator('#csv-progress');
             await expect(progress).toHaveAttribute('max', String(size));
-            await expect.poll(async () => Number(await progress.getAttribute('value')), { timeout: 60_000 }).toBeGreaterThan(0);
+            // Asked every 20 ms, so Cancel is pressed near the start of the read: the Script Core's whole read takes about a second.
+            await expect.poll(async () => Number(await progress.getAttribute('value')), { timeout: 60_000, intervals: [20] }).toBeGreaterThan(0);
             await expect(page.locator('#csv-read')).toHaveText(/^[1-9][\d,]* rows, [\d.]+ of [\d.]+ MB$/);
             // Nothing else is chosen meanwhile.
             await expect(page.locator('#csv-file')).toBeDisabled();

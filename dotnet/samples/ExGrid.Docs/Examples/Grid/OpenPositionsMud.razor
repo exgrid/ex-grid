@@ -1,0 +1,23 @@
+@* Three hundred positions, each with a panel under its row for its fills, which is a grid of its own (ADR-0876). The source says
+   how tall each panel is and holds which are open; the grid draws the toggle and gives the panel its room. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudButton Size="Size.Small" OnClick="_source.RowPanels.OpenAll">Open all</MudButton>
+        <MudButton Size="Size.Small" OnClick="_source.RowPanels.CloseAll">Close all</MudButton>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="Position" Source="_source" Columns="PositionFill.PositionColumns" Chrome="_chrome" RowToggleColumn="Instrument"
+                RowOpen="_source.RowPanels.IsOpen" OnRowToggled="t => _source.RowPanels.SetOpen(t.Row, t.Open)"
+                ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+            <RowPanel Context="position">
+                <PositionFillsPanel Position="position" Chrome="_chrome" />
+            </RowPanel>
+        </ExGrid>
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private readonly InMemoryGridSource<Position> _source = PositionFill.Source();
+}

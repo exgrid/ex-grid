@@ -7,12 +7,16 @@ namespace ExGrid.Data;
 /// A Board Input (ADR-0341): the name a Board gives a piece of its data, and each column's name and
 /// kind, written by whoever composed the Board while they knew what the data means. A workflow binds
 /// it to a source at run time; the source's shape is checked against it before any row is drawn, and
-/// a mismatch is refused naming the input and the column. Kinds are never inferred from rows.
+/// a mismatch is refused naming the input and the column. Kinds are never inferred from rows. Beside the
+/// columns its source holds it may have others the user fills in, kept by the key that names a row (ADR-0806), and compute
+/// others from them all, by a formula over the row (ADR-0802).
 /// </summary>
 public sealed class BoardInput
 {
-    private static readonly string[] DeclarationKeys = ["columns"];
+    private static readonly string[] DeclarationKeys = ["columns", "key", "entered", "computed"];
     private static readonly string[] ColumnKeys = ["name", "type"];
+    private static readonly string[] ComputedKeys = ["name", "formula"];
+    private static readonly string[] EnteredKeys = ["name", "type", "choices", "startsAs", "ask", "reads"];
 
     private static readonly Dictionary<string, SnapshotKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -27,25 +31,68 @@ public sealed class BoardInput
     private static readonly string[] DateForms =
         ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ss.FFFFFFF"];
 
+    private readonly ComputedColumn[] computed;
+
     /// <summary>An input named <paramref name="name"/> declaring <paramref name="columns"/>, in
     /// order. An empty name, no columns, a column named twice and a kind a Snapshot does not hold are
     /// refused.</summary>
     public BoardInput(string name, IEnumerable<DataShapeColumn> columns)
+        : this(name, columns, [])
+    {
+    }
+
+    /// <summary>An input named <paramref name="name"/> declaring <paramref name="columns"/>, in order, with columns beside
+    /// them that its source does not hold: some computed, and some the user fills in. A formula that cannot be read, a key
+    /// that names no row, choices of a column that is no text and a start from a column of another kind are refused as a
+    /// declaration of columns that cannot be is.</summary>
+    /// <param name="name">The input's name.</param>
+    /// <param name="columns">The columns its source holds.</param>
+    /// <param name="computed">The columns computed from the others (ADR-0802), each a name and a formula beginning with
+    /// <c>=</c>, which reads the columns, those the user fills in and those before it.</param>
+    /// <param name="key">The columns whose values together name one row, under which what the user fills in is kept
+    /// (ADR-0806); null where nobody fills any in.</param>
+    /// <param name="entered">The columns the user fills in; null for none.</param>
+    public BoardInput(string name, IEnumerable<DataShapeColumn> columns, IEnumerable<(string Name, string Formula)> computed,
+        IEnumerable<string>? key = null, IEnumerable<EnteredColumn>? entered = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(computed);
         Name = name;
-        Shape = new DataShape(columns);
-        if (Shape.Columns.Count == 0)
+        // What a source holds is computed by nothing and filled in by nobody, whatever shape the columns were taken from.
+        var declared = new DataShape(columns.Select(column => column with { Computed = null, Entered = null }));
+        Columns = declared.Columns;
+        if (Columns.Count == 0)
             throw new ArgumentException($"Input '{name}' declares no column.", nameof(columns));
+        Key = (key ?? []).ToArray().AsReadOnly();
+        Entered = (entered ?? []).ToArray().AsReadOnly();
+        EnteredColumn.Check(name, Columns, Key, Entered, (_, message) => new ArgumentException(message, nameof(entered)));
+        DataShapeColumn[] read = [.. Columns, .. Entered.Select(column => new DataShapeColumn(column.Name, column.Kind) { Entered = column })];
+        this.computed = ComputedColumn.Read(name, read, [.. computed], (_, _, message) => new ArgumentException(message, nameof(computed)));
+        Computed = this.computed.AsReadOnly();
+        Shape = this.computed.Length == 0 && Entered.Count == 0 ? declared
+            : new DataShape([.. read, .. this.computed.Select(column => new DataShapeColumn(column.Name, column.Kind) { Computed = column })]);
     }
 
     /// <summary>The input's name, as the Board's views name it in their <c>data</c>.</summary>
     public string Name { get; }
 
-    /// <summary>The columns declared, in order.</summary>
-    public IReadOnlyList<DataShapeColumn> Columns => Shape.Columns;
+    /// <summary>The columns declared, in order: what a source holds, and what its shape is checked
+    /// against.</summary>
+    public IReadOnlyList<DataShapeColumn> Columns { get; }
 
-    /// <summary>The declaration as a shape.</summary>
+    /// <summary>The Computed Columns (ADR-0802), in order; empty for an input that computes none.</summary>
+    public IReadOnlyList<ComputedColumn> Computed { get; }
+
+    /// <summary>The columns whose values together name one row, by which what the user fills in is kept
+    /// (ADR-0806); empty for an input with no Entered Column.</summary>
+    public IReadOnlyList<string> Key { get; }
+
+    /// <summary>The Entered Columns (ADR-0806), in order; empty for an input the user fills nothing in of.</summary>
+    public IReadOnlyList<EnteredColumn> Entered { get; }
+
+    /// <summary>Every column a view may name, as a shape: the columns declared, then the Entered Columns, then
+    /// the Computed Columns.</summary>
     public DataShape Shape { get; }
 
     /// <summary>The JSON name of each kind, as a declaration writes it: <c>text</c>, <c>decimal</c>,
@@ -57,9 +104,13 @@ public sealed class BoardInput
         Kinds.First(k => k.Value == kind).Key;
 
     /// <summary>
-    /// Reads a declaration as a Board writes it, <c>{"columns": [{"name": "desk", "type": "text"}, …]}</c>.
+    /// Reads a declaration as a Board writes it, <c>{"columns": [{"name": "desk", "type": "text"}, …]}</c>,
+    /// and beside <c>columns</c>, where the user fills any in,
+    /// <c>"key": ["id"], "entered": [{"name": "decision", "type": "text"}, …]</c>, and where the input computes any,
+    /// <c>"computed": [{"name": "variance", "formula": "=[@pnl]-[@budget]"}, …]</c>.
     /// A member the declaration does not have, a missing or empty name, a type that is none of
-    /// <see cref="KindNames"/>, a column named twice and an empty list are refused, naming the path.
+    /// <see cref="KindNames"/>, a column named twice, an empty list, a key that names no row, choices of a
+    /// column that is no text, a start from a column of another kind and a formula that cannot be read are refused, naming the path.
     /// </summary>
     /// <param name="name">The input's name, the key it stands under in the Board.</param>
     /// <param name="declaration">The declaration.</param>
@@ -107,7 +158,179 @@ public sealed class BoardInput
         }
         if (columns.Count == 0)
             throw new BoardRefusedException($"{path}.columns", $"Input '{name}' declares no column.");
-        return new BoardInput(name, columns);
+        var key = ReadKey(name, declaration, $"{path}.key");
+        var entered = ReadEntered(name, declaration, $"{path}.entered");
+        var computed = ReadComputed(name, declaration, $"{path}.computed");
+        // Read here for a refusal that names its path, which the constructor has none of.
+        EnteredColumn.Check(name, columns, key, entered, (at, message) => new BoardRefusedException($"{path}.{at}", message));
+        ComputedColumn.Read(name, [.. columns, .. entered.Select(column => new DataShapeColumn(column.Name, column.Kind))], computed, (i, member, message) => new BoardRefusedException($"{path}.computed[{i}].{member}", message));
+        return new BoardInput(name, columns, computed, key, entered);
+    }
+
+    private static List<string> ReadKey(string input, JsonElement declaration, string path)
+    {
+        var key = new List<string>();
+        if (!declaration.TryGetProperty("key", out var list))
+            return key;
+        var said = $"Input '{input}' lists the columns that name a row, in 'key'.";
+        if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+            throw new BoardRefusedException(path, said);
+        foreach (var name in list.EnumerateArray())
+            key.Add(name.ValueKind == JsonValueKind.String ? name.GetString()! : throw new BoardRefusedException($"{path}[{key.Count}]", said));
+        return key;
+    }
+
+    // A declaration's entered columns, each of the right form; what they say of one another is read after.
+    private static List<EnteredColumn> ReadEntered(string input, JsonElement declaration, string path)
+    {
+        var entered = new List<EnteredColumn>();
+        if (!declaration.TryGetProperty("entered", out var list))
+            return entered;
+        if (list.ValueKind != JsonValueKind.Array)
+            throw new BoardRefusedException(path, $"Input '{input}' lists the columns the user fills in, in 'entered'.");
+        foreach (var column in list.EnumerateArray())
+        {
+            var at = $"{path}[{entered.Count}]";
+            if (column.ValueKind != JsonValueKind.Object)
+                throw new BoardRefusedException(at, $"A column of input '{input}' the user fills in is not an object.");
+            foreach (var member in column.EnumerateObject())
+            {
+                if (Array.IndexOf(EnteredKeys, member.Name) < 0)
+                    throw new BoardRefusedException($"{at}.{member.Name}", $"A column of input '{input}' the user fills in has no member '{member.Name}'.");
+            }
+            if (!column.TryGetProperty("name", out var nameValue) || nameValue.ValueKind != JsonValueKind.String || nameValue.GetString() is not { Length: > 0 } name)
+                throw new BoardRefusedException($"{at}.name", $"A column of input '{input}' the user fills in has no name.");
+            if (!column.TryGetProperty("type", out var typeValue) || typeValue.ValueKind != JsonValueKind.String || !Kinds.TryGetValue(typeValue.GetString()!, out var kind))
+                throw new BoardRefusedException($"{at}.type", $"Column '{name}' of input '{input}' declares no type; it is one of {string.Join(", ", Kinds.Keys)}.");
+            List<string>? choices = null;
+            if (column.TryGetProperty("choices", out var choicesValue))
+            {
+                var said = $"The choices of column '{name}' are texts, one at least.";
+                if (choicesValue.ValueKind != JsonValueKind.Array)
+                    throw new BoardRefusedException($"{at}.choices", said);
+                choices = [.. choicesValue.EnumerateArray().Select(choice => choice.ValueKind == JsonValueKind.String ? choice.GetString()!
+                    : throw new BoardRefusedException($"{at}.choices", said))];
+            }
+            string? startsAs = null;
+            if (column.TryGetProperty("startsAs", out var startsValue))
+            {
+                startsAs = startsValue.ValueKind == JsonValueKind.String ? startsValue.GetString()
+                    : throw new BoardRefusedException($"{at}.startsAs", $"Column '{name}' starts as a column of the input, named by a string.");
+            }
+            string? ask = null;
+            if (column.TryGetProperty("ask", out var askValue))
+            {
+                ask = askValue.ValueKind == JsonValueKind.String ? askValue.GetString()
+                    : throw new BoardRefusedException($"{at}.ask", $"The question of column '{name}' is a text.");
+            }
+            List<string>? reads = null;
+            if (column.TryGetProperty("reads", out var readsValue))
+            {
+                var said = $"Column '{name}' lists the columns it reads, in 'reads'.";
+                if (readsValue.ValueKind != JsonValueKind.Array)
+                    throw new BoardRefusedException($"{at}.reads", said);
+                reads = [.. readsValue.EnumerateArray().Select(read => read.ValueKind == JsonValueKind.String ? read.GetString()!
+                    : throw new BoardRefusedException($"{at}.reads", said))];
+            }
+            entered.Add(new EnteredColumn(name, kind, choices, startsAs, ask, reads));
+        }
+        return entered;
+    }
+
+    // A declaration's computed columns, each of the right form; what their names and formulas say is read after.
+    private static List<(string Name, string Formula)> ReadComputed(string input, JsonElement declaration, string path)
+    {
+        var computed = new List<(string Name, string Formula)>();
+        if (!declaration.TryGetProperty("computed", out var list))
+            return computed;
+        if (list.ValueKind != JsonValueKind.Array)
+            throw new BoardRefusedException(path, $"Input '{input}' declares its computed columns as a list.");
+        foreach (var column in list.EnumerateArray())
+        {
+            var at = $"{path}[{computed.Count}]";
+            if (column.ValueKind != JsonValueKind.Object)
+                throw new BoardRefusedException(at, $"A computed column of input '{input}' is not an object.");
+            foreach (var member in column.EnumerateObject())
+            {
+                if (Array.IndexOf(ComputedKeys, member.Name) < 0)
+                    throw new BoardRefusedException($"{at}.{member.Name}",
+                        $"A computed column of input '{input}' has no member '{member.Name}'{(member.Name == "type" ? "; its kind follows from its formula" : "")}.");
+            }
+            if (!column.TryGetProperty("name", out var nameValue) || nameValue.ValueKind != JsonValueKind.String || nameValue.GetString() is not { Length: > 0 } name)
+                throw new BoardRefusedException($"{at}.name", $"A computed column of input '{input}' has no name.");
+            if (!column.TryGetProperty("formula", out var formulaValue) || formulaValue.ValueKind != JsonValueKind.String)
+                throw new BoardRefusedException($"{at}.formula", $"Column '{name}' is written as a formula, beginning with '='.");
+            computed.Add((name, formulaValue.GetString()!));
+        }
+        return computed;
+    }
+
+    /// <summary>The declaration as a Board writes it, which <see cref="Read"/> reads back to the same input:
+    /// <c>columns</c>, <c>key</c> and <c>entered</c> where the user fills any in, and <c>computed</c> where the input
+    /// computes any, each formula as it was written.</summary>
+    public string WriteDeclaration()
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteStartArray("columns");
+            foreach (var column in Columns)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", column.Name);
+                json.WriteString("type", NameOf(column.Kind));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+            if (Entered.Count > 0)
+            {
+                json.WriteStartArray("key");
+                foreach (var column in Key)
+                    json.WriteStringValue(column);
+                json.WriteEndArray();
+                json.WriteStartArray("entered");
+                foreach (var column in Entered)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", column.Name);
+                    json.WriteString("type", NameOf(column.Kind));
+                    if (column.Choices is { } choices)
+                    {
+                        json.WriteStartArray("choices");
+                        foreach (var choice in choices)
+                            json.WriteStringValue(choice);
+                        json.WriteEndArray();
+                    }
+                    if (column.StartsAs is { } startsAs)
+                        json.WriteString("startsAs", startsAs);
+                    if (column.Ask is { } ask)
+                    {
+                        json.WriteString("ask", ask);
+                        json.WriteStartArray("reads");
+                        foreach (var read in column.Reads)
+                            json.WriteStringValue(read);
+                        json.WriteEndArray();
+                    }
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
+            if (computed.Length > 0)
+            {
+                json.WriteStartArray("computed");
+                foreach (var column in computed)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", column.Name);
+                    json.WriteString("formula", column.Formula);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
+            json.WriteEndObject();
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     /// <summary>
@@ -160,9 +383,57 @@ public sealed class BoardInput
     }
 
     /// <summary>
+    /// <paramref name="snapshot"/>, bound to this input, with the Entered Columns after its own (ADR-0806): the same rows,
+    /// version and Record Key, its columns shared, and each Entered Column holding what <paramref name="values"/> gives under
+    /// its name, one value for each row, in the order of <see cref="Snapshot.Rows"/> and of the types
+    /// <see cref="Snapshot.ValueAt"/> answers, <see langword="null"/> for a Blank.
+    /// </summary>
+    /// <exception cref="BoardRefusedException">The Snapshot's shape does not match the declaration, or it already holds a
+    /// column the user fills in.</exception>
+    /// <exception cref="ArgumentException">A column is given no values, another number of them than there are rows, or one of
+    /// another kind.</exception>
+    public Snapshot WithEntered(Snapshot snapshot, IReadOnlyDictionary<string, IReadOnlyList<object?>> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        Bind(snapshot);
+        if (Entered.Count == 0)
+            return snapshot;
+        var added = new List<(string Name, SnapshotKind Kind, Storage.ColumnData[] Slices, Storage.TextStore? Store, int Texts)>();
+        foreach (var column in Entered)
+        {
+            if (snapshot.TryGetColumn(column.Name, out _))
+                throw new BoardRefusedException(Name, $"The user fills in column '{column.Name}' of input '{Name}', which its source already holds; give it a name of its own.");
+            if (!values.TryGetValue(column.Name, out var given) || given.Count != snapshot.RowCount)
+                throw new ArgumentException($"Column '{column.Name}' is given one value for each of the {snapshot.RowCount} rows.", nameof(values));
+            var (slices, store, texts) = column.Over(snapshot, given);
+            added.Add((column.Name, column.Kind, slices, store, texts));
+        }
+        return snapshot.With(added);
+    }
+
+    /// <summary>
+    /// <paramref name="snapshot"/>, bound to this input, with the Computed Columns after its own (ADR-0802): the
+    /// same rows, version and Record Key, its columns shared, and each Computed Column computed over every row. A
+    /// row with no answer is a Blank, and <see cref="ComputedSnapshot.Blanks"/> counts them by why.
+    /// </summary>
+    /// <exception cref="BoardRefusedException">The Snapshot's shape does not match the declaration, it already
+    /// holds a column the input computes, or a row's answer is wider than a decimal, which the message
+    /// names.</exception>
+    public ComputedSnapshot WithComputed(Snapshot snapshot)
+    {
+        Bind(snapshot);
+        foreach (var column in computed)
+        {
+            if (snapshot.TryGetColumn(column.Name, out _))
+                throw new BoardRefusedException(Name, $"Input '{Name}' computes column '{column.Name}', which its source already holds; declare it in columns to show the source's.");
+        }
+        return ComputedColumn.Compute(snapshot, computed);
+    }
+
+    /// <summary>
     /// Data that arrived as JSON, a list of objects, made a Snapshot by the declared kinds: one column
     /// per declared column, in order. A member missing or <c>null</c> is a Blank; a member the input
-    /// does not declare is not read. A value that does not convert is refused by input, row and
+    /// does not declare, a Computed Column's among them, is not read. A value that does not convert is refused by input, row and
     /// column, never dropped or read as zero: a <c>decimal</c> is a JSON number or its digits as a
     /// string, read exactly; a <c>double</c> a number, or <c>"NaN"</c>, <c>"Infinity"</c> or
     /// <c>"-Infinity"</c>; an <c>integer</c> a whole number, or its digits as a string; a
@@ -214,7 +485,7 @@ public sealed class BoardInput
                 if (!appenders[c](value))
                 {
                     throw new BoardRefusedException($"{Name}[{row}].{column.Name}", string.Create(CultureInfo.InvariantCulture,
-                        $"Input '{Name}', row {row + 1:N0}, column '{column.Name}': {Shown(value)} is not {Article(column.Kind)}."));
+                        $"Input '{Name}', row {row + 1:N0}, column '{column.Name}': {JsonValues.Shown(value.GetRawText())} is not {JsonValues.Article(column.Kind)}."));
                 }
             }
             row++;
@@ -246,7 +517,7 @@ public sealed class BoardInput
                         : v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), Digits, invariant, out number);
                     // A decimal parse rounds digits past what a decimal holds, which would hand on money that
                     // was never written: such a value is refused, never rounded (spine rule 1).
-                    converts = converts && Exact(v.ValueKind == JsonValueKind.Number ? v.GetRawText() : v.GetString()!, number);
+                    converts = converts && JsonValues.IsExact(v.ValueKind == JsonValueKind.Number ? v.GetRawText() : v.GetString()!, number);
                     if (converts)
                         money.Append(number);
                     return converts;
@@ -304,43 +575,4 @@ public sealed class BoardInput
             default:
                 throw new InvalidOperationException($"Unknown kind {column.Kind}.");
         }
-    }
-
-    // Whether the number written as raw (a JSON number, or the digits decimal.TryParse read) is exactly parsed.
-    private static bool Exact(string raw, decimal parsed)
-    {
-        var match = System.Text.RegularExpressions.Regex.Match(raw, @"^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-        if (!match.Success || !int.TryParse(match.Groups[4].Success ? match.Groups[4].Value : "0", NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent))
-            return false;
-        var digits = match.Groups[2].Value + match.Groups[3].Value;
-        var written = System.Numerics.BigInteger.Parse(digits.Length == 0 ? "0" : digits, CultureInfo.InvariantCulture);
-        if (match.Groups[1].Value == "-")
-            written = -written;
-        var places = match.Groups[3].Value.Length - exponent;
-        var bits = decimal.GetBits(parsed);
-        var held = (new System.Numerics.BigInteger((uint)bits[2]) << 64) | (new System.Numerics.BigInteger((uint)bits[1]) << 32) | (uint)bits[0];
-        if (bits[3] < 0)
-            held = -held;
-        var scale = (bits[3] >> 16) & 0xFF;
-        // Both at the larger of the two scales, compared whole. A scale far past the other's, from an exponent, can
-        // only match where both are zero, and is not raised to a power to find that out.
-        if (Math.Abs(places - scale) > digits.Length + 30)
-            return written.IsZero && held.IsZero;
-        return places > scale
-            ? held * System.Numerics.BigInteger.Pow(10, places - scale) == written
-            : written * System.Numerics.BigInteger.Pow(10, scale - places) == held;
-    }
-
-    private static string Shown(JsonElement value)
-    {
-        var raw = value.GetRawText();
-        return raw.Length <= 40 ? raw : string.Concat(raw.AsSpan(0, 37), "...");
-    }
-
-    private static string Article(SnapshotKind kind) => kind switch
-    {
-        SnapshotKind.Integer => "an integer",
-        SnapshotKind.Text => "text",
-        _ => "a " + NameOf(kind),
-    };
-}
+    }}

@@ -1,9 +1,11 @@
 // The declared set of functions as the typing aids see it (C#'s DeclaredFunction.cs; ADR-0047, ADR-0051, ADR-0058).
+import type { DeclaredCustomFunction } from './custom-function';
 import type { ArgumentValue } from './formulas/function-definition';
 import { allFunctions, findFunction } from './formulas/function-library';
 
 /**
- * A function of the declared set (ADR-0047): each gives Excel's result, and a name outside the set is `#NAME?`.
+ * A function of the declared set (ADR-0047): each gives Excel's result, and a name outside the set is `#NAME?`. A Custom
+ * Function an application declares (ADR-0843) is offered as one, though `all` and `find` know only Excel's.
  * What completion offers and what the argument hint shows (ADR-0051).
  */
 export class DeclaredFunction {
@@ -18,7 +20,10 @@ export class DeclaredFunction {
 
     static #all: readonly DeclaredFunction[] | undefined;
 
-    private constructor(name: string, args: string, description: string) {
+    readonly #valuesOf: (index: number) => readonly ArgumentValue[] | undefined;
+
+    private constructor(name: string, args: string, description: string, valuesOf: (index: number) => readonly ArgumentValue[] | undefined) {
+        this.#valuesOf = valuesOf;
         this.name = name;
         this.arguments = args;
         this.description = description;
@@ -26,8 +31,14 @@ export class DeclaredFunction {
 
     /** Every function the engine declares, in alphabetical order. */
     static get all(): readonly DeclaredFunction[] {
-        DeclaredFunction.#all ??= allFunctions().map(f => new DeclaredFunction(f.name, f.arguments, f.description));
+        DeclaredFunction.#all ??= allFunctions().map(f => new DeclaredFunction(f.name, f.arguments, f.description, index => f.values[index]));
         return DeclaredFunction.#all;
+    }
+
+    /** A Custom Function as the typing aids see it (ADR-0843). @internal */
+    static ofCustom(custom: DeclaredCustomFunction): DeclaredFunction {
+        return new DeclaredFunction(custom.name, custom.argumentList, custom.declaration.description,
+            index => (index < custom.maximumArguments && custom.arguments.length > 0 ? custom.argumentAt(index).values : undefined));
     }
 
     /** The signature a hint shows: `SUM(number1, [number2], ...)`. */
@@ -47,7 +58,7 @@ export class DeclaredFunction {
      * argument that takes any value.
      */
     valuesOf(index: number): readonly ArgumentValue[] {
-        const values = findFunction(this.name)?.values[index];
+        const values = this.#valuesOf(index);
         // oxlint-disable-next-line ex-grid/no-stand-in-default -- C#'s ValuesOf: an argument without a fixed list lists none
         return values ?? [];
     }

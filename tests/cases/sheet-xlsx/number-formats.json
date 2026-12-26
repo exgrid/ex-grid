@@ -113,12 +113,7 @@
           }
         },
         {
-          "read": true,
-          "expect": {
-            "numberFormats": {
-              "B7": "0"
-            }
-          }
+          "read": true
         }
       ]
     },
@@ -308,12 +303,7 @@
           }
         },
         {
-          "read": true,
-          "expect": {
-            "numberFormats": {
-              "B7": "#,##0.00"
-            }
-          }
+          "read": true
         }
       ]
     },
@@ -346,6 +336,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -390,6 +383,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -433,6 +429,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -475,6 +474,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -715,13 +717,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "# ?/?",
-              "message": "Sheet 'Trades', cell B7 (# ?/?): Excel's built-in Number Format 12 (# ?/?) is not one the engine reads: fractions are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "# ?/?"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -758,13 +774,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "# ??/??",
-              "message": "Sheet 'Trades', cell B7 (# ??/??): Excel's built-in Number Format 13 (# ??/??) is not one the engine reads: fractions are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "# ??/??"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -1385,6 +1415,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1427,6 +1460,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1471,6 +1507,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1513,6 +1552,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1557,6 +1599,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1599,6 +1644,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1643,6 +1691,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1685,6 +1736,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1729,6 +1783,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1771,6 +1828,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1815,6 +1875,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1857,6 +1920,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1901,6 +1967,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1943,6 +2012,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2248,13 +2320,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "Number Format 41",
-              "message": "Sheet 'Trades', cell B7 (Number Format 41): The cell takes Excel's built-in Number Format 41, whose code follows the computer's locale, and the file does not spell it out.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -2289,6 +2375,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2334,13 +2423,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "Number Format 43",
-              "message": "Sheet 'Trades', cell B7 (Number Format 43): The cell takes Excel's built-in Number Format 43, whose code follows the computer's locale, and the file does not spell it out.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "_(* #,##0.00_);_(* (#,##0.00);_(* \"-\"??_);_(@_)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -2375,6 +2478,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2485,13 +2591,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[h]:mm:ss",
-              "message": "Sheet 'Trades', cell B7 ([h]:mm:ss): Excel's built-in Number Format 46 ([h]:mm:ss) is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[h]:mm:ss"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -2528,13 +2648,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "mmss.0",
-              "message": "Sheet 'Trades', cell B7 (mmss.0): Excel's built-in Number Format 47 (mmss.0) is not one the engine reads: fractional seconds and numbers inside a date or time format are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "mm:ss.0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -2571,13 +2705,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "##0.0E+0",
-              "message": "Sheet 'Trades', cell B7 (##0.0E+0): Excel's built-in Number Format 48 (##0.0E+0) is not one the engine reads: scientific notation is supported with one integer placeholder, as in 0.00E+00.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "##0.0E+0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -2678,6 +2826,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2720,6 +2871,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2764,6 +2918,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2806,6 +2963,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2850,6 +3010,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2892,6 +3055,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2936,6 +3102,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2978,6 +3147,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3022,6 +3194,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3064,6 +3239,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3108,6 +3286,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3150,6 +3331,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3194,6 +3378,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3236,6 +3423,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3280,6 +3470,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3322,6 +3515,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3366,6 +3562,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3408,6 +3607,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3452,6 +3654,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3494,6 +3699,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3538,6 +3746,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3580,6 +3791,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3624,6 +3838,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3666,6 +3883,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3710,6 +3930,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3752,6 +3975,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3796,6 +4022,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3838,6 +4067,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3882,6 +4114,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3924,6 +4159,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3968,6 +4206,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4010,6 +4251,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4054,6 +4298,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4096,6 +4343,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4140,6 +4390,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4182,6 +4435,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4226,6 +4482,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4268,6 +4527,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4312,6 +4574,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4354,6 +4619,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4398,6 +4666,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4440,6 +4711,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4484,6 +4758,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4526,6 +4803,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4570,6 +4850,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4612,6 +4895,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4656,6 +4942,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4698,6 +4987,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4742,6 +5034,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4784,6 +5079,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4828,6 +5126,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4870,6 +5171,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4914,6 +5218,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4956,6 +5263,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5000,6 +5310,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5042,6 +5355,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5086,6 +5402,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5128,6 +5447,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5172,6 +5494,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5214,6 +5539,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5258,6 +5586,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5300,6 +5631,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5344,6 +5678,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5386,6 +5723,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5430,6 +5770,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5472,6 +5815,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5516,6 +5862,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5558,6 +5907,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5602,6 +5954,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5644,6 +5999,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5688,6 +6046,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5730,6 +6091,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5774,6 +6138,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5816,6 +6183,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5860,6 +6230,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5902,6 +6275,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5946,6 +6322,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5988,6 +6367,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6032,6 +6414,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6074,6 +6459,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6118,6 +6506,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6160,6 +6551,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6204,6 +6598,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6246,6 +6643,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6290,6 +6690,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6332,6 +6735,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6376,6 +6782,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6418,6 +6827,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6462,6 +6874,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6504,6 +6919,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6548,6 +6966,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6590,6 +7011,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6634,6 +7058,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6676,6 +7103,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6720,6 +7150,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6762,6 +7195,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6806,6 +7242,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6848,6 +7287,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6892,6 +7334,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6934,6 +7379,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6978,6 +7426,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7020,6 +7471,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7064,6 +7518,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7106,6 +7563,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7150,6 +7610,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7192,6 +7655,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7236,6 +7702,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7278,6 +7747,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7322,6 +7794,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7364,6 +7839,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7408,6 +7886,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7450,6 +7931,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7494,6 +7978,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7536,6 +8023,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -8345,7 +8835,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [$-409]mmmm d, yyyy",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [$-409]mmmm d, yyyy",
       "steps": [
         {
           "open": {
@@ -8377,20 +8867,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[$-409]mmmm d, yyyy",
-              "message": "Sheet 'Trades', cell B7 ([$-409]mmmm d, yyyy): The Number Format '[$-409]mmmm d, yyyy' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[$-409]mmmm d, yyyy"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: _(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: _(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)",
       "steps": [
         {
           "open": {
@@ -8422,20 +8926,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)",
-              "message": "Sheet 'Trades', cell B7 (_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)): The Number Format '_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)' is not one the engine reads: * repeats a character to fill the column, which depends on its width.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: # ?/?",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: # ?/?",
       "steps": [
         {
           "open": {
@@ -8467,13 +8985,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "# ?/?",
-              "message": "Sheet 'Trades', cell B7 (# ?/?): The Number Format '# ?/?' is not one the engine reads: fractions are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "# ?/?"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -8511,6 +9043,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -8525,7 +9060,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [<100]0;0",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [<100]0;0",
       "steps": [
         {
           "open": {
@@ -8557,20 +9092,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[<100]0;0",
-              "message": "Sheet 'Trades', cell B7 ([<100]0;0): The Number Format '[<100]0;0' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[<100]0;0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [h]:mm:ss",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [h]:mm:ss",
       "steps": [
         {
           "open": {
@@ -8602,20 +9151,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[h]:mm:ss",
-              "message": "Sheet 'Trades', cell B7 ([h]:mm:ss): The Number Format '[h]:mm:ss' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[h]:mm:ss"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [$€-407]#,##0.00",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [$€-407]#,##0.00",
       "steps": [
         {
           "open": {
@@ -8647,20 +9210,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[$€-407]#,##0.00",
-              "message": "Sheet 'Trades', cell B7 ([$€-407]#,##0.00): The Number Format '[$€-407]#,##0.00' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[$€-407]#,##0.00"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [$-F800]dddd, mmmm dd, yyyy",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [$-F800]dddd, mmmm dd, yyyy",
       "steps": [
         {
           "open": {
@@ -8692,20 +9269,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[$-F800]dddd, mmmm dd, yyyy",
-              "message": "Sheet 'Trades', cell B7 ([$-F800]dddd, mmmm dd, yyyy): The Number Format '[$-F800]dddd, mmmm dd, yyyy' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[$-F800]dddd, mmmm dd, yyyy"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [$-F400]h:mm:ss AM/PM",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [$-F400]h:mm:ss AM/PM",
       "steps": [
         {
           "open": {
@@ -8737,20 +9328,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[$-F400]h:mm:ss AM/PM",
-              "message": "Sheet 'Trades', cell B7 ([$-F400]h:mm:ss AM/PM): The Number Format '[$-F400]h:mm:ss AM/PM' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[$-F400]h:mm:ss AM/PM"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: [h]:mm",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: [h]:mm",
       "steps": [
         {
           "open": {
@@ -8782,20 +9387,34 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "[h]:mm",
-              "message": "Sheet 'Trades', cell B7 ([h]:mm): The Number Format '[h]:mm' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "[h]:mm"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §4: a format of the file's own the engine does not read refuses the file, naming the Sheet, the cell and the code: mm:ss.0",
+      "name": "ADR-0330 §4: a format of the file's own is read as written, and one that spells a built-in is the file's own still: mm:ss.0",
       "steps": [
         {
           "open": {
@@ -8827,13 +9446,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "mm:ss.0",
-              "message": "Sheet 'Trades', cell B7 (mm:ss.0): The Number Format 'mm:ss.0' is not one the engine reads: fractional seconds and numbers inside a date or time format are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "mm:ss.0"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -8860,7 +9493,7 @@
             "options": {
               "styles": {
                 "numberFormats": {
-                  "164": "# ?/?"
+                  "164": "[Color10]0"
                 },
                 "cellFormats": [
                   {},
@@ -8871,13 +9504,16 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
               "sheet": "Trades",
               "cell": "C2",
-              "held": "# ?/?",
-              "message": "Sheet 'Trades', cell C2 (# ?/?): The Number Format '# ?/?' is not one the engine reads: fractions are not supported.",
+              "held": "[Color10]0",
+              "message": "Sheet 'Trades', cell C2 ([Color10]0): The Number Format '[Color10]0' is not one the engine reads: a numbered colour ([Color n]) is refused, as Excel refuses it; name one of the eight colours instead.",
               "fileRefusal": null
             }
           }
@@ -8952,7 +9588,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a built-in whose code follows the locale is refused by the code the file spells for it, when the engine does not read it",
+      "name": "ADR-0330 §4 / ADR-0830: a built-in whose code follows the locale is read by the code the file spells for it",
       "steps": [
         {
           "open": {
@@ -8984,13 +9620,27 @@
             }
           },
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
-              "message": "Sheet 'Trades', cell B7 (_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)): The Number Format '_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)' is not one the engine reads: * repeats a character to fill the column, which depends on its width.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 45000,
+                      "format": "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -9619,6 +10269,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -9661,6 +10314,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -9705,6 +10361,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -9747,6 +10406,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -9915,23 +10577,28 @@
             ],
             "options": {
               "styles": {
-                "numberFormats": {},
+                "numberFormats": {
+                  "164": "[Color10]0"
+                },
                 "cellFormats": [
                   {},
                   {
-                    "numberFormat": 46
+                    "numberFormat": 164
                   }
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
               "reason": "numberFormat",
               "sheet": "Trades",
               "cell": "B:C",
-              "held": "[h]:mm:ss",
-              "message": "Sheet 'Trades', cell B:C ([h]:mm:ss): Excel's built-in Number Format 46 ([h]:mm:ss) is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
+              "held": "[Color10]0",
+              "message": "Sheet 'Trades', cell B:C ([Color10]0): The Number Format '[Color10]0' is not one the engine reads: a numbered colour ([Color n]) is refused, as Excel refuses it; name one of the eight colours instead.",
               "fileRefusal": null
             }
           }
@@ -9957,23 +10624,28 @@
             ],
             "options": {
               "styles": {
-                "numberFormats": {},
+                "numberFormats": {
+                  "164": "[Color10]0"
+                },
                 "cellFormats": [
                   {},
                   {
-                    "numberFormat": 46
+                    "numberFormat": 164
                   }
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
               "reason": "numberFormat",
               "sheet": "Trades",
               "cell": "5:5",
-              "held": "[h]:mm:ss",
-              "message": "Sheet 'Trades', cell 5:5 ([h]:mm:ss): Excel's built-in Number Format 46 ([h]:mm:ss) is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
+              "held": "[Color10]0",
+              "message": "Sheet 'Trades', cell 5:5 ([Color10]0): The Number Format '[Color10]0' is not one the engine reads: a numbered colour ([Color n]) is refused, as Excel refuses it; name one of the eight colours instead.",
               "fileRefusal": null
             }
           }

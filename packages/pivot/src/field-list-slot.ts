@@ -5,14 +5,15 @@
 // the entries and the Areas' boxes; the pivot places an entry's menu or panel in its anchor and gives the keyboard to
 // the control it means.
 
-import { formatPivotCount, isValuesPseudoField, placementOf, placementsIn, placesField, valuesPseudoField, type PivotArea, type PivotEntry } from '@ex-grid/pivot-engine';
+import { entriesIn, formatPivotCount, isValuesPseudoField, placementOf, placementsIn, placesField, type PivotArea, type PivotEntry, type PivotField } from '@ex-grid/pivot-engine';
 import type {
-    PivotChromeSlot, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView, PivotFieldListSlotContext, PivotFieldListView,
+    PivotChromeSlot, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView, PivotFieldListRowView, PivotFieldListSlotContext, PivotFieldListView,
     PivotPartRef, PivotStandingSlotContext,
 } from './chrome';
 import { StandingSlot } from './chrome';
+import { folderNamed } from './field-folders';
 import {
-    acceptsDrag, areaOrder, dropEdit, dropOverCap, endOf, isFilteredPlacement, listDropEdit, lowered, removesOnDrop, sameEntry, startDragData, tickEdit, type Drag, type DropAt,
+    acceptsDrag, areaOrder, dropEdit, dropOverCap, endOf, entryShown, fieldListRows, folderUse, isFilteredPlacement, listDropEdit, lowered, removesOnDrop, sameEntry, startDragData, tickEdit, type Drag, type DropAt,
     type FieldListHandlers, type FieldListModel,
 } from './field-list';
 import { defined, elementAt } from './must';
@@ -29,7 +30,7 @@ export function fieldKey(field: string): string {
 }
 
 const emptyView: PivotFieldListView = Object.freeze({
-    title: '', hideLabel: '', chooseCaption: '', searchLabel: '', search: '', fields: Object.freeze([]), dragCaption: '', areas: Object.freeze([]),
+    title: '', hideLabel: '', chooseCaption: '', searchLabel: '', search: '', fields: Object.freeze([]), rows: Object.freeze([]), dragCaption: '', areas: Object.freeze([]),
     dropRemoves: false, defer: Object.freeze({ label: '', ticked: false }), update: Object.freeze({ label: '', enabled: false }),
 });
 
@@ -84,6 +85,14 @@ export class SlottedFieldList {
                 const declared = model.fields.find(f => f.name === field);
                 if (declared === undefined) throw new RangeError(`The Field List has no field '${field}' to tick (ADR-0390).`);
                 this.#handlers.edit(tickEdit(model.layout, declared));
+            }),
+            toggleFolder: input((key: string) => {
+                // One gone since it was drawn, or a search that stands, takes no press.
+                if (this.#searchText !== '') return;
+                const row = folderNamed(fieldListRows(this.#current, ''), checkedKey(key));
+                if (row === undefined) return;
+                this.#current.folders.toggle(row);
+                this.#tell();
             }),
             openMenu: input((entry: PivotEntry) => { if (this.#stands(entry)) this.#handlers.menu(entry); }),
             close: input(() => { this.#handlers.close(); }),
@@ -141,10 +150,10 @@ export class SlottedFieldList {
         this.#parts.focus(entryKey(entry));
     }
 
-    /** Gives the keyboard to the tick box of the field named `name`; to the search when the search hides that field,
-     * or when no field is named. */
+    /** Gives the keyboard to the tick box of the field named `name`; to the search when the search or a closed folder hides that
+     * field, or when no field is named. */
     focusField(name: string | undefined): void {
-        const shown = name !== undefined && this.#slot.view.fields.some(field => field.name === name);
+        const shown = name !== undefined && this.#slot.view.rows.some(({ field }) => field?.name === name);
         this.#parts.focus(shown ? fieldKey(name) : 'search');
     }
 
@@ -183,9 +192,7 @@ export class SlottedFieldList {
 
     // Whether `entry` stands in the pane's layout now: a press on an entry the pane has since left asks nothing.
     #stands(entry: PivotEntry): boolean {
-        const layout = this.#current.layout;
-        if (isValuesPseudoField(entry)) return layout.values.length >= 2 && sameEntry(entry, valuesPseudoField(layout.valuesAxis));
-        return entry.index >= 0 && entry.index < endOf(layout, entry.area);
+        return entriesIn(this.#current.layout, entry.area).some(placed => sameEntry(placed, entry));
     }
 
     #startDrag(event: DragEvent, subject: PivotDragSubject): void {
@@ -218,22 +225,32 @@ export class SlottedFieldList {
         const drag = this.#drag;
         const at = this.#dropAt;
         const search = lowered(this.#searchText, locale);
-        const fields = model.fields
-            .filter(field => search === '' || lowered(field.caption, locale).includes(search))
-            .map((field): PivotFieldListFieldView => {
-                const counted = model.counts?.countOf(field.name);
-                const written = counted === undefined ? undefined : formatPivotCount(counted, locale);
-                const placed = placementOf(layout, field.name);
-                return Object.freeze({
-                    name: field.name,
-                    caption: field.caption,
-                    key: fieldKey(field.name),
-                    placed: placesField(layout, field.name),
-                    filtered: placed !== undefined && isFilteredPlacement(elementAt(placementsIn(layout, placed.area), placed.index)),
-                    ...(written === undefined ? {} : { count: written, countLabel: words.fill('field-item-count', written) }),
-                    dragging: drag?.subject.kind === 'field' && drag.subject.field === field.name,
-                });
+        const fieldView = (field: PivotField): PivotFieldListFieldView => {
+            const counted = field.group === undefined ? model.counts?.countOf(field.name) : undefined; // no count was made of its groups (ADR-0783)
+            const written = counted === undefined ? undefined : formatPivotCount(counted, locale);
+            const placed = placementOf(layout, field.name);
+            return Object.freeze({
+                name: field.name,
+                caption: field.caption,
+                key: fieldKey(field.name),
+                placed: placesField(layout, field.name),
+                filtered: placed !== undefined && isFilteredPlacement(elementAt(placementsIn(layout, placed.area), placed.index)),
+                ...(written === undefined ? {} : { count: written, countLabel: words.fill('field-item-count', written) }),
+                dragging: drag?.subject.kind === 'field' && drag.subject.field === field.name,
             });
+        };
+        // Each field is viewed once, so a row's field is the one `fields` holds.
+        const views = new Map(model.fields.map(field => [field.name, fieldView(field)]));
+        const viewOf = (field: PivotField): PivotFieldListFieldView => defined(views.get(field.name), `the view of '${field.name}'`);
+        const fields = model.fields.filter(field => search === '' || lowered(field.caption, locale).includes(search)).map(viewOf);
+        const rows = fieldListRows(model, this.#searchText).map((row): PivotFieldListRowView => {
+            const level = row.level === undefined ? {} : { level: row.level };
+            if (row.kind === 'field') return Object.freeze({ ...level, field: viewOf(row.field) });
+            return Object.freeze({
+                ...level,
+                folder: Object.freeze({ key: row.key, name: row.name, open: row.open, toggles: search === '', inUse: row.placed > 0, ...folderUse(row, locale, words) }),
+            });
+        });
         const over = drag !== undefined && at !== undefined && dropOverCap(drag, at, model);
         const areas = areaOrder.map((area): PivotFieldListAreaView => {
             const target = drag !== undefined && at !== undefined && at.area === area && acceptsDrag(drag, area);
@@ -253,6 +270,7 @@ export class SlottedFieldList {
             searchLabel: words.word('search-fields'),
             search: this.#searchText,
             fields: Object.freeze(fields),
+            rows: Object.freeze(rows),
             dragCaption: words.word('drag-fields'),
             areas: Object.freeze(areas),
             dropRemoves: this.removable,
@@ -265,9 +283,8 @@ export class SlottedFieldList {
         const { layout, words, popup } = model;
         const drag = this.#drag;
         const at = this.#dropAt;
-        const end = endOf(layout, area);
-        const entry = (placed: PivotEntry, caption: string, filtered: boolean): PivotFieldListEntryView => {
-            const index = isValuesPseudoField(placed) ? end : placed.index;
+        return entriesIn(layout, area).map((placed, index): PivotFieldListEntryView => {
+            const { caption, filtered } = entryShown(model, placed);
             return Object.freeze({
                 entry: placed,
                 key: entryKey(placed),
@@ -280,16 +297,7 @@ export class SlottedFieldList {
                 dropBefore: drag !== undefined && at !== undefined && acceptsDrag(drag, at.area) && at.area === area && at.index === index,
                 dropIndex: index,
             });
-        };
-        if (area === 'values') return layout.values.map((_, i) => entry({ area, index: i }, elementAt(model.valueCaptions, i), false));
-        const entries = placementsIn(layout, area).map((placement, i) => {
-            const field = defined(model.fields.find(f => f.name === placement.field), `the field '${placement.field}'`);
-            return entry({ area, index: i }, field.caption, isFilteredPlacement(placement));
         });
-        if (layout.values.length >= 2 && area === (layout.valuesAxis === 'rows' ? 'rows' : 'columns')) {
-            entries.push(entry(valuesPseudoField(layout.valuesAxis), words.word('values-pseudo-field'), false));
-        }
-        return entries;
     }
 }
 

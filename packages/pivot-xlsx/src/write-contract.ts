@@ -53,9 +53,38 @@ export type PivotXlsxRefusal =
     | 'tooManyColumns'
     /** A label, a header or a caption is longer than the 32,767 characters a cell of Excel holds, or holds half of a
      * surrogate pair, which a file cannot carry. */
-    | 'text';
+    | 'text'
+    /** A PivotTable of Excel would not show what the report shows (ADR-0889 section 4): an Aggregation Excel has not, Items
+     * Excel would take for one, a date before Excel's calendar. The message names it. */
+    | 'pivotTable';
 
-/** A report not written, refused by name (ADR-0640 section 6). Nothing was written. */
+/** How a report is written as a PivotTable of Excel (ADR-0889). A key left out takes the default its comment names. */
+export interface PivotTableXlsxOptions extends PivotXlsxOptions {
+    /** The name of the worksheet that holds the records; `Data` when left out. */
+    readonly dataSheetName?: string;
+}
+
+/** What of a field a PivotTable of Excel does not carry (ADR-0889 section 5): its slicer, the .NET format string of its
+ * Items' labels, or its Items with no data, those no record at all carries. No figure depends on any. */
+export type PivotTableXlsxLoss = 'slicer' | 'format' | 'itemsWithNoData';
+
+/** A field whose look or slicer a PivotTable of Excel does not carry. */
+export interface PivotTableXlsxNotCarried {
+    /** The field's name in the layout. */
+    readonly field: string;
+    /** What of it is not carried. */
+    readonly what: PivotTableXlsxLoss;
+}
+
+/** A report written as a PivotTable of Excel. */
+export interface PivotTableXlsxResult extends PivotXlsxResult {
+    /** The records its data sheet holds. */
+    readonly recordCount: number;
+    /** What of its fields was not carried; empty when everything was. */
+    readonly fieldsNotCarried: readonly PivotTableXlsxNotCarried[];
+}
+
+/** A report not written, refused by name (ADR-0640 section 6, ADR-0889 section 4). Nothing was written. */
 export class PivotXlsxError extends Error {
     /** Why. */
     readonly reason: PivotXlsxRefusal;

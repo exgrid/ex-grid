@@ -48,8 +48,9 @@
        scheme, and lightened to at least 0.87 with its chroma held to 0.1 in the dark, hue kept. The scheme is the
        color-scheme MUI writes beside each scheme's palette, which light-dark() reads, so no scheme selector is
        named; a theme made with disableCssColorScheme is read as light. */
-    --ex-heading-mark-color: light-dark(oklch(from var(--mui-palette-primary-main) min(l, 0.42) c h),
+    --mui-ex-ink: light-dark(oklch(from var(--mui-palette-primary-main) min(l, 0.42) c h),
         oklch(from var(--mui-palette-primary-main) max(l, 0.87) min(c, 0.1) h));
+    --ex-heading-mark-color: var(--mui-ex-ink);
     --ex-grid-focus-outline: 2px solid var(--mui-ex-strong);
     --ex-editor-background: var(--mui-palette-background-paper);
     --ex-editor-color: var(--mui-palette-text-primary);
@@ -57,16 +58,29 @@
     --ex-placeholder-background: var(--mui-palette-action-hover);
     --ex-resize-guide-color: var(--mui-palette-primary-main);
     --ex-drop-indicator-color: var(--mui-palette-primary-main);
+    /* A Group Panel's chip is a filled one (ADR-0862). */
+    --ex-group-chip-background: var(--mui-palette-action-selected);
+    --ex-group-chip-border-color: transparent;
+    --ex-group-chip-radius: 16px;
     /* The Size Tip (ADR-0052): the colours MUI gives its own Tooltip. */
     --ex-size-tip-background: var(--mui-palette-Tooltip-bg);
     --ex-size-tip-color: var(--mui-palette-common-white);
     --ex-size-tip-outline: none;
-    /* Tone (ADR-0006): a loss in the theme's error, a gain in its success. */
-    --ex-tone-negative-color: var(--mui-palette-error-main);
-    --ex-tone-positive-color: var(--mui-palette-success-main);
-    /* Cell State (ADR-0006): the theme's error, and the primary for a Modified mark. */
-    --ex-state-error-color: var(--mui-palette-error-main);
+    /* Tone (ADR-0006): a loss in the theme's error, a gain in its success. A figure is text, which needs 4.5:1
+       (ADR-1010), and MUI's own fell to 3.9:1 where the Change Highlight lies on a stripe: each is darkened to an
+       OKLCH lightness of at most 0.44 in the light scheme, and lightened to at least 0.78 with its chroma held to 0.12
+       in the dark, hue kept, which holds 4.5:1 for any hue at any lightness on the paper, on a stripe, and on either
+       under the Change Highlight or the selection. */
+    --mui-ex-loss: light-dark(oklch(from var(--mui-palette-error-main) min(l, 0.44) c h),
+        oklch(from var(--mui-palette-error-main) max(l, 0.78) min(c, 0.12) h));
+    --mui-ex-gain: light-dark(oklch(from var(--mui-palette-success-main) min(l, 0.44) c h),
+        oklch(from var(--mui-palette-success-main) max(l, 0.78) min(c, 0.12) h));
+    --ex-tone-negative-color: var(--mui-ex-loss);
+    --ex-tone-positive-color: var(--mui-ex-gain);
+    /* Cell State (ADR-0006): the theme's error, as text, and the primary for a Modified mark. */
+    --ex-state-error-color: var(--mui-ex-loss);
     --ex-state-modified-mark: var(--mui-palette-primary-main);
+    --ex-state-generated-mark: var(--mui-palette-secondary-main);
     --ex-state-stale-color: var(--mui-palette-text-secondary);
     --ex-state-missing-background: var(--mui-palette-action-hover);
     /* A Header Group's toggle (ADR-0400 section 7): Material's ChevronRight while the group is collapsed and its
@@ -74,8 +88,9 @@
     --ex-header-group-collapsed-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'/%3E%3C/svg%3E");
     --ex-header-group-expanded-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'/%3E%3C/svg%3E");
     --ex-header-group-toggle-color: var(--mui-palette-action-active);
-    /* The Change Highlight (ADR-0068): the theme's warning, translucent beneath the text. */
-    --ex-change-highlight-background: color-mix(in srgb, var(--mui-palette-warning-main) 25%, transparent);
+    /* The Change Highlight (ADR-0068): the theme's info, a blue in MUI's own themes, as the core's default is,
+       translucent beneath the text. */
+    --ex-change-highlight-background: color-mix(in srgb, var(--mui-palette-info-main) 16%, transparent);
     /* The Match Mark (ADR-0332 §4): the matches in view in the theme's secondary, the current one in its warning,
        more strongly, so the two read apart and neither reads as the selection's primary. */
     --ex-match-mark-fill: color-mix(in srgb, var(--mui-palette-secondary-main) 22%, transparent);
@@ -120,6 +135,15 @@
 }
 :where(.mui-ex-grid .ex-action:hover) { background-image: linear-gradient(var(--mui-palette-action-hover), var(--mui-palette-action-hover)); }
 
+/* A popover stands on the theme's paper, whatever the header is painted (ADR-1010). The grid gives it the header's ground and
+   colour, and MUI's controls inside write the theme's own colours, which are made for the theme's paper: beside a header in the
+   primary a menu's letters read 1.0 to 1.7 to 1. The second selector is a grid that takes the Chrome with no Paper
+   around it. */
+.mui-ex-grid .ex-popover,
+.ex-popover:has(.mui-ex-grid-menu, .mui-ex-grid-filter, .mui-ex-grid-find) {
+    --ex-header-background: var(--mui-palette-background-paper);
+    --ex-header-color: var(--mui-palette-text-primary);
+}
 /* The menus' items (ADR-0010/0036): MUI's list item buttons, laid out as its Menu's list. Scoped to the
    menu's own element, which stands inside the core's popover; the popover, its place and its box stay the core's. */
 .mui-ex-grid-menu {
@@ -203,8 +227,7 @@
 .mui-ex-grid .ex-editor .mui-ex-editor[aria-invalid='true'] {
     box-shadow: inset 0 -2px 0 var(--mui-palette-error-main);
 }
-.mui-ex-grid .ex-name-box .mui-ex-name-box,
-.mui-ex-grid .ex-formula-bar-text .mui-ex-formula-bar-text {
+.mui-ex-grid .ex-name-box .mui-ex-name-box {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -232,15 +255,45 @@
 .mui-ex-grid .mui-ex-grid-completion-hint { color: var(--mui-palette-text-secondary); }
 .mui-ex-grid .mui-ex-grid-completion-item[aria-selected='true'] {
     background: rgba(var(--mui-palette-primary-mainChannel) / var(--mui-palette-action-selectedOpacity));
+    color: var(--mui-palette-text-primary);
 }
 .mui-ex-grid .mui-ex-grid-completion-list + .mui-ex-grid-completion-hint {
     border-top: var(--ex-rule-width, 1px) solid var(--mui-palette-divider);
 }
 
+/* The grid's own forms, Column width (ADR-0581) and a Computed Column's (ADR-0894), in the theme's fields and buttons. */
+.mui-ex-grid .ex-width-form { padding: 4px; }
+.mui-ex-grid .ex-width-form-label { font-size: 0.85em; color: var(--mui-palette-text-secondary); }
+.mui-ex-grid .ex-width-form-field {
+    padding: 5px 8px;
+    color: inherit;
+    background-color: var(--mui-palette-background-paper);
+    border: 1px solid var(--mui-palette-divider);
+    border-radius: var(--mui-shape-borderRadius);
+}
+.mui-ex-grid .ex-width-form-field:focus-visible { outline: 2px solid var(--mui-ex-strong); outline-offset: -1px; }
+.mui-ex-grid .ex-width-form-field[aria-invalid='true'] { border-color: var(--mui-palette-error-main); }
+.mui-ex-grid .ex-width-form-message { font-size: 0.85em; color: var(--mui-ex-loss); }
+.mui-ex-grid .ex-width-form-actions button {
+    padding: 5px 10px;
+    font: inherit;
+    font-weight: 500;
+    color: var(--mui-ex-ink);
+    background: none;
+    border: 0;
+    border-radius: var(--mui-shape-borderRadius);
+    cursor: pointer;
+}
+.mui-ex-grid .ex-width-form-actions button:hover { background-color: color-mix(in srgb, var(--mui-ex-strong) 10%, transparent); color: var(--mui-ex-ink); }
+.mui-ex-grid .ex-popover .ex-computed-form-columns button { font: inherit; font-size: 0.85em; color: inherit; background: none; border-color: var(--mui-palette-divider); cursor: pointer; }
+.mui-ex-grid .ex-popover .ex-computed-form-columns button:hover { background-color: color-mix(in srgb, var(--mui-ex-strong) 10%, transparent); color: inherit; }
+
 /* Forced colours (ADR-0583): MUI marks the menu item under the keyboard or the pointer, and the chosen completion
    candidate, by a translucent ground, which forced colours discard, so each is outlined in the system's Highlight
    instead, as the core's own items are (ADR-0582). The rest is MUI's components, which keep their own borders. */
 @media (forced-colors: active) {
+    .mui-ex-grid .ex-width-form-actions button { border: 1px solid ButtonBorder; }
+    .mui-ex-grid .ex-width-form-field[aria-invalid='true'] { border: 1px dashed LinkText; }
     .mui-ex-grid-menu .mui-ex-grid-menu-item:is(.Mui-focusVisible, :hover):not(.Mui-disabled),
     .mui-ex-grid .mui-ex-grid-completion-item[aria-selected='true'] {
         outline: 2px solid Highlight;

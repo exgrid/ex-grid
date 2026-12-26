@@ -8,15 +8,21 @@ One directory per package:
 |---|---|---|
 | `core/` | `@ex-grid/core` | The Script Core: the grid's state and what each input means, free of any UI framework |
 | `chart/` | `@ex-grid/chart` | ExChart's layout: scales, ticks, Thinning, each Series Kind's steps and gaps, the scene a chart is drawn from, what its tooltip, its summary and its files say, the fits and interpolations a Consumer hands in, the 3D surface with its slices and mesh, and the Chart Spec's reader, held to the C# engine by the shared cases of `tests/cases/chart/` ([ADR-0370](../docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md), section 2) |
-| `data/` | `@ex-grid/data` | The Snapshot in TypeScript, read from and written to Apache Arrow as `ExGrid.Data.Arrow` does, on the same cases (ADR-0370, section 3), the family's JSON reader, and a Board Input's declaration |
-| `data-xlsx/` | `@ex-grid/data-xlsx` | `.xlsx` read and written as `ExGrid.Data.Xlsx` reads and writes it, with no dependency: the zip through the platform's `DecompressionStream` and `CompressionStream`, the XML pulled a batch of cells at a time, every refusal in the same words, held to it by the shared cases of `tests/cases/xlsx/` (ADR-0330, ADR-0370 section 2) |
+| `data/` | `@ex-grid/data` | The Snapshot in TypeScript, read from and written to Apache Arrow as `ExGrid.Data.Arrow` does, on the same cases (ADR-0370, section 3), the family's JSON reader, a Board Input's declaration, and an Export Table with its CSV writer, held to `ExGrid.Data`'s by the shared cases of `tests/cases/export/` (ADR-1004) |
+| `data-xlsx/` | `@ex-grid/data-xlsx` | `.xlsx` read and written as `ExGrid.Data.Xlsx` reads and writes it, with no dependency but `@ex-grid/data`: the zip through the platform's `DecompressionStream` and `CompressionStream`, the XML pulled a batch of cells at a time, every refusal in the same words, held to it by the shared cases of `tests/cases/xlsx/` (ADR-0330, ADR-0370 section 2), and an Export Table written as a workbook, held by those of `tests/cases/export/` ([ADR-1004](../docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md)) |
 | `board/` | `@ex-grid/board` | ExBoard's Script Core: the Board Spec's reader, held to ExBoard's by the shared cases of `tests/cases/board/`, a grid built from an input's shape, a Board bound to Snapshots, its links narrowing the views they reach and its outputs raised by a confirm, its Board Diff, and `createBoard`, which draws it with the family's grids, pivots and charts (ADR-0370, section 3) |
 | `board-react/` | `@ex-grid/board-react` | ExBoard's React adapter: `ExBoard`, which mounts `createBoard` in a React tree (ADR-0370, section 1) |
 | `sheet-engine/` | `@ex-grid/sheet-engine` | ExSheet's engine in TypeScript: the Workbook and its Sheets, Excel's formulas and functions, number formats, Cell Formats, edits with undo, documents and the typing aids, held to ExSheet.Engine's cases and Excel's recorded answers (ADR-0370, section 2) |
-| `sheet-xlsx/` | `@ex-grid/sheet-xlsx` | A Workbook opened from and saved to `.xlsx` as `ExSheet.Xlsx` opens and saves it, over `@ex-grid/data-xlsx`: constants, Formulas, Cell Formats and column widths carried, what would change a Value refused by name, what else the file held listed in the Open Report, and each Linked Table written as an Excel Table, held to it by the shared cases of `tests/cases/sheet-xlsx/` (ADR-0330, ADR-0370 section 2) |
+| `sheet-xlsx/` | `@ex-grid/sheet-xlsx` | A Workbook opened from and saved to `.xlsx` as `ExSheet.Xlsx` opens and saves it, over `@ex-grid/data-xlsx`: constants, Formulas, Cell Formats and column widths carried, a cell that cannot be read marked and shown with the Value the file saved, what else the file held listed in the Open Report, and each Linked Table written as an Excel Table, held to it by the shared cases of `tests/cases/sheet-xlsx/` (ADR-0330, ADR-0370 section 2) |
 | `pivot-xlsx/` | `@ex-grid/pivot-xlsx` | A Pivot Report written to `.xlsx` as the cells it shows, as `ExPivot.Xlsx` writes it, over `@ex-grid/data-xlsx` and a report source of `@ex-grid/pivot-engine`: report filters, header tiers, labels as text, values as numbers in the Excel format code of each number format, frozen headers (ADR-0640). Held to `ExPivot.Xlsx` by the shared cases of `tests/cases/pivot/` (`xlsx.json`, `xlsx-formats.json`) |
+| `pivot-chart/` | `@ex-grid/pivot-chart` | The chart of a Pivot Report as a Chart Definition `@ex-grid/chart` draws, as `ExPivot.Chart` makes it, over a report source of `@ex-grid/pivot-engine`: rows as positions, columns and Value Fields as series, totals left out, figures in their number formats, read once or followed as the layout and the data move (ADR-0752). Held to `ExPivot.Chart` by the shared cases of `tests/cases/pivot/chart.json` |
 | `blazor/` | `@ex-grid/blazor` (private) | Blazor's ExGrid in the browser: the bridge between `ExGrid.Components.ExGrid` in .NET and the core, bundled into the `ex-grid-core.min.js` the ExGrid NuGet package ships as ExGrid builds, beside the Shared Script (`ex-grid-script.min.js`, from `src/shared.ts`), which holds the core and the data for every product's Blazor module (ADR-0411); never published to npm (ADR-0350 section 7). Its value text is held to the C# half by the shared cases of `tests/cases/blazor/` |
 | `mcp/` | `@ex-grid/mcp` | The documentation for a coding agent: a Model Context Protocol server, a program and not a library, that answers from the text of its version, `docs.json`, which the Docs tool writes beside it before it is packed. It bundles the official SDK and declares no dependency, is held to `ExGrid.Mcp` by the shared cases of `tests/cases/mcp/`, and is packed and compared with it by `tools/mcp-package/check.mjs` (ADR-0540) |
+
+`shared/` beside them is no package: it holds the sources more than one package bundles into itself, which each takes by
+its relative path (`../../shared/src/…`) and none exports ([ADR-0370](../docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md),
+section 9): .NET's custom number format and text comparison, the checks of `must.ts`, and the definitions of the Chart
+Spec that the AI tools of ExBoard and ExChart both say. It is held by the tests of the packages that take it.
 
 The design-system Wrappers, `@ex-grid/mantine` first and `@ex-grid/mui`, each with a `sheet-`, `pivot-` and
 `chart-` counterpart, join it as they are built (ADR-0350 section 11, ADR-0390).
@@ -35,10 +41,10 @@ nix develop .#browser -c bash -c 'npm test'            # Vitest: layers 1 and 2
 nix develop .#browser -c bash -c 'npm run coverage && node tools/coverage/summary.mjs'   # the same, with coverage
 ```
 
-`npm run coverage` is what CI's coverage job runs, beside the `npm test` that gates: every package's tests in one Vitest run, with V8's coverage of each package's
-`src/` written to `coverage/ts/` (an HTML report among it), and `tools/coverage/summary.mjs` turns it into the table
-per product that CI puts into the run's summary and the README's badge reads (ADR-0041). Coverage slows the
-CPU-bound property tests, so that run gives each test 30 seconds where `npm test` gives Vitest's five.
+`npm test` runs every package's tests in one Vitest run (`tools/test/vitest.config.mjs`), and `npm test -w packages/core`
+one package's. `npm run coverage` is what CI's coverage job runs, beside the `npm test` that gates: the same run, with V8's
+coverage of each package's `src/` written to `coverage/ts/` (an HTML report among it), and `tools/coverage/summary.mjs`
+turns it into the table per product that CI puts into the run's summary and the README's badge reads (ADR-0041).
 
 - **How the code is written, and what the lint refuses, is [CONVENTIONS.md](CONVENTIONS.md).** Above
   all: a missing value or a failure is never replaced by a value nobody chose.

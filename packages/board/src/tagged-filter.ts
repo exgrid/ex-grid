@@ -2,7 +2,7 @@
 // grid compares the column with (ADR-0207): the inverse of the core's engineFilterOf, so that what the user filtered in
 // a running Board is written in its Diff as ExBoard writes it.
 
-import type { FilterClause, GridFilter, ViewStateOperand } from '@ex-grid/core';
+import { mapFilterSpecs, type FilterClause, type GridFilter, type ViewStateOperand } from '@ex-grid/core';
 import { ticksOfTemporal, type SnapshotDecimal, type SnapshotKind } from '@ex-grid/data';
 
 /**
@@ -13,7 +13,7 @@ import { ticksOfTemporal, type SnapshotDecimal, type SnapshotKind } from '@ex-gr
  */
 export function taggedFilter(filter: GridFilter | undefined, kindOf: (column: string) => SnapshotKind | undefined): GridFilter | undefined {
     if (filter === undefined) return undefined;
-    const specs = Object.entries(filter.columns).map(([name, spec]) => {
+    return mapFilterSpecs(filter, (name, spec) => {
         const kind = kindOf(name);
         if (kind === undefined) throw new TypeError(`The filter is on column '${name}', which the grid does not show.`);
         const clauses = spec.clauses.map((clause): FilterClause => {
@@ -24,9 +24,8 @@ export function taggedFilter(filter: GridFilter | undefined, kindOf: (column: st
                 ...(values === undefined ? {} : { values: values.map(one => one === null ? null : tagged(one, kind, name)) }),
             };
         });
-        return [name, { ...spec, clauses }] as const;
+        return { ...spec, clauses };
     });
-    return { ...filter, columns: Object.fromEntries(specs) };
 }
 
 function tagged(value: unknown, kind: SnapshotKind, column: string): ViewStateOperand {
@@ -55,9 +54,9 @@ function tagged(value: unknown, kind: SnapshotKind, column: string): ViewStateOp
     }
 }
 
-// A number as the Decimal its shortest text names, 12.5 as 12.5 and 1e-7 as 0.0000001, or undefined where a Decimal
-// holds no such number: more than 28 places, or more than 96 bits of digits.
-function decimalOfNumber(value: number): SnapshotDecimal | undefined {
+/** A number as the Decimal its shortest text names, 12.5 as 12.5 and 1e-7 as 0.0000001, or undefined where a Decimal
+ * holds no such number: more than 28 places, or more than 96 bits of digits. */
+export function decimalOfNumber(value: number): SnapshotDecimal | undefined {
     const [mantissa = '', exponent = ''] = value.toExponential().split('e');
     const digits = mantissa.replace('.', '').replace('-', '');
     const places = digits.length - 1 - Number(exponent);

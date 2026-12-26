@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ExGrid.Undo;
 using Xunit;
 
 namespace ExGrid.Tests.Cases;
@@ -14,7 +15,7 @@ public class FetchCaseTests
     private const string Area = "source";
 
     /// <summary>One fetch the server was asked, waiting for the case to answer it.</summary>
-    private sealed record Call(GridQuery Query, TaskCompletionSource<GridPage<string>> Answer, CancellationToken Cancellation);
+    private sealed record Call(GridQuery Query, bool OfStep, TaskCompletionSource<JsonElement> Answer, CancellationToken Cancellation);
 
     public static TheoryData<string, string> Cases() => SharedCases.Of(Area, "fetch");
 
@@ -46,13 +47,15 @@ public class FetchCaseTests
         var distinct = entry.TryGetProperty("distinct", out var values)
             ? values.EnumerateArray().Select(value => (object?)value.GetString()).ToArray()
             : null;
+        Task<JsonElement> Ask(GridQuery query, bool ofStep, CancellationToken cancellation)
+        {
+            var call = new Call(query, ofStep, new TaskCompletionSource<JsonElement>(), cancellation);
+            calls.Add(call);
+            return call.Answer.Task;
+        }
+
         var source = GridSource.Fetch<string>(
-            (query, cancellation) =>
-            {
-                var call = new Call(query, new TaskCompletionSource<GridPage<string>>(), cancellation);
-                calls.Add(call);
-                return new ValueTask<GridPage<string>>(call.Answer.Task);
-            },
+            async (query, cancellation) => PageOf(await Ask(query, false, cancellation)),
             entry.GetProperty("readAhead").GetInt32(),
             distinctValues: distinct is null ? null : (column, filter, _) =>
             {
@@ -65,6 +68,7 @@ public class FetchCaseTests
         var reported = new List<string>();
         if (entry.GetProperty("hears").GetBoolean())
             source.FetchFailed += error => reported.Add(error.Message);
+        GridRestored<string>? lastRestored = null;
         var promises = new Dictionary<string, Task>();
         var copies = new Dictionary<string, Task<IReadOnlyList<string>>>();
 
@@ -99,13 +103,28 @@ public class FetchCaseTests
                 }
                 promises.Add(step.GetProperty("as").GetString()!, source.OnRangeNeededAsync(RangeOf(range)));
             }
+            else if (step.TryGetProperty("readAgain", out _))
+            {
+                promises.Add(step.GetProperty("as").GetString()!, source.ReadAgainAsync());
+            }
+            else if (step.TryGetProperty("readRestored", out var direction))
+            {
+                promises.Add(step.GetProperty("as").GetString()!, source.ReadRestoredAsync(
+                    QueryCaseTests.Member<GridStepDirection>(direction),
+                    async (query, cancellation) =>
+                    {
+                        var written = await Ask(query, true, cancellation);
+                        var said = written.GetProperty("restored");
+                        return new GridRestoredPage<string>(PageOf(written), RestoredOf(said)) { WentFrom = WentFromOf(said) };
+                    }));
+            }
             else if (step.TryGetProperty("rows", out var rows))
             {
                 copies.Add(step.GetProperty("as").GetString()!, source.GetRowsAsync(RangeOf(rows), CancellationToken.None));
             }
             else if (step.TryGetProperty("answer", out var answered))
             {
-                calls[answered.GetInt32()].Answer.SetResult(PageOf(step.GetProperty("page")));
+                calls[answered.GetInt32()].Answer.SetResult(step.GetProperty("page"));
             }
             else if (step.TryGetProperty("fail", out var failed))
             {
@@ -166,6 +185,12 @@ public class FetchCaseTests
             else if (step.TryGetProperty("expect", out var expected))
             {
                 Expect(source, expected, calls, heard, reported);
+                if (expected.TryGetProperty("restoredKept", out _))
+                {
+                    Assert.NotNull(lastRestored);
+                    Assert.Same(lastRestored, source.Restored);
+                }
+                lastRestored = source.Restored;
                 heard = 0;
                 reported.Clear();
             }
@@ -219,6 +244,20 @@ public class FetchCaseTests
             Assert.Equal(vouches.GetBoolean(), source.VouchesDistinctRows);
         if (expected.TryGetProperty("heard", out var times))
             Assert.Equal(times.GetInt32(), heard);
+        if (expected.TryGetProperty("ofStep", out var ofStep))
+            Assert.Equal(ofStep.EnumerateArray().Select(flag => flag.GetBoolean()), calls.Select(call => call.OfStep));
+        if (expected.TryGetProperty("restored", out var restored))
+        {
+            if (restored.ValueKind == JsonValueKind.Null)
+            {
+                Assert.Null(source.Restored);
+                return;
+            }
+            Assert.Equal(QueryCaseTests.Member<GridStepDirection>(restored.GetProperty("direction")), source.Restored!.Direction);
+            Assert.Empty(source.Restored.Rows);
+            Assert.Equal(Written(RestoredOf(restored)), Written(source.Restored.Cells!));
+            Assert.Equal(WentFromOf(restored), source.Restored.WentFrom);
+        }
     }
 
     /// <summary>A page as a case writes it: <c>count</c> rows named by their positions from <c>start</c>, or
@@ -234,6 +273,18 @@ public class FetchCaseTests
             OrderToken = written.TryGetProperty("orderToken", out var token) ? token.GetString() : null,
         };
     }
+
+    /// <summary>What a step put back, as a case writes it.</summary>
+    private static GridRestoredCells RestoredOf(JsonElement written) => new(
+        [.. written.GetProperty("runs").EnumerateArray().Select(run => new GridRestoredRun(
+            run.GetProperty("start").GetInt32(), run.GetProperty("count").GetInt32(),
+            run.TryGetProperty("columns", out var names) ? [.. Strings(names).Select(name => name!)] : null))],
+        written.GetProperty("hidden").GetBoolean());
+
+    private static int? WentFromOf(JsonElement written) => written.TryGetProperty("wentFrom", out var from) ? from.GetInt32() : null;
+
+    private static string Written(GridRestoredCells cells) => string.Join(";",
+        [.. cells.Runs.Select(run => $"{run.Count} at {run.Start}: {(run.Columns is null ? "every" : string.Join(",", run.Columns))}"), $"hidden {cells.Hidden}"]);
 
     private static RowRange RangeOf(JsonElement pair) => new(pair[0].GetInt32(), pair[1].GetInt32());
 

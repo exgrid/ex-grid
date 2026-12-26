@@ -188,14 +188,30 @@ internal static class SheetCases
         (string)node! == "Automatic" ? CellColour.Automatic
             : CellColour.FromHex((string)node!) ?? throw new InvalidDataException($"'{(string)node!}' is no colour.");
 
-    internal static JsonObject Font(CellFont font) => new()
+    internal static JsonObject Font(CellFont font)
     {
-        ["colour"] = Colour(font.Colour),
-        ["bold"] = font.Bold,
-        ["italic"] = font.Italic,
-        ["underline"] = font.Underline,
-        ["strikethrough"] = font.Strikethrough,
-    };
+        var json = new JsonObject
+        {
+            ["colour"] = Colour(font.Colour),
+            ["bold"] = font.Bold,
+            ["italic"] = font.Italic,
+            ["underline"] = font.Underline,
+            ["strikethrough"] = font.Strikethrough,
+        };
+        // Written only where the Font names one (ADR-0875), as the wire writes them.
+        if (font.Name is { } name) json["name"] = name;
+        if (font.Size is { } size) json["size"] = size;
+        return json;
+    }
+
+    internal static CellFont FontOf(JsonNode node) =>
+        new(ColourOf(node["colour"]!), (bool)node["bold"]!, (bool)node["italic"]!, (bool)node["underline"]!, (bool)node["strikethrough"]!)
+        {
+            Name = (string?)node["name"],
+            Size = (double?)node["size"],
+        };
+
+    internal static JsonObject NormalFont(NormalFont font) => new() { ["name"] = font.Name, ["size"] = font.Size };
 
     internal static JsonNode Fill(CellFill fill) => fill.Colour is { } colour ? Colour(colour) : "none";
 
@@ -208,6 +224,39 @@ internal static class SheetCases
         ? new BorderLine(Enum<BorderLineStyle>(line["style"]!), line["colour"] is { } colour ? ColourOf(colour) : CellColour.Automatic)
         : (string)node! == "none" ? BorderLine.None : throw new InvalidDataException($"{node.ToJsonString()} is no line.");
 
+    /// <summary>The parts a Conditional Look sets, by the names a Cell Format change has; null where it sets none (ADR-0770).</summary>
+    internal static JsonObject? Look(ConditionalLook look) => look.IsEmpty ? null : new()
+    {
+        ["numberFormat"] = look.NumberFormat?.Code,
+        ["fontColour"] = look.FontColour is { } colour ? Colour(colour) : null,
+        ["bold"] = look.Bold,
+        ["italic"] = look.Italic,
+        ["underline"] = look.Underline,
+        ["strikethrough"] = look.Strikethrough,
+        ["fill"] = look.Fill is { } fill ? Fill(fill) : null,
+        ["top"] = look.Top is { } top ? Line(top) : null,
+        ["bottom"] = look.Bottom is { } bottom ? Line(bottom) : null,
+        ["left"] = look.Left is { } left ? Line(left) : null,
+        ["right"] = look.Right is { } right ? Line(right) : null,
+    };
+
+    /// <summary>What a cell draws beside its text, the shares to twelve digits: a third of a cell has no end.</summary>
+    internal static JsonObject? Drawing(ShownDrawing? drawing) => drawing is null ? null : new()
+    {
+        ["bar"] = drawing.Bar is not { } bar ? null : new JsonObject
+        {
+            ["from"] = Share(bar.From), ["to"] = Share(bar.To), ["color"] = Colour(bar.Colour),
+            ["fade"] = bar.Fade == DataBarFade.None ? null : Camel(bar.Fade), ["border"] = bar.BorderColour is { } border ? Colour(border) : null,
+            ["axis"] = bar.Axis is { } axis ? new JsonObject { ["at"] = Share(axis), ["color"] = Colour(bar.AxisColour) } : null,
+        },
+        ["icon"] = drawing.Icon is { } icon ? new JsonObject { ["set"] = IconSetCondition.NameOf(icon.Set), ["index"] = icon.Index } : null,
+        ["value"] = drawing.ShowsValue,
+    };
+
+    // Read before it is rounded: the grid refuses a share past the cell's edge by any amount (ADR-0771).
+    private static double Share(double value) =>
+        value is >= 0 and <= 1 ? Math.Round(value, 12) : throw new InvalidOperationException($"A bar's end or axis at {value:R} is no share of a cell, 0 to 1.");
+
     internal static JsonObject CellFormatJson(CellFormat format) => new()
     {
         ["numberFormat"] = format.NumberFormat.Code,
@@ -216,6 +265,15 @@ internal static class SheetCases
         ["fill"] = Fill(format.Fill),
         ["borders"] = Borders(format.Borders),
         ["locked"] = format.Locked,
+        ["placement"] = Placement(format.Placement),
+    };
+
+    /// <summary>A Text Placement as both runners write one (ADR-0873).</summary>
+    internal static JsonObject Placement(TextPlacement placement) => new()
+    {
+        ["verticalAlignment"] = Camel(placement.VerticalAlignment),
+        ["wrap"] = placement.Wrap,
+        ["indent"] = placement.Indent,
     };
 
     /// <summary>Nodes in the ordinal order of their JSON's text, so that a set reads the same from both runners.</summary>
@@ -276,7 +334,8 @@ internal static class SheetCases
         var parts = node.AsObject();
         foreach (var (key, _) in parts)
         {
-            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fill" or "borders" or "locked"))
+            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fontName" or "fontSize" or "fontSizeBy" or "fill" or "borders" or "locked"
+                or "verticalAlignment" or "wrap" or "indent" or "indentBy"))
                 throw new InvalidDataException($"'{key}' is no part of a Cell Format change.");
         }
         return new CellFormatChange
@@ -294,9 +353,16 @@ internal static class SheetCases
             Italic = (bool?)parts["italic"],
             Underline = (bool?)parts["underline"],
             Strikethrough = (bool?)parts["strikethrough"],
+            FontName = (string?)parts["fontName"],
+            FontSize = parts["fontSize"] is { } size ? Number(size) : null,
+            FontSizeBy = (int?)parts["fontSizeBy"],
             Fill = parts["fill"] is { } fill ? FillOf(fill) : null,
             Borders = parts["borders"] is { } borders ? BorderChangeOf(borders) : null,
             Locked = (bool?)parts["locked"],
+            VerticalAlignment = parts["verticalAlignment"] is { } vertical ? Enum<VerticalAlignment>(vertical) : null,
+            Wrap = (bool?)parts["wrap"],
+            Indent = (int?)parts["indent"],
+            IndentBy = (int?)parts["indentBy"],
         };
     }
 
@@ -568,6 +634,8 @@ internal sealed class Run(CultureInfo culture)
         ["rows"] = SheetCases.Numbers(change.Rows),
         ["columns"] = SheetCases.Numbers(change.Columns),
         ["reformatsUnnamedRows"] = change.ReformatsUnnamedRows,
+        ["resizesRows"] = change.ResizesRows,
+        ["mergesCells"] = change.MergesCells,
     };
 
     /// <summary>
@@ -575,11 +643,14 @@ internal sealed class Run(CultureInfo culture)
     /// malformed case throws the same types, and the engine's broken invariants say "Internal", as the Script Core's
     /// do: each is a defect, never a refusal.
     /// </summary>
-    internal static bool IsRefusal(Exception e) =>
+    internal static bool IsRefusal(Exception e) => e is RuleRefusedException ||
         e is FormulaSyntaxException or SheetRefusedException or InvalidOperationException or ArgumentException or FormatException
             or RepeatedKeyException or SheetDocumentException
         && !e.Message.StartsWith("Internal", StringComparison.Ordinal)
         && !ThrownByTheRunner(e);
+
+    /// <summary>The engine's refusal of a rule an edit carries as JSON, said as the Script Core's wire says it (ADR-0770).</summary>
+    private sealed class RuleRefusedException(SheetDocumentException refusal) : FormatException(refusal.Message, refusal);
 
     /// <summary>Whether the innermost frame outside .NET's own libraries is this runner's rather than the engine's.</summary>
     private static bool ThrownByTheRunner(Exception e)
@@ -953,6 +1024,16 @@ internal sealed class Run(CultureInfo culture)
             }
             case "setCellFormat":
                 return SheetEdit.SetCellFormat([.. argument["ranges"]!.AsArray().Select(r => CellRange.Parse((string)r!))], SheetCases.ChangeOf(argument["change"]!));
+            case "defineName":
+                return SheetEdit.DefineName((string)argument["name"]!, (string)argument["refersTo"]!, (bool?)argument["ofSheet"] ?? false);
+            case "deleteName":
+                return SheetEdit.DeleteName((string)argument["name"]!, (bool?)argument["ofSheet"] ?? false);
+            case "defineTable":
+                return SheetEdit.DefineTable((string)argument["name"]!, CellRange.Parse((string)argument["range"]!), (bool?)argument["hasHeaders"] ?? true, (bool?)argument["hasTotals"] ?? false);
+            case "renameTable":
+                return SheetEdit.RenameTable((string)argument["name"]!, (string)argument["newName"]!);
+            case "deleteTable":
+                return SheetEdit.DeleteTable((string)argument!);
             case "insertRows":
                 return SheetEdit.InsertRows(Int(argument, 0), Int(argument, 1));
             case "deleteRows":
@@ -965,6 +1046,17 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.SetColumnWidth(CellRange.Parse((string)argument["columns"]!), argument["width"] is { } width ? SheetCases.Number(width) : null);
             case "setAutomaticColumnWidth":
                 return SheetEdit.SetAutomaticColumnWidth(CellRange.Parse((string)argument["columns"]!), SheetCases.Number(argument["width"]!));
+            case "setRowHeight":
+                return SheetEdit.SetRowHeights(argument["rows"]!.AsArray().Select(r => CellRange.Parse((string)r!)), argument["height"] is { } height ? SheetCases.Number(height) : null);
+            case "mergeCells":
+                return SheetEdit.MergeCells(argument["ranges"]!.AsArray().Select(r => CellRange.Parse((string)r!)), new MergeOptions
+                {
+                    Across = argument["across"] is { } across && (bool)across,
+                    Center = argument["center"] is { } center && (bool)center,
+                    DiscardOthers = argument["discardOthers"] is { } discard && (bool)discard,
+                });
+            case "unmergeCells":
+                return SheetEdit.UnmergeCells(argument.AsArray().Select(r => CellRange.Parse((string)r!)));
             case "fill":
             case "fillCopy":
             {
@@ -979,6 +1071,25 @@ internal sealed class Run(CultureInfo culture)
                         CellAddress.TryParseColumn((string?)level!["column"], out var column) ? column : throw new InvalidDataException($"'{level["column"]}' is no column."),
                         (bool)level["descending"]!))],
                     new SortOptions { Header = argument["header"] is { } header && (bool)header, CaseSensitive = argument["caseSensitive"] is { } caseSensitive && (bool)caseSensitive });
+            case "setConditionalFormats":
+                return SheetEdit.SetConditionalFormats(Rules(argument));
+            case "addConditionalFormat":
+                return SheetEdit.AddConditionalFormat(Rules(new JsonArray(argument.DeepClone()))[0]);
+            case "clearConditionalFormats":
+                return SheetEdit.ClearConditionalFormats(argument is JsonArray cleared ? cleared.Select(r => CellRange.Parse((string)r!)) : null);
+            case "setDataValidations":
+                return SheetEdit.SetDataValidations(Validations(argument));
+            case "setDataValidation":
+                return SheetEdit.SetDataValidation(Validations(new JsonArray(argument.DeepClone()))[0]);
+            case "clearDataValidations":
+                return SheetEdit.ClearDataValidations(argument is JsonArray taken ? taken.Select(r => CellRange.Parse((string)r!)) : null);
+            case "annotate":
+                var annotated = AnnotatedCells(new JsonArray(argument.DeepClone()))[0];
+                return SheetEdit.Annotate(annotated.Address, annotated.Annotation);
+            case "setAnnotations":
+                return SheetEdit.SetAnnotations(AnnotatedCells(argument));
+            case "clearAnnotations":
+                return SheetEdit.ClearAnnotations(argument is JsonArray unmarked ? unmarked.Select(r => CellRange.Parse((string)r!)) : null);
             case "paste":
             {
                 var block = argument["block"] is { } written ? Block(written)
@@ -1022,6 +1133,48 @@ internal sealed class Run(CultureInfo culture)
         }
     }
 
+    /// <summary>Conditional Formats as a document writes them; what is not a rule is refused as an edit's text is (ADR-0770).</summary>
+    private static IReadOnlyList<ConditionalFormat> Rules(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return ConditionalFormatJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
+    /// <summary>Annotations as a document writes them; what is none is refused as an edit's text is (ADR-0776).</summary>
+    private static IReadOnlyList<AnnotatedCell> AnnotatedCells(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return AnnotationJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
+    /// <summary>Data Validations as a document writes them; what is not a rule is refused as an edit's text is (ADR-0773).</summary>
+    private static IReadOnlyList<DataValidation> Validations(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return DataValidationJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
     /// <summary>A block copied inside ExSheet as its text writes one: the range it came from, and each cell as copied, rows of columns.</summary>
     private SheetBlock Block(JsonNode node)
     {
@@ -1032,16 +1185,19 @@ internal sealed class Run(CultureInfo culture)
         return new SheetBlock(source, [.. rows.SelectMany(r => r!.AsArray()).Select(c => c!.AsObject()).Select(cell => new CellState(
             cell.ContainsKey("entry") ? Entry(cell["entry"]) : null,
             null,
-            cell["numberFormat"] is { } code ? NumberFormat.Parse((string)code!) : null,
+            cell["numberFormat"] is { } code ? code is JsonObject unread ? NumberFormat.Unread((string)unread["unread"]!) : NumberFormat.Parse((string)code!) : null,
             cell["alignment"] is { } alignment ? SheetCases.Enum<HorizontalAlignment>(alignment) : null,
-            cell["font"] is JsonObject font
-                ? new CellFont(SheetCases.ColourOf(font["colour"]!), (bool)font["bold"]!, (bool)font["italic"]!, (bool)font["underline"]!, (bool)font["strikethrough"]!)
-                : null,
+            cell["font"] is JsonObject font ? SheetCases.FontOf(font) : null,
             cell["fill"] is { } fill ? SheetCases.FillOf(fill) : null,
             cell["borders"] is JsonObject sides
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
                 : null,
-            (bool?)cell["locked"]))]);
+            (bool?)cell["locked"],
+            cell["placement"] is JsonObject placement
+                ? new TextPlacement(SheetCases.Enum<VerticalAlignment>(placement["verticalAlignment"]!), (bool)placement["wrap"]!, (int)placement["indent"]!)
+                : null))], new SheetRules(
+            node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : [],
+            Annotations.Of(node["annotations"] is { } annotations ? AnnotatedCells(annotations) : [])), [.. (node["mergedCells"]?.AsArray() ?? []).Select(r => CellRange.Parse((string)r!))]);
     }
 
     /// <summary>A row or column and a count, as <c>[2]</c> or <c>[2, 3]</c>; the count left out is one.</summary>
@@ -1055,6 +1211,9 @@ internal sealed class Run(CultureInfo culture)
     private Entry? Entry(JsonNode? node) => node switch
     {
         null => null,
+        JsonObject o when o["unread"] is JsonObject unread => ExSheet.Engine.Entry.FromUnread((string)o["formula"]!, new UnreadFormula(
+            SheetCases.Enum<UnreadReason>(unread["reason"]!), [.. unread["values"]!.AsArray().Select(r => (IReadOnlyList<Value?>)[.. r!.AsArray().Select(SheetCases.Decode)])],
+            SheetCases.Enum<UnreadEntered>(unread["entered"]!))),
         JsonObject o when o["formula"] is { } formula => ExSheet.Engine.Entry.FromFormula((string)formula!),
         JsonObject o when o.ContainsKey("constant") => ExSheet.Engine.Entry.FromValue(SheetCases.Decode(o["constant"]) ?? throw new InvalidDataException("A constant is not blank.")),
         _ => throw new InvalidDataException($"{node.ToJsonString()} is no Entry."),
@@ -1064,6 +1223,36 @@ internal sealed class Run(CultureInfo culture)
     private string Picture() =>
         Workbook.ToDocument().ToJson() + "\n" + string.Join("\n", Workbook.Sheets.SelectMany(s =>
             s.EntryAddresses.Select(a => $"{s.Name}!{a}={s.GetValue(a)}")));
+
+    /// <summary>Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.</summary>
+    private static JsonObject CompletionsOf(Sheet sheet, JsonObject texts, CellAddress? at) => new([.. texts.Select(p =>
+    {
+        var caret = p.Key.IndexOf('|', StringComparison.Ordinal);
+        if (caret < 0 || p.Key.IndexOf('|', caret + 1) >= 0)
+            throw new InvalidDataException($"'{p.Key}' marks no caret: one | is the caret.");
+        var completion = sheet.Complete(p.Key.Remove(caret, 1), caret, at);
+        return KeyValuePair.Create(p.Key, (JsonNode?)(completion is null ? null : new JsonObject
+        {
+            ["start"] = completion.Start,
+            ["length"] = completion.Length,
+            ["candidates"] = new JsonArray([.. completion.Candidates.Select(c => (JsonNode)new JsonObject
+            {
+                ["name"] = c.Name,
+                ["kind"] = SheetCases.Camel(c.Kind),
+                ["insertText"] = c.InsertText,
+                ["description"] = c.Description,
+            })]),
+        }));
+    })]);
+
+    /// <summary>Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.</summary>
+    private static JsonObject ReferencesOf(Sheet sheet, JsonObject texts, CellAddress? at) => new([.. texts.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray([.. sheet.References(p.Key, at).Select(r => (JsonNode)new JsonObject
+    {
+        ["start"] = r.Start,
+        ["length"] = r.Length,
+        ["cells"] = r.Cells?.ToString(),
+        ["linkedColumn"] = r.LinkedColumn is { } column ? new JsonObject { ["table"] = column.Table, ["column"] = column.Column } : null,
+    })])))]);
 
     private void Read(string where, string key, JsonNode? expected, Outcome outcome)
     {
@@ -1091,6 +1280,7 @@ internal sealed class Run(CultureInfo culture)
                         ["alignment"] = SheetCases.Camel(display.Alignment),
                         ["colour"] = display.Colour is { } colour ? SheetCases.Camel(colour) : null,
                         ["isNumber"] = display.IsNumber,
+                        ["fill"] = display.Fill is { } fill ? new JsonObject { ["at"] = fill.At, ["character"] = fill.Character.ToString() } : null,
                     };
                 }
                 actual = displays;
@@ -1161,37 +1351,47 @@ internal sealed class Run(CultureInfo culture)
             case "spilledFrom":
                 actual = PerCell(expected, a => sheet.SpilledFrom(a)?.ToString());
                 break;
-            case "completions":
-                // Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.
-                actual = new JsonObject([.. expected!.AsObject().Select(p =>
+            case "unreadMarks":
+                // The mark of each cell that shows what the engine did not compute, or null (ADR-0835).
+                actual = PerCell(expected, a =>
                 {
-                    var caret = p.Key.IndexOf('|', StringComparison.Ordinal);
-                    if (caret < 0 || p.Key.IndexOf('|', caret + 1) >= 0)
-                        throw new InvalidDataException($"'{p.Key}' marks no caret: one | is the caret.");
-                    var completion = sheet.Complete(p.Key.Remove(caret, 1), caret);
-                    return KeyValuePair.Create(p.Key, (JsonNode?)(completion is null ? null : new JsonObject
-                    {
-                        ["start"] = completion.Start,
-                        ["length"] = completion.Length,
-                        ["candidates"] = new JsonArray([.. completion.Candidates.Select(c => (JsonNode)new JsonObject
-                        {
-                            ["name"] = c.Name,
-                            ["kind"] = SheetCases.Camel(c.Kind),
-                            ["insertText"] = c.InsertText,
-                            ["description"] = c.Description,
-                        })]),
-                    }));
-                })]);
+                    if (sheet.UnreadMark(a) is not { } mark) return null;
+                    var said = new JsonObject { ["kind"] = SheetCases.Camel(mark.Kind) };
+                    if (mark.Reason is { } reason) said["reason"] = SheetCases.Camel(reason);
+                    if (mark.Anchor is { } anchor) said["anchor"] = anchor.ToString();
+                    if (mark.Code is { } code) said["code"] = code;
+                    return said;
+                });
+                break;
+            case "completions":
+                actual = CompletionsOf(sheet, expected!.AsObject(), null);
+                break;
+            case "completionsAt":
+                // As completions, per cell the Formula is typed in, whose table it may read with no name (ADR-0833).
+                actual = PerCell(expected, a => CompletionsOf(sheet, expected![a.ToString()]!.AsObject(), a));
                 break;
             case "references":
-                // Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.
-                actual = new JsonObject([.. expected!.AsObject().Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray([.. sheet.References(p.Key).Select(r => (JsonNode)new JsonObject
+                actual = ReferencesOf(sheet, expected!.AsObject(), null);
+                break;
+            case "referencesAt":
+                actual = PerCell(expected, a => ReferencesOf(sheet, expected![a.ToString()]!.AsObject(), a));
+                break;
+            case "tables":
+                // The Sheet Tables, Sheet by Sheet (ADR-0833); "headers" and "totals" where they are not what most tables have.
+                actual = new JsonArray([.. Workbook.Sheets.SelectMany(s => s.Tables.Select(t =>
                 {
-                    ["start"] = r.Start,
-                    ["length"] = r.Length,
-                    ["cells"] = r.Cells?.ToString(),
-                    ["linkedColumn"] = r.LinkedColumn is { } column ? new JsonObject { ["table"] = column.Table, ["column"] = column.Column } : null,
-                })])))]);
+                    var table = new JsonObject
+                    {
+                        ["sheet"] = s.Name,
+                        ["name"] = t.Name,
+                        ["range"] = t.Range.ToString(),
+                        ["columns"] = new JsonArray([.. t.Columns.Select(c => (JsonNode)c)]),
+                    };
+                    if (!t.HasHeaders) table["headers"] = false;
+                    if (t.HasTotals) table["totals"] = true;
+                    if (t.Style is { } style) table["style"] = style.Name;
+                    return (JsonNode)table;
+                }))]);
                 break;
             case "columnWidths":
             {
@@ -1231,6 +1431,40 @@ internal sealed class Run(CultureInfo culture)
                 break;
             case "locked":
                 actual = PerCell(expected, a => sheet.GetLocked(a));
+                break;
+            case "placements":
+                // Each cell's Text Placement (ADR-0873).
+                actual = PerCell(expected, a => SheetCases.Placement(sheet.GetTextPlacement(a)));
+                break;
+            case "wrappedTexts":
+            {
+                // The cells that wrap and the text of each, all of them (ADR-0873), read whole and row by row.
+                var whole = sheet.WrappedTexts().OrderBy(p => p.Key).ToList();
+                var byRow = whole.Select(p => p.Key.Row).Distinct().SelectMany(row => sheet.WrappedTexts(new HashSet<int> { row })).OrderBy(p => p.Key);
+                if (!byRow.SequenceEqual(whole)) throw new InvalidDataException($"{where}: the wrapped texts read row by row are not those read whole.");
+                actual = new JsonObject(whole.Select(p => KeyValuePair.Create(p.Key.ToString(), (JsonNode?)p.Value)));
+                break;
+            }
+            case "largestFontSizes":
+            {
+                // The largest size on each row that has one larger than the Normal Font's (ADR-0875), read whole and row by row: {"3": 20}.
+                var whole = sheet.LargestFontSizes().OrderBy(p => p.Key).ToList();
+                var byRow = whole.SelectMany(p => sheet.LargestFontSizes(new HashSet<int> { p.Key }));
+                if (!byRow.SequenceEqual(whole)) throw new InvalidDataException($"{where}: the largest sizes read row by row are not those read whole.");
+                actual = new JsonObject(whole.Select(p => KeyValuePair.Create($"{p.Key + 1}", (JsonNode?)p.Value)));
+                break;
+            }
+            case "normalFont":
+                // The Workbook's Normal Font (ADR-0875).
+                actual = SheetCases.NormalFont(sheet.Workbook.NormalFont);
+                break;
+            case "rowHeights":
+                // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
+                actual = new JsonObject(sheet.RowHeights.Runs.Select(run => KeyValuePair.Create($"{run.First + 1}:{run.Last + 1}", (JsonNode?)run.Height)));
+                break;
+            case "mergedCells":
+                // The Merged Cells in reading order (ADR-0877): ["A1:C1"].
+                actual = new JsonArray([.. sheet.MergedCells.Ranges.Select(range => (JsonNode?)range.ToString())]);
                 break;
             case "firstLocked":
                 actual = PerRange(expected, r => sheet.FirstLockedIn(r)?.ToString());
@@ -1275,6 +1509,58 @@ internal sealed class Run(CultureInfo culture)
                         ["blanks"] = listed.Blanks,
                     });
                 }));
+                break;
+            case "conditionalFormats":
+                // The Sheet's Conditional Formats, as its document records them: none is written as no list (ADR-0770).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["conditionalFormats"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "judgedBy":
+                // The Formula each Conditional Format is judged by at the corner of its ranges; null for one that reads them all (ADR-0770).
+                actual = new JsonArray([.. sheet.ConditionalFormats.Select(rule => (JsonNode?)rule.JudgedBy)]);
+                break;
+            case "looks":
+                // What the Conditional Formats show on each cell: the parts set, or null for none (ADR-0770).
+                actual = PerCell(expected, a => SheetCases.Look(sheet.GetLook(a)));
+                break;
+            case "looked":
+                // The cells of each range a Conditional Format shows something on (ADR-0770).
+                actual = PerRange(expected, r => SheetCases.Addresses(r.Cells().Where(a => !sheet.GetLook(a).IsEmpty)));
+                break;
+            case "drawings":
+                // What the Conditional Formats draw in each cell beside its text, or null for nothing (ADR-0772).
+                actual = PerCell(expected, a => SheetCases.Drawing(sheet.GetShownDrawing(a)));
+                break;
+            case "shownFormats":
+                // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
+                actual = PerCell(expected, a => SheetCases.CellFormatJson(sheet.GetShownFormat(a)));
+                break;
+            case "dataValidations":
+                // The Sheet's Data Validations, as its document records them: none is written as no list (ADR-0773).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["dataValidations"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "annotations":
+                // The Sheet's Annotations, as its document records them: none is written as no list (ADR-0776).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["annotations"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "validatedBy":
+                // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
+                actual = new JsonArray([.. sheet.DataValidations.Select(each => (JsonNode?)each.JudgedBy)]);
+                break;
+            case "invalid":
+                // The cells of each range whose Value breaks their Data Validation (ADR-0773).
+                actual = PerRange(expected, r => SheetCases.Addresses(r.Cells().Where(sheet.BreaksValidation)));
+                break;
+            case "entryBreaks":
+                // Per cell, whether each text typed there would break its Data Validation (ADR-0773): judged, and nothing changed.
+                var before = Picture();
+                actual = new JsonObject(expected!.AsObject().Select(cell => KeyValuePair.Create(cell.Key, (JsonNode?)new JsonObject(cell.Value!.AsObject().Select(typed =>
+                    KeyValuePair.Create(typed.Key, (JsonNode?)(Workbook.JudgeEntry(sheet.Name, CellAddress.Parse(cell.Key), typed.Key) is not null)))))));
+                if (Picture() != before) Differences.Add($"{where}.{key}: judging an entry changed the Workbook");
+                break;
+            case "choices":
+                // What each cell's drop-down offers, [text, value, format] each, or null for no list (ADR-0773).
+                actual = PerCell(expected, a => sheet.ValidationChoices(a) is not { } choices ? null
+                    : new JsonArray([.. choices.Select(choice => new JsonArray(choice.Text, SheetCases.Encode(choice.Value), choice.Format.Code))]));
                 break;
             case "frozen":
                 // The Frozen Panes as [rows, columns] (ADR-0730).
@@ -1325,6 +1611,22 @@ internal sealed class Run(CultureInfo culture)
             }
             case "recalculationPasses":
                 actual = sheet.RecalculationPasses;
+                break;
+            case "names":
+                // The Defined Names, as {"name", "refersTo"} with "sheet" for a Sheet's own (ADR-0832).
+                actual = new JsonArray([.. Workbook.Names.Select(n =>
+                {
+                    var name = new JsonObject { ["name"] = n.Name };
+                    if (n.Sheet is not null) name["sheet"] = n.Sheet;
+                    name["refersTo"] = n.RefersTo;
+                    if (n.IsHidden) name["hidden"] = true;
+                    return (JsonNode)name;
+                })]);
+                break;
+            case "nameRanges":
+                // Per name, the place it stands for as this Sheet reads it, or null (ADR-0832).
+                actual = new JsonObject(expected!.AsObject().Select(e => KeyValuePair.Create(e.Key,
+                    Workbook.RangeOfName(e.Key, sheet.Name) is { } place ? (JsonNode?)$"{place.Sheet.Name}!{place.Range}" : null)));
                 break;
             case "sheets":
                 actual = new JsonArray([.. Workbook.Sheets.Select(s => (JsonNode)s.Name)]);

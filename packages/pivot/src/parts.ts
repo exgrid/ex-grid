@@ -6,11 +6,39 @@
 
 import type { PivotPartRef } from './chrome';
 
+// The Field List's box of each pivot whose Field List stands at its place on the page, by the pivot's root, and the way
+// back (ADR-0784).
+const boxesAway = new WeakMap<Element, HTMLElement>();
+const rootsOfBoxes = new WeakMap<Element, HTMLElement>();
+
+/** `box`, the Field List's, stands on the page outside `pivot`, the pivot's root (ADR-0784): what is asked of the pivot
+ * by an element counts it in. Answers the function that ends it. */
+export function boxAway(pivot: HTMLElement, box: HTMLElement): () => void {
+    boxesAway.set(pivot, box);
+    rootsOfBoxes.set(box, pivot);
+    return () => {
+        boxesAway.delete(pivot);
+        rootsOfBoxes.delete(box);
+    };
+}
+
+/** Whether `node` is in the pivot: inside its root, or in its Field List at its place on the page (ADR-0784). */
+export function pivotContains(pivot: Element, node: Node): boolean {
+    return pivot.contains(node) || boxesAway.get(pivot)?.contains(node) === true;
+}
+
+/** The root of the pivot `element` is part of, or `undefined` for one in no pivot. */
+export function pivotAround(element: Element): Element | undefined {
+    const around = element.closest('.ex-pivot, .ex-pivot-field-list-placed');
+    if (around === null) return undefined;
+    return around.classList.contains('ex-pivot') ? around : rootsOfBoxes.get(around);
+}
+
 /** Whether DOM focus is inside `pivot`, or on nothing: the keyboard is still the pivot's (ADR-0204). */
 export function keyboardIsThePivots(pivot: Element): boolean {
     const document = pivot.ownerDocument;
     const active = document.activeElement;
-    return active === null || active === document.body || active === document.documentElement || pivot.contains(active);
+    return active === null || active === document.body || active === document.documentElement || pivotContains(pivot, active);
 }
 
 /** The elements the pivot's standing parts handed in, by name. */
@@ -30,6 +58,8 @@ export class PartElements {
     // note of 2026-11-01): a pivot owing nothing listens to nothing outside itself.
     #owed: string | undefined;
     #listening: AbortController | undefined;
+    // The pivot itself is moving the keyboard, which ends nothing owed.
+    #handingBack = false;
 
     constructor(root: HTMLElement) {
         this.#root = root;
@@ -45,9 +75,20 @@ export class PartElements {
         this.#owed = name;
         if (this.#listening !== undefined) return;
         this.#listening = new AbortController();
-        const settled = (): void => { this.#settle(); };
+        const settled = (): void => { if (!this.#handingBack) this.#settle(); };
         for (const type of ['focusin', 'pointerdown']) {
             this.#root.ownerDocument.addEventListener(type, settled, { capture: true, signal: this.#listening.signal });
+        }
+    }
+
+    /** Runs `handBack`, which gives the keyboard to a grid of the pivot's as contents that held it go, and leaves what is owed
+     * owed: the grid holds the keys typed meanwhile, and the control takes the keyboard once it stands (ADR-0410 section 5). */
+    keepingOwed(handBack: () => void): void {
+        this.#handingBack = true;
+        try {
+            handBack();
+        } finally {
+            this.#handingBack = false;
         }
     }
 

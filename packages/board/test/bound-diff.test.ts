@@ -105,7 +105,7 @@ describe('a bound Board\'s Diff (ADR-0340 Q7)', () => {
         expect(json).toContain('"kinds":{"desk":"text","pnl":"decimal"}');
         // Read back, it filters the rows as it did.
         const again = view(bindBoard(board, data(), { diff: BoardDiff.read(json) }), 'blotter', 'grid');
-        expect(again.source.snapshot().window.map(row => row.at)).toEqual([0, 2]);
+        expect(again.source.snapshot().window.filter(row => row.kind === 'detail').map(row => row.at)).toEqual([0, 2]);
     });
 
     it('raises nothing for a spec\'s own filter, its operands as the spec types them', () => {
@@ -120,7 +120,7 @@ describe('a bound Board\'s Diff (ADR-0340 Q7)', () => {
         const bound = bindBoard(filtered, { trades: trades.fromJson('[{"id": "T-1", "pnl": 1}, {"id": "T-2", "pnl": 2}]') });
 
         expect(bound.diff.isEmpty).toBe(true);
-        expect(view(bound, 'blotter', 'grid').source.snapshot().window.map(row => row.at)).toEqual([1]);
+        expect(view(bound, 'blotter', 'grid').source.snapshot().window.filter(row => row.kind === 'detail').map(row => row.at)).toEqual([1]);
     });
 
     it('drops by name a filter whose operands the grid cannot compare, and applies the rest', () => {
@@ -200,5 +200,41 @@ describe('a Diff laid over a Board sent again (ADR-0722)', () => {
 
         expect(again.dropped).toEqual([]);
         expect(view(again, 'curve', 'chart').hiddenSeries).toEqual(['pnl']);
+    });
+});
+
+describe('what the user draws on a chart (ADR-0966)', () => {
+    const drawnOn = readBoard(`{"version": 1,
+  "inputs": {"trades": {"columns": [{"name": "id", "type": "text"}, {"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+  "views": [${chart.replace(/\}\}$/u, `, "sketches": [{"kind": "level", "from": {"value": 90}, "text": "Target"}, {"kind": "note", "from": {"at": "2026-12-24", "series": "pnl"}, "text": "Later"},
+     {"kind": "note", "from": {"at": "2026-10-21", "series": "pnl"}, "text": "High"}]}}`)}], "layout": [{"views": ["curve"]}]}`);
+    const own = { id: '1', kind: 'level', from: { value: -60 } } as const;
+
+    it('is taken where the spec says so or the user has already, and nowhere else', () => {
+        expect(view(bindBoard(board, data()), 'curve', 'chart').sketches).toBeUndefined();
+        // The second stands at no row, so it is not drawn, and the third keeps its place in the spec.
+        expect(view(bindBoard(drawnOn, data()), 'curve', 'chart').sketches?.map(s => s.id)).toEqual(['s1', 's3']);
+        const curve = view(bindBoard(board, data(), { diff: BoardDiff.read('{"version":1,"views":{"curve":{"chart":{"sketches":[{"id":"1","kind":"level","from":{"value":5}}]}}}}') }), 'curve', 'chart');
+        expect(curve.sketches).toHaveLength(1);
+        curve.changeSketches([]);
+        expect(curve.sketches).toEqual([]);
+        expect(curve.change).toBeUndefined();
+    });
+
+    it('is kept beside what the Board writes, with what they changed of it and took off, and undone is no change', () => {
+        const bound = bindBoard(drawnOn, data());
+        const curve = view(bound, 'curve', 'chart');
+        const written = curve.sketches;
+        const [target, high] = written === undefined ? [] : written;
+        if (written === undefined || target === undefined || high === undefined) throw new Error('Two are drawn.');
+        const moved = { ...target, from: { value: 95 } };
+        curve.changeSketches([moved, own]);
+        expect(curve.sketches).toEqual([moved, own]);
+        // The one the data has no place for was never shown, so it is not among those taken off.
+        expect(bound.diff.toJson()).toBe('{"version":1,"views":{"curve":{"chart":{"hidden":[],"sketches":[{"id":"s1","kind":"level","from":{"value":95},"text":"Target"},'
+            + '{"id":"1","kind":"level","from":{"value":-60}}],"sketchesRemoved":["s3"]}}}}');
+        expect(view(bindBoard(drawnOn, data(), { diff: BoardDiff.read(bound.diff.toJson()) }), 'curve', 'chart').sketches).toEqual([moved, own]);
+        curve.changeSketches(written);
+        expect(bound.diff.isEmpty).toBe(true);
     });
 });

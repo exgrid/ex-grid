@@ -4,12 +4,15 @@
 // Order Key, then by kind, numbers and dates by value, text by the locale's collation ignoring case. The C#
 // engine's ItemLabels and ItemOrder.
 
+import type { HeldNumberConventions } from '@ex-grid/data';
 import type { Culture } from '../culture/culture-data';
 import { cultureOf } from '../culture/culture-data';
 import { PivotFormatError, PivotOrderKeyError } from '../errors';
 import type { FieldMeta, PivotOrderKeyValue } from '../fields/pivot-field';
 import { keyIdOf, pivotErrorText } from '../items/item-key';
+import { ticksOfGroupDate } from '../layout/field-group';
 import { itemKindOrder } from '../layout/pivot-enums';
+import { pivotDay } from '../layout/pivot-layout';
 import { compareOrdinal } from '../text/casing';
 import { compareInCulture } from '../text/collation';
 import { formatDate } from '../text/date-text';
@@ -26,12 +29,17 @@ export interface PivotOptions {
     readonly locale?: string;
     /** The report's words by id, for those the Consumer translates; English for the rest. */
     readonly label?: PivotLabel;
+    /** The day a Date Filter's periods are told from, `yyyy-MM-dd` (ADR-0882): last month is the month before this day's.
+     * The day on the machine's clock when left out. */
+    readonly today?: string;
 }
 
 /** Options resolved: the culture, and the word of an id. */
 export interface ResolvedOptions {
     readonly culture: Culture;
     readonly label: PivotLabel | undefined;
+    /** The day the periods of a Date Filter are told from; `undefined` for the machine's, read as they are judged. */
+    readonly today: string | undefined;
     word(id: string): string;
 }
 
@@ -43,15 +51,26 @@ function browserLanguage(): string | undefined {
     return typeof language === 'string' && language.length > 0 ? language : undefined;
 }
 
+// The culture a locale names, or the browser's language's where none is given.
+function givenCulture(given: string | undefined): Culture {
+    const locale = given ?? browserLanguage();
+    if (locale === undefined) throw new TypeError("A report's options name its locale where the runtime has no browser language.");
+    if (typeof locale !== 'string') throw new TypeError("A report's locale is a BCP 47 tag or 'invariant'.");
+    return cultureOf(locale);
+}
+
+/** The number conventions a report laid out under `settings` is written in: its locale's, or the browser's language's
+ * where the settings name none. {@link excelFormatCode} takes them. */
+export function pivotReportNumbers(settings: { readonly locale?: string }): HeldNumberConventions {
+    return givenCulture(settings.locale).data.number;
+}
+
 /** The options resolved, refusing a locale the engine does not format in. With no locale given, the
  * browser's language is taken; where there is none, the locale must be given. */
 export function resolveOptions(options: PivotOptions = {}): ResolvedOptions {
-    const locale = options.locale ?? browserLanguage();
-    if (locale === undefined) throw new TypeError("A report's options name its locale where the runtime has no browser language.");
-    if (typeof locale !== 'string') throw new TypeError("A report's locale is a BCP 47 tag or 'invariant'.");
-    const culture = cultureOf(locale);
+    const culture = givenCulture(options.locale);
     const label = options.label;
-    return Object.freeze({ culture, label, word: (id: string) => resolveWord(id, label) });
+    return Object.freeze({ culture, label, today: options.today === undefined ? undefined : pivotDay(options.today), word: (id: string) => resolveWord(id, label) });
 }
 
 const ticksPerDay = 864_000_000_000n;
@@ -97,18 +116,20 @@ export class ItemLabels {
         return label;
     }
 
-    /** The number a number Item's label shows, for its copy; `undefined` for any other, a date part's word
-     * included. */
+    /** The number a number Item's label shows, for its copy; `undefined` for any other, a date part's word and a
+     * group's included. */
     static numberOf(item: ItemRef, meta: FieldMeta): number | undefined {
         if (item.key.kind !== 'number') return undefined;
         const part = meta.field.datePart;
-        if (part !== undefined && datePartTakes(part, item.key.number)) return undefined;
+        if (meta.grouping !== undefined || (part !== undefined && datePartTakes(part, item.key.number))) return undefined;
         return item.key.number;
     }
 
     #compute(item: ItemRef, meta: FieldMeta): string {
         const culture = this.#options.culture;
         const key = item.key;
+        const group = meta.grouping?.labelOf(key, meta.wholeNumbers === true, culture, this.#options.label);
+        if (group !== undefined) return group;
         const part = meta.field.datePart;
         // A date part is labelled as Excel labels it, in the report's words: 2026, Qtr3, Sep.
         if (part !== undefined && key.kind === 'number' && datePartTakes(part, key.number)) {
@@ -255,4 +276,12 @@ export class ItemOrder {
             default: return unreachable(x.key.kind);
         }
     }
+}
+
+/** A day, `yyyy-MM-dd`, as a date Item of it is labelled in `locale`, under its field's `format` or none: what ExPivot
+ * writes a Date Filter's operand with (ADR-0882). */
+export function formatPivotDay(day: string, locale: string, format?: string): string {
+    const ticks = ticksOfGroupDate(pivotDay(day));
+    if (ticks === undefined) throw new TypeError(`Internal: '${day}' is a day with no ticks.`);
+    return applyDate(ticks, format === undefined ? 'd' : format, cultureOf(locale));
 }

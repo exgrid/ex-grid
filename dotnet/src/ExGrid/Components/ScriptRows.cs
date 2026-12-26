@@ -161,6 +161,26 @@ internal sealed class ScriptRows<TRow>
         json.WriteEndObject();
     }
 
+    /// <summary>Writes the values <paramref name="row"/> has in the columns at <paramref name="copied"/>, for a copy
+    /// (ADR-0980): each formatted column's value is followed by its text. The row takes no id, because the browser reads
+    /// its values and hands it back to nobody, and a million rows held for that alone cost more than the copy.</summary>
+    internal static void WriteCopied(Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns, int[] copied)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        foreach (var place in copied)
+        {
+            var column = columns[place];
+            var value = column.Info.Value(row);
+            ScriptValues.Write(json, value, column.Name);
+            if (column.Format is not { } format)
+                continue;
+            if (value is null)
+                json.WriteNullValue();
+            else
+                json.WriteStringValue(format(value));
+        }
+    }
+
     // What the row paints, asked of the Consumer each time it is sent, and the row read as the table's row.
     private static void WritePaint(
         Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns, RowPaint<TRow>? paint, Func<TRow, string>? tableRow)
@@ -204,7 +224,7 @@ internal sealed class ScriptRows<TRow>
         for (var c = 0; c < columns.Count; c++)
         {
             var state = cellState(row, columns[c]);
-            if (state is not (CellState.Normal or CellState.Stale or CellState.Missing or CellState.Error or CellState.Modified))
+            if (state is not (CellState.Normal or CellState.Stale or CellState.Missing or CellState.Error or CellState.Modified or CellState.Generated))
                 throw new ArgumentOutOfRangeException(nameof(cellState), state, $"CellState answered a state the grid does not know for column '{columns[c].Name}' (ADR-0006).");
             if (state != CellState.Normal)
                 states ??= new CellState[columns.Count];

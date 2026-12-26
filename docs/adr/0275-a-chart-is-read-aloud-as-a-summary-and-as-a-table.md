@@ -16,6 +16,9 @@ reader walks by its own commands. Highcharts' accessibility module takes the sam
 - **The Consumer's description only**: a chart nobody described says nothing.
 - **Point-by-point keyboard navigation**: the table already lets a reader reach every value, and
   walking a thousand points by arrow key is not how anyone reads a series. Not in the first version.
+  *(2026-12-24: built, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md). The
+  table reaches every value away from the picture, so a reader who sees the peak has to find it again among the rows;
+  Home, End and a tenth at a time make a thousand points short.)*
 
 *(2026-10-19, [ADR-0283](./0283-exchart-ships-on-the-familys-train-measured-and-checked-by-machine.md),
 decided with the user: the summary and the table are fixed by an ARIA snapshot in layer 3, not read by
@@ -30,3 +33,7 @@ parts are (ADR-0252); a 3D surface's table does the same. When the block itself 
 table turned into the notice that the chart was thinned at its source (ADR-0344), or back — a keyboard it
 held is handed to the block drawn in its place, or, where that takes none, to the "View as table" button of
 the built-in toolbar, never to the page's body, as ADR-0271's note of the same day does for the legend.
+
+*(2026-12-25: a surface seen flat is said as "a contour map", with the values of its lines: "Its lines are at 9.5, 10, 10.5 and 11." ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)). Its table is the surface's.)*
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* the summary says which axes are logarithmic: "Left axis, logarithmic, 10 to 1000."

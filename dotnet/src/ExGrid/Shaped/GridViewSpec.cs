@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExGrid.Cells;
@@ -13,7 +14,18 @@ namespace ExGrid;
 /// <param name="Data">The Board Input the view shows.</param>
 /// <param name="Columns">The columns shown, in display order.</param>
 /// <param name="ViewState">The widths, the pinning, the sort and the filter, in the View State's form (ADR-0207).</param>
-public sealed record GridViewSpecReading(string Data, IReadOnlyList<ShapedColumn> Columns, GridViewState ViewState);
+public sealed record GridViewSpecReading(string Data, IReadOnlyList<ShapedColumn> Columns, GridViewState ViewState)
+{
+    /// <summary>The columns the rows are gathered by, outermost first (ADR-0801); empty for rows in no groups.</summary>
+    public IReadOnlyList<string> GroupBy { get; init; } = [];
+
+    /// <summary>How many levels of groups are open at first: 0, every group closed, unless the spec says otherwise.</summary>
+    public int OpenLevels { get; init; }
+
+    /// <summary>Whether a last row totals every row the grid holds: yes unless the spec leaves it out, once a column has an
+    /// <see cref="ShapedColumn.Aggregation"/>.</summary>
+    public bool GrandTotalRow { get; init; }
+}
 
 /// <summary>One column of a grid built from a source's shape (ADR-0342).</summary>
 /// <param name="Column">The source's column it shows.</param>
@@ -27,6 +39,37 @@ public sealed record ShapedColumn(string Column, SnapshotKind Kind, string Heade
     /// <summary>How a number column is toned by its value's sign (ADR-0721); null for no tone. The colours are the
     /// theme's, by the tone tokens (ADR-0006).</summary>
     public ShapedTone? Tone { get; init; }
+
+    /// <summary>The figure each group and the grand total show in this column (ADR-0801): one of sum, count, average, max and
+    /// min, or a ratio's own total (ADR-0802); null for none.</summary>
+    public ShapedAggregation? Aggregation { get; init; }
+
+    /// <summary>What the Board computes it by (ADR-0802); null for a column the source holds.</summary>
+    public ComputedColumn? Computed { get; init; }
+}
+
+/// <summary>The figure a grid's column shows in each group and in the grand total (ADR-0801); the other Aggregations are a
+/// pivot's.</summary>
+public enum ShapedAggregation
+{
+    /// <summary>The values added.</summary>
+    Sum,
+
+    /// <summary>How many rows hold a value, whatever its kind.</summary>
+    Count,
+
+    /// <summary>The mean of the values.</summary>
+    Average,
+
+    /// <summary>The greatest value.</summary>
+    Max,
+
+    /// <summary>The least value.</summary>
+    Min,
+
+    /// <summary>The total of a column the Board computes by dividing by a column (ADR-0802): what is above the division,
+    /// summed, by what is below it, summed over the same rows.</summary>
+    RatioOfSums,
 }
 
 /// <summary>How a Board's number column is toned by its value's sign (ADR-0721).</summary>
@@ -50,13 +93,14 @@ public enum ShapedTone
 /// or one shown twice; a decimal or double column with no format — the places are the composer's to
 /// choose, knowing whether it is yen, basis points or an FX rate, never guessed from the type; a format
 /// outside the subset a grid shows, or a date format on a number and the reverse; a format on text or
-/// a boolean; a tone other than <c>sign</c> or <c>negative</c>, or one on a column that is not a number; and
-/// whatever the View State's reader refuses.</para>
+/// a boolean; a tone other than <c>sign</c> or <c>negative</c>, or one on a column that is not a number; an
+/// aggregation the column's kind does not take, or one nothing shows; groups by a column the grid does not show, or by one
+/// twice; levels the groups do not have (ADR-0801); and whatever the View State's reader refuses.</para>
 /// </summary>
 public static class GridViewSpec
 {
-    private static readonly string[] SpecKeys = ["data", "columns", "sorts", "filter"];
-    private static readonly string[] ColumnKeys = ["column", "header", "format", "tone", "width", "pinned"];
+    private static readonly string[] SpecKeys = ["data", "columns", "sorts", "filter", "groupBy", "openLevels", "grandTotalRow"];
+    private static readonly string[] ColumnKeys = ["column", "header", "format", "tone", "aggregation", "width", "pinned"];
 
     /// <summary>Reads <paramref name="json"/>, taking each input's shape from <paramref name="inputs"/>,
     /// which returns null for an input the Board does not declare.</summary>
@@ -130,7 +174,11 @@ public static class GridViewSpec
                 format = formatValue.GetString()!;
             }
             CheckFormat(name, declared.Kind, format, $"{at}.format");
-            columns.Add(new ShapedColumn(name, declared.Kind, header, format) { Tone = ToneOf(name, declared.Kind, column, $"{at}.tone") });
+            var tone = ToneOf(name, declared.Kind, column, $"{at}.tone");
+            var aggregation = AggregationOf(declared, column, $"{at}.aggregation");
+            if (aggregation == ShapedAggregation.Average && declared.Kind == SnapshotKind.Integer && format is null)
+                throw new BoardRefusedException($"{at}.format", $"Column '{name}' is averaged and has no format; the places of an average are yours to choose.");
+            columns.Add(new ShapedColumn(name, declared.Kind, header, format) { Tone = tone, Aggregation = aggregation, Computed = declared.Computed });
             viewColumns.Add(new JsonObject
             {
                 ["column"] = name,
@@ -138,6 +186,8 @@ public static class GridViewSpec
                 ["pinned"] = column.TryGetProperty("pinned", out var pinned) ? JsonNode.Parse(pinned.GetRawText()) : false,
             });
         }
+
+        var (groupBy, openLevels, grandTotalRow) = Groups(spec, columns, At);
 
         // The rest is the View State's, read by its own reader, so that a Board's grid and a saved view
         // can never mean two things.
@@ -163,8 +213,116 @@ public static class GridViewSpec
                     $"Column '{shown.Column}': a width of {shown.Width.FixedPx} is below the least a column is drawn at ({ColumnWidthSpec.DefaultMinWidthPx})."));
             }
         }
-        return new GridViewSpecReading(data, columns, state);
+        return new GridViewSpecReading(data, columns, state) { GroupBy = groupBy, OpenLevels = openLevels, GrandTotalRow = grandTotalRow };
     }
+
+    // How the grid gathers its rows and totals them (ADR-0801), over the columns it shows.
+    private static (IReadOnlyList<string> GroupBy, int OpenLevels, bool GrandTotalRow) Groups(JsonElement spec, List<ShapedColumn> columns, Func<string, string> at)
+    {
+        var groupBy = new List<string>();
+        if (spec.TryGetProperty("groupBy", out var list))
+        {
+            const string Listed = "A grid groups by a list of its columns, outermost first.";
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw new BoardRefusedException(at("groupBy"), Listed);
+            foreach (var value in list.EnumerateArray())
+            {
+                var where = $"{at("groupBy")}[{groupBy.Count.ToString(CultureInfo.InvariantCulture)}]";
+                if (value.ValueKind != JsonValueKind.String)
+                    throw new BoardRefusedException(where, Listed);
+                var name = value.GetString()!;
+                if (columns.All(column => column.Column != name))
+                    throw new BoardRefusedException(where, $"The grid groups by column '{name}', which it does not show.");
+                if (groupBy.Contains(name, StringComparer.Ordinal))
+                    throw new BoardRefusedException(where, $"The grid groups by column '{name}' twice.");
+                groupBy.Add(name);
+            }
+        }
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (columns[i].Aggregation is not null && groupBy.Contains(columns[i].Column, StringComparer.Ordinal))
+                throw new BoardRefusedException(AggregationAt(i, at), $"Column '{columns[i].Column}' names the groups, so it shows no figure of its own.");
+        }
+        var openLevels = 0;
+        if (spec.TryGetProperty("openLevels", out var levels))
+        {
+            if (groupBy.Count == 0)
+                throw new BoardRefusedException(at("openLevels"), "The grid opens levels of groups, and groups by no column.");
+            if (levels.ValueKind != JsonValueKind.Number || !levels.TryGetInt32(out openLevels) || openLevels < 0 || openLevels > groupBy.Count)
+            {
+                throw new BoardRefusedException(at("openLevels"), string.Create(CultureInfo.InvariantCulture,
+                    $"The grid opens a number of its {groupBy.Count} level{(groupBy.Count == 1 ? "" : "s")}, 0 to {groupBy.Count}."));
+            }
+        }
+        var totalled = columns.Exists(column => column.Aggregation is not null);
+        var written = spec.TryGetProperty("grandTotalRow", out var total);
+        if (written && total.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new BoardRefusedException(at("grandTotalRow"), "'grandTotalRow' is true or false.");
+        var leftOut = written && total.ValueKind == JsonValueKind.False;
+        if (written && !leftOut && !totalled)
+            throw new BoardRefusedException(at("grandTotalRow"), "The grid has a grand total row, and no column has an aggregation for it to show.");
+        if (leftOut && totalled && groupBy.Count == 0)
+            throw new BoardRefusedException(at("grandTotalRow"), "The grid's columns have aggregations, and nothing shows them: no groups, and no grand total row.");
+        return (groupBy.AsReadOnly(), openLevels, totalled && !leftOut);
+    }
+
+    private static string AggregationAt(int column, Func<string, string> at) => $"{at("columns")}[{column.ToString(CultureInfo.InvariantCulture)}].aggregation";
+
+    /// <summary>Refuses a grid that groups or totals the rows of an input held on a server, which it reads a page at a time
+    /// (ADR-0801): a figure over them would be of what the user happened to have scrolled to.</summary>
+    internal static void CheckUngathered(GridViewSpecReading spec)
+    {
+        var at = -1;
+        for (var i = spec.Columns.Count - 1; i >= 0; i--)
+        {
+            if (spec.Columns[i].Aggregation is not null)
+                at = i;
+        }
+        if (spec.GroupBy.Count == 0 && at < 0)
+            return;
+        throw new BoardRefusedException(spec.GroupBy.Count > 0 ? "groupBy" : AggregationAt(at, member => member),
+            $"Input '{spec.Data}' is held on a server, whose rows a grid reads a page at a time and cannot group or total; a pivot over it asks the source for its figures.");
+    }
+
+    // A column's aggregation (ADR-0801): a value that is no number is counted, and never read as one (ADR-0060).
+    private static ShapedAggregation? AggregationOf(DataShapeColumn declared, JsonElement column, string path)
+    {
+        var (name, kind, computed) = (declared.Name, declared.Kind, declared.Computed);
+        if (!column.TryGetProperty("aggregation", out var value))
+            return null;
+        var aggregation = (value.ValueKind == JsonValueKind.String ? value.GetString() : null) switch
+        {
+            "sum" => ShapedAggregation.Sum,
+            "count" => ShapedAggregation.Count,
+            "average" => ShapedAggregation.Average,
+            "max" => ShapedAggregation.Max,
+            "min" => ShapedAggregation.Min,
+            "ratioOfSums" => ShapedAggregation.RatioOfSums,
+            _ => throw new BoardRefusedException(path, $"Column '{name}' is aggregated by sum, count, average, max, min or ratioOfSums."),
+        };
+        if (aggregation != ShapedAggregation.Count && !IsNumber(kind))
+            throw new BoardRefusedException(path, $"Column '{name}' is {BoardInput.NameOf(kind)}, which a grid counts; its aggregation is count.");
+        if (aggregation == ShapedAggregation.RatioOfSums)
+        {
+            if (computed is not { IsRatio: true })
+                throw new BoardRefusedException(path, $"Column '{name}' divides by no column; \"ratioOfSums\" is for one that does.");
+            if (computed.NoRatioOfSums is { } none)
+                throw new BoardRefusedException(path, $"Column '{name}' {none}, so its ratio of sums has no one meaning.");
+        }
+        if (aggregation == ShapedAggregation.Sum && computed is { IsRatio: true })
+            throw new BoardRefusedException(path, $"Column '{name}' divides by {Quoted(computed.DividesBy)}, and a sum of ratios is no figure; "
+                + (computed.NoRatioOfSums is null ? "\"ratioOfSums\" divides the sums." : "its average, max and min are."));
+        return aggregation;
+    }
+
+    // `'a'`, `'a' and 'b'`, `'a', 'b' and 'c'`: a list in words, as the Board writes one.
+    private static string Quoted(IReadOnlyList<string> names)
+    {
+        var quoted = names.Select(name => $"'{name}'").ToList();
+        return quoted.Count < 2 ? string.Concat(quoted) : $"{string.Join(", ", quoted.SkipLast(1))} and {quoted[^1]}";
+    }
+
+    private static bool IsNumber(SnapshotKind kind) => kind is SnapshotKind.Decimal or SnapshotKind.Integer or SnapshotKind.Double;
 
     // A column's tone (ADR-0721): a number column's alone, since only a number has a sign.
     private static ShapedTone? ToneOf(string name, SnapshotKind kind, JsonElement column, string path)
@@ -179,7 +337,7 @@ public static class GridViewSpec
         } : null;
         if (tone is null)
             throw new BoardRefusedException(path, $"Column '{name}': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone.");
-        if (kind is not (SnapshotKind.Decimal or SnapshotKind.Integer or SnapshotKind.Double))
+        if (!IsNumber(kind))
             throw new BoardRefusedException(path, $"Column '{name}' is {BoardInput.NameOf(kind)}, and only a number has a sign to tone.");
         return tone;
     }

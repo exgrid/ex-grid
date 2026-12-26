@@ -1,0 +1,250 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A workbook with macros opened in ExSheet: its Sheets are carried, its macros are not, and the Open Report says so (ADR-1005).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-1005: a workbook with macros opens, the Open Report says its macros are not carried, and a function written in VBA shows #NAME? and is listed",
+      "steps": [
+        {
+          "open": {
+            "zip": [
+              [
+                "[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n  <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n  <Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.ms-excel.sheet.macroEnabled.main+xml\"/>\n  <Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>\n  <Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>\n</Types>"
+              ],
+              [
+                "_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>\n</Relationships>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+              ],
+              [
+                "xl/_rels/workbook.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"{Rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/>\n  \n</Relationships>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>100</v></c><c r=\"B1\"><f>NETTED(A1)</f><v>79</v></c><c r=\"C1\"><f>A1*2</f><v>200</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/vbaProject.bin",
+                "VBA"
+              ]
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 100
+                    },
+                    {
+                      "at": "B1",
+                      "formula": "=@NETTED(A1)"
+                    },
+                    {
+                      "at": "C1",
+                      "formula": "=A1*2"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "macros",
+                  "sheet": null,
+                  "detail": null,
+                  "description": "The workbook holds macros (VBA). They are not carried: none runs here, and saving writes none."
+                }
+              ],
+              "unsupportedFunctions": [
+                {
+                  "sheet": "Sheet1",
+                  "cell": "B1",
+                  "functions": [
+                    "NETTED"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "C1": 200,
+              "B1": {
+                "error": "#NAME?"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-1005: saved again, a workbook that held macros is a plain .xlsx: its content type is a workbook's, and no part of the macros is in it",
+      "steps": [
+        {
+          "open": {
+            "zip": [
+              [
+                "[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n  <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n  <Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.ms-excel.sheet.macroEnabled.main+xml\"/>\n  <Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>\n  <Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>\n</Types>"
+              ],
+              [
+                "_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>\n</Relationships>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+              ],
+              [
+                "xl/_rels/workbook.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"{Rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/>\n  \n</Relationships>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/vbaProject.bin",
+                "VBA"
+              ]
+            ]
+          },
+          "document": false,
+          "expect": {
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "macros",
+                  "sheet": null,
+                  "detail": null,
+                  "description": "The workbook holds macros (VBA). They are not carried: none runs here, and saving writes none."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "[Content_Types].xml"
+          ],
+          "file": [
+            "workbook"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+              ]
+            ],
+            "file": {
+              "workbook": {
+                "part": "xl/workbook.xml",
+                "sheets": [
+                  {
+                    "name": "Sheet1",
+                    "sheetId": 1,
+                    "visibility": "visible",
+                    "part": "xl/worksheets/sheet1.xml",
+                    "kind": "worksheet"
+                  }
+                ],
+                "activeSheet": 0,
+                "date1904": false,
+                "definedNames": [],
+                "hasTheme": false,
+                "parts": [
+                  "[Content_Types].xml",
+                  "_rels/.rels",
+                  "xl/_rels/workbook.xml.rels",
+                  "xl/styles.xml",
+                  "xl/workbook.xml",
+                  "xl/worksheets/sheet1.xml"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "open": "saved",
+          "document": false,
+          "expect": {
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-1005: a file saved as .xlsm that holds no macros has nothing to say",
+      "steps": [
+        {
+          "open": {
+            "zip": [
+              [
+                "[Content_Types].xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n  <Default Extension=\"xml\" ContentType=\"application/xml\"/>\n  <Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.ms-excel.sheet.macroEnabled.main+xml\"/>\n  <Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>\n  <Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>\n</Types>"
+              ],
+              [
+                "_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>\n</Relationships>"
+              ],
+              [
+                "xl/workbook.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"
+              ],
+              [
+                "xl/_rels/workbook.xml.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n  <Relationship Id=\"rId1\" Type=\"{Rel}/worksheet\" Target=\"worksheets/sheet1.xml\"/>\n  \n</Relationships>"
+              ],
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{Main}\" xmlns:r=\"{Rel}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          },
+          "document": false,
+          "expect": {
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -25,11 +25,11 @@ public class RobotoWidthTests
         var old = new CellTextMetrics(10.4, 8.0, 4.95, 8);
         var width = old.EstimatePx(amount);
         var withPoundAsMeasured = width - 8.0 + 8.281;
-        Assert.False(OverflowRules.Decide(ColumnType.Number, amount, width, old).IsHashed);
 
         Assert.True(Roboto.EstimatePx(amount) >= withPoundAsMeasured);
-        Assert.True(OverflowRules.Decide(ColumnType.Number, amount, width, Roboto).IsHashed);
-        Assert.True(OverflowRules.Decide(ColumnType.Number, amount, width, Roboto.Bold).IsHashed);
+        // A number is #### where its estimate is past the width (tests/cases/columns/overflow.json).
+        Assert.True(Roboto.EstimatePx(amount) > width);
+        Assert.True(Roboto.Bold.EstimatePx(amount) > width);
     }
 
     [Theory] // ADR-0016 / ADR-0030: each regular class is at least its widest glyph at 400, 500 and 600

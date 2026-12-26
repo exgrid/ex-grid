@@ -1,17 +1,20 @@
 // The files the shared .xlsx cases read, built as ExGrid.Data.Xlsx's runner builds them (tests/cases/README.md): bytes, an
 // OLE compound file, a zip of the parts given, and a workbook of one worksheet laid out as the C# tests' `Fixtures.Book`
 // lays it out; a zip's parts stored rather than deflated, one part's deflate stream damaged, or one part's size declared
-// smaller than it is.
-import { crc32 } from '../src/crc32';
+// smaller than it is; and any of them protected with a password.
+import { crc32 } from '../../shared/src/crc32';
 import { type Json, flag, isObject, key, known, list, number, object, optional, string, text } from './case-json';
+import { protect } from './protected-files';
 
 const utf8 = new TextEncoder();
 
-/** The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, `{"hex": …}` or `{"repeat": …, "times": n}`. */
+/** The bytes of a file that is not a zip, as the CSV cases write them: UTF-8 text, `{"hex": …}`, `{"base64": [lines]}` or
+ * `{"repeat": …, "times": n}`. */
 function bytesOf(pieces: readonly Json[]): Uint8Array {
     const parts = pieces.map(piece => {
         if (typeof piece === 'string') return utf8.encode(piece);
         const given = object(piece);
+        if (given['base64'] !== undefined) return new Uint8Array(Buffer.from(list(given['base64']).map(string).join(''), 'base64'));
         if (given['hex'] !== undefined) {
             const hex = string(given['hex']).replaceAll(' ', '');
             return Uint8Array.from({ length: hex.length / 2 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16));
@@ -134,18 +137,19 @@ function ole(names: readonly string[]): Uint8Array {
     return file;
 }
 
-const contentTypes = [
+/** The content types of a workbook of one worksheet, with `extra` beside them. */
+export const contentTypesWith = (extra: string): string => [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
     '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
     '  <Default Extension="xml" ContentType="application/xml"/>',
     '  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
-    '  ',
+    `  ${extra}`,
     '</Types>',
 ].join('\n');
 
-const rootRels = [
+export const rootRels = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
     '  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>',
@@ -163,7 +167,7 @@ function workbookRels(extra: string): string {
         '</Relationships>']);
 }
 
-function sheet(data: string, head: string, tail: string): string {
+export function sheet(data: string, head: string, tail: string): string {
     return text(['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
         `<worksheet xmlns="{Main}" xmlns:r="{Rel}">${head}<sheetData>${data}</sheetData>${tail}</worksheet>`]);
 }
@@ -177,7 +181,7 @@ function book(given: Json): (readonly [string, string])[] {
         ? text(parts['sheet'])
         : sheet(text(key(parts, 'sheetData')), optional(parts, 'head', text, ''), optional(parts, 'tail', text, ''));
     const result: (readonly [string, string])[] = [
-        ['[Content_Types].xml', contentTypes],
+        ['[Content_Types].xml', contentTypesWith('')],
         ['_rels/.rels', rootRels],
         ['xl/workbook.xml', optional(parts, 'workbook', text, workbook)],
         ['xl/worksheets/sheet1.xml', sheetXml],
@@ -205,6 +209,27 @@ export function zipOf(parts: readonly (readonly [string, string])[]): Promise<Ui
 /** The file a read case reads. */
 export async function fileOf(value: Json): Promise<Uint8Array> {
     const file = object(value);
+    if (file['protected'] !== undefined) {
+        known(file, 'protected', 'password', 'scheme', 'hash', 'keyBits', 'spinCount', 'integrity', 'edits', 'info', 'damage', 'sectorSize');
+        const scheme = optional(file, 'scheme', string, 'agile');
+        if (scheme !== 'agile' && scheme !== 'standard') throw new Error(`'${scheme}' is not a way to protect a file.`);
+        return protect(await fileOf(file['protected']), {
+            scheme,
+            password: text(key(file, 'password')),
+            hash: optional(file, 'hash', string, 'SHA512').toLowerCase(),
+            keyBits: optional(file, 'keyBits', number, scheme === 'agile' ? 256 : 128),
+            spinCount: optional(file, 'spinCount', number, 1000),
+            integrity: optional(file, 'integrity', flag, true),
+            edits: optional(file, 'edits', edits => list(edits).map(edit => {
+                const [from, to] = list(edit);
+                if (from === undefined || to === undefined) throw new Error(`${JSON.stringify(edit)} is not a text and what replaces it.`);
+                return [text(from), text(to)] as const;
+            }), []),
+            info: optional<Uint8Array | undefined>(file, 'info', pieces => bytesOf(list(pieces)), undefined),
+            damage: optional<string | undefined>(file, 'damage', string, undefined),
+            sectorSize: optional(file, 'sectorSize', number, 512),
+        });
+    }
     known(file, 'bytes', 'ole', 'zip', 'book', 'stored', 'damage', 'lie');
     if (file['bytes'] !== undefined) return bytesOf(list(file['bytes']));
     if (file['ole'] !== undefined) return ole(list(file['ole']).map(text));

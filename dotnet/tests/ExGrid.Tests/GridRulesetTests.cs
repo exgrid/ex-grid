@@ -53,6 +53,20 @@ public class GridRulesetTests
         Assert.Null(rules.ValidatorFor("Book"));
     }
 
+    [Fact] // ADR-0774: a rule that would drop an entry says nothing of a value the row holds already
+    public void A_discard_is_an_entrys_and_marks_no_value_held()
+    {
+        var rules = new GridRuleset<Trade>().Column("Amount", (_, _) => EditVerdict.Discard);
+        var held = new Trade { Amount = -5 };
+
+        rules.Evaluate([held], Columns());
+
+        Assert.Equal(CellState.Normal, rules.StateOf(held, Columns()[1]));
+        Assert.Null(rules.MessageOf(held, Columns()[1]));
+        Assert.Equal(EditVerdictKind.Discard, rules.ValidatorFor("Amount")!(held, "-5").Kind);
+        Assert.Null(EditVerdict.Discard.Message);
+    }
+
     [Fact] // ADR-0034: row rules span the row, so they are judged after the value is applied
     public void A_row_rule_marks_the_column_it_names()
     {

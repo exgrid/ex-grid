@@ -34,22 +34,6 @@ public sealed class GridPasteIntent
         EnteredAt = enteredAt;
     }
 
-    // Every route names where its fields came from: a default would mark a new route's fields as
-    // whatever the default is, as it once marked a fill key's raw values shown text.
-
-    /// <summary>Every field of <paramref name="values"/> marked <paramref name="origin"/>.</summary>
-    internal static IReadOnlyList<IReadOnlyList<PasteFieldOrigin>> All(PasteFieldOrigin origin, IReadOnlyList<IReadOnlyList<string>> values)
-    {
-        var origins = new IReadOnlyList<PasteFieldOrigin>[values.Count];
-        for (var r = 0; r < values.Count; r++)
-        {
-            var row = new PasteFieldOrigin[values[r].Count];
-            Array.Fill(row, origin);
-            origins[r] = row;
-        }
-        return origins;
-    }
-
     /// <summary>The approved plan: the target ranges, and how the source block tiles
     /// onto them (ADR-0014).</summary>
     public PastePlan Plan { get; }

@@ -4,15 +4,16 @@
     <!-- Single-target net10.0, like every shipped package (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <RootNamespace>ExBoard</RootNamespace>
-    <Description>ExBoard: a Board, JSON an AI composes once and a workflow runs without AI, laid out as rows of ExGrid, ExPivot and ExChart views over typed Board Inputs, each checked against its source's shape before anything is drawn.</Description>
+    <Description>ExBoard: a Board, JSON an AI composes once and a workflow runs without AI, laid out as rows of ExGrid, ExPivot, ExChart and ExSheet views and of single figures over typed Board Inputs, each checked against its source's shape before anything is drawn.</Description>
     <PackageTags>$(PackageTags);board;ai;workflow</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The Board references the three products it lays out, and no Engine references it (ADR-0340). -->
+    <!-- The Board references the four products it lays out, and no Engine references it (ADR-0340, ADR-0800). -->
     <ProjectReference Include="..\ExGrid\ExGrid.csproj" />
     <ProjectReference Include="..\ExPivot\ExPivot.csproj" />
     <ProjectReference Include="..\ExChart\ExChart.csproj" />
+    <ProjectReference Include="..\ExSheet\ExSheet.csproj" />
     <!-- Blazor's Script ExBoard sends each input's Snapshot to the browser as its Arrow stream (ADR-0065). -->
     <ProjectReference Include="..\ExGrid.Data.Arrow\ExGrid.Data.Arrow.csproj" />
   </ItemGroup>
@@ -46,7 +47,7 @@
 
   <!-- ExBoard's Script Core's module for ExBoard.Components.ExBoard (ADR-0370 section 1): the bridge, @ex-grid/board and
        the views it lays out, bundled from their sources in packages/ as this project builds, never committed, as
-       ExPivot's is. The grid it draws through, and the data it reads, it imports from the Shared Script ExGrid ships,
+       ExPivot's is, with a second script for the sheets, loaded once a Board holds one (ADR-0803). The grid it draws through, and the data it reads, it imports from the Shared Script ExGrid ships,
        built against the same sources (ADR-0411). The module goes to wwwroot, where the package serves it; its version
        and stamp (ADR-0123) are compiled in as ScriptCoreAsset. The npm workspace's dependencies are ExGrid's build's to install:
        the bundle is built once the project references are, so the two never run npm in the workspace at once. -->
@@ -57,12 +58,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.ts;$(ScriptCoreWorkspace)packages/board-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/dotnet-pivot-source.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/razor-pivot-slots.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/for-board.ts;$(ScriptCoreWorkspace)packages/chart-blazor/src/razor-slots.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot/src/**/*.ts;$(ScriptCoreWorkspace)packages/chart/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet-engine/src/**/*.ts;$(ScriptCoreWorkspace)packages/sheet/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.ts;$(ScriptCoreWorkspace)packages/board/src/**/*.json;$(ScriptCoreWorkspace)packages/board-blazor/src/**/*.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/dotnet-pivot-source.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/razor-pivot-slots.ts;$(ScriptCoreWorkspace)packages/pivot-blazor/src/for-board.ts;$(ScriptCoreWorkspace)packages/chart-blazor/src/razor-slots.ts;$(ScriptCoreWorkspace)packages/blazor/src/shared.ts;$(ScriptCoreWorkspace)packages/blazor/src/snapshots.ts;$(ScriptCoreWorkspace)packages/blazor/src/held-messages.ts;$(ScriptCoreWorkspace)packages/blazor/src/razor-slot-host.ts;$(ScriptCoreWorkspace)packages/blazor/src/grid-razor-slot-kinds.ts;$(ScriptCoreWorkspace)packages/blazor/src/pointing-scopes.ts;$(ScriptCoreWorkspace)packages/blazor/src/wire-metrics.ts" />
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)package-lock.json" />
     <!-- The Shared Script it imports, whose stamp it carries: built from more of blazor/src than this module reads, so a
          change there that reaches the Shared Script alone builds this module again. -->
     <ScriptCoreSource Include="$(MSBuildThisFileDirectory)../ExGrid/wwwroot/ex-grid-script.min.js" />
-    <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
+    <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
   </ItemGroup>
 
   <!-- Once per project, never once per target framework, as ExGrid's is (see ExGrid.csproj): after this inner build's
@@ -73,7 +74,7 @@
 
   <Target Name="BundleScriptCore"
           Inputs="@(ScriptCoreSource)" Outputs="$(ScriptCoreModule);$(ScriptCoreConstants)">
-    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-board --namespace ExBoard.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-board.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
+    <Exec Command="node ../../tools/scripts/build-blazor.mjs --name ex-board --later-sheet --namespace ExBoard.Components --out &quot;$(MSBuildThisFileDirectory)wwwroot&quot; --stamp &quot;$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)ScriptCore/ex-board.stamp.json&quot; --cs &quot;$(ScriptCoreConstants)&quot;"
           WorkingDirectory="$(ScriptCoreWorkspace)packages/board-blazor" />
   </Target>
 
@@ -82,8 +83,8 @@
   <Target Name="IncludeScriptCore" DependsOnTargets="BuildScriptCore"
           BeforeTargets="BeforeBuild;CoreCompile;ResolveProjectStaticWebAssets;ResolveStaticWebAssetsConfiguration">
     <ItemGroup>
-      <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
-      <Content Include="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map" />
+      <Content Remove="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
+      <Content Include="wwwroot/ex-board.min.js;wwwroot/ex-board.min.js.map;wwwroot/ex-board-sheet.min.js;wwwroot/ex-board-sheet.min.js.map" />
       <Compile Remove="$(ScriptCoreConstants)" />
       <Compile Include="$(ScriptCoreConstants)" />
     </ItemGroup>
@@ -101,5 +102,14 @@
   <ItemGroup>
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
+  </ItemGroup>
+
+  <!-- What a host hands its model of each tool: the JSON files @ex-grid/board bundles, and with them the definitions of the
+       Chart Spec, which ExChart.Engine's draw_chart says too (ADR-0723). -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(ScriptCoreWorkspace)packages/board/src/tools/*.json" LogicalName="%(Filename)%(Extension)" Link="Tools\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ScriptCoreWorkspace)packages/shared/src/chart-spec-definitions.json" LogicalName="chart-spec-definitions.json" Link="Tools\chart-spec-definitions.json" />
+    <Compile Include="..\Shared\Tools\*.cs" LinkBase="Tools" />
+    <Using Include="ExGrid.Tools" />
   </ItemGroup>
 </Project>

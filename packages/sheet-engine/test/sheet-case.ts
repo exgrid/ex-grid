@@ -5,10 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CellAddress } from '../src/cell-address';
-import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat, type CellBorders, type CellFont, type HorizontalAlignment } from '../src/cell-format';
+import { BorderLine, CellColour, CellFill, type BorderLineStyle, type CellFormat, type CellBorders, type CellFont, type HorizontalAlignment, type VerticalAlignment } from '../src/cell-format';
 import { BorderChange, CellFormatChange } from '../src/cell-format-change';
 import { CellRange } from '../src/cell-range';
 import type { AutoFilterCriterion } from '../src/auto-filter';
+import type { ConditionalLook } from '../src/conditional-format';
+import type { ShownDrawing } from '../src/conditional-judge';
 import { Culture } from '../src/culture';
 import { formatRoundTrip } from '../src/dotnet';
 import { Entry } from '../src/entry';
@@ -146,7 +148,8 @@ function colourOf(node: Json | undefined): CellColour {
 }
 
 function font(of: CellFont): JsonObject {
-    return { colour: of.colour.toString(), bold: of.bold, italic: of.italic, underline: of.underline, strikethrough: of.strikethrough };
+    return { colour: of.colour.toString(), bold: of.bold, italic: of.italic, underline: of.underline, strikethrough: of.strikethrough,
+        ...(of.name === undefined ? {} : { name: of.name }), ...(of.size === undefined ? {} : { size: of.size }) };
 }
 
 function fill(of: CellFill): Json {
@@ -169,6 +172,39 @@ function lineOf(node: Json | undefined): BorderLine {
 
 function borders(of: CellBorders): JsonObject {
     return { top: line(of.top), bottom: line(of.bottom), left: line(of.left), right: line(of.right) };
+}
+
+function lineOrNull(given: BorderLine | undefined): Json {
+    return given === undefined ? null : line(given);
+}
+
+/** The parts a Conditional Look sets, by the names a Cell Format change has; null where it sets none (ADR-0770). */
+function lookJson(of: ConditionalLook): Json {
+    return of.isEmpty ? null : {
+        numberFormat: orNull(of.numberFormat?.code), fontColour: orNull(of.fontColour?.toString()), bold: orNull(of.bold), italic: orNull(of.italic),
+        underline: orNull(of.underline), strikethrough: orNull(of.strikethrough), fill: of.fill === undefined ? null : fill(of.fill),
+        top: lineOrNull(of.top), bottom: lineOrNull(of.bottom), left: lineOrNull(of.left), right: lineOrNull(of.right),
+    };
+}
+
+// The shares to twelve digits: a third of a cell has no end.
+const share = (value: number): number => {
+    // Read before it is rounded: the grid refuses a share past the cell's edge by any amount (ADR-0771).
+    if (!(value >= 0 && value <= 1)) throw new Error(`A bar's end or axis at ${String(value)} is no share of a cell, 0 to 1.`);
+    return Math.round(value * 1e12) / 1e12;
+};
+
+function drawingJson(of: ShownDrawing | undefined): Json {
+    if (of === undefined) return null;
+    const { bar, icon } = of;
+    return {
+        bar: bar === undefined ? null : {
+            from: share(bar.from), to: share(bar.to), color: bar.colour.toString(), fade: orNull(bar.fade), border: orNull(bar.borderColour?.toString()),
+            axis: bar.axis === undefined ? null : { at: share(bar.axis.at), color: bar.axis.colour.toString() },
+        },
+        icon: icon === undefined ? null : { set: icon.set, index: icon.index },
+        value: of.showsValue,
+    };
 }
 
 /** A Cell Format as Blazor's adapter hands one to .NET (ADR-0370 section 1), so every case holds that writer to the shape. */
@@ -207,7 +243,7 @@ function entryJson(entry: Entry | undefined): Json {
     return entry.formula === undefined ? { constant: encode(entry.constant) } : { formula: entry.formula };
 }
 
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fontName', 'fontSize', 'fontSizeBy', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 function flag(node: Json | undefined, what: string): boolean | undefined {
@@ -233,9 +269,16 @@ function changeOf(node: Json | undefined): CellFormatChange {
         italic: flag(parts['italic'], 'italic'),
         underline: flag(parts['underline'], 'underline'),
         strikethrough: flag(parts['strikethrough'], 'strikethrough'),
+        fontName: parts['fontName'] === undefined ? undefined : text(parts['fontName'], 'fontName'),
+        fontSize: parts['fontSize'] === undefined ? undefined : caseNumber(parts['fontSize'], 'fontSize'),
+        fontSizeBy: parts['fontSizeBy'] === undefined ? undefined : caseNumber(parts['fontSizeBy'], 'fontSizeBy'),
         fill: parts['fill'] === undefined ? undefined : fillOf(parts['fill']),
         borders: parts['borders'] === undefined ? undefined : borderChangeOf(parts['borders']),
         locked: flag(parts['locked'], 'locked'),
+        verticalAlignment: parts['verticalAlignment'] === undefined ? undefined : text(parts['verticalAlignment'], 'verticalAlignment') as VerticalAlignment,
+        wrap: flag(parts['wrap'], 'wrap'),
+        indent: parts['indent'] === undefined ? undefined : caseNumber(parts['indent'], 'indent'),
+        indentBy: parts['indentBy'] === undefined ? undefined : caseNumber(parts['indentBy'], 'indentBy'),
     });
 }
 
@@ -402,6 +445,8 @@ function changeJson(change: SheetChange): JsonObject {
         rows: [...change.rows],
         columns: [...change.columns],
         reformatsUnnamedRows: change.reformatsUnnamedRows,
+        resizesRows: change.resizesRows,
+        mergesCells: change.mergesCells,
     };
 }
 
@@ -829,6 +874,7 @@ export class Run {
                         alignment: display.alignment,
                         colour: orNull(display.colour),
                         isNumber: display.isNumber,
+                        fill: display.fill === undefined ? null : { at: display.fill.at, character: display.fill.character },
                     }];
                 }));
                 break;
@@ -892,27 +938,32 @@ export class Run {
             case 'spilledFrom':
                 actual = perCell(a => orNull(sheet.spilledFrom(a)?.toString()));
                 break;
+            case 'unreadMarks':
+                // The mark of each cell that shows what the engine did not compute, or null (ADR-0835).
+                actual = perCell(a => {
+                    const mark = sheet.unreadMark(a);
+                    return mark === undefined ? null : { ...mark };
+                });
+                break;
             case 'completions':
-                // Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.
-                actual = Object.fromEntries(Object.keys(object(expected, key)).map(marked => {
-                    const caret = marked.indexOf('|');
-                    if (caret < 0 || marked.includes('|', caret + 1)) throw new CaseError(`'${marked}' marks no caret: one | is the caret.`);
-                    const completion = sheet.complete(marked.slice(0, caret) + marked.slice(caret + 1), caret);
-                    return [marked, completion === undefined ? null : {
-                        start: completion.start,
-                        length: completion.length,
-                        candidates: completion.candidates.map(c => ({ name: c.name, kind: c.kind, insertText: c.insertText, description: orNull(c.description) })),
-                    }];
-                }));
+                actual = completionsOf(sheet, object(expected, key), undefined);
+                break;
+            case 'completionsAt':
+                // As completions, per cell the Formula is typed in, whose table it may read with no name (ADR-0833).
+                actual = perCell(a => completionsOf(sheet, object(orNull(object(expected, key)[a.toString()]), key), a));
                 break;
             case 'references':
-                // Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.
-                actual = Object.fromEntries(Object.keys(object(expected, key)).map(t => [t, sheet.references(t).map(r => ({
-                    start: r.start,
-                    length: r.length,
-                    cells: orNull(r.cells?.toString()),
-                    linkedColumn: r.linkedColumn === undefined ? null : { table: r.linkedColumn.table, column: r.linkedColumn.column },
-                }))]));
+                actual = referencesOf(sheet, object(expected, key), undefined);
+                break;
+            case 'referencesAt':
+                actual = perCell(a => referencesOf(sheet, object(orNull(object(expected, key)[a.toString()]), key), a));
+                break;
+            case 'tables':
+                // The Sheet Tables, Sheet by Sheet (ADR-0833); "headers" and "totals" where they are not what most tables have.
+                actual = this.workbook.sheets.flatMap(s => s.tables.map(t => ({
+                    sheet: s.name, name: t.name, range: t.range.toString(), columns: [...t.columns], ...(t.hasHeaders ? {} : { headers: false }), ...(t.hasTotals ? { totals: true } : {}),
+                    ...(t.style === undefined ? {} : { style: orNull(t.style.name) }),
+                })));
                 break;
             case 'columnWidths':
                 actual = Object.fromEntries(Object.keys(object(expected, key)).map(column => {
@@ -943,6 +994,41 @@ export class Run {
                 break;
             case 'locked':
                 actual = perCell(a => sheet.getLocked(a));
+                break;
+            case 'placements':
+                // Each cell's Text Placement (ADR-0873).
+                actual = perCell(a => {
+                    const placement = sheet.getTextPlacement(a);
+                    return { verticalAlignment: placement.verticalAlignment, wrap: placement.wrap, indent: placement.indent };
+                });
+                break;
+            case 'wrappedTexts': {
+                // The cells that wrap and the text of each, all of them (ADR-0873), read whole and row by row.
+                const whole = [...sheet.wrappedTexts()].toSorted((a, b) => a.address.compareTo(b.address)).map(({ address, text: shown }) => [address.toString(), shown] as const);
+                const byRow = [...new Set(sheet.valueAddresses.map(a => a.row))].flatMap(row => [...sheet.wrappedTexts(new Set([row]))]);
+                if (byRow.length !== whole.length) throw new CaseError(`${where}: ${String(whole.length)} cells wrap, and ${String(byRow.length)} read row by row.`);
+                actual = Object.fromEntries(whole);
+                break;
+            }
+            case 'largestFontSizes': {
+                // The largest size on each row that has one larger than the Normal Font's (ADR-0875), read whole and row by row: {"3": 20}.
+                const whole = [...sheet.largestFontSizes()].toSorted(([a], [b]) => a - b);
+                const byRow = whole.flatMap(([row]) => [...sheet.largestFontSizes(new Set([row]))]);
+                if (JSON.stringify(byRow) !== JSON.stringify(whole)) throw new CaseError(`${where}: the largest sizes read row by row are not those read whole.`);
+                actual = Object.fromEntries(whole.map(([row, size]) => [String(row + 1), size]));
+                break;
+            }
+            case 'normalFont':
+                // The Workbook's Normal Font (ADR-0875).
+                actual = { name: this.workbook.normalFont.name, size: this.workbook.normalFont.size };
+                break;
+            case 'rowHeights':
+                // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
+                actual = Object.fromEntries(sheet.rowHeights.runs.map(run => [`${String(run.first + 1)}:${String(run.last + 1)}`, run.height]));
+                break;
+            case 'mergedCells':
+                // The Merged Cells in reading order (ADR-0877): ["A1:C1"].
+                actual = sheet.mergedCells.ranges.map(String);
                 break;
             case 'firstLocked':
                 actual = perRange(r => orNull(sheet.firstLockedIn(r)?.toString()));
@@ -982,6 +1068,65 @@ export class Run {
                     const listed = this.workbook.autoFilterValues(sheet.name, CellRange.parse(`${letter}1`).first.column);
                     return [letter, { values: [...listed.values], blanks: listed.blanks }];
                 }));
+                break;
+            case 'conditionalFormats': {
+                // The Sheet's Conditional Formats, as its document records them: none is written as no list (ADR-0770).
+                const { conditionalFormats } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = conditionalFormats === undefined ? [] : conditionalFormats;
+                break;
+            }
+            case 'judgedBy':
+                // The Formula each Conditional Format is judged by at the corner of its ranges; null for one that reads them all (ADR-0770).
+                actual = sheet.conditionalFormats.map(rule => orNull(rule.judgedBy));
+                break;
+            case 'looks':
+                // What the Conditional Formats show on each cell: the parts set, or null for none (ADR-0770).
+                actual = perCell(a => lookJson(sheet.getLook(a)));
+                break;
+            case 'looked':
+                // The cells of each range a Conditional Format shows something on (ADR-0770).
+                actual = perRange(r => addresses([...r.cells()].filter(a => !sheet.getLook(a).isEmpty)));
+                break;
+            case 'drawings':
+                // What the Conditional Formats draw in each cell beside its text, or null for nothing (ADR-0772).
+                actual = perCell(a => drawingJson(sheet.getShownDrawing(a)));
+                break;
+            case 'shownFormats':
+                // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
+                actual = perCell(a => cellFormatJson(sheet.getShownFormat(a)));
+                break;
+            case 'dataValidations': {
+                // The Sheet's Data Validations, as its document records them: none is written as no list (ADR-0773).
+                const { dataValidations } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = dataValidations === undefined ? [] : dataValidations;
+                break;
+            }
+            case 'annotations': {
+                // The Sheet's Annotations, as its document records them: none is written as no list (ADR-0776).
+                const { annotations } = JSON.parse(this.workbook.toSheetDocument(sheet.name).toJson()) as JsonObject;
+                actual = annotations === undefined ? [] : annotations;
+                break;
+            }
+            case 'validatedBy':
+                // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
+                actual = sheet.dataValidations.map(each => orNull(each.judgedBy));
+                break;
+            case 'invalid':
+                // The cells of each range whose Value breaks their Data Validation (ADR-0773).
+                actual = perRange(r => addresses([...r.cells()].filter(a => sheet.breaksValidation(a))));
+                break;
+            case 'entryBreaks': {
+                // Per cell, whether each text typed there would break its Data Validation (ADR-0773): judged, and nothing changed.
+                const before = this.#picture();
+                actual = Object.fromEntries(Object.entries(object(expected, key)).map(([address, typed]) => [address,
+                    Object.fromEntries(Object.keys(object(typed, address)).map(entry =>
+                        [entry, this.workbook.judgeEntry(sheet.name, CellAddress.parse(address), entry) !== undefined]))]));
+                if (this.#picture() !== before) this.differences.push(`${where}.${key}: judging an entry changed the Workbook`);
+                break;
+            }
+            case 'choices':
+                // What each cell's drop-down offers, [text, value, format] each, or null for no list (ADR-0773).
+                actual = perCell(a => orNull(sheet.validationChoices(a)?.map(choice => [choice.text, encode(choice.value), choice.format.code])));
                 break;
             case 'frozen':
                 // The Frozen Panes as [rows, columns] (ADR-0730).
@@ -1034,6 +1179,17 @@ export class Run {
                 break;
             case 'recalculationPasses':
                 actual = sheet.recalculationPasses;
+                break;
+            case 'names':
+                // The Defined Names, as {"name", "refersTo"} with "sheet" for a Sheet's own (ADR-0832).
+                actual = this.workbook.names.map(n => ({ name: n.name, ...(n.sheet === undefined ? {} : { sheet: n.sheet }), refersTo: n.refersTo, ...(n.hidden === true ? { hidden: true } : {}) }));
+                break;
+            case 'nameRanges':
+                // Per name, the place it stands for as this Sheet reads it, or null (ADR-0832).
+                actual = Object.fromEntries(Object.keys(object(expected, key)).map(name => {
+                    const place = this.workbook.rangeOfName(name, sheet.name);
+                    return [name, place === undefined ? null : `${place.sheet.name}!${place.range.toString()}`];
+                }));
                 break;
             case 'sheets':
                 actual = this.workbook.sheets.map(s => s.name);
@@ -1150,4 +1306,28 @@ export function runSheetCase(file: JsonObject, entry: JsonObject): string[] {
         run.take(object(step, 'a step'), `step ${String(i + 1)}`);
     });
     return run.differences;
+}
+
+/** Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate. */
+function completionsOf(sheet: Sheet, expected: JsonObject, at: CellAddress | undefined): Json {
+    return Object.fromEntries(Object.keys(expected).map(marked => {
+        const caret = marked.indexOf('|');
+        if (caret < 0 || marked.includes('|', caret + 1)) throw new CaseError(`'${marked}' marks no caret: one | is the caret.`);
+        const completion = sheet.complete(marked.slice(0, caret) + marked.slice(caret + 1), caret, at);
+        return [marked, completion === undefined ? null : {
+            start: completion.start,
+            length: completion.length,
+            candidates: completion.candidates.map(c => ({ name: c.name, kind: c.kind, insertText: c.insertText, description: orNull(c.description) })),
+        }];
+    }));
+}
+
+/** Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column. */
+function referencesOf(sheet: Sheet, expected: JsonObject, at: CellAddress | undefined): Json {
+    return Object.fromEntries(Object.keys(expected).map(t => [t, sheet.references(t, at).map(r => ({
+        start: r.start,
+        length: r.length,
+        cells: orNull(r.cells?.toString()),
+        linkedColumn: r.linkedColumn === undefined ? null : { table: r.linkedColumn.table, column: r.linkedColumn.column },
+    }))]));
 }

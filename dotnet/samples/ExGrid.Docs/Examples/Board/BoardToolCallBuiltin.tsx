@@ -14,7 +14,7 @@ export default function BoardToolCallBuiltin(): ReactElement {
             <p style={{ fontSize: 12 }}>describe_data said of <code>h-7f3a</code>: <code>{told}</code></p>
             <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} value={call}
                       onChange={event => { setCall(event.target.value); }} onBlur={() => { setAnswered(answer(call)); }} />
-            <p role="status" style={{ fontSize: 13 }}>{answered.text}</p>
+            <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{answered.text}</p>
             {answered.accepted && data !== undefined
                 ? <ExBoard board={answered.board} data={data} width={900} temporal={Temporal} />
                 : null}

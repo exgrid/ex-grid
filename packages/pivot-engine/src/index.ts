@@ -7,46 +7,64 @@
  *
  * @packageDocumentation
  */
+export {
+    customAggregationsEqual as pivotCustomAggregationsEqual, expressionReads as pivotExpressionReads, pivotCustomAggregation, readsOwnField as pivotReadsOwnField,
+    type ExpressionRead as PivotExpressionRead, type PivotCustomAggregation, type PivotExpression, type PivotExpressionCall, type PivotFieldAggregate,
+} from './aggregates/expression';
 export type { PivotLabel } from './words/pivot-words';
 export {
     aggregationNameId as pivotAggregationNameId, captionId as pivotCaptionId, fillWord as fillPivotWord, japanesePivotWords, pivotWordIdList,
     pivotWordIds, resolveWord as pivotWord, showValuesAsNameId as pivotShowValuesAsNameId, unitedKingdomPivotWords,
 } from './words/pivot-words';
 export { pivotLocales } from './culture/culture-data';
-export { formatPivotCount, formatPivotFigure, formatPivotNumber } from './text/number-text';
+export { formatPivotCount, formatPivotNumber } from './text/number-text';
+export { formatPivotFigure } from './text/general';
+export { foldedText as pivotFoldedText } from './text/casing';
 export { formatPivotDetailValue } from './text/detail-text';
+export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';
 export type {
-    PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
-    PivotShowValuesAs, PivotSortDirection, PivotTopBasis, PivotValueComparison,
+    PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDateComparison, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
+    PivotShowValuesAs, PivotSlicer, PivotSortDirection, PivotTimeLevel, PivotTopBasis, PivotValueComparison,
 } from './layout/pivot-enums';
 export {
-    aggregationTitle, pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons,
+    aggregationTitle, isPivotPercentage, isPivotTimeline, pivotAggregations, pivotDateComparisons, pivotDateOperands, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField, pivotSlicers, pivotTimeLevels,
+    pivotTakesBaseItem, pivotTopBases, pivotValueComparisons,
 } from './layout/pivot-enums';
 export type { PivotItemKey } from './items/item-key';
 export {
     blankItemKey, booleanItemKey, dateItemKey, errorItemKey, itemKeysEqual, numberItemKey, pivotErrorText, pivotItemKey, publicKeyId as pivotItemKeyId,
     pivotItemValue, textItemKey,
 } from './items/item-key';
-export { pivotItemKeyAt } from './items/snapshot-item';
+export { pivotItemKeyAt, pivotItemKeyOf } from './items/snapshot-item';
 export type {
-    PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
+    PivotAverageRule, PivotCellComparison, PivotCellRule, PivotColourScaleRule, PivotConditionalCells, PivotConditionalFormat, PivotConditionalFormatInput, PivotConditionalLook,
+    PivotDataBarRule, PivotErrorRule, PivotIconSetName, PivotIconSetRule, PivotIconStep, PivotScalePlace, PivotScalePoint, PivotTopRule,
+} from './layout/conditional-format';
+export { conditionalFormatsEqual as pivotConditionalFormatsEqual, pivotCellComparisons, pivotConditionalFormat, pivotIconCount, pivotIconSets, pivotStartingSteps } from './layout/conditional-format';
+export type { PivotConditionalScale } from './report/conditional-scales';
+export { isTotalColumn as pivotIsTotalColumn, isTotalRow as pivotIsTotalRow } from './report/conditional-scales';
+export type {
+    PivotBaseItem, PivotDateFilter, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
     PivotValueFilter,
 } from './layout/pivot-layout';
 export {
-    createPivotFieldPlacement, createPivotLayout, createPivotValueField, emptyPivotLayout, isEmptyLayout, isItemCollapsed, labelFiltersEqual, pivotLabelFilter, pivotSort,
+    createPivotFieldPlacement, createPivotLayout, createPivotValueField, dateFiltersEqual, emptyPivotLayout, filtersCarried, isEmptyLayout, isItemCollapsed, labelFiltersEqual, pivotDateFilter, pivotDay, pivotLabelFilter, pivotSort,
     pivotValueFilter, placementOf, placementsIn, placesField, sortsEqual, valueFieldsEqual, valueFiltersEqual,
 } from './layout/pivot-layout';
 export { pivotLayoutJsonNewestVersion, pivotLayoutJsonVersion, readPivotLayoutJson, writePivotLayoutJson } from './layout/layout-json';
-export type { PivotEditResult, PivotEntry, PivotFieldInfo, PivotLayoutChoice, PivotRefusal } from './layout/layout-edits';
+export type { PivotEditResult, PivotEntry, PivotFieldInfo, PivotGrouping, PivotGroupingProblem, PivotLayoutChoice, PivotRefusal } from './layout/layout-edits';
 export {
-    chooseLayout, defaultAggregation, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotLayoutChoices, pivotValueCaptions, placeField,
-    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setLabelFilter, setSort, setSubtotals, setValueField, setValueFilter, tickField,
+    carriesSeveralFilters, chooseLayout, clearFilters, defaultAggregation, entriesIn, groupingOf, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotGroupingProblem, pivotLayoutChoices, pivotValueCaptions,
+    placeField, refusalWord, removeEntry, setCollapsed, setDateFilter, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setEmptyCells, setMultipleFilters, setShowItemsWithNoData, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
     untickField, valuesPseudoField,
 } from './layout/layout-edits';
 export type {
     PivotField, PivotFieldInput, PivotOrderKey, PivotOrderKeyValue, PivotRecordField, PivotRecordFieldInput,
 } from './fields/pivot-field';
+export { pivotFieldsUnder } from './fields/grouped-fields';
+export type { PivotDateGroup, PivotDateUnit, PivotFieldGroup, PivotFieldGroupInput, PivotRangeGroup } from './layout/field-group';
+export { fieldGroupsEqual, mostGroupDays, pivotDateUnits, pivotFieldGroup } from './layout/field-group';
 export { datePartField, numberFormatProblem as pivotNumberFormatProblem, pivotField, pivotRecordField } from './fields/pivot-field';
 export type {
     PivotDetailsQuery, PivotFieldItem, PivotItemsQuery, PivotLevelOrder, PivotLevelRule, PivotLevelRuleInput, PivotLevels, PivotLevelWindow,
@@ -57,7 +75,7 @@ export {
     pivotQuery, queryForLayout,
 } from './cube/query';
 export type { PivotAnswerRest, PivotAnswerWindow, PivotNumber, PivotRestSide, PivotSourceRefusal, PivotSourceRefusalKind } from './cube/answer';
-export { PivotAnswer, PivotAnswerAxis, PivotAnswerBuilder, PivotAnswerValues, PivotRefusals, pivotNumberAverage, pivotNumberCanonical, pivotNumberValue } from './cube/answer';
+export { PivotAnswer, PivotAnswerAxis, PivotAnswerBuilder, PivotAnswerValues, PivotLeafTotal, PivotRefusals, pivotNumberAverage, pivotNumberCanonical, pivotNumberValue } from './cube/answer';
 export { PivotCube } from './cube/cube';
 export type {
     PivotDetailRecord, PivotDetailValue, PivotFetchers, PivotServerChangeBatch, PivotServerChanged, PivotServerNotice, PivotSource, PivotSourceChanged,
@@ -68,13 +86,14 @@ export {
 } from './source/pivot-source';
 export { pivotLeafBound, pivotLeafBoundMost } from './source/leaf-bound';
 export { PivotJson } from './source/pivot-json';
-export type { PivotOptions } from './report/labels';
+export { formatPivotDay, pivotReportNumbers, type PivotOptions } from './report/labels';
+export { dayPassesDateFilter, layoutReadsToday, localToday } from './report/date-filter';
 export type { PivotValue } from './report/value';
 export type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel, PivotToggle } from './report/report';
 export { PivotReport, PivotReportColumn, PivotReportRow, PivotRowKey } from './report/report';
 export type { PivotItemInfo } from './engine';
 export {
-    aggregatePivot, computePivot, itemsOfCube, itemsOfPage, pivotCube, pivotCubeAsync, pivotReport, pivotReportAsync, recordsBehind, validateLayout,
+    aggregatePivot, computePivot, computeSnapshotPivot, itemsOfCube, itemsOfPage, pivotCube, pivotCubeAsync, pivotReport, pivotReportAsync, recordsBehind, rowsShown, validateLayout,
 } from './engine';
 export type {
     PivotDisplayColumn, PivotDisplayRow, PivotReportAnswer, PivotReportCopyBlock, PivotReportCopyCell, PivotReportCopyQuery, PivotReportCopyResult,
@@ -88,3 +107,9 @@ export { estimateLabelPx } from './reports/label-metrics';
 export { PivotChangeTimes } from './reports/change-times';
 export type { LocalPivotReportSourceOptions, PivotReportSource, PivotReportUpdateMode } from './reports/local-report-source';
 export { LocalPivotReportSource } from './reports/local-report-source';
+export type { PivotReportTable, PivotReportTableOptions, PivotTableFilter, PivotTableHeader, PivotTableLabel, PivotTableRow, PivotTableValue } from './files/report-table';
+export { pivotReportFilterText, pivotReportTable, PivotTableError } from './files/report-table';
+export type { PivotCsvDelimiter, PivotCsvOptions } from './files/report-csv';
+export { pivotReportCsv } from './files/report-csv';
+export type { PivotHtmlOptions, PivotPaper, PivotPaperOrientation } from './files/report-html';
+export { pivotReportHtml } from './files/report-html';

@@ -100,11 +100,13 @@ internal static class SheetElements
         {
             // Nothing a Sheet shows or prints: the used range, the sheet's default row (judged below), phonetic settings,
             // dismissed error marks, calculation flags.
-            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr":
+            // The extension list's conditional formats and data validations are the file layer's to read, with the sheet's own
+            // (ADR-0770 section 6, ADR-0773 section 8), and so is the drawing of the notes, with the notes themselves (ADR-0776 section 6).
+            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr" or "conditionalFormattings" or "dataValidations" or "legacyDrawing":
                 break;
             case "sheetFormatPr":
-                // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
-                if (True(element.Attribute("customHeight"))) yield return (NotCarriedKind.RowHeights, null);
+                // Rows hidden by default (zeroHeight), and rows all given a height (customHeight), are carried as those
+                // rows', read by the file layer (ADR-0731 §1, ADR-0873 §6).
                 // Excel's own base width is 8 characters, which the default 8.43 is; any other default is the Sheet's own.
                 if (element.Attribute("defaultColWidth") is not null || element.Attribute("baseColWidth") is { } b && b != "8")
                     yield return (NotCarriedKind.DefaultColumnWidth, null);
@@ -133,16 +135,12 @@ internal static class SheetElements
                 if (element.Children.Any(c => c.Name == "brk") || element.ChildrenCut) yield return (NotCarriedKind.PrintSettings, null);
                 break;
             case "extLst":
-                // Each extension by what it holds: Excel 2010's conditional formatting, validation, sparklines, slicers.
+                // Each extension by what it holds: Excel 2010's sparklines, slicers.
                 foreach (var held in element.Children.Where(e => e.Name == "ext").SelectMany(e => e.Children))
                 {
                     foreach (var kind in NotCarried(held)) yield return kind;
                 }
                 break;
-            case "mergeCells": yield return (NotCarriedKind.MergedCells, null); break;
-            case "conditionalFormatting" or "conditionalFormattings": yield return (NotCarriedKind.ConditionalFormatting, null); break;
-            case "dataValidations": yield return (NotCarriedKind.DataValidation, null); break;
-            case "legacyDrawing": yield return (NotCarriedKind.NotesAndComments, null); break;
             case "hyperlinks": yield return (NotCarriedKind.Hyperlinks, null); break;
             case "drawing" or "picture" or "oleObjects" or "controls" or "legacyDrawingHF" or "sparklineGroups": yield return (NotCarriedKind.PicturesAndCharts, null); break;
             case "sheetProtection":
@@ -156,7 +154,7 @@ internal static class SheetElements
             case "protectedRanges": yield return (NotCarriedKind.Protection, "ranges"); break;
             // The AutoFilter is read whole by the file layer and carried (ADR-0733 §1); a sort state beside it is not.
             case "sortState": yield return (NotCarriedKind.AutoFilter, "sortState"); break;
-            case "tableParts": yield return (NotCarriedKind.ExcelTable, null); break;
+            case "tableParts": break; // The Tables are read by their own parts (ADR-0833).
             case "slicerList" or "timelineRefs": yield return (NotCarriedKind.Slicers, null); break;
             default: yield return (NotCarriedKind.Other, element.Name); break;
         }

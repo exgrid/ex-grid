@@ -5,6 +5,27 @@ namespace ExSheet;
 // ExSheet's Toolbar Items (ADR-0100). Each declares itself to the Sheet's toolbar; what it does, what it shows and
 // Excel's Home tab KeyTip it carries are the Script Core's (a reading until a Windows run reads them all).
 
+/// <summary>
+/// The Font (ADR-0875): Excel's Font box, KeyTip FF, showing the Focus cell's typeface and listing the Workbook's Normal Font
+/// first, then the names <c>ExSheet</c>'s <c>FontNames</c> gives, or the ones the Workbook uses and a few that come with
+/// Windows. Any other name is typed into Format Cells.
+/// </summary>
+public sealed class FontNameItem : ToolbarItemBase;
+
+/// <summary>
+/// The Font Size (ADR-0875): Excel's box, KeyTip FS, showing the Focus cell's size in points and listing the sizes Excel
+/// lists. Any other from 1 to 409 is typed into Format Cells.
+/// </summary>
+public sealed class FontSizeItem : ToolbarItemBase;
+
+/// <summary>
+/// Increase Font Size (ADR-0875), KeyTip FG: every selected cell's size, one step up the sizes Excel lists, from its own.
+/// </summary>
+public sealed class IncreaseFontSizeItem : ToolbarItemBase;
+
+/// <summary>Decrease Font Size (ADR-0875), KeyTip FK: every selected cell's size, one step down.</summary>
+public sealed class DecreaseFontSizeItem : ToolbarItemBase;
+
 /// <summary>Bold (ADR-0100): Ctrl+B's toggle, KeyTip 1. It widens no column, as Ctrl+B does not.</summary>
 public sealed class BoldItem : ToolbarItemBase;
 
@@ -60,9 +81,41 @@ public sealed class AlignCenterItem : ToolbarItemBase;
 public sealed class AlignRightItem : ToolbarItemBase;
 
 /// <summary>
+/// Top alignment (ADR-0873), KeyTip AT, pressed while the Focus cell has it. Pressing it where the Focus cell has it goes
+/// back to the bottom, the default. It is not in <see cref="DefaultToolbarRow"/>, nor are the five items below that set
+/// where a cell's text lies; a Consumer places them.
+/// </summary>
+public sealed class AlignTopItem : ToolbarItemBase;
+
+/// <summary>Middle alignment (ADR-0873), KeyTip AM, as <see cref="AlignTopItem"/> is.</summary>
+public sealed class AlignMiddleItem : ToolbarItemBase;
+
+/// <summary>Bottom alignment (ADR-0873), KeyTip AB, pressed while the Focus cell has it, as a cell nobody has aligned does.</summary>
+public sealed class AlignBottomItem : ToolbarItemBase;
+
+/// <summary>Decrease Indent (ADR-0873), KeyTip 5: every selected cell's indent, one step less, never under none.</summary>
+public sealed class DecreaseIndentItem : ToolbarItemBase;
+
+/// <summary>
+/// Increase Indent (ADR-0873), KeyTip 6: every selected cell's indent, one step more. A cell aligned neither left nor right is
+/// aligned left with it, as in Excel.
+/// </summary>
+public sealed class IncreaseIndentItem : ToolbarItemBase;
+
+/// <summary>Wrap Text (ADR-0873), KeyTip W: a toggle, pressed while the Focus cell's text wraps.</summary>
+public sealed class WrapTextItem : ToolbarItemBase;
+
+/// <summary>
+/// Merge &amp; Centre (ADR-0877), KeyTip M: its face merges the Selection and centres it, or unmerges it where the Focus is in
+/// a Merged Cell; its list holds Excel's four, Merge &amp; Centre, Merge Across, Merge Cells and Unmerge Cells. A merge that
+/// would discard values asks first, as Excel does. It is not in <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class MergeCellsItem : ToolbarItemBase;
+
+/// <summary>
 /// The Number Format (ADR-0100): Excel's Number Format box, KeyTip N, showing the Focus cell's category and listing
 /// Excel's categories in Excel's order. Each sets what Format Cells' Number tab sets when the category is chosen;
-/// Accounting and Fraction are shown disabled with Format Cells' reasons, and More Number Formats… opens Format Cells.
+/// More Number Formats… opens Format Cells.
 /// </summary>
 public sealed class NumberFormatItem : ToolbarItemBase;
 
@@ -70,9 +123,8 @@ public sealed class NumberFormatItem : ToolbarItemBase;
 public sealed class PercentItem : ToolbarItemBase;
 
 /// <summary>
-/// The comma style (ADR-0100), KeyTip K. Excel's Comma Style sets the built-in Comma style, whose code pads each value
-/// with <c>*</c> as Accounting does, which ExSheet does not read. So it is shown and disabled, with the reason, as
-/// Format Cells shows Accounting, rather than set as something else under Excel's name.
+/// The comma style (ADR-0100), KeyTip K. It sets the code Excel's sets under the Sheet's culture (ADR-0830):
+/// Accounting's with no currency symbol, and in Japanese the thousands with no decimals and a negative number in red.
 /// </summary>
 public sealed class CommaItem : ToolbarItemBase;
 
@@ -106,6 +158,28 @@ public sealed class SortItem : ToolbarItemBase;
 /// <see cref="DefaultToolbarRow"/>; a Consumer places it.
 /// </summary>
 public sealed class FilterItem : ToolbarItemBase;
+
+/// <summary>
+/// Conditional Formatting (ADR-0770 section 5): Excel's Home tab's menu, KeyTip L, holding Highlight Cells Rules,
+/// Top/Bottom Rules, Colour Scales, New Rule…, the two clearings and Manage Rules…. What it sets are the Sheet's
+/// Conditional Formats: document data, undone with a step. It is not in <see cref="DefaultToolbarRow"/>; a Consumer
+/// places it.
+/// </summary>
+public sealed class ConditionalFormatItem : ToolbarItemBase;
+
+/// <summary>
+/// Data Validation (ADR-0773 section 7): Excel's Data tab's menu, KeyTip V, holding Data Validation…, Circle Invalid Data
+/// and Clear Validation Circles. What its dialog sets are the Sheet's Data Validations: document data, undone with a step. It is
+/// not in <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class DataValidationItem : ToolbarItemBase;
+
+/// <summary>
+/// Comments (ADR-0776 section 4): Excel's Review tab's Comments and Notes, KeyTip C, holding New Comment, New Note, Delete, Previous and
+/// Next. What they write are the Sheet's Annotations: document data, undone with a step. It is not in
+/// <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class CommentsItem : ToolbarItemBase;
 
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;

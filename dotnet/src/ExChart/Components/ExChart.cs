@@ -84,8 +84,16 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// <summary>The range shown, taken back from <see cref="OnRangeChanged"/>; null for the whole range.</summary>
     [Parameter] public ChartRange? Range { get; set; }
 
-    /// <summary>Raised when the user narrows the range or returns it to the whole; null for the whole.</summary>
+    /// <summary>Raised when the user narrows the range, moves it along or returns it to the whole; null for the whole. Once a gesture, when it is over,
+    /// however long it moved the chart (ADR-0933).</summary>
     [Parameter] public EventCallback<ChartRange?> OnRangeChanged { get; set; }
+
+    /// <summary>What zooms the chart beside its keys: the wheel with Ctrl or Cmd held and two fingers (the default), the plain wheel too, or neither (ADR-0933).</summary>
+    [Parameter] public ChartZoom Zoom { get; set; } = ChartZoom.WithCtrl;
+
+    /// <summary>The charts it is read and narrowed together with (ADR-0932): those handed the same one; null for none. Keep it in a field: one made in the
+    /// markup is another at every render, and joins no charts.</summary>
+    [Parameter] public ChartSync? Sync { get; set; }
 
     /// <summary>The scale the horizontal axis is switched to, taken back from <see cref="OnScaleChanged"/>; null for the declared one.</summary>
     [Parameter] public AxisScale? Scale { get; set; }
@@ -102,6 +110,62 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// definition the Consumer has since replaced is not raised: its Row Key may name a row the chart no longer shows.
     /// </summary>
     [Parameter] public EventCallback<ChartPointClick> OnPointClick { get; set; }
+
+    /// <summary>The points selected, taken back from <see cref="OnSelectionChanged"/> (ADR-0935); null or empty for none. A point the definition does not hold is not drawn.</summary>
+    [Parameter] public ChartSelection? Selected { get; set; }
+
+    /// <summary>
+    /// Raised when the user selects points, by a click, a box drawn with Shift held or by the command "Select points", or lets go of them: the whole
+    /// selection as it now is (ADR-0935). The user can select on a chart only where this is heard. A selection made on a definition the Consumer has
+    /// since replaced is raised once the chart has drawn the new one, with what is left of it there.
+    /// </summary>
+    [Parameter] public EventCallback<ChartSelection> OnSelectionChanged { get; set; }
+
+    /// <summary>What the user has drawn on the chart (ADR-0942), taken back from <see cref="OnSketchesChanged"/>; null or none for nothing. One that has no place on the
+    /// chart is counted in the Notes.</summary>
+    [Parameter] public ChartSketches? Sketches { get; set; }
+
+    /// <summary>
+    /// Raised when the user draws on the chart, or moves, writes on or takes away what is drawn: the whole list as it now is, once a gesture, when it is over
+    /// (ADR-0942). The user can draw on a chart only where this is heard. Keeping the list, as <see cref="ChartSketches.ToJson"/> writes it, sharing it and undoing
+    /// a change are the Consumer's.
+    /// </summary>
+    [Parameter] public EventCallback<ChartSketches> OnSketchesChanged { get; set; }
+
+    /// <summary>The names of the positions gone into, outermost first, taken back from <see cref="OnOpenedChanged"/> (ADR-0937); null or empty for none.
+    /// <see cref="Definition"/> beside it is of what is there.</summary>
+    [Parameter] public IReadOnlyList<string>? Opened { get; set; }
+
+    /// <summary>
+    /// Raised when the user goes into a position the definition says opens (<see cref="ChartAxis.Opens"/>), or back: the whole new list of names (ADR-0937).
+    /// A chart opens only where this is heard: a click, a second tap and Enter go in, Backspace and a name of the Trail back. Answer it with the definition of
+    /// what is there and the list itself, in one render. The range and the selection, which name positions of the axis that is left, are returned and let go of
+    /// first, each raised as it always is.
+    /// </summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnOpenedChanged { get; set; }
+
+    /// <summary>Whether a series stands out from the others of its panel while the user points at it, at its legend entry, or reads its values with the keys
+    /// (ADR-0931). True by default.</summary>
+    [Parameter] public bool FollowsSeries { get; set; } = true;
+
+    /// <summary>
+    /// Whether a chart handed a definition its last was <see cref="ChartDefinition.Updated"/> to marks what came with it (ADR-0938): the mark stands until the
+    /// definition changes again, and the tooltip says what a changed value was. True by default.
+    /// </summary>
+    [Parameter] public bool MarksUpdates { get; set; } = true;
+
+    /// <summary>
+    /// How the chart moves when its values change (ADR-0963): its bars, lines and slices go from what they were to what they are, on the axes it now has, while
+    /// everything written is already what it now says. Null, the default, for a chart drawn at once, which a reader who asked for less motion always sees.
+    /// </summary>
+    [Parameter] public ChartMotion? Motion { get; set; }
+
+    /// <summary>The series the page has stand out while the user follows none (ADR-0931), by its identity; null for none. A row of a grid the pointer is on, say.</summary>
+    [Parameter] public string? FollowedSeries { get; set; }
+
+    /// <summary>Raised when the user follows another series, with the key of its legend entry as <see cref="OnSeriesVisibilityChanged"/> says it, and with null
+    /// when it is let go (ADR-0931).</summary>
+    [Parameter] public EventCallback<string?> OnFollowedSeriesChanged { get; set; }
 
     /// <summary>The name a saved file takes, without its extension; the title's when null, else "chart" (ADR-0282).</summary>
     [Parameter] public string? FileName { get; set; }
@@ -125,10 +189,16 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private ElementReference _root;
     private bool _disposed;
     // The definition that crossed last, as JSON with its Row Keys, and its generation.
-    private ChartDefinition? _definition;
-    private string? _definitionJson;
-    private RowKeys _rows = new();
+    private DrawnChart? _drawn;
     private int _generation;
+    // The last selection the browser raised that the Consumer has answered, by its number (ADR-0935): until it is the last raised, the browser keeps
+    // its own, so none is written while one is being answered.
+    private int _selectionHeard;
+    private bool _selectionAnswering;
+    // The last list of Sketches it raised that the Consumer has answered, likewise (ADR-0942).
+    private int _sketchesHeard;
+    // The last range the browser raised that the Consumer has answered, by its number (ADR-0933): until it is the last raised, the browser keeps its own.
+    private int _rangeHeard;
     private bool _renderOwed = true;
     // The Chrome slots the script mounted, and the Chrome they were last drawn by.
     private readonly RazorSlotHolders _slots = new(ChartRazorSlot.ViewOf);
@@ -163,6 +233,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         }
         // The range a spec is read over: the parameter when it changed, else what the user last narrowed it to, as the
         // Script Core takes it back (ADR-0272).
+        if (Range is not null)
+            (_isOpening, _opening) = (false, null);
         if (!_rangeTaken || _rangeParameter != Range)
             _range = Range;
         (_rangeParameter, _rangeTaken) = (Range, true);
@@ -171,8 +243,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         var ask = false;
         if (Spec is not null && (!string.Equals(_askedSpec, Spec, StringComparison.Ordinal) || !Equals(_askedSources, Sources)))
         {
-            // Another spec or other sources: what was read from the last is not drawn under the new.
-            _read = null;
+            // Another spec or other sources: what was read from the last is not drawn under the new, which opens at a period of its own.
+            (_read, _readFrom) = (null, null);
+            if (_isOpening)
+                _range = null;
             _versions = new Dictionary<string, long>();
             SetRefusal(null);
             ask = true;
@@ -198,6 +272,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         else if (!_asking || _read is null)
             // Read through a source, the definition drawn stays until the newest ask is answered (ADR-0344).
             Take(_read?.Definition ?? Unread);
+        _readFrom = Spec is null ? null : _readFrom ?? _generation;
         // Asked once a definition is held: an ask a spec refuses at once answers before this method returns.
         if (ask)
             _ = AskObservedAsync();
@@ -206,12 +281,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // Checked before anything moves: a definition this adapter cannot carry leaves the chart on the one it had.
     private void Take(ChartDefinition definition)
     {
-        if (ReferenceEquals(definition, _definition))
+        if (ReferenceEquals(definition, _drawn?.Definition))
             return;
-        var (json, rows) = ChartWire.Definition(definition);
-        _definition = definition;
-        _definitionJson = json;
-        _rows = rows;
+        _drawn = DrawnChart.Of(definition, _drawn, _generation + 1);
         _generation += 1;
     }
 
@@ -229,12 +301,18 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private DrawingState? _lastState;
     private DrawingState? _held;
     private ChartSpecReading? _read;
+    // The generation the readings of this spec through these sources begin at; null for a Definition handed.
+    private int? _readFrom;
     private IReadOnlyDictionary<string, long> _versions = new Dictionary<string, long>();
     private string? _refusal;
     // The range read over, and the parameter it was last taken from.
     private ChartRange? _range;
     private ChartRange? _rangeParameter;
     private bool _rangeTaken;
+    // The period the spec opens at (ADR-0939), handed to the script as the range until the Consumer hands one, and whether it is still the spec's to say: neither
+    // the Consumer nor the user has said a range.
+    private ChartRange? _opening;
+    private bool _isOpening = true;
 
     // Drawn until the first answer: no series, so nothing is drawn as if it were the data.
     private static readonly ChartDefinition Unread = new(ChartAxis.Numbers(), []);
@@ -262,6 +340,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         var asked = ++_asked;
         var (spec, sources, range, pixels) = (Spec!, Sources!, _range, SourcePixels);
         (_askedSpec, _askedSources, _askedRange, _askedPixels) = (spec, sources, range, pixels);
+        // Where a period began is so as it was raised: the data asked for next may end elsewhere (ADR-0939).
+        if (range?.Period is not null)
+            _range = range with { From = null };
         // The points of another range, drawn at this one, are not what this range holds: the drawing, its options with
         // it, stays as it crossed until the answer (ADR-0344).
         if (_read is not null && !_asking)
@@ -272,8 +353,19 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         string? refusal = null;
         try
         {
+            // What a spec that opens at a period is read whole for says the whole its Navigator draws too (ADR-0934).
+            if (_isOpening && range is null)
+                sources = Remembering(sources);
             // Resumed where the ask was made: the reading is the renderer's.
-            read = await ChartSpec.ReadAsync(spec, sources, pixels, range?.From, range?.To);
+            read = range is { Period: { } period, From: null }
+                ? await ChartSpec.ReadAsync(spec, sources, pixels, period, CancellationToken.None)
+                : await ChartSpec.ReadAsync(spec, sources, pixels, range?.From, range?.To);
+            if (asked == _asked && !_disposed && _isOpening && range is null)
+            {
+                _opening = _range = _askedRange = read.Reading.Shows is { } shows ? ChartRange.Last(shows) : null;
+                if (OpensFrom(read.Reading) is { } from)
+                    read = await ChartSpec.ReadAsync(spec, sources, pixels, from);
+            }
         }
         catch (ChartSpecRefusedException e)
         {
@@ -319,6 +411,34 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         if (_mount is { } mount)
             await mount.SendAsync(State());
         StateHasChanged();
+    }
+
+    // Where the period a spec opens at begins, in what was read of the whole; null for one that opens at all there is, or at a period that leaves nothing out.
+    private static double? OpensFrom(ChartSpecReading reading)
+    {
+        if (reading.Surface is not null || reading.Shows is not { } shows)
+            return null;
+        var positions = reading.Definition.Series.SelectMany(s => s.Points).Select(p => p.X).ToList();
+        return positions.Count > 0 && shows.StartOf(positions.Max(), reading.Definition.Axis.Clock) is var start && start > positions.Min() ? start : null;
+    }
+
+    // Sources that answer a question asked twice from the first answer.
+    private static Func<string, IChartSource?> Remembering(Func<string, IChartSource?> sources)
+    {
+        var known = new Dictionary<string, IChartSource?>(StringComparer.Ordinal);
+        return data => known.TryGetValue(data, out var source) ? source : known[data] = sources(data) is { } own ? new Remembered(own) : null;
+    }
+
+    private sealed class Remembered(IChartSource source) : IChartSource
+    {
+        private readonly Dictionary<ChartSourceQuery, Task<ChartSourceAnswer>> _answers = [];
+
+        public ValueTask<ChartSourceAnswer> ThinAsync(ChartSourceQuery query, CancellationToken cancellationToken = default)
+        {
+            if (!_answers.TryGetValue(query, out var answer))
+                _answers[query] = answer = source.ThinAsync(query, cancellationToken).AsTask();
+            return new(answer);
+        }
     }
 
     private void SetRefusal(string? refusal)
@@ -377,7 +497,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     {
         if (_held is { } held)
             return held;
-        var state = new DrawingState(OptionsJson(), _definitionJson ?? throw new InvalidOperationException("Internal: the chart has no definition."), _generation);
+        var state = new DrawingState(OptionsJson(), _drawn ?? throw new InvalidOperationException("Internal: the chart has no definition."), _generation);
         _lastState = state;
         return state;
     }
@@ -416,7 +536,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         WriteSet(json, "independentScales", IndependentScales);
         json.WriteNumber("colourSlots", ColourSlots);
         WriteSet(json, "hiddenSeries", HiddenSeries);
-        if (Range is { } range)
+        if ((Range ?? _opening) is { } range)
         {
             // An end left open is absent, as the Script Core reads it.
             json.WriteStartObject("range");
@@ -424,14 +544,45 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             WriteEnd(json, "to", range.To);
             WriteEnd(json, "yFrom", range.YFrom);
             WriteEnd(json, "yTo", range.YTo);
+            if (range.Period is { } period)
+                json.WriteString("period", period.ToString());
             json.WriteEndObject();
         }
         else
         {
             json.WriteNull("range");
         }
+        json.WriteNumber("rangeHeard", _rangeHeard);
+        json.WriteString("zoom", ChartWire.Camel(Zoom));
         WriteScale(json, "scale", Scale);
         WriteScale(json, "yScale", YScale);
+        if (!_selectionAnswering && Selected is { Points.Count: > 0 } selected)
+            ChartWire.Selection(json, "selected", selected);
+        else
+            json.WriteNull("selected");
+        json.WriteNumber("selectionHeard", _selectionHeard);
+        json.WritePropertyName("sketches");
+        json.WriteRawValue((Sketches ?? ChartSketches.None).ToJson());
+        json.WriteNumber("sketchesHeard", _sketchesHeard);
+        json.WriteStartArray("opened");
+        foreach (var name in Opened ?? [])
+            json.WriteStringValue(name);
+        json.WriteEndArray();
+        WriteText(json, "sync", Sync?.Id);
+        json.WriteBoolean("followsSeries", FollowsSeries);
+        WriteText(json, "followedSeries", FollowedSeries);
+        json.WriteBoolean("marksUpdates", MarksUpdates);
+        if (Motion is { } motion)
+        {
+            json.WriteStartObject("motion");
+            json.WriteNumber("duration", motion.Duration.TotalMilliseconds);
+            json.WriteBoolean("opening", motion.Opening);
+            json.WriteEndObject();
+        }
+        else
+        {
+            json.WriteNull("motion");
+        }
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
@@ -455,9 +606,21 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue("scaleChanged");
         if (OnPointClick.HasDelegate)
             json.WriteStringValue("pointClick");
+        if (OnSelectionChanged.HasDelegate)
+            json.WriteStringValue("selectionChanged");
+        if (OnSketchesChanged.HasDelegate)
+            json.WriteStringValue("sketchesChanged");
+        if (OnOpenedChanged.HasDelegate)
+            json.WriteStringValue("openedChanged");
+        if (OnFollowedSeriesChanged.HasDelegate)
+            json.WriteStringValue("followedSeriesChanged");
         json.WriteEndArray();
         json.WriteEndObject();
     });
+
+    // Whether what the user did on the definition numbered `generation` was done on the chart as it is: on the one last handed, or on one it has only been updated
+    // from since, whose positions and Row Keys mean what they did (ADR-0938). A chart that never stands still would otherwise take no click.
+    private bool IsOfThis(int generation) => _drawn is { } drawn && drawn.Began <= generation;
 
     // What to hand the Consumer for an event the chart raised.
     private Func<Task>? Prepare(string kind, JsonElement payload)
@@ -472,27 +635,45 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             case "rangeChanged":
             {
                 // Narrowed on a definition the Consumer has since replaced: the data moved under the gesture before its
-                // release reached .NET, so it is refused, and the browser returns to the whole range (ADR-0272, spine rule 6).
+                // release reached .NET, so it is refused, and the browser returns to the whole range (ADR-0272, spine rule 6). Not where the data was read
+                // again for the user's last range: that is the same chart, and the user went on zooming while it was on its way (ADR-0933). Nor where it was updated.
                 var narrowedOn = payload.GetProperty("generation").GetInt32();
-                if (narrowedOn != _generation)
+                var raised = payload.GetProperty("raised").GetInt32();
+                if (!IsOfThis(narrowedOn) && !(_readFrom <= narrowedOn))
                 {
+                    _rangeHeard = raised;
                     _ = _mount?.TellAsync("dropRange", narrowedOn);
                     return null;
                 }
                 var ends = payload.GetProperty("range");
                 ChartRange? range = ends.ValueKind == JsonValueKind.Null
                     ? null
-                    : new ChartRange(End(ends, "from"), End(ends, "to"), End(ends, "yFrom"), End(ends, "yTo"));
+                    : new ChartRange(End(ends, "from"), End(ends, "to"), End(ends, "yFrom"), End(ends, "yTo"))
+                    {
+                        Period = ends.TryGetProperty("period", out var period) ? ChartPeriod.Parse(Text(period)) : null,
+                    };
                 return async () =>
                 {
+                    _isOpening = false;
                     var handed = Range;
-                    await OnRangeChanged.InvokeAsync(range);
+                    try
+                    {
+                        await OnRangeChanged.InvokeAsync(range);
+                    }
+                    finally
+                    {
+                        _rangeHeard = raised;
+                    }
                     // A Consumer that handed a range back, the user's or one of its own, has had it asked for.
-                    if (Spec is null || handed != Range || _range == range)
-                        return;
-                    _range = range;
-                    // Not awaited: the events after it are not held behind a source's answer.
-                    _ = AskObservedAsync();
+                    if (Spec is not null && handed == Range && _range != range)
+                    {
+                        _range = range;
+                        // Not awaited: the events after it are not held behind a source's answer.
+                        _ = AskObservedAsync();
+                    }
+                    // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
                 };
             }
             case "scaleChanged":
@@ -503,11 +684,79 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             case "pointClick":
             {
                 // Taken on a definition the Consumer has since replaced: its Row Key is read against none (spine rule 6).
-                if (payload.GetProperty("generation").GetInt32() != _generation)
+                var clickedOn = payload.GetProperty("generation").GetInt32();
+                if (!IsOfThis(clickedOn))
                     return null;
-                var click = new ChartPointClick(
-                    Text(payload.GetProperty("seriesId")), payload.GetProperty("position").GetDouble(), _rows.Read(payload.GetProperty("row")));
+                var (id, at) = (Text(payload.GetProperty("seriesId")), payload.GetProperty("position").GetDouble());
+                var isHeld = _drawn!.Rows.TryRead(payload.GetProperty("row"), out var key);
+                if (!isHeld && clickedOn == _generation)
+                {
+                    throw new InvalidOperationException(
+                        $"Internal: the chart handed back the Row Key {payload.GetProperty("row").GetRawText()}, which no point of its definition carries.");
+                }
+                // On a point let go of on its way here, nothing (ADR-0938).
+                if (!isHeld || (clickedOn != _generation && !_drawn.Reaches(id, at)))
+                    return null;
+                var click = new ChartPointClick(id, at, key);
                 return () => OnPointClick.InvokeAsync(click);
+            }
+            case "selectionChanged":
+            {
+                var raised = payload.GetProperty("raised").GetInt32();
+                // Made on a definition the Consumer has since replaced: its Row Keys and its names' places are read against none, and the browser
+                // raises what is left of it once it has drawn the new (spine rule 6).
+                var madeOn = payload.GetProperty("generation").GetInt32();
+                if (!IsOfThis(madeOn))
+                {
+                    _selectionHeard = raised;
+                    _ = _mount?.TellAsync("raiseSelection");
+                    return null;
+                }
+                var selection = new ChartSelection(ChartWire.SelectedPoints(payload.GetProperty("selected"), _drawn!.Rows, madeOn == _generation ? null : _drawn.Reaches).ToEquatableList());
+                return async () =>
+                {
+                    _selectionAnswering = true;
+                    try
+                    {
+                        await OnSelectionChanged.InvokeAsync(selection);
+                    }
+                    finally
+                    {
+                        (_selectionAnswering, _selectionHeard) = (false, raised);
+                    }
+                    // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
+                };
+            }
+            case "sketchesChanged":
+            {
+                // Drawn in the data's terms, so one drawn on a definition the Consumer has since replaced means what it did: none is refused.
+                var raised = payload.GetProperty("raised").GetInt32();
+                var sketches = ChartSketches.FromJson(payload.GetProperty("sketches").GetRawText());
+                return async () =>
+                {
+                    try
+                    {
+                        await OnSketchesChanged.InvokeAsync(sketches);
+                    }
+                    finally
+                    {
+                        _sketchesHeard = raised;
+                    }
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
+                };
+            }
+            case "openedChanged":
+            {
+                IReadOnlyList<string> opened = payload.EnumerateArray().Select(Text).ToEquatableList();
+                return () => OnOpenedChanged.InvokeAsync(opened);
+            }
+            case "followedSeriesChanged":
+            {
+                var followed = payload.ValueKind == JsonValueKind.Null ? null : Text(payload);
+                return () => OnFollowedSeriesChanged.InvokeAsync(followed);
             }
             default:
                 throw new InvalidOperationException($"Internal: the Script Core raised an event of the kind '{kind}'.");

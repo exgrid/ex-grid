@@ -152,6 +152,28 @@ and Border to a Sheet's Cell Format.
   `claude/exsheet-pointing-scope`. *(2026-10-01: version 8. Version 7 is a Linked Table's key, which
   reached the base branch first.)*
 
+## The Sheet Document records row heights and Text Placement, and each is a step *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) gives a Sheet's rows heights of their own and a Cell Format its Text Placement.
+- **The Sheet Document is at version 20**: `"rowHeights": [{"at": "2:3", "height": 30.75}]` on a Sheet with a height set by hand, in points and as runs in
+  order, and `"placement": {"vertical": "top", "wrap": true, "indent": 2}` beside the other parts of each recorded Cell Format, each of the three written only
+  where it is not Excel's default. A document of an earlier version reads with neither, and one of an earlier version that says either is refused.
+  Versions 15 to 19 are other work's of the same weeks.
+- **Setting a row's height is a step**, as a column's width is, and so is a Text Placement, as any part of a Cell Format is. A step that inserts or deletes rows
+  moves the heights with their rows, and its undo puts them back.
+- **An automatic height is recorded nowhere**, so no step holds one.
+
+## The Sheet Document records a Font's typeface and size, and the Workbook's Normal Font *(2026-12-24)*
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): **the Sheet Document is at version 21.** A Font writes `"name"` and `"size"` beside its colour and emphasis, each only where it is not the Normal Font's, and a Workbook in another Normal Font than Calibri 11 writes `"normalFont": {"name": "Arial", "size": 10}` once, a Sheet's own document
+included. An earlier version reads with neither and in Calibri 11, and one of an earlier version that says either is refused. Setting them is a step as any part of a Cell Format is; the Normal Font comes from the document or the file, and nothing in ExSheet sets it, so no step holds it.
+
+## The Sheet Document records Merged Cells, and merging is a step *(2026-12-24)*
+
+[ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md): **the Sheet Document is at version 22**, with `"mergedCells": ["A1:C1", "A4:A6"]` on a Sheet that has any, in row order. An earlier
+version reads with none, and one of an earlier version that says them is refused, as is a document where two share a cell, one is a single cell, or a covered cell holds an Entry. Merging and unmerging are each a step; one that discards Entries gives them back when it is undone. Where the range pasted over takes
+the copy's Merged Cells, they are part of the paste's step.
+
 ## The Sheet Document records Frozen Panes, and freezing is no step *(2026-12-22)*
 
 [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds a Sheet's Frozen Panes.

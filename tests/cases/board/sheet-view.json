@@ -1,0 +1,311 @@
+{
+  "about": "A Board's sheet view (ADR-0800): what an AI writes read as cells, formats, widths and Frozen Panes, and each thing it may not write refused by its path in one sentence.",
+  "kind": "boardSpec",
+  "cases": [
+    {
+      "name": "ADR-0800: a sheet view is read, its cells by address, a Formula filled down its range with its relative References moved",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"P&L\",\"Budget\"],[\"Rates\",null,1200000],[\"FX\",null,300000]],\"B2:B3\":\"=SUMIFS(trades[pnl],trades[desk],$A2)\",\"D1\":\"Variance\",\"D2:D3\":\"=B2-C2\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": ["trades"], "sheets": [{"name": "Plan", "cells": {"A1": {"text": "Desk"}, "B1": {"text": "P&L"}, "C1": {"text": "Budget"}, "A2": {"text": "Rates"}, "C2": 1200000, "A3": {"text": "FX"}, "C3": 300000, "B2": "=SUMIFS(trades[pnl],trades[desk],$A2)", "B3": "=SUMIFS(trades[pnl],trades[desk],$A3)", "D1": {"text": "Variance"}, "D2": "=B2-C2", "D3": "=B3-C3"}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: what a cell holds is said by the type JSON gives it, and never guessed from a number's text",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1.5,\"A2\":true,\"A3\":false,\"A4\":\"Rates\",\"A5\":\"2026-12-24\",\"A6\":\"2026-12-24T09:30\",\"A7\":\"2026-12-24T09:30:15\",\"A8\":{\"text\":\"=A1\"},\"A9\":{\"text\":\"0042\"},\"A10\":\"1Q26\",\"A11\":-0.05,\"A12\":1000000}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": [], "sheets": [{"name": "Plan", "cells": {"A1": 1.5, "A2": true, "A3": false, "A4": {"text": "Rates"}, "A5": 46380, "A6": 46380.395833333336, "A7": 46380.396006944444, "A8": {"text": "=A1"}, "A9": {"text": "0042"}, "A10": {"text": "1Q26"}, "A11": -0.05, "A12": 1000000}, "dates": {"A5": "yyyy-mm-dd", "A6": "yyyy-mm-dd hh:mm", "A7": "yyyy-mm-dd hh:mm:ss"}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: a range written one value holds it in every cell, an absolute Reference staying",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1:B2\":0,\"C1:C3\":\"=$A$1+A1\",\"E1:F1\":[[\"a\",\"b\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": [], "sheets": [{"name": "Plan", "cells": {"A1": 0, "B1": 0, "A2": 0, "B2": 0, "C1": "=$A$1+A1", "C2": "=$A$1+A2", "C3": "=$A$1+A3", "E1": {"text": "a"}, "F1": {"text": "b"}}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: formats, widths and Frozen Panes are read, columns and rows whole",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"x\"},\"formats\":[{\"range\":\"A1:C1\",\"bold\":true,\"italic\":false,\"underline\":true,\"strikethrough\":true,\"align\":\"center\",\"colour\":\"#1F2933\",\"fill\":\"#EEF2F7\",\"number\":\"0.0%\",\"borders\":{\"top\":\"thin\",\"bottom\":\"double\",\"left\":\"medium\",\"right\":\"thick\",\"insideHorizontal\":\"dotted\",\"insideVertical\":\"dashed\"}},{\"range\":\"B:D\",\"number\":\"#,##0\"},{\"range\":\"3:4\",\"bold\":true}],\"widths\":{\"A\":18,\"B:D\":12.5},\"frozen\":{\"rows\":1,\"columns\":2}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": [], "sheets": [{"name": "Plan", "cells": {"A1": {"text": "x"}}, "dates": {}, "formats": ["A1:C1", "B1:D1048576", "A3:XFD4"], "widths": [["A1:A1048576", 18], ["B1:D1048576", 12.5]], "frozen": [1, 2]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: several Sheets, a Formula of one reading another by its name",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=Rates!B1*2\",\"A2\":\"='My rates'!A1\"}},{\"name\":\"Rates\",\"cells\":{\"B1\":0.05}},{\"name\":\"My rates\",\"cells\":{\"A1\":3}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": [], "sheets": [{"name": "Plan", "cells": {"A1": "=Rates!B1*2", "A2": "='My rates'!A1"}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}, {"name": "Rates", "cells": {"B1": 0.05}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}, {"name": "My rates", "cells": {"A1": 3}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: a Board of sheets alone declares no input",
+      "read": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"loan\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":100,\"A2\":\"=A1*0.05\"}}]}}],\"layout\":[{\"views\":[\"loan\"]}]}",
+      "expect": {"title": "", "inputs": [], "views": [{"id": "loan", "kind": "sheet", "title": "", "data": [], "sheets": [{"name": "Plan", "cells": {"A1": 100, "A2": "=A1*0.05"}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["loan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: a grid beside a sheet still needs its input",
+      "read": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"loan\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":100}}]}},{\"id\":\"g\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\"}]}}],\"layout\":[{\"views\":[\"loan\",\"g\"]}]}",
+      "refused": {"path": "inputs", "message": "A Board declares at least one input, unless every view is a sheet."}
+    },
+    {
+      "name": "ADR-0800: a table and its column are read without regard to case, as Excel reads them",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(TRADES[PnL])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "Budget", "data": ["trades"], "sheets": [{"name": "Plan", "cells": {"A1": "=SUM(TRADES[PnL])"}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}], "layout": [{"cells": [["plan", 1]], "height": 320}], "links": [], "outputs": []}
+    },
+    {
+      "name": "ADR-0800: a sheet is an object",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":5}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet", "message": "A sheet's spec is an object."}
+    },
+    {
+      "name": "ADR-0800: a member a sheet does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}],\"title\":\"x\"}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.title", "message": "A sheet's spec has no member 'title'."}
+    },
+    {
+      "name": "ADR-0800: a sheet view lists its Sheets",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets", "message": "A sheet view lists its Sheets in 'sheets', one at least."}
+    },
+    {
+      "name": "ADR-0800: a sheet view has one Sheet at least",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets", "message": "A sheet view lists its Sheets in 'sheets', one at least."}
+    },
+    {
+      "name": "ADR-0800: a Sheet has a name",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].name", "message": "A Sheet has a name, in 'name'."}
+    },
+    {
+      "name": "ADR-0800: a Sheet's name is one Excel takes",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"P/L\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].name", "message": "'P/L' is not a name a Sheet can have: 1 to 31 characters, none of : \\ / ? * [ ] among them, no ' at either end, and not History."}
+    },
+    {
+      "name": "ADR-0800: two Sheets of one name are refused, whatever their case",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}},{\"name\":\"PLAN\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[1].name", "message": "Two Sheets are named 'PLAN'."}
+    },
+    {
+      "name": "ADR-0800: a Sheet writes its cells by address",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\"}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells", "message": "A Sheet writes its cells by address in 'cells', an object."}
+    },
+    {
+      "name": "ADR-0800: data is a list of inputs",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":\"trades\",\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data", "message": "A sheet lists the inputs its Formulas read in 'data'."}
+    },
+    {
+      "name": "ADR-0800: an input the Board does not declare is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"orders\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data[0]", "message": "The sheet reads input 'orders', which the Board does not declare."}
+    },
+    {
+      "name": "ADR-0800: an input named twice is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\",\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data[1]", "message": "Input 'trades' is named twice."}
+    },
+    {
+      "name": "ADR-0800: an input whose name no table can have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"my trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"my trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data[0]", "message": "Input 'my trades' is not named as a table a Formula can read: a letter or _ first, then letters, digits, _ and ., and not a cell's address."}
+    },
+    {
+      "name": "ADR-0800: inputs that differ only in case are refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]},\"Trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\",\"Trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data[1]", "message": "Inputs 'trades' and 'Trades' differ only in case, and a Formula reads a table without regard to it."}
+    },
+    {
+      "name": "ADR-0800: columns that differ only in case are refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"PnL\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.data[0]", "message": "Input 'trades' declares columns 'pnl' and 'PnL', which differ only in case, and a Formula reads a column without regard to it."}
+    },
+    {
+      "name": "ADR-0800: an address that is none is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"total\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.total", "message": "'total' is not a cell or a range, such as A1 or B2:D9."}
+    },
+    {
+      "name": "ADR-0800: a cell written twice is refused, naming both",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[1,2],[3,4]],\"B2:B3\":0}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.B2:B3", "message": "'B2:B3' writes cell B2, which 'A1' writes too; each cell is written once."}
+    },
+    {
+      "name": "ADR-0800: whole columns are no cells to write",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A:A\":0}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A:A", "message": "'A:A' is whole columns or rows; cells are written by a range that ends, such as A1:A20."}
+    },
+    {
+      "name": "ADR-0800: null alone writes nothing, and is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":null}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "'A1' is given null; a cell left empty is not written."}
+    },
+    {
+      "name": "ADR-0800: a block of another shape than its range is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1:B2\":[[1,2]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1:B2", "message": "The block has 1 rows, and A1:B2 has 2; name its first cell alone, A1, to let it take what it needs."}
+    },
+    {
+      "name": "ADR-0800: a row of a block of another length than its range is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1:B2\":[[1,2],[3]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1:B2[1]", "message": "The row has 1 cells, and A1:B2 has 2 columns; name the block's first cell alone, A1, to let it take what it needs."}
+    },
+    {
+      "name": "ADR-0800: a block is rows, each an array",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[1,2]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1[0]", "message": "A row of a block is an array of cells."}
+    },
+    {
+      "name": "ADR-0800: a block of no rows is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "A block is an array of rows, each an array of cells."}
+    },
+    {
+      "name": "ADR-0800: a block that runs past the Sheet's edge is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"XFD1\":[[1,2]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.XFD1[0][1]", "message": "The block runs past the edge of the Sheet."}
+    },
+    {
+      "name": "ADR-0800: more than 100,000 cells on one Sheet are refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1:A100001\":0}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1:A100001", "message": "A Board writes at most 100000 cells on one Sheet."}
+    },
+    {
+      "name": "ADR-0800: text that reads as a number is refused, since a total would pass over it",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"1,250\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "'1,250' is text that reads as a number, which a total would pass over: write the number itself, or {\"text\": \"1,250\"} for text."}
+    },
+    {
+      "name": "ADR-0800: a percentage written as text is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"12%\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "'12%' is text that reads as a number, which a total would pass over: write the number itself, or {\"text\": \"12%\"} for text."}
+    },
+    {
+      "name": "ADR-0800: a day that does not exist is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"2026-02-30\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "'2026-02-30' is not a date a sheet holds, 1900-01-01 to 9999-12-31; write {\"text\": \"2026-02-30\"} for the text itself."}
+    },
+    {
+      "name": "ADR-0800: a number of more digits than a sheet's numbers hold is refused",
+      "read": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":12345678901234567}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "12345678901234567 has more than fifteen digits, which a sheet's numbers do not hold; write {\"text\": \"12345678901234567\"} for an id."}
+    },
+    {
+      "name": "ADR-0800: a cell's object is its text",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":{\"value\":1}}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1.value", "message": "A cell's object has no member 'value'."}
+    },
+    {
+      "name": "ADR-0800: a Formula that cannot be read is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =SUM( cannot be read: The Formula '=SUM(' cannot be read at position 5: the Formula ends too early."}
+    },
+    {
+      "name": "ADR-0800: a function ExSheet does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=WEBSERVICE(\\\"x\\\")\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =WEBSERVICE(\"x\") calls WEBSERVICE, which ExSheet does not have."}
+    },
+    {
+      "name": "ADR-0800: a name nothing defines is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=growth*2\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =growth*2 reads 'growth', which names nothing; text is written in double quotes."}
+    },
+    {
+      "name": "ADR-0800: an input read whole is refused, naming how a column is read",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=ROWS(trades)\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =ROWS(trades) reads 'trades' whole; a Formula reads one column of an input, such as trades[desk]."}
+    },
+    {
+      "name": "ADR-0800: a table the sheet's data does not name is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[pnl])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =SUM(trades[pnl]) reads 'trades', which the sheet's 'data' does not name."}
+    },
+    {
+      "name": "ADR-0800: a column the input does not declare is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[profit])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =SUM(trades[profit]) reads column 'profit', which input 'trades' does not declare."}
+    },
+    {
+      "name": "ADR-0800: a Sheet the view does not write is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=Rates!B2\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.A1", "message": "The Formula =Rates!B2 reads Sheet 'Rates', which the view does not write."}
+    },
+    {
+      "name": "ADR-0800: a Formula refused in a block is named by its place",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"B2\":[[\"x\",\"=NOPE()\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].cells.B2[0][1]", "message": "The Formula =NOPE() calls NOPE, which ExSheet does not have."}
+    },
+    {
+      "name": "ADR-0800: formats are a list",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":{\"range\":\"A1\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats", "message": "A Sheet lists its formats, in the order they are applied, in 'formats'."}
+    },
+    {
+      "name": "ADR-0800: a format names its range",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"bold\":true}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].range", "message": "A format names the cells it is set on in 'range', such as A3:D3, or B:D for whole columns."}
+    },
+    {
+      "name": "ADR-0800: a format that sets nothing is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0]", "message": "The format sets nothing on its cells."}
+    },
+    {
+      "name": "ADR-0800: a member a format does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"color\":\"#FF0000\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].color", "message": "A format has no member 'color'."}
+    },
+    {
+      "name": "ADR-0800: a number format that cannot be read is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"number\":\"\\\"abc\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].number", "message": "The number format '\"abc' is not supported: a quotation is not closed."}
+    },
+    {
+      "name": "ADR-0800: a colour is written #RRGGBB",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"fill\":\"red\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].fill", "message": "'fill' is a colour written #RRGGBB."}
+    },
+    {
+      "name": "ADR-0800: an alignment is one of Excel's",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"align\":\"centre\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].align", "message": "'align' is one of general, left, center, right."}
+    },
+    {
+      "name": "ADR-0800: bold is true or false",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"bold\":\"yes\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].bold", "message": "'bold' is true or false."}
+    },
+    {
+      "name": "ADR-0800: a border is an edge and its line",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"borders\":{\"top\":\"wavy\"}}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].borders.top", "message": "A border's line is one of thin, medium, thick, double, dotted, dashed."}
+    },
+    {
+      "name": "ADR-0800: borders of no edge are refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"formats\":[{\"range\":\"A1\",\"borders\":{}}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].formats[0].borders", "message": "'borders' is an object of the edges to draw, of top, bottom, left, right, insideHorizontal, insideVertical."}
+    },
+    {
+      "name": "ADR-0800: a width is of columns",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"widths\":{\"A1\":12}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].widths.A1", "message": "'A1' is not a column or columns, such as A or B:D."}
+    },
+    {
+      "name": "ADR-0800: a width is a number of characters",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"widths\":{\"A\":0}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].widths.A", "message": "A width is a number of characters, more than 0 and at most 255."}
+    },
+    {
+      "name": "ADR-0800: a column given two widths is refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"widths\":{\"A:C\":12,\"B\":9}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].widths.B", "message": "'B' sets a width that 'A:C' sets too; each column has one."}
+    },
+    {
+      "name": "ADR-0800: more frozen rows than any view has room for are refused",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1},\"frozen\":{\"rows\":21}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {"path": "views[0].sheet.sheets[0].frozen.rows", "message": "'rows' is a whole number from 0 to 20."}
+    },
+    {
+      "name": "ADR-0800: a link does not start at a sheet",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}},{\"id\":\"g\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\"}]}}],\"layout\":[{\"views\":[\"plan\",\"g\"]}],\"links\":[{\"from\":\"plan\",\"to\":[\"g\"],\"on\":[\"desk\"]}]}",
+      "refused": {"path": "links[0].from", "message": "The link starts at view 'plan', a sheet; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do."}
+    },
+    {
+      "name": "ADR-0800: a link reaches a sheet, on a column its inputs declare",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"id\",\"type\":\"integer\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":1}}]}},{\"id\":\"g\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\"}]}}],\"layout\":[{\"views\":[\"plan\",\"g\"]}],\"links\":[{\"from\":\"g\",\"to\":[\"plan\"],\"on\":[\"desk\"]}]}",
+      "expect": {"title": "", "inputs": [{"name": "trades", "columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "id", "type": "integer"}]}], "views": [{"id": "plan", "kind": "sheet", "title": "", "data": ["trades"], "sheets": [{"name": "Plan", "cells": {"A1": 1}, "dates": {}, "formats": [], "widths": [], "frozen": [0, 0]}]}, {"id": "g", "kind": "grid", "title": "", "data": ["trades"], "columns": [{"column": "desk", "kind": "text", "header": "desk", "format": null}]}], "layout": [{"cells": [["plan", 1], ["g", 1]], "height": 320}], "links": [{"from": "g", "to": ["plan"], "on": ["desk"]}], "outputs": []}
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ExGrid.Cells;
+using ExGrid.Data;
 using ExGrid.Finding;
 using ExGrid.Rows;
 using Microsoft.Extensions.Time.Testing;
@@ -33,6 +34,31 @@ public class SourceCaseTests
         public override int GetHashCode() => Values.Aggregate(0, (hash, value) => HashCode.Combine(hash, value));
     }
 
+    // A case's grouping (ADR-0710): the columns by name, and the figures as an Aggregation of the column's own values. A
+    // group row holds its path in the columns grouped by, the figures "groupRow" names, and nothing elsewhere.
+    private static GridRowGrouping<Row> GroupingOf(JsonElement written, ColumnInfo<Row>[] columns)
+    {
+        var by = written.GetProperty("by").EnumerateArray().Select(name => name.GetString()!).ToList();
+        ColumnInfo<Row> Column(string name) => columns.Single(column => column.Name == name);
+        double? Figure(JsonElement figures, GridRowGroup<Row> group, string name)
+        {
+            if (!figures.TryGetProperty(name, out var aggregation))
+                return null;
+            var answer = group.Aggregate(QueryCaseTests.Member<Aggregation>(aggregation), Column(name).Value);
+            return answer.IsEmpty || answer.Error != AggregateError.None ? null : answer.Number;
+        }
+        var groupRow = written.GetProperty("groupRow");
+        return new GridRowGrouping<Row>(
+            [.. by.Select(name => new GridColumn<Row>(name, Column(name).Type, Column(name).Value))],
+            group => new Row(-1, [.. columns.Select(column => by.IndexOf(column.Name) is >= 0 and var level && level <= group.Level
+                ? group.Path[level]
+                : Figure(groupRow, group, column.Name))]))
+        {
+            OpenLevels = written.TryGetProperty("openLevels", out var openLevels) ? openLevels.GetInt32() : null,
+            OrderValue = written.TryGetProperty("orderValue", out var orderValue) ? (group, name) => Figure(orderValue, group, name) : null,
+        };
+    }
+
     public static TheoryData<string, string> Cases() => SharedCases.Of(Area, "source");
 
     [Theory, MemberData(nameof(Cases))] // ADR-0350: a source case holds on the C# core
@@ -59,7 +85,9 @@ public class SourceCaseTests
             ? declared.EnumerateArray().Select(c => c.GetProperty("name").GetString()).ToList().IndexOf(keyName.GetString())
             : -1;
         Func<Row, object>? rowKey = keyAt < 0 ? null : row => row.Values[keyAt]!;
-        InMemoryGridSource<Row> Make() => rowKey is null ? GridSource.From<Row>(held) : GridSource.From<Row>(held, rowKey, clock);
+        var grouping = entry.TryGetProperty("grouping", out var writtenGrouping) ? GroupingOf(writtenGrouping, columns) : null;
+        InMemoryGridSource<Row> Make() => grouping is not null ? GridSource.From<Row>(held, grouping)
+            : rowKey is null ? GridSource.From<Row>(held) : GridSource.From<Row>(held, rowKey, clock);
         if (entry.TryGetProperty("fromThrows", out var fromThrows))
         {
             SharedCases.Refused(() => Make(), fromThrows.GetString()!,
@@ -277,6 +305,27 @@ public class SourceCaseTests
                 if (row.Position >= 0)
                     held[row.Position] = replacement;
                 Hand(replacement);
+            }
+            else if (step.TryGetProperty("insertRows", out var inserted))
+            {
+                var rows = inserted.EnumerateArray().Select(each => each.ValueKind == JsonValueKind.Array ? EntryOf(each) : Named(each)).ToArray();
+                if (step.TryGetProperty("before", out var before))
+                    source.InsertRowsBefore(rows, Named(before));
+                else if (step.TryGetProperty("after", out var after))
+                    source.InsertRowsAfter(rows, Named(after));
+                else
+                    source.InsertRows(rows);
+                foreach (var row in rows)
+                    Hand(row);
+            }
+            else if (step.TryGetProperty("deleteRows", out var deleted))
+            {
+                source.DeleteRows(deleted.EnumerateArray().Select(Named).ToArray());
+            }
+            else if (step.TryGetProperty("ownRowsAt", out var positions))
+            {
+                var rows = source.OwnRowsAt(positions.EnumerateArray().Select(RangeOf).ToArray(), VersionOf(step));
+                Assert.Equal(step.GetProperty("is").EnumerateArray().Select(QueryCaseTests.Value), rows.Select(row => row.Values[0]));
             }
             else if (step.TryGetProperty("apply", out var batch))
             {

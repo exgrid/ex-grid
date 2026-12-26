@@ -72,6 +72,21 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Compressed files">
+        <p>
+            pandas and pyarrow write a Feather file with its buffers packed with LZ4 unless told otherwise, and any of them,
+            Polars and DuckDB can pack an Arrow file or stream with LZ4 or ZSTD. Such a file is read like any other: the file
+            says how it is packed, and the package unpacks it, with nothing to install or pass. A read takes longer for it
+            than for the same data uncompressed, so a server that writes for a browser does better to leave the compression
+            to HTTP.
+        </p>
+        <p>
+            <code>codecs</code> on <code>SnapshotArrow.ReadAsync</code> hands in another implementation, such as
+            <code>Apache.Arrow.Compression</code>'s, for an application on a server that already has a native one.
+            <a href="data/files">File formats</a> opens two compressed files.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="What is refused">
         <p>
             Anything a Snapshot cannot hold exactly is refused by name, and the read yields nothing:
@@ -80,7 +95,7 @@
             <li>A type outside the table names its column: lists, structs, maps, binary, durations, intervals, <code>float16</code>, and a <code>timestamp</code> in a time zone other than UTC, which only a time zone database could convert.</li>
             <li>A value names its row and its column: a decimal beyond <code>decimal</code>'s range, a date outside 0001 to 9999, a nanosecond finer than the 100 ns a date holds.</li>
             <li>A stream cut short is never read as fewer rows, and bytes that are not Arrow at all, or still compressed with gzip, are refused saying so.</li>
-            <li>A stream whose buffers are compressed (LZ4 frame or ZSTD, as pyarrow can write) is read when you pass <code>Apache.Arrow.Compression</code>'s <code>CompressionCodecFactory</code> as <code>codecs</code>, and refused without it, naming the codec.</li>
+            <li>A compressed buffer that cannot be unpacked, or does not match the checksum it carries, names its codec and why.</li>
         </ul>
         <DocsExample Builtin="typeof(ArrowRefusals)" Files="@(["Examples/Pivot/Sales.cs"])" />
     </DocsSection>
@@ -102,9 +117,8 @@ const bytes = writeArrowSnapshot(snapshot);     // an uncompressed Arrow IPC str
             a Date its ticks (100 ns since 0001-01-01, as <code>DateTime</code> counts them; <code>ticksText</code> writes
             one as text), and a Double keeps its bits. The reader takes the table above and refuses what it refuses, with
             the same row, column and words: both packages run the same cases, under <code>tests/cases/arrow/</code>, and
-            each reads what the other writes. Its one difference is compression: it carries no codec, so a stream whose
-            buffers are compressed is refused, naming the codec. There is no Example here, because this site is a Blazor
-            app and runs no package script of its own.
+            each reads what the other writes, compressed files included. <a href="data/files">File formats</a> runs it under
+            React.
         </p>
     </DocsSection>
 

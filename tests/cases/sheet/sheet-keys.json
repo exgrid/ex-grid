@@ -12,6 +12,7 @@
     "Control++", "Control+Shift++", "Control+-",
     "Control+9", "Control+0", "Control+(", "Control+Shift+(",
     "Control+Shift+L", "Control+Shift+l",
+    "Shift+F2", "Control+Shift+F2",
     "Control+PageUp", "Control+PageDown", "Shift+F11"
   ],
   "toolbar": ["Alt+Alt", "F10", "Control+F1"]

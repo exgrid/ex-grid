@@ -50,6 +50,16 @@ function lineOf(report: PivotReport, i: number): string {
     return `${row.role} ${row.labels.map(label => label.text).join('/')} ${report.valueColumns.map((_, c) => report.valueAt(row, c)?.text).join(' ')}`;
 }
 
+// Whether each row field is asked for in an order, which lets a set of it be answered as a window.
+function ordered(changes: Partial<PivotLayoutInput>): readonly boolean[] | undefined {
+    return levelQueryForLayout(layoutOf(changes), 4000, { limit: 300 }).levels?.rows.map(rule => rule.order !== undefined);
+}
+
+// The sum, and its rank in `baseField` beside it.
+function rankedIn(baseField: string): Partial<PivotLayoutInput> {
+    return { values: [{ field: 'Amount', aggregation: 'sum' }, { field: 'Amount', aggregation: 'sum', showValuesAs: 'rankLargestToSmallest', baseField }] };
+}
+
 describe('ADR-0370: a report laid out from Sibling Windows', () => {
     const forms: readonly (readonly [string, Partial<PivotLayoutInput>])[] = [
         ['compact', {}],
@@ -82,6 +92,27 @@ describe('ADR-0370: a report laid out from Sibling Windows', () => {
             expect(read).toBeGreaterThan(3 * 300 * perSibling);
         });
     }
+
+    it('ADR-0780: a field whose Items a Value Field compares, and one below it, are asked for whole, never as windows', () => {
+        expect([ordered({}), ordered(rankedIn('Book')), ordered(rankedIn('Region'))]).toEqual([[false, true], [false, false], [false, false]]);
+        const toggled = { field: 'Region', toggledItems: [textItemKey('East')] };
+        const asked = (value: NonNullable<PivotLayoutInput['values']>[number]): number | undefined =>
+            levelQueryForLayout(createPivotLayout({ rows: [toggled, 'Book'], values: [value] }), 4000).levels?.rows[0]?.toggledItems.length;
+        expect([
+            asked({ field: 'Amount', showValuesAs: 'differenceFrom', baseField: 'Region', baseItem: 'previous' }),
+            asked({ field: 'Amount', showValuesAs: 'percentOfParentTotal', baseField: 'Region' }),
+        ]).toEqual([0, 1]);
+    });
+
+    it('ADR-0888: a set ordered by a Custom Aggregation is never asked for as a window: only the engine computes it', () => {
+        expect(ordered({ values: [{ field: 'Amount', customAggregation: { name: 'X', expression: { divide: ['sum', 'count'] } } }] })).toEqual([false, false]);
+    });
+
+    it('ADR-0782: a field below Σ Values, whose Items stand once in each block, is asked for whole, never as a window', () => {
+        const onRows = (valuesPosition: number): readonly boolean[] | undefined => ordered({ valuesAxis: 'rows', valuesPosition });
+        expect([onRows(0), onRows(1), onRows(2)]).toEqual([[false, false], [false, false], [false, true]]);
+        expect(ordered({ valuesAxis: 'columns', columns: ['Region'], rows: [{ field: 'Book', sort: { direction: 'descending', byValue: 0 } }], valuesPosition: 0 })).toEqual([true]);
+    });
 
     it('ADR-0370: a Pending Row is read by none of the report\'s readings, each refusal naming its parent', async () => {
         const source = new RecordPivotSource(books, fields);
@@ -193,6 +224,18 @@ describe('ADR-0370: a report source over a server that answers Sibling Windows',
         const tabular = layoutOf({ form: 'tabular' });
         const block = await reports.window({ requestId: 'r7', layout: tabular, settings, window: { start: 500, count: 1000 }, maxLeaves });
         expect(texts(block)).toEqual(texts(await everything.window({ requestId: 'e7', layout: tabular, settings, window: { start: 500, count: 1000 } })));
+    });
+
+    it('ADR-0913, PV-116: a rule that needs every figure has no numbers while rows are pending, and one with numbers of its own has them', async () => {
+        const look = { bold: true } as const;
+        const layout = layoutOf({ values: [{ field: 'Amount', aggregation: 'sum', conditionalFormats: [
+            { kind: 'top', count: 10, look }, { kind: 'cell', comparison: 'greaterThan', operand: 5, look },
+            { kind: 'dataBar', colour: '#638EC6', min: { at: 'number', value: 0 }, max: { at: 'number', value: 100 } },
+        ] }] });
+        const some = answered(await new LocalPivotReportSource(serverOver([])).window({ requestId: 'r1', layout, settings, window: at(0), maxLeaves }));
+        expect(some.metadata.conditionalScales).toEqual([{ valueField: 0, rule: 0 }, { valueField: 0, rule: 1, numbers: [] }, { valueField: 0, rule: 2, numbers: [0, 100] }]);
+        const all = answered(await new LocalPivotReportSource(new RecordPivotSource(books, fields)).window({ requestId: 'e1', layout, settings, window: at(0) }));
+        expect(all.metadata.conditionalScales?.[0]?.numbers).toHaveLength(1);
     });
 
     it('ADR-0370: a Copy that reaches Pending Rows is refused by name, and one within the rows answered is the whole report\'s', async () => {

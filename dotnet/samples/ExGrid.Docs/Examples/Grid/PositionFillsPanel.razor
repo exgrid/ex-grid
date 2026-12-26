@@ -1,0 +1,29 @@
+@using ExGrid.Chrome
+
+@* What a panel shows: the fills of its position, in a grid of its own. It is a component, so the fills are made once and what the
+   reader does in the panel is kept while it stands. *@
+<div style="height: @(PositionFill.CaptionPx)px; font-size: 13px">@Caption</div>
+<ExGrid TRow="PositionFill" Rows="_fills" Columns="PositionFill.Columns" Chrome="Chrome" AriaLabel="@Caption" RowHeight="PositionFill.RowPx"
+        HeaderHeight="PositionFill.HeaderPx" ViewportHeight="PositionFill.GridHeightPx(_fills.Count)" ViewportWidth="PositionFill.WidthPx"
+        ShowSelectionSummary="false" />
+
+@code {
+    private Position? _position;
+    private IReadOnlyList<PositionFill> _fills = [];
+
+    /// <summary>The position whose panel this is.</summary>
+    [Parameter, EditorRequired] public Position Position { get; set; } = default!;
+
+    /// <summary>The Chrome of the grid the panel stands in, for the grid in it too.</summary>
+    [Parameter] public IGridChrome? Chrome { get; set; }
+
+    private string Caption => $"{_fills.Count} {(_fills.Count == 1 ? "fill" : "fills")} of {Position.Instrument} for {Position.Trader}";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_position, Position))
+            return;
+        _position = Position;
+        _fills = PositionFill.Of(Position);
+    }
+}

@@ -57,7 +57,7 @@ function publish(work, mark) {
     // ExGrid's build bundles the Script Core from the npm workspace at the root (ADR-0350 section 7, ADR-0370
     // section 9): the sources it bundles, with their times, so the lock file reads as installed, and this checkout's
     // installed packages.
-    for (const part of ['package.json', 'package-lock.json', 'tools/scripts', 'packages/core', 'packages/data', 'packages/blazor']) {
+    for (const part of ['package.json', 'package-lock.json', 'tools/scripts', 'packages/shared', 'packages/core', 'packages/data', 'packages/blazor']) {
         fs.cpSync(path.join(repository, part), path.join(root, part), {
             recursive: true, preserveTimestamps: true, filter: (source) => !/[\\/](node_modules|dist)$/.test(source),
         });

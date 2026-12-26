@@ -1,0 +1,27 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Write">Write in D1</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Clear">Clear D1</MudButton>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = QuarterReport.Document();
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    // The title runs up to the first cell that holds something, and over it again once it is empty.
+    private Task Write() => _sheet!.DoAsync(SheetEdit.Enter(CellAddress.Parse("D1"), "Draft"));
+
+    private Task Clear() => _sheet!.DoAsync(SheetEdit.Clear([CellRange.Parse("D1")]));
+}

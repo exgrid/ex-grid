@@ -1,0 +1,114 @@
+@page "/expivot/chart"
+@using ExGrid.Docs.Examples.Pivot
+
+<DocsPage Product="ExPivot" Title="Chart a report"
+          Lead="A Pivot Chart draws the report a layout makes: its rows in their order, under its filters and with its figures, and never a total beside the Items it adds up. Bars by default, side by side, on top of one another or lying across; lines where you say so.">
+
+    <DocsSection Title="A chart that follows the pivot">
+        <p>
+            Drag a field, hide an Item, sort by a value or close a region, and the chart shows what the table shows. Click a
+            bar: a closed region opens in both, and a country's bar closes its region again.
+        </p>
+        <DocsExample Builtin="typeof(ReportChart)" Mud="typeof(ReportChartMud)" Files="@(["Examples/Pivot/Sales.cs"])" CodeOpen="true" />
+        <p>
+            Install <code>ExPivot.Chart</code> (<code>dotnet add package ExPivot.Chart --prerelease</code>) or
+            <code>@@ex-grid/pivot-chart</code> (<code>npm install @@ex-grid/pivot-chart</code>) beside the pivot's and the
+            chart's own packages. It draws nothing: it answers a <b>Chart Definition</b>, which
+            <a href="exchart">ExChart</a> draws under whichever Chrome your page uses, and which is yours to add a series to,
+            place anywhere or hand to a chart on another page.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="What becomes a bar">
+        <ul>
+            <li>
+                <b>A row is a position when the report has no row under it</b>: an Item of the innermost row field, or a
+                closed one. Subtotals and grand totals are left out, in every report form. Where several fields stand in
+                Rows, the innermost Item is the name under the bar and the outer ones are said once under
+                <a href="exchart/series#names-in-groups">their group</a>, as in Excel; the tooltip says it whole,
+                <code>Europe / Germany</code>.
+            </li>
+            <li>
+                <b>A column Item is a series</b>, and so is each Value Field, wherever Σ Values stands. Each Value Field has a
+                panel of its own, because a sum of money and a count have no axis in common, and one column Item has one
+                colour in all of them.
+            </li>
+            <li>
+                <b>An empty cell has no bar.</b> No record stands behind it, so it is neither a zero nor a missing value.
+            </li>
+            <li>
+                <b>Figures are written by the Value Field's number format</b>, with the invariant separators every chart
+                writes; names are the report's own labels, in its culture and words.
+            </li>
+            <li>
+                <b>What the picture cannot show is said under it</b>: the report filters that hide something, how many
+                figures are error values, and why something asked for was not drawn.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Only what adds up is stacked">
+        <p>
+            With <code>Stack</code> (<code>stack</code>) the column Items stand on top of one another, and the Stack's total is
+            the report's own row total. That holds for a Sum, a Count and a Count Numbers, as they are, as a percentage of the
+            grand total or as a percentage of their row. An average, a minimum or a percentage of a column does not add up to
+            anything the report says, so it stays side by side, and a note says so. Change Sum of Revenue to an average in the
+            Example above, with its bars on top of one another, to see it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Dates in time and a line for an average">
+        <p>
+            <code>Across</code> (<code>across</code>) puts a row field of dates or numbers at the values its Items stand for,
+            on an axis with calendar ticks, in place of names side by side. <code>ValueField</code> (<code>valueField</code>)
+            is asked for each Value Field and answers what differs for it: a line instead of bars, a panel shared with another
+            Value Field, the right-hand axis, whether it is stacked, or that it is not drawn.
+        </p>
+        <DocsExample Title="Revenue by day, with the average sale under it" Builtin="typeof(ReportChartInTime)" Mud="typeof(ReportChartInTimeMud)"
+                     Files="@(["Examples/Pivot/Sales.cs"])" />
+        <p>
+            A year, a quarter or a month declared as a part of a date is a name: <code>Mar</code> of no particular year has no
+            place in time. So are several row fields together. The chart then keeps the names, and a note says why.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Read once or followed">
+        <ul>
+            <li>
+                <b><code>PivotChart.ReadAsync</code></b> (<code>readPivotChart</code>) asks a report source for the whole report
+                of a layout once, one Report Version, and answers its chart. On a server it needs no component.
+            </li>
+            <li>
+                <b><code>PivotChartFollower</code></b> (<code>followPivotChart</code>) keeps a chart: give it every layout, and
+                it tells you every chart, asking again when the data changes. The newest layout's chart is the one that
+                stands, whichever answer comes back first, and changes that arrive faster than a report is computed are
+                asked about together. A report that is refused leaves the last chart standing, and you are told why.
+            </li>
+            <li>
+                <b>Give the chart a report source of its own</b> over the same Pivot Source, as the Example does. A report
+                source holds the versions its one reader still needs and knows what changed since that reader last looked.
+            </li>
+        </ul>
+        <p>
+            A reading that cannot be made is refused by name: a <code>PivotChartException</code>
+            (<code>PivotChartError</code>) with the source's own refusal in it, or <code>TooManyRows</code> past 1,048,576 rows.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="From a bar back to the report">
+        <p>
+            A click on a bar or a point says its series and its position. <code>CellOf</code> (<code>cellOf</code>) answers the
+            row and the value column of the report it was read from. The Example opens and closes the row's Item with them;
+            <code>chart.Metadata.DetailsQuery(cell.Row, cell.ValueColumn)</code> (<code>pivotReportDetailsQuery</code>) is the
+            question for the records behind the bar, as Show Details asks it. What a click does is yours to say.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="API">
+        <ApiTable Type="typeof(global::ExPivot.Chart.PivotChart)" />
+        <ApiTable Type="typeof(global::ExPivot.Chart.PivotChartFollower)" />
+        <ApiTable Type="typeof(global::ExPivot.Chart.PivotChartOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Chart.PivotChartValueOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Chart.PivotChartCell)" />
+    </DocsSection>
+</DocsPage>

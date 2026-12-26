@@ -1,24 +1,13 @@
-// `npm run coverage`: every package's layers 1 and 2 in one Vitest run, each package as a project under its own
-// configuration, with V8's coverage of the shipped sources (ADR-0041). One run, not one per package, because a
-// package's tests read its neighbours' sources (the Script ExSheet's tests run the core's), and the figure counts
-// every test against every shipped line, as ReportGenerator's merge does for the .NET suites. CI runs it in a job of
-// its own beside the script-core job's `npm test`, which stays the gate; `summary.mjs` turns its report into the table
-// per product.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+// `npm run coverage`: `npm test`'s run (../test/vitest.config.mjs) with V8's coverage of the shipped sources (ADR-0041).
+// One run, not one per package, because a package's tests read its neighbours' sources (the Script ExSheet's tests run
+// the core's), and the figure counts every test against every shipped line, as ReportGenerator's merge does for the .NET
+// suites. CI runs it in a job of its own beside the script-core job's `npm test`, which stays the gate; `summary.mjs`
+// turns its report into the table per product.
+import { mergeConfig } from 'vitest/config';
+import tests from '../test/vitest.config.mjs';
 
-const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-// The packages `npm test -w packages` runs: the workspaces under packages/, as the root's package.json lists them.
-const packages = JSON.parse(fs.readFileSync(path.join(workspace, 'package.json'), 'utf8')).workspaces.filter(
-    (entry) => entry.startsWith('packages/'),
-);
-
-export default defineConfig({
-    root: workspace,
+export default mergeConfig(tests, {
     test: {
-        projects: packages,
         coverage: {
             provider: 'v8',
             // What ships: each package's src/. Never its tests, a differential's harness, or a sample.

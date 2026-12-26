@@ -66,9 +66,10 @@ test('what a test changed through the harness is put back when it ends (ADR-0056
     // spec-lint: early-read: reads only what this evaluate itself scrolls, selects and focuses; the pointer move before it changes none of that
     const moved = await page.evaluate(() => {
         window.scrollTo(0, 400);
-        getSelection().selectAllChildren(document.querySelector('h1'));
+        // The keyboard first: in Safari a button that takes it drops the selection.
         const buttons = document.querySelectorAll('button');
         buttons[buttons.length - 1].focus();
+        getSelection().selectAllChildren(document.querySelector('h1'));
         return { scrolled: scrollY, selected: !getSelection().isCollapsed };
     });
     expect(moved.scrolled, 'the page scrolls at this size, or the next test checks nothing').toBeGreaterThan(0);
@@ -76,19 +77,21 @@ test('what a test changed through the harness is put back when it ends (ADR-0056
     left.changes = true;
 });
 
-test('the next test finds none of it (ADR-0056) @blazor', async ({ page }) => {
+test('the next test finds none of it (ADR-0056) @blazor', async ({ page, browserName }) => {
     leftBy('changes');
     await openFeatures(page);
     const found = await page.evaluate(async () => ({
         writeTextIsNative: Function.prototype.toString.call(navigator.clipboard.writeText).includes('[native code]'),
         probe: document.body.style.getPropertyValue('--harness-probe'),
-        clipboardRead: (await navigator.permissions.query({ name: 'clipboard-read' })).state,
+        clipboardRead: await navigator.permissions.query({ name: 'clipboard-read' }).then((status) => status.state, (refused) => refused.name),
         width: innerWidth,
         scrolled: scrollY,
         selected: getSelection().rangeCount > 0 && !getSelection().isCollapsed,
     }));
     expect(found).toEqual({
-        writeTextIsNative: true, probe: '', clipboardRead: 'prompt', width: 1280, scrolled: 0, selected: false,
+        writeTextIsNative: true, probe: '', width: 1280, scrolled: 0, selected: false,
+        // Safari and Firefox know no such permission, so none can have been left granted.
+        clipboardRead: browserName === 'chromium' ? 'prompt' : 'TypeError',
     });
     // Back to no delay on the Server host; WebAssembly has no round trip to set.
     expect(await roundTrip()).toBe(SERVER ? 0 : null);

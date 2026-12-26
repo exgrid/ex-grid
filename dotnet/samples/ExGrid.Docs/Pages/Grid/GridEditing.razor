@@ -56,6 +56,82 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Choices, numbers and checkboxes">
+        <p>
+            Say how a column's cells are written and the user stops typing what they could pick. Set <code>Editor</code>
+            on an editable column (<code>editor</code> in ExGrid for React):
+        </p>
+        <ul>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Choice(choices)</code></strong>
+                (<code>{ kind: 'choice', choices }</code>) lists the choices under the editor as it opens. Typing narrows
+                them: those that begin with the text come first, then those that hold it, in either case of letter. <kbd>↑</kbd>
+                and <kbd>↓</kbd> move the mark, and <kbd>Enter</kbd> or <kbd>Tab</kbd> writes the marked choice and moves
+                on; a press on a choice writes it and stays. <kbd>Escape</kbd> closes the list and a second one leaves the
+                edit; <kbd>Alt</kbd>+<kbd>↓</kbd> shows the list again. A text that is none of the choices is held in the
+                editor with the reason, unless you pass <code>allowOther: true</code>: the list then marks nothing until
+                an arrow does, and what was typed is what is written. A list shows at most 200 choices at once and says how
+                many there are. Give a function of the row for choices that differ by row, or that a server
+                holds: it is asked once as the edit opens, and a commit made before the answer waits for it.
+                If the answer fails, nothing is written and the editor says so; editing the cell again asks again.
+            </li>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Number(min, max, step)</code></strong>
+                (<code>{ kind: 'number', min, max, step }</code>) opens on the number whole, whatever the cell's format
+                rounds or adds, and reads what is typed in the grid's culture. Text that is no number, or lies outside the
+                bounds, is held in the editor with the reason. With a <code>step</code>, <kbd>↑</kbd> and <kbd>↓</kbd> step
+                the number after <kbd>F2</kbd>; while typing over a value they commit and move, as in any cell.
+            </li>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Checkbox</code></strong> (<code>{ kind: 'checkbox' }</code>) paints a
+                checkbox in each cell. A press on it, or <kbd>Space</kbd> on its cell, writes the opposite at once; no
+                editor opens. A Blank is painted as neither, and becomes true. A row whose <code>EditableWhen</code> answers no paints it
+                disabled.
+            </li>
+        </ul>
+        <p>
+            <strong>Your handler parses nothing.</strong> <code>GridEditIntent.Read</code> (<code>intent.read</code>) is the
+            value the text was read as: a <code>decimal</code>, a <code>bool</code>, a choice's text, or null for an
+            emptied cell. The column's own <code>validate</code> still has the last word, and is asked only about text the
+            editor could read. A cell that is emptied is a Blank, which no editor refuses: refuse it there where a value is
+            required. A paste and a fill still arrive as text in <code>OnPaste</code>, for you to judge.
+        </p>
+        <DocsExample Title="An order ticket" Builtin="typeof(ColumnEditors)" Mud="typeof(ColumnEditorsMud)"
+                     Files="@(["Examples/Grid/DeskOrder.cs"])">
+            Press <kbd>F2</kbd> on a side, or type <code>s</code>. Open a venue on two rows: the choices follow the
+            instrument. Type <code>50</code> into a quantity to see a bound refused, and press <kbd>F2</kbd>
+            and <kbd>↑</kbd> on a limit. Order 3 is filled, so its checkbox takes no press.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Dates">
+        <p>
+            <strong><code>ColumnEditor&lt;TRow&gt;.Date(min, max)</code></strong>
+            (<code>{ kind: 'date', min, max }</code> in ExGrid for React, the two days written <code>yyyy-MM-dd</code>) puts
+            a calendar under a date as its edit opens. A press on a day writes it. Typing goes on working, in ISO's
+            form or in the order the grid's culture writes a date, and the calendar follows what is typed.
+        </p>
+        <p>
+            From the keyboard, <kbd>Alt</kbd>+<kbd>↓</kbd> starts choosing: the arrows move by a day and a
+            week, <kbd>Home</kbd> and <kbd>End</kbd> to the ends of the week, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by a
+            month and with <kbd>Shift</kbd> by a year. The editor shows the day as you go,
+            and <kbd>Enter</kbd> or <kbd>Tab</kbd> writes it. <kbd>Escape</kbd> puts back what was typed and closes the calendar, and a
+            second one leaves the edit. An empty cell starts from today, by the browser's clock.
+        </p>
+        <p>
+            The week starts on the day the culture starts it on, and the names are the culture's. Days
+            outside <code>min</code> and <code>max</code> are struck out, and one typed is refused with the reason. For a
+            date and time, the time is kept as another day is chosen. <code>Read</code> is then
+            a <code>DateOnly</code> or a <code>DateTime</code>, by the column's <code>DateType</code>; in React
+            a <code>Temporal.PlainDate</code> or a <code>Temporal.PlainDateTime</code>. A column of instants
+            (<code>DateTimeOffset</code>) takes no date editor, because its day depends on the zone it is read in.
+        </p>
+        <DocsExample Title="Trade and settlement dates" Builtin="typeof(DateEditors)" Mud="typeof(DateEditorsMud)">
+            Double-click a trade's date and press another day. Settlements take only the days from 15 December to 15
+            January. Choose another day for a booking and its time stays.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Validation">
         <p>
             A column's <code>validate</code> delegate judges each commit and answers an <code>EditVerdict</code>:
@@ -64,6 +140,7 @@
             <li><code>EditVerdict.Accept</code> — apply it.</li>
             <li><code>EditVerdict.Reject(message)</code> — the editor stays open with the text, and nothing is raised. For text that cannot be read at all.</li>
             <li><code>EditVerdict.Flag(message)</code> — the edit goes through, and the cell is marked as an error. For a value that can be read but needs a second look.</li>
+            <li><code>EditVerdict.Discard</code> — the edit ends as <kbd>Escape</kbd> ends it: nothing is raised, and the grid says nothing. For an entry you asked your user about, who chose Cancel.</li>
         </ul>
         <p>
             A verdict judges the typed text before anything is raised. A rule that has to be checked against your
@@ -75,7 +152,8 @@
             <code>ValidatorFor</code> is what a column's <code>validate</code> is set to, and after you apply
             changes, <code>Evaluate</code> re-judges the rows so that a pasted value wears the same mark as a typed
             one. Bind its <code>State</code> and <code>Message</code> to the grid's <code>CellState</code> and
-            <code>CellMessageOf</code>; rest the pointer on a flagged cell to read why. The message is drawn in the
+            <code>CellMessageOf</code>; rest the pointer on a flagged cell, or the Focus, to read why. The message makes way
+            for a menu, a dialog or a Cell Button's popover opened over it, and is back when that closes. The message is drawn in the
             error colour because the cell is in <code>Error</code>; a message on a cell in any other state is drawn
             as a plain description (see <a href="exgrid/appearance#visual-tokens">Cell States</a>).
         </p>
@@ -256,9 +334,8 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
             </li>
             <li>
                 <strong><kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd></strong> (or
-                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) are forwarded as <code>OnUndo</code> and <code>OnRedo</code>. The history is yours, because only your application sees
-                every change, including those made outside the grid. Each gesture arrives as one intent, so keeping
-                one step per intent makes a paste of a thousand cells one <kbd>Ctrl</kbd>+<kbd>Z</kbd>. While the
+                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) ask the history you give the grid, or are forwarded as
+                <code>OnUndo</code> and <code>OnRedo</code>: see <a href="exgrid/editing#undo-and-redo">Undo and redo</a>. While the
                 editor is open, <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo the typing
                 instead, and never reach your history. That is the edit's own history, which the grid keeps over the
                 editor and the Formula Bar alike: characters typed one after another are undone together, and a
@@ -269,7 +346,7 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         </ul>
         <p>
             In ExGrid for React the same are <code>showFillHandle</code>, <code>onPaste</code>, <code>onFill</code>,
-            <code>onClear</code>, <code>onUndo</code> and <code>onRedo</code>, and a refused gesture reaches
+            <code>onClear</code>, <code>history</code>, <code>onUndo</code> and <code>onRedo</code>, and a refused gesture reaches
             <code>onRefused</code> as <code>{ kind: 'paste', reason }</code>. A column's <code>validate</code> answers
             <code>{ kind: 'accept' }</code>, or <code>'reject'</code> or <code>'flag'</code> with a message.
         </p>
@@ -277,9 +354,249 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                      Files="@(["Examples/Grid/Position.cs"])">
             Type <code>200000</code> into a quantity to see a flag, or <code>abc</code> to see a rejection. Select a
             few cells and press <kbd>Ctrl</kbd>+<kbd>D</kbd>, drag the fill handle, press <kbd>Delete</kbd> on
-            traders, then undo each step. A paste that holds text a quantity or a price cannot hold is refused whole
+            traders, then undo each step with <kbd>Ctrl</kbd>+<kbd>Z</kbd> or the button. A paste that holds text a quantity or a price cannot hold is refused whole
             with <code>Refuse()</code>, and the Example names the text, rather than writing the cells around it.
         </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Adding and deleting rows">
+        <p>
+            Give the grid <code>OnInsertRows</code> and the user adds rows with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd>
+            (or <kbd>Ctrl</kbd> and the number pad's <kbd>+</kbd>), above the selection and as many as it has rows, as in
+            Excel. The right-click menu gains <em>Insert rows above</em> and <em>Insert rows below</em>. Give it
+            <code>OnDeleteRows</code> and <kbd>Ctrl</kbd>+<kbd>-</kbd> and <em>Delete rows</em> ask for every row the
+            selection touches to go. Without a handler its key is the page's and its commands are not there.
+        </p>
+        <p>
+            The rows are yours, so the grid only asks. <code>GridSource.From</code> does the rest:
+            <code>InsertRowsBefore</code> and <code>InsertRowsAfter</code> put yours beside a row, <code>OwnRowsAt</code> reads the rows an intent names, and
+            <code>DeleteRows</code> takes them out. Say what you did with <code>intent.Added(rows)</code> or
+            <code>intent.Deleted()</code>, and the grid goes to the first new row, or to the row that took a deleted one's
+            place, and says how many aloud. Say nothing where you did nothing: a user you asked, who said no, stays where
+            they were.
+        </p>
+        <ul>
+            <li>
+                <strong>A sort and a filter still hold.</strong> A new row stands where its values put it, and the grid
+                goes there. Where the filter leaves it out, the grid says so rather than leave the user looking.
+            </li>
+            <li>
+                <strong>The handler can wait for a server.</strong> The keys pressed meanwhile wait too, so what is typed
+                next goes into the new row. A source that fetches says where the row stands with
+                <code>intent.AddedAt(position)</code>.
+            </li>
+            <li>
+                <strong>Make the new row's key yourself</strong>, as here, or with a UUID: a row needs one before a server
+                has given it any.
+            </li>
+            <li>
+                <strong>Whole columns name no rows</strong>: with some selected, both are refused, and the grid says why.
+                Group rows, subtotals and <code>trailingRows</code> are never deleted.
+            </li>
+            <li>
+                <strong>Both can be undone.</strong> Give the source and the grid one
+                <a href="exgrid/editing#undo-and-redo">undo history</a>, as here, and there is less to ask the user before
+                deleting.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React these are <code>onInsertRows</code> and <code>onDeleteRows</code>, whose handler may return
+            a promise, and the source's <code>insertRows(rows, { before })</code>, <code>ownRowsAt</code> and
+            <code>deleteRows</code>.
+        </p>
+        <DocsExample Title="Orders added and deleted" Builtin="typeof(AddingRows)" Mud="typeof(AddingRowsMud)"
+                     Files="@(["Examples/Grid/Order.cs"])">
+            Select a cell, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd> and type: the entry goes into the new order.
+            Select three rows and press it again for three. <kbd>Ctrl</kbd>+<kbd>-</kbd> takes them out, and a right click
+            offers the same. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings deleted orders back where they stood.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Saving changes together">
+        <p>
+            Where your page has a Save button, let the source keep count. <code>source.TrackUnsaved()</code> answers its
+            <strong>unsaved changes</strong>: every row the user has added, changed or deleted since the last save,
+            whether they typed, pasted, filled, replaced or cleared. They are in the source already, so a sort, a filter and a
+            total read them; only the server has not been told.
+        </p>
+        <ul>
+            <li>
+                <code>Current</code> is what to send: <code>Added</code>, <code>Changed</code> with the row before and after,
+                and <code>Deleted</code>. A row is there once, whatever was done to it, and one typed back to what it was is
+                not there at all.
+            </li>
+            <li>
+                <code>Saved(taken)</code> says the server has what you sent. Nobody has to stop typing while it answers: what
+                is changed meanwhile stays unsaved. If the save fails, call nothing, and nothing is lost.
+            </li>
+            <li>
+                <code>CommitEditAsync()</code>, on the grid, takes in what still stands in the editor. Await it first when Save is pressed: it answers
+                false where your column's check keeps the editor open.
+            </li>
+            <li>
+                <code>Discard()</code> puts every row back, the deleted ones where they stood. With an
+                <a href="exgrid/editing#undo-and-redo">undo history</a> it is one step, so what was discarded by mistake comes
+                back, unsaved as it was.
+            </li>
+            <li>
+                <code>CellState</code> marks the cells not saved yet with the corner of a modified cell: hand it to the grid's
+                <code>CellState</code>.
+            </li>
+        </ul>
+        <p>
+            <strong>Live data goes on underneath.</strong> Where it reaches a row the user has changed, the server's newest row
+            is taken and the user's own values stay on top, and <code>Overtaken</code> says that it happened. In C# you say
+            how with one function,
+            <code>TrackUnsaved((mine, start, theirs) => theirs with { Price = mine.Price == start.Price ? theirs.Price : mine.Price })</code>;
+            without one, such a change is refused rather than either side lost. A row the server deletes under the user's change is told in
+            <code>Lost</code>. Two people who change the same value are yours to settle: your server knows which came first.
+        </p>
+        <p>
+            In ExGrid for React, make the source with <code>GridSource.from(rows, { rowKey, trackUnsaved: true })</code> and read
+            <code>source.unsaved</code> with <code>useSyncExternalStore</code>, as here. Rows that are plain objects are put
+            together with live data property by property, so they need no function.
+        </p>
+        <DocsExample Title="Orders saved together" Builtin="typeof(SavingTogether)" Mud="typeof(SavingTogetherMud)"
+                     Files="@(["Examples/Grid/Order.cs"])">
+            Change a few cells, add an order and delete one, then press <strong>Save</strong> and go on typing: the server takes a moment, and
+            what you type meanwhile is not saved with the rest. <strong>Discard</strong> puts the orders back.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Undo and redo">
+        <p>
+            Give the grid a <strong>history</strong>, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo
+            and redo. <code>GridUndoStack</code> is one, ready made. Give the same object to the source, which records what
+            your handlers write in it, and to the grid, which asks it on the keys:
+        </p>
+        <pre class="docs-code"><code>// Blazor
+private readonly GridUndoStack _history = new();
+_source = GridSource.From(rows, row =&gt; row.Id);
+_source.History = _history;
+&lt;ExGrid Source="_source" History="_history" OnEdit="edit =&gt; _source.ReplaceRow(edit.Row, …)" … /&gt;
+
+// React
+const history = new GridUndoStack();
+const source = GridSource.from(rows, { rowKey: row =&gt; row.id, history });
+&lt;ExGrid source={source} history={history} onEdit={edit =&gt; { source.replaceRow(edit.row, …); }} … /&gt;</code></pre>
+        <ul>
+            <li>
+                <strong>One gesture is one step.</strong> An edit, a paste of five hundred rows, a fill, a
+                <kbd>Delete</kbd>, a Replace All, rows added or deleted, or an Action's press is undone by one
+                <kbd>Ctrl</kbd>+<kbd>Z</kbd>, however many rows your handler writes and however it writes them: the grid runs the handler inside the history's
+                <code>AsOneStep</code>. A new step empties what could be redone.
+            </li>
+            <li>
+                <strong>The grid shows what came back.</strong> The cells a step changed are selected, wherever a sort or a filter
+                has put them since, the first is brought into view, and the live region says how many there are, and whether some
+                are out of sight behind a filter, a closed group or a hidden column. It does the same for a step your own button
+                takes with <code>history.UndoAsync()</code>, and leaves the keyboard where it was. While an edit is open nothing
+                moves.
+            </li>
+            <li>
+                <strong>Deleted rows come back where they stood</strong>, beside the row they followed, and added rows go. Where the
+                source keeps the <a href="exgrid/editing#saving-changes-together">unsaved changes</a>, a deleted row comes back with
+                what the server has changed in it meanwhile, never an old price. A row you added that somebody has changed since is not taken out: the grid names the cell instead. In a tree, a row that
+                others now stand under stays too.
+            </li>
+            <li>
+                <strong>Live changes are not steps, and an undo does not take them back.</strong> A row that a feed has replaced
+                since keeps what the feed wrote, and only what the step wrote is taken back. If somebody else has since written in
+                the same cell, nothing of the step is written, the grid names the cell, and the next <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+                reaches the step before. In React this works for rows that are plain objects; for rows of a class, and always in
+                Blazor, you say how a row is put back, with <code>RestoreRow</code> (<code>restoreRow</code>). Compute a figure
+                such as a value or a P&amp;L in the column rather than keeping it in the row: kept there, it moves with every
+                price and stands in the undo's way.
+            </li>
+            <li>
+                <strong>A step of your own</strong> goes into the same stack with <code>Record</code>: a row added by a dialog, an
+                edit a server holds. It is undone in its turn, between the edits made before and after it. Its undo may answer
+                later, and may be refused with a message, which the grid says; the user's inputs wait for the answer, and a
+                second <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes its turn after it.
+            </li>
+            <li>
+                <strong>Saving an undo.</strong> <code>OnEdit</code> is not raised for one. If you save each edit, save what a
+                step put back from the source's <code>RowsRestored</code> (<code>onRestored</code> in React), which carries each
+                row before and after. If you save <a href="exgrid/editing#saving-changes-together">changes together</a>, there is
+                nothing to do: an undo is one more unsaved change, and undoing the change itself leaves nothing to save.
+            </li>
+            <li>
+                <strong>A button of your own</strong> reads <code>CanUndo</code> and hears <code>Changed</code>; in React,
+                <code>useSyncExternalStore(history.subscribe, () =&gt; history.canUndo)</code>. The answer to
+                <code>UndoAsync()</code> says if the step was refused, which is then yours to show.
+            </li>
+        </ul>
+        <DocsExample Title="Undo under live prices" Builtin="typeof(UndoLive)" Mud="typeof(UndoLiveMud)"
+                     Files="@(["Examples/Grid/LiveOrderDesk.cs", "Examples/Grid/BlotterOrder.cs"])">
+            Type into a Quantity, press <strong>Add an order</strong>, then change a Trader. Scroll away and press
+            <kbd>Ctrl</kbd>+<kbd>Z</kbd> three times: each step goes back in its order, the grid brings its cell into view, and the
+            prices that moved meanwhile stay as they are. <kbd>Ctrl</kbd>+<kbd>Y</kbd> does them again.
+        </DocsExample>
+        <h3>When a store holds your data</h3>
+        <p>
+            An application on Redux, Zustand or Fluxor already has one owner for its rows, and often a history:
+            <code>redux-undo</code> and <code>zundo</code> add one. Do not add a second. <strong>Give the grid the store's
+            history</strong>, an object of <code>canUndo</code>, <code>canRedo</code>, <code>undo</code> and <code>redo</code>
+            (<code>IGridHistory</code> in Blazor), and give the source none. <kbd>Ctrl</kbd>+<kbd>Z</kbd> then dispatches the
+            store's undo, whether the last change came from the grid or from anywhere else on the page.
+        </p>
+        <p>
+            When the store changes, hand its rows to the source with <code>replaceAll</code> and say whose the change is:
+            <code>by: 'user'</code> for the user's own, which reaches the grid at once and is not marked as somebody else's
+            change, and <code>'undo'</code> or <code>'redo'</code> for a step, whose cells the grid then selects
+            (<code>GridChangeBy</code> in Blazor). Keep it in the store's state beside the rows. Left out, the change is taken for
+            live data. A store's undo puts back its whole state, so keep live prices out of the part of it that has the history.
+        </p>
+        <DocsExample Title="Undo through the application's store" Builtin="typeof(UndoStore)" Mud="typeof(UndoStoreMud)"
+                     Files="@(["Examples/Grid/OrderStoreGrid.cs", "Examples/Grid/OrderStore.cs", "Examples/Grid/BlotterOrder.cs"])">
+            The orders live in the store, and the grid only reports and shows. Type into a Trader, press
+            <strong>Halve every quantity</strong>, then press <kbd>Ctrl</kbd>+<kbd>Z</kbd> in the grid twice: the first takes back
+            the button's change, the second your typing.
+        </DocsExample>
+        <h3>When a server holds your data</h3>
+        <p>
+            The grid then holds the rows around the ones on screen, and an undo can concern any other.
+            <strong>Let the server take it.</strong> Record a step whose undo and redo ask the server, and keep in the step
+            only what names the write: the server's own number for it, or the row's key, the column and both values. A step
+            is then as small for a million rows as for one.
+        </p>
+        <ul>
+            <li>
+                <strong>The server compares, and may refuse.</strong> It alone knows whether somebody has written in the cell
+                since. Answer the refusal with a message, and the grid says it.
+            </li>
+            <li>
+                <strong>After a write, read the rows again</strong> with the fetching source's <code>ReadAgainAsync</code>
+                (<code>readAgain</code>), and end your <code>OnEdit</code> when it ends. The typed text stands in its cell until
+                the row that holds it has arrived. Name the row's key, and the user's own write is not marked as somebody
+                else's change.
+            </li>
+            <li>
+                <strong>After an undo, ask where it went</strong> with <code>ReadRestoredAsync</code>
+                (<code>readRestored</code>). Your function answers the page asked for, and with it the row numbers and
+                columns of the cells the server put back, under the Sort and the Filter of the question. The grid selects them and
+                scrolls to the first, however far away it stands. Cells that the Filter hides are said to be hidden.
+                When the undo took an added row out again, answer <code>WentFrom</code> (<code>wentFrom</code>), the row number it
+                had, and the grid goes to the row that is there now.
+            </li>
+            <li>
+                <strong>Answer an <code>OrderToken</code></strong> with each page, and change it only when the order of the rows
+                changes. The user's Selection then survives a write that moves nothing.
+            </li>
+        </ul>
+        <DocsExample Title="Undo over 100,000 orders on a server" Builtin="typeof(UndoServer)" Mud="typeof(UndoServerMud)"
+                     Files="@(["Examples/Grid/ServerOrderDesk.cs", "Examples/Grid/OrderServer.cs", "Examples/Grid/BlotterOrder.cs"])">
+            The server is simulated, and each question to it takes a fifth of a second. Type into a Quantity, scroll far away or
+            sort by Quantity, and press <kbd>Ctrl</kbd>+<kbd>Z</kbd>: the grid goes to where the order stands now.
+            <strong>Halve every quantity</strong> is one step too, of 100,000 cells. To see a refusal, type into a Quantity, press
+            <strong>Somebody else edits that order</strong>, and undo.
+        </DocsExample>
+        <h3>Your own keys</h3>
+        <p>
+            <code>OnUndo</code> and <code>OnRedo</code> (<code>onUndo</code>, <code>onRedo</code>) are still there: the grid
+            forwards the keys, does nothing else, and leaves a key to the browser where you do not hear it. Give the grid a history
+            or these, not both: it is refused as the grid is mounted, since a key has one owner.
+        </p>
     </DocsSection>
 
     <DocsSection Title="A column that asks the row">
@@ -403,7 +720,8 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                 in the Window answers the key of the edited or pressed row. It may have left the data or only been
                 scrolled out of a pushed or fetched Window; bring it back into view and commit or press again, or
                 press <kbd>Escape</kbd>. Without a Row Key, an open edit whose row left the Window goes, and
-                <code>OnEditDiscarded</code> says <code>RowLeftTheWindow</code>. An editor that holds nothing typed —
+                <code>OnEditDiscarded</code> says <code>RowLeftTheWindow</code>. Rows in memory never leave the Window, so
+                an edit of one is entered however far the rows were scrolled since. An editor that holds nothing typed —
                 opened with <kbd>F2</kbd>, a double-click or a press into the Formula Bar, its text still the cell's
                 value — is not kept waiting for its row: it holds a copy of your data, which the grid does not keep,
                 so when a Window without its row comes in, it closes as <kbd>Escape</kbd> would close it. Without a Row
@@ -502,5 +820,12 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         <ApiTable Type="typeof(ExGrid.Clipboard.GridClearIntent)" />
         <ApiTable Type="typeof(ExGrid.Cells.GridEditIntent<>)" />
         <ApiTable Type="typeof(ExGrid.Cells.GridOverwriteNotice)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridUndoStack)" />
+        <ApiTable Type="typeof(ExGrid.Undo.IGridHistory)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridStepOutcome)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestored<>)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredPage<>)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredCells)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredRun)" />
     </DocsSection>
 </DocsPage>

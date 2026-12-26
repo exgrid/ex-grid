@@ -485,13 +485,13 @@
       "saying": "\"steps\" has no column \"pnl\"; its columns are x, y."
     },
     {
-      "name": "ADR-0344: a date with a time of day is no position on a dates axis",
+      "name": "ADR-0344: a number is no position on a dates axis",
       "sourceThin": {
-        "table": "times",
+        "table": "words",
         "query": {
-          "data": "times",
-          "x": "at",
-          "y": "v",
+          "data": "words",
+          "x": "x",
+          "y": "y",
           "values": "dates",
           "from": null,
           "to": null,
@@ -500,7 +500,38 @@
         "version": 0
       },
       "throws": "chartSpecRefused",
-      "saying": "Row 2 of \"times\" holds \"01/02/2026 12:30:00\" across, and the axis needs a date."
+      "saying": "Row 1 of \"words\" holds \"1\" across, and the axis needs a date."
+    },
+    {
+      "name": "ADR-0816: a time of day is a position on a dates axis, and a range of times holds the rows between them",
+      "sourceThin": {
+        "table": "times",
+        "query": {
+          "data": "times",
+          "x": "at",
+          "y": "v",
+          "values": "dates",
+          "from": 739617.5,
+          "to": null,
+          "pixels": 3
+        },
+        "version": 0
+      },
+      "expect": [
+        {
+          "at": "rows",
+          "is": [
+            {
+              "x": 739617.5208333334,
+              "y": 2
+            }
+          ]
+        },
+        {
+          "at": "thinned",
+          "empty": true
+        }
+      ]
     },
     {
       "name": "ADR-0344: a value that is no number is refused, naming its row",
@@ -709,6 +740,68 @@
       }
     },
     {
+      "name": "ADR-0900: a series with a stack is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "stack": "Book"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0905: a series that says what having no row means is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow says what a row that is not there means, and a Chart Source leaves out rows that are.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a series with a priceRange is refused by path, before any source is asked",
       "spec": {
         "version": 1,
@@ -735,6 +828,36 @@
       "refused": {
         "path": "series[0].kind",
         "message": "series[0].kind \"priceRange\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0344, ADR-0750: a series with an amount is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "amount",
+            "data": "steps",
+            "x": "x",
+            "y": "y"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"amount\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
         "asked": 0
       }
     },
@@ -851,6 +974,99 @@
       "refused": {
         "path": "surface",
         "message": "surface needs every point of its grid or its mesh, which a Chart Source does not thin; a chart read from one draws series.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0906: a heat map needs every row, and is refused before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y"
+          }
+        ],
+        "heatMap": {}
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "heatMap",
+        "message": "heatMap draws a cell for each row, and a Chart Source leaves rows out; a chart read from one draws lines.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0907: a distribution read from a Chart Source is refused at its kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "distribution",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "whiskers": "extremes"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"distribution\" needs every value of its boxes, and a Chart Source leaves rows out; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0908: a span read from a Chart Source is refused at its kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "span",
+            "data": "steps",
+            "x": "x",
+            "from": "x",
+            "to": "y"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"span\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
         "asked": 0
       }
     },

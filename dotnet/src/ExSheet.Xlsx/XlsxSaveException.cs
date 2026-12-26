@@ -1,4 +1,5 @@
 using ExGrid.Data.Xlsx;
+using ExSheet.Engine;
 
 namespace ExSheet.Xlsx;
 
@@ -29,8 +30,8 @@ public enum XlsxSaveRefusal
     /// A Formula that cannot be written as Excel stores it, or as Excel takes it: its text is longer than Excel's 8,192
     /// characters, holds a text constant longer than 255, nests its calls deeper than 64 levels or makes one with more than
     /// 255 arguments; it holds half of a surrogate pair, which a file cannot carry; it reads a Sheet the Workbook does not have
-    /// (Excel would read another workbook's); it calls a name a <c>LET</c> binds or a <c>LAMBDA</c> takes, which ExSheet
-    /// reads as an unknown function and Excel would call; it reads, by a structured reference, a Linked Table or a column the
+    /// (Excel would read another workbook's); it calls a name a <c>LET</c> binds inside that name's own value,
+    /// whose stored form has not been seen; it reads, by a structured reference, a Linked Table or a column the
     /// Workbook does not declare, or a column whose name begins or ends with a space or holds <c>@</c>, a tab, a line break
     /// or one of <c>, : . " { } $ ^ &amp; * + = - &lt; &gt; /</c>, whose form Excel has not been seen to write; it reads a
     /// Linked Table's name as a name of its own (<c>=SUM(Positions)</c>), which ExSheet shows as <c>#NAME?</c> and Excel
@@ -61,6 +62,20 @@ public enum XlsxSaveRefusal
     /// The refusal names the Sheet whose worksheet went past it, when one did.
     /// </summary>
     TooLarge,
+
+    /// <summary>
+    /// A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+    /// longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+    /// Excel's own cannot be. The refusal names the Sheet and the table.
+    /// </summary>
+    SheetTable,
+
+    /// <summary>
+    /// An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+    /// the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells.
+    /// <see cref="XlsxSaveOptions.UnreadFormulas"/> can have the Value the cell shows written in its place.
+    /// </summary>
+    UnreadFormula,
 }
 
 /// <summary>
@@ -130,12 +145,25 @@ public sealed class XlsxSaveOptions
     public long MaxCells { get; init; } = XlsxReadOptions.DefaultMaxCells;
 
     /// <summary>
+    /// What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835). An application asks its user before it
+    /// has the Values written: the file's own copy still holds the Formulas.
+    /// </summary>
+    public XlsxUnreadFormulas UnreadFormulas { get; init; }
+
+    /// <summary>
     /// The uncompressed bytes the file's parts may hold together. The default is
     /// <see cref="XlsxReadOptions.DefaultMaxUncompressedBytes"/>, the most a file is read with by default, and also the most
     /// it may be: the file is held in memory, compressed, until it is handed to the stream. Beyond it the write is refused by
     /// name (<see cref="XlsxSaveRefusal.TooLarge"/>) before anything is written.
     /// </summary>
     public long MaxUncompressedBytes { get; init; } = XlsxReadOptions.DefaultMaxUncompressedBytes;
+
+    /// <summary>
+    /// The Number Format the numbers of a Linked Table's column are written with, given the table's name and the column's, or
+    /// null for General (ADR-0891). A Linked Table holds a date as its serial and says of no column that it is one, so
+    /// without this a date column is written as numbers such as <c>46380</c>. Left out, every column is General.
+    /// </summary>
+    public Func<string, string, NumberFormat?>? LinkedTableFormat { get; init; }
 
     /// <summary>
     /// Told how far the write has come after every slice, and once more when every element is written. It is told on the
@@ -156,6 +184,16 @@ public sealed class XlsxSaveOptions
     /// page a turn of its event loop to paint in.
     /// </summary>
     public Func<ValueTask>? Yield { get; init; }
+}
+
+/// <summary>What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835).</summary>
+public enum XlsxUnreadFormulas
+{
+    /// <summary>The write is refused by name (<see cref="XlsxSaveRefusal.UnreadFormula"/>).</summary>
+    Refuse,
+
+    /// <summary>The Values the cell shows are written, as constants, and no Formula.</summary>
+    Values,
 }
 
 /// <summary>How far a write has come (<see cref="XlsxSaveOptions.Progress"/>): the Workbook's snapshot being planned, then

@@ -6,15 +6,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, CellFormatChange, Culture, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
-import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
-import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, Entry, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
+import { createGrid, gridCellMetrics, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetChrome, SheetOptions, SheetSizeOptions, SheetsChange } from '../src/sheet-options';
 import type { SheetToolbarContent, SheetToolbarItemSlotContext } from '../src/sheet-toolbar-slot';
 import type { SheetFormatCellsSlotContext, SheetTabSlotContext } from '../src/sheet-chrome-slots';
 import { PointingScope } from '../src/pointing-scope';
+import { sheetMoveReference, sheetReferences } from '../src/sheet-formula-aids';
 import type { PointingRefusal } from '../src/pointing-refusal';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
+import { fontsLikeABrowser } from './fonts-like-a-browser';
 
 const mounted: SheetHandle[] = [];
 
@@ -32,10 +35,18 @@ function sheetOf(options: SheetOptions = {}): { readonly element: HTMLElement; r
 }
 
 /** A Workbook of one Sheet holding `entries`, as a document. */
-function documentOf(entries: Readonly<Record<string, string>>): ReturnType<Workbook['toDocument']> {
+function documentOf(entries: Readonly<Record<string, string>>, prepare?: (workbook: Workbook) => void): ReturnType<Workbook['toDocument']> {
     const workbook = new Workbook(Culture.of('en-US'));
     for (const [address, typed] of Object.entries(entries)) workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), typed));
+    prepare?.(workbook);
     return workbook.toDocument();
+}
+
+/** Glyphs half the em wide, for a test that holds a text too long for its cell: the grid reads its font for one that may
+ * run over the empty cell beside it (ADR-0874). */
+function withGlyphWidths(): void {
+    const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+    onTestFinished(() => { browser.restore(); });
 }
 
 const cellAt = (element: HTMLElement, row: number, column: number): HTMLElement | null =>
@@ -192,8 +203,180 @@ describe('createSheet (ADR-0046, ADR-0370 section 1)', () => {
 /** A Linked Table's rows of an Id and a PV, as a page pushes them. */
 const rowsOf = (...rows: readonly (readonly [string, number])[]): (readonly Value[])[] => rows.map(([id, pv]) => [Value.fromText(id), Value.fromNumber(pv)]);
 
+/** Column `column`'s width in characters as `sheet`'s document records it, or none. */
+const recordedWidth = (sheet: SheetHandle, column: number) => sheet.workbook.sheets[0]?.getColumnWidth(column);
+
+describe('fitColumns (ADR-0800)', () => {
+    // Its long labels run over the cells beside them, and a line of text is measured as a browser does (ADR-0874).
+    let browser: ReturnType<typeof fontsLikeABrowser>;
+    beforeEach(() => { browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5); });
+    afterEach(() => { browser.restore(); });
+
+    it('widens a column to what it shows, a label as a number, on every Sheet, and is no step to undo and no width of the user\'s', () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Plan', 'Rates']);
+        workbook.do('Plan', SheetEdit.enter(CellAddress.parse('A1'), 'Reviewed by the risk committee'));
+        workbook.do('Plan', SheetEdit.enter(CellAddress.parse('B1'), '42'));
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('C1'), 'The rate the desk is charged for its funding'));
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)?.width).toBeGreaterThan(25);
+        expect(recordedWidth(sheet, 0)?.isSetByUser).toBe(false);
+        expect(recordedWidth(sheet, 1)).toBeUndefined();
+        expect(sheet.workbook.sheets[1]?.getColumnWidth(2)?.width).toBeGreaterThan(35);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('leaves a column the user has sized, makes none narrower, and stops at 60 characters', () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        for (const address of ['A1', 'B1', 'C1']) workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), address === 'B1' ? 'x' : 'A long label that runs on and on, '.repeat(4)));
+        const [only] = workbook.sheets;
+        if (only === undefined) throw new Error('A Workbook has a Sheet.');
+        only.setColumnWidth(CellRange.wholeColumns(0, 0), 12);
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)?.width).toBe(12);
+        expect(recordedWidth(sheet, 1)).toBeUndefined();
+        expect(recordedWidth(sheet, 2)?.width).toBe(60);
+    });
+
+    it('judges a cell by its own font, and widens nothing for a Merged Cell or for text that wraps (ADR-0875, ADR-0877, ADR-0873)', () => {
+        const long = 'The rate the desk is charged for its funding';
+        const workbook = new Workbook(Culture.of('en-US'));
+        for (const [address, text] of [['A1', '1234567'], ['B1', '1234567'], ['C1', long], ['E1', long]] as const) {
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), text));
+        }
+        const format = (range: string, change: CellFormatChange) => { workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse(range)], change)); };
+        format('B1', new CellFormatChange({ fontSize: 22 }));
+        format('E1', new CellFormatChange({ wrap: true }));
+        workbook.do('Sheet1', SheetEdit.mergeCells([CellRange.parse('C1:D1')]));
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)).toBeUndefined();
+        // Seven digits at half the em of 22 points, 28px, in digits of the Sheet's own font.
+        expect(recordedWidth(sheet, 1)?.width).toBeCloseTo((7 * 14) / gridCellMetrics({}).digitWidthPx, 1);
+        for (const column of [2, 3, 4]) expect(recordedWidth(sheet, column)).toBeUndefined();
+    });
+});
+
+/** A Workbook as `sheet`'s stands with `edits` done on it. */
+const documentAfter = (sheet: SheetHandle, ...edits: readonly (readonly [string, SheetEdit])[]) => {
+    const workbook = Workbook.open(sheet.workbook.toDocument());
+    for (const [name, edit] of edits) workbook.do(name, edit);
+    return workbook;
+};
+
+/** What a cell of `sheet`'s Workbook holds. */
+const entryAt = (sheet: SheetHandle, address: string, name = 'Sheet1') => sheet.workbook.find(name)?.getEntry(CellAddress.parse(address))?.toString();
+
+/** An edit that gives a Sheet one rule, bold where `formula` holds. */
+const boldWhere = (formula: string) => SheetEdit.setConditionalFormats([ConditionalFormat.of([CellRange.parse('A1:A3')], { kind: 'formula', formula }, { look: new ConditionalLook({ bold: true }) })]);
+
+describe('revise (ADR-0804)', () => {
+    it('does all a document changes as one step, over what the user typed, which an undo brings back and another takes away', () => {
+        const documents: unknown[] = [];
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1', B1: '2' }), onWorkbookChanged: document => { documents.push(document); } });
+        sheet.do(SheetEdit.enter(CellAddress.parse('B1'), '5'));
+        const typed = sheet.workbook.toDocument().toJson();
+        const wanted = documentAfter(sheet, ['Sheet1', SheetEdit.enter(CellAddress.parse('C1'), '=A1+B1')], ['Sheet1', SheetEdit.setEntries([[CellAddress.parse('A1'), undefined]])],
+            ['Sheet1', SheetEdit.setCellFormat([CellRange.parse('B:B')], new CellFormatChange({ bold: true }))], ['Sheet1', SheetEdit.setColumnWidth(CellRange.parse('A:A'), 20)],
+            ['Sheet1', SheetEdit.insertSheet('Costs')], ['Costs', SheetEdit.enter(CellAddress.parse('A1'), '=Sheet1!C1')], ['Costs', SheetEdit.moveSheet(0)]).toDocument();
+        documents.length = 0;
+
+        expect(sheet.revise(wanted)).toBe(true);
+
+        expect(documents).toHaveLength(1);
+        expect(sheet.workbook.toDocument().toJson()).toBe(wanted.toJson());
+        expect(sheet.workbook.find('Costs')?.getValue(CellAddress.parse('A1'))?.toString()).toBe('5');
+        expect(sheet.cellsMoved).toBe(false);
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(typed);
+        // A redo shows the Sheet it puts back, as the redo of any Sheet added does (ADR-0331 section 3).
+        sheet.redo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(wanted.toJson().replace('"shown":"Sheet1"', '"shown":"Costs"'));
+        sheet.undo();
+        sheet.undo();
+        expect(entryAt(sheet, 'B1')).toBe(Workbook.open(documentOf({ B1: '2' })).find('Sheet1')?.getEntry(CellAddress.parse('B1'))?.toString());
+    });
+
+    it('ADR-0804, ADR-0770, ADR-0773, ADR-0776: gives each Sheet the Conditional Formats, Data Validations and notes the document records, in the same step', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        sheet.do(boldWhere('=$A1>0'));
+        sheet.do(SheetEdit.setDataValidations([DataValidation.of([CellRange.parse('A1:A3')], { kind: 'custom', formula: '=$A1<10' })]));
+        sheet.do(SheetEdit.annotate(CellAddress.parse('A2'), { kind: 'note', author: 'Kim', text: 'from the invoice' }));
+        const [held, bare] = [sheet.workbook.toDocument().toJson(), documentAfter(sheet, ['Sheet1', SheetEdit.setConditionalFormats([])], ['Sheet1', SheetEdit.setDataValidations([])],
+            ['Sheet1', SheetEdit.clearAnnotations()]).toDocument()];
+        const isBold = () => sheet.workbook.shown.getLook(CellAddress.parse('A1')).bold === true;
+
+        expect(sheet.revise(bare)).toBe(true);
+        expect(sheet.workbook.toDocument().toJson()).toBe(bare.toJson());
+        expect(isBold()).toBe(false);
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(held);
+        expect(isBold()).toBe(true);
+        // A rule that reads a Sheet the same step adds is written once that Sheet is there, and one held already is no step.
+        const reading = documentAfter(sheet, ['Sheet1', SheetEdit.insertSheet('Limits')], ['Sheet1', boldWhere('=$A1>Limits!$A$1')]).toDocument();
+        expect(sheet.revise(reading)).toBe(true);
+        expect(sheet.workbook.toDocument().toJson()).toBe(reading.toJson());
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(held);
+        for (const _ of [1, 2, 3]) sheet.undo();
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('takes a Sheet away and freezes panes, which an undo leaves', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        sheet.do('Sheet1', SheetEdit.insertSheet('Costs'));
+        const wanted = documentAfter(sheet, ['Costs', SheetEdit.deleteSheet()]);
+        wanted.freezePanes('Sheet1', 1, 0);
+
+        expect(sheet.revise(wanted.toDocument())).toBe(true);
+        expect(sheet.workbook.sheets.map(one => one.name)).toEqual(['Sheet1']);
+        sheet.undo();
+        expect(sheet.workbook.sheets.map(one => one.name)).toEqual(['Sheet1', 'Costs']);
+        expect(sheet.workbook.find('Sheet1')?.frozenRows).toBe(1);
+    });
+
+    it('changes nothing where no edits come to the document: a Linked Table it does not declare, a Protected Sheet', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        const bare = documentAfter(sheet).toDocument();
+        const isProtected = documentAfter(sheet);
+        isProtected.protect('Sheet1');
+        sheet.declareLinkedTable('Positions', ['Id']);
+        const before = sheet.workbook.toDocument().toJson();
+        expect(sheet.revise(bare)).toBe(false);
+        isProtected.declareLinkedTable('Positions', ['Id']);
+        expect(sheet.revise(isProtected.toDocument())).toBe(false);
+        expect(sheet.workbook.toDocument().toJson()).toBe(before);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('says whether the user moved cells: rows inserted, a sort, a Sheet renamed, and none once it is undone', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '2', A2: '1' }) });
+        sheet.do(SheetEdit.enter(CellAddress.parse('A3'), '3'));
+        expect(sheet.cellsMoved).toBe(false);
+        for (const edit of [SheetEdit.insertRows(1), SheetEdit.sort(CellRange.parse('A1:A3'), [{ column: 0, descending: false }]), SheetEdit.rename('Plan')]) {
+            sheet.do(edit);
+            expect(sheet.cellsMoved).toBe(true);
+            sheet.undo();
+            expect(sheet.cellsMoved).toBe(false);
+        }
+        // Protecting a Sheet empties the undo stack; the cells it moved are moved still.
+        sheet.do(SheetEdit.insertRows(1));
+        sheet.protectSheet();
+        expect(sheet.canUndo).toBe(false);
+        expect(sheet.cellsMoved).toBe(true);
+    });
+});
+
 describe('Linked Tables (ADR-0049)', () => {
     it('ADR-0049: a declared table\'s readers wait for its first snapshot, which repaints them; the document hears the declaration, never the rows, and neither is a step to undo', async () => {
+        withGlyphWidths();
         const documents: unknown[] = [];
         const { element, sheet } = sheetOf({ document: documentOf({ A1: 'Total', B1: '=SUM(Positions[PV])', A3: 'Untouched' }), onWorkbookChanged: document => { documents.push(document); } });
         sheet.declareLinkedTable('Positions', ['Id', 'PV'], 'Id');
@@ -427,6 +610,90 @@ describe('The Formula Bar and the Name Box (ADR-0051)', () => {
         expect(nameBox(element).value).toBe('C5');
     });
 
+    it('ADR-0832 (SH-142): a new name typed into the Name Box defines it for the Selection, one undo step, and shows while exactly that range is selected', async () => {
+        const { element, sheet } = sheetOf({ document: documentOf({ A1: '2', B3: '3', B4: '4' }) });
+        await vi.waitFor(() => { expect(textAt(element, 2, 1)).toBe('3'); });
+        enter(element, 'B3:B4');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        enter(element, '金額');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('金額'); });
+        expect(sheet.workbook.names).toEqual([{ name: '金額', sheet: undefined, refersTo: '=Sheet1!$B$3:$B$4' }]);
+        press(element, 2, 1);
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        // The name typed again goes to its place, in any case, and defines nothing.
+        enter(element, '金額');
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('金額'); });
+        sheet.undo();
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('B3'); });
+        expect(sheet.workbook.names).toEqual([]);
+    });
+
+    it('ADR-0832 (SH-142): a name goes to its place on another Sheet; one of no place, and a new one over several ranges, are said and change nothing', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Trades', 'Rates']);
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('C5'), '0.1'));
+        workbook.do('Rates', SheetEdit.defineName('TaxRate', '=$C$5'));
+        workbook.do('Rates', SheetEdit.defineName('Fee', '=0.3'));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-row')).not.toBeNull(); });
+        enter(element, 'fee');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe("The name 'fee' is defined, and stands for no cells to go to."); });
+        enter(element, 'taxrate');
+        await vi.waitFor(() => { expect([sheet.workbook.shown.name, nameBox(element).value]).toEqual(['Rates', 'TaxRate']); });
+        pressGrid(element, 0, 0);
+        pressGrid(element, 2, 2, { ctrlKey: true });
+        enter(element, 'Both');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe("The name 'Both' was not defined: select one range for it to stand for."); });
+        expect(sheet.workbook.names.map(n => n.name)).toEqual(['Fee', 'TaxRate']);
+    });
+
+    it('ADR-0833 (SH-153): a table\'s name typed into the Name Box selects its data, on another Sheet too, and shows while exactly that is selected', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Report', 'Data']);
+        workbook.do('Data', SheetEdit.setEntries(Object.entries({ A1: 'Item', B1: 'Cost', A2: 'Tea', B2: '4', A3: 'Milk', B3: '6', A4: 'Total' })
+            .map(([at, typed]) => [CellAddress.parse(at), Entry.parse(typed, Culture.of('en-US'))])));
+        workbook.do('Data', SheetEdit.defineTable('Sales', CellRange.parse('A1:B4'), { hasTotals: true }));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-row')).not.toBeNull(); });
+        enter(element, 'sales');
+        await vi.waitFor(() => { expect([sheet.workbook.shown.name, nameBox(element).value]).toEqual(['Data', 'Sales']); });
+        press(element, 1, 0);
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A2'); });
+        expect(sheet.workbook.names).toEqual([]);
+    });
+
+    it('ADR-0833 (SH-153): typing a Formula inside a table offers its columns after [@, and outlines the cell of the row it is typed in', async () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        workbook.do('Sheet1', SheetEdit.setEntries(Object.entries({ A1: 'Item', B1: 'Cost', C1: 'Net', A2: 'Tea', B2: '4', A3: 'Milk', B3: '6' })
+            .map(([at, typed]) => [CellAddress.parse(at), Entry.parse(typed, Culture.of('en-US'))])));
+        workbook.do('Sheet1', SheetEdit.defineTable('Sales', CellRange.parse('A1:C3')));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(textAt(element, 2, 1)).toBe('6'); });
+        press(element, 2, 2);
+        key('F2');
+        const field = element.querySelector<HTMLInputElement>('input.ex-editor');
+        if (field === null) throw new Error('No editor is open.');
+        const typed = (text: string): void => {
+            field.value = text;
+            field.setSelectionRange(text.length, text.length);
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        };
+        typed('=[@c');
+        await vi.waitFor(() => { expect([...element.querySelectorAll('.ex-completion-item')].map(item => item.textContent)).toEqual(['Cost']); });
+        typed('=[@Cost]');
+        await vi.waitFor(() => { expect(element.querySelectorAll('.ex-reference-outline')).toHaveLength(1); });
+        expect(sheetReferences(sheet.workbook.shown, '=[@Cost]+Sales[Cost]', undefined, undefined, CellAddress.parse('C3')).map(r => r.range))
+            .toMatchObject([{ topRow: 2, leftColumn: 1, rowCount: 1, columnCount: 1 }, { topRow: 1, leftColumn: 1, rowCount: 2, columnCount: 1 }]);
+        key('Enter');
+        await vi.waitFor(() => { expect(sheet.workbook.shown.getEntry(CellAddress.parse('C3'))?.formula).toBe('=Sales[@Cost]'); });
+    });
+
+    it('ADR-0833 (SH-153): an outline of a table\'s cells dragged elsewhere writes the cells it is dragged to, on another Sheet with its name', () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Report', 'Data']);
+        const [report, data] = workbook.sheets;
+        if (report === undefined || data === undefined) throw new Error('The Workbook has no two Sheets.');
+        expect(sheetMoveReference(data, 'Sales[Cost]', CellRange.parse('C2:C3'))).toBe('C2:C3');
+        expect(sheetMoveReference(data, 'Sales[Cost]', CellRange.parse('C2:C3'), report)).toBe('Data!C2:C3');
+    });
+
     it('ADR-0125: a cell an array spills into shows its Anchor\'s Formula in the bar, dimmed and read only', async () => {
         const { element } = sheetOf({ document: documentOf({ A1: '=SEQUENCE(3)' }) });
         await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('3'); });
@@ -547,6 +814,24 @@ const tabOf = (element: HTMLElement, name: string): HTMLElement => {
 };
 
 describe('what the Sheet Tabs do besides showing a Sheet (ADR-0331 §4, exsheet-workbook ticket 06)', () => {
+    // Safari tells the Enter that confirms a conversion after compositionend: isComposing false, and the code 229.
+    it('ADR-0080: the Enter and the Escape an IME ends a composition with leave the name being edited, told while it composes or, as Safari tells them, after it', async () => {
+        const { element } = sheetOf({ document: claimWorkbook() });
+        await vi.waitFor(() => { expect(cellAt(element, 0, 0)).not.toBeNull(); });
+        press(element, 1, 1);
+        mouse(tabOf(element, 'Claim'), 'dblclick');
+        const field = element.querySelector<HTMLInputElement>('input.ex-sheet-tab-name');
+        if (field === null) throw new Error('No name field.');
+        field.value = '経費';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        for (const name of ['Enter', 'Escape']) {
+            for (const ime of [{ isComposing: true, keyCode: 229 }, { isComposing: false, keyCode: 229 }]) key(name, ime);
+        }
+        expect(element.querySelector('.ex-sheet-tab-name')).toBe(field);
+        key('Enter', { keyCode: 13 });
+        expect(tabNames(element)).toEqual(['経費', 'Summary']);
+    });
+
     it('ADR-0331 §4: a double click edits the name on its tab, whole selected; Enter commits it as one step, the Formulas follow, and the keyboard is back in the grid', async () => {
         const { element, sheet } = sheetOf({ document: claimWorkbook() });
         await vi.waitFor(() => { expect(cellAt(element, 0, 0)).not.toBeNull(); });
@@ -868,6 +1153,33 @@ describe('Find and Replace (ADR-0055, ADR-0332)', () => {
         expect(sheet.undo()).toBe(true);
         expect(sheet.workbook.shown.getEntryText(CellAddress.parse('A2'))).toBe('=A1*10');
     });
+
+    it('ADR-0332 §5: Within the Workbook Replace All writes on every Sheet as one step, and the panel says how many until Within is chosen again', async () => {
+        withGlyphWidths();
+        const workbook = new Workbook(Culture.of('en-US'), ['Rates', 'Notes']);
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('A1'), 'draft 1'));
+        workbook.do('Notes', SheetEdit.enter(CellAddress.parse('B2'), 'draft 2'));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('draft 1'); });
+        press(element, 0, 0);
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        element.querySelector<HTMLInputElement>('.ex-popover-find input.ex-sheet-find-within-workbook')?.click();
+        typeInFind(element, 'input.ex-find-field', 'draft');
+        typeInFind(element, 'input.ex-find-replace-field', 'final');
+        element.querySelector<HTMLElement>('.ex-popover-find button.ex-find-replace-all')?.click();
+        await settle();
+        const said = (): string | null | undefined => element.querySelector('.ex-popover-find .ex-find-outcome')?.textContent;
+        const entries = (): unknown[] => [['Rates', 'A1'] as const, ['Notes', 'B2'] as const].map(([name, at]) => sheet.workbook.find(name)?.getEntryText(CellAddress.parse(at)));
+        await vi.waitFor(() => { expect(entries()).toEqual(['final 1', 'final 2']); });
+        expect(said()).toBe('Replaced 2 cells.');
+        element.querySelector<HTMLInputElement>('.ex-popover-find input.ex-sheet-find-within-sheet')?.click();
+        await settle();
+        expect(said()).toBe('');
+        expect(sheet.undo()).toBe(true);
+        expect(entries()).toEqual(['draft 1', 'draft 2']);
+    });
+
     it('ADR-0332 §2: Replace writes into the Entry of the match the Value found, so a Formula stays a Formula', async () => {
         const { element, sheet } = sheetOf({ document: documentOf({ A1: '=B1*2', B1: '1' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('2'); });
@@ -919,6 +1231,7 @@ describe('Find All (ADR-0470)', () => {
     });
 
     it('ADR-0470 §7: Within the Workbook the Sheet lists every Sheet in tab order, named by Sheet and address; a line on another Sheet shows it, and the list stays', async () => {
+        withGlyphWidths();
         const workbook = new Workbook(Culture.of('en-US'), ['Claim', 'My Summary']);
         workbook.do('Claim', SheetEdit.enter(CellAddress.parse('D5'), 'travel'));
         workbook.do('My Summary', SheetEdit.enter(CellAddress.parse('B1'), 'Travel total'));
@@ -1105,7 +1418,7 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
             'Number Format', 'Percent Style', 'Comma Style', 'Format Cells',
         ]);
         expect(toolbarItem(element, 'Bold').title).toBe('Bold (Ctrl+B)');
-        expect(toolbarItem(element, 'Comma Style').disabled).toBe(true);
+        expect(toolbarItem(element, 'Comma Style').disabled).toBe(false);
         await vi.waitFor(() => { expect(element.querySelector<HTMLElement>('.ex-scroller')?.style.height).not.toBe(''); });
         const bandPx = Number.parseFloat(band?.style.height ?? ''); // oxlint-disable-line ex-grid/no-stand-in-default -- a band without a height reads as NaN, which the expectation names
         expect(bandPx).toBeGreaterThan(0);
@@ -1135,6 +1448,43 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A2')).alignment).toBe('center');
     });
 
+    it('ADR-0873: the vertical alignment, the indent and Wrap Text: the toggles follow the Focus cell, and a step of the indent moves each cell from its own', async () => {
+        const browser = fontsLikeABrowser((_text, sizePx) => sizePx / 2);
+        onTestFinished(() => { browser.restore(); });
+        const { element, sheet } = sheetOf({
+            showToolbar: true,
+            toolbar: [{ label: 'Placement', items: ['alignTop', 'alignMiddle', 'alignBottom', 'separator', 'decreaseIndent', 'increaseIndent', 'wrapText'] }],
+            document: documentOf({ A1: 'Sales', A2: 'Domestic', A3: '12' }, workbook => {
+                workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse('A2')], new CellFormatChange({ alignment: 'left', indent: 1 })));
+            }),
+        });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('Sales'); });
+        const formats = (): string[] => ['A1', 'A2', 'A3'].map(cell => {
+            const { alignment, placement } = sheet.workbook.shown.getCellFormat(CellAddress.parse(cell));
+            return `${alignment} ${String(placement.indent)} ${placement.verticalAlignment}${placement.wrap ? ' wraps' : ''}`;
+        });
+        press(element, 0, 0);
+        key('ArrowDown', { shiftKey: true });
+        key('ArrowDown', { shiftKey: true });
+        toolbarItem(element, 'Increase Indent').click();
+        expect(formats()).toEqual(['left 1 bottom', 'left 2 bottom', 'left 1 bottom']);
+        toolbarItem(element, 'Decrease Indent').click();
+        toolbarItem(element, 'Decrease Indent').click();
+        expect(formats()).toEqual(['left 0 bottom', 'left 0 bottom', 'left 0 bottom']);
+        sheet.undo();
+        expect(formats()).toEqual(['left 0 bottom', 'left 1 bottom', 'left 0 bottom']);
+        // Bottom, the default, is the one pressed until another is; that one pressed again goes back to it.
+        const pressed = (): (string | null)[] => ['Top Align', 'Middle Align', 'Bottom Align', 'Wrap Text'].map(name => toolbarItem(element, name).getAttribute('aria-pressed'));
+        expect(pressed()).toEqual(['false', 'false', 'true', 'false']);
+        toolbarItem(element, 'Middle Align').click();
+        toolbarItem(element, 'Wrap Text').click();
+        expect(formats()).toEqual(['left 0 center wraps', 'left 1 center wraps', 'left 0 center wraps']);
+        await vi.waitFor(() => { expect(pressed()).toEqual(['false', 'true', 'false', 'true']); });
+        toolbarItem(element, 'Middle Align').click();
+        toolbarItem(element, 'Wrap Text').click();
+        expect(formats()).toEqual(['left 0 bottom', 'left 1 bottom', 'left 0 bottom']);
+    });
+
     it('ADR-0100: one tab stop; arrows move among the items that can be pressed, Enter presses one and gives the keyboard back', async () => {
         const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '0.5' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('0.5'); });
@@ -1145,7 +1495,8 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Bold').id);
         key('End');
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Format Cells').id);
-        // Comma Style cannot be pressed, so ← passes over it.
+        key('ArrowLeft');
+        expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Comma Style').id);
         key('ArrowLeft');
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Percent Style').id);
         key('Enter');
@@ -1164,6 +1515,21 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         key('Escape');
         expect(document.activeElement).toBe(grid);
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).font.italic).toBe(false);
+    });
+
+    it('ADR-0830: Comma Style sets Excel\'s code, whose amount fills the column, zero a dash and a text at the start', async () => {
+        const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '1234.5', A2: '0', A3: '-7' }) });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1234.5'); });
+        for (const row of [0, 1, 2]) {
+            press(element, row, 0);
+            toolbarItem(element, 'Comma Style').click();
+        }
+        const parts = (row: number): readonly (string | null)[] => [...element.querySelectorAll(`[aria-rowindex="${String(row + 2)}"] .ex-filled > span`)].map(part => part.textContent);
+        await vi.waitFor(() => { expect(parts(0)).toEqual([' ', '', '1,234.50 ']); });
+        await vi.waitFor(() => { expect(parts(1)).toEqual([' ', '', '-   ']); });
+        await vi.waitFor(() => { expect(parts(2)).toEqual([' ', '', '(7.00)']); });
+        expect(cellAt(element, 0, 0)?.getAttribute('aria-label')).toBe(' 1,234.50 ');
+        expect(sheet.workbook.shown.getNumberFormat(CellAddress.parse('A1')).code).toBe('_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)');
     });
 
     it('ADR-0100: a colour control\'s arrow opens the palette on the Focus cell\'s colour; a choice sets it, and the face sets it from then on', async () => {
@@ -1197,7 +1563,7 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A2')).font.colour.isAutomatic).toBe(true);
     });
 
-    it('ADR-0100: the Number Format menu shows the Focus cell\'s category, opens from the band\'s keys, and the keys choose; Accounting says why it cannot be chosen', async () => {
+    it('ADR-0100: the Number Format menu shows the Focus cell\'s category, opens from the band\'s keys, and the keys choose; Accounting is one of them (ADR-0830)', async () => {
         const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '0.5' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('0.5'); });
         press(element, 0, 0);
@@ -1210,11 +1576,10 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         key('Enter');
         const { choice } = choicesOf(element);
         expect(document.activeElement).toBe(choice('General'));
-        expect(choice('Accounting').getAttribute('aria-disabled')).toBe('true');
-        expect(choice('Accounting').textContent).toContain('Accounting');
+        expect(choice('Accounting').getAttribute('aria-disabled')).toBeNull();
         expect(() => choice('Special')).toThrow(/no choice named Special/u);
-        // General, Number, Currency, Date, Time, Percentage: ↓ passes over Accounting, which cannot be chosen.
-        for (let i = 0; i < 5; i++) key('ArrowDown');
+        // General, Number, Currency, Accounting, Date, Time, Percentage.
+        for (let i = 0; i < 6; i++) key('ArrowDown');
         expect(document.activeElement).toBe(choice('Percentage'));
         key('Enter');
         expect(document.activeElement).toBe(grid);
@@ -1397,6 +1762,23 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(element.querySelector('.ex-popover .ex-format-cells')).not.toBeNull();
     });
 
+    it('SH-216, SH-225 / ADR-0100, ADR-0873, ADR-0875: the items a Consumer places for text wear Excel\'s KeyTips, and 6 indents', async () => {
+        const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: 'x' }), toolbar: [{
+            label: 'Text', keyTip: 'T', items: [
+                'fontName', 'fontSize', 'increaseFontSize', 'decreaseFontSize',
+                'alignTop', 'alignMiddle', 'alignBottom', 'decreaseIndent', 'increaseIndent', 'wrapText',
+            ],
+        }] });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('x'); });
+        press(element, 0, 0);
+        key('F10');
+        key('t');
+        expect([...element.querySelectorAll('.ex-sheet-keytip')].map(badge => badge.textContent))
+            .toEqual(['FF', 'FS', 'FG', 'FK', 'AT', 'AM', 'AB', '5', '6', 'W']);
+        key('6');
+        expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).placement.indent).toBe(1);
+    });
+
     it('ADR-0100: the Consumer\'s rows stand in its order, each a row of the band, and its own button is pressed from its KeyTip', async () => {
         const pressed: string[] = [];
         const { element } = sheetOf({
@@ -1462,8 +1844,8 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
             .toThrow("The KeyTips 'H' of ExSheet's default row and 'H' of the Toolbar Row 'Help' collide at one level");
         expect(() => sheetOf({ showToolbar: true, toolbar: [{ label: 'Mine', items: ['borders', { text: 'Book', keyTip: 'BK', onPress: () => undefined }] }] }))
             .toThrow("The KeyTips 'B' of the item 'borders' and 'BK' of the button 'Book' collide at one level");
-        const unknown: unknown = { showToolbar: true, toolbar: [{ label: 'Mine', items: ['wrapText'] }] };
-        expect(() => sheetOf(unknown as SheetOptions)).toThrow("'wrapText' is not one of ExSheet's toolbar commands");
+        const unknown: unknown = { showToolbar: true, toolbar: [{ label: 'Mine', items: ['shrinkToFit'] }] };
+        expect(() => sheetOf(unknown as SheetOptions)).toThrow("'shrinkToFit' is not one of ExSheet's toolbar commands");
         expect(() => sheetOf({ showToolbar: true, toolbar: [] })).toThrow("A Sheet Toolbar's rows are a list of one row or more");
         expect(() => sheetOf({ showToolbar: true, toolbar: [{ label: 'Later', keyTip: 'L', items: [] }] })).toThrow("The items of the Toolbar Row 'Later' are a list of one item or more");
     });
@@ -1630,10 +2012,9 @@ describe('the Sheet Toolbar drawn by a Chrome (ADR-0100, ADR-0390)', () => {
         sheet.undo();
         fill.invoke();
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).fill.colour?.toString()).toBe('#FF0000');
-        // A choice that is not the list's, or cannot be chosen, is refused by name.
+        // A choice that is not the list's is refused.
         expect(() => { fill.choicesClosed(71, false); }).toThrow(RangeError);
         const numberFormat = own(contexts, 'Number Format');
-        expect(() => { numberFormat.choicesClosed(choiceIndex(numberFormat, 'Accounting'), false); }).toThrow(/Accounting/u);
         // A menu's own press opens the built-in list.
         numberFormat.invoke();
         expect(choicesOf(element).list.getAttribute('aria-label')).toBe('Number Format');
@@ -2198,6 +2579,24 @@ describe('the Sheet\'s Chrome slots (ADR-0390)', () => {
         expect([heard.at(-1), element.querySelector('.ex-popover-consumer'), element.contains(document.activeElement)]).toEqual(['taken away:true', null, true]);
     });
 
+    it('ADR-0071: a Selection moved under Format Cells ends it, and an OK that still arrives from a Chrome sets nothing', async () => {
+        let given: SheetFormatCellsSlotContext | undefined;
+        const { element, sheet } = sheetOf({
+            document: documentOf({ A1: '1' }),
+            chrome: { formatCells: (_slot, context) => { given = context; return () => undefined; } },
+        });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
+        press(element, 0, 0);
+        key('1', { ctrlKey: true });
+        given?.draft.setFontStyle('bold');
+        expect(sheet.showCell('Sheet1', 'B2')).toBe(true);
+        await settle();
+        expect(element.querySelector('.ex-popover-consumer')).toBeNull();
+        expect(given?.ok()).toBe(true);
+        expect(['A1', 'B2'].map(at => sheet.cellFormatAt(CellAddress.parse(at)).font.bold)).toEqual([false, false]);
+        expect(sheet.canUndo).toBe(false);
+    });
+
     it('ADR-0331 §4: a tab\'s face is the Chrome\'s, mounted again on its slot when the name or the Sheet shown changes; the + face once; both go with the Sheet', async () => {
         const told: string[] = [];
         const face = (slot: HTMLElement, context: SheetTabSlotContext): (() => void) => {
@@ -2256,8 +2655,8 @@ describe('the Sheet\'s Context Menu commands (ADR-0036)', () => {
         press(element, 1, 0);
         secondary(element, 1, 0);
         await vi.waitFor(() => { expect(menuItems(element).length).toBeGreaterThan(0); });
-        expect(menuItems(element).map(item => item.textContent).slice(-8))
-            .toEqual(['Insert rows above', 'Delete rows', 'Insert columns to the left', 'Delete columns', 'Sort A to Z', 'Sort Z to A', 'Custom Sort…', 'Format Cells…']);
+        expect(menuItems(element).map(item => item.textContent).slice(-10))
+            .toEqual(['Insert rows above', 'Delete rows', 'Insert columns to the left', 'Delete columns', 'Sort A to Z', 'Sort Z to A', 'Custom Sort…', 'New Comment', 'New Note', 'Format Cells…']);
 
         menuItem(element, 'Insert rows above').click();
         await vi.waitFor(() => { expect(textAt(element, 2, 0)).toBe('two'); });
@@ -2352,14 +2751,14 @@ describe('createSheet: the options the Razor ExSheet has beside its grid (ADR-03
         const { element, sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
         secondary(element, 0, 0);
-        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 3)).toEqual(['Copy', 'Paste', 'Insert rows above']); });
+        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 5)).toEqual(['Copy', 'Paste', 'Row height…', 'Fit row height', 'Insert rows above']); });
         key('Escape');
 
         sheet.update({ locale: 'en-US', viewportWidth: 600, viewportHeight: 300, document: documentOf({ A1: '1' }), allowCopyWithHeaders: true,
             commandLabel: id => (id === 'copy' ? 'コピー' : undefined) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
         secondary(element, 0, 0);
-        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 4)).toEqual(['コピー', 'Copy with headers', 'Paste', 'Insert rows above']); });
+        await vi.waitFor(() => { expect(contextLabels(element).slice(0, 4)).toEqual(['コピー', 'Copy with headers', 'Paste', 'Row height…']); });
     });
 });
 
@@ -2418,33 +2817,6 @@ describe("a Wrapper's widths (ADR-0030)", () => {
             .toThrow('presentationDefaults is a GridPresentationDefaults, as a Wrapper makes one (ADR-0030).');
     });
 });
-
-/** The browser's reading of a font, told where the emulation lays nothing out (ADR-0630): each glyph box of the hidden
- * reading `widthOf` its text, and a FontFaceSet that tells a test's faces loading or failing. */
-function fontsLikeABrowser(widthOf: (text: string, sizePx: number) => number): {
-    readonly fonts: EventTarget; readonly listeners: () => number; readonly restore: () => void;
-} {
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
-        const column = this.parentElement;
-        const width = column?.parentElement?.hasAttribute('data-ex-font-reading') === true ? widthOf(this.textContent, Number.parseFloat(column.style.fontSize)) : 0;
-        return DOMRect.fromRect({ width, height: 0 });
-    });
-    const fonts = Object.assign(new EventTarget(), { check: (): boolean => true });
-    let count = 0;
-    const add = fonts.addEventListener.bind(fonts);
-    const remove = fonts.removeEventListener.bind(fonts);
-    fonts.addEventListener = (...args: Parameters<EventTarget['addEventListener']>): void => { count++; add(...args); };
-    fonts.removeEventListener = (...args: Parameters<EventTarget['removeEventListener']>): void => { count--; remove(...args); };
-    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-    return {
-        fonts,
-        listeners: () => count,
-        restore: () => {
-            rect.mockRestore();
-            Reflect.deleteProperty(document, 'fonts');
-        },
-    };
-}
 
 /** A FontFaceSet's event of a face of `family`. */
 const faceEvent = (type: 'loadingdone' | 'loadingerror', family: string): Event => Object.assign(new Event(type), { fontfaces: [{ family }] });

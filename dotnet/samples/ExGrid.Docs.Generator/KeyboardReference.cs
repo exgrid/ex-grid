@@ -29,7 +29,7 @@ public static class KeyboardReference
     public static readonly ImmutableHashSet<string> Types = ImmutableHashSet.Create("KeyRow");
 
     /// <summary>The products whose keys the page lists, each the name of the property holding its rows.</summary>
-    public static readonly ImmutableArray<string> Products = ["ExGrid", "ExSheet", "ExPivot"];
+    public static readonly ImmutableArray<string> Products = ["ExGrid", "ExSheet", "ExPivot", "ExChart"];
 
     private const string Adr = "ADR-0110";
 
@@ -41,7 +41,7 @@ public static class KeyboardReference
         category: "ExGrid.Docs",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Every key on the Keyboard page is a KeyRow under ExGrid, ExSheet or ExPivot, written as literals, linking the section of the page that explains it and citing the decision behind it, and naming the keys it explains in the grid's canonical form (ADR-0110).");
+        description: "Every key on the Keyboard page is a KeyRow under ExGrid, ExSheet, ExPivot or ExChart, written as literals, linking the section of the page that explains it and citing the decision behind it, and naming the keys it explains in the grid's canonical form (ADR-0110).");
 
     /// <summary>Whether <paramref name="node"/> declares the rows.</summary>
     public static bool IsHand(SyntaxNode node) =>

@@ -20,6 +20,18 @@ public sealed class PivotItemPage
     /// <param name="items">The Items, at most as many as asked.</param>
     /// <param name="total">How many Items match, the ones on the page included.</param>
     public PivotItemPage(string sourceVersion, IReadOnlyList<PivotItemKey> items, int total)
+        : this(sourceVersion, items, total, wholeNumbers: false)
+    {
+    }
+
+    /// <summary>A page of Items that are a field's groups in ranges, with whether its numbers are all whole
+    /// (ADR-0783).</summary>
+    /// <param name="sourceVersion">The Source Version the Items came from.</param>
+    /// <param name="items">The Items, at most as many as asked.</param>
+    /// <param name="total">How many Items match, the ones on the page included.</param>
+    /// <param name="wholeNumbers">Whether every number of the field is whole over all the data: its ranges are then
+    /// <c>0-9</c> and not <c>0-10</c>.</param>
+    public PivotItemPage(string sourceVersion, IReadOnlyList<PivotItemKey> items, int total, bool wholeNumbers)
     {
         ArgumentNullException.ThrowIfNull(sourceVersion);
         _items = PivotQuery.Copy(items ?? throw new ArgumentNullException(nameof(items)), nameof(items));
@@ -27,6 +39,7 @@ public sealed class PivotItemPage
             throw new ArgumentOutOfRangeException(nameof(total), total, $"A page of {_items.Length} Items has at least that many in total.");
         _sourceVersion = sourceVersion;
         _total = total;
+        WholeNumbers = wholeNumbers;
     }
 
     private PivotItemPage(PivotSourceRefusal refusal)
@@ -58,6 +71,10 @@ public sealed class PivotItemPage
 
     /// <summary>How many Items match, the ones on the page included. Refused on a refusal.</summary>
     public int Total => IsRefused ? throw RefusedError() : _total;
+
+    /// <summary>Whether every number of the field is whole over all the data, for Items that are its groups in ranges:
+    /// they are then labelled <c>0-9</c> and not <c>0-10</c> (ADR-0783).</summary>
+    public bool WholeNumbers { get; }
 
     private readonly int _total;
 

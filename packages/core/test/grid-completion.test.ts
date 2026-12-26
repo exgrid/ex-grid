@@ -9,7 +9,7 @@ import { checkedCompletion, completionPlace } from '../src/dom/completion';
 import { wireEditorCompletion } from '../src/dom/slot-wiring';
 import type { GridEditorCompletionSlotContext } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { defined } from '../src/must';
 import type { SelectionRange } from '../src/selection/range';
 import { mount, painted, q, trades, unmountAll, type Trade, styleOf } from './grid-harness';
@@ -166,6 +166,17 @@ describe('Completion and the argument hint (ADR-0051)', () => {
         expect(labels(root)).toEqual(['AVERAGE']);
     });
 
+    it('ADR-0806: where a candidate is all the cell takes, Tab writes the chosen one and ends the edit with it', async () => {
+        const { root, edits } = await grid({
+            completeEditorText: text => new EditorCompletion({ candidates: [{ label: '=SUM(A1)', insert: '=SUM(A1)', start: 0, length: text.length }], endsEntry: true }),
+        });
+        await typeFormula(root, 'SU');
+        key('Tab');
+        await painted();
+        expect(edits).toEqual(['=SUM(A1)']);
+        expect(box(root)).toBeNull();
+    });
+
     it('DC-17: Escape closes the list and leaves the edit open; with it closed, the next Escape cancels and Overwrite\'s arrows commit again', async () => {
         const { root, edits } = await grid();
         await typeFormula(root, 'SU');
@@ -298,9 +309,17 @@ describe('The answer and the box (ADR-0051, ADR-0040)', () => {
     });
 
     it('ADR-0040: a box with no row\'s height of room on either side is not shown', () => {
-        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 40, cellLeftPx: 0, cellTopPx: 0 };
+        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 40, cellLeftPx: 0, cellTopPx: 0, cellHeightPx: 30 };
         expect(completionPlace(geometry)).toBeUndefined();
         expect(completionPlace({ ...geometry, visibleHeightPx: 84 })).toEqual({ leftPx: 0, topPx: 54, roomPx: 30, above: false });
+    });
+
+    it('ADR-0870: the box stands beneath the whole of a tall cell, and above it where that leaves no room', () => {
+        const geometry = { inBar: false, barPx: 0, nameBoxWidthPx: 0, bandHeightPx: 24, rowHeightPx: 30, visibleHeightPx: 300, cellLeftPx: 0, cellTopPx: 40, cellHeightPx: 90 };
+        expect(completionPlace(geometry)).toEqual({ leftPx: 0, topPx: 154, roomPx: 146, above: false });
+        // Scrolled half under the header band, the cell still ends where it ends.
+        expect(completionPlace({ ...geometry, cellTopPx: -50 })).toEqual({ leftPx: 0, topPx: 64, roomPx: 236, above: false });
+        expect(completionPlace({ ...geometry, cellTopPx: 150 })).toEqual({ leftPx: 0, topPx: 174, roomPx: 174, above: true });
     });
 });
 

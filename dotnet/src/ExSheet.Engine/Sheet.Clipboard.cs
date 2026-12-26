@@ -23,6 +23,8 @@ public sealed partial class Sheet
                 $"{at} is waiting for a Linked Table's data (#GETTING_DATA); a copy would carry a wait that means nothing where it lands."));
         }
 
+        List<CellRange> mergedCells = [.. MergedCells.Touching(range).Where(merged => range.Contains(merged.First) && range.Contains(merged.Last))];
+        var firsts = mergedCells.ToDictionary(merged => merged.First);
         var states = new CellState[range.CellCount];
         var text = new StringBuilder();
         var html = new StringBuilder("<table ").Append(ExcelNamespace).Append('>');
@@ -40,13 +42,18 @@ public sealed partial class Sheet
                 var display = GetDisplay(address);
                 // What a cell that cannot be shown holds is its Value, never the #### it paints (ADR-0016).
                 text.Append(QuoteForTsv(display.CannotShow ? raw : display.Text));
-                AppendCell(html, value, raw, GetNumberFormat(address));
+                // A covered cell is part of the one whose span reaches it, and has no cell of its own in the table (ADR-0877).
+                CellRange? spans = firsts.TryGetValue(address, out var first) ? first : null;
+                if (firsts.Count > 0 && spans is null && MergedCells.At(address) is { } over && firsts.ContainsKey(over.First)) continue;
+                AppendCell(html, value, raw, GetNumberFormat(address), spans);
             }
             text.Append("\r\n");
             html.Append("</tr>");
         }
         html.Append("</table>");
-        return new SheetCopy(new SheetBlock(range, states), text.ToString(), html.ToString());
+        bool Touches(IReadOnlyList<CellRange> ranges) => ranges.Any(each => RangeSet.Overlap(each, range) is not null);
+        var rules = new SheetRules([.. _conditionalFormats.Where(rule => Touches(rule.Ranges))], [.. _dataValidations.Where(rule => Touches(rule.Ranges))], _annotations.Within(range));
+        return new SheetCopy(new SheetBlock(range, states, rules, mergedCells), text.ToString(), html.ToString());
     }
 
     /// <summary>
@@ -75,11 +82,13 @@ public sealed partial class Sheet
     /// arrives in Excel as a date and <c>#,##0.00</c> as itself. The content stays the unformatted
     /// Value (ADR-0016). Whether Excel takes both as intended is verified in the next Windows run.
     /// </summary>
-    private static void AppendCell(StringBuilder html, Value? value, string raw, NumberFormat format)
+    private static void AppendCell(StringBuilder html, Value? value, string raw, NumberFormat format, CellRange? merged)
     {
         html.Append("<td");
+        if (merged is { ColumnCount: > 1 } wide) html.Append(" colspan=\"").Append(wide.ColumnCount).Append('"');
+        if (merged is { RowCount: > 1 } tall) html.Append(" rowspan=\"").Append(tall.RowCount).Append('"');
         if (value is { Kind: ValueKind.Number }) html.Append(" x:num=\"").Append(raw).Append('"');
-        if (!format.IsGeneral) html.Append(" style='mso-number-format:\"").Append(CssFormatCode(format.Code)).Append("\"'");
+        if (!format.IsGeneral && !format.IsUnread) html.Append(" style='mso-number-format:\"").Append(CssFormatCode(format.Code)).Append("\"'");
         html.Append('>').Append(EscapeHtml(raw)).Append("</td>");
     }
 

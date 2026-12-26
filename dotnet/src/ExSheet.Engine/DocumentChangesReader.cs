@@ -91,7 +91,7 @@ public sealed class DocumentChangesReader
                         ? parsedAddress
                         : throw new FormatException($"{address.GetRawText()} is no cell's address."));
                 }
-                sheets.Add(sheet.With(sheet.LinkedTables, Changed(basis.Cells, sheet.Cells, addresses, sheet.Name)));
+                sheets.Add(sheet.With(sheet.LinkedTables, Changed(basis.Cells, sheet.Cells, addresses, sheet.Name), sheet.NormalFont));
             }
             return changes.WithSheets(sheets);
         }

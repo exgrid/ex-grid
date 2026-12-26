@@ -7,15 +7,15 @@
 // A field typed into shows what is typed while it holds the keyboard, and the draft's text once it is left, so a
 // choice never writes over typing (ADR-0240 section 1); one the draft did not take stays as typed, and OK refuses it.
 
-import { createElement, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { createElement, useContext, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
 import { Button, Checkbox, FormControl, FormControlLabel, FormHelperText, FormLabel, Radio, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { MuiSizeContext } from '@ex-grid/mui';
 import {
-    formatCellsLineStroke, formatCellsOffer, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
+    formatCellsLineStroke, formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
     type SheetFormatCellsSlotContext, type SheetWords,
 } from '@ex-grid/sheet';
 import { useFormatCells } from '@ex-grid/sheet-react';
-import type { BorderLineStyle, CellColour } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 
 /** The `size` MUI's controls take. */
 type Size = 'small' | 'medium';
@@ -26,6 +26,8 @@ interface TabProps {
     readonly words: SheetWords;
     readonly size: Size;
     readonly set: (choose: (draft: FormatCellsDraft) => void) => void;
+    /** Whether this tab is the one shown: every tab stays drawn. */
+    readonly isShown: boolean;
 }
 
 /** A colour as a swatch and a preview paint it: Automatic is the Ink of the text around it. */
@@ -57,11 +59,11 @@ function radio(key: string | number, label: ReactNode, size: Size, input: {
     });
 }
 
-/** A checkbox with its label. */
-function checkbox(label: string, size: Size, checked: boolean, onChange: (checked: boolean) => void): ReactElement {
+/** A checkbox with its label, mixed where what it shows is `undefined`: it differs across the Selection. */
+function checkbox(label: string, size: Size, checked: boolean | undefined, onChange: (checked: boolean) => void): ReactElement {
     return createElement(FormControlLabel, {
         label, className: 'mui-ex-sheet-label', slotProps: { typography: { variant: textVariant(size) } },
-        control: createElement(Checkbox, { size, checked, onChange: event => { onChange(event.target.checked); } }),
+        control: createElement(Checkbox, { size, checked: checked === true, indeterminate: checked === undefined, onChange: event => { onChange(event.target.checked); } }),
     });
 }
 
@@ -117,9 +119,8 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
             key: `places-${category}`, label: words.formatCellsLabel('decimalPlaces'), size, type: 'number', input: { min: 0, max: 30, required: true },
             className: 'mui-ex-sheet-format-cells-places', value: () => String(draft.decimalPlaces),
             typed: (text: string) => {
-                const value = Number(text);
-                // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK refuses.
-                if (text.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 30) set(each => { each.setDecimalPlaces(value); });
+                const value = formatCellsWholeNumber(text, 30);
+                if (value !== undefined) set(each => { each.setDecimalPlaces(value); });
             },
         }));
     }
@@ -160,14 +161,33 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
         createElement('div', { className: 'mui-ex-sheet-format-cells-options' }, ...options));
 }
 
+/** A list to choose one of what Format Cells offers from. */
+function dropdown<T extends string>(label: string, size: Size, value: T, offered: readonly { readonly value: T; readonly label: string }[],
+    choose: (value: T) => void): ReactElement {
+    return nativeSelect(label, size, value, offered, text => {
+        const chosen = offered.find(each => each.value === text);
+        if (chosen === undefined) throw new RangeError(`'${text}' is not one of what Format Cells offers under ${label} (ADR-0071).`);
+        choose(chosen.value);
+    });
+}
+
+// The Alignment tab: the horizontal alignment, the cell's Text Placement (ADR-0873), and whether its cells are merged (ADR-0877).
 function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
-    return nativeSelect(words.formatCellsLabel('horizontal'), size, draft.alignment,
-        formatCellsOffer.alignments.map(alignment => ({ value: alignment, label: words.alignmentName(alignment) })),
-        value => {
-            const alignment = formatCellsOffer.alignments.find(each => each === value);
-            if (alignment === undefined) throw new RangeError(`'${value}' is not an alignment Format Cells offers (ADR-0071).`);
-            set(each => { each.setAlignment(alignment); });
-        });
+    return createElement('div', { className: 'mui-ex-sheet-format-cells-options mui-ex-sheet-format-cells-placement' },
+        dropdown(words.formatCellsLabel('horizontal'), size, draft.alignment,
+            formatCellsOffer.alignments.map(value => ({ value, label: words.alignmentName(value) })), value => { set(each => { each.setAlignment(value); }); }),
+        dropdown(words.formatCellsLabel('vertical'), size, draft.verticalAlignment,
+            formatCellsOffer.verticalAlignments.map(value => ({ value, label: words.verticalAlignmentName(value) })), value => { set(each => { each.setVerticalAlignment(value); }); }),
+        createElement(DraftField, {
+            label: words.formatCellsLabel('indent'), size, type: 'number', input: { min: 0, max: maxIndent, required: true },
+            className: 'mui-ex-sheet-format-cells-indent', value: () => String(draft.indent),
+            typed: (text: string) => {
+                const value = formatCellsWholeNumber(text, maxIndent);
+                if (value !== undefined) set(each => { each.setIndent(value); });
+            },
+        }),
+        checkbox(words.formatCellsLabel('wrap'), size, draft.wrap, checked => { set(each => { each.setWrap(checked); }); }),
+        checkbox(words.formatCellsLabel('merge'), size, draft.merged, checked => { set(each => { each.setMerged(checked); }); }));
 }
 
 /** Case 23's palette as one group of radio buttons: Automatic or No Colour first, the theme's sixty and the ten
@@ -200,22 +220,67 @@ function Palette({ draft, words, size, set, target, id }: TabProps & { readonly 
     }));
 }
 
+/** The answers a field usually takes, listed under it as Excel's Font and Size boxes list them (ADR-0875 section 5), the
+ * field's own marked. The browser's own list: MUI's Autocomplete opens a popup of its own, over the grid's popover. */
+function OfferedList({ name, offered, text, isShown, choose }: {
+    readonly name: string;
+    readonly offered: readonly string[];
+    readonly text: string;
+    /** Whether the list's tab is the one shown. */
+    readonly isShown: boolean;
+    readonly choose: (one: string) => void;
+}): ReactElement {
+    const list = useRef<HTMLSelectElement>(null);
+    const typed = text.trim().toLowerCase();
+    const marked = offered.find(one => one.toLowerCase() === typed);
+    // A list scrolls to its mark as the mark is set, and one on a tab not shown has nowhere to scroll: set again as the tab is.
+    useLayoutEffect(() => {
+        if (isShown && marked !== undefined && list.current !== null) list.current.value = marked;
+    }, [isShown, marked]);
+    return createElement('select', {
+        ref: list, size: 5, 'aria-label': name, className: 'mui-ex-sheet-format-cells-offered', value: marked === undefined ? '' : marked,
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => { choose(event.currentTarget.value); },
+    },
+    // What is chosen while the field's text is none of the list's: React would mark the first otherwise.
+    ...(marked === undefined ? [createElement('option', { key: '', value: '', hidden: true })] : []),
+    ...offered.map(one => createElement('option', { key: one, value: one }, one)));
+}
+
+/** The Font tab's name and size: each a field over the list of what is offered, any other name or size typed (ADR-0875). */
+function fontField({ draft, words, size, set, isShown }: TabProps, part: 'fontName' | 'fontSize'): ReactElement {
+    const isName = part === 'fontName';
+    const why = isName ? draft.fontNameRefusal : draft.fontSizeRefusal;
+    const text = (): string => (isName ? draft.fontNameText(words) : draft.fontSizeText);
+    const typed = (value: string): void => { set(each => { if (isName) each.setFontNameText(value, words); else each.setFontSizeText(value); }); };
+    return createElement('div', { className: isName ? 'mui-ex-sheet-format-cells-font-name' : 'mui-ex-sheet-format-cells-font-size' },
+        createElement(DraftField, {
+            label: words.formatCellsLabel(part), size, className: 'mui-ex-sheet-format-cells-font-field', value: text, typed,
+            ...(why === undefined ? {} : { error: words.formatCellsRefusal(why) }),
+        }),
+        createElement(OfferedList, {
+            name: words.formatCellsLabel(isName ? 'fontNames' : 'fontSizes'), offered: isName ? draft.fontNames(words) : formatCellsOffer.fontSizes.map(String),
+            text: text(), isShown, choose: typed,
+        }));
+}
+
 function FontTab(props: TabProps & { readonly id: string }): ReactElement {
     const { draft, words, size, set, id } = props;
     return createElement('div', null,
         createElement('div', { className: 'mui-ex-sheet-format-cells-columns' },
+            fontField(props, 'fontName'),
             fieldset(words.formatCellsLabel('fontStyle'), 'mui-ex-sheet-format-cells-list',
                 ...formatCellsOffer.fontStyles.map(style => radio(style, words.fontStyleName(style), size, {
                     name: `${id}-font-style`, checked: draft.fontStyle === style, onChange: () => { set(each => { each.setFontStyle(style); }); },
                 }))),
-            createElement('div', { className: 'mui-ex-sheet-format-cells-options' },
-                nativeSelect(words.formatCellsLabel('underline'), size, draft.underline ? 'single' : 'none',
-                    [{ value: 'none', label: words.formatCellsLabel('underlineNone') }, { value: 'single', label: words.formatCellsLabel('underlineSingle') }],
-                    value => { const single = value === 'single'; set(each => { each.setUnderline(single); }); }),
-                checkbox(words.formatCellsLabel('strikethrough'), size, draft.strikethrough, checked => { set(each => { each.setStrikethrough(checked); }); }),
-                // Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default; it
-                // shows checked while they are, so unchecking it changes nothing.
-                checkbox(words.formatCellsLabel('normalFont'), size, draft.isNormalFont, checked => { if (checked) set(each => { each.setNormalFont(); }); }))),
+            fontField(props, 'fontSize')),
+        createElement('div', { className: 'mui-ex-sheet-format-cells-font-options' },
+            nativeSelect(words.formatCellsLabel('underline'), size, draft.underline ? 'single' : 'none',
+                [{ value: 'none', label: words.formatCellsLabel('underlineNone') }, { value: 'single', label: words.formatCellsLabel('underlineSingle') }],
+                value => { const single = value === 'single'; set(each => { each.setUnderline(single); }); }),
+            checkbox(words.formatCellsLabel('strikethrough'), size, draft.strikethrough, checked => { set(each => { each.setStrikethrough(checked); }); }),
+            // Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default; it
+            // shows checked while they are, so unchecking it changes nothing.
+            checkbox(words.formatCellsLabel('normalFont'), size, draft.isNormalFont, checked => { if (checked) set(each => { each.setNormalFont(); }); })),
         fieldset(words.formatCellsLabel('colour'), undefined, createElement(Palette, { ...props, target: 'font' })));
 }
 
@@ -343,7 +408,7 @@ export function MuiFormatCells({ context }: { readonly context: SheetFormatCells
         ...formatCellsOffer.tabs.map(each => createElement('div', {
             key: each, role: 'tabpanel', id: `${id}-panel-${each}`, 'aria-labelledby': `${id}-tab-${each}`, hidden: each !== tab,
             className: 'mui-ex-sheet-format-cells-panel', 'data-ex-tab': each,
-        }, tabContents(each, { draft, words, size, set, id }))),
+        }, tabContents(each, { draft, words, size, set, id, isShown: each === tab }))),
         refusal === undefined ? null : createElement(Typography<'p'>, {
             role: 'alert', component: 'p', color: 'error', variant: textVariant(size), className: 'mui-ex-sheet-format-cells-refusal',
         }, refusal),

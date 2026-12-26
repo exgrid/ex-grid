@@ -21,7 +21,7 @@
     <div class="mud-ex-pivot-item-list" role="group" aria-label="@View.Caption" aria-busy="@(View.Loading || View.Updating ? "true" : null)">
         @if (View.Unavailable is { } unavailable)
         {
-            <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-unavailable" role="alert">@unavailable</MudText>
+            <MudText Typo="Typo.body2" Class="mud-ex-pivot-unavailable" role="alert">@unavailable</MudText>
         }
         else if (View.Loading)
         {
@@ -49,7 +49,7 @@
     </div>
     @if (View.Refusal is { } refusal)
     {
-        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
     }
     <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="View.CanApply" />
 </div>

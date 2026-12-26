@@ -213,6 +213,7 @@ public sealed class LocalPivotReportSource : PivotReportSource
                         Slicer.Of(_slicing, cancellationToken)).ConfigureAwait(false);
                 else
                     _labelSizing.Forget();
+                var scales = await PivotConditionalScales.OfAsync(report, Slicer.Of(_slicing, cancellationToken)).ConfigureAwait(false);
                 var version = new PivotReportVersion(Guid.NewGuid().ToString("N"));
                 var marks = RememberHighlight(version, report, request, last);
                 var metadata = new PivotReportMetadata(version, cube.SourceVersion,
@@ -224,7 +225,9 @@ public sealed class LocalPivotReportSource : PivotReportSource
                 {
                     LabelWidths = widths,
                     ChangeMarks = marks,
+                    ConditionalScales = scales,
                     FilteredItems = PivotValueFilters.JudgedHiding(request.Layout, report.Layout),
+                    WholeNumbers = [.. cube.WholeNumbers],
                 };
                 var next = new HeldReport(metadata, report, _source, fields);
                 last = next;
@@ -307,7 +310,9 @@ public sealed class LocalPivotReportSource : PivotReportSource
             || Held(baseline) is not { } shown || ReferenceEquals(shown.Report.Cube, held) || !ReferenceEquals(shown.Source, _source)
             || PivotReportJson.Write(shown.Metadata.Settings.OrderKeyPolicies) != policies
             // A Label or Value Filter is judged by the computation, against the data it answers from (ADR-0641).
-            || PivotValueFilters.Filtered(request.Layout).Length > 0)
+            || PivotValueFilters.Filtered(request.Layout).Length > 0
+            // So are the Items with no data asked for, of the data it answers from (ADR-0885).
+            || PivotNoDataItems.Placements(request.Layout).Length > 0)
             return null;
         var cube = shown.Report.Cube;
         return cube.Holds(request.Layout) && cube.Query.MaxLeaves == request.MaxLeaves ? cube : null;
@@ -358,6 +363,11 @@ public sealed class LocalPivotReportSource : PivotReportSource
             {
                 changed[c] ??= keepMarks ? prior.ChangedIn[oldColumn] : null;
                 same &= oldColumn == c && prior.Values[oldColumn] == values[c] && prior.ChangedIn[oldColumn] == changed[c];
+            }
+            else
+            {
+                // A column the prior Window did not have, which may stand where one now gone stood.
+                same = false;
             }
         }
         if (same) return prior!;
@@ -455,11 +465,12 @@ public sealed class LocalPivotReportSource : PivotReportSource
         cancellationToken.ThrowIfCancellationRequested();
         var held = Held(query.Version);
         if (held is null) return new(query.Version, "", [], 0, NotHeld(query.Version));
-        var field = held.Fields.FirstOrDefault(field => field.Name == query.Field);
+        var groups = held.Report.Layout.Groups;
+        var field = PivotFieldGroups.Under(held.Fields, groups).FirstOrDefault(field => field.Name == query.Field);
         if (field is null || query.Max < 0)
             return new(query.Version, held.Metadata.SourceVersion, [], 0,
                 new(PivotReportRefusalKind.InvalidRequest, "Items needs a declared field and nonnegative cap."));
-        var page = await held.Source.ItemsAsync(new(query.Field, held.Metadata.SourceVersion, query.Search, query.Max),
+        var page = await held.Source.ItemsAsync(new(query.Field, held.Metadata.SourceVersion, query.Search, query.Max) { Group = groups.Named(query.Field) },
             cancellationToken).ConfigureAwait(false);
         if (page.IsRefused)
             return new(query.Version, held.Metadata.SourceVersion, [], 0,
@@ -519,8 +530,13 @@ public sealed class LocalPivotReportSource : PivotReportSource
                     }
                     else
                     {
-                        var cell = held.Report.ValueAt(held.Report.Rows[r], index);
-                        cells.Add(new(cell?.Text ?? "", cell?.ToString(null, CultureInfo.InvariantCulture), cell is { IsError: false }));
+                        var row = held.Report.Rows[r];
+                        var cell = held.Report.ValueAt(row, index);
+                        // What the report shows in an empty cell, as text (ADR-0885).
+                        if (cell is null && row.CarriesValues && held.Report.Layout.EmptyCells is { } empty)
+                            cells.Add(new(empty, empty, false));
+                        else
+                            cells.Add(new(cell?.Text ?? "", cell?.ToString(null, CultureInfo.InvariantCulture), cell is { IsError: false }));
                     }
                 }
                 rows.Add(cells);
@@ -595,7 +611,7 @@ public sealed class LocalPivotReportSource : PivotReportSource
             if (vf >= 0)
             {
                 var field = held.Report.Layout.Values[vf];
-                format = field.NumberFormat ?? (field.ShowValuesAs != PivotShowValuesAs.NoCalculation ? "0.00%" : "G15");
+                format = field.NumberFormat ?? (field.ShowValuesAs.IsPercentage() ? "0.00%" : "G15");
             }
         }
         return new(query.Version, counts, sum, extremes, error, format, ExGrid.Data.HeldCultures.NameOf(held.Metadata.Culture));

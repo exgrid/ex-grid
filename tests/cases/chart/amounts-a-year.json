@@ -1,0 +1,95 @@
+{
+  "about": "An Amount per period is drawn by its amount a year, and the tooltip and the Notes say so (ADR-0253).",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0253: the tooltip of an Amount per period says its amount and its amount a year",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "c",
+            "name": "CVA",
+            "kind": "amountPerPeriod",
+            "points": [[{"date": "2026-01-01"}, null], [{"date": "2026-04-01"}, 30], [{"date": "2027-04-01"}, 120]]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-02-10"}, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.value", "is": "30"}, {"at": "lines.0.note", "is": "121.8 a year, 2026-01-01 – 2026-04-01"}]
+    },
+    {
+      "name": "ADR-0253: through the series' format code where it has one",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "c",
+            "name": "CVA",
+            "kind": "amountPerPeriod",
+            "points": [[{"date": "2026-01-01"}, null], [{"date": "2026-04-01"}, 30], [{"date": "2027-04-01"}, 120]],
+            "formatCode": "#,##0.0"
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": {"date": "2026-02-10"}, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.value", "is": "30.0"}, {"at": "lines.0.note", "is": "121.8 a year, 2026-01-01 – 2026-04-01"}]
+    },
+    {
+      "name": "ADR-0253: a year's own amount is said the same way",
+      "definition": {"axis": {"values": "numbers"}, "series": [{"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [1, 1200]]}]},
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 0.5, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.note", "is": "1200 a year, 0 – 1"}]
+    },
+    {
+      "name": "ADR-0253: what an amount comes to a year is written to a thousandth of its axis",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [{"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [0.3, 1000000], [1, 4000000]]}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 0.1, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.note", "is": "3333333 a year, 0 – 0.3"}]
+    },
+    {
+      "name": "ADR-0253: a missing amount has none a year",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [{"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [1, null], [2, 6]]}]
+      },
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 0.5, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.value", "is": null}, {"at": "lines.0.note", "is": "missing"}]
+    },
+    {
+      "name": "ADR-0253: a Rate over an interval is its height already, and says no more",
+      "definition": {"axis": {"values": "numbers"}, "series": [{"id": "c", "name": "CVA", "kind": "rateOverInterval", "points": [[0, null], [2, 3]]}]},
+      "reading": {"metrics": {"width": 800, "height": 400}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 0}},
+      "expect": [{"at": "lines.0.note", "is": "0 – 2"}]
+    },
+    {
+      "name": "ADR-0253: the Notes say that the height is the amount a year, and of which series, and what a label is",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [2, 12], [3, 8]]},
+          {"id": "f", "name": "FVA", "kind": "amountPerPeriod", "points": [[0, null], [2, 4], [3, 3]], "pointLabels": {"at": ["last"]}},
+          {"id": "l", "name": "Limit", "kind": "level", "points": [[0, 5], [3, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}},
+      "expect": [{"at": "notes", "is": ["CVA: the height is the amount a year.", "FVA: a label is the amount, and its height the amount a year."]}]
+    },
+    {
+      "name": "ADR-0253: a hidden one is not named",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {"id": "c", "name": "CVA", "kind": "amountPerPeriod", "points": [[0, null], [2, 12], [3, 8]]},
+          {"id": "f", "name": "FVA", "kind": "amountPerPeriod", "points": [[0, null], [2, 4], [3, 3]], "pointLabels": {"at": ["last"]}},
+          {"id": "l", "name": "Limit", "kind": "level", "points": [[0, 5], [3, 5]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 400}, "view": {"hidden": ["c"]}},
+      "expect": [{"at": "notes", "is": ["FVA: a label is the amount, and its height the amount a year."]}]
+    }
+  ]
+}

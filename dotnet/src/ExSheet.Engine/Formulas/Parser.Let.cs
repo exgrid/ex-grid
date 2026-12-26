@@ -15,7 +15,10 @@ internal sealed partial class Parser
     /// <summary>The most names one <c>LET</c> binds: 126 (LET-029; a 127th is refused, LET-030).</summary>
     private const int MostLetNames = 126;
 
-    /// <summary>One <c>LET</c> being read: the names bound so far, in scope, and every name it binds, later ones included.</summary>
+    /// <summary>The most parameters a <c>LAMBDA</c> takes, as its page says (ADR-0845).</summary>
+    private const int MostParameters = 253;
+
+    /// <summary>One <c>LET</c> or <c>LAMBDA</c> being read: the names bound so far, in scope, and every name it binds, later ones included.</summary>
     private sealed class LetScope
     {
         public List<LetBinding> Bound { get; } = [];
@@ -54,7 +57,7 @@ internal sealed partial class Parser
         while (true)
         {
             var start = Peek;
-            var argument = Peek.Kind is TokenKind.Comma or TokenKind.RightParenthesis ? MissingNode.Instance : ParseComparison();
+            var argument = ArgumentOrMissing();
             var index = arguments.Count;
             arguments.Add(argument);
             if (Peek.Kind == TokenKind.RightParenthesis)
@@ -86,15 +89,58 @@ internal sealed partial class Parser
         return new LetNode(scope.Bound, arguments[^1]);
     }
 
-    /// <summary>The argument as a <c>LET</c> name, or a refusal saying why it cannot be one.</summary>
-    private string LetName(Node argument, Token start)
+    /// <summary>
+    /// <c>LAMBDA(parameter1, [parameter2], …, calculation)</c> (ADR-0845): the last argument is the
+    /// calculation, and those before it name the parameters, under <c>LET</c>'s rules for a name.
+    /// Refused on entry: a name twice, a 254th parameter, a missing calculation, and a parameter a call
+    /// must give after one it may leave out.
+    /// </summary>
+    private LambdaNode ParseLambda(Token lambda)
+    {
+        Next(); // (
+        var scope = new LetScope();
+        _lets.Push(scope);
+        int? required = null;
+        while (true)
+        {
+            var start = Peek;
+            var optional = start.Kind == TokenKind.OptionalName;
+            var argument = optional ? new NameNode(Next().Text, start.Position, null) : ArgumentOrMissing();
+            if (optional && Peek.Kind != TokenKind.Comma) throw Unexpected();
+            if (Peek.Kind == TokenKind.RightParenthesis)
+            {
+                Next();
+                _lets.Pop();
+                if (argument is MissingNode) throw new FormulaSyntaxException(_formula, lambda.Position, "LAMBDA's calculation is missing.");
+                return new LambdaNode(scope.Bound, required ?? scope.Bound.Count, argument); // with none written [y], a call gives them all
+            }
+            if (Peek.Kind != TokenKind.Comma) throw Unexpected();
+            Next();
+            if (scope.Names.Count == MostParameters)
+            {
+                throw new FormulaSyntaxException(_formula, start.Position, $"a LAMBDA takes at most {MostParameters} parameters.");
+            }
+            var name = LetName(argument, start, "LAMBDA parameter");
+            if (optional) required ??= scope.Bound.Count;
+            else if (required is not null) throw new FormulaSyntaxException(_formula, start.Position, $"'{name}' must be given, and stands after a parameter that may be left out.");
+            if (!scope.Names.Add(name)) throw new FormulaSyntaxException(_formula, start.Position, $"'{name}' is a parameter twice in one LAMBDA.");
+            scope.Bound.Add(new LetBinding(name, isParameter: true));
+        }
+    }
+
+    /// <summary>Whether a <c>(</c> straight after a node calls it: a <c>LAMBDA</c>, what a call or a <c>LET</c> gives, or one of those in parentheses (ADR-0845).</summary>
+    private static bool CanBeCalled(Node node) => node is LambdaNode or InvokeNode or LetNode || (node is ParenthesesNode p && CanBeCalled(p.Inner));
+
+    /// <summary>The argument as a <c>LET</c> name or a <c>LAMBDA</c> parameter's (<paramref name="what"/>), or a refusal saying why it cannot be one.</summary>
+    private string LetName(Node argument, Token start, string what = "LET name")
     {
         var refusal = argument switch
         {
-            NameNode name => LetNameRefusal(name.Name),
-            ReferenceNode => $"'{start.Text}' reads as a Reference, and cannot be a LET name.",
-            BooleanNode => $"{start.Text.ToUpperInvariant()} cannot be a LET name.",
-            _ => "a LET name is expected here.",
+            NameNode { SheetName: not null } => $"a {what} is no Sheet's.",
+            NameNode name => LetNameRefusal(name.Name, what),
+            ReferenceNode => $"'{start.Text}' reads as a Reference, and cannot be a {what}.",
+            BooleanNode => $"{start.Text.ToUpperInvariant()} cannot be a {what}.",
+            _ => $"a {what} is expected here.",
         };
         if (refusal is not null) throw new FormulaSyntaxException(_formula, start.Position, refusal);
         return ((NameNode)argument).Name;
@@ -110,12 +156,12 @@ internal sealed partial class Parser
     /// <c>C3</c>) is read as one, and <c>TRUE</c> and <c>FALSE</c> as booleans, and each is refused
     /// before it reaches here, as Excel's keyboard refuses them (LET-KEYS-004, LET-104, 105, 102).
     /// </summary>
-    private static string? LetNameRefusal(string name)
+    private static string? LetNameRefusal(string name, string what)
     {
-        if (name.Length > LongestLetName) return $"a LET name is at most {LongestLetName} characters.";
+        if (name.Length > LongestLetName) return $"a {what} is at most {LongestLetName} characters.";
         if (!(char.IsLetter(name[0]) || name[0] == '_') || name.Skip(1).Any(c => !(char.IsLetter(c) || char.IsAsciiDigit(c) || c == '_')))
         {
-            return $"'{name}' cannot be a LET name: a name begins with a letter or _, and holds only letters, digits and _.";
+            return $"'{name}' cannot be a {what}: a name begins with a letter or _, and holds only letters, digits and _.";
         }
         return null;
     }

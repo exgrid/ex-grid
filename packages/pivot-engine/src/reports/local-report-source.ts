@@ -10,20 +10,26 @@ import {
 } from '@ex-grid/data';
 import { decimalEquals } from '../aggregates/exact-decimal';
 import { PivotComputationSession, type PivotComputationResult } from '../computation/session';
-import { cubeParts, type PivotCube } from '../cube/cube';
+import { cubeParts, unfilledCube, type PivotCube } from '../cube/cube';
 import { defaultMaxLeaves, levelQueryForLayout, pivotItemsQuery, type PivotDetailsQuery, type PivotItemsQuery, type PivotLevelWindowInput, type PivotWindowStart } from '../cube/query';
 import type { PivotNumber } from '../cube/answer';
 import { checkCubeHolds, itemsOfPage } from '../engine';
+import { noDataPlacements } from '../report/no-data-items';
+import { pivotDay } from '../layout/pivot-layout';
 import { filteredPlacements, judgedHiding, withoutJudgedFilters } from '../report/value-filter';
 import { PivotOrderKeyError } from '../errors';
+import { pivotFieldsUnder } from '../fields/grouped-fields';
+import { groupNamed } from '../layout/field-group';
 import type { PivotField, PivotOrderKey } from '../fields/pivot-field';
 import { readPivotLayoutJson, writePivotLayoutJson } from '../layout/layout-json';
+import { isPivotPercentage } from '../layout/pivot-enums';
 import { defined, elementAt } from '../must';
 import { resolveOptions, type PivotOptions } from '../report/labels';
 import {
     buildReportSteps, pendingSpans, reachesPending, rowIdOf, rowLabelsAlike, sameRowsSteps, shownSiblings, siblingPlace, type PendingSpan, type PivotReport,
     type PivotReportRow, type PivotRowKey,
 } from '../report/report';
+import { conditionalScaleSteps } from '../report/conditional-scales';
 import type { PivotValue } from '../report/value';
 import { publicKeyId } from '../items/item-key';
 import { PivotJson } from '../source/pivot-json';
@@ -155,7 +161,7 @@ function policiesKey(settings: PivotReportSettings): string {
 
 // What lays a report out alike: the locale and the words.
 function optionsKeyOf(settings: PivotReportSettings): string {
-    return JSON.stringify([settings.locale ?? null, sortedEntries(settings.words)]); // oxlint-disable-line ex-grid/no-stand-in-default -- no locale is the browser's
+    return JSON.stringify([settings.locale ?? null, sortedEntries(settings.words), ...(settings.today === undefined ? [] : [settings.today])]); // oxlint-disable-line ex-grid/no-stand-in-default -- no locale is the browser's
 }
 
 function highlightMs(settings: PivotReportSettings): number {
@@ -170,6 +176,7 @@ function optionsOf(settings: PivotReportSettings): PivotOptions {
     return Object.freeze({
         ...(settings.locale === undefined ? {} : { locale: settings.locale }),
         ...(label === undefined ? {} : { label }),
+        ...(settings.today === undefined ? {} : { today: settings.today }),
     });
 }
 
@@ -195,6 +202,7 @@ function frozenSettings(settings: PivotReportSettings): PivotReportSettings {
     return Object.freeze({
         ...(settings.locale === undefined ? {} : { locale: settings.locale }),
         ...(settings.words === undefined ? {} : { words: Object.freeze({ ...settings.words }) }),
+        ...(settings.today === undefined ? {} : { today: pivotDay(settings.today) }),
         ...(settings.changeHighlightMs === undefined ? {} : { changeHighlightMs: settings.changeHighlightMs }),
         ...(metrics === undefined ? {} : { labelMetrics: Object.freeze({ ...metrics, ...(glyphs === undefined ? {} : { glyphWidths: Object.freeze({ ...glyphs }) }) }) }),
         ...(settings.orderKeyPolicies === undefined ? {} : { orderKeyPolicies: Object.freeze({ ...settings.orderKeyPolicies }) }),
@@ -346,7 +354,11 @@ function copiedCell(report: PivotReport, row: PivotReportRow, column: SelectedCo
         return Object.freeze(label.text === undefined ? { text, isNumber: false } : { text, raw: label.text, isNumber: false });
     }
     const cell = report.valueAt(row, column.index);
-    if (cell === undefined) return Object.freeze({ text: '', isNumber: false });
+    if (cell === undefined) {
+        // What the report shows there, as text (ADR-0885).
+        const empty = row.carriesValues ? report.layout.emptyCells : undefined;
+        return Object.freeze(empty === undefined ? { text: '', isNumber: false } : { text: empty, raw: empty, isNumber: false });
+    }
     const raw = cell.error ?? (cell.exact === undefined ? invariantText(cell.number) : decimalText(cell.exact));
     return Object.freeze({ text: cell.text, raw, isNumber: cell.error === undefined });
 }
@@ -634,17 +646,20 @@ export class LocalPivotReportSource implements PivotReportSource {
             let widths: readonly number[] = Object.freeze([]);
             if (metrics === undefined) this.#labelSizing.forget();
             else widths = await slicer.run(this.#labelSizing.widthSteps(report, metrics, unpublished.batches, unpublished.reset));
+            const scales = await slicer.run(conditionalScaleSteps(report));
             // Nothing below awaits: the version is published whole, or not at all; and not by a source disposed
             // while it was computed.
             this.#checkOpen();
             const version = newVersion();
             const marks = this.#rememberHighlight(version, report, request, markChanges, last);
+            const whole = cubeParts(cube).wholeNumbers;
             const metadata: PivotReportMetadata = Object.freeze({
                 version,
                 sourceVersion: cube.sourceVersion,
                 rowSequenceVersion: last !== undefined && sameRows ? last.metadata.rowSequenceVersion : newVersion(),
                 layout: request.layout,
                 filteredItems: judgedHiding(request.layout, report.layout),
+                ...(whole.size === 0 ? {} : { wholeNumbers: Object.freeze([...whole]) }),
                 settings: request.settings,
                 rowCount: report.rows.length,
                 labelColumns: report.labelColumns,
@@ -655,6 +670,7 @@ export class LocalPivotReportSource implements PivotReportSource {
                 headerTierCount: report.headerTierCount,
                 valueCaptions: report.valueCaptions,
                 labelWidths: widths,
+                ...(scales.length === 0 ? {} : { conditionalScales: scales }),
                 changeMarks: marks,
             });
             last = Object.freeze({ metadata, report, source: this.#source, fields, options: optionsOf(request.settings) });
@@ -715,13 +731,14 @@ export class LocalPivotReportSource implements PivotReportSource {
         const newest = this.#session?.heldCube;
         if (markChanges || request.baseline === undefined || newest === undefined) return undefined;
         // A Label or Value Filter is judged by the computation, against the data it answers from (ADR-0641).
-        if (filteredPlacements(request.layout).length > 0) return undefined;
+        // So are the Items with no data asked for, of the data it answers from (ADR-0885).
+        if (filteredPlacements(request.layout).length > 0 || noDataPlacements(request.layout).length > 0) return undefined;
         const shown = this.#held(request.baseline);
         if (shown === undefined || shown.report.cube === newest || shown.source !== this.#source || policiesKey(shown.metadata.settings) !== policies) return undefined;
         const cube = shown.report.cube;
         // A cube of Sibling Windows is laid out by the computation, which moves its windows where the request reaches.
         if (cubeParts(cube).windows.size > 0) return undefined;
-        return cube.holds(request.layout) && cube.query.maxLeaves === maxLeaves ? cube : undefined;
+        return cube.holds(request.layout) && cube.query.maxLeaves === maxLeaves ? unfilledCube(cube) : undefined;
     }
 
     // The fields under the settings' Order Key policies, or the refusal of a policy that names an unknown field
@@ -777,6 +794,9 @@ export class LocalPivotReportSource implements PivotReportSource {
             if (prior !== undefined && oldColumn !== undefined && oldColumn < prior.values.length) {
                 if (mark === undefined && keepMarks) mark = prior.changedIn[oldColumn];
                 same &&= oldColumn === c && valuesEqual(prior.values[oldColumn], value) && prior.changedIn[oldColumn] === mark;
+            } else {
+                // A column the prior Window did not have, which may stand where one now gone stood.
+                same = false;
             }
             changed.push(mark);
         }
@@ -858,13 +878,15 @@ export class LocalPivotReportSource implements PivotReportSource {
         const refused = (sourceVersion: string, refusal: PivotReportRefusal): PivotReportItemsResult =>
             Object.freeze({ version: query.version, sourceVersion, items: Object.freeze([]), total: 0, refusal });
         if (held === undefined) return refused('', notHeld(query.version));
-        const field = held.fields.find(f => f.name === query.field);
+        const group = groupNamed(held.report.layout.groups, query.field);
+        const field = pivotFieldsUnder(held.fields, held.report.layout.groups).find(f => f.name === query.field);
         const max = query.max ?? 10_000; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0061: Filter… lists 10,000 Items unless told
         if (field === undefined || !Number.isSafeInteger(max) || max < 0) {
             return refused(held.metadata.sourceVersion, invalid('Items needs a declared field and nonnegative cap.'));
         }
         const page = await held.source.items(pivotItemsQuery({
             field: query.field, sourceVersion: held.metadata.sourceVersion, max, ...(query.search === undefined ? {} : { search: query.search }),
+            ...(group === undefined ? {} : { group }),
         }), signal);
         if (page.refusal !== undefined) {
             return refused(held.metadata.sourceVersion, Object.freeze({ kind: 'sourceRefused', message: page.refusal.message, sourceRefusal: page.refusal }));
@@ -928,7 +950,7 @@ export class LocalPivotReportSource implements PivotReportSource {
             const vf = report.valueFieldAt(elementAt(report.rows, focusRow), focus.index);
             if (vf >= 0) {
                 const field = elementAt(report.layout.values, vf);
-                numberFormat = field.numberFormat ?? (field.showValuesAs === 'noCalculation' ? 'G15' : '0.00%');
+                numberFormat = field.numberFormat ?? (isPivotPercentage(field.showValuesAs) ? '0.00%' : 'G15');
             }
         }
         return Object.freeze({ version: query.version, ...figures, ...(numberFormat === undefined ? {} : { numberFormat }), locale: report.locale });

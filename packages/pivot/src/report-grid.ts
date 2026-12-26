@@ -10,12 +10,14 @@ import {
 } from '@ex-grid/core';
 import { decimalText } from '@ex-grid/data';
 import {
-    PivotRowKey, type PivotDisplayRow, type PivotFieldItem, type PivotLabelColumn, type PivotLayout, type PivotReportMetadata, type PivotReportSettings, type PivotReportSource,
+    PivotRowKey, pivotItemKeyId, type PivotDisplayColumn, type PivotDisplayRow, type PivotFieldItem, type PivotItemKey, type PivotLabelColumn, type PivotLayout, type PivotReportMetadata, type PivotReportSettings, type PivotReportSource,
     type PivotReportState, type PivotToggle, type PivotValue,
 } from '@ex-grid/pivot-engine';
+import { columnLabelsGroup, headerFieldsAt } from './header-dropdowns';
 import { elementAt, unreachable } from './must';
 import { findAllInReport, findInReport, type ReportFindAllMatches, type ReportFindGivenUp } from './report-find';
 import { summarizeReport } from './report-summary';
+import { valuesPlaceOn } from './values-place';
 import type { PivotScreenWords } from './words';
 
 /**
@@ -196,12 +198,14 @@ function labelColumn(name: string, header: string, index: number, width: GridCol
 }
 
 function cellValueOf(value: unknown): string {
-    if (!(value instanceof ReportCellValue)) throw new TypeError('Internal: a value cell holds a report value.');
-    return value.text;
+    if (value instanceof ReportCellValue) return value.text;
+    if (typeof value === 'string') return value;
+    throw new TypeError('Internal: a value cell holds a report value, or the text of an empty one.');
 }
 
-function valueColumn(name: string, header: string, index: number, width: GridColumnWidth | undefined): GridColumn<PivotDisplayRow> {
-    const values = new WeakMap<PivotDisplayRow, ReportCellValue | undefined>();
+// `empty` is what a cell with no value shows, in a row that shows values (ADR-0885).
+function valueColumn(name: string, header: string, index: number, width: GridColumnWidth | undefined, empty: string | undefined): GridColumn<PivotDisplayRow> {
+    const values = new WeakMap<PivotDisplayRow, ReportCellValue | string | undefined>();
     return Object.freeze({
         name,
         header,
@@ -211,7 +215,7 @@ function valueColumn(name: string, header: string, index: number, width: GridCol
         value: (row: PivotDisplayRow) => {
             if (values.has(row)) return values.get(row);
             const shown = row.values[index];
-            const cell = shown === undefined ? undefined : new ReportCellValue(shown);
+            const cell = shown === undefined ? row.carriesValues ? empty : undefined : new ReportCellValue(shown);
             values.set(row, cell);
             return cell;
         },
@@ -219,19 +223,60 @@ function valueColumn(name: string, header: string, index: number, width: GridCol
     });
 }
 
-/** What the grid is handed for one report: its columns, its Header Groups and how many columns are pinned. */
+/** What the grid is handed for one report: its columns, its Header Groups and how many columns are pinned; and the
+ * column Item each Header Group's toggle was painted for, by the group's `id` (ADR-0781). */
 export interface ReportColumnSet {
     readonly columns: readonly GridColumn<PivotDisplayRow>[];
     readonly headerGroups: readonly GridHeaderGroup[];
     readonly pinnedColumnCount: number;
+    readonly toggles: ReadonlyMap<string, ColumnToggle>;
+}
+
+/** An outer column Item as its Header Group shows it (ADR-0781): the Item, and whether it is collapsed. */
+export interface ColumnToggle {
+    readonly field: string;
+    readonly item: PivotItemKey;
+    readonly isCollapsed: boolean;
+}
+
+/** The outer Item a value column stands under at `level`, or none: the innermost field's Items have nothing under
+ * them, and a subtotal's column and the grand total's stand for no Item to open or close. */
+function columnToggleOf(column: PivotDisplayColumn, level: number, fields: number): ColumnToggle | undefined {
+    if (column.role !== 'item' || level >= fields - 1) return undefined;
+    const { field, item } = elementAt(column.columnPath, level);
+    return Object.freeze({ field, item, isCollapsed: column.columnPath.length === level + 1 });
+}
+
+/** A Header Group's `id`: its Item's place among the column Items, so it names the same group in every report, and inside
+ * a Value Field's block, where an Item stands once in each (ADR-0782), the Value Field. */
+function columnGroupId(column: PivotDisplayColumn, level: number, inBlock: boolean): string {
+    const path = column.columnPath.slice(0, level + 1).map(step => `${step.field}\u001F${pivotItemKeyId(step.item)}`).join('\u001E');
+    return inBlock ? `${column.valueField}\u001D${path}` : path;
 }
 
 /** The narrowest and the widest a label column is laid out at when the user has not set its width (ADR-0059). */
 const minLabelWidthPx = 60;
 const maxLabelWidthPx = 480;
 
+/** A value column's bounds where nothing asks for others: the grid's own of an Auto width (ADR-0016). */
+const minColumnWidthPx = 40;
+const maxColumnWidthPx = 400;
+
+function autoWidth(minPx: number): GridColumnWidth {
+    return Object.freeze({ auto: true, minPx, maxPx: maxColumnWidthPx });
+}
+
+/** The Header Groups of one report, and what its value columns take from them: the least width of a column that stands
+ * alone under Item labels, and the columns whose leaf header stands empty under a collapsed Item's. */
+interface HeaderGroupsMade {
+    readonly groups: readonly GridHeaderGroup[];
+    readonly toggles: ReadonlyMap<string, ColumnToggle>;
+    readonly alone: ReadonlyMap<number, number>;
+    readonly unheaded: ReadonlySet<number>;
+}
+
 function fixedWidth(px: number): GridColumnWidth {
-    return Object.freeze({ px, minPx: Math.min(40, px), maxPx: Math.max(400, px) });
+    return Object.freeze({ px, minPx: Math.min(minColumnWidthPx, px), maxPx: Math.max(maxColumnWidthPx, px) });
 }
 
 /**
@@ -254,38 +299,115 @@ export class ReportColumns {
      * dragged a column of that name to (ADR-0016), and the column Items as Header Groups over the value columns,
      * never over the pinned labels (ADR-0032). A label column the user has not sized is as wide as its header
      * or its widest label, which the report source estimated under the grid's text geometry, between 60 and 480
-     * pixels, since its cells paint a template that no Auto width observes.
+     * pixels, since its cells paint a template that no Auto width observes. With `dropdowns`, the headers carry the fields'
+     * dropdowns (ADR-0912): the label columns keep room for a button, and the column fields' stands on a Header Group over
+     * the label columns, captioned `columnLabels`, where the report has column fields.
      */
-    of(metadata: PivotReportMetadata, userWidths: ReadonlyMap<string, number>): ReportColumnSet {
+    of(metadata: PivotReportMetadata, userWidths: ReadonlyMap<string, number>, dropdowns?: { readonly columnLabels: string }): ReportColumnSet {
         const columns: GridColumn<PivotDisplayRow>[] = [];
+        const columnLabels = dropdowns !== undefined && metadata.layout.columns.length > 0 ? dropdowns.columnLabels : undefined;
+        const labelWidths = metadata.labelColumns.map((label, index) => userWidths.get(label.name)
+            ?? this.#labelWidth(label.header, metadata.labelWidths[index], dropdowns !== undefined && headerFieldsAt(metadata, { column: label.name }) !== undefined));
+        const lastLabel = labelWidths.length - 1;
+        if (columnLabels !== undefined && lastLabel >= 0 && !userWidths.has(elementAt(metadata.labelColumns, lastLabel).name)) {
+            // A Header Group's label charges no column (ADR-0032): the last label column makes up what the caption lacks.
+            const lacks = this.#labelWidth(columnLabels, undefined, true) - labelWidths.reduce((sum, px) => sum + px, 0);
+            if (lacks > 0) labelWidths[lastLabel] = elementAt(labelWidths, lastLabel) + lacks;
+        }
         metadata.labelColumns.forEach((label, index) => {
-            const user = userWidths.get(label.name);
-            const px = user ?? this.#labelWidth(label.header, metadata.labelWidths[index]);
+            const px = elementAt(labelWidths, index);
             columns.push(this.#held(`l\u001F${label.name}\u001F${label.header}\u001F${index}\u001F${px}`,
                 () => labelColumn(label.name, label.header, index, fixedWidth(px), this.#painter)));
         });
+        const { groups, toggles, alone, unheaded } = this.#headerGroups(metadata, columnLabels);
+        const empty = metadata.layout.emptyCells;
         metadata.valueColumns.forEach((value, index) => {
-            const px = userWidths.get(value.name);
-            columns.push(this.#held(`v\u001F${value.name}\u001F${value.header}\u001F${index}\u001F${px}`,
-                () => valueColumn(value.name, value.header, index, px === undefined ? undefined : fixedWidth(px))));
+            const user = userWidths.get(value.name);
+            // An Auto width charges the leaf header and the cells, never a Header Group's label (ADR-0032): a column
+            // that stands alone under Item labels is kept wide enough for them.
+            const least = user === undefined ? alone.get(index) : undefined;
+            const header = unheaded.has(index) ? '' : value.header;
+            columns.push(this.#held(`v\u001F${value.name}\u001F${header}\u001F${index}\u001F${user}\u001F${least}\u001F${empty}`,
+                () => valueColumn(value.name, header, index, user === undefined ? least === undefined ? undefined : autoWidth(least) : fixedWidth(user), empty)));
         });
         // Columns no report has kept are let go once they outnumber the ones in use, as the Razor component's are.
         if (this.#made.size > (4 * columns.length) + 64) {
             const used = new Set(columns);
             for (const [key, column] of this.#made) if (!used.has(column)) this.#made.delete(key);
         }
-        const names = metadata.valueColumns.map(column => column.name);
-        const headerGroups = metadata.headerSpans.map(span => Object.freeze({
-            label: span.label,
-            columns: Object.freeze(names.slice(span.firstColumn, span.firstColumn + span.columnCount)),
-            tier: span.tier,
-            tierSpan: span.tierSpan,
-        }));
-        return Object.freeze({ columns: Object.freeze(columns), headerGroups: Object.freeze(headerGroups), pinnedColumnCount: metadata.labelColumns.length });
+        return Object.freeze({
+            columns: Object.freeze(columns), headerGroups: groups, pinnedColumnCount: metadata.labelColumns.length, toggles,
+        });
     }
 
-    #labelWidth(header: string, label: number | undefined): number {
-        const headerPx = gridHeaderRequiredPx(header, { ...this.#text, menuButton: false, sortable: false });
+    // The column Items over the value columns (ADR-0059), each outer one with the toggle that collapses or expands it
+    // (ADR-0781). A collapsed Item of one column, which the report heads with the Item's label, is a rectangle at its
+    // field's own tier over a leaf header left empty, as Excel lays it out: a leaf header carries no toggle.
+    // Over the label columns, the column fields' caption (ADR-0912), as tall as the tiers the Items stand in; one tier where
+    // the Items are the leaf headers themselves. A report with no label column has it over its first value column, in a tier
+    // of its own above the Items'.
+    #headerGroups(metadata: PivotReportMetadata, columnLabels: string | undefined): HeaderGroupsMade {
+        const { valueColumns, headerSpans, headerTierCount } = metadata;
+        const fields = metadata.layout.columns.length;
+        // Σ Values takes a tier of its own where it stands among the column fields (ADR-0782): the levels above it stand
+        // one tier higher, and its own rectangles, a Value Field's caption over its block, stand for no Item.
+        const values = valuesPlaceOn(metadata.layout, 'columns');
+        const levelAt = (tier: number): number | undefined => {
+            const depth = headerTierCount - tier;
+            return values === undefined || depth < values ? depth : depth === values ? undefined : depth - 1;
+        };
+        const groups: GridHeaderGroup[] = [];
+        const toggles = new Map<string, ColumnToggle>();
+        const alone = new Map<number, number>();
+        const unheaded = new Set<number>();
+        const [leading] = valueColumns;
+        if (columnLabels !== undefined && metadata.labelColumns.length > 0) {
+            const tiers = Math.max(1, headerTierCount);
+            groups.push(Object.freeze({
+                id: columnLabelsGroup, label: columnLabels, columns: Object.freeze(metadata.labelColumns.map(({ name }) => name)), tier: tiers, tierSpan: tiers,
+            }));
+        } else if (columnLabels !== undefined && leading !== undefined) {
+            groups.push(Object.freeze({ id: columnLabelsGroup, label: columnLabels, columns: Object.freeze([leading.name]), tier: headerTierCount + 1, tierSpan: 1 }));
+            alone.set(0, Math.max(minColumnWidthPx, this.#labelWidth(columnLabels, undefined, true)));
+        }
+        // Where the caption brings the header's only tier, the Items stay level with the label headers, as Excel has them:
+        // a spacer stands over them beside the caption.
+        const beside = metadata.labelColumns.length > 0 ? valueColumns : valueColumns.slice(1);
+        if (columnLabels !== undefined && headerTierCount === 0 && beside.length > 0) {
+            groups.push(Object.freeze({ label: '', columns: Object.freeze(beside.map(({ name }) => name)), tier: 1, tierSpan: 1 }));
+        }
+        const add = (label: string, first: number, count: number, tier: number, tierSpan: number, level: number | undefined): void => {
+            const column = elementAt(valueColumns, first);
+            const toggle = level === undefined ? undefined : columnToggleOf(column, level, fields);
+            const columns = Object.freeze(valueColumns.slice(first, first + count).map(each => each.name));
+            // A Header Group with no label is a spacer, which takes no toggle (ADR-0400 section 2).
+            if (level === undefined || toggle === undefined || label === '') {
+                groups.push(Object.freeze({ label, columns, tier, tierSpan }));
+                return;
+            }
+            const id = columnGroupId(column, level, values !== undefined && level >= values);
+            toggles.set(id, toggle);
+            groups.push(Object.freeze({ label, columns, tier, tierSpan, id, expanded: !toggle.isCollapsed }));
+            if (count === 1) {
+                const px = Math.min(maxColumnWidthPx, Math.ceil(gridHeaderRequiredPx(label, { ...this.#text, menuButton: false, sortable: false, toggle: true })));
+                alone.set(first, Math.max(minColumnWidthPx, px, alone.get(first) ?? 0)); // oxlint-disable-line ex-grid/no-stand-in-default -- the first label over the column is the widest so far
+            }
+        };
+        for (const span of headerSpans) add(span.label, span.firstColumn, span.columnCount, span.tier, span.tierSpan, levelAt(span.tier));
+        // A collapsed Item above Σ Values in Columns is already a span over its Value Fields' columns.
+        valueColumns.forEach((column, index) => {
+            const level = column.columnPath.length - 1;
+            const inBlock = values !== undefined && level >= values;
+            if (level < 0 || (values !== undefined && !inBlock) || column.header === '' || columnToggleOf(column, level, fields) === undefined) return;
+            unheaded.add(index);
+            const tier = headerTierCount - level - (inBlock ? 1 : 0);
+            add(column.header, index, 1, tier, tier, level);
+        });
+        return { groups: Object.freeze(groups), toggles, alone, unheaded };
+    }
+
+    #labelWidth(header: string, label: number | undefined, button: boolean): number {
+        const headerPx = gridHeaderRequiredPx(header, { ...this.#text, menuButton: button, sortable: false });
         // A report answered without label geometry has no estimate, and its header alone sizes it.
         const widest = label === undefined ? headerPx : Math.max(headerPx, label);
         return Math.min(maxLabelWidthPx, Math.max(minLabelWidthPx, Math.ceil(widest)));

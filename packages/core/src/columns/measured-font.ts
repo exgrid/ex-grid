@@ -2,7 +2,7 @@
 // reading is the browser's (BrowserReports.readFont); the rules that turn it into Cell Metrics are here, free of
 // any DOM, so layer 1 holds them.
 
-import { CellTextMetrics, classGlyphs, isDigitClass, isFullWidth } from './cell-text-metrics';
+import { CellTextMetrics, classGlyphs, isDigitClass, isFullWidth, isPictograph, pictograph } from './cell-text-metrics';
 import { GlyphWidthTable } from './glyph-width-table';
 import { defined, itemAt } from '../must';
 
@@ -69,11 +69,23 @@ export function familyNames(family: string): readonly string[] {
     return family.split(',').map(name => name.trim().replace(/^(["'])(.*)\1$/u, '$2').trim().toLowerCase()).filter(name => name !== '');
 }
 
+/** The pictographs {@link pictograph} is measured by, from the blocks isPictograph names: each painted from the emoji
+ * face wherever there is one. */
+const pictographs = glyphsOf('🌀😀🚀🧠🪐✅⭐⏰');
+/** What the full-width class is measured by: ideographs from the first to a late one, Hangul and the fullwidth forms.
+ * The em is their advance in nearly every face, and a face that draws them wider is charged what it draws. */
+const ideographs = glyphsOf('一国決鬱龍가힣！０Ｗ￥');
+/** The halfwidth katakana, which a face draws on one advance, and the few that are measured for all of them. */
+const halfwidthKana = { glyphs: range(0xFF61, 0xFF9F), by: glyphsOf('｡ｰｱﾝﾟ') } as const;
+
 /**
- * The glyphs a Measured Font measures (ADR-0630 section 2): the ones the offline records measure, short of the
- * full-width ones the em is charged for — the Latin, Greek and Cyrillic letters and the currency signs a table may
- * charge on their own (`tests/GlyphWidths/measure.mjs`), the letters of the corpus's names, and every glyph a class
- * names.
+ * The glyphs a Measured Font measures (ADR-0630 section 2): the ones the offline records measure — the Latin, Greek
+ * and Cyrillic letters and the currency signs a table may charge on their own (`tests/GlyphWidths/measure.mjs`), the
+ * letters of the corpus's names, and every glyph a class names — and, since a line is broken by them (ADR-0872), the
+ * typographic punctuation, and the kana and the CJK punctuation, which many Japanese faces draw narrower than the em
+ * and some fallbacks wider, with a few glyphs of each group a face draws on one advance. A sign a text face often
+ * lacks (an arrow, `※`, a circled number) is not here: which fallback paints it depends on the text beside it, so it
+ * is charged the other class, which is never under the em.
  *
  * @internal
  */
@@ -84,11 +96,38 @@ export const measuredGlyphs: readonly string[] = Object.freeze([...new Set([
     // The Hebrew and Thai letters of the month and day names `tests/GlyphWidths/corpus.json` holds: the widest of them
     // stand in the other class.
     ...glyphsOf('אבגדוטילמנספץצקר׳กคงจฎตถธนพภมยรฤลวศษสหัาิีุเ์'),
+    ...glyphsOf('‐‑‒–—‘’‚“”„†‡•…‰‹›™'),
+    ...glyphsOf('　、。〃々〆〇〈〉《》「」『』【】〒〓〔〕〖〗〜'), ...range(0x3041, 0x3096), ...range(0x309B, 0x309F), ...range(0x30A0, 0x30FF),
+    ...ideographs, ...pictographs, ...halfwidthKana.by,
     ...glyphsOf(classGlyphs.wide), ...glyphsOf(classGlyphs.narrow), ...glyphsOf(classGlyphs.digit),
 ])].toSorted((a, b) => codePointOf(a) - codePointOf(b)));
 
+/** What a Measured Font is read under (ADR-0630 section 2): browser-reports.ts's readFont sets these on what it lays out, and
+ * they are written on the root of a grid given a font, and on a cell given one of its own (ADR-0875), so that the text judged
+ * by the reading is painted under the same: a page's letter spacing would stand in the cell and in no width. */
+export const measuredTextStyle = 'letter-spacing: normal; word-spacing: normal; font-stretch: normal; font-feature-settings: normal; '
+    + 'font-variation-settings: normal; font-kerning: normal; text-transform: none; text-autospace: no-autospace';
+
 /** The weights a Measured Font reads: the regular ones a cell paints at (400 to 600; 500 lies between) and bold. */
 export const measuredWeights = Object.freeze({ regular: Object.freeze([400, 600] as const), bold: 700 } as const);
+
+/** The weight a cell's text is painted in, as a font of the cell's own is read for it (ADR-0875). */
+export type CellWeight = 'regular' | 'bold';
+
+/** A font read and heard: at every weight a grid paints, or at `weight` alone, for the cells that name it (ADR-0875). */
+export interface HeardFont {
+    readonly key: FontKey;
+    readonly weight?: CellWeight;
+}
+
+/** What a reading of `key` at `weight` is told by: two are of one name where they read the same widths. */
+export const fontReadName = (key: FontKey, weight: CellWeight | undefined): string => (weight === undefined ? fontKeyText(key) : `${weight} ${fontKeyText(key)}`);
+
+/** The weights read for a cell's weight. */
+export function weightsOf(weight: CellWeight | undefined): readonly number[] {
+    const { regular, bold } = measuredWeights;
+    return weight === undefined ? [...regular, bold] : weight === 'bold' ? [bold] : regular;
+}
 
 /** How many of a glyph stand in the run read beside it alone (ADR-0630 section 2). */
 export const runLength = 10;
@@ -134,13 +173,21 @@ export class MeasuredFont {
     readonly glyphWidths: GlyphWidthTable;
     readonly #regular: ClassWidths;
     readonly #bold: ClassWidths;
+    readonly #fullWidthPx: number;
+    // Each glyph as it is painted at the weight of a cell's text and at bold, no class and no wider weight charged for it.
+    readonly #painted: ReadonlyMap<number, readonly [regularPx: number, boldPx: number]>;
     readonly #text: string;
 
-    private constructor(key: FontKey, glyphWidths: GlyphWidthTable, regular: ClassWidths, bold: ClassWidths, text: string) {
+    private constructor(
+        key: FontKey, glyphWidths: GlyphWidthTable, regular: ClassWidths, bold: ClassWidths, fullWidthPx: number,
+        painted: ReadonlyMap<number, readonly [regularPx: number, boldPx: number]>, text: string,
+    ) {
         this.key = key;
         this.glyphWidths = glyphWidths;
         this.#regular = regular;
         this.#bold = bold;
+        this.#fullWidthPx = fullWidthPx;
+        this.#painted = painted;
         this.#text = text;
     }
 
@@ -171,17 +218,22 @@ export class MeasuredFont {
         const rows: [string, number, number][] = [];
         measuredGlyphs.forEach((glyph, i) => {
             const point = codePointOf(glyph);
-            if (isClassed(point) || isFullWidth(point)) return;
+            if (isClassed(point) || grouped.has(point)) return;
             const r = itemAt(regular, i);
             const b = itemAt(bold, i);
             // A glyph the face paints as nothing (a control or a format character) is charged its class: a table
             // holds widths a glyph paints.
             if (r > 0 && b > 0) rows.push([glyph, r, b]);
         });
+        const widestOf = (widths: readonly number[], test: (point: number) => boolean): number =>
+            Math.max(0, ...measuredGlyphs.flatMap((glyph, i) => (test(codePointOf(glyph)) ? [itemAt(widths, i)] : [])));
+        const widestBy = (by: readonly string[], widths: readonly number[]): number => widestOf(widths, point => by.includes(String.fromCodePoint(point)));
+        const kana = [widestBy(halfwidthKana.by, regular), widestBy(halfwidthKana.by, bold)] as const;
+        if (kana[0] > 0 && kana[1] > 0) rows.push(...halfwidthKana.glyphs.map((glyph): [string, number, number] => [glyph, ...kana]));
+        rows.push([String.fromCodePoint(pictograph), Math.max(key.sizePx, widestBy(pictographs, regular)), Math.max(key.sizePx, widestBy(pictographs, bold))]);
         const table = new GlyphWidthTable(key.sizePx, rows);
         const classes = (widths: readonly number[]): ClassWidths => {
-            const widest = (test: (point: number) => boolean): number =>
-                Math.max(0, ...measuredGlyphs.flatMap((glyph, i) => (test(codePointOf(glyph)) ? [itemAt(widths, i)] : [])));
+            const widest = (test: (point: number) => boolean): number => widestOf(widths, test);
             // The orders CellTextMetrics holds (a separator no wider than a digit, a wide glyph and any other no
             // narrower): where a family breaks one, the class it would undercharge takes the wider width, so `####`
             // comes early, never late (ADR-0630 section 2).
@@ -192,26 +244,60 @@ export class MeasuredFont {
                 digit,
                 narrow: narrow === 0 ? digit : narrow,
                 wide: Math.max(widest(point => widePoints.has(point)), digit),
-                other: Math.max(widest(point => !isClassed(point) && !isFullWidth(point)), digit),
+                // A glyph not measured is as a rule one the face lacks, painted from a fallback on the em square.
+                other: Math.max(widest(point => !isClassed(point) && !isFullWidth(point) && !isPictograph(point)), digit, key.sizePx),
             };
         };
         const r = classes(regular);
         const b = classes(bold);
-        return new MeasuredFont(Object.freeze({ sizePx: key.sizePx, family: key.family }), table, r, b,
-            JSON.stringify([fontKeyText(key), regular, bold]));
+        const full = Math.max(key.sizePx, r.digit, b.digit, widestBy(ideographs, regular), widestBy(ideographs, bold));
+        const normal = itemAt(regulars, 0);
+        const painted = new Map(measuredGlyphs.map((glyph, i): [number, [number, number]] => [codePointOf(glyph), [itemAt(normal, i), itemAt(bold, i)]]));
+        return new MeasuredFont(Object.freeze({ sizePx: key.sizePx, family: key.family }), table, r, b, full, painted,
+            JSON.stringify([fontKeyText(key), regular, bold, normal]));
     }
 
-    /** The Cell Metrics this font gives a cell of `cellHorizontalPaddingPx` padding: the class widths, the em for the
-     * full-width class, and the glyph table at scale 1. */
+    /** The Measured Font of a font a cell names, from a reading of the weights of `weight` alone (ADR-0875): its cells are
+     * all of that weight, so both the widths and the bold widths of what it answers are that weight's. */
+    static ofWeight(key: FontKey, weight: CellWeight, reading: FontReading): MeasuredFont {
+        const { regular, bold } = measuredWeights;
+        const taken = (from: number, as: number): WeightReading[] => reading.weights.filter(read => read.weight === from).map(read => ({ ...read, weight: as }));
+        const widest = itemAt(regular, regular.length - 1);
+        return MeasuredFont.of(key, {
+            weights: weight === 'bold' ? [...regular, bold].flatMap(as => taken(bold, as)) : [...regular.flatMap(as => taken(as, as)), ...taken(widest, bold)],
+        });
+    }
+
+    /** The Cell Metrics this font gives a cell of `cellHorizontalPaddingPx` padding: the class widths, the
+     * full-width class at the em or what an ideograph is drawn at where that is wider, and the glyph table at scale 1. */
     cellMetrics(cellHorizontalPaddingPx: number): CellTextMetrics {
         const r = this.#regular;
         const b = this.#bold;
         return new CellTextMetrics({
             wideWidthPx: r.wide, digitWidthPx: r.digit, narrowWidthPx: r.narrow,
-            fullWidthPx: Math.max(this.key.sizePx, r.digit, b.digit), cellHorizontalPaddingPx,
+            fullWidthPx: this.#fullWidthPx, cellHorizontalPaddingPx,
             boldWideWidthPx: b.wide, boldDigitWidthPx: b.digit, boldNarrowWidthPx: b.narrow,
             otherWidthPx: r.other, boldOtherWidthPx: b.other,
         }).withGlyphWidths(this.glyphWidths, this.key.sizePx);
+    }
+
+    /**
+     * How wide `text` is painted on one line at a cell's normal weight, or bold: every glyph at its own width, kerning aside.
+     * {@link cellMetrics} never charges less than is painted at any weight up to 600, which is what a fit is judged by, and
+     * comes out some 8% over a line of text; this says where the text ends on screen (ADR-0874). A glyph that was not
+     * measured is charged as {@link cellMetrics} charges it.
+     */
+    paintedWidthPx(text: string, bold: boolean): number {
+        let px = 0;
+        let unmeasured = '';
+        for (const character of text) {
+            const own = this.#painted.get(codePointOf(character));
+            if (own === undefined) unmeasured += character;
+            else px += own[bold ? 1 : 0];
+        }
+        if (unmeasured === '') return px;
+        const metrics = this.cellMetrics(0);
+        return px + (bold ? metrics.bold : metrics).textWidthPx(unmeasured);
     }
 
     /** Whether `other` is the same font read to the same widths: a reading again that moved nothing changes nothing. */
@@ -221,6 +307,8 @@ export class MeasuredFont {
 }
 
 const widePoints: ReadonlySet<number> = new Set(Array.from(classGlyphs.wide, codePointOf));
+/** The glyphs measured for a group, whose table entries, where they have any, are the group's. */
+const grouped: ReadonlySet<number> = new Set([...ideographs, ...pictographs, ...halfwidthKana.by].map(codePointOf));
 const narrowPoints: ReadonlySet<number> = new Set(Array.from(classGlyphs.narrow, codePointOf));
 
 function isClassed(point: number): boolean {

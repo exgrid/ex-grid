@@ -4,10 +4,14 @@
 // is also the change signal. The create functions fill every setting a caller leaves out with the C#
 // engine's default, so a layout made here and one made in C# from the same choices are the same layout.
 
+import { conditionalFormatsEqual, pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
+import { customAggregationsEqual, pivotCustomAggregation, type PivotCustomAggregation } from '../aggregates/expression';
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
-import type {
-    PivotAggregation, PivotArea, PivotAxis, PivotLabelComparison, PivotReportForm, PivotShowValuesAs, PivotSortDirection, PivotTopBasis, PivotValueComparison,
+import {
+    pivotDateComparisons, pivotDateOperands, pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotDateComparison, type PivotLabelComparison,
+    type PivotReportForm, type PivotShowValuesAs, type PivotSlicer, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
 } from './pivot-enums';
+import { pivotFieldGroups, type PivotFieldGroup, type PivotFieldGroupInput } from './field-group';
 
 /** An Item order: by label, ascending or descending, or by a Value Field's value at each Item's total;
  * `(blank)` is last either way (ADR-0060). */
@@ -26,6 +30,17 @@ export interface PivotLabelFilter {
     /** The operand; the lower bound of a between. */
     readonly value: string;
     /** The upper bound of `between` and `notBetween`, which alone have one. */
+    readonly value2?: string;
+}
+
+/** A Date Filter (ADR-0882): the Items of a field of dates whose day does not pass are hidden as Hidden Items are. A day
+ * is written `yyyy-MM-dd`. */
+export interface PivotDateFilter {
+    /** How the day is read: against `value`, or in a period, which names no day. */
+    readonly comparison: PivotDateComparison;
+    /** The day compared with; the first of a between. */
+    readonly value?: string;
+    /** The last day of `between` and `notBetween`, which alone have one. */
     readonly value2?: string;
 }
 
@@ -59,12 +74,26 @@ export interface PivotFieldPlacement {
     readonly collapsed: boolean;
     /** The Items whose collapse state is the opposite of `collapsed`. */
     readonly toggledItems: readonly PivotItemKey[];
-    /** The field's Label Filter, or absent for none. A field carries it or Hidden Items, never both, and a
-     * field in Filters carries none: a layout that says otherwise is refused when it is computed (ADR-0641). */
+    /** The field's Label Filter, or absent for none. A field carries one of its filters and its Hidden Items, or several
+     * where the layout says `multipleFilters`, and a field in Filters carries no Label Filter: a layout that says
+     * otherwise is refused when it is computed (ADR-0641, ADR-0882). */
     readonly labelFilter?: PivotLabelFilter;
-    /** The field's Value Filter, or absent for none; as a Label Filter, the one filter the field carries (ADR-0641). */
+    /** The field's Value Filter, or absent for none; carried as a Label Filter is (ADR-0641). */
     readonly valueFilter?: PivotValueFilter;
+    /** The Date Filter of a field of dates, in Filters, Rows or Columns, or absent for none (ADR-0882). */
+    readonly dateFilter?: PivotDateFilter;
+    /** The field's slicer above the report, or absent for none (ADR-0881): it changes how the field's filter is shown and
+     * set, and no figure. It goes where the field goes, and leaves the report with it. */
+    readonly slicer?: PivotSlicer;
+    /** Whether every Item of a row or column field is laid out under each of its parents, those no record of the report
+     * carries with empty cells: Excel's "Show items with no data" (ADR-0885). A field with a Value Filter shows only Items
+     * with a value to judge, whatever this says. Absent for the Items the records carry. */
+    readonly showItemsWithNoData?: boolean;
 }
+
+/** The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's own, in the
+ * order the report shows them, or an Item by its key. */
+export type PivotBaseItem = 'previous' | 'next' | PivotItemKey;
 
 /** A Pivot Field standing in Values (ADR-0060). */
 export interface PivotValueField {
@@ -72,13 +101,26 @@ export interface PivotValueField {
     readonly field: string;
     /** How the records at a cell are summarised. */
     readonly aggregation: PivotAggregation;
-    /** A caption of the Value Field's own (Excel's Custom Name), or absent for `<Aggregation> of <field>`. */
+    /** The Custom Aggregation it shows in place of `aggregation`, which is then not read (ADR-0888); absent for the
+     * Aggregation. */
+    readonly customAggregation?: PivotCustomAggregation;
+    /** A caption of the Value Field's own (Excel's Custom Name), or absent for `<Aggregation> of <field>`; a Custom
+     * Aggregation that reads no field but those it names is captioned with its name alone. */
     readonly caption?: string;
     /** How the aggregated values are shown. */
     readonly showValuesAs: PivotShowValuesAs;
+    /** The Base Field, the row or column field the Show Values As is calculated in, for one that takes one
+     * (ADR-0780): a running total in Month. Any other ignores it. */
+    readonly baseField?: string;
+    /** The Base Item, the Item of the Base Field a value is compared with, for a Show Values As that takes one
+     * (ADR-0780). Any other ignores it. */
+    readonly baseItem?: PivotBaseItem;
     /** A .NET format string the values are shown in under the report's locale, or absent for General,
      * at most eleven characters besides a minus sign, or `0.00%` for a percentage. */
     readonly numberFormat?: string;
+    /** The looks its figures take by what they are, the first rule first: where several hold on a cell, each part of the look
+     * comes from the first that sets it (ADR-0913). Absent for none. */
+    readonly conditionalFormats?: readonly PivotConditionalFormat[];
 }
 
 /** Which Pivot Fields stand in which Areas, and the report's form and totals (ADR-0059). */
@@ -93,6 +135,9 @@ export interface PivotLayout {
     readonly values: readonly PivotValueField[];
     /** Where Σ Values stands when there are two or more Value Fields. */
     readonly valuesAxis: PivotAxis;
+    /** How many fields of its axis stand before Σ Values (ADR-0782): 0 for outermost, and absent, or at least as many
+     * as there are, for innermost. */
+    readonly valuesPosition?: number;
     /** How the row labels are set out. */
     readonly form: PivotReportForm;
     /** Whether a subtotal is carried on its group row (Excel's default) or has a row of its own at the
@@ -104,6 +149,15 @@ export interface PivotLayout {
     readonly grandTotalColumn: boolean;
     /** Whether every row of the Outline and Tabular forms repeats its outer Items' labels. */
     readonly repeatItemLabels: boolean;
+    /** The Field Groups (ADR-0783): each a field in ranges of numbers or in a unit of dates, placed by its name, which is
+     * the field's own or another. A field in Values is always the source's own. Absent for none. */
+    readonly groups?: readonly PivotFieldGroup[];
+    /** Whether a field may carry several filters at once, each on what the others leave: Excel's "Allow multiple filters per
+     * field" (ADR-0882). Absent for one filter a field, as Excel starts. */
+    readonly multipleFilters?: boolean;
+    /** What a value cell with no value shows: Excel's "For empty cells show" (ADR-0885). Text, a `0` included, which no total
+     * and no sort reads. Absent for an empty cell. */
+    readonly emptyCells?: string;
 }
 
 /** A placement's settings, each its default when left out: by label ascending, nothing hidden, subtotals
@@ -125,6 +179,12 @@ export interface PivotFieldPlacementInput {
     readonly labelFilter?: PivotLabelFilter;
     /** The field's Value Filter. */
     readonly valueFilter?: PivotValueFilter;
+    /** The field's Date Filter. */
+    readonly dateFilter?: PivotDateFilter;
+    /** The field's slicer; none when left out. */
+    readonly slicer?: PivotSlicer;
+    /** Whether every Item is laid out, those with no data too; only those with data when left out (ADR-0885). */
+    readonly showItemsWithNoData?: boolean;
 }
 
 /** A Value Field's settings, each its default when left out: Sum, the default caption, no calculation,
@@ -134,12 +194,20 @@ export interface PivotValueFieldInput {
     readonly field: string;
     /** How the records at a cell are summarised. */
     readonly aggregation?: PivotAggregation;
+    /** The Custom Aggregation it shows in place of an Aggregation (ADR-0888). */
+    readonly customAggregation?: PivotCustomAggregation;
     /** A caption of the Value Field's own. */
     readonly caption?: string;
     /** How the aggregated values are shown. */
     readonly showValuesAs?: PivotShowValuesAs;
+    /** The row or column field the Show Values As is calculated in, for one that takes one. */
+    readonly baseField?: string;
+    /** The Item of the Base Field a value is compared with, for a Show Values As that takes one. */
+    readonly baseItem?: PivotBaseItem;
     /** A .NET format string the values are shown in. */
     readonly numberFormat?: string;
+    /** The looks its figures take by what they are, the first rule first (ADR-0913); none when left out. */
+    readonly conditionalFormats?: readonly PivotConditionalFormatInput[];
 }
 
 /** A layout's settings, each its default when left out: no field anywhere, Σ Values in Columns, the
@@ -156,6 +224,8 @@ export interface PivotLayoutInput {
     readonly values?: readonly (string | PivotValueFieldInput)[];
     /** Where Σ Values stands. */
     readonly valuesAxis?: PivotAxis;
+    /** How many fields of its axis stand before Σ Values; innermost when left out (ADR-0782). */
+    readonly valuesPosition?: number;
     /** How the row labels are set out. */
     readonly form?: PivotReportForm;
     /** Whether a subtotal is carried on its group row. */
@@ -166,6 +236,12 @@ export interface PivotLayoutInput {
     readonly grandTotalColumn?: boolean;
     /** Whether the Outline and Tabular forms repeat outer labels. */
     readonly repeatItemLabels?: boolean;
+    /** The Field Groups; none when left out (ADR-0783). */
+    readonly groups?: readonly PivotFieldGroupInput[];
+    /** Whether a field may carry several filters at once; one when left out (ADR-0882). */
+    readonly multipleFilters?: boolean;
+    /** What a value cell with no value shows; nothing when left out or empty (ADR-0885). */
+    readonly emptyCells?: string;
 }
 
 const ascending: PivotSort = Object.freeze({ direction: 'ascending' });
@@ -176,6 +252,7 @@ function fieldName(field: string): string {
 }
 
 const sortDirections: readonly string[] = ['ascending', 'descending'];
+const besideItems: readonly string[] = ['previous', 'next'];
 
 /** A sort, checked and frozen. */
 export function pivotSort(direction: PivotSortDirection = 'ascending', byValue?: number): PivotSort {
@@ -190,10 +267,43 @@ export function sortsEqual(a: PivotSort, b: PivotSort): boolean {
     return a.direction === b.direction && a.byValue === b.byValue;
 }
 
+/** The Base Field a Value Field is calculated in, or `undefined` where its Show Values As takes none: one named beside
+ * such a calculation says nothing, and stands for when another is chosen (ADR-0780). */
+export function takenBaseField(value: PivotValueField): string | undefined {
+    return pivotTakesBaseField(value.showValuesAs) ? value.baseField : undefined;
+}
+
+/** The Base Item a Value Field is calculated against, or `undefined` where its Show Values As takes none. */
+export function takenBaseItem(value: PivotValueField): PivotBaseItem | undefined {
+    return pivotTakesBaseItem(value.showValuesAs) ? value.baseItem : undefined;
+}
+
+/** What a Value Field's Show Values As takes and the Value Field does not name, said as the refusal, or `undefined`
+ * where nothing is missing (ADR-0780). */
+export function baseProblem(value: PivotValueField): string | undefined {
+    const shown = `The Value Field of '${value.field}' is shown as ${showValuesAsTitle(value.showValuesAs)}`;
+    if (pivotTakesBaseField(value.showValuesAs) && value.baseField === undefined) return `${shown}, which is calculated in a Base Field, and names none (ADR-0780).`;
+    if (pivotTakesBaseItem(value.showValuesAs) && value.baseItem === undefined) return `${shown}, which is calculated against a Base Item, and names none (ADR-0780).`;
+    return undefined;
+}
+
 /** Whether two Value Fields are one, member by member, as the C# engine's record equality says. */
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean {
-    return a.field === b.field && a.aggregation === b.aggregation && a.caption === b.caption && a.showValuesAs === b.showValuesAs
-        && a.numberFormat === b.numberFormat;
+    return a.field === b.field && a.aggregation === b.aggregation && customAggregationsEqual(a.customAggregation, b.customAggregation) && a.caption === b.caption && a.showValuesAs === b.showValuesAs
+        && a.numberFormat === b.numberFormat && a.baseField === b.baseField && baseItemsEqual(a.baseItem, b.baseItem)
+        && conditionalFormatsEqual(a.conditionalFormats, b.conditionalFormats);
+}
+
+function baseItemsEqual(a: PivotBaseItem | undefined, b: PivotBaseItem | undefined): boolean {
+    if (typeof a !== 'object' || typeof b !== 'object') return a === b;
+    return itemKeysEqual(a, b);
+}
+
+/** A Base Item, checked and frozen. */
+export function pivotBaseItem(item: PivotBaseItem): PivotBaseItem {
+    if (typeof item === 'object') return pivotItemKey(item.kind, item.value);
+    if (!besideItems.includes(item)) throw new TypeError(`'${item}' is not a Base Item: 'previous', 'next' or an Item's key.`);
+    return item;
 }
 
 function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[] {
@@ -203,7 +313,7 @@ function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[
 
 /** A placement of the field, its settings checked and frozen. */
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement {
-    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter }: PivotFieldPlacementInput =
+    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, dateFilter, slicer, showItemsWithNoData }: PivotFieldPlacementInput =
         typeof input === 'string' ? { field: input } : input;
     const placement: { -readonly [K in keyof PivotFieldPlacement]: PivotFieldPlacement[K] } = {
         field: fieldName(field),
@@ -215,6 +325,12 @@ export function createPivotFieldPlacement(input: string | PivotFieldPlacementInp
     };
     if (labelFilter !== undefined) placement.labelFilter = pivotLabelFilter(labelFilter.comparison, labelFilter.value, labelFilter.value2);
     if (valueFilter !== undefined) placement.valueFilter = pivotValueFilter(valueFilter);
+    if (dateFilter !== undefined) placement.dateFilter = pivotDateFilter(dateFilter.comparison, dateFilter.value, dateFilter.value2);
+    if (slicer !== undefined) {
+        if (!pivotSlicers.includes(slicer)) throw new TypeError(`'${slicer as string}' is not a slicer: ${pivotSlicers.join(', ')} (ADR-0881).`);
+        placement.slicer = slicer;
+    }
+    if (showItemsWithNoData === true) placement.showItemsWithNoData = true;
     return Object.freeze(placement);
 }
 
@@ -226,6 +342,46 @@ export function pivotLabelFilter(comparison: PivotLabelComparison, value: string
     if (two && typeof value2 !== 'string') throw new TypeError(`A Label Filter that is ${comparison} has two operands.`);
     if (!two && value2 !== undefined) throw new TypeError(`A Label Filter that is ${comparison} has one operand.`);
     return Object.freeze(value2 === undefined ? { comparison, value } : { comparison, value, value2 });
+}
+
+// A day of the calendar, written `yyyy-MM-dd`: one that is not, 30 February among them, reads back as another.
+function isDay(text: unknown): text is string {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(text)) return false;
+    const read = new Date(`${text}T00:00:00Z`);
+    return !Number.isNaN(read.getTime()) && read.toISOString().startsWith(text) && !text.startsWith('0000');
+}
+
+/** A day, checked: what a Date Filter compares with, and what a report's `today` is (ADR-0882). */
+export function pivotDay(text: string): string {
+    if (!isDay(text)) throw new TypeError(`'${String(text)}' is not a day, which is written yyyy-MM-dd (ADR-0882).`);
+    return text;
+}
+
+/** A Date Filter, checked and frozen: `between` and `notBetween` have two days, the other comparisons with a day one, and
+ * a period none. */
+export function pivotDateFilter(comparison: PivotDateComparison, value?: string, value2?: string): PivotDateFilter {
+    if (!pivotDateComparisons.includes(comparison)) throw new TypeError(`'${comparison as string}' is not a Date Filter's comparison (ADR-0882).`);
+    const operands = pivotDateOperands(comparison);
+    if ((operands > 0) !== (value !== undefined) || (operands === 2) !== (value2 !== undefined)) {
+        throw new TypeError(`A Date Filter that is ${comparison} names ${operands === 0 ? 'no day' : operands === 1 ? 'one day' : 'two days'}.`);
+    }
+    return Object.freeze({
+        comparison,
+        ...(value === undefined ? {} : { value: pivotDay(value) }),
+        ...(value2 === undefined ? {} : { value2: pivotDay(value2) }),
+    });
+}
+
+/** Whether two Date Filters are one; two absent ones are. */
+export function dateFiltersEqual(a: PivotDateFilter | undefined, b: PivotDateFilter | undefined): boolean {
+    if (a === undefined || b === undefined) return a === b;
+    return a.comparison === b.comparison && a.value === b.value && a.value2 === b.value2;
+}
+
+/** How many of its Hidden Items, Label Filter, Date Filter and Value Filter a placement carries. */
+export function filtersCarried(placement: PivotFieldPlacement): number {
+    return [placement.hiddenItems.length > 0, placement.labelFilter !== undefined, placement.dateFilter !== undefined, placement.valueFilter !== undefined]
+        .filter(Boolean).length;
 }
 
 /** Whether two Label Filters are one; two absent ones are. */
@@ -265,19 +421,31 @@ export function valueFiltersEqual(a: PivotValueFilter | undefined, b: PivotValue
 
 /** A Value Field of the field, its settings checked and frozen. */
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField {
-    const { field, aggregation = 'sum', showValuesAs = 'noCalculation', caption, numberFormat }: PivotValueFieldInput =
+    const { field, aggregation = 'sum', customAggregation, showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem, conditionalFormats = [] }: PivotValueFieldInput =
         typeof input === 'string' ? { field: input } : input;
     const value: { -readonly [K in keyof PivotValueField]: PivotValueField[K] } = { field: fieldName(field), aggregation, showValuesAs };
+    if (customAggregation !== undefined) value.customAggregation = pivotCustomAggregation(customAggregation);
     if (caption !== undefined) value.caption = caption;
     if (numberFormat !== undefined) value.numberFormat = numberFormat;
+    if (baseField !== undefined) value.baseField = fieldName(baseField);
+    if (baseItem !== undefined) value.baseItem = pivotBaseItem(baseItem);
+    if (!Array.isArray(conditionalFormats)) throw new TypeError(`The Conditional Formats of '${field}' are a list (ADR-0913).`);
+    if (conditionalFormats.length > 0) value.conditionalFormats = Object.freeze(conditionalFormats.map(pivotConditionalFormat));
     return Object.freeze(value);
+}
+
+// What an empty cell shows is text on one line: a cell has no second one (ADR-0885).
+function emptyCellsText(text: string): string {
+    if (typeof text !== 'string') throw new TypeError('What an empty cell shows is text.');
+    if (/[\r\n\t]/u.test(text)) throw new TypeError('What an empty cell shows is one line of text, without a tab (ADR-0885).');
+    return text;
 }
 
 /** A layout, every setting left out taking its default, and every placement and Value Field made by
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
-    filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', form = 'compact', subtotalsAtTop = true,
-    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false,
+    filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
+    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false, emptyCells = '',
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
         filters: Object.freeze(filters.map(createPivotFieldPlacement)),
@@ -285,11 +453,15 @@ export function createPivotLayout({
         columns: Object.freeze(columns.map(createPivotFieldPlacement)),
         values: Object.freeze(values.map(createPivotValueField)),
         valuesAxis,
+        ...(valuesPosition === undefined ? {} : { valuesPosition }),
         form,
         subtotalsAtTop,
         grandTotalRow,
         grandTotalColumn,
         repeatItemLabels,
+        ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
+        ...(multipleFilters ? { multipleFilters } : {}),
+        ...(emptyCells === '' ? {} : { emptyCells: emptyCellsText(emptyCells) }),
     });
 }
 
@@ -305,6 +477,14 @@ export function withPlacement(placement: PivotFieldPlacement, changes: Partial<P
 
 /** No field anywhere: the report is empty and asks for fields. */
 export const emptyPivotLayout: PivotLayout = createPivotLayout();
+
+/** How many fields of `axis` stand before Σ Values, all of them where it is innermost; `undefined` where it does not
+ * stand on that axis, or fewer than two Value Fields leave none to stand (ADR-0782). */
+export function valuesPlace(layout: PivotLayout, axis: PivotAxis): number | undefined {
+    if (layout.valuesAxis !== axis || layout.values.length < 2) return undefined;
+    const fields = (axis === 'rows' ? layout.rows : layout.columns).length;
+    return layout.valuesPosition === undefined ? fields : Math.min(layout.valuesPosition, fields);
+}
 
 /** Whether the layout places no field at all. */
 export function isEmptyLayout(layout: PivotLayout): boolean {

@@ -3,27 +3,66 @@
 // reader does not know is refused rather than half-read, and so is a member of the wrong type or an
 // unknown name; a member left out takes its default.
 
+import { pivotCustomAggregation, type PivotCustomAggregation, type PivotExpression } from '../aggregates/expression';
 import { PivotFormatError, PivotVersionError } from '../errors';
+import { pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
 import { isObject, JsonNumber, member, readJson, type Json, type JsonObject } from '../json/json-text';
 import { pivotItemKey, type PivotItemKey } from '../items/item-key';
+import { messageOf } from '../must';
+import { pivotFieldGroups } from './field-group';
+import { fieldGroupJson, readFieldGroup } from './field-group-json';
 import {
-    pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotTopBases, pivotValueComparisons, type PivotAggregation, type PivotItemKind, type PivotShowValuesAs,
+    pivotAggregations, pivotDateComparisons, pivotItemKinds, pivotLabelComparisons, pivotSlicers, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons, type PivotAggregation,
+    type PivotItemKind, type PivotShowValuesAs,
 } from './pivot-enums';
 import {
-    createPivotFieldPlacement, createPivotLayout, createPivotValueField, pivotLabelFilter, pivotSort, pivotValueFilter,
-    type PivotFieldPlacement, type PivotLabelFilter, type PivotLayout, type PivotValueField, type PivotValueFilter,
+    baseProblem, createPivotFieldPlacement, createPivotLayout, createPivotValueField, pivotDateFilter, pivotLabelFilter, pivotSort, pivotValueFilter,
+    type PivotBaseItem, type PivotFieldPlacement, type PivotDateFilter, type PivotLabelFilter, type PivotLayout, type PivotValueField, type PivotValueFilter,
 } from './pivot-layout';
 
-/** The version this writer writes for a layout with no Label or Value Filter, which every reader reads. */
+/** The version this writer writes for a layout that says nothing a later version added, which every reader reads. */
 export const pivotLayoutJsonVersion = 1;
 
-/** The newest version this reader reads, and the one this writer writes for a layout with a Label or Value
- * Filter (ADR-0641): a reader of version 1 refuses it, where it would otherwise show the report unfiltered. */
-export const pivotLayoutJsonNewestVersion = 2;
+/** The newest version this reader reads, and the one this writer writes for a layout with Conditional Formats (ADR-0913): a
+ * reader of an earlier version refuses it, where it would otherwise show every figure alike. */
+export const pivotLayoutJsonNewestVersion = 8;
+
+// A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
+const customAggregationVersion = 7;
+
+// A layout that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an earlier version would
+// leave rows out.
+const emptyCellsVersion = 6;
+
+// A Date Filter, or a layout that lets a field carry several filters (ADR-0882): a reader of an earlier version would show
+// the report unfiltered.
+const dateFiltersVersion = 5;
+
+// A layout that groups a field (ADR-0783): a reader of an earlier version would show every number or date by itself.
+const groupsVersion = 4;
+
+// A slicer has no version of its own (ADR-0881): a reader that knows none shows the same figures, under the same filter.
+
+// A layout that places Σ Values (ADR-0782): a reader of an earlier version would show it innermost.
+const valuesPositionVersion = 3;
+
+// A Label or Value Filter's version (ADR-0641): a reader of version 1 refuses it, where it would otherwise show the
+// report unfiltered.
+const filtersVersion = 2;
 
 function versionOf(layout: PivotLayout): number {
+    if (layout.values.some(value => value.conditionalFormats !== undefined)) return pivotLayoutJsonNewestVersion;
+    if (layout.values.some(value => value.customAggregation !== undefined)) return customAggregationVersion;
+    if (layout.emptyCells !== undefined || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.showItemsWithNoData === true)) {
+        return emptyCellsVersion;
+    }
+    if (layout.multipleFilters === true || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.dateFilter !== undefined)) {
+        return dateFiltersVersion;
+    }
+    if (layout.groups !== undefined) return groupsVersion;
+    if (layout.valuesPosition !== undefined) return valuesPositionVersion;
     return [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.labelFilter !== undefined || placement.valueFilter !== undefined)
-        ? pivotLayoutJsonNewestVersion : pivotLayoutJsonVersion;
+        ? filtersVersion : pivotLayoutJsonVersion;
 }
 
 /** The layout as JSON, its members in the C# writer's order. */
@@ -32,10 +71,14 @@ export function writePivotLayoutJson(layout: PivotLayout): string {
         version: versionOf(layout),
         form: layout.form,
         valuesAxis: layout.valuesAxis,
+        ...(layout.valuesPosition === undefined ? {} : { valuesPosition: layout.valuesPosition }),
         subtotalsAtTop: layout.subtotalsAtTop,
         grandTotalRow: layout.grandTotalRow,
         grandTotalColumn: layout.grandTotalColumn,
         repeatItemLabels: layout.repeatItemLabels,
+        ...(layout.multipleFilters === true ? { multipleFilters: true } : {}),
+        ...(layout.emptyCells === undefined ? {} : { emptyCells: layout.emptyCells }),
+        ...(layout.groups === undefined ? {} : { groups: layout.groups.map(group => JSON.parse(fieldGroupJson(group)) as unknown) }),
         filters: layout.filters.map(placementJson),
         rows: layout.rows.map(placementJson),
         columns: layout.columns.map(placementJson),
@@ -67,6 +110,16 @@ function placementJson(placement: PivotFieldPlacement): Record<string, unknown> 
         if (filter.basis !== undefined) value['basis'] = filter.basis;
         json['valueFilter'] = value;
     }
+    const date = placement.dateFilter;
+    if (date !== undefined) {
+        json['dateFilter'] = {
+            comparison: date.comparison,
+            ...(date.value === undefined ? {} : { value: date.value }),
+            ...(date.value2 === undefined ? {} : { value2: date.value2 }),
+        };
+    }
+    if (placement.slicer !== undefined) json['slicer'] = placement.slicer;
+    if (placement.showItemsWithNoData === true) json['showItemsWithNoData'] = true;
     return json;
 }
 
@@ -75,10 +128,17 @@ function keyJson(key: PivotItemKey): Record<string, unknown> {
 }
 
 function valueJson(value: PivotValueField): Record<string, unknown> {
-    const json: Record<string, unknown> = { field: value.field, aggregation: value.aggregation };
+    // The Aggregation is not read beside a Custom Aggregation, and is not written as though it were (ADR-0888).
+    const custom = value.customAggregation;
+    const json: Record<string, unknown> = custom === undefined
+        ? { field: value.field, aggregation: value.aggregation }
+        : { field: value.field, customAggregation: { name: custom.name, expression: custom.expression } };
     if (value.caption !== undefined) json['caption'] = value.caption;
     if (value.showValuesAs !== 'noCalculation') json['showValuesAs'] = value.showValuesAs;
+    if (value.baseField !== undefined) json['baseField'] = value.baseField;
+    if (value.baseItem !== undefined) json['baseItem'] = typeof value.baseItem === 'object' ? keyJson(value.baseItem) : value.baseItem;
     if (value.numberFormat !== undefined) json['numberFormat'] = value.numberFormat;
+    if (value.conditionalFormats !== undefined) json['conditionalFormats'] = value.conditionalFormats;
     return json;
 }
 
@@ -98,30 +158,69 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     if (!isObject(parsed)) throw new PivotFormatError('A Pivot Layout is a JSON object.');
     const version = member(parsed, 'version');
     if (!(version instanceof JsonNumber)) throw new PivotFormatError('A Pivot Layout names its version.');
-    if (version.int32 !== pivotLayoutJsonVersion && version.int32 !== pivotLayoutJsonNewestVersion) {
-        throw new PivotVersionError(`A Pivot Layout of version ${version.raw} cannot be read; this reader reads versions ${pivotLayoutJsonVersion} and ${pivotLayoutJsonNewestVersion}.`);
+    const read = version.int32;
+    if (read === undefined || read < pivotLayoutJsonVersion || read > pivotLayoutJsonNewestVersion) {
+        throw new PivotVersionError(`A Pivot Layout of version ${version.raw} cannot be read; this reader reads versions ${pivotLayoutJsonVersion} to ${pivotLayoutJsonNewestVersion}.`);
     }
-    if (version.int32 === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'labelFilter') !== undefined)) {
+    if (read === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'labelFilter') !== undefined)) {
         throw new PivotFormatError("A Pivot Layout of version 1 has no 'labelFilter'.");
     }
-    if (version.int32 === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'valueFilter') !== undefined)) {
+    if (read === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'valueFilter') !== undefined)) {
         throw new PivotFormatError("A Pivot Layout of version 1 has no 'valueFilter'.");
     }
+    if (read < dateFiltersVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'dateFilter') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'dateFilter'.`);
+    }
+    if (read < dateFiltersVersion && member(parsed, 'multipleFilters') !== undefined) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'multipleFilters'.`);
+    }
+    if (read < emptyCellsVersion && member(parsed, 'emptyCells') !== undefined) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'emptyCells'.`);
+    }
+    if (read < emptyCellsVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'showItemsWithNoData') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'showItemsWithNoData'.`);
+    }
+    if (read < customAggregationVersion && array(parsed, 'values').some(value => member(value, 'customAggregation') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'customAggregation'.`);
+    }
+    if (read < pivotLayoutJsonNewestVersion && array(parsed, 'values').some(value => member(value, 'conditionalFormats') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'conditionalFormats'.`);
+    }
+    const emptyCells = optionalString(parsed, 'emptyCells');
+    if (emptyCells !== undefined && /[\r\n\t]/u.test(emptyCells)) throw new PivotFormatError("'emptyCells' is one line of text, without a tab.");
+    const multipleFilters = boolean(parsed, 'multipleFilters', false);
+    const position = member(parsed, 'valuesPosition');
+    const valuesPosition = position instanceof JsonNumber ? position.int32 : undefined;
+    if (position !== undefined) {
+        if (read < valuesPositionVersion) throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'valuesPosition'.`);
+        if (valuesPosition === undefined || valuesPosition < 0) throw new PivotFormatError("'valuesPosition' is a whole number from 0.");
+    }
+    const groups = entries(parsed, 'groups').map(readFieldGroup);
+    if (groups.length > 0 && read < groupsVersion) throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'groups'.`);
+    try {
+        pivotFieldGroups(groups);
+    } catch (error) {
+        throw new PivotFormatError(`A Pivot Layout's 'groups' cannot be: ${messageOf(error)}`, { cause: error });
+    }
     return createPivotLayout({
+        groups,
         form: parse(parsed, 'form', 'form', ['compact', 'outline', 'tabular'], 'compact'),
         valuesAxis: parse(parsed, 'valuesAxis', 'valuesAxis', ['columns', 'rows'], 'columns'),
+        ...(valuesPosition === undefined ? {} : { valuesPosition }),
         subtotalsAtTop: boolean(parsed, 'subtotalsAtTop', true),
         grandTotalRow: boolean(parsed, 'grandTotalRow', true),
         grandTotalColumn: boolean(parsed, 'grandTotalColumn', true),
         repeatItemLabels: boolean(parsed, 'repeatItemLabels', false),
-        filters: readPlacements(parsed, 'filters'),
-        rows: readPlacements(parsed, 'rows'),
-        columns: readPlacements(parsed, 'columns'),
+        multipleFilters,
+        ...(emptyCells === undefined ? {} : { emptyCells }),
+        filters: readPlacements(parsed, 'filters', multipleFilters),
+        rows: readPlacements(parsed, 'rows', multipleFilters),
+        columns: readPlacements(parsed, 'columns', multipleFilters),
         values: array(parsed, 'values').map(readValue),
     });
 }
 
-function readPlacements(root: JsonObject, name: string): PivotFieldPlacement[] {
+function readPlacements(root: JsonObject, name: string, several: boolean): PivotFieldPlacement[] {
     return array(root, name).map(element => {
         const sortJson = member(element, 'sort');
         let sort = pivotSort('ascending');
@@ -148,10 +247,17 @@ function readPlacements(root: JsonObject, name: string): PivotFieldPlacement[] {
         }
         const valueFilter = readValueFilter(element);
         const hiddenItems = readKeys(element, 'hiddenItems');
-        if (labelFilter !== undefined && hiddenItems.length > 0) {
+        const slicerName = optionalString(element, 'slicer');
+        const slicer = pivotSlicers.find(candidate => candidate === slicerName);
+        if (slicerName !== undefined && slicer === undefined) throw new PivotFormatError(`'${slicerName}' is not a slicer this reader knows.`);
+        const dateFilter = readDateFilter(element);
+        if (!several && dateFilter !== undefined && (labelFilter !== undefined || valueFilter !== undefined || hiddenItems.length > 0)) {
+            throw new PivotFormatError("A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'.");
+        }
+        if (!several && labelFilter !== undefined && hiddenItems.length > 0) {
             throw new PivotFormatError("A field has 'hiddenItems' or a 'labelFilter', not both.");
         }
-        if (valueFilter !== undefined && (labelFilter !== undefined || hiddenItems.length > 0)) {
+        if (!several && valueFilter !== undefined && (labelFilter !== undefined || hiddenItems.length > 0)) {
             throw new PivotFormatError("A field with a 'valueFilter' has no 'hiddenItems' and no 'labelFilter'.");
         }
         return createPivotFieldPlacement({
@@ -163,8 +269,25 @@ function readPlacements(root: JsonObject, name: string): PivotFieldPlacement[] {
             toggledItems: readKeys(element, 'toggledItems'),
             ...(labelFilter === undefined ? {} : { labelFilter }),
             ...(valueFilter === undefined ? {} : { valueFilter }),
+            ...(dateFilter === undefined ? {} : { dateFilter }),
+            ...(slicer === undefined ? {} : { slicer }),
+            showItemsWithNoData: boolean(element, 'showItemsWithNoData', false),
         });
     });
+}
+
+function readDateFilter(element: JsonObject): PivotDateFilter | undefined {
+    const json = member(element, 'dateFilter');
+    if (json === undefined) return undefined;
+    if (!isObject(json)) throw new PivotFormatError("'dateFilter' is an object.");
+    const comparison = string(json, 'comparison');
+    const known = pivotDateComparisons.find(candidate => candidate === comparison);
+    if (known === undefined) throw new PivotFormatError(`'${comparison}' is not a comparison this reader knows.`);
+    try {
+        return pivotDateFilter(known, optionalString(json, 'value'), optionalString(json, 'value2'));
+    } catch (error) {
+        throw new PivotFormatError(`A 'dateFilter' that cannot be: ${messageOf(error)}`, { cause: error });
+    }
 }
 
 function readValueFilter(element: JsonObject): PivotValueFilter | undefined {
@@ -196,39 +319,97 @@ function readValueFilter(element: JsonObject): PivotValueFilter | undefined {
     try {
         return pivotValueFilter({ value, comparison: known, operand, ...(operand2 === undefined ? {} : { operand2 }), ...(basis === undefined ? {} : { basis }) });
     } catch (error) {
-        throw new PivotFormatError(`A 'valueFilter' that cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A 'valueFilter' that cannot be: ${messageOf(error)}`, { cause: error });
     }
 }
 
 function readKeys(element: JsonObject, name: string): PivotItemKey[] {
-    return array(element, name).map(key => {
-        const kind: PivotItemKind = parse(key, 'kind', 'kind', pivotItemKinds, 'blank');
-        const value = member(key, 'value');
-        if (value !== undefined && typeof value !== 'string') throw new PivotFormatError("An Item's 'value' is a string.");
-        return pivotItemKey(kind, value);
-    });
+    return array(element, name).map(readKey);
+}
+
+function readKey(key: JsonObject): PivotItemKey {
+    const kind: PivotItemKind = parse(key, 'kind', 'kind', pivotItemKinds, 'blank');
+    const value = member(key, 'value');
+    if (value !== undefined && typeof value !== 'string') throw new PivotFormatError("An Item's 'value' is a string.");
+    return pivotItemKey(kind, value);
+}
+
+// A Base Item (ADR-0780): `previous`, `next`, or an Item's key as `hiddenItems` writes one.
+function readBaseItem(element: JsonObject): PivotBaseItem | undefined {
+    const value = member(element, 'baseItem');
+    if (value === undefined) return undefined;
+    if (value === 'previous' || value === 'next') return value;
+    if (!isObject(value)) throw new PivotFormatError("A 'baseItem' is previous, next or an Item.");
+    return readKey(value);
 }
 
 function readValue(element: JsonObject): PivotValueField {
     const aggregation: PivotAggregation = parse(element, 'aggregation', 'aggregation', pivotAggregations, 'sum');
-    const showValuesAs: PivotShowValuesAs = parse(element, 'showValuesAs', 'showValuesAs',
-        ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'], 'noCalculation');
+    const customAggregation = readCustomAggregation(element);
+    const showValuesAs: PivotShowValuesAs = parse(element, 'showValuesAs', 'showValuesAs', pivotShowValuesAsList, 'noCalculation');
+    const baseField = optionalString(element, 'baseField');
+    const baseItem = readBaseItem(element);
     const caption = optionalString(element, 'caption');
     const numberFormat = optionalString(element, 'numberFormat');
-    return createPivotValueField({
+    const conditionalFormats = entries(element, 'conditionalFormats').map(readConditionalFormat);
+    const read = createPivotValueField({
         field: string(element, 'field'),
         aggregation,
+        ...(customAggregation === undefined ? {} : { customAggregation }),
         showValuesAs,
+        ...(baseField === undefined ? {} : { baseField }),
+        ...(baseItem === undefined ? {} : { baseItem }),
         ...(caption === undefined ? {} : { caption }),
         ...(numberFormat === undefined ? {} : { numberFormat }),
+        conditionalFormats,
     });
+    const problem = baseProblem(read);
+    if (problem !== undefined) throw new PivotFormatError(problem);
+    return read;
 }
 
-function array(element: JsonObject, name: string): JsonObject[] {
+// A Custom Aggregation (ADR-0888): one this reader cannot evaluate whole is refused, and says why.
+function readCustomAggregation(element: JsonObject): PivotCustomAggregation | undefined {
+    const value = member(element, 'customAggregation');
+    if (value === undefined) return undefined;
+    if (!isObject(value)) throw new PivotFormatError("'customAggregation' is an object.");
+    if (member(element, 'aggregation') !== undefined) throw new PivotFormatError("A Value Field has an 'aggregation' or a 'customAggregation', not both.");
+    try {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked whole by pivotCustomAggregation, which refuses what is no expression
+        return pivotCustomAggregation({ name: string(value, 'name'), expression: plain(member(value, 'expression')) as PivotExpression });
+    } catch (error) {
+        if (error instanceof PivotFormatError) throw error;
+        throw new PivotFormatError(`A 'customAggregation' cannot be: ${messageOf(error)}`, { cause: error });
+    }
+}
+
+// A Conditional Format (ADR-0913): one this reader cannot judge whole is refused, and says why.
+function readConditionalFormat(value: Json): PivotConditionalFormat {
+    try {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked whole by pivotConditionalFormat, which refuses what is no rule
+        return pivotConditionalFormat(plain(value) as PivotConditionalFormatInput);
+    } catch (error) {
+        throw new PivotFormatError(`'conditionalFormats' cannot be: ${messageOf(error)}`, { cause: error });
+    }
+}
+
+// A value as JSON.parse gives it, its numbers as doubles.
+function plain(value: Json | undefined): unknown {
+    if (value instanceof JsonNumber) return value.double;
+    if (Array.isArray(value)) return (value as readonly Json[]).map(plain);
+    return typeof value === 'object' && value !== null
+        ? Object.fromEntries(Object.entries(value).map(([name, held]) => [name, plain(held)])) : value;
+}
+
+function entries(element: JsonObject, name: string): readonly Json[] {
     const value = member(element, name);
     if (value === undefined) return [];
     if (!Array.isArray(value)) throw new PivotFormatError(`'${name}' is an array.`);
-    return (value as readonly Json[]).map(entry => {
+    return value as readonly Json[];
+}
+
+function array(element: JsonObject, name: string): JsonObject[] {
+    return entries(element, name).map(entry => {
         // An entry that is not an object has no member to read: C#'s JsonElement throws an
         // InvalidOperationException, which is a plain Error here.
         if (!isObject(entry)) throw new Error(`An entry of '${name}' is not an object.`);

@@ -10,6 +10,9 @@ internal interface IFieldContext
 {
     CsvEncoding Encoding { get; }
 
+    /// <summary>How the file is cut into records, its quote among it.</summary>
+    CsvForm Form { get; }
+
     /// <summary>A refusal of the batch's record <paramref name="row"/>, counted from zero, in
     /// <paramref name="column"/>; the reason is a sentence without its full stop.</summary>
     SnapshotException Refuse(int row, string? column, string reason);
@@ -151,14 +154,7 @@ internal abstract class FieldReader
     {
         if (unescaped.Length < content.Length)
             unescaped = new byte[content.Length * 2];
-        var written = 0;
-        for (var i = 0; i < content.Length; i++)
-        {
-            unescaped[written++] = content[i];
-            if (content[i] == CsvTokenizer.Quote)
-                i++;
-        }
-        return unescaped.AsSpan(0, written);
+        return unescaped.AsSpan(0, Context.Form.Undouble(content, unescaped));
     }
 }
 
@@ -172,8 +168,8 @@ internal abstract class FieldReader
 internal sealed class TextFieldReader(CsvColumn column, IReadOnlyList<string> blankTexts, TextColumnBuilder builder, IFieldContext context, bool isKey)
     : FieldReader(column, blankTexts, context, isKey)
 {
-    private readonly bool byBytes = context.Encoding == CsvEncoding.Utf8;
-    private readonly ByteTextCache cache = new(keepAll: context.Encoding == CsvEncoding.Utf8);
+    private readonly bool byBytes = !context.Encoding.HasAsciiTrailBytes;
+    private readonly ByteTextCache cache = new(keepAll: !context.Encoding.HasAsciiTrailBytes);
     private char[] chars = new char[64];
     private int[] codes = [];
 
@@ -485,7 +481,7 @@ internal sealed class BooleanFieldReader : FieldReader
         trues = [.. column.TrueText ?? CsvColumn.ExcelTrue];
         falses = [.. column.FalseText ?? CsvColumn.ExcelFalse];
         // In UTF-8 an ASCII byte is the character it is in ASCII; Shift-JIS is left to its decoder.
-        if (context.Encoding == CsvEncoding.Utf8 && trues.Concat(falses).All(s => System.Text.Ascii.IsValid(s)))
+        if (!context.Encoding.HasAsciiTrailBytes && trues.Concat(falses).All(s => System.Text.Ascii.IsValid(s)))
         {
             asciiTrues = [.. trues.Select(s => System.Text.Encoding.ASCII.GetBytes(s.ToUpperInvariant()))];
             asciiFalses = [.. falses.Select(s => System.Text.Encoding.ASCII.GetBytes(s.ToUpperInvariant()))];

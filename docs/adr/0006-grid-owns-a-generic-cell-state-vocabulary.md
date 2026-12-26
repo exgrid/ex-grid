@@ -23,6 +23,10 @@ independently.** Both are states that cannot be derived from the value and can o
 from outside, and both want to be signalled by changing appearance. That is enough to justify
 putting a vocabulary in the grid.
 
+*(2026-12-24: a sixth member, `generated`, a value an AI wrote and no person has written over, with a mark of its own shape. It is
+said from outside like the others, and is wanted by any Consumer whose data an AI has part in;
+[ADR-0893](0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md), section 5.)*
+
 ## It is distinct from value-derived decoration
 
 Easy to conflate, so state it plainly. "Changing how a cell looks" has **three different
@@ -152,7 +156,8 @@ Visual Token (`--ex-tone-positive-color`, `--ex-tone-negative-color`). Null is n
 offered to it either. A tone names a **meaning**, never a colour, and the bare grid's
 tokens default to `inherit`: a Consumer that declares a rule and no theme sees ordinary
 cells, which is Excel's default number format too. The MudBlazor Wrapper maps the two
-tokens onto the palette's error and success.
+tokens onto the palette's error and success. *(Since 2026-12-26 every Wrapper maps them onto those colours darkened or lightened until they
+read as text, 4.5 to 1: [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md).)*
 
 Three shapes were considered and refused:
 

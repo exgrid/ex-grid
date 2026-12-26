@@ -17,7 +17,7 @@
             shows; the grid loads its own script. With MudBlazor, add ExGrid.MudBlazor and
             <code>&lt;MudExGridStylesheet /&gt;</code> as well, and put the grid on a <code>MudExGridPaper</code> with
             <code>MudGridChrome</code>, as the MudBlazor tab of the code shows.
-            ExGrid runs in Chrome and Edge, in an interactive render mode, on .NET 10 or .NET 11.
+            ExGrid runs in Chrome, Edge and Safari, in an interactive render mode, on .NET 10 or .NET 11.
         </p>
     </DocsSection>
 
@@ -28,6 +28,12 @@
             changing the browser window. A declared pixel width stays declared. Give each enclosing
             flex or grid item permission to shrink with <code>min-width: 0</code>; the grid and
             <code>MudExGridPaper</code> handle their own roots.
+        </p>
+        <p>
+            In TypeScript, <code>createGrid(element, options)</code> takes the element over: the grid writes its
+            <code>class</code> and its inline <code>style</code> whole, so what stood in them before is gone, and
+            <code>destroy()</code> does not put it back. Give the grid an element of its own, and put a margin, a width or
+            a class of yours on the one around it.
         </p>
         <p>
             Narrowing keeps the columns, their widths, their order and Density. Scroll horizontally
@@ -96,7 +102,8 @@
             ExSheet therefore keeps its own Cell Editor and Formula Bar text, whatever the Chrome, and takes the
             Chrome's Name Box. The Name Box names a cell by <code>NameBoxLabel</code>, which is your own script, as the
             Formula entry functions below are, since the grid asks its label in the browser at every move; without it,
-            it names no cell until the user types in it. Enter in it hands
+            it names no cell until the user types in it. The label is given the Selection's range too, where the
+            Selection is one range, for a name that stands for a range. Enter in it hands
             <code>OnNameBoxEntered</code> what was typed, and the Example places the Selection on the trade whose Id it
             names. The
             grid's script hands each to the grid in the browser, so nothing a user does waits on a Blazor Server
@@ -282,9 +289,9 @@
             <li><a href="exgrid/columns">Columns</a> — types, widths, formats, tones, pinned columns and Header Groups.</li>
             <li><a href="exgrid/selection">Selection and keyboard</a> — rectangles, the Focus, and Excel's keys.</li>
             <li><a href="exgrid/sorting-filtering">Sorting, filtering and find</a> — the gestures and what they mean.</li>
-            <li><a href="exgrid/editing">Editing</a> — the editor, validation, Delete and Undo.</li>
+            <li><a href="exgrid/editing">Editing</a> — the editor, validation, Delete, undo and redo.</li>
             <li><a href="exgrid/clipboard">Clipboard</a> — copy to Excel, paste from it, and the refusals.</li>
-            <li><a href="exgrid/export">Export to CSV and Excel</a> — a file of every row of the result, written by your page or your server.</li>
+            <li><a href="exgrid/export">Export to CSV and Excel</a> — every row of the result as a <code>.csv</code> or an <code>.xlsx</code>, written by your page or your server.</li>
             <li><a href="exgrid/data">Data sources</a> — in memory, from a server, a million rows, live data.</li>
             <li><a href="exgrid/appearance">Appearance</a> — density, Visual Tokens, the dark scheme and MudBlazor.</li>
             <li><a href="showcase/blotter" target="_blank">The trade blotter showcase</a> — all of it at once.</li>

@@ -18,3 +18,5 @@ reader can see and cost 61 MB a redraw.
   instead (ADR-0290).
 - **A sampled series is not thinned**: it is evaluated at about one position per device pixel to begin
   with (ADR-0257).
+- **A value no line reaches keeps its marker** where the series is thinned (2026-12-24, [ADR-0253](0253-every-series-declares-its-series-kind-and-its-drawing-follows.md)):
+  of several in one pixel column, the lowest and the highest.

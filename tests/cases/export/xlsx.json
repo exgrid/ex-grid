@@ -1,0 +1,1009 @@
+{
+  "about": "An Export Table written as an .xlsx of one sheet (ADR-1004): the cells by the kind of their value, the format codes and the widths, the header tiers, the bold rows, the Excel Table and the refusals. A case names its table and its options, and is answered by the styles, the shared strings, the sheet and the Table of the file, or by how the table was refused. The answers are ExGrid.Data.Xlsx's.",
+  "kind": "exportXlsx",
+  "cases": [
+    {
+      "name": "ADR-1004 §4: numbers, dates and booleans as cells of their own kind, text as shared strings, a Blank no cell, the header bold and frozen",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"4\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"2\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"2\" t=\"s\"><v>2</v></c><c r=\"D1\" s=\"2\" t=\"s\"><v>3</v></c><c r=\"E1\" s=\"2\" t=\"s\"><v>4</v></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\" t=\"s\"><v>5</v></c><c r=\"C2\"><v>1250000</v></c><c r=\"D2\" s=\"1\"><v>46295</v></c><c r=\"E2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\"><v>2</v></c><c r=\"B3\" t=\"s\"><v>6</v></c><c r=\"C3\"><v>-3000.5</v></c><c r=\"D3\" s=\"1\"><v>46296</v></c><c r=\"E3\" t=\"b\"><v>0</v></c></row><row r=\"4\"><c r=\"A4\"><v>3</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"7\" uniqueCount=\"7\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si><si><t>Rates</t></si><si><t>Credit</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: a column's format code, for its numbers and its dates, and the width it needs",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "options": {
+        "sheetName": "Trades",
+        "numberFormats": {
+          "Notional": "#,##0.00;[Red]-#,##0.00",
+          "Trade date": "dd/mm/yyyy",
+          "Gone": "0"
+        }
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"4\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"3\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"3\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"3\" t=\"s\"><v>2</v></c><c r=\"D1\" s=\"3\" t=\"s\"><v>3</v></c><c r=\"E1\" s=\"3\" t=\"s\"><v>4</v></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\" t=\"s\"><v>5</v></c><c r=\"C2\" s=\"1\"><v>1250000</v></c><c r=\"D2\" s=\"2\"><v>46295</v></c><c r=\"E2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\"><v>2</v></c><c r=\"B3\" t=\"s\"><v>6</v></c><c r=\"C3\" s=\"1\"><v>-3000.5</v></c><c r=\"D3\" s=\"2\"><v>46296</v></c><c r=\"E3\" t=\"b\"><v>0</v></c></row><row r=\"4\"><c r=\"A4\"><v>3</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"7\" uniqueCount=\"7\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si><si><t>Rates</t></si><si><t>Credit</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00;[Red]-#,##0.00\" /><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"4\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: widths under format codes that group, scale to a percentage and write words",
+      "table": {
+        "columns": [
+          {
+            "name": "A"
+          },
+          {
+            "name": "B"
+          },
+          {
+            "name": "C"
+          },
+          {
+            "name": "D"
+          }
+        ],
+        "rows": [
+          [
+            1234567.891,
+            0.1234,
+            -1234.5,
+            12
+          ]
+        ]
+      },
+      "options": {
+        "numberFormats": {
+          "A": "#,##0",
+          "B": "0.00%",
+          "C": "0.0_)",
+          "D": "0\" days\""
+        }
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"10\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"9\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"5\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"5\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"5\" t=\"s\"><v>2</v></c><c r=\"D1\" s=\"5\" t=\"s\"><v>3</v></c></row><row r=\"2\"><c r=\"A2\" s=\"1\"><v>1234567.891</v></c><c r=\"B2\" s=\"2\"><v>0.1234</v></c><c r=\"C2\" s=\"3\"><v>-1234.5</v></c><c r=\"D2\" s=\"4\"><v>12</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"4\" uniqueCount=\"4\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>A</t></si><si><t>B</t></si><si><t>C</t></si><si><t>D</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"4\"><numFmt numFmtId=\"164\" formatCode=\"#,##0\" /><numFmt numFmtId=\"165\" formatCode=\"0.00%\" /><numFmt numFmtId=\"166\" formatCode=\"0.0_)\" /><numFmt numFmtId=\"167\" formatCode=\"0&quot; days&quot;\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"6\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"167\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: header tiers above the headers, in the first cell of their span, and frozen with them",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ]
+        ],
+        "headerTiers": [
+          [
+            [
+              "All",
+              0,
+              5
+            ]
+          ],
+          [
+            [
+              "Trade",
+              0,
+              2
+            ],
+            [
+              "Figures",
+              2,
+              2
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"3\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"5\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"7\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\" t=\"s\"><v>0</v></c></row><row r=\"2\"><c r=\"A2\" s=\"2\" t=\"s\"><v>1</v></c><c r=\"C2\" s=\"2\" t=\"s\"><v>2</v></c></row><row r=\"3\"><c r=\"A3\" s=\"2\" t=\"s\"><v>3</v></c><c r=\"B3\" s=\"2\" t=\"s\"><v>4</v></c><c r=\"C3\" s=\"2\" t=\"s\"><v>5</v></c><c r=\"D3\" s=\"2\" t=\"s\"><v>6</v></c><c r=\"E3\" s=\"2\" t=\"s\"><v>7</v></c></row><row r=\"4\"><c r=\"A4\"><v>1</v></c><c r=\"B4\" t=\"s\"><v>8</v></c><c r=\"C4\"><v>1250000</v></c><c r=\"D4\" s=\"1\"><v>46295</v></c><c r=\"E4\" t=\"b\"><v>1</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"9\" uniqueCount=\"9\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>All</t></si><si><t>Trade</t></si><si><t>Figures</t></si><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si><si><t>Rates</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: a row that stands out is bold, in the format of each cell",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ]
+        ],
+        "emphasised": [
+          2
+        ]
+      },
+      "options": {
+        "numberFormats": {
+          "Notional": "#,##0.00"
+        }
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"4\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"3\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"3\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"3\" t=\"s\"><v>2</v></c><c r=\"D1\" s=\"3\" t=\"s\"><v>3</v></c><c r=\"E1\" s=\"3\" t=\"s\"><v>4</v></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\" t=\"s\"><v>5</v></c><c r=\"C2\" s=\"1\"><v>1250000</v></c><c r=\"D2\" s=\"2\"><v>46295</v></c><c r=\"E2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" s=\"3\"><v>2</v></c><c r=\"B3\" s=\"3\" t=\"s\"><v>6</v></c><c r=\"C3\" s=\"4\"><v>-3000.5</v></c><c r=\"D3\" s=\"5\"><v>46296</v></c><c r=\"E3\" s=\"3\" t=\"b\"><v>0</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"7\" uniqueCount=\"7\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si><si><t>Rates</t></si><si><t>Credit</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\" /><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm-dd\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"6\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"164\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" /><xf numFmtId=\"165\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: an Excel Table over the headers and the rows, below the header tiers",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "headerTiers": [
+          [
+            [
+              "Trade",
+              0,
+              2
+            ],
+            [
+              "Figures",
+              2,
+              2
+            ]
+          ]
+        ]
+      },
+      "options": {
+        "tableName": "Trades"
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"2\" topLeftCell=\"A3\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"5\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\" t=\"s\"><v>0</v></c><c r=\"C1\" s=\"2\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" s=\"2\" t=\"s\"><v>2</v></c><c r=\"B2\" s=\"2\" t=\"s\"><v>3</v></c><c r=\"C2\" s=\"2\" t=\"s\"><v>4</v></c><c r=\"D2\" s=\"2\" t=\"s\"><v>5</v></c><c r=\"E2\" s=\"2\" t=\"s\"><v>6</v></c></row><row r=\"3\"><c r=\"A3\"><v>1</v></c><c r=\"B3\" t=\"s\"><v>7</v></c><c r=\"C3\"><v>1250000</v></c><c r=\"D3\" s=\"1\"><v>46295</v></c><c r=\"E3\" t=\"b\"><v>1</v></c></row><row r=\"4\"><c r=\"A4\"><v>2</v></c><c r=\"B4\" t=\"s\"><v>8</v></c><c r=\"C4\"><v>-3000.5</v></c><c r=\"D4\" s=\"1\"><v>46296</v></c><c r=\"E4\" t=\"b\"><v>0</v></c></row><row r=\"5\"><c r=\"A5\"><v>3</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"9\" uniqueCount=\"9\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Trade</t></si><si><t>Figures</t></si><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si><si><t>Rates</t></si><si><t>Credit</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/tables/table1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"Trades\" displayName=\"Trades\" ref=\"A2:E5\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A2:E5\" /><tableColumns count=\"5\"><tableColumn id=\"1\" name=\"Id\" /><tableColumn id=\"2\" name=\"Book\" /><tableColumn id=\"3\" name=\"Notional (EUR)\" /><tableColumn id=\"4\" name=\"Trade date\" /><tableColumn id=\"5\" name=\"Confirmed\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: a table of no rows is its headers, and no Excel Table, which Excel has none of without a row",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": []
+      },
+      "options": {
+        "tableName": "Trades"
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"4\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"6\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"16\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"11\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>2</v></c><c r=\"D1\" s=\"1\" t=\"s\"><v>3</v></c><c r=\"E1\" s=\"1\" t=\"s\"><v>4</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"5\" uniqueCount=\"5\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Id</t></si><si><t>Book</t></si><si><t>Notional (EUR)</t></si><si><t>Trade date</t></si><si><t>Confirmed</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §2: numbers in full digits, and one that is not finite the error a spreadsheet has for it",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            1
+          ],
+          [
+            0.1
+          ],
+          [
+            -2.5
+          ],
+          [
+            {
+              "double": "-0"
+            }
+          ],
+          [
+            1e+21
+          ],
+          [
+            1e-07
+          ],
+          [
+            {
+              "double": "NaN"
+            }
+          ],
+          [
+            {
+              "double": "Infinity"
+            }
+          ],
+          [
+            {
+              "double": "-Infinity"
+            }
+          ],
+          [
+            {
+              "decimal": "0.0000001"
+            }
+          ],
+          [
+            {
+              "decimal": "79228162514264337593543950335"
+            }
+          ],
+          [
+            {
+              "integer": "9007199254740993"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"13\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c></row><row r=\"2\"><c r=\"A2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\"><v>0.1</v></c></row><row r=\"4\"><c r=\"A4\"><v>-2.5</v></c></row><row r=\"5\"><c r=\"A5\"><v>0</v></c></row><row r=\"6\"><c r=\"A6\"><v>1E+21</v></c></row><row r=\"7\"><c r=\"A7\"><v>1E-07</v></c></row><row r=\"8\"><c r=\"A8\" t=\"e\"><v>#NUM!</v></c></row><row r=\"9\"><c r=\"A9\" t=\"e\"><v>#NUM!</v></c></row><row r=\"10\"><c r=\"A10\" t=\"e\"><v>#NUM!</v></c></row><row r=\"11\"><c r=\"A11\"><v>0.0000001</v></c></row><row r=\"12\"><c r=\"A12\"><v>79228162514264337593543950335</v></c></row><row r=\"13\"><c r=\"A13\"><v>9007199254740993</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"1\" uniqueCount=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>V</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: dates as Excel's serials, an offset said after them, and one before 1900 as its text",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            {
+              "date": "2026-09-30"
+            }
+          ],
+          [
+            {
+              "dateTime": "2026-09-30T00:00:00"
+            }
+          ],
+          [
+            {
+              "dateTime": "2026-09-30T13:45:10.5"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00+09:00"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00-03:30"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00+00:00"
+            }
+          ],
+          [
+            {
+              "time": "13:45:00"
+            }
+          ],
+          [
+            {
+              "time": "08:05:09.25"
+            }
+          ],
+          [
+            {
+              "date": "1899-12-31"
+            }
+          ],
+          [
+            {
+              "date": "0099-01-02"
+            }
+          ],
+          [
+            {
+              "date": "1900-01-01"
+            }
+          ],
+          [
+            {
+              "date": "1900-02-28"
+            }
+          ],
+          [
+            {
+              "date": "1900-03-01"
+            }
+          ],
+          [
+            {
+              "date": "9999-12-31"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"30\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"6\" t=\"s\"><v>0</v></c></row><row r=\"2\"><c r=\"A2\" s=\"1\"><v>46295</v></c></row><row r=\"3\"><c r=\"A3\" s=\"2\"><v>46295</v></c></row><row r=\"4\"><c r=\"A4\" s=\"2\"><v>46295.573038194445</v></c></row><row r=\"5\"><c r=\"A5\" s=\"3\"><v>46295.572916666664</v></c></row><row r=\"6\"><c r=\"A6\" s=\"4\"><v>46295.572916666664</v></c></row><row r=\"7\"><c r=\"A7\" s=\"5\"><v>46295.572916666664</v></c></row><row r=\"8\"><c r=\"A8\" t=\"s\"><v>1</v></c></row><row r=\"9\"><c r=\"A9\" t=\"s\"><v>2</v></c></row><row r=\"10\"><c r=\"A10\" t=\"s\"><v>3</v></c></row><row r=\"11\"><c r=\"A11\" t=\"s\"><v>4</v></c></row><row r=\"12\"><c r=\"A12\" s=\"1\"><v>1</v></c></row><row r=\"13\"><c r=\"A13\" s=\"1\"><v>59</v></c></row><row r=\"14\"><c r=\"A14\" s=\"1\"><v>61</v></c></row><row r=\"15\"><c r=\"A15\" s=\"1\"><v>2958465</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"5\" uniqueCount=\"5\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>V</t></si><si><t>13:45:00</t></si><si><t>08:05:09.25</t></si><si><t>1899-12-31</t></si><si><t>0099-01-02</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"5\"><numFmt numFmtId=\"164\" formatCode=\"yyyy-mm-dd\" /><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm-dd hh:mm:ss\" /><numFmt numFmtId=\"166\" formatCode=\"yyyy-mm-dd hh:mm:ss &quot;+09:00&quot;\" /><numFmt numFmtId=\"167\" formatCode=\"yyyy-mm-dd hh:mm:ss &quot;-03:30&quot;\" /><numFmt numFmtId=\"168\" formatCode=\"yyyy-mm-dd hh:mm:ss &quot;+00:00&quot;\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"7\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"167\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"168\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0591, ADR-1004 §4: text is text whatever it begins with, an empty one is no cell, and control characters travel escaped",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            "=SUM(A1:A9)"
+          ],
+          [
+            "+1 for this"
+          ],
+          [
+            "-"
+          ],
+          [
+            "@risk"
+          ],
+          [
+            "＝A1"
+          ],
+          [
+            "\t=A1"
+          ],
+          [
+            "-12.5"
+          ],
+          [
+            "+3e5"
+          ],
+          [
+            "plain"
+          ],
+          [
+            {
+              "utf16": "a \\uD83D\\uDE00 b"
+            }
+          ],
+          [
+            ""
+          ],
+          [
+            " spaced "
+          ],
+          [
+            {
+              "utf16": "bell \\u0007"
+            }
+          ],
+          [
+            "_x0041_"
+          ],
+          [
+            "two\nlines"
+          ],
+          [
+            "日本語の取引"
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"14\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>3</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>4</v></c></row><row r=\"6\"><c r=\"A6\" t=\"s\"><v>5</v></c></row><row r=\"7\"><c r=\"A7\" t=\"s\"><v>6</v></c></row><row r=\"8\"><c r=\"A8\" t=\"s\"><v>7</v></c></row><row r=\"9\"><c r=\"A9\" t=\"s\"><v>8</v></c></row><row r=\"10\"><c r=\"A10\" t=\"s\"><v>9</v></c></row><row r=\"11\"><c r=\"A11\" t=\"s\"><v>10</v></c></row><row r=\"13\"><c r=\"A13\" t=\"s\"><v>11</v></c></row><row r=\"14\"><c r=\"A14\" t=\"s\"><v>12</v></c></row><row r=\"15\"><c r=\"A15\" t=\"s\"><v>13</v></c></row><row r=\"16\"><c r=\"A16\" t=\"s\"><v>14</v></c></row><row r=\"17\"><c r=\"A17\" t=\"s\"><v>15</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"16\" uniqueCount=\"16\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>V</t></si><si><t>=SUM(A1:A9)</t></si><si><t>+1 for this</t></si><si><t>-</t></si><si><t>@risk</t></si><si><t>＝A1</t></si><si><t xml:space=\"preserve\">\t=A1</t></si><si><t>-12.5</t></si><si><t>+3e5</t></si><si><t>plain</t></si><si><t>a \uD83D\uDE00 b</t></si><si><t xml:space=\"preserve\"> spaced </t></si><si><t>bell _x0007_</t></si><si><t>_x005F_x0041_</t></si><si><t xml:space=\"preserve\">two\nlines</t></si><si><t>日本語の取引</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §4: a column is as wide as its widest cell, a text up to 60 characters",
+      "table": {
+        "columns": [
+          {
+            "name": "Short"
+          },
+          {
+            "name": "Long"
+          },
+          {
+            "name": "漢"
+          }
+        ],
+        "rows": [
+          [
+            "a",
+            {
+              "repeat": "x",
+              "times": 80
+            },
+            "円円円"
+          ]
+        ]
+      },
+      "expect": {
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"7\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"62\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>1</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>2</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>3</v></c><c r=\"B2\" t=\"s\"><v>4</v></c><c r=\"C2\" t=\"s\"><v>5</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"6\" uniqueCount=\"6\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Short</t></si><si><t>Long</t></si><si><t>漢</t></si><si><t>a</t></si><si><t>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</t></si><si><t>円円円</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-1004 §5: a text longer than the 32,767 characters of a cell is refused, naming its row and column",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            {
+              "repeat": "x",
+              "times": 32768
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "refused": {
+          "refusal": "text",
+          "row": 1,
+          "column": "V",
+          "message": "Row 1, column 'V': the text is 32768 characters long, and a cell of Excel holds at most 32767."
+        }
+      }
+    },
+    {
+      "name": "ADR-1004 §5: half of a surrogate pair is refused, naming its row and column",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Note"
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "whole"
+          ],
+          [
+            2,
+            {
+              "utf16": "half \\uD83D"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "refused": {
+          "refusal": "text",
+          "row": 2,
+          "column": "Note",
+          "message": "Row 2, column 'Note': the text holds half of a surrogate pair, which a file cannot carry."
+        }
+      }
+    },
+    {
+      "name": "ADR-1004 §5: a sheet's name Excel would not take is refused",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            1
+          ]
+        ]
+      },
+      "options": {
+        "sheetName": "a/b"
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1004 §5: two headers of an Excel Table that differ in case alone are refused",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "ID"
+          }
+        ],
+        "rows": [
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "options": {
+        "tableName": "T"
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1004 §5: a label that stands past the last column is refused",
+      "table": {
+        "columns": [
+          {
+            "name": "A"
+          }
+        ],
+        "rows": [],
+        "headerTiers": [
+          [
+            [
+              "Over",
+              0,
+              2
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1004 §1: a table without a column is refused",
+      "table": {
+        "columns": [],
+        "rows": []
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    }
+  ]
+}

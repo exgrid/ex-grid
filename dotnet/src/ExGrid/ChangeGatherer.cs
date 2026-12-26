@@ -39,9 +39,6 @@ internal sealed class ChangeGatherer
         _due = due;
     }
 
-    /// <summary>The clock the source reads change times from too.</summary>
-    public TimeProvider Clock => _clock;
-
     /// <summary>
     /// The shortest time between two changes reaching the grid. Zero passes every change as it
     /// comes; a negative interval is refused by name, since no wait could end before it began.

@@ -121,6 +121,9 @@ export const filterPanelAttributes = Object.freeze({
     selectAll: 'data-ex-filter-all',
     /** A value's checkbox, naming its index among the entries of the view the contents drew. */
     value: 'data-ex-filter-value',
+    /** The choice of a period (ADR-0854): a `select` whose options' values are the view's periods, and the empty option
+     * "(none)". */
+    period: 'data-ex-filter-period',
     /** A condition's operator, `first` or `second`: a `select` whose options' values are the view's operators, and
      * the second's empty option "(none)". */
     operator: 'data-ex-filter-operator',
@@ -186,10 +189,17 @@ export function wireFilterPanel(contents: HTMLElement, context: GridFilterPanelS
         const control = event.target;
         if (isA(control, 'HTMLSelectElement')) {
             const operator = marked(control, filterPanelAttributes.operator);
-            if (operator === undefined) return;
+            const period = marked(control, filterPanelAttributes.period);
+            if (operator === undefined && period === undefined) return;
             const view = drawn();
             if (view.kind !== 'conditions') throw new Error('A filter panel\'s operator changed while the value list stands.');
             const chosen = control.value;
+            if (operator === undefined) {
+                const named = view.periods.find(each => each === chosen);
+                if (named === undefined && chosen !== '') throw new RangeError(`'${chosen}' is not a period this column's filter offers.`);
+                context.setPeriod(named);
+                return;
+            }
             if (which(operator.value, filterPanelAttributes.operator) === 'first') context.setOperator(allowedOperator(chosen, view.allowed));
             else context.setSecond(chosen === '' ? undefined : allowedOperator(chosen, view.allowed));
             return;

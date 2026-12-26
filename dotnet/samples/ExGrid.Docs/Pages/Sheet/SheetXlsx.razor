@@ -10,7 +10,7 @@
             file itself — the zip, its parts, shared strings, styles and cells read as a stream — is
             <code>ExGrid.Data.Xlsx</code>'s. Neither references a component or anything outside .NET, so a server
             converts files with no Blazor in the process, and an application that never touches <code>.xlsx</code>
-            carries neither. ExSheet itself references no file format: <b>choosing the file and delivering the
+            carries neither. <a href="exsheet/csv">A CSV</a> is opened and saved by the same package. ExSheet itself references no file format: <b>choosing the file and delivering the
             written one are your application's</b>, as persisting a Sheet Document is. Both are published with the
             rest of the family, at its one version, from <code>0.2.0</code> and its release candidates.
         </p>
@@ -36,7 +36,8 @@
                 <b>Reading:</b> <code>XlsxWorkbookReader.ReadAsync(stream, culture)</code> answers the
                 <code>WorkbookDocument</code> and its <b>Open Report</b>. Every worksheet becomes a Sheet, in the file's
                 order, and the one shown is shown. Numbers, text, booleans, Error Values and Formulas are carried, and
-                <b>no stored Value is taken</b>: opening computes every Value again.
+                <b>no stored Value is taken</b>: opening computes every Value again, but for
+                <a href="exsheet/xlsx#cells-exsheet-cannot-read">the cells ExSheet cannot read</a>, which are marked.
             </li>
             <li>
                 <b>The culture is yours.</b> A workbook stores numbers and dates the same way in every language, so no
@@ -44,17 +45,51 @@
                 Values are shown, so you declare it, as you declare a CSV's encoding; it is never guessed from the file.
             </li>
             <li>
-                <b>Refused by name, and nothing opens</b>: anything that would change a Value or the number a cell
-                shows — a Formula the engine cannot read, a defined name, another workbook, an Excel Table, a legacy
-                array formula, a Number Format the engine does not read, a file that is not a plain
-                <code>.xlsx</code>. The <code>XlsxOpenException</code> names the Sheet, the cell and what it held. One refusal
+                <b><a href="exsheet/workbook#defined-names">Defined Names</a> are carried</b>, the workbook's and each
+                Sheet's own. One that stands for what ExSheet does not read (another workbook, an Excel Table left out, a
+                relative Reference) is listed in the Open Report with the reason, and a Formula that reads it
+                opens marked.
+            </li>
+            <li>
+                <b>An Excel Table opens as <a href="exsheet/workbook#sheet-tables">a Sheet Table</a></b> and is saved as an
+                Excel Table, with its totals row, its filter and the Formulas that read it. Its style (header colours,
+                banded rows) is kept and not drawn, which the Open Report says. A Sheet has one AutoFilter, so a second
+                table's is listed there too. A table that cannot be carried is listed with the reason, and a Formula that
+                reads it opens marked.
+            </li>
+            <li>
+                <b>A Formula from before arrays spilled gives the figure it gave in Excel.</b> One that the file does not mark
+                as spilling takes one Value of a range, the cell on its own row or column, and opens with the
+                <a href="exsheet/formulas#array-constants-and-reference-operators"><code>@@</code></a> Excel 365 shows:
+                <code>=A1:A3*2</code> as <code>=@@A1:A3*2</code>. An array formula entered with Ctrl+Shift+Enter opens where a
+                Formula that spills fills the same cells with the same Values, such as
+                <code>{=MAX(IF(B2:B9="Tea",C2:C9))}</code>.
+            </li>
+            <li>
+                <b>A cell ExSheet cannot read is marked, and the rest of the file opens</b>: it shows the Value the file saved,
+                and says why. <a href="exsheet/xlsx#cells-exsheet-cannot-read">Cells ExSheet cannot read</a>, below.
+            </li>
+            <li>
+                <b>A workbook with macros opens without them.</b> An <code>.xlsm</code> (or <code>.xltm</code>) opens as the
+                same file saved as <code>.xlsx</code> would: <a href="exsheet/xlsx#workbooks-with-macros">Workbooks with
+                macros</a>, below.
+            </li>
+            <li>
+                <b>A workbook protected with a password opens with it</b>, once your page has asked for it:
+                <a href="exsheet/xlsx#workbooks-with-a-password">Workbooks with a password</a>, below.
+            </li>
+            <li>
+                <b>Refused by name, and nothing opens</b>: a file that is no workbook of these kinds (an <code>.xls</code>, an
+                <code>.xlsb</code>, an add-in), a protected one without its password, a cell that holds
+                no Value a file may hold, and a file past the read's limits. The <code>XlsxOpenException</code> names the
+                Sheet, the cell and what it held. One refusal
                 is the runtime's: .NET 11 checks each zip entry's checksum as it is read, so a file with a part that
                 does not match its checksum is refused there as a part that cannot be inflated, where .NET 10 reads it.
             </li>
             <li>
-                <b>The Open Report</b> lists what was not carried — merged cells, conditional formatting, notes,
-                hyperlinks, a split window, font names and sizes and the rest — and the cells whose Formulas name a
-                function ExSheet does not support, which open as <code>#NAME?</code>. ExSheet shows nothing of it; the
+                <b>The Open Report</b> lists what was not carried —
+                hyperlinks, a split window and the rest — and the cells whose Formulas name a
+                function ExSheet does not support, which open as <code>#NAME?</code>, and the cells it marked. ExSheet shows no list of its own; the
                 Example below lists it. Saving again loses what it lists.
             </li>
             <li>
@@ -69,6 +104,29 @@
                 <a href="exsheet/workbook#frozen-panes">row 1 and columns A and B frozen</a>, and is written frozen
                 again. A window split into panes that are not frozen opens unsplit, and one frozen while scrolled down
                 opens frozen from row 1, because ExSheet freezes the Sheet's first rows; the Open Report says each.
+            </li>
+            <li>
+                <b>Typefaces and sizes are carried</b>, and so is the workbook's own font, which opens as
+                <a href="exsheet/formatting#typefaces-and-sizes">the Workbook's Normal Font</a> and is written again: a file in 游ゴシック stays one. A font's
+                link to the theme is not, so changing the theme's fonts in Excel afterwards leaves the file's text as it is. A size outside 1 to 409 points
+                opens at the nearest of the two, and the Open Report says so.
+            </li>
+            <li>
+                <b>Row heights and wrapped text are carried</b>: a height someone set in the file opens as
+                <a href="exsheet/formatting#row-heights-and-wrapped-text">a height set by hand</a> and is written again, in points, and so are wrapping, the
+                vertical alignment and the indent. A height Excel only fitted to the text is not read: the row is fitted
+                here, in the font it is shown in, and Excel fits it again when it opens the file. Text justified or
+                distributed opens wrapped, and the Open Report says so.
+            </li>
+            <li>
+                <b>Merged cells are carried</b>, and open <a href="exsheet/formatting#merged-cells">merged</a>. Excel can leave values
+                under a merged cell, where every formula counts them and nobody sees them. Cells merged over such values, or over notes, open unmerged, each value
+                in its own cell, and the Open Report names the first.
+            </li>
+            <li>
+                <b>Center Across Selection is carried</b>, and a long title stands
+                <a href="exsheet/formatting#text-over-empty-cells">over the empty cells beside it</a> as it does in Excel. Text the file
+                aligns to fill or distributes across its cell opens aligned as General, and the Open Report says so.
             </li>
             <li>
                 <b>Hidden rows and columns are carried</b>: rows and columns hidden in the file open
@@ -94,12 +152,144 @@
                 so; so does a sort state the file keeps beside it.
             </li>
             <li>
+                <b>Conditional formatting is carried</b>: the rules that colour a cell, the colour scales, the data bars
+                and the icon sets open as
+                <a href="exsheet/formatting#conditional-formatting">the Sheet's Conditional Formats</a>, in Excel's order
+                of precedence, and are written again. A rule changes no Value, so none refuses the file: one ExSheet has
+                no place for (an average by standard deviations, a Formula it cannot read), or a
+                part of a rule's look (a pattern fill, a diagonal border), is left out and the Open Report says which.
+            </li>
+            <li>
+                <b>Data validation is carried</b>: what may be typed into a cell, its lists, its input message and its
+                error alert open as <a href="exsheet/workbook#data-validation">the Sheet's Data Validations</a> and are
+                written again. None refuses the file either: a rule ExSheet has no place for (a list with an item that
+                holds a comma, a Formula it cannot read), a message longer than Excel allows and the setting that turns
+                an input method on are left out, and the Open Report says which.
+            </li>
+            <li>
+                <b>Notes and comments are carried</b>: each cell's Note, and its thread with every reply, who wrote it, when, and
+                whether it is resolved, open as <a href="exsheet/workbook#notes-and-comments">the Sheet's Notes and Comments</a>
+                and are written again in the parts Excel has for them. None refuses the file: the look of a Note's text, a
+                Note kept open over the Sheet and whom an <code>@@</code> names are left out, and the Open Report says which. A
+                version of Excel before threads shows a thread as the note Excel itself writes for it.
+            </li>
+            <li>
                 <b>Tab colours and hidden sheets are carried</b>: a sheet's tab colour, given by RGB or by the theme,
                 opens as <a href="exsheet/workbook#tab-colours-and-hidden-sheets">the Sheet's tab colour</a>, and a
                 hidden sheet opens hidden; both are written again, the colour by RGB. A sheet Excel makes "very
                 hidden" opens hidden and is written hidden, and a file whose every sheet is hidden opens its active
                 sheet shown; the Open Report says each. A tab colour that names no colour the file holds opens as none,
                 and the Open Report says so.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Cells ExSheet cannot read">
+        <p>
+            Some cells of a file from Excel hold what ExSheet does not compute: a Formula that reads another workbook, one it
+            cannot read, a defined name or an Excel Table that is not carried, an array formula it would answer otherwise, a
+            What-If data table. <b>Such a cell opens as an Unread Cell</b>: it keeps the Formula as the file spells it and
+            shows the Value Excel saved, in the Stale state's italic. A Formula that reads it is computed from that Value, and
+            is marked too. Rest the Focus or the pointer on a marked cell and it says why.
+        </p>
+        <ul>
+            <li>
+                <b>Its Value does not follow a change</b> of the cells its Formula reads. Type over it, and the cell and every
+                mark it gave are ordinary again. Ctrl+Z brings them back.
+            </li>
+            <li>
+                <b>Rows and columns inserted, deleted or renamed</b> around it rewrite its Formula's References, as they
+                do any Formula's. A copy of it moves its References and has no saved Value, so it shows <code>#VALUE!</code>, and a
+                sort that would move one is refused.
+            </li>
+            <li>
+                <b>A Number Format ExSheet cannot read</b>, such as <code>[Color10]0.00</code>, is kept. Its number is shown as
+                General, on the Missing state's tint, and the cell says which format it is.
+            </li>
+            <li>
+                <b>Saved again, a Formula is written as the file held it</b> where the new file holds what it reads. Where it
+                cannot be, as for another workbook, <b>the save is refused</b> and names the cell.
+                <code>XlsxSaveOptions.UnreadFormulas</code> set to <code>XlsxUnreadFormulas.Values</code> (in TypeScript
+                <code>unreadFormulas: 'values'</code>) writes the Value the cell shows in its place, and the Formula is gone
+                from that file.
+            </li>
+            <li>
+                <b>An application that would rather have no such cell</b> sets <code>UnreadCells</code> of the
+                <code>XlsxOpenOptions</code> it passes to <code>ReadAsync</code> to <code>XlsxUnreadCells.Refuse</code>
+                (<code>unreadCells: 'refuse'</code>), and the whole file is refused by name.
+            </li>
+            <li>
+                <b>The Open Report lists each one</b> (<code>UnreadCells</code>), with its reason and a sentence to show.
+                A Consumer reads the marks from <code>Sheet.UnreadMark(address)</code> (<code>sheet.unreadMark(address)</code>).
+            </li>
+        </ul>
+        <p>
+            Below is a quote as its file opens. Its rates are another workbook's, so C2 and C3 show the 162.5 Excel saved, and
+            the yen computed from them is marked with them. Change B2 and the yen follows. Type 160 over C2, and D2 is
+            ordinary again, while the total still stands on C3. B5's format is one ExSheet cannot read. The first button is
+            refused; the second writes the rates as values.
+        </p>
+        <DocsExample Builtin="typeof(UnreadCells)" Mud="typeof(UnreadCellsMud)" Files="@(["Examples/Sheet/QuoteFile.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Workbooks with macros">
+        <p>
+            An <code>.xlsm</code> opens with its Sheets, Values and Formulas, and without its macros. ExSheet runs no
+            macro and keeps none: the part of the file that holds them is never opened.
+        </p>
+        <ul>
+            <li>
+                <b>The Open Report says so</b>, with the kind <code>Macros</code> (<code>'macros'</code> in TypeScript), so your
+                page can tell the user before they save over a file that still has them. A page that takes no such file reads
+                <code>XlsxReader.HasMacros</code> (<code>hasMacros</code> on what <code>openXlsx</code> answers).
+            </li>
+            <li>
+                <b>Saving writes an <code>.xlsx</code></b>, whatever was opened. Give the saved file a name that ends in
+                <code>.xlsx</code>: Excel refuses to open one named <code>.xlsm</code> that holds no macro-enabled workbook.
+            </li>
+            <li>
+                <b>A Formula that calls a function written in VBA</b> shows <code>#NAME?</code>, and the Open Report lists its
+                cell among the unsupported functions. Declare a
+                <a href="exsheet/functions#functions-of-your-own">function of your own</a> under the same name, and the cell
+                computes with it.
+            </li>
+            <li>
+                <b>A button that ran a macro</b> is a drawing, which is not carried, and is listed as one. An add-in
+                (<code>.xlam</code>) holds functions for other workbooks and is refused by name.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Workbooks with a password">
+        <p>
+            A workbook Excel saved with a password to open (File, Info, Protect Workbook, Encrypt with Password) opens with
+            that password. Pass it as <code>Password</code> of the <code>XlsxReadOptions</code>, or <code>password</code> among
+            the options of <code>openXlsxWorkbook</code>. ExSheet shows no dialog and keeps no password: your page asks, as the
+            <a href="exsheet/xlsx#example">Example</a> does.
+        </p>
+        <ul>
+            <li>
+                <b>The refusal says whether to ask.</b> <code>FileRefusal</code> (<code>fileRefusal</code>) is
+                <code>Encrypted</code> when the file needs a password and none was given, and <code>WrongPassword</code> when it
+                is not the one. Read the same file again with what the user types. For
+                <code>UnsupportedEncryption</code> no password helps, and the message says what the file was encrypted with.
+            </li>
+            <li>
+                <b>What is read</b>: the encryption of Excel 2010 and later, and of Excel 2007, which LibreOffice writes too. A file
+                locked with a certificate, by rights management or with RC4 is refused, and so is an <code>.xls</code>.
+            </li>
+            <li>
+                <b>Saving writes no password.</b> The saved file is a plain <code>.xlsx</code> that anyone can open, so tell the
+                user where it matters. Protect it again in Excel.
+            </li>
+            <li>
+                <b>Checking a password takes a moment, on purpose</b>: Excel makes it slow so that passwords are hard to guess.
+                Under React it takes under a second. On Blazor WebAssembly it can take several seconds, and the Sheet says that
+                a file is opening meanwhile and Escape cancels it. On a server it takes a fraction of a second.
+            </li>
+            <li>
+                <b>A file changed after it was protected</b> is refused as damaged where it was saved by Excel 2010 or later,
+                before anything in it is read.
             </li>
         </ul>
     </DocsSection>
@@ -199,7 +389,8 @@
             </li>
             <li>
                 <b>Refused by name, with nothing written</b> (<code>XlsxSaveException</code>): a cell that shows
-                <code>#CIRC!</code>, a Formula Excel would not take, text longer than a cell holds, and more than the
+                <code>#CIRC!</code>, a Formula Excel would not take, an
+                <a href="exsheet/xlsx#cells-exsheet-cannot-read">Unread Cell</a>'s Formula the file cannot hold, text longer than a cell holds, and more than the
                 limits <code>XlsxSaveOptions</code> sets. <code>MaxCells</code> counts every element the file
                 writes: the cells, and each row a row format covers, so a row format over every row writes a
                 million of them.
@@ -207,18 +398,26 @@
             <li>
                 <b>Each Linked Table is saved as an Excel Table</b>, on a worksheet of its own name after the Sheets,
                 holding its rows as they stand, and a Formula that reads it is written as it is
-                (<code>=SUM(Positions[PV])</code>), so it keeps working in Excel. <b>Such a file opens in Excel, and not
-                in ExSheet</b>: nothing in a file can say that a table is your application's data, so the worksheet is
-                not read back as a Linked Table, and a Formula that reads an Excel Table is refused on opening until
-                ExSheet reads Excel Tables. A Linked Table that has not answered (<code>#GETTING_DATA</code>), or whose
+                (<code>=SUM(Positions[PV])</code>), so it keeps working in Excel. Opened in
+                ExSheet again, the worksheet holds <a href="exsheet/workbook#sheet-tables">a Sheet Table</a> and the
+                Formulas read that: nothing in a file can say that a table is your application's data, so it is not
+                a Linked Table. A Linked Table that has not answered (<code>#GETTING_DATA</code>), or whose
                 name is already a Sheet's, refuses the save.
+            </li>
+            <li>
+                <b>A Linked Table's worksheet has columns as wide as what they hold</b>, up to 60 characters, so an amount is
+                shown whole. A Linked Table holds a date as its number and says of no column that it is one:
+                <code>XlsxSaveOptions.LinkedTableFormat</code> (<code>linkedTableFormat</code> in TypeScript) is asked for each
+                column's Number Format by the table's name and the column's,
+                <code>(table, column) =&gt; column == "Day" ? NumberFormat.Parse("yyyy-mm-dd") : null</code>, and without it such a
+                column is written as numbers such as <code>46380</code>.
             </li>
         </ul>
     </DocsSection>
 
     <DocsSection Title="Example">
         <p>
-            Open an <code>.xlsx</code> of your own, or save this claim and open what you saved. The Example keeps the
+            Open an <code>.xlsx</code> or an <code>.xlsm</code> of your own, or save this claim and open what you saved. A file protected with a password asks for it. The Example keeps the
             saved file in a link you click to download, since a WebAssembly page cannot start a download by itself
             without a script. The link carries the file in its address, and a browser takes at most 2 MB there
             (2,097,152 characters, about 1.5 MB of file): a larger saved file is said and given no link, never cut

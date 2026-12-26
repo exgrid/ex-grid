@@ -1,0 +1,49 @@
+{
+  "about": "The lines a wrapped cell paints (ADR-0872), which only the Script Core does: .NET counts lines and paints none. Every character is charged 10px.",
+  "kind": "scriptCalls",
+  "subject": "WrappedText",
+  "cases": [
+    {
+      "name": "ADR-0872: each line is painted without the spaces that hang past its end",
+      "expect": [
+        {"static": "painted", "args": ["The quick  brown fox", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": ["The quick", "brown fox"], "cut": false}},
+        {"static": "painted", "args": ["  a", 30, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": ["  a"], "cut": false}},
+        {"static": "painted", "args": ["", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": [""], "cut": false}},
+        {"static": "painted", "args": ["a\n", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": ["a", ""], "cut": false}}
+      ]
+    },
+    {
+      "name": "ADR-0872: a no-break space at a line's end is the text's own, and stays",
+      "expect": [
+        {"static": "painted", "args": ["a\u00a0\nb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": ["a\u00a0", "b"], "cut": false}}
+      ]
+    },
+    {
+      "name": "ADR-0872: a tab is painted as the space it is charged",
+      "expect": [
+        {"static": "painted", "args": ["a\tb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 9], "is": {"lines": ["a b"], "cut": false}}
+      ]
+    },
+    {
+      "name": "ADR-0872: where the text is cut the last line runs on to the end of its paragraph, for the stylesheet's ellipsis to cut",
+      "expect": [
+        {"static": "painted", "args": ["The quick brown fox", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 1], "is": {"lines": ["The quick brown fox"], "cut": true}},
+        {"static": "painted", "args": ["The quick brown fox jumps over", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 2], "is": {"lines": ["The quick", "brown fox jumps over"], "cut": true}}
+      ]
+    },
+    {
+      "name": "ADR-0872: a text cut at the end of a paragraph says that others follow, since nothing overflows there",
+      "expect": [
+        {"static": "painted", "args": ["a\nb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 1], "is": {"lines": ["a …"], "cut": true}},
+        {"static": "painted", "args": ["a\r\nb\nc", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 2], "is": {"lines": ["a", "b …"], "cut": true}},
+        {"static": "painted", "args": ["aaaa bbbb\ncc", 40, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 1], "is": {"lines": ["aaaa bbbb …"], "cut": true}}
+      ]
+    },
+    {
+      "name": "ADR-0872: blank lines alone past the cut are not said to follow",
+      "expect": [
+        {"static": "painted", "args": ["a\n \n", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 1], "is": {"lines": ["a"], "cut": true}}
+      ]
+    }
+  ]
+}

@@ -18,9 +18,6 @@ public sealed record DataDescriptionAnswer(bool Accepted, string Text);
 
 public static partial class BoardSpec
 {
-    /// <summary>The longest a text value is told in full; a longer one is cut there and ends in "...".</summary>
-    private const int Told = 40;
-
     /// <summary>How many of a text column's most frequent values are told.</summary>
     private const int Frequent = 3;
 
@@ -28,18 +25,15 @@ public static partial class BoardSpec
     /// The tool an AI calls to learn what a Data Handle holds before it draws it (ADR-0720): its answer grows with the
     /// columns, never with the rows.
     /// </summary>
-    public static DescribeDataTool DescribeTool { get; } = new("describe_data",
-        "Says what a Data Handle holds without its rows: how many rows, and each column's name and type as a Board "
-        + "declares an input, with its Blanks and its least and greatest value, or for text its count of distinct values and "
-        + "the three most frequent. Its length grows with the columns, never with the rows: read it instead of the data.",
-        """
-        {
-          "type": "object",
-          "required": ["data"],
-          "additionalProperties": false,
-          "properties": { "data": { "type": "string", "description": "A Data Handle a capability returned." } }
-        }
-        """);
+    public static DescribeDataTool DescribeTool => DescribeData.Value;
+
+    private static readonly Lazy<DescribeDataTool> DescribeData = new(() => ToolOf("describe-data.json"));
+
+    private static DescribeDataTool ToolOf(string file)
+    {
+        var tool = ToolDefinition.Read(file);
+        return new DescribeDataTool(tool.Name, tool.Description, tool.InputSchema);
+    }
 
     /// <summary>
     /// Reads the tool's input and answers with what that handle's Snapshot holds (<see cref="Describe(Snapshot)"/>), or
@@ -122,9 +116,7 @@ public static partial class BoardSpec
             case SnapshotKind.Integer:
                 return Extremes(values.Cast<long>().ToList(), v => v.ToString(CultureInfo.InvariantCulture));
             case SnapshotKind.Date:
-                return Extremes(values.Cast<DateTime>().ToList(), v => v.TimeOfDay == TimeSpan.Zero
-                    ? v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    : v.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture));
+                return Extremes(values.Cast<DateTime>().ToList(), DayText);
             case SnapshotKind.Double:
                 var all = values.Cast<double>().ToList();
                 var finite = all.Where(double.IsFinite).ToList();
@@ -141,12 +133,17 @@ public static partial class BoardSpec
                     counts[value] = counts.TryGetValue(value, out var seen) ? (seen.Count + 1, seen.Order) : (1, counts.Count);
                 var top = counts.OrderByDescending(p => p.Value.Count).ThenBy(p => p.Value.Order).Take(Frequent)
                     .Select(p => string.Create(CultureInfo.InvariantCulture,
-                        $"[{JsonSerializer.Serialize(p.Key.Length > Told ? $"{p.Key[..Told]}..." : p.Key)},{p.Value.Count}]"));
+                        $"[{JsonSerializer.Serialize(p.Key.Length > Words.LabelLength ? $"{p.Key[..Words.LabelLength]}..." : p.Key)},{p.Value.Count}]"));
                 return [string.Create(CultureInfo.InvariantCulture, $"\"distinct\":{counts.Count}"), $"\"top\":[{string.Join(",", top)}]"];
             default:
                 throw new InvalidOperationException($"{kind} is not a kind of column.");
         }
     }
+
+    /// <summary>A date as an AI is told it: with its time, unless that is midnight.</summary>
+    internal static string DayText(DateTime date) => date.TimeOfDay == TimeSpan.Zero
+        ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        : date.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
 
     private static IEnumerable<string> Extremes<T>(List<T> values, Func<T, string> text)
         where T : IComparable<T>

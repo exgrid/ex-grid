@@ -4,10 +4,11 @@
 
 import type { SheetPlaces } from './sheet-places';
 import {
-    assembleCopy, invariantMarker, markAttribute, parseClipboard, type CopyPlan, type GridCopyAnswer, type GridCopyRequest,
+    assembleCopySteps, invariantMarker, markAttribute, parseClipboard, type CopyPlan, type GridCopyAnswer, type GridCopyRequest,
     type PasteFieldOrigin,
 } from '@ex-grid/core';
-import { CellAddress, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { CellAddress, MergedCells, type CellRange, type Sheet, type SheetBlock, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { atOnce } from '../../shared/src/in-slices';
 import { defined } from './must';
 import { refusedMarkFor } from './sheet-clipboard';
 
@@ -55,58 +56,91 @@ export class SheetOwnCopy {
  *   program ignores: a paste into a Sheet that reads it is refused by name, never typed as an Error Value a Formula
  *   could catch (ADR-0047, 2026-10-12).
  */
-export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused: (refusal: SheetRefusal) => string, places: SheetPlaces): {
-    readonly answer: GridCopyAnswer; readonly own: SheetOwnCopy | undefined;
-} {
+export function sheetCopyAnswer(sheet: Sheet, request: GridCopyRequest, refused: (refusal: SheetRefusal) => string, places: SheetPlaces): SheetCopied {
+    return atOnce(sheetCopySteps(sheet, request, refused, places));
+}
+
+/** What a copy of the Sheet's came to: the grid's answer, and the copy to recognise on a later paste. */
+export interface SheetCopied {
+    readonly answer: GridCopyAnswer;
+    readonly own: SheetOwnCopy | undefined;
+}
+
+/** {@link sheetCopyAnswer} as steps, each answering the share done so far, from 0 to 1, for a copy too large for one task
+ * (ADR-0980). The Sheet must not change between two of them. */
+export function* sheetCopySteps(sheet: Sheet, request: GridCopyRequest, refused: (refusal: SheetRefusal) => string, places: SheetPlaces): Generator<number, SheetCopied> {
     const { plan } = request;
+    const ranges = plan.segments.map(segment => places.range(segment));
+    const cells = ranges.reduce((count, range) => count + range.cellCount, 0);
     const copies = [];
-    for (const segment of plan.segments) {
+    let before = 0;
+    for (const range of ranges) {
         // The Sheet's range the segment covers, rows and columns hidden inside it included, as Excel copies rows hidden
         // by hand (ADR-0731 section 4).
-        const copy = sheet.copy(places.range(segment));
+        const steps = sheet.copying(range);
+        let step = steps.next();
+        for (; step.done !== true; step = steps.next()) yield engineShare * ((before + step.value) / cells);
+        before += range.cellCount;
+        const copy = step.value;
         if (copy.refusal !== undefined) return { answer: { kind: 'refuse', sentence: refused(copy.refusal) }, own: undefined };
         copies.push(copy);
     }
     const [only] = copies;
-    const [segment] = plan.segments;
+    const [range] = ranges;
     // A copy over rows an AutoFilter leaves out copies the rows shown only, cell by cell, as Excel's does over a filtered
     // range: the rows hidden by hand inside it go with them, as they go in Excel's (ADR-0733 section 5). The columns
     // hidden inside it are copied, as every copy of one range copies them (ADR-0731 section 4).
-    const filtered = plan.segments.some(each => {
-        const range = places.range(each);
-        return sheet.filteredRows.hasAny(range.first.row, range.last.row);
-    });
-    if (copies.length === 1 && only !== undefined && segment !== undefined && !request.withHeaders && !filtered) {
-        const range = places.range(segment);
-        const width = range.columnCount;
+    const filtered = ranges.some(each => sheet.filteredRows.hasAny(each.first.row, each.last.row));
+    const sharing = (marked: number): number => engineShare + ((1 - engineShare) * (marked / cells));
+    if (copies.length === 1 && only !== undefined && range !== undefined && !request.withHeaders && !filtered) {
         const text = defined(only.text, 'the copy\'s text');
-        // The engine writes its table's cells row by row over the range.
-        const html = markRefused(sheet, markedInvariant(defined(only.html, 'the copy\'s table')), range.rowCount * width,
-            i => new CellAddress(range.first.row + Math.floor(i / width), range.first.column + (i % width)));
+        const html = yield* sharesOf(markRefused(sheet, markedInvariant(defined(only.html, 'the copy\'s table')), tableCells(sheet, range)), sharing);
         return { answer: { kind: 'write', text, html }, own: new SheetOwnCopy(defined(only.block, 'the copy\'s Entries'), text, html) };
     }
-    return { answer: assembled(sheet, plan, request.withHeaders, places, filtered), own: undefined };
+    return { answer: yield* sharesOf(assembled(sheet, plan, request.withHeaders, places, filtered), done => sharing(done / 2)), own: undefined };
+}
+
+// How much of a copy's work the engine's own copy of its ranges is: a share of a bar, and nothing else.
+const engineShare = 0.8;
+
+// `steps`, each answering the share that `share` makes of the cells it says are done.
+function* sharesOf<Answer>(steps: Generator<number, Answer>, share: (done: number) => number): Generator<number, Answer> {
+    for (;;) {
+        const step = steps.next();
+        if (step.done === true) return step.value;
+        yield share(step.value);
+    }
 }
 
 // The Values of several ranges, cell by cell, in the grid's own assembly; the cells in the order the table writes
-// them, header cells apart, so that the refused ones are marked.
-function assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: SheetPlaces, filtered: boolean): GridCopyAnswer {
+// them, header cells apart, so that the refused ones are marked. Each step answers the cells written, and then marked.
+function* assembled(sheet: Sheet, plan: CopyPlan, withHeaders: boolean, places: SheetPlaces, filtered: boolean): Generator<number, GridCopyAnswer> {
     const written: CellAddress[] = [];
     // The plan names the grid's cells, which show the Sheet's through its places (ADR-0731 section 3); over rows left out
     // its columns are the Sheet's own, the hidden ones among them.
     const columnAt = (column: number): number => (filtered ? column : places.sheetColumn(column));
-    const addressAt = (row: number, column: number): CellAddress => new CellAddress(places.sheetRow(row), columnAt(column));
-    const { text, html } = assembleCopy(filtered ? inSheetColumns(plan, places) : plan, {
-        displayAt: (row, column) => copiedText(sheet, addressAt(row, column)),
+    const mergedAt = (row: number, column: number): CellRange | undefined => sheet.mergedCells.at(new CellAddress(places.sheetRow(row), columnAt(column)));
+    const addressAt = (row: number, column: number): CellAddress => mergedAt(row, column)?.first ?? new CellAddress(places.sheetRow(row), columnAt(column));
+    // A Merged Cell's Value is written once, at the first cell of it the copy holds (ADR-0877): repeated over the cells it
+    // covers, it would be counted again wherever the copy lands.
+    const covered = (row: number, column: number): boolean => {
+        const first = mergedAt(row, column)?.first;
+        return first !== undefined && (row !== places.hiddenRows.shownIndexOf(first.row)
+            || column !== (filtered ? first.column : places.hiddenColumns.shownIndexOf(first.column)));
+    };
+    const { text, html } = yield* assembleCopySteps(filtered ? inSheetColumns(plan, places) : plan, {
+        displayAt: (row, column) => (covered(row, column) ? '' : copiedText(sheet, addressAt(row, column))),
         rawAt: (row, column) => {
             const address = addressAt(row, column);
             written.push(address);
+            if (covered(row, column)) return '';
             const value = sheet.getValue(address);
             return value === undefined ? '' : value.toString();
         },
         ...(withHeaders ? { headerAt: (column: number) => CellAddress.columnName(columnAt(column)) } : {}),
     });
-    return { kind: 'write', text, html: markRefused(sheet, html, written.length, i => defined(written[i], 'a written cell')) };
+    const marked = yield* sharesOf(markRefused(sheet, html, written), done => written.length + done);
+    return { kind: 'write', text, html: marked };
 }
 
 // `plan` with its columns named as the Sheet's, from the first of each segment to its last, the hidden ones included.
@@ -127,28 +161,47 @@ function copiedText(sheet: Sheet, address: CellAddress): string {
     return value === undefined ? '' : value.toString();
 }
 
-// `html` with ExSheet's mark on the `<td>` of every refused cell: `cellAt` names the table's `count` cells in the
-// order it writes them. Every cell of the table is a `<td` and every other `<` in it is escaped, so the n-th `<td` is
-// the n-th cell; a table that holds another count is a defect said by name, never a mark on the wrong cell.
-function markRefused(sheet: Sheet, html: string, count: number, cellAt: (index: number) => CellAddress): string {
+// The Sheet's cells the engine's table writes over `range`, in its order: row by row, a Merged Cell the range holds whole
+// as its first alone, whose spans reach the rest (ADR-0877).
+function* tableCells(sheet: Sheet, range: CellRange): Generator<CellAddress> {
+    const merged = MergedCells.of(sheet.mergedCells.touching(range).filter(each => range.contains(each.first) && range.contains(each.last)));
+    for (let row = range.first.row; row <= range.last.row; row++) {
+        for (let column = range.first.column; column <= range.last.column; column++) {
+            const address = new CellAddress(row, column);
+            if (!merged.isCovered(address)) yield address;
+        }
+    }
+}
+
+// `html` with ExSheet's mark on the `<td>` of every refused cell: `cells` are the table's cells in the order it writes
+// them. Every cell of the table is a `<td` and every other `<` in it is escaped, so the n-th `<td` is the n-th cell; a
+// table that holds another count is a defect said by name, never a mark on the wrong cell. Each step answers the cells
+// looked at.
+function* markRefused(sheet: Sheet, html: string, cells: Iterable<CellAddress>): Generator<number, string> {
+    const written = cells[Symbol.iterator]();
     const parts: string[] = [];
     // `from` is where the text not yet taken starts; the search goes on past each cell's `<td`.
     let from = 0;
-    let cell = 0;
+    let looked = 0;
     for (let at = html.indexOf('<td'); at >= 0; at = html.indexOf('<td', at + '<td'.length)) {
-        if (cell >= count) throw new Error('The Sheet\'s copy holds more cells than it was written from, so ExSheet cannot mark its refused cells.');
+        const next = written.next();
+        if (next.done === true) throw new Error('The Sheet\'s copy holds more cells than it was written from, so ExSheet cannot mark its refused cells.');
         const open = at + '<td'.length;
-        const address = cellAt(cell);
+        const address = next.value;
         if (sheet.getValue(address)?.isRefused === true) {
             parts.push(html.slice(from, open), ` ${markAttribute}="${refusedMarkFor(address)}"`);
             from = open;
         }
-        cell++;
+        looked += 1;
+        if (looked % cellsAStep === 0) yield looked;
     }
-    if (cell !== count) throw new Error('The Sheet\'s copy holds fewer cells than it was written from, so ExSheet cannot mark its refused cells.');
+    if (written.next().done !== true) throw new Error('The Sheet\'s copy holds fewer cells than it was written from, so ExSheet cannot mark its refused cells.');
     parts.push(html.slice(from));
     return parts.join('');
 }
+
+// How many cells are looked at between two steps.
+const cellsAStep = 1000;
 
 const engineTableOpen = '<table ';
 

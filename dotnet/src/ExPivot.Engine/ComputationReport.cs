@@ -5,6 +5,10 @@ namespace ExPivot.Engine;
 // Only the working index is mutable. A published part and its weighted child sequence reach
 // immutable rows and parts, never this index or a preceding report version.
 //
+// What is laid out is a place of the rows: a node, or a node in one Value Field's block where Σ Values
+// stands above it, or that block itself (ADR-0782). Its slot, a dense number, stands for it in the
+// working index; with no blocks a node has one place, and its slot is its id.
+//
 // The first report of a layout is laid out as one array of rows, as a report walk lays it out:
 // its structure is the base, an entry per node saying where its rows lie. An update lays a node
 // out again only where the data asks it to; the node is then split out of the part it lies in —
@@ -12,13 +16,14 @@ namespace ExPivot.Engine;
 // touch.
 internal sealed class ComputationReport
 {
-    // A node laid out, by its id: none while Laid is false.
+    // A place laid out, by its slot: none while Laid is false.
     private struct Working
     {
         public bool Laid;
         public int PendingFrom;
+        // The slots of its children, in their order.
         public int[] Order;
-        // Where the node stands among its parent's children, as the parent last ordered them.
+        // Where the place stands among its parent's children, as the parent last ordered them.
         public int Position;
         // Its subtree's rows: its own before its children's, then its own after them, and all of them.
         public int Before;
@@ -110,7 +115,7 @@ internal sealed class ComputationReport
         }
     }
 
-    // By node id, which the cube hands out densely: an array, not an object and an entry a node.
+    // By slot, dense as the cube's node ids are: an array, not an object and an entry a place.
     private Working[] _nodes = [];
     private readonly Dictionary<int, HashSet<int>> _dirtyChildren = [];
     private readonly HashSet<int> _reorder = [];
@@ -133,9 +138,9 @@ internal sealed class ComputationReport
     {
         Prepare(builder, slicer);
         var rows = new List<PivotReportRow>();
-        await LayOutAsync(_cube.RowRoot, 0, 0, rows).ConfigureAwait(false);
+        await LayOutAsync(_cube.RowRoot, -1, 0, 0, rows).ConfigureAwait(false);
         var first = new FirstLayout([.. rows]);
-        _nodes[_cube.RowRoot.Id].Published = first;
+        _nodes[Slot(_cube.RowRoot, -1)].Published = first;
         RowSequenceChanged = true;
         return await _builder.BuildAroundAsync(first, slicer).ConfigureAwait(false);
     }
@@ -145,34 +150,72 @@ internal sealed class ComputationReport
         _builder = builder;
         _cube = builder.Cube; _layout = builder.Layout; _slicer = slicer;
         // Room for the nodes updates add, an eighth more, before the array grows.
-        if (_nodes.Length < _cube.RowNodes.Length)
-            Array.Resize(ref _nodes, _cube.RowNodes.Length + (_cube.RowNodes.Length / 8));
+        var places = _cube.RowNodes.Length * (builder.RowBlocks + 1);
+        if (_nodes.Length < places)
+            Array.Resize(ref _nodes, places + (places / 8));
         _dirtyChildren.Clear(); _reorder.Clear(); _relabel.Clear(); _labels.Clear(); _removed.Clear();
         RowSequenceChanged = false;
     }
 
-    // A node's subtree as first laid out, appended to `rows`: its own rows before its children's,
+    // A place's slot, and the place a slot is of: a node's slots lie together, the one above the blocks
+    // first.
+    private int Slot(AxisNode node, int block) => (node.Id * (_builder.RowBlocks + 1)) + block + 1;
+
+    private (AxisNode Node, int Block) PlaceOf(int slot)
+    {
+        var places = _builder.RowBlocks + 1;
+        return (_cube.RowNode(slot / places), (slot % places) - 1);
+    }
+
+    // The slots a node of its own stands at: one in each Value Field's block below Σ Values, else one.
+    private IEnumerable<int> SlotsOf(AxisNode node) => SlotsAt(node, node.Level);
+
+    // The slots a node's children stand under: its own, or its blocks' where it stands just above Σ Values.
+    private IEnumerable<int> SlotsAbove(AxisNode node) => SlotsAt(node, node.Level + 1);
+
+    private IEnumerable<int> SlotsAt(AxisNode node, int level)
+        => _builder.RowBlocksAt is { } at && level >= at
+            ? Enumerable.Range(0, _builder.RowBlocks).Select(block => Slot(node, block))
+            : [Slot(node, -1)];
+
+    // The slot a place stands under, or null for the root's.
+    private int? SlotOver(int slot)
+    {
+        var (node, block) = PlaceOf(slot);
+        if (block >= 0 && node.Level + 1 == _builder.RowBlocksAt)
+            return Slot(node, -1);
+        return node.Parent is { } parent ? Slot(parent, block) : null;
+    }
+
+    // Where a place's child starts to show labels: where the place does for its first child, at its child's
+    // depth for any other.
+    private static int ChildPendingFrom(AxisNode node, int block, int index, int pendingFrom)
+        => index == 0 ? pendingFrom : ReportBuilder.RowDepth(node, block) + 1;
+
+    // A place's subtree as first laid out, appended to `rows`: its own rows before its children's,
     // its children in their order, then its own rows after them.
-    private async ValueTask LayOutAsync(AxisNode node, int position, int pendingFrom, List<PivotReportRow> rows)
+    private async ValueTask LayOutAsync(AxisNode node, int block, int position, int pendingFrom, List<PivotReportRow> rows)
     {
         var start = rows.Count;
-        var after = _builder.RowsInto(node, pendingFrom, rows, out var descend);
+        var after = _builder.RowsInto(node, block, pendingFrom, rows, out var descend);
         var before = rows.Count - start;
         int[] order = [];
         if (descend)
         {
-            var ordered = await _builder.OrderedChildrenAsync(node, _slicer).ConfigureAwait(false);
+            var ordered = await _builder.OrderedChildrenAsync(node, block, _slicer).ConfigureAwait(false);
+            var divides = _builder.HasRowBlocks(node, block);
             order = new int[ordered.Count];
             for (var i = 0; i < order.Length; i++)
             {
-                order[i] = ordered[i].Id;
-                await LayOutAsync(ordered[i], i, i == 0 ? pendingFrom : node.Level + 1, rows).ConfigureAwait(false);
+                order[i] = Slot(ordered[i], divides ? i : block);
+                await LayOutAsync(ordered[i], divides ? i : block, i, ChildPendingFrom(node, block, i, pendingFrom), rows).ConfigureAwait(false);
                 if (_slicer.Done(1)) await _slicer.PauseAsync().ConfigureAwait(false);
             }
         }
         rows.AddRange(after);
-        Ensure(node.Id);
-        _nodes[node.Id] = new()
+        var slot = Slot(node, block);
+        Ensure(slot);
+        _nodes[slot] = new()
         {
             Laid = true, Order = order, Position = position, PendingFrom = pendingFrom,
             Before = before, After = after.Length, Rows = rows.Count - start,
@@ -180,13 +223,24 @@ internal sealed class ComputationReport
         if (_slicer.Done(1 + before + after.Length)) await _slicer.PauseAsync().ConfigureAwait(false);
     }
 
-    private void Dirty(AxisNode node)
+    // Every place from the root down to `slot` is laid out again.
+    private void Dirty(int slot)
     {
-        for (var current = node; current.Parent is { } parent; current = parent)
+        for (var at = slot; SlotOver(at) is { } over; at = over)
         {
-            if (!_dirtyChildren.TryGetValue(parent.Id, out var children))
-                _dirtyChildren[parent.Id] = children = [];
-            children.Add(current.Id);
+            if (!_dirtyChildren.TryGetValue(over, out var children))
+                _dirtyChildren[over] = children = [];
+            children.Add(at);
+        }
+    }
+
+    // The children of `node` take their order anew wherever they stand.
+    private void OrderAgain(AxisNode node)
+    {
+        foreach (var slot in SlotsAbove(node))
+        {
+            _reorder.Add(slot);
+            Dirty(slot);
         }
     }
 
@@ -197,10 +251,9 @@ internal sealed class ComputationReport
         foreach (var id in computation.ChangedRowNodes)
         {
             var node = cube.RowNode(id);
-            _relabel.Add(id);
-            _reorder.Add(id);
-            if (node.Parent is { } parent) _reorder.Add(parent.Id);
-            Dirty(node);
+            _relabel.UnionWith(SlotsOf(node));
+            OrderAgain(node);
+            if (node.Parent is { } parent) OrderAgain(parent);
         }
         // A value sort depends on the shown number. Column/grand percentages may change
         // every sibling order; otherwise only ancestors of affected leaves need an order.
@@ -208,55 +261,58 @@ internal sealed class ComputationReport
         {
             var node = cube.RowNode(id);
             if (node.Parent is { } parent && _layout.Rows[node.Level].Sort.ByValue is not null)
-            { _reorder.Add(parent.Id); Dirty(parent); }
+                OrderAgain(parent);
         }
         if (computation.ValueRows.Count > 0 && _layout.Rows.Any(p => p.Sort.ByValue is not null) && _layout.Values.Any(v =>
             v.ShowValuesAs is PivotShowValuesAs.PercentOfGrandTotal or PivotShowValuesAs.PercentOfColumnTotal))
-            for (var id = 0; id < _nodes.Length; id++)
+            for (var slot = 0; slot < _nodes.Length; slot++)
             {
-                if (!_nodes[id].Laid)
+                if (!_nodes[slot].Laid)
                     continue;
-                var node = cube.RowNode(id);
-                if (node.Level + 1 < _layout.Rows.Count && _layout.Rows[node.Level + 1].Sort.ByValue is not null)
-                { _reorder.Add(id); Dirty(node); }
+                var (node, block) = PlaceOf(slot);
+                if (!_builder.HasRowBlocks(node, block) && node.Level + 1 < _layout.Rows.Count && _layout.Rows[node.Level + 1].Sort.ByValue is not null)
+                { _reorder.Add(slot); Dirty(slot); }
             }
-        var root = await UpdateNodeAsync(cube.RowRoot, 0, 0, false).ConfigureAwait(false);
+        var root = await UpdateNodeAsync(cube.RowRoot, -1, 0, 0, false).ConfigureAwait(false);
         var columnsChanged = computation.ChangedColumnNodes.Count > 0 || computation.RemovedColumnNodes.Count > 0
             || (computation.ValueColumns.Count > 0 && _layout.Columns.Any(p => p.Sort.ByValue is not null));
         return await _builder.WithRowsAsync(previous, root, columnsChanged, slicer).ConfigureAwait(false);
     }
 
-    private async ValueTask<Part> UpdateNodeAsync(AxisNode node, int position, int pendingFrom, bool ancestorLabelChanged)
+    private async ValueTask<Part> UpdateNodeAsync(AxisNode node, int block, int position, int pendingFrom, bool ancestorLabelChanged)
     {
-        var exists = Held(node.Id, out var held);
+        var slot = Slot(node, block);
+        var exists = Held(slot, out var held);
         var boundary = exists && held.PendingFrom != pendingFrom && _layout.Form == PivotReportForm.Tabular;
-        var labelsChanged = !exists || boundary || _relabel.Contains(node.Id) || ancestorLabelChanged;
-        var needsOrder = !exists || _reorder.Contains(node.Id);
-        var hasDirtyChildren = _dirtyChildren.TryGetValue(node.Id, out var dirtyChildren);
+        var relabelled = _relabel.Contains(slot);
+        var labelsChanged = !exists || boundary || relabelled || ancestorLabelChanged;
+        var needsOrder = !exists || _reorder.Contains(slot);
+        var hasDirtyChildren = _dirtyChildren.TryGetValue(slot, out var dirtyChildren);
         if (exists && !labelsChanged && !needsOrder && !hasDirtyChildren)
         {
-            _nodes[node.Id].Position = position;
+            _nodes[slot].Position = position;
             return held.Published!;
         }
         // Laid out again: split out of the part it was first laid out in.
-        var branch = exists ? Split(node.Id) : null;
-        var own = _builder.RowsOf(node, pendingFrom);
+        var branch = exists ? Split(slot) : null;
+        var own = _builder.RowsOf(node, block, pendingFrom);
         var before = Keep(own.Before, branch?.Before);
         var after = Keep(own.After, branch?.After);
-        var forceChildren = (ancestorLabelChanged || _relabel.Contains(node.Id)) && _layout.RepeatItemLabels;
-        var firstLabelChanged = (ancestorLabelChanged || _relabel.Contains(node.Id))
-            && _layout.Form == PivotReportForm.Tabular && pendingFrom <= node.Level;
+        var forceChildren = (ancestorLabelChanged || relabelled) && _layout.RepeatItemLabels;
+        var firstLabelChanged = (ancestorLabelChanged || relabelled)
+            && _layout.Form == PivotReportForm.Tabular && pendingFrom <= ReportBuilder.RowDepth(node, block);
         var children = branch?.Children;
         var order = exists ? held.Order : [];
         if (own.Descend)
         {
-            var ordered = needsOrder ? await _builder.OrderedChildrenAsync(node, _slicer).ConfigureAwait(false) : null;
+            var divides = _builder.HasRowBlocks(node, block);
+            var ordered = needsOrder ? await _builder.OrderedChildrenAsync(node, block, _slicer).ConfigureAwait(false) : null;
             var next = order;
             if (ordered is not null)
             {
                 next = new int[ordered.Count];
                 for (var i = 0; i < next.Length; i++)
-                    next[i] = ordered[i].Id;
+                    next[i] = Slot(ordered[i], divides ? i : block);
             }
             var reordered = !order.SequenceEqual(next);
             if (!exists || reordered)
@@ -272,7 +328,7 @@ internal sealed class ComputationReport
                 for (var i = 0; i < next.Length; i++)
                 {
                     // The children as ordered: each the node the cube holds now.
-                    parts[i] = await UpdateNodeAsync(ordered![i], i, i == 0 ? pendingFrom : node.Level + 1,
+                    parts[i] = await UpdateNodeAsync(ordered![i], divides ? i : block, i, ChildPendingFrom(node, block, i, pendingFrom),
                         forceChildren || (i == 0 && firstLabelChanged)).ConfigureAwait(false);
                     if (_slicer.Done(1)) await _slicer.PauseAsync().ConfigureAwait(false);
                 }
@@ -289,7 +345,8 @@ internal sealed class ComputationReport
                     if (!Held(id, out var child) || child.Position >= order.Length || order[child.Position] != id)
                         continue;
                     var at = child.Position;
-                    var made = await UpdateNodeAsync(_cube.RowNode(id), at, at == 0 ? pendingFrom : node.Level + 1,
+                    var place = PlaceOf(id);
+                    var made = await UpdateNodeAsync(place.Node, place.Block, at, ChildPendingFrom(node, block, at, pendingFrom),
                         forceChildren || (at == 0 && firstLabelChanged)).ConfigureAwait(false);
                     children = children!.Set(at, made);
                 }
@@ -303,8 +360,8 @@ internal sealed class ComputationReport
         }
         var published = branch is not null && ReferenceEquals(before, branch.Before) && ReferenceEquals(after, branch.After)
             && ReferenceEquals(children, branch.Children) ? branch : new Branch(before, children, after);
-        Ensure(node.Id);
-        _nodes[node.Id] = new()
+        Ensure(slot);
+        _nodes[slot] = new()
         {
             Laid = true, Order = order, Position = position, PendingFrom = pendingFrom,
             Before = before.Length, After = after.Length, Rows = published.Count, Published = published,

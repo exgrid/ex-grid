@@ -1,5 +1,5 @@
 // The parts of a chart, each named by its term in the glossary (CONTEXT.md) or the ADR that decided it,
-// for the ExChart Overview and the README. The page draws two years of an index's sessions as candles
+// for the ExChart Overview. The page draws two years of an index's sessions as candles
 // with a 25-day average, the volume in a panel below; the figure rests the pointer on the plot, as a
 // user reading it would, so the tooltip and the guide stand where they are read.
 import { chartsDrawn, onPlot, shownChart } from '../chart.mjs';
@@ -42,7 +42,6 @@ async function candleUnderGuide(page) {
 export default {
   name: 'chart-anatomy',
   path: 'figure/chart-anatomy',
-  overview: 'exchart',
   alt: 'An ExChart of two years of an equity index as weekly candles with a 25-day average and the volume in a panel below, the pointer resting on the plot; each part the list names is ringed and numbered',
   frame: '.anatomy-chart',
   async ready(page) {

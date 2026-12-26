@@ -11,6 +11,7 @@
 // as `@ex-grid/react`'s portals do, keeps its component and that component's state across the two.
 
 import { isA } from './any-window';
+import { type EditorField, fieldText, writeField } from './editor-lines';
 import type { CompletionCandidate, EditorHint } from '../cells/editor-text';
 import type { FilterPanelModel, FilterPanelView, FilterUi } from '../chrome/filter-panel-model';
 import { findPanelLabelIds } from '../chrome/find-panel-labels';
@@ -18,6 +19,7 @@ import { letterOf, menuKeyNothing, type MenuKey } from '../chrome/menu-keys';
 import type { CellState } from '../paint/cell-classes';
 import type { ColumnType, DateType } from '../query/columns';
 import type { FilterCombinator, FilterOperator, FilterSpec } from '../query/filter';
+import type { FilterPeriod } from '../query/filter-periods';
 import type { SelectionRange } from '../selection/range';
 import type { SelectionSummaryStatus, SummaryFigureShown } from './selection-summary';
 import { filterSentinel, type FilterPanelAnswers, type FilterPlace } from './filter-panel';
@@ -145,6 +147,8 @@ export interface GridFilterPanelSlotContext {
     readonly setChecked: (value: unknown, checked: boolean) => void;
     /** "(Select All)" pressed: toggles the values the search shows. */
     readonly toggleAll: () => void;
+    /** The period the column is filtered by (ADR-0854), one of the view's `periods`, or `undefined` for "(none)". */
+    readonly setPeriod: (period: FilterPeriod | undefined) => void;
     /** The first condition's operator, one of the view's `allowed` (FN-18). */
     readonly setOperator: (operator: FilterOperator) => void;
     /** The text typed for the first condition's value. */
@@ -284,6 +288,11 @@ export interface CellEditorView {
     readonly error: string | undefined;
     /** Whether the commit is pending (ADR-0380 section 3): the core has made the field read only, and the box busy. */
     readonly pending: boolean;
+    /** Whether the text stands on lines (ADR-0879): its cell wraps, or it has a line break of its own. It turns true in the
+     * middle of an edit where Alt+Enter breaks a text of one line (ADR-0873), and never false. Draw a
+     * `textarea` then, and an `input` otherwise: an `input` holds no line break, so it shows the text in one line, a
+     * space for each, which the core still writes as breaks. */
+    readonly lines: boolean;
 }
 
 /**
@@ -415,9 +424,11 @@ export interface GridNameBoxSlotContext {
  * keyboard in the editor. A new answer, or another candidate chosen, mounts the contents again.
  */
 export interface GridEditorCompletionSlotContext {
-    /** The candidates, in the Consumer's order; may be empty, an answer with only a hint. */
+    /** The candidates, in the Consumer's order, or a column's choices the text narrows to (ADR-0850); may be empty, an
+     * answer with only a hint. */
     readonly candidates: readonly CompletionCandidate[];
-    /** The index of the chosen candidate, or -1 when there are none. */
+    /** The index of the chosen candidate, or -1 when there are none, or none is chosen: a column's choices beside a
+     * text of the user's own, until ↑ or ↓ chooses one. */
     readonly selected: number;
     /** The argument hint, drawn beneath the candidates, with `parts()` setting off the argument the caret is in. */
     readonly hint: EditorHint | undefined;
@@ -886,6 +897,7 @@ export class SlottedFilterPanel implements FilterPlace {
             setAddToCurrent: set((on: boolean) => { model.setAddToCurrent(on); }),
             setChecked: set((value: unknown, checked: boolean) => { model.setChecked(value, checked); }),
             toggleAll: set(() => { model.toggleAll(); }),
+            setPeriod: set((period: FilterPeriod | undefined) => { model.setPeriod(period); }),
             setOperator: set((operator: FilterOperator) => { model.setOperator(operator); }),
             setOperand: set((text: string) => { model.setOperand(text); }),
             setCombinator: set((combinator: FilterCombinator) => { model.setCombinator(combinator); }),
@@ -1122,9 +1134,6 @@ export class SlottedFindPanel implements FindPlace {
     }
 }
 
-/** A text field the core reads and writes. */
-export type EditorField = HTMLInputElement | HTMLTextAreaElement;
-
 /**
  * The Cell Editor, drawn by a Chrome slot (ADR-0390): the box is the core's, standing over the cell as the built-in
  * editor does, and the contents draw the field inside it and hand it over through `takeFocus`, as they draw it and
@@ -1156,7 +1165,7 @@ export class SlottedEditor {
         this.#slot = new SlotMount('cellEditor', mount, this.box, takeFocus, cancel, true);
         // What is typed is kept, for a field the contents draw anew.
         this.box.addEventListener('input', event => {
-            if (event.target === this.#field) this.#text = this.#field.value;
+            if (event.target === this.#field) this.#text = fieldText(this.#field, this.#text);
         });
         this.#context = Object.freeze({
             ...opened,
@@ -1167,8 +1176,11 @@ export class SlottedEditor {
                 const field = fieldIn('cellEditor', 'takeFocus', this.box, control);
                 if (!this.#slot.live) return;
                 if (field !== this.#field) {
+                    const was = this.#field;
                     this.#field = field;
-                    if (field.value !== this.#text) field.value = this.#text;
+                    writeField(field, this.#text);
+                    // Drawn anew in the middle of the edit, it goes on where the one before it stood.
+                    if (was !== undefined) field.setSelectionRange(was.selectionStart, was.selectionEnd);
                     this.#taken(field);
                 }
                 this.#slot.takeFocus(field, options);
@@ -1191,28 +1203,29 @@ export class SlottedEditor {
      * show is then not what would be written (the spine's first rule). */
     get text(): string {
         // Before a field is handed over, the text is the one the core holds (ADR-0010).
-        return this.field()?.value ?? this.#text;
+        const field = this.field();
+        return field === undefined ? this.#text : fieldText(field, this.#text);
     }
 
     /** Writes the editor's text, as the core writes its own editor's: the field's, where one stands. */
     set text(text: string) {
         this.#text = text;
         const field = this.field();
-        if (field !== undefined && field.value !== text) field.value = text;
+        if (field !== undefined) writeField(field, text);
     }
 
     /** The text to commit: the field's, which must stand. */
     committed(): string {
         const field = this.field();
         if (field === undefined) throw new Error('The cell editor\'s contents drew no text field to commit: hand the field to takeFocus once drawn (ADR-0390).');
-        return field.value;
+        return fieldText(field, this.#text);
     }
 
     /** Tells the contents the view, where it changed since they last heard it. */
     review(): void {
         const view = this.#view();
         const shown = this.#shown;
-        if (shown !== undefined && shown.mode === view.mode && shown.error === view.error && shown.pending === view.pending) return;
+        if (shown !== undefined && shown.mode === view.mode && shown.error === view.error && shown.pending === view.pending && shown.lines === view.lines) return;
         this.#shown = Object.freeze(view);
         if (shown === undefined) return;
         this.#listeners.tell();
@@ -1300,9 +1313,9 @@ export class BarField<Context> {
         });
     }
 
-    /** The built-in field, `input`, which is its own box. */
-    static builtIn<Context>(input: HTMLInputElement): BarField<Context> {
-        return new BarField<Context>(input, input, undefined);
+    /** The built-in field, which is its own box. */
+    static builtIn<Context>(field: EditorField): BarField<Context> {
+        return new BarField<Context>(field, field, undefined);
     }
 
     /** A field `chrome[name]` draws in `box` by `mount`, with the context `context` makes around its `takeField`; a text

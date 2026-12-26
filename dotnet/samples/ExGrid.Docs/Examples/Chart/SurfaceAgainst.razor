@@ -1,0 +1,9 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExSurface Definition="Definition" Title="EURUSD volatility, today" FileName="eurusd-vol" Width="560" Height="420" SliceWidth="360" />
+
+@code {
+    // Today's faces, and yesterday's surface over them as bare lines; "Difference" in the toolbar shows the one less the other.
+    private static readonly SurfaceDefinition Definition = VolSurface.Quoted() with { Compared = VolSurface.Yesterday() };
+}

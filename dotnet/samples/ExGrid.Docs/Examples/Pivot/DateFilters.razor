@@ -1,0 +1,23 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" Today="new DateOnly(2026, 9, 15)" ViewportHeight="560" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        // Last month, and the five best days of it: two filters on one field.
+        MultipleFilters = true,
+        Rows =
+        [
+            new PivotFieldPlacement("Date")
+            {
+                DateFilter = new PivotDateFilter(PivotDateComparison.LastMonth),
+                ValueFilter = new PivotValueFilter(0, PivotValueComparison.Top, 5, basis: PivotTopBasis.Items),
+            },
+        ],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

@@ -50,3 +50,8 @@ back as a `JsonElement`, equal to nothing.)*
   (ADR-0001).
 - **The grid needs to know each column's type** — numeric, text and date filters have different
   UI. The type is declared on the column definition rather than inferred.
+
+*(2026-12-24, [ADR-0855](0855-conditions-across-columns-are-one-tree-in-the-filter.md): the Filter also holds a group of conditions across columns.)*
+
+*(2026-12-24, [ADR-0852](0852-a-search-is-a-part-of-the-filter-that-looks-across-the-columns-shown.md): the Filter also holds a Search,
+a text looked for across the columns it names, combined with the columns' conditions by AND.)*

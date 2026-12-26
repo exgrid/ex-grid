@@ -46,6 +46,28 @@ public sealed partial class ExGrid<TRow>
     /// goes to the cell pressed and stays on its row through the answer.</summary>
     [Parameter] public EventCallback<RowToggled<TRow>> OnRowToggled { get; set; }
 
+    /// <summary>How deep a row stands under others, 0 for the outermost (ADR-0860), given with the three above. A row's toggle
+    /// and text in <see cref="RowToggleColumn"/> start one toggle's width further in for each level, which an Auto width
+    /// counts and no copy, Find or export carries, since the value is as it was. The grid is then a tree grid to assistive
+    /// technology, and each row says its level. Asked of each row as it crosses to the browser, and its identity is the
+    /// change signal, as <see cref="RowOpen"/>'s is. A source that groups answers it as
+    /// <see cref="RowGroups{TRow}.DepthOf"/>.</summary>
+    [Parameter] public Func<TRow, int>? RowDepth { get; set; }
+
+    /// <summary>The name of a row in its toggle's accessible words, "Expand {name}" and "Collapse {name}", given beside
+    /// <see cref="RowOpen"/> (ADR-0801): for rows whose cells in <see cref="RowToggleColumn"/> read alike, as a trader's
+    /// under its desk's name. None, or null for a row, and the name is the cell's text. Nothing drawn changes, and the cell
+    /// is named by its value as before. Asked of each row that draws a toggle as it crosses to the browser, so it stays a
+    /// cheap read of the row. Its identity is the change signal, as <see cref="RowKind"/>'s is.</summary>
+    [Parameter] public Func<TRow, string?>? RowToggleLabel { get; set; }
+
+    /// <summary>What the Row Panel open under a row shows (ADR-0876): room between a row and the next one, as tall as the source
+    /// says (<see cref="InMemoryGridSource{TRow}.RowPanelHeightOf"/>), for whatever belongs to the row, another grid, say. It is no
+    /// row: the count, the Selection, a copy, a paste and Find know nothing of it. F6 puts the keyboard in the panel of the Focus's
+    /// row, and Shift+F6 brings it back. A component it draws keeps its state while its panel stands, through a new version of its
+    /// row, and is drawn again with the page. A source that opens a panel in a grid given none is refused by name.</summary>
+    [Parameter] public RenderFragment<TRow>? RowPanel { get; set; }
+
     /// <summary>A cell's Font, Fill and Borders (ADR-0050 item 15), asked of each cell of each row as it crosses to the
     /// browser, as <see cref="CellState"/> is. Its identity is the change signal.</summary>
     [Parameter] public CellAppearanceOf<TRow>? CellAppearance { get; set; }
@@ -158,7 +180,7 @@ public sealed partial class ExGrid<TRow>
     /// words, the commands' (<see cref="GridCommandIds"/>), its fields' names (<see cref="GridLabelIds"/>), its
     /// refusals (<see cref="RefusalLabelIds"/>, <see cref="KeyRefusalLabelIds"/>), its summary
     /// (<see cref="SummaryLabelIds"/>), its find panel's (<see cref="FindPanelLabelIds"/>), its Column width form's
-    /// (<see cref="ColumnWidthLabelIds"/>) and its reload notice
+    /// (<see cref="ColumnWidthLabelIds"/>), its Computed Column form's (<see cref="ComputedColumnLabelIds"/>), its Filter Builder's (<see cref="FilterBuilderLabelIds"/>), its Column Panel's (<see cref="ColumnPanelLabelIds"/>), its Column Editors' (<see cref="ColumnEditorLabelIds"/>), its Row height form's (<see cref="RowHeightLabelIds"/>), what it says of an undo (<see cref="HistoryLabelIds"/>) and its reload notice
     /// (<see cref="ReloadNoticeLabelIds"/>), as the grid is made and whenever another function is set, and the browser
     /// words the grid from what it answered (ADR-0440 section 4). Pass a method or a function held in a field: a lambda
     /// that captures a local is another function on every render, and every id is asked again. The commands
@@ -174,7 +196,8 @@ public sealed partial class ExGrid<TRow>
         {
             IdsOf(typeof(GridCommandIds)), IdsOf(typeof(GridLabelIds)), IdsOf(typeof(RefusalLabelIds)), IdsOf(typeof(KeyRefusalLabelIds)),
             IdsOf(typeof(SummaryLabelIds)), IdsOf(typeof(FindPanelLabelIds)), IdsOf(typeof(ReloadNoticeLabelIds)),
-            IdsOf(typeof(ColumnWidthLabelIds)),
+            IdsOf(typeof(ColumnWidthLabelIds)), IdsOf(typeof(ComputedColumnLabelIds)), IdsOf(typeof(FilterBuilderLabelIds)), IdsOf(typeof(ColumnPanelLabelIds)), IdsOf(typeof(ColumnEditorLabelIds)), IdsOf(typeof(RowHeightLabelIds)),
+            IdsOf(typeof(HistoryLabelIds)),
         }.SelectMany(ids => ids).Where(id => !id.StartsWith('{')).Distinct(),
     ];
 
@@ -235,6 +258,16 @@ public sealed partial class ExGrid<TRow>
             throw new InvalidOperationException("RowToggleColumn, RowOpen and OnRowToggled are given together: the column the toggle stands in, whether a row "
                 + "is open, and who hears the toggle (ADR-0710).");
         }
+        if (RowDepth is not null && RowToggleColumn is null)
+        {
+            throw new InvalidOperationException("RowDepth says how far in a row's toggle stands, so it is given with RowToggleColumn, RowOpen and OnRowToggled "
+                + "(ADR-0860).");
+        }
+        if (RowToggleLabel is not null && RowToggleColumn is null)
+        {
+            throw new InvalidOperationException("RowToggleLabel names the toggles that RowToggleColumn, RowOpen and OnRowToggled draw, and is given beside them "
+                + "(ADR-0801).");
+        }
         if (PageSize is < 1)
             throw new ArgumentOutOfRangeException(nameof(PageSize), PageSize, "A page holds at least one row (ADR-0015).");
         if (RangeRequestMargin < 0)
@@ -272,7 +305,7 @@ public sealed partial class ExGrid<TRow>
         if (marks is not null && (marksReplaced || !ReferenceEquals(RowKind, _paint?.RowKind)))
             marks.OnRowKindChanged(RowKind);
 
-        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen);
+        var paint = new RowPaint<TRow>(CellState, RowKind, CellAppearance, CellChangedAt, _marks, RowOpen, RowToggleLabel, RowDepth);
         if (_paint is null || !paint.Same(_paint))
         {
             // Another judgement of what a row paints: the rows the browser shows go again, with it (ADR-0006).
@@ -305,6 +338,10 @@ public sealed partial class ExGrid<TRow>
             json.WriteBoolean("rowKinds", true);
         if (RowToggleColumn is not null)
             json.WriteString("rowToggleColumn", RowToggleColumn);
+        if (RowDepth is not null)
+            json.WriteBoolean("rowDepths", true);
+        if (RowPanel is not null)
+            json.WriteBoolean("rowPanels", true);
         if (CellAppearance is not null)
             json.WriteBoolean("appearances", true);
         if (CellChangedAt is not null)
@@ -414,7 +451,9 @@ public sealed partial class ExGrid<TRow>
                 return async () =>
                 {
                     var replace = OnReplace ?? throw new InvalidOperationException("Internal: the browser replaced through OnReplace, which the Consumer took away.");
-                    return ReplaceJson(await replace(request));
+                    GridReplaceResult? answer = null;
+                    await AsOneStepAsync(async () => answer = await replace(request));
+                    return ReplaceJson(answer ?? throw new InvalidOperationException("OnReplace answered null; it answers what it replaced or refused (ADR-0332)."));
                 };
             }
             case "declaredKey":

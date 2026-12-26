@@ -14,7 +14,11 @@ import { SERVER, API_URL } from './hosting.mjs';
 // Access checks, which then take the Server host's circuit socket to localhost for a public page reaching a local
 // one: refused headless, held behind a prompt headed, until the handshake times out. A Consumer's page, served by its
 // own server, is not in that position, so the context grants the access and the policy alone is judged.
-test.use({ freshDocument: true, permissions: ['local-network-access'] });
+test.use({
+    freshDocument: true, permissions: ['local-network-access'],
+    // WebKit's own refusal, below, which it writes to the console as well; not every build of it makes one.
+    allowedErrors: async ({ browserName }, use) => { await use(browserName === 'webkit' ? [/^Refused to apply a stylesheet because its hash/] : []); },
+});
 
 // The policy a strict Consumer serves, less what each host needs of its own (CSP-1, CSP-2). No 'unsafe-inline'
 // anywhere, no 'unsafe-eval'.
@@ -39,12 +43,16 @@ async function underPolicy(page, policy) {
     await page.addInitScript(() => {
         window.__exViolations = [];
         document.addEventListener('securitypolicyviolation', (event) => {
-            window.__exViolations.push(`${event.violatedDirective} at ${event.sourceFile}:${event.lineNumber}: ${event.sample}`);
+            window.__exViolations.push(`${event.violatedDirective} at ${event.sourceFile}:${event.lineNumber}: ${event.sample} on ${event.target.nodeName}`);
         });
     });
 }
 
-const violations = (page) => page.evaluate(() => window.__exViolations);
+/** Every violation reported but those WebKit 27 makes of itself: every `<select>`, on a page with nothing else on it too,
+ * is refused an inline style of the engine's own, reported on the select, or on the document where the select is not in
+ * the page yet, and in the console. The filter's panel has one. A style of the grid's own is refused in Chrome as well. */
+const violations = async (page, browserName) => (await page.evaluate(() => window.__exViolations))
+    .filter((violation) => !(browserName === 'webkit' && /^style-src-attr .* on (?:SELECT|#document)$/.test(violation)));
 
 /** The script-src a Blazor host needs beyond 'self': its import map, an inline script the framework writes, by the
  * hash of the body served, and on WebAssembly the runtime's 'wasm-unsafe-eval' (Microsoft's Blazor CSP guidance). */
@@ -98,7 +106,23 @@ async function gesturesStand(page, grid) {
     await expect(menu).toBeHidden();
 }
 
-test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under a policy with no inline style or script, and the browser refuses nothing @behaviour', async ({ page }) => {
+/** The words of a grid whose filter leaves no row stand in the place of the rows (ADR-0859), not under the grid. */
+async function emptyMessageStands(page, browserName) {
+    await page.goto('/search?cut=1');
+    const grid = page.locator('.ex-grid').first();
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await grid.locator('.ex-search-box input').fill('nobody');
+    await settled(grid);
+    await expect(grid.locator('.ex-empty-words')).toBeVisible();
+    const placed = await grid.evaluate((root) => {
+        const [words, box, fields] = ['.ex-empty', '.ex-scroller', '.ex-filter-row'].map((part) => root.querySelector(part).getBoundingClientRect());
+        return { below: Math.round(words.top - fields.bottom), inside: words.bottom <= box.bottom + 1, width: words.width > box.width / 2 };
+    });
+    expect(placed, 'the words in the place of the rows').toEqual({ below: 0, inside: true, width: true });
+    expect(await violations(page, browserName), 'nothing the browser refused of the words').toEqual([]);
+}
+
+test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under a policy with no inline style or script, and the browser refuses nothing @behaviour', async ({ page, browserName }) => {
     // The React host's own files are all scripts and stylesheets of its origin; Trusted Types is required too, which
     // the grid's script meets by writing no markup into the page.
     await underPolicy(page, () => [...STRICT, "script-src 'self'", "connect-src 'self'", "require-trusted-types-for 'script'"].join('; '));
@@ -109,6 +133,10 @@ test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under
     await geometryStands(grid);
     await gesturesStand(page, grid);
 
+    // Each page is a document of its own, with its own list.
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
+    await emptyMessageStands(page, browserName);
+
     // A per-cell Fill is a rule of the stylesheet the grid writes, which a document adopts in place of a <style>.
     await page.goto('/appearance');
     const filled = page.locator("#appearance-borders .ex-grid [id$='r4c2']");
@@ -116,10 +144,10 @@ test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under
     await settled(filled);
     expect(await filled.evaluate((cell) => getComputedStyle(cell).backgroundColor), 'the yellow Fill applied').toBe('rgb(255, 255, 0)');
 
-    expect(await violations(page), 'nothing the browser refused').toEqual([]);
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
 });
 
-test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its menu under a policy with no inline style, and the browser refuses nothing @blazor', async ({ page }) => {
+test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its menu under a policy with no inline style, and the browser refuses nothing @blazor', async ({ page, browserName }) => {
     // Blazor needs its import map's hash, 'wasm-unsafe-eval' on WebAssembly, and its circuit's socket on the Server
     // host, which 'self' allows; the demo pages call the DemoApi beside the host. Not Trusted Types: Blazor's renderer
     // writes a component's markup with innerHTML.
@@ -131,5 +159,6 @@ test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its men
     await geometryStands(grid);
     await gesturesStand(page, grid);
 
-    expect(await violations(page), 'nothing the browser refused').toEqual([]);
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
+    await emptyMessageStands(page, browserName);
 });

@@ -20,6 +20,7 @@ export default defineConfig({
             '@ex-grid/pivot-engine': at('../../packages/pivot-engine/src/index.ts'),
             '@ex-grid/pivot': at('../../packages/pivot/src/index.ts'),
             '@ex-grid/pivot-react': at('../../packages/pivot-react/src/index.ts'),
+            '@ex-grid/pivot-chart': at('../../packages/pivot-chart/src/index.ts'),
             '@ex-grid/pivot-mantine': at('../../packages/pivot-mantine/src/index.ts'),
             '@ex-grid/pivot-mui': at('../../packages/pivot-mui/src/index.ts'),
             '@ex-grid/sheet-engine': at('../../packages/sheet-engine/src/index.ts'),

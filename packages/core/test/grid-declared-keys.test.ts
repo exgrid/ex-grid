@@ -2,7 +2,7 @@
 // Layer 2 (ADR-0350 section 13): declared keys (ADR-0050, item 14). A key the Consumer names is taken from the
 // browser and raised, with whether an edit is open and the Selection at the key, and means nothing to the core.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GridDeclaredKeyPress } from '../src/dom/grid-view';
+import type { GridDeclaredKeyPress } from '../src/dom/grid-options';
 import { columns, mount, painted, q, trades, unmountAll } from './grid-harness';
 
 afterEach(unmountAll);

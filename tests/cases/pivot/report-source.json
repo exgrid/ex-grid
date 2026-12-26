@@ -2044,6 +2044,381 @@
           ]
         }
       ]
+    },
+    {"name": "ADR-0153, ADR-0011: a column Item whose last record leaves as another's first arrives in its place shows the new Item's figures, in every row, though nothing else of the row moved", "data": "entries", "rows": [[1, "A", {"decimal": "10"}], [2, "A", {"decimal": "20"}]], "asks": [{"window": [0, 5], "layout": {"rows": [{"field": "Label"}], "columns": [{"field": "Amount"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "0"}], "grandTotalColumn": false}}, {"apply": {"changed": [[2, "A", {"decimal": "30"}]]}}, {"window": [0, 5]}], "expect": [{"version": "v1", "sourceVersion": "s1", "rowSequence": "r1", "rowCount": 2, "headers": ["Row Labels", "10", "20"], "lines": ["i A || 10 | 20", "t Grand Total || 10 | 20"], "changeMarks": []}, {"applied": "s2"}, {"version": "v2", "sourceVersion": "s2", "rowSequence": "r1", "rowCount": 2, "headers": ["Row Labels", "10", "30"], "lines": ["i A || 10 | 30", "t Grand Total || 10 | 30"], "changeMarks": ["v2"], "changed": [[null, "v2"], [null, "v2"]]}]},
+    {
+      "name": "ADR-0913 (PV-116): a rule's numbers come from the whole report and not from the Window, over the cells under no total",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [2, 1],
+          "layout": {"rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [{"field": "Online"}],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  },
+                  {"kind": "dataBar", "colour": "#638EC6"},
+                  {"kind": "top", "count": 2, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "top", "count": 50, "percent": true, "bottom": true, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "average", "look": {"fill": "#FFC7CE"}},
+                  {"kind": "iconSet", "set": "3Arrows", "steps": [{"at": "percent", "value": 50}, {"at": "number", "value": 100}]},
+                  {"kind": "cell", "comparison": "greaterThan", "operand": 1, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "error", "look": {"fill": "#FFC7CE"}}
+                ]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 11,
+          "headers": ["Row Labels", "FALSE", "TRUE", "Grand Total"],
+          "lines": ["i   Pears || 50 |  | 50"],
+          "changeMarks": [],
+          "numbers": [{"labels": [null], "values": ["m50", null, "m50"]}],
+          "scales": [
+            {"valueField": 0, "rule": 0, "numbers": [5, 20, 130]},
+            {"valueField": 0, "rule": 1, "numbers": [0, 130]},
+            {"valueField": 0, "rule": 2, "numbers": [70]},
+            {"valueField": 0, "rule": 3, "numbers": [20]},
+            {"valueField": 0, "rule": 4, "numbers": [47.5]},
+            {"valueField": 0, "rule": 5, "numbers": [67.5, 100]},
+            {"valueField": 0, "rule": 6, "numbers": []},
+            {"valueField": 0, "rule": 7, "numbers": []}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0913 (PV-116): a rule over all cells takes the totals in, and each rule of a Value Field its own",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [0, 20],
+          "layout": {"rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [{"field": "Online"}],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}],
+                    "cells": "all"
+                  },
+                  {"kind": "dataBar", "colour": "#638EC6", "cells": "all"},
+                  {"kind": "top", "count": 2, "look": {"fill": "#FFC7CE"}, "cells": "all"},
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  },
+                  {"kind": "dataBar", "colour": "#638EC6"},
+                  {"kind": "top", "count": 2, "look": {"fill": "#FFC7CE"}}
+                ]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 11,
+          "headers": ["Row Labels", "FALSE", "TRUE", "Grand Total"],
+          "lines": [
+            "g [-]East || 50 | 130 | 180",
+            "i   Apples ||  | 130 | 130",
+            "i   Pears || 50 |  | 50",
+            "g [-]North || 10 |  | 10",
+            "i   Pears || 10 |  | 10",
+            "g [-]West || 70 | 20 | 90",
+            "i   Apples || 70 |  | 70",
+            "i   Plums ||  | 20 | 20",
+            "g [-](blank) ||  | 5 | 5",
+            "i   Plums ||  | 5 | 5",
+            "t Grand Total || 130 | 155 | 285"
+          ],
+          "changeMarks": [],
+          "numbers": [
+            {"labels": [null], "values": ["m50", "m130", "m180"]},
+            {"labels": [null], "values": [null, "m130", "m130"]},
+            {"labels": [null], "values": ["m50", null, "m50"]},
+            {"labels": [null], "values": ["m10", null, "m10"]},
+            {"labels": [null], "values": ["m10", null, "m10"]},
+            {"labels": [null], "values": ["m70", "m20", "m90"]},
+            {"labels": [null], "values": ["m70", null, "m70"]},
+            {"labels": [null], "values": [null, "m20", "m20"]},
+            {"labels": [null], "values": [null, "m5", "m5"]},
+            {"labels": [null], "values": [null, "m5", "m5"]},
+            {"labels": [null], "values": ["m130", "m155", "m285"]}
+          ],
+          "scales": [
+            {"valueField": 0, "rule": 0, "numbers": [5, 20, 285]},
+            {"valueField": 0, "rule": 1, "numbers": [0, 285]},
+            {"valueField": 0, "rule": 2, "numbers": [180]},
+            {"valueField": 0, "rule": 3, "numbers": [5, 20, 130]},
+            {"valueField": 0, "rule": 4, "numbers": [0, 130]},
+            {"valueField": 0, "rule": 5, "numbers": [70]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0913 (PV-116): a collapsed Item's cell is one of the Items', and a subtotal at the bottom is none",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [0, 20],
+          "layout": {"rows": [{"field": "Region", "collapsed": true, "toggledItems": [{"kind": "text", "value": "East"}]}, {"field": "Product"}],
+            "subtotalsAtTop": false,
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  }
+                ]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 8,
+          "headers": ["Row Labels", "Sum of Amount"],
+          "lines": [
+            "g [-]East ||",
+            "i   Apples || 130",
+            "i   Pears || 50",
+            "s East Total || 180",
+            "g [+]North || 10",
+            "g [+]West || 90",
+            "g [+](blank) || 5",
+            "t Grand Total || 285"
+          ],
+          "changeMarks": [],
+          "numbers": [
+            {"labels": [null], "values": [null]},
+            {"labels": [null], "values": ["m130"]},
+            {"labels": [null], "values": ["m50"]},
+            {"labels": [null], "values": ["m180"]},
+            {"labels": [null], "values": ["m10"]},
+            {"labels": [null], "values": ["m90"]},
+            {"labels": [null], "values": ["m5"]},
+            {"labels": [null], "values": ["m285"]}
+          ],
+          "scales": [{"valueField": 0, "rule": 0, "numbers": [5, 34, 130]}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0913 (PV-116): in the Tabular form with the values in rows, each Value Field's rule reads its own rows",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [0, 20],
+          "layout": {"rows": [{"field": "Region", "collapsed": true}, {"field": "Product"}],
+            "form": "tabular",
+            "valuesAxis": "rows",
+            "values": [
+              {"field": "Amount", "aggregation": "sum", "conditionalFormats": [{"kind": "dataBar", "colour": "#638EC6"}]},
+              {
+                "field": "Quantity",
+                "aggregation": "countNumbers",
+                "conditionalFormats": [{"kind": "dataBar", "colour": "#638EC6"}, {"kind": "average", "look": {"fill": "#FFC7CE"}}]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 10,
+          "headers": ["Region", "Product", "Values", "Values"],
+          "lines": [
+            "g [+]East |  | Sum of Amount || 180",
+            "g  |  | Count of Quantity || 3",
+            "g [+]North |  | Sum of Amount || 10",
+            "g  |  | Count of Quantity || 1",
+            "g [+]West |  | Sum of Amount || 90",
+            "g  |  | Count of Quantity || 2",
+            "g [+](blank) |  | Sum of Amount || 5",
+            "g  |  | Count of Quantity || 1",
+            "t Grand Total |  | Sum of Amount || 285",
+            "t Grand Total |  | Count of Quantity || 7"
+          ],
+          "changeMarks": [],
+          "numbers": [
+            {"labels": [null, null, null], "values": ["m180"]},
+            {"labels": [null, null, null], "values": ["m3"]},
+            {"labels": [null, null, null], "values": ["m10"]},
+            {"labels": [null, null, null], "values": ["m1"]},
+            {"labels": [null, null, null], "values": ["m90"]},
+            {"labels": [null, null, null], "values": ["m2"]},
+            {"labels": [null, null, null], "values": ["m5"]},
+            {"labels": [null, null, null], "values": ["m1"]},
+            {"labels": [null, null, null], "values": ["m285"]},
+            {"labels": [null, null, null], "values": ["m7"]}
+          ],
+          "scales": [
+            {"valueField": 0, "rule": 0, "numbers": [0, 180]},
+            {"valueField": 1, "rule": 0, "numbers": [0, 3]},
+            {"valueField": 1, "rule": 1, "numbers": [1.75]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0913 (PV-116): a rule reads the figure the cell shows, a percentage under a Show Values As, and a cell with an Error Value or none takes no part",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [0, 20],
+          "layout": {"rows": [{"field": "Region"}],
+            "values": [
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  }
+                ],
+                "showValuesAs": "percentOfGrandTotal"
+              },
+              {
+                "field": "Quantity",
+                "aggregation": "var",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  },
+                  {"kind": "error", "look": {"fill": "#FFC7CE"}}
+                ]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 5,
+          "headers": ["Row Labels", "Sum of Amount", "Var of Quantity"],
+          "lines": [
+            "i East || 63.16% | 13",
+            "i North || 3.51% | #DIV/0!",
+            "i West || 31.58% | 12.5",
+            "i (blank) || 1.75% | #DIV/0!",
+            "t Grand Total || 100.00% | 11.47619048"
+          ],
+          "changeMarks": [],
+          "numbers": [
+            {"labels": [null], "values": ["d0.631578947368421", "d13"]},
+            {"labels": [null], "values": ["d0.03508771929824561", "#DIV/0!"]},
+            {"labels": [null], "values": ["d0.3157894736842105", "d12.5"]},
+            {"labels": [null], "values": ["d0.017543859649122806", "#DIV/0!"]},
+            {"labels": [null], "values": ["d1", "d11.47619047619048"]}
+          ],
+          "scales": [
+            {"valueField": 0, "rule": 0, "numbers": [0.017543859649122806, 0.09122807017543864, 0.631578947368421]},
+            {"valueField": 1, "rule": 0, "numbers": [12.5, 12.7, 13]},
+            {"valueField": 1, "rule": 1, "numbers": []}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0913 (PV-116): a rule with no figure to read turns on no number",
+      "data": "sales",
+      "asks": [
+        {
+          "window": [0, 20],
+          "layout": {"rows": [{"field": "Region"}],
+            "filters": [],
+            "values": [
+              {
+                "field": "Region",
+                "aggregation": "average",
+                "conditionalFormats": [
+                  {
+                    "kind": "colourScale",
+                    "points": [{"at": "min", "colour": "#FFFFFF"}, {"at": "percentile", "value": 40, "colour": "#888888"}, {"at": "max", "colour": "#000000"}]
+                  },
+                  {"kind": "dataBar", "colour": "#638EC6"},
+                  {"kind": "top", "count": 2, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "top", "count": 50, "percent": true, "bottom": true, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "average", "look": {"fill": "#FFC7CE"}},
+                  {"kind": "iconSet", "set": "3Arrows", "steps": [{"at": "percent", "value": 50}, {"at": "number", "value": 100}]},
+                  {"kind": "cell", "comparison": "greaterThan", "operand": 1, "look": {"fill": "#FFC7CE"}},
+                  {"kind": "error", "look": {"fill": "#FFC7CE"}}
+                ]
+              }
+            ]
+          },
+          "also": ["numbers", "scales"]
+        }
+      ],
+      "expect": [
+        {
+          "version": "v1",
+          "sourceVersion": "s1",
+          "rowSequence": "r1",
+          "rowCount": 5,
+          "headers": ["Row Labels", "Average of Region"],
+          "lines": ["i East || #DIV/0!", "i North || #DIV/0!", "i West || #DIV/0!", "i (blank) ||", "t Grand Total || #DIV/0!"],
+          "changeMarks": [],
+          "numbers": [
+            {"labels": [null], "values": ["#DIV/0!"]},
+            {"labels": [null], "values": ["#DIV/0!"]},
+            {"labels": [null], "values": ["#DIV/0!"]},
+            {"labels": [null], "values": [null]},
+            {"labels": [null], "values": ["#DIV/0!"]}
+          ],
+          "scales": [
+            {"valueField": 0, "rule": 0, "numbers": []},
+            {"valueField": 0, "rule": 1, "numbers": []},
+            {"valueField": 0, "rule": 2, "numbers": []},
+            {"valueField": 0, "rule": 3, "numbers": []},
+            {"valueField": 0, "rule": 4, "numbers": []},
+            {"valueField": 0, "rule": 5, "numbers": []},
+            {"valueField": 0, "rule": 6, "numbers": []},
+            {"valueField": 0, "rule": 7, "numbers": []}
+          ]
+        }
+      ]
     }
   ]
 }

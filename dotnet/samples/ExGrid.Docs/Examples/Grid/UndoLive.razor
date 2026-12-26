@@ -1,0 +1,50 @@
+@implements IDisposable
+@* Prices move while the desk types. Ctrl+Z takes back what was typed, and the order added by the button, in the order they
+   were done; it leaves the prices alone. *@
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <button type="button" disabled="@(!_desk.History.CanUndo)" @onclick="_desk.History.UndoAsync">Undo</button>
+    <button type="button" disabled="@(!_desk.History.CanRedo)" @onclick="_desk.History.RedoAsync">Redo</button>
+    <button type="button" @onclick="_desk.AddOrder">Add an order</button>
+    <label><input type="checkbox" @bind="_live" /> Live prices</label>
+</div>
+
+<ExGrid TRow="BlotterOrder" Source="_desk.Source" Columns="BlotterOrder.Columns" History="_desk.History" OnEdit="_desk.OnEdit"
+        CellChangedAt="_desk.Source.CellChangedAt" ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private readonly LiveOrderDesk _desk = new();
+    private readonly CancellationTokenSource _stop = new();
+    private bool _live = true;
+
+    // The keys reach the stack through the grid, so this page hears from it what the buttons can do.
+    protected override void OnInitialized() => _desk.History.Changed += StateHasChanged;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            _ = FeedAsync(_stop.Token);
+    }
+
+    // Stands in for a price feed.
+    private async Task FeedAsync(CancellationToken stop)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(800));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                if (_live)
+                    _desk.Tick();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

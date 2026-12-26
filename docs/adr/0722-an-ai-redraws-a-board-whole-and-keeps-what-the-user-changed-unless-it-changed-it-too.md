@@ -18,7 +18,8 @@ user had changed, so the AI described a Board the user was not looking at.*
 - **The AI's change wins where the two meet, and nowhere else.** A Board laid over a Board Diff, given the Board the
   Diff was made on (`drawn`), drops each part of the Diff that the new Board sets differently from the Board drawn:
   a grid's sorts, its filter, its columns' order, a column's width, a column's pin; a pivot's layout; a chart's
-  range and axis scale, when its `axis` changed. Every other part of the user's change is kept. A part the AI did not
+  range and axis scale, when its `axis` changed, and what the user had gone into there, when that or its series' `x`
+  changed ([ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md)). Every other part of the user's change is kept. A part the AI did not
   touch is the user's; a part the AI touched since the user changed it is the AI's newer instruction. Both are
   decided by what each said last, never by timing (spine rule 6).
 - **A hidden column and a hidden series are kept.** A Board cannot write either, so no new Board sets them
@@ -33,7 +34,7 @@ user had changed, so the AI described a Board the user was not looking at.*
   `Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.` Neither sentence is
   written when the user changed nothing, so a first drawing's answer is as before.
 - **The host hands the answer the Diff it holds and the Board it drew** (`answerBoardSpec(json, tables, { diff,
-  drawn })`, C#'s `BoardSpec.Answer(json, tables, culture, diff, drawn)`), and draws the Board bound, its Diff with it.
+  drawn })`, C#'s `BoardAnswerOptions.Diff` and `Drawn`), and draws the Board bound, its Diff with it.
   A Board component handed a new Board with no new Diff does the same against the Board it shows, so a host that hands
   only the new Board draws what the answer said.
 - **Both sides alike**, held by the shared `boardCall` cases, which gain `drawn` (the call drawn before) and `diff`.
@@ -45,3 +46,6 @@ user had changed, so the AI described a Board the user was not looking at.*
   AI can say so to the person; drawing it again is the person asking again.
 - A host that keeps a Diff per user (ADR-0340) and redraws from an AI's newer Board keeps it whole only where the AI
   left the parts alone, as the person would expect from asking for a change.
+
+*Note of 2026-12-26, [ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md):* what the user draws on a chart is kept in the same way. One of the Board's own Sketches that they changed is matched by what the spec writes of it, wherever it
+stands in the list now.

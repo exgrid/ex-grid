@@ -125,11 +125,11 @@
                     },
                     {
                       "at": "C2",
-                      "formula": "=MYADDIN(A1)"
+                      "formula": "=@MYADDIN(A1)"
                     },
                     {
                       "at": "C3",
-                      "formula": "=MYADDIN(A2)"
+                      "formula": "=@MYADDIN(A2)"
                     }
                   ]
                 }
@@ -169,7 +169,7 @@
           "read": true,
           "expect": {
             "formulas": {
-              "C3": "=MYADDIN(A2)"
+              "C3": "=@MYADDIN(A2)"
             },
             "values": {
               "C2": {
@@ -181,7 +181,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, ADR-0731 §1, ADR-0735 §1: a chart sheet and defined names no Formula reads are listed; a hidden Sheet and hidden columns are carried",
+      "name": "ADR-0330 §4, ADR-0731 §1, ADR-0735 §1: a chart sheet and defined names not carried are listed; a hidden Sheet and hidden columns are carried",
       "steps": [
         {
           "open": {
@@ -220,7 +220,7 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1"
+                  "text": "Trades!A1"
                 },
                 {
                   "name": "_xlnm.Print_Area",
@@ -276,7 +276,7 @@
                   "kind": "definedName",
                   "sheet": null,
                   "detail": "Rate",
-                  "description": "The defined name 'Rate' (Trades!$A$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Rate' (Trades!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 },
                 {
                   "kind": "printSettings",
@@ -418,17 +418,17 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1",
+                  "text": "Trades!A1",
                   "localSheet": 0
                 },
                 {
                   "name": "Rate",
-                  "text": "Back!$A$1",
+                  "text": "Back!A1",
                   "localSheet": 1
                 },
                 {
                   "name": "Fx",
-                  "text": "Back!$B$1"
+                  "text": "Back!B1"
                 }
               ]
             }
@@ -466,19 +466,19 @@
                   "kind": "definedName",
                   "sheet": null,
                   "detail": "Fx",
-                  "description": "The defined name 'Fx' (Back!$B$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Fx' (Back!B1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 },
                 {
                   "kind": "definedName",
                   "sheet": "Trades",
                   "detail": "Rate",
-                  "description": "The defined name 'Rate' of the sheet 'Trades' (Trades!$A$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Rate' of the sheet 'Trades' (Trades!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 },
                 {
                   "kind": "definedName",
                   "sheet": "Back",
                   "detail": "Rate",
-                  "description": "The defined name 'Rate' of the sheet 'Back' (Back!$A$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Rate' of the sheet 'Back' (Back!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 }
               ],
               "unsupportedFunctions": []
@@ -1303,7 +1303,7 @@
                 "replace": [
                   [
                     "</sheetData>",
-                    "</sheetData><sheetProtection sheet=\"1\"/><autoFilter ref=\"A1:B2\"/><mergeCells count=\"2\"><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"A3:B3\"/></mergeCells><customSheetViews><customSheetView guid=\"{00000000-0000-0000-0000-000000000001}\"/></customSheetViews><conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula></cfRule></conditionalFormatting><dataValidations count=\"1\"><dataValidation sqref=\"A1\"/></dataValidations><hyperlinks><hyperlink ref=\"A1\" r:id=\"rId9\"/></hyperlinks><printOptions gridLines=\"1\"/><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup orientation=\"landscape\"/><drawing r:id=\"rId1\"/><legacyDrawing r:id=\"rId2\"/><tableParts count=\"1\"><tablePart r:id=\"rId3\"/></tableParts>"
+                    "</sheetData><sheetProtection sheet=\"1\"/><autoFilter ref=\"A1:B2\"/><mergeCells count=\"2\"><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"A3:B3\"/></mergeCells><customSheetViews><customSheetView guid=\"{00000000-0000-0000-0000-000000000001}\"/></customSheetViews><conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula></cfRule></conditionalFormatting><dataValidations count=\"1\"><dataValidation type=\"list\" imeMode=\"hiragana\" sqref=\"A1\"><formula1>\"a,b\"</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref=\"A1\" r:id=\"rId9\"/></hyperlinks><printOptions gridLines=\"1\"/><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup orientation=\"landscape\"/><drawing r:id=\"rId1\"/><legacyDrawing r:id=\"rId2\"/><tableParts count=\"1\"><tablePart r:id=\"rId3\"/></tableParts>"
                   ],
                   [
                     "workbookViewId=\"0\" />",
@@ -1342,6 +1342,44 @@
                   "autoFilter": {
                     "range": "A1:B2"
                   },
+                  "rowHeights": [
+                    {
+                      "at": "3:3",
+                      "height": 30
+                    }
+                  ],
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=TRUE"
+                      }
+                    }
+                  ],
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "a",
+                          "b"
+                        ]
+                      },
+                      "ignoreBlank": false,
+                      "showsInputMessage": false,
+                      "raisesErrorAlert": false
+                    }
+                  ],
+                  "mergedCells": [
+                    "A1:B1",
+                    "A3:B3"
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -1363,34 +1401,10 @@
               "isEmpty": false,
               "notCarried": [
                 {
-                  "kind": "rowHeights",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Rows of 'Trades' have heights of their own, which are not carried."
-                },
-                {
-                  "kind": "mergedCells",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has merged cells; each cell is carried on its own."
-                },
-                {
                   "kind": "other",
                   "sheet": "Trades",
                   "detail": "customSheetViews",
                   "description": "'Trades' holds <customSheetViews>, which is not carried."
-                },
-                {
-                  "kind": "conditionalFormatting",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has conditional formatting, which is not carried."
-                },
-                {
-                  "kind": "dataValidation",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has data validation, which is not carried."
                 },
                 {
                   "kind": "hyperlinks",
@@ -1411,16 +1425,10 @@
                   "description": "'Trades' has pictures, charts, shapes or controls, which are not carried."
                 },
                 {
-                  "kind": "notesAndComments",
+                  "kind": "dataValidation",
                   "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has notes or comments, which are not carried."
-                },
-                {
-                  "kind": "excelTable",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has Excel Tables; their cells are carried, the Tables are not."
+                  "detail": "imeMode",
+                  "description": "Data validation of 'Trades' turns an input method on or off for its cells, which is not carried; its rules are carried without it."
                 }
               ],
               "unsupportedFunctions": []
@@ -1556,12 +1564,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "'Trades' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried."
-                },
-                {
-                  "kind": "conditionalFormatting",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has conditional formatting, which is not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -1599,7 +1601,7 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1"
+                  "text": "Trades!A1"
                 }
               ]
             },
@@ -1652,7 +1654,7 @@
                   "kind": "definedName",
                   "sheet": null,
                   "detail": "Rate",
-                  "description": "The defined name 'Rate' (Trades!$A$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Rate' (Trades!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 }
               ],
               "unsupportedFunctions": []
@@ -1804,7 +1806,7 @@
                   "kind": "externalLinks",
                   "sheet": null,
                   "detail": null,
-                  "description": "The workbook holds links to other workbooks, which no Formula carried reads; they are not carried."
+                  "description": "The workbook holds links to other workbooks, which are not carried."
                 },
                 {
                   "kind": "dataConnections",

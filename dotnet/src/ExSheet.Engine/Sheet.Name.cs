@@ -41,7 +41,7 @@ public sealed partial class Sheet
     /// <summary>
     /// Renames the Sheet (ADR-0046). Every Reference qualified with the old name is rewritten to the
     /// new one, as Excel rewrites them, and a Formula whose qualifier now names or stops naming
-    /// this Sheet is recalculated. A rename is a change, so <c>RAND</c> and <c>RANDBETWEEN</c> draw
+    /// this Sheet is recalculated. A rename is a change, so <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> draw
     /// again, as Excel's do (ADR-0180); a rename to the name the Sheet already has changes nothing.
     /// Internal (ADR-0201): a Consumer renames through <see cref="Do"/> with <see cref="SheetEdit.Rename"/>,
     /// which is the same change and can be undone.
@@ -83,15 +83,26 @@ public sealed partial class Sheet
     /// and the column's declared case, as Excel writes one back, as it writes a function's name in upper
     /// case (ADR-0047, ADR-0049; ticket 180): <c>=sum(limit[line])</c> over <c>LIMIT</c> with a column
     /// <c>Line</c> is stored as <c>=SUM(LIMIT[Line])</c>. One naming a table or a column not declared is
-    /// left as typed. Later rewrites keep the case written here. The same instance when nothing changes.
+    /// left as typed. A Defined Name is written in the case it is defined in too (ADR-0832), and one
+    /// to a Sheet Table in the table's, with the table's name where it leaves it out (ADR-0833). Later rewrites keep the case written here. The same instance when nothing changes.
     /// </summary>
-    internal Entry InDeclaredCase(Entry entry)
+    /// <exception cref="FormulaSyntaxException">A structured reference names no table, and <paramref name="address"/> is in none (ADR-0833).</exception>
+    internal Entry InDeclaredCase(Entry typed, CellAddress address)
     {
+        var entry = InDefinedCase(typed);
         if (entry.Parsed is null || !entry.Formula!.Contains('[', StringComparison.Ordinal)) return entry;
-        var rewritten = FormulaText.RewriteStructuredReferences(entry.Formula, (table, column) =>
-            Tables.TryGetValue(table, out var declared) && declared.ColumnIndex.TryGetValue(column, out var index)
-                ? (declared.Name, declared.Columns[index])
-                : null);
+        var rewritten = FormulaText.RewriteStructuredReferences(entry.Formula, reference =>
+        {
+            if (Workbook.TableRead(reference.Table, this, address) is { } table)
+            {
+                return reference.Of(table.Name, column => SheetTables.ColumnIndexOf(table, column) is var at and >= 0 ? table.Columns[at] : column).Write();
+            }
+            // Excel refuses one that names no table outside every table; there is nothing it could read (ADR-0833).
+            if (reference.Table.Length == 0) throw new FormulaSyntaxException(entry.Formula, 0, $"{reference.Write()} names no table, and {address} is in none.");
+            return reference.ColumnAlone is { } alone && LinkedStates.TryGetValue(reference.Table, out var declared) && declared.ColumnIndex.TryGetValue(alone, out var index)
+                ? reference.Of(declared.Name, _ => declared.Columns[index]).Write()
+                : null;
+        });
         return ReferenceEquals(rewritten, entry.Formula) ? entry : Entry.FromFormula(rewritten);
     }
 
@@ -119,9 +130,9 @@ public sealed partial class Sheet
     internal IEnumerable<(CellAddress Address, Entry Entry)> FormulaEntries() =>
         _cells.Values.Where(c => c.Entry?.Parsed is not null).Select(c => (c.Address, c.Entry!));
 
-    /// <summary>The Formula cells with a qualified Reference, which may name another Sheet or none as Sheets change.</summary>
+    /// <summary>The Formula cells with a qualified Reference, or that read a name (ADR-0832), which may name another Sheet or none as Sheets change.</summary>
     internal IEnumerable<CellAddress> QualifiedFormulas() =>
-        _cells.Values.Where(c => c.Entry?.Parsed is { } parsed && parsed.References.Any(r => r.SheetName is not null)).Select(c => c.Address);
+        _cells.Values.Where(c => c.Entry?.Parsed is { } parsed && (_nameReaders.Contains(c.Address) || parsed.References.Any(r => r.SheetName is not null))).Select(c => c.Address);
 
     /// <summary>Puts an Entry in a cell without recalculating or registering it: for a change to the Workbook's Sheets, which rebuilds both after.</summary>
     internal void ReplaceEntry(CellAddress address, Entry entry)

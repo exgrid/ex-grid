@@ -1,0 +1,806 @@
+{
+  "about": "A field in groups (ADR-0783, PV-70 to PV-73): a field of numbers in ranges and a field of dates in one of its units, each group an Item. The first cases' answers were worked out by hand from the orders; every one is written again by the C# engine.",
+  "kind": "pivotReport",
+  "data": "orders",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0783 (PV-70): a field of whole numbers in ranges of ten, 0-9 and 10-19, each range holding its first number",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 0-9 || 1",
+          "i 10-19 || 2",
+          "i 20-29 || 12",
+          "i 60-69 || 16",
+          "i 100-109 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-70): a start and an end put what lies outside in < and >, and the last range holds the end",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 20, "start": 10, "end": 64}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i <10 || 1",
+          "i 10-29 || 14",
+          "i 50-64 || 16",
+          "i >64 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-70): an end that would start a range of its own is in the one before it",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 0, "end": 20}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 0-9 || 1", "i 10-20 || 6", "i >20 || 56", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: a start alone, and a start that is not a whole number of widths",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 17}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i <17 || 1",
+          "i 17-26 || 6",
+          "i 27-36 || 8",
+          "i 57-66 || 16",
+          "i 97-106 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-70): a field with a fraction has ranges that meet, 0-1, and 0.3 by 0.1 is in the range that starts at 0.3",
+      "layout": {
+        "groups": [{"name": "Price", "field": "Price", "kind": "range", "width": 0.1}],
+        "rows": [{"field": "Price"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i -0.1-0 || 32",
+          "i 0.1-0.2 || 2",
+          "i 0.2-0.3 || 4",
+          "i 0.3-0.4 || 1",
+          "i 1.2-1.3 || 8",
+          "i 2-2.1 || 16",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: one fraction in the field is enough for ranges of a whole width to meet",
+      "layout": {
+        "groups": [{"name": "Price", "field": "Price", "kind": "range", "width": 1}],
+        "rows": [{"field": "Price"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i -1-0 || 32", "i 0-1 || 7", "i 1-2 || 8", "i 2-3 || 16", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: whole numbers in ranges of a fraction meet too",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 12.5, "end": 101}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 0-12.5 || 1",
+          "i 12.5-25 || 6",
+          "i 25-37.5 || 8",
+          "i 62.5-75 || 16",
+          "i 100-101 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a year, by the calendar",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 2024 || 16", "i 2025 || 1", "i 2026 || 46", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a quarter puts every year's together",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "quarter"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i Qtr1 || 30", "i Qtr4 || 33", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a month puts every year's together",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i Jan || 6", "i Feb || 24", "i Dec || 33", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a day is a day of the year, whatever the year, the leap day its own",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "day"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 5-Jan || 2",
+          "i 11-Jan || 4",
+          "i 28-Feb || 8",
+          "i 29-Feb || 16",
+          "i 30-Dec || 1",
+          "i 31-Dec || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): an hour of the day",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "hour"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 12 AM || 34",
+          "i 8 AM || 1",
+          "i 12 PM || 8",
+          "i 3 PM || 16",
+          "i 11 PM || 4",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a minute of the hour",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "minute"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i :00 || 42", "i :05 || 1", "i :30 || 16", "i :59 || 4", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a second of the minute",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "second"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i :00 || 51", "i :30 || 8", "i :59 || 4", "i (blank) || 64", "t Grand Total || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): days by seven are weeks, from a Monday where there is no start",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "day", "days": 7}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 2/26/2024 - 3/3/2024 || 16",
+          "i 12/29/2025 - 1/4/2026 || 1",
+          "i 1/5/2026 - 1/11/2026 || 6",
+          "i 2/23/2026 - 3/1/2026 || 8",
+          "i 12/28/2026 - 1/3/2027 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): days are counted from the start, the last range ends at the end, and what lies outside is in < and >",
+      "layout": {
+        "groups": [
+          {
+            "name": "Placed",
+            "field": "Placed",
+            "kind": "date",
+            "unit": "day",
+            "days": 30,
+            "start": "2025-12-30",
+            "end": "2026-02-28"
+          }
+        ],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i <12/30/2025 || 16",
+          "i 12/30/2025 - 1/28/2026 || 7",
+          "i 2/28/2026 || 8",
+          "i >2/28/2026 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): a unit with a start and an end puts what lies outside in < and >, the day the end names in it",
+      "layout": {
+        "groups": [
+          {
+            "name": "Placed",
+            "field": "Placed",
+            "kind": "date",
+            "unit": "month",
+            "start": "2025-01-01",
+            "end": "2026-02-28"
+          }
+        ],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i <1/1/2025 || 16",
+          "i Jan || 6",
+          "i Feb || 8",
+          "i Dec || 1",
+          "i >2/28/2026 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: an end with a time ends there, and a start with one is named with it",
+      "layout": {
+        "groups": [
+          {
+            "name": "Placed",
+            "field": "Placed",
+            "kind": "date",
+            "unit": "year",
+            "start": "2025-12-30T09:00:00",
+            "end": "2026-02-28T12:00:29"
+          }
+        ],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i <12/30/2025 9:00:00 AM || 17",
+          "i 2026 || 6",
+          "i >2/28/2026 12:00:29 PM || 40",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-72): years beside months, a field each, keep the months of two years apart",
+      "layout": {
+        "groups": [
+          {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+          {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+        ],
+        "form": "tabular",
+        "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Years (Placed)", "Placed", "Sum of Amount"],
+        "lines": [
+          "i [-]2024 | Feb || 16",
+          "s 2024 Total |  || 16",
+          "i [-]2025 | Dec || 1",
+          "s 2025 Total |  || 1",
+          "i [-]2026 | Jan || 6",
+          "i  | Feb || 8",
+          "i  | Dec || 32",
+          "s 2026 Total |  || 46",
+          "i [-](blank) | (blank) || 64",
+          "s (blank) Total |  || 64",
+          "t Grand Total |  || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: a field in ranges beside its own sum, which is the source's",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 50}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Age", "aggregation": "sum"}, {"field": "Age", "aggregation": "max"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Age", "Max of Age"],
+        "lines": [
+          "i 0-49 || 70 | 29",
+          "i 50-99 || 64 | 64",
+          "i 100-149 || 101 | 101",
+          "i (blank) ||  |",
+          "t Grand Total || 235 | 101"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: a group with a name of its own beside the ungrouped field",
+      "layout": {
+        "groups": [{"name": "Ages", "field": "Age", "kind": "range", "width": 50}],
+        "rows": [{"field": "Ages"}, {"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "g [-]0-49 || 15",
+          "i   4 || 1",
+          "i   17 || 2",
+          "i   20 || 4",
+          "i   29 || 8",
+          "g [-]50-99 || 16",
+          "i   64 || 16",
+          "g [-]100-149 || 32",
+          "i   101 || 32",
+          "g [-](blank) || 64",
+          "i   (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: groups in Columns and in a Filter",
+      "layout": {
+        "groups": [
+          {"name": "Age", "field": "Age", "kind": "range", "width": 50},
+          {"name": "Years", "field": "Placed", "kind": "date", "unit": "year"}
+        ],
+        "columns": [{"field": "Age"}],
+        "filters": [{"field": "Years", "hiddenItems": [{"kind": "number", "value": "2024"}]}],
+        "rows": [{"field": "Customer"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "itemsOf": ["Years", "Age", "Customer"],
+      "expect": {
+        "headers": ["Row Labels", "0-49", "100-149", "(blank)", "Grand Total"],
+        "lines": [
+          "i Ann || 1 |  |  | 1",
+          "i Bob || 2 |  |  | 2",
+          "i Cy || 4 |  |  | 4",
+          "i Dee || 8 |  |  | 8",
+          "i Fay ||  | 32 |  | 32",
+          "i Gus ||  |  | 64 | 64",
+          "t Grand Total || 15 | 32 | 64 | 111"
+        ],
+        "spans": [],
+        "items": {
+          "Years": [
+            {"key": {"kind": "number", "value": "2024"}, "label": "2024", "isHidden": true},
+            {"key": {"kind": "number", "value": "2025"}, "label": "2025", "isHidden": false},
+            {"key": {"kind": "number", "value": "2026"}, "label": "2026", "isHidden": false},
+            {"key": {"kind": "blank"}, "label": "(blank)", "isHidden": false}
+          ],
+          "Age": [
+            {"key": {"kind": "number", "value": "0"}, "label": "0-49", "isHidden": false},
+            {"key": {"kind": "number", "value": "50"}, "label": "50-99", "isHidden": false},
+            {"key": {"kind": "number", "value": "100"}, "label": "100-149", "isHidden": false},
+            {"key": {"kind": "blank"}, "label": "(blank)", "isHidden": false}
+          ],
+          "Customer": [
+            {"key": {"kind": "text", "value": "Ann"}, "label": "Ann", "isHidden": false},
+            {"key": {"kind": "text", "value": "Bob"}, "label": "Bob", "isHidden": false},
+            {"key": {"kind": "text", "value": "Cy"}, "label": "Cy", "isHidden": false},
+            {"key": {"kind": "text", "value": "Dee"}, "label": "Dee", "isHidden": false},
+            {"key": {"kind": "text", "value": "Eve"}, "label": "Eve", "isHidden": false},
+            {"key": {"kind": "text", "value": "Fay"}, "label": "Fay", "isHidden": false},
+            {"key": {"kind": "text", "value": "Gus"}, "label": "Gus", "isHidden": false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0783: a group hidden by its Item, and the records behind a group's figure",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age", "hiddenItems": [{"kind": "number", "value": "20"}, {"kind": "blank"}]}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "itemsOf": ["Age"],
+      "behind": [[0, 0], [2, 0]],
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 0-9 || 1", "i 10-19 || 2", "i 60-69 || 16", "i 100-109 || 32", "t Grand Total || 51"],
+        "spans": [],
+        "items": {
+          "Age": [
+            {"key": {"kind": "number", "value": "0"}, "label": "0-9", "isHidden": false},
+            {"key": {"kind": "number", "value": "10"}, "label": "10-19", "isHidden": false},
+            {"key": {"kind": "number", "value": "20"}, "label": "20-29", "isHidden": true},
+            {"key": {"kind": "number", "value": "60"}, "label": "60-69", "isHidden": false},
+            {"key": {"kind": "number", "value": "100"}, "label": "100-109", "isHidden": false},
+            {"key": {"kind": "blank"}, "label": "(blank)", "isHidden": true}
+          ]
+        },
+        "behind": [[0], [4]]
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-72): descending turns the groups round, the Blank after them",
+      "layout": {
+        "groups": [
+          {
+            "name": "Placed",
+            "field": "Placed",
+            "kind": "date",
+            "unit": "month",
+            "start": "2025-01-01",
+            "end": "2026-02-28"
+          }
+        ],
+        "rows": [{"field": "Placed", "sort": {"direction": "descending"}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i >2/28/2026 || 32",
+          "i Dec || 1",
+          "i Feb || 8",
+          "i Jan || 6",
+          "i <1/1/2025 || 16",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: groups sorted by a Value Field",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age", "sort": {"direction": "descending", "byValue": 0}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i (blank) || 64",
+          "i 100-109 || 32",
+          "i 60-69 || 16",
+          "i 20-29 || 12",
+          "i 10-19 || 2",
+          "i 0-9 || 1",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: a Label Filter reads a group's label",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}],
+        "rows": [{"field": "Placed", "labelFilter": {"comparison": "beginsWith", "value": "D"}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i Dec || 33", "t Grand Total || 33"], "spans": []}
+    },
+    {
+      "name": "ADR-0783: a Value Filter over groups",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age", "valueFilter": {"value": 0, "comparison": "greaterThan", "operand": 10}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 20-29 || 12", "i 60-69 || 16", "i 100-109 || 32", "i (blank) || 64", "t Grand Total || 124"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: Running Total In a group's field",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum", "showValuesAs": "runningTotalIn", "baseField": "Placed"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 2024 || 16", "i 2025 || 17", "i 2026 || 63", "i (blank) || 127", "t Grand Total ||"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: NaN and the infinities stay the Items they are, and do not make a range's numbers fractions",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "records": [
+        ["Ann", {"double": "NaN"}, null, null, {"integer": "1"}],
+        ["Bob", {"double": "Infinity"}, null, null, {"integer": "2"}],
+        ["Cy", {"integer": "3"}, null, null, {"integer": "4"}],
+        ["Dee", {"double": "-Infinity"}, null, null, {"integer": "8"}]
+      ],
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 0-9 || 4", "i #NUM! || 11", "t Grand Total || 15"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: a number past 2^53 is in a range",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 1000, "start": 0}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "records": [
+        ["Ann", {"integer": "9007199254740993"}, null, null, {"integer": "1"}],
+        ["Bob", {"decimal": "100000000000000000000"}, null, null, {"integer": "2"}]
+      ],
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 9007199254740000-9007199254741000 || 1", "i 1E+20 || 2", "t Grand Total || 3"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: the bounds of ranges past eleven digits are written whole, where General would round two ranges to one label",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 1000000}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "records": [
+        ["Ann", {"integer": "123456789012"}, null, null, {"integer": "1"}],
+        ["Bob", {"integer": "123457000001"}, null, null, {"integer": "2"}]
+      ],
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": ["i 123456000000-123456999999 || 1", "i 123457000000-123457999999 || 2", "t Grand Total || 3"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-73): a value of another kind among the numbers is refused by name",
+      "layout": {
+        "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Age"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "records": [
+        ["Ann", {"integer": "1"}, null, null, {"integer": "1"}],
+        ["Bob", "n/a", null, null, {"integer": "2"}],
+        ["Cy", true, null, null, {"integer": "2"}]
+      ],
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "'Age' holds 'n/a', which is not a number, and only numbers are grouped into ranges (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-73): a value of another kind among the dates is refused by name",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "records": [
+        ["Ann", null, null, {"date": "2026-01-01"}, {"integer": "1"}],
+        ["Bob", null, null, {"integer": "7"}, {"integer": "2"}]
+      ],
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "'Placed' holds '7', which is not a date, and only dates are grouped by year (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-73): a group of a field the source does not declare is refused",
+      "layout": {
+        "groups": [{"name": "Weight", "field": "Weight", "kind": "range", "width": 10}],
+        "rows": [{"field": "Weight"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The layout groups 'Weight', and no Pivot Field of that name is declared (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a group named as another field of the source is refused",
+      "layout": {
+        "groups": [{"name": "Price", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Price"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The layout groups 'Age' as 'Price', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a group with a name of its own is no Value Field",
+      "layout": {
+        "groups": [{"name": "Ages", "field": "Age", "kind": "range", "width": 10}],
+        "rows": [{"field": "Customer"}],
+        "values": [{"field": "Ages", "aggregation": "sum"}]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The layout places 'Ages' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783)."
+      }
+    },
+    {
+      "name": "ADR-0783: a group whose field stands nowhere asks nothing of the source",
+      "layout": {
+        "groups": [{"name": "Customer", "field": "Customer", "kind": "range", "width": 10}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i 2/29/2024 3:30:00 PM || 16",
+          "i 12/30/2025 8:05:00 AM || 1",
+          "i 1/5/2026 || 2",
+          "i 1/11/2026 11:59:59 PM || 4",
+          "i 2/28/2026 12:00:30 PM || 8",
+          "i 12/31/2026 || 32",
+          "i (blank) || 64",
+          "t Grand Total || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): the units in Japanese",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "day"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "locale": "ja-JP",
+      "words": "japanese",
+      "expect": {
+        "headers": ["行ラベル", "合計 / Amount"],
+        "lines": [
+          "i 1月5日 || 2",
+          "i 1月11日 || 4",
+          "i 2月28日 || 8",
+          "i 2月29日 || 16",
+          "i 12月30日 || 1",
+          "i 12月31日 || 32",
+          "i (空白) || 64",
+          "t 総計 || 127"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783 (PV-71): the hours in Japanese",
+      "layout": {
+        "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "hour"}],
+        "rows": [{"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "locale": "ja-JP",
+      "words": "japanese",
+      "expect": {
+        "headers": ["行ラベル", "合計 / Amount"],
+        "lines": ["i 0時 || 34", "i 8時 || 1", "i 12時 || 8", "i 15時 || 16", "i 23時 || 4", "i (空白) || 64", "t 総計 || 127"],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0783: ranges and dates outside read in the report's culture",
+      "layout": {
+        "groups": [
+          {"name": "Price", "field": "Price", "kind": "range", "width": 1.5, "start": 1},
+          {"name": "Weeks", "field": "Placed", "kind": "date", "unit": "day", "days": 7, "start": "2026-01-01"}
+        ],
+        "form": "outline",
+        "rows": [{"field": "Price"}, {"field": "Weeks"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "locale": "de-DE",
+      "expect": {
+        "headers": ["Price", "Weeks", "Sum of Amount"],
+        "lines": [
+          "g [-]<1 |  || 39",
+          "i  | <01.01.2026 || 1",
+          "i  | 01.01.2026 - 07.01.2026 || 2",
+          "i  | 08.01.2026 - 14.01.2026 || 4",
+          "i  | 31.12.2026 - 06.01.2027 || 32",
+          "g [-]1-2,5 |  || 24",
+          "i  | <01.01.2026 || 16",
+          "i  | 26.02.2026 - 04.03.2026 || 8",
+          "g [-](blank) |  || 64",
+          "i  | (blank) || 64",
+          "t Grand Total |  || 127"
+        ],
+        "spans": []
+      }
+    }
+  ]
+}

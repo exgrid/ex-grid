@@ -74,8 +74,9 @@ public sealed partial class Sheet
     internal static Dictionary<Sheet, SheetChange> RecalculateWorkbook(Workbook workbook, HashSet<SheetCell> changed, Sheet initiator, SortedSet<int> initiatorRows)
     {
         // Read once, so every NOW of the Workbook in one recalculation answers the same moment.
-        var moment = workbook.NowSource?.Invoke();
+        var moment = workbook.ReadMoment();
         foreach (var sheet in workbook.Sheets) sheet._moment = moment;
+        workbook.ForgetLooks();
         var rows = workbook.Sheets.ToDictionary(s => s, s => s == initiator ? initiatorRows : []);
         var changes = workbook.Sheets.ToDictionary(s => s, _ => new List<SheetChange>());
         Add(RecalculatePass(workbook, changed, rows, withVolatile: true));
@@ -120,7 +121,7 @@ public sealed partial class Sheet
         var dirty = new HashSet<SheetCell>(changed);
         if (withVolatile)
         {
-            foreach (var sheet in workbook.Sheets) dirty.UnionWith(sheet._volatileFormulas.Select(a => new SheetCell(sheet, a)));
+            foreach (var sheet in workbook.Sheets) dirty.UnionWith(sheet.VolatileCells());
         }
         var queue = new Queue<SheetCell>(dirty);
         while (queue.Count > 0)
@@ -172,12 +173,15 @@ public sealed partial class Sheet
         // reader of its own, and what any of them meets is met by the Formula being computed.
         var inProgress = new HashSet<SheetCell>();
         var reads = new ReadState();
+        // What stands on an Unread Cell's Value is followed only where the Workbook holds one (ADR-0835).
+        var holdsUnread = workbook.Sheets.Any(s => s._unreadCells.Count > 0);
+        var unread = workbook.Sheets.ToDictionary(s => s, _ => new Dictionary<CellAddress, bool>());
         var readers = new Dictionary<Sheet, (StagedReader Reader, Evaluator Evaluator)>();
         foreach (var sheet in workbook.Sheets)
         {
             var reader = new StagedReader(
                 sheet, staged[sheet], address => formulas.Contains(new SheetCell(sheet, address)) ? Compute(new SheetCell(sheet, address)) : null,
-                arrays[sheet], reads, name => workbook.Find(name) is { } other ? readers[other].Reader : null,
+                arrays[sheet], reads, holdsUnread ? unread[sheet] : null, name => workbook.Find(name) is { } other ? readers[other].Reader : null,
                 (first, last) => workbook.Span(first, last) is { } span ? [.. span.Select(s => readers[s].Reader)] : null);
             readers[sheet] = (reader, new Evaluator(reader, sheet.Culture));
         }
@@ -204,7 +208,7 @@ public sealed partial class Sheet
         var result = new Dictionary<Sheet, SheetChange>();
         foreach (var sheet in workbook.Sheets)
         {
-            var change = sheet.Publish(staged[sheet], arrays[sheet], recalculated[sheet], rows[sheet]);
+            var change = sheet.Publish(staged[sheet], arrays[sheet], recalculated[sheet], rows[sheet], unread[sheet]);
             if (change is not null) result[sheet] = change;
         }
         return result;
@@ -219,14 +223,16 @@ public sealed partial class Sheet
             if (!inProgress.Add(target)) return Value.FromError(ErrorValue.Circ);
             var (reader, evaluator) = readers[sheet];
             var anchor = sheet._cells[address];
-            var node = anchor.Entry!.Parsed!;
+            var node = sheet.Computed(address, anchor.Entry!.Parsed!);
             var outer = evaluator.Self;
             evaluator.Self = address;
             // The outer Formula's reads so far are its own; this one's start from none.
             var outerMet = reads.Met;
             var outerMetRefusal = reads.MetRefusal;
+            var outerMetUnread = reads.MetUnread;
             reads.Met = null;
             reads.MetRefusal = false;
+            reads.MetUnread = false;
             Value value;
             if (sheet.Taint(node, reader) is { } tainted)
             {
@@ -241,7 +247,7 @@ public sealed partial class Sheet
                 // moving changes that, and the layout after the pass is what sees one move. Computed
                 // again unchanged — a volatile Formula read again after a layout — the Anchor then
                 // changes nothing, and the recalculation settles (RecalculateWorkbook).
-                var computed = evaluator.EvaluateResult(node);
+                var computed = sheet.HeldCustomResult(address) ?? evaluator.EvaluateResult(node);
                 var array = Evaluator.IsMulti(computed) ? evaluator.ToArray(computed) : null;
                 var scalar = array is null ? evaluator.ScalarOf(computed) : null;
                 if (reads.Met is { } met)
@@ -268,7 +274,7 @@ public sealed partial class Sheet
             // A refused Anchor whose array's shape its text settles spills refusals over that shape, so that
             // each cell of it reads as refused (2026-10-13, decided with the user); where the shape could
             // depend on a Value, nothing spills (KnownShape).
-            if (value.IsRefused && KnownShape.Of(node, r => sheet.SheetNamed(r.SheetName) is not null) is { } shape && (shape.Rows > 1 || shape.Columns > 1))
+            if (value.IsRefused && KnownShape.Of(node, r => sheet.SheetNamed(r.SheetName) is not null, name => workbook.CustomFunctionNamed(name) is not null) is { } shape && (shape.Rows > 1 || shape.Columns > 1))
             {
                 var refusals = new ValueArray(shape.Rows, shape.Columns);
                 for (var r = 0; r < shape.Rows; r++)
@@ -280,6 +286,8 @@ public sealed partial class Sheet
             }
             reads.Met = outerMet;
             reads.MetRefusal = outerMetRefusal;
+            unread[sheet][address] = reads.MetUnread;
+            reads.MetUnread = outerMetUnread;
             evaluator.Self = outer;
             inProgress.Remove(target);
             sheetStaged[address] = value;
@@ -296,7 +304,8 @@ public sealed partial class Sheet
     /// <see langword="null"/> when the pass neither reached the Sheet nor holds rows for it.
     /// </summary>
     private SheetChange? Publish(
-        Dictionary<CellAddress, Value?> staged, Dictionary<CellAddress, ValueArray?> arrays, List<CellAddress> recalculated, SortedSet<int> rows)
+        Dictionary<CellAddress, Value?> staged, Dictionary<CellAddress, ValueArray?> arrays, List<CellAddress> recalculated, SortedSet<int> rows,
+        Dictionary<CellAddress, bool> unread)
     {
         if (staged.Count == 0 && arrays.Count == 0 && recalculated.Count == 0 && rows.Count == 0) return null;
         foreach (var (address, array) in arrays)
@@ -308,6 +317,14 @@ public sealed partial class Sheet
             }
         }
         var valueChanges = new List<CellAddress>();
+        // A mark that comes or goes is painted again whatever the Value did (ADR-0835).
+        foreach (var (address, reads) in unread)
+        {
+            if (_cells.GetValueOrDefault(address) is not { } cell || cell.ReadsUnread == reads) continue;
+            cell.ReadsUnread = reads;
+            // A result of one Value is shown in one row.
+            for (var r = 0; r < (cell.Array?.Rows ?? 1); r++) rows.Add(address.Row + r);
+        }
         foreach (var (address, value) in staged)
         {
             var cell = _cells.GetValueOrDefault(address);
@@ -341,35 +358,57 @@ public sealed partial class Sheet
     /// </summary>
     private Value? Taint(Node node, StagedReader reader)
     {
-        var gettingData = ReadsWaitingTable(node) || WaitsForToday(node) || WaitsForNow(node) || WaitsForSeed(node);
-        var refused = ReadsRefusingTable(node);
+        var taint = Waits(node) ? Tainted.Waits : ReadsRefusingTable(node) ? Tainted.Refused : Tainted.No;
         foreach (var reference in node.References)
         {
             // A 3D Reference reads its rectangle on every Sheet of its span (ADR-0331 §7).
             IEnumerable<ICellReader> targets = reference.IsThreeD
                 ? reader.ResolveSpan(reference.SheetName!, reference.LastSheetName!) ?? []
                 : reader.Resolve(reference.SheetName) is { } one ? [one] : [];
-            foreach (var target in targets.OfType<StagedReader>())
-            {
-                foreach (var address in target.Sheet.CellsIn(reference.Area))
-                {
-                    if (target.Read(address) is { IsError: true } value)
-                    {
-                        if (value.Error == ErrorValue.Circ) return value;
-                        if (value.Error == ErrorValue.GettingData) gettingData = true;
-                        if (value.IsRefused) refused = true;
-                    }
-                }
-            }
+            foreach (var target in targets.OfType<StagedReader>()) taint = Worse(taint, TaintOfArea(target, reference.Area));
+            if (taint == Tainted.Cycle) break;
         }
-        return gettingData ? Value.FromError(ErrorValue.GettingData) : refused ? Value.Refusal : null;
+        return taint switch
+        {
+            Tainted.Cycle => Value.FromError(ErrorValue.Circ),
+            Tainted.Waits => Value.FromError(ErrorValue.GettingData),
+            Tainted.Refused => Value.Refusal,
+            _ => null,
+        };
+    }
+
+    /// <summary>What a Formula that reads a cell takes from it, whatever it computes, the least first.</summary>
+    internal enum Tainted
+    {
+        No,
+        Refused,
+        Waits,
+        Cycle,
+    }
+
+    /// <summary>The one of two a Formula that takes both shows: a cycle comes before a wait, and a wait before a refusal.</summary>
+    private static Tainted Worse(Tainted a, Tainted b) => a > b ? a : b;
+
+    /// <summary>Whether a Formula waits for a Linked Table's rows, the Sheet Day, the moment or the seed.</summary>
+    private bool Waits(Node node) => ReadsWaitingTable(node) || WaitsForToday(node) || WaitsForNow(node) || WaitsForSeed(node);
+
+    private static Tainted TaintOfArea(StagedReader target, Area area)
+    {
+        var taint = Tainted.No;
+        foreach (var address in target.Sheet.CellsIn(area))
+        {
+            if (target.Read(address) is not { IsError: true } value) continue;
+            if (value.Error == ErrorValue.Circ) return Tainted.Cycle;
+            taint = Worse(taint, value.Error == ErrorValue.GettingData ? Tainted.Waits : value.IsRefused ? Tainted.Refused : Tainted.No);
+        }
+        return taint;
     }
 
     /// <summary>
     /// What the reads made for the Formula being computed have met, whichever Sheet they read: the
     /// recalculation sets it aside for each Formula it computes on demand.
     /// </summary>
-    private sealed class ReadState
+    internal sealed class ReadState
     {
         /// <summary>
         /// The worst a read has met while the Formula being computed was evaluated: <c>#CIRC!</c> for a
@@ -385,14 +424,18 @@ public sealed partial class Sheet
         /// refuses the Formula with it, as <c>Taint</c> refuses one whose text names a refused cell.
         /// </summary>
         public bool MetRefusal { get; set; }
+
+        /// <summary>Whether a read has met a Value an Unread Cell gave, directly or through others (ADR-0835).</summary>
+        public bool MetUnread { get; set; }
     }
 
-    private sealed class StagedReader(
+    internal sealed class StagedReader(
         Sheet sheet,
         Dictionary<CellAddress, Value?> staged,
         Func<CellAddress, Value?> onDemand,
         Dictionary<CellAddress, ValueArray?> arrays,
         ReadState reads,
+        Dictionary<CellAddress, bool>? unread,
         Func<string, StagedReader?> other,
         Func<string, string, IReadOnlyList<ICellReader>?> span) : ICellReader
     {
@@ -407,7 +450,17 @@ public sealed partial class Sheet
                 : sheet.GetValue(address);
             if (value is { IsError: true, Error: ErrorValue.Circ or ErrorValue.GettingData } met && reads.Met != ErrorValue.Circ) reads.Met = met.Error;
             if (value is { IsRefused: true }) reads.MetRefusal = true;
+            if (unread is not null && value is not null && !reads.MetUnread) reads.MetUnread = StandsOnUnread(address, unread);
             return value;
+        }
+
+        /// <summary>Whether a cell shows an Unread Cell's Value, or one computed from it: its own Formula's, or that of the array that fills it.</summary>
+        private bool StandsOnUnread(CellAddress address, Dictionary<CellAddress, bool> stands)
+        {
+            var cell = sheet._cells.GetValueOrDefault(address);
+            if (cell?.SpilledFrom is { } anchor) cell = sheet._cells.GetValueOrDefault(anchor);
+            if (cell?.Entry is not { IsFormula: true } entry) return false;
+            return entry.Unread is not null || (stands.TryGetValue(cell.Address, out var reached) ? reached : cell.ReadsUnread);
         }
 
         public IEnumerable<CellAddress> NonBlankIn(Area area) =>
@@ -429,13 +482,31 @@ public sealed partial class Sheet
             return read;
         }
 
-        public bool IsLinkedTable(string name) => sheet.Tables.ContainsKey(name);
+        public bool IsLinkedTable(string name) => sheet.LinkedStates.ContainsKey(name);
+
+        public (string Sheet, SheetTables.Cells Cells)? SheetTableCells(StructuredReference reference) =>
+            sheet.Workbook.TableNamed(reference.Table) is { } table ? (table.Sheet.Name, SheetTables.CellsOf(table, reference, null, null)) : null;
 
         public Node? FormulaAt(CellAddress address)
         {
             if (sheet._cells.GetValueOrDefault(address) is not { } cell) return null;
             if (cell.Entry is { } entry) return entry.Parsed;
             return cell.SpilledFrom is { } anchor ? sheet._cells.GetValueOrDefault(anchor)?.Entry?.Parsed : null;
+        }
+
+        public string? OwnFormulaAt(CellAddress address) => sheet._cells.GetValueOrDefault(address)?.Entry?.Formula;
+
+        public DeclaredCustomFunction? CustomFunction(string name) => sheet.Workbook.CustomFunctionNamed(name);
+
+        public bool TryRunCustom(DeclaredCustomFunction custom, CustomFunctionCall call, out CustomFunctionResult answer, out Exception? thrown) =>
+            sheet.Workbook.TryRunCustom(custom, call, out answer, out thrown);
+
+        public void CustomFailed(DeclaredCustomFunction custom, CellAddress? cell, Exception error) =>
+            sheet.Workbook.CustomFailed(new CustomFunctionFailure(custom.Name, sheet.Name, cell!.Value, error));
+
+        public void Waits()
+        {
+            if (reads.Met != ErrorValue.Circ) reads.Met = ErrorValue.GettingData;
         }
 
         public ICellReader? Resolve(string? sheetName) =>

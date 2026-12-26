@@ -54,6 +54,18 @@
     <p id="script-surface-events" role="status">@_sliceEvent</p>
 </section>
 
+<section id="script-slices">
+    <h2>Several slices</h2>
+    <ExChart.Components.ExSurface Definition="Volatility"
+                              Title="Volatility"
+                              Width="520"
+                              Height="360"
+                              SliceWidth="360"
+                              Slices="_slices"
+                              OnSlicesChanged="SlicesChanged" />
+    <p id="script-slices-events" role="status">@_slicesEvent</p>
+</section>
+
 @code {
     private ChartDefinition _exposure = ChartPage.Exposure(0);
     private int _run;
@@ -61,6 +73,8 @@
     private ChartRange? _range;
     private string _events = "";
     private SurfaceSlice? _slice;
+    private SurfaceSlices? _slices;
+    private string _slicesEvent = "";
     private string _sliceEvent = "";
 
     // Strikes as decimals, written as they were handed in (0.90, not 0.9), and tenors as text: a slice comes back to
@@ -104,6 +118,12 @@
     {
         _range = range;
         _events = range is null ? "range: all" : "range narrowed";
+    }
+
+    private void SlicesChanged(SurfaceSlices slices)
+    {
+        _slices = slices;
+        _slicesEvent = $"Slices: {string.Join(", ", slices.Items.Select(s => (s.Axis == SurfaceSliceAxis.X ? Volatility.X : Volatility.Y).Write(s.Value)))}";
     }
 
     private void SliceChanged(SurfaceSlice slice)

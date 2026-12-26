@@ -21,6 +21,7 @@ export default defineConfig({
             '@ex-grid/data-xlsx': at('../../packages/data-xlsx/src/index.ts'),
             '@ex-grid/sheet-xlsx': at('../../packages/sheet-xlsx/src/index.ts'),
             '@ex-grid/pivot-xlsx': at('../../packages/pivot-xlsx/src/index.ts'),
+            '@ex-grid/pivot-chart': at('../../packages/pivot-chart/src/index.ts'),
             '@ex-grid/mantine': at('../../packages/mantine/src/index.ts'),
             '@ex-grid/sheet-mantine': at('../../packages/sheet-mantine/src/index.ts'),
             '@ex-grid/sheet-mui': at('../../packages/sheet-mui/src/index.ts'),

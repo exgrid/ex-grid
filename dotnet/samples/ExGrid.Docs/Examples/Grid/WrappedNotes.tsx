@@ -1,0 +1,14 @@
+import { useMemo, useState, type ReactElement } from 'react';
+import { ExGrid } from '@ex-grid/react';
+import { columnsAt, firstWidths, source, widened, write } from './WrappedNotesParts';
+
+// Notes on trades, wrapped in their column, each row as tall as its text (ADR-0872). The source counts the lines of every row,
+// painted or not, from the widths of the font the grid paints in.
+export default function WrappedNotes(): ReactElement {
+    const [widths, setWidths] = useState(firstWidths);
+    const columns = useMemo(() => columnsAt(widths), [widths]);
+    return (
+        <ExGrid source={source} columns={columns} onColumnWidthChanged={change => { setWidths(was => widened(was, change)); }} onEdit={write}
+            viewportHeight={420} viewportWidth="stretch" />
+    );
+}

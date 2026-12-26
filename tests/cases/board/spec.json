@@ -162,11 +162,11 @@
       }
     },
     {
-      "name": "ADR-0340: a Board refused at 'inputs' says why in one sentence: A Board declares at least one input.",
+      "name": "ADR-0340: a Board refused at 'inputs' says why in one sentence: A Board declares at least one input, unless every view is a sheet.",
       "read": "{\"version\": 1, \"inputs\": {}}",
       "refused": {
         "path": "inputs",
-        "message": "A Board declares at least one input."
+        "message": "A Board declares at least one input, unless every view is a sheet."
       }
     },
     {
@@ -218,6 +218,22 @@
       }
     },
     {
+      "name": "ADR-0780: a Board refused at 'views[0].pivot.layout': The pivot is calculated in the Base Field 'week', which input 'trades' does not declare.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\", \"showValuesAs\": \"runningTotalIn\", \"baseField\": \"week\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot is calculated in the Base Field 'week', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0780: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: The Value Field of 'pnl' is shown as RunningTotalIn, which is calculated in a Base Field, and names none (ADR-0780).",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\", \"showValuesAs\": \"runningTotalIn\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot's layout cannot be read: The Value Field of 'pnl' is shown as RunningTotalIn, which is calculated in a Base Field, and names none (ADR-0780)."
+      }
+    },
+    {
       "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout names its version.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
       "refused": {
@@ -226,11 +242,43 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2.",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 3, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
       "refused": {
         "path": "views[0].pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
+      }
+    },
+    {
+      "name": "ADR-0783: a Board refused at 'views[0].pivot.layout': The pivot groups field 'week', which input 'trades' does not declare.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"week\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"week\", \"field\": \"week\", \"kind\": \"date\", \"unit\": \"month\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot groups field 'week', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0783: a Board refused at 'views[0].pivot.layout': The pivot groups field 'desk' in ranges of numbers, which input 'trades' declares text.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"desk\", \"field\": \"desk\", \"kind\": \"range\", \"width\": 10}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot groups field 'desk' in ranges of numbers, which input 'trades' declares text."
+      }
+    },
+    {
+      "name": "ADR-0783: a Board refused at 'views[0].pivot.layout': The pivot groups field 'pnl' by a unit of dates, which input 'trades' declares decimal.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"pnl\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"pnl\", \"field\": \"pnl\", \"kind\": \"date\", \"unit\": \"month\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot groups field 'pnl' by a unit of dates, which input 'trades' declares decimal."
+      }
+    },
+    {
+      "name": "ADR-0783: a Board refused at 'views[0].pivot.layout': The pivot places field 'Quarters (day)', which input 'trades' does not declare.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"Quarters (day)\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"Years (day)\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"year\"}, {\"name\": \"day\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"month\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot places field 'Quarters (day)', which input 'trades' does not declare."
       }
     },
     {
@@ -298,19 +346,139 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.series[0].kind': series[0].kind \"flow\" is not a Series Kind",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"flow\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.series[0].kind': series[0].kind \"line\" is not a Series Kind",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"line\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
       "refused": {
         "path": "views[0].chart.series[0].kind",
-        "saying": "series[0].kind \"flow\" is not a Series Kind"
+        "saying": "series[0].kind \"line\" is not a Series Kind"
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.surface': A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"trades\", \"x\": \"desk\", \"y\": \"day\", \"z\": \"pnl\"}}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "name": "ADR-0814: a chart's line read from an input the Board does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"referenceLines\": [{\"name\": \"Limit\", \"at\": {\"data\": \"caps\", \"column\": \"limit\", \"where\": {\"column\": \"desk\", \"equals\": \"Rates\"}}}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.referenceLines[0].at.data",
+        "message": "The chart reads input 'caps', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0814: a chart's line read from a column the input does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"referenceLines\": [{\"name\": \"Limit\", \"at\": {\"data\": \"limits\", \"column\": \"cap\", \"where\": {\"column\": \"desk\", \"equals\": \"Rates\"}}}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.referenceLines[0].at.column",
+        "message": "referenceLines[0].at.column: \"limits\" has no column \"cap\"; its columns are desk, limit."
+      }
+    },
+    {
+      "name": "ADR-0909: a bar's target read from an input the Board does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"exposure\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"usd\", \"type\": \"decimal\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"use\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"e\", \"name\": \"Exposure\", \"kind\": \"amount\", \"data\": \"exposure\", \"x\": \"desk\", \"y\": \"usd\", \"target\": {\"name\": \"Limit\", \"data\": \"caps\", \"column\": \"limit\"}}]}}], \"layout\": [{\"views\": [\"use\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series[0].target.data",
+        "message": "The chart reads input 'caps', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0909: a bar's target read from a column the input does not declare is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"exposure\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"usd\", \"type\": \"decimal\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"use\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"e\", \"name\": \"Exposure\", \"kind\": \"amount\", \"data\": \"exposure\", \"x\": \"desk\", \"y\": \"usd\", \"target\": {\"name\": \"Limit\", \"data\": \"limits\", \"column\": \"cap\"}}]}}], \"layout\": [{\"views\": [\"use\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series[0].target.column",
+        "message": "series[0].target.column: \"limits\" has no column \"cap\"; its columns are desk, limit."
+      }
+    },
+    {
+      "name": "ADR-0814: where a chart's line stands is read before any row is",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"referenceLines\": [{\"name\": \"Limit\", \"axis\": \"right\", \"at\": {\"data\": \"limits\", \"column\": \"limit\", \"where\": {\"column\": \"desk\", \"equals\": \"Rates\"}}}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands on the right axis, which no series reads on."
+      }
+    },
+    {
+      "name": "ADR-0815: a chart's events read from an input the Board does not declare are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"eventMarks\": [{\"data\": \"news\", \"x\": \"date\", \"label\": \"headline\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.eventMarks[0].data",
+        "message": "The chart reads input 'news', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0815: a chart's events read from a column the input does not declare are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"eventMarks\": [{\"data\": \"trades\", \"x\": \"day\", \"label\": \"headline\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.eventMarks[0].label",
+        "message": "eventMarks[0].label: \"trades\" has no column \"headline\"; its columns are desk, pnl, day."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface naming a column its input does not declare is refused before any data",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenorr\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"smile\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.x",
+        "message": "surface.x: \"vols\" has no column \"tenorr\"; its columns are pair, tenor, delta, vol."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface over an input the Board does not declare is refused in its words",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"quotes\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"s\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.data",
+        "message": "The chart reads input 'quotes', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0965: and so is its table of triangles",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"book\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"book\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.triangles.data",
+        "message": "The chart reads input 'triangles', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0965: a corner of its triangles read from a column that is not there is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}]}, \"triangles\": {\"columns\": [{\"name\": \"one\", \"type\": \"text\"}, {\"name\": \"two\", \"type\": \"text\"}]}}, \"views\": [{\"id\": \"book\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"book\"]}]}",
+      "refused": {
+        "path": "views[0].chart.surface.triangles.c",
+        "message": "surface.triangles.c: \"triangles\" has no column \"three\"; its columns are one, two."
+      }
+    },
+    {
+      "name": "ADR-0965: a spec draws a surface or series, never both, in a Board as elsewhere",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}, \"series\": []}}], \"layout\": [{\"views\": [\"s\"]}]}",
+      "refused": {
+        "path": "views[0].chart.series",
+        "message": "series belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface that is no object is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"s\", \"chart\": {\"version\": 1, \"surface\": 3}}], \"layout\": [{\"views\": [\"s\"]}]}",
       "refused": {
         "path": "views[0].chart.surface",
-        "message": "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board."
+        "message": "surface is a JSON object."
+      }
+    },
+    {
+      "name": "ADR-0965: a link starts at no surface, whose points are not selected",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"title\": \"Currency pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}, {\"column\": \"spot\", \"format\": \"0.0000\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"smile\", \"to\": [\"pairs\"], \"on\": [\"pair\"]}]}",
+      "refused": {
+        "path": "links[0].from",
+        "message": "The link starts at view 'smile', a 3D surface, whose points are not selected; a link may narrow it, and starts at another view."
+      }
+    },
+    {
+      "name": "ADR-0965: a surface is read with no other chart",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"trend\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"v\", \"name\": \"Volatility\", \"kind\": \"amount\", \"data\": \"vols\", \"x\": \"tenor\", \"y\": \"vol\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"trend\", \"smile\"]}], \"sync\": [[\"trend\", \"smile\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'smile', a 3D surface, which is read with no other chart."
+      }
+    },
+    {
+      "name": "ADR-0965: a link compares a column every input of the surface declares",
+      "read": "{\"version\": 1, \"inputs\": {\"nodes\": {\"columns\": [{\"name\": \"node\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"double\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"pnl\", \"type\": \"double\"}, {\"name\": \"pair\", \"type\": \"text\"}]}, \"triangles\": {\"columns\": [{\"name\": \"one\", \"type\": \"text\"}, {\"name\": \"two\", \"type\": \"text\"}, {\"name\": \"three\", \"type\": \"text\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"nodes\", \"x\": \"spot\", \"y\": \"rate\", \"z\": \"pnl\", \"key\": \"node\", \"triangles\": {\"data\": \"triangles\", \"a\": \"one\", \"b\": \"two\", \"c\": \"three\"}, \"centre\": 0, \"zTitle\": \"P&L\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"pairs\", \"to\": [\"smile\"], \"on\": [\"pair\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'pair', which input 'triangles' of view 'smile' does not declare."
       }
     },
     {
@@ -322,19 +490,19 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot and chart.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart, figure and sheet.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\"}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot and chart."
+        "message": "View 'x' is one of grid, pivot, chart, figure and sheet."
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot and chart, not grid and chart.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart, figure and sheet, not grid and chart.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\", \"grid\": {}, \"chart\": {}}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot and chart, not grid and chart."
+        "message": "View 'x' is one of grid, pivot, chart, figure and sheet, not grid and chart."
       }
     },
     {
@@ -603,11 +771,129 @@
       ]
     },
     {
-      "name": "ADR-0340 Q5: a link refused at 'links[0].from': The link starts at view 'curve', a chart; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do.",
-      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"curve\", \"to\": [\"blotter\"], \"on\": [\"desk\"]}]}",
+      "name": "ADR-0936: a link starts at a chart, on any column its series' input declares",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"curve\", \"to\": [\"blotter\", \"limits\"], \"on\": [\"desk\"]}]}",
+      "links": [
+        {
+          "from": "curve",
+          "to": [
+            "blotter",
+            "limits"
+          ],
+          "on": [
+            "desk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: the input of a chart's Reference Line is not asked for the columns compared, as no line is selected",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"lined\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"pnl\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}], \"referenceLines\": [{\"name\": \"Limit\", \"at\": {\"data\": \"limits\", \"column\": \"limit\"}}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\", \"lined\"]}], \"links\": [{\"from\": \"lined\", \"to\": [\"blotter\"], \"on\": [\"month\"]}]}",
+      "links": [
+        {
+          "from": "lined",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "month"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a link from a chart of two inputs is refused where one of them does not declare the column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"two\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"pnl\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}, {\"id\": \"limit\", \"name\": \"limit\", \"kind\": \"amount\", \"data\": \"limits\", \"x\": \"desk\", \"y\": \"limit\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\", \"two\"]}], \"links\": [{\"from\": \"two\", \"to\": [\"blotter\"], \"on\": [\"month\"]}]}",
       "refused": {
-        "path": "links[0].from",
-        "message": "The link starts at view 'curve', a chart; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'month', which input 'limits' of view 'two' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0936: a link from a chart whose inputs declare the column as two kinds is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"kinds\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"numbers\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"pnl\", \"kind\": \"observation\", \"data\": \"trades\", \"x\": \"pnl\", \"y\": \"pnl\"}, {\"id\": \"q\", \"name\": \"q\", \"kind\": \"observation\", \"data\": \"quotes\", \"x\": \"desk\", \"y\": \"desk\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\", \"kinds\"]}], \"links\": [{\"from\": \"kinds\", \"to\": [\"blotter\"], \"on\": [\"desk\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'desk', a text in input 'trades' and a integer in input 'quotes'; a value is compared only with one of its kind."
+      }
+    },
+    {
+      "name": "ADR-0936: a chart narrows no view that narrows it",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"blotter\", \"to\": [\"curve\"], \"on\": [\"desk\"]}, {\"from\": \"curve\", \"to\": [\"blotter\"], \"on\": [\"desk\"]}]}",
+      "refused": {
+        "path": "links[1].to",
+        "message": "The link narrows view 'blotter', which already narrows view 'curve'; links run one way."
+      }
+    },
+    {
+      "name": "ADR-0884: a link by a pivot's filters compares any column of its input, placed or not",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"month\", \"day\"], \"by\": \"filters\"}]}",
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "month",
+            "day"
+          ],
+          "by": "filters"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0884: a link that says 'selection' is one that says nothing",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"desk\"], \"by\": \"selection\"}]}",
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "desk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0884: a link by the filters of a grid is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"blotter\", \"to\": [\"other\"], \"on\": [\"desk\"], \"by\": \"filters\"}]}",
+      "refused": {
+        "path": "links[0].by",
+        "message": "The link narrows by the filters of view 'blotter', a grid; only a pivot's filters narrow other views."
+      }
+    },
+    {
+      "name": "ADR-0884: a link by anything else is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"desk\"], \"by\": \"cells\"}]}",
+      "refused": {
+        "path": "links[0].by",
+        "message": "A link narrows by 'selection', the view's own unless it says otherwise, or by 'filters', a pivot's."
+      }
+    },
+    {
+      "name": "ADR-0783: a pivot's link compares a field it places in a group, by the input's column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"Years (day)\"}], \"columns\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"Years (day)\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"year\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"day\"]}]}",
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "day"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a link refused at 'links[0].on[0]': The link compares column 'Years (day)', which input 'trades' of view 'byDesk' does not declare.",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"Years (day)\"}], \"columns\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"Years (day)\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"year\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"Years (day)\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'Years (day)', which input 'trades' of view 'byDesk' does not declare."
       }
     },
     {
@@ -930,6 +1216,888 @@
         "path": "views[0].grid.columns[0].tone",
         "message": "Column 'pnl': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone."
       }
+    },
+    {
+      "name": "ADR-0932: a Board lists the charts read and narrowed together",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"]]}",
+      "sync": [
+        [
+          "pnl",
+          "volatility"
+        ]
+      ]
+    },
+    {
+      "name": "ADR-0932, ADR-0962: a Board lists the charts read and narrowed together, one of tasks among them",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"task\", \"data\": \"trades\", \"task\": \"desk\", \"from\": \"day\", \"milestone\": true}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"]]}",
+      "sync": [
+        [
+          "pnl",
+          "volatility"
+        ]
+      ]
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync': \"pnl\"",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": \"pnl\"}",
+      "refused": {
+        "path": "sync",
+        "message": "A Board lists the charts read together in 'sync', a list of views for each that belong together."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [\"pnl\", \"volatility\"]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [\"pnl\", \"volatility\"]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [[]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[]]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0]': [[\"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\"]]}",
+      "refused": {
+        "path": "sync[0]",
+        "message": "Charts are read together two or more at a time: a list names at least two views."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", 2]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", 2]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "A name is text."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"pnl\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "'pnl' is named twice."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"vega\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"vega\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'vega', which the Board does not have."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"blotter\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"blotter\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'blotter', a grid; charts are read together, and no other view."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][0]': [[\"byDesk\", \"pnl\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"byDesk\", \"pnl\"]]}",
+      "refused": {
+        "path": "sync[0][0]",
+        "message": "The list names view 'byDesk', a pivot; charts are read together, and no other view."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][0]': [[\"deskChart\", \"byName\"]], one of them a pivot's",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}, {\"id\": \"deskChart\", \"chart\": {\"pivot\": \"byDesk\"}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}, {\"views\": [\"deskChart\"]}], \"sync\": [[\"deskChart\", \"byName\"]]}",
+      "refused": {
+        "path": "sync[0][0]",
+        "message": "The list names view 'deskChart', the chart of a pivot, which is read with no other chart."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"byName\", \"shares\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"byName\", \"shares\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'shares', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0950: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"parts\": \"treemap\", \"series\": [{\"id\": \"s\", \"name\": \"P&L\", \"kind\": \"part\", \"data\": \"trades\", \"levels\": [\"desk\"], \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0951: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"P&L\", \"kind\": \"flow\", \"data\": \"trades\", \"levels\": [\"desk\", \"day\"], \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0952: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"stage\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0959: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"gauge\": \"dials\", \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0960: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"polar\": {}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0961: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"map\": {\"places\": {\"data\": \"trades\", \"name\": \"desk\", \"longitude\": \"pnl\", \"latitude\": \"pnl\"}}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0954: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"node\", \"data\": \"trades\", \"from\": \"desk\", \"to\": \"day\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[1][0]': [[\"pnl\", \"volatility\"], [\"pnl\", \"volatility\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"], [\"pnl\", \"volatility\"]]}",
+      "refused": {
+        "path": "sync[1][0]",
+        "message": "View 'pnl' stands in another list already; a chart is read with those of one list."
+      }
+    },
+    {
+      "name": "ADR-0932: charts read together refused at 'sync[0][1]': [[\"pnl\", \"byName\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"byName\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "View 'byName' is along labels and view 'pnl' along dates; charts read together have axes that hold the same."
+      }
+    },
+    {
+      "name": "ADR-0939: charts read together that would open at different ranges are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\", \"shows\": \"1 month\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "View 'volatility' opens at the whole and view 'pnl' at \"1 month\"; charts read together show one range, so each says the same 'axis.shows'."
+      }
+    },
+    {
+      "name": "ADR-0939: charts read together that would open at different periods are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\", \"shows\": \"1 month\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\", \"shows\": \"3 months\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"shares\", \"chart\": {\"version\": 1, \"round\": \"pie\", \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"split\": \"desk\", \"y\": \"pnl\", \"stack\": \"All\", \"share\": true}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"shares\"]}], \"sync\": [[\"pnl\", \"volatility\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "View 'volatility' opens at \"3 months\" and view 'pnl' at \"1 month\"; charts read together show one range, so each says the same 'axis.shows'."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid gathers its rows by the columns it names, opens the levels it says, and a grand total row is there once a column has an aggregation",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"header\": \"Desk\"}, {\"column\": \"trader\"}, {\"column\": \"tradeId\", \"header\": \"Trades\", \"aggregation\": \"count\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"tone\": \"sign\", \"aggregation\": \"sum\"}, {\"column\": \"lots\", \"format\": \"0.0\", \"aggregation\": \"average\"}, {\"column\": \"price\", \"format\": \"0.000\", \"aggregation\": \"max\"}, {\"column\": \"day\", \"aggregation\": \"count\"}, {\"column\": \"live\", \"aggregation\": \"count\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 1}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "Desk",
+                "format": null
+              },
+              {
+                "column": "trader",
+                "kind": "text",
+                "header": "trader",
+                "format": null
+              },
+              {
+                "column": "tradeId",
+                "kind": "text",
+                "header": "Trades",
+                "format": null,
+                "aggregation": "count"
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "#,##0.00",
+                "tone": "sign",
+                "aggregation": "sum"
+              },
+              {
+                "column": "lots",
+                "kind": "integer",
+                "header": "lots",
+                "format": "0.0",
+                "aggregation": "average"
+              },
+              {
+                "column": "price",
+                "kind": "double",
+                "header": "price",
+                "format": "0.000",
+                "aggregation": "max"
+              },
+              {
+                "column": "day",
+                "kind": "date",
+                "header": "day",
+                "format": null,
+                "aggregation": "count"
+              },
+              {
+                "column": "live",
+                "kind": "boolean",
+                "header": "live",
+                "format": null,
+                "aggregation": "count"
+              }
+            ],
+            "groupBy": [
+              "desk",
+              "trader"
+            ],
+            "openLevels": 1,
+            "grandTotalRow": true
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: without groups an aggregation is the total row's, and a least value is one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"lots\", \"aggregation\": \"min\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "lots",
+                "kind": "integer",
+                "header": "lots",
+                "format": null,
+                "aggregation": "min"
+              }
+            ],
+            "grandTotalRow": true
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: groups need no figure, every one is closed unless the Board opens some, and a total row left out is left out",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\"}], \"groupBy\": [\"desk\"], \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "0"
+              }
+            ],
+            "groupBy": [
+              "desk"
+            ]
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total over groups that are not to be added together is left out by the word false",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"], \"openLevels\": 1, \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "#,##0.00",
+                "aggregation": "sum"
+              }
+            ],
+            "groupBy": [
+              "desk"
+            ],
+            "openLevels": 1
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy is a list, not one name",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": \"desk\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy names one column at least",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": []}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy lists names",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", {\"column\": \"trader\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid groups by columns it shows",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "The grid groups by column 'trader', which it does not show."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid groups by a column once",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "The grid groups by column 'desk' twice."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open more levels than it groups by",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 3}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open fewer than none",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": -1}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open part of a level",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 1.5}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open a number written as text",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": \"1\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: one level is said in the singular",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"], \"openLevels\": 2}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 1 level, 0 to 1."
+      }
+    },
+    {
+      "name": "ADR-0801: levels are of groups",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"openLevels\": 0}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens levels of groups, and groups by no column."
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total row has a figure to show",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\"}], \"groupBy\": [\"desk\"], \"grandTotalRow\": true}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "The grid has a grand total row, and no column has an aggregation for it to show."
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total row is true or false",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"grandTotalRow\": \"bottom\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "'grandTotalRow' is true or false."
+      }
+    },
+    {
+      "name": "ADR-0801: figures nothing shows are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "The grid's columns have aggregations, and nothing shows them: no groups, and no grand total row."
+      }
+    },
+    {
+      "name": "ADR-0801: an aggregation is one of a pivot's words, and the least a list of rows needs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"stdDev\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' is aggregated by sum, count, average, max, min or ratioOfSums."
+      }
+    },
+    {
+      "name": "ADR-0801: an aggregation has one spelling",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"avg\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' is aggregated by sum, count, average, max, min or ratioOfSums."
+      }
+    },
+    {
+      "name": "ADR-0801: a text column is counted, and never read as a number",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\", \"aggregation\": \"max\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'trader' is text, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a date column is counted: the latest of its dates would be 0",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"day\", \"aggregation\": \"max\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'day' is date, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a boolean column is counted",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"live\", \"aggregation\": \"sum\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'live' is boolean, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a column that names the groups shows no figure",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"aggregation\": \"count\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].aggregation",
+        "message": "Column 'desk' names the groups, so it shows no figure of its own."
+      }
+    },
+    {
+      "name": "ADR-0801: an integer averaged needs its places",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"lots\", \"aggregation\": \"average\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].format",
+        "message": "Column 'lots' is averaged and has no format; the places of an average are yours to choose."
+      }
+    },
+    {
+      "name": "ADR-0802: a sum of ratios is refused in a grid, and the ratio of the sums is named",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' divides by 'revenue', and a sum of ratios is no figure; \"ratioOfSums\" divides the sums."
+      }
+    },
+    {
+      "name": "ADR-0802: a ratio with no one ratio of sums is refused its sum, and is told what it has",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]+[@fx]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' divides by 'revenue', and a sum of ratios is no figure; its average, max and min are."
+      }
+    },
+    {
+      "name": "ADR-0802: ratioOfSums is for a column that divides by one",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"pnl\",\"header\":\"pnl\",\"format\":\"0.0%\",\"aggregation\":\"ratioOfSums\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' divides by no column; \"ratioOfSums\" is for one that does."
+      }
+    },
+    {
+      "name": "ADR-0802: ratioOfSums of a column added to a ratio is refused, as it has no one meaning",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]+[@fx]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"ratioOfSums\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' adds a column to a ratio, so its ratio of sums has no one meaning."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot value captioned as a column is named, in any case, is refused, with a caption to take",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"Budget\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].caption",
+        "message": "The value of 'pnl' is captioned 'Budget', which is a column's name; caption it otherwise, such as Total Budget."
+      }
+    },
+    {
+      "name": "ADR-0723: two pivot values of one caption are refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"P&L\",\"numberFormat\":\"0\"},{\"field\":\"budget\",\"caption\":\"p&l\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[1].caption",
+        "message": "Two values are captioned 'p&l'."
+      }
+    },
+    {
+      "name": "ADR-0723: an empty pivot caption is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].caption",
+        "message": "The value of 'pnl' has an empty caption; leave it out for Excel's own, such as Sum of pnl."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot field in two areas is refused at the second",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"columns\":[{\"field\":\"desk\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.columns[0]",
+        "message": "The pivot places 'desk' in both rows and columns; a field stands in one place."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot field twice in one area is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"},{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[1]",
+        "message": "The pivot places 'desk' in rows twice; a field stands in one place."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot sorted by a value it does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\",\"sort\":{\"direction\":\"descending\",\"byValue\":1}}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].sort.byValue",
+        "message": "Field 'desk' is sorted by value 1, counted from 0, and the pivot has 1 value."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot sorted by a value, with none, is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\",\"sort\":{\"direction\":\"descending\",\"byValue\":0}}],\"values\":[]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].sort.byValue",
+        "message": "Field 'desk' is sorted by value 0, counted from 0, and the pivot has no values."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filtered by a value it does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[{\"field\":\"desk\",\"valueFilter\":{\"value\":2,\"comparison\":\"greaterThan\",\"operand\":1}}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].valueFilter.value",
+        "message": "Field 'desk' is filtered by value 2, counted from 0, and the pivot has 1 value."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filter field with a label filter is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"labelFilter\":{\"comparison\":\"equals\",\"value\":\"FX\"}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.filters[0].labelFilter",
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filter field with a value filter is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"valueFilter\":{\"value\":0,\"comparison\":\"greaterThan\",\"operand\":1}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.filters[0].valueFilter",
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter."
+      }
+    },
+    {
+      "name": "ADR-0965: a link narrows a surface",
+      "read": "{\"version\": 1, \"inputs\": {\"vols\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"tenor\", \"type\": \"text\"}, {\"name\": \"delta\", \"type\": \"text\"}, {\"name\": \"vol\", \"type\": \"decimal\"}]}, \"pairs\": {\"columns\": [{\"name\": \"pair\", \"type\": \"text\"}, {\"name\": \"spot\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pairs\", \"title\": \"Currency pairs\", \"grid\": {\"data\": \"pairs\", \"columns\": [{\"column\": \"pair\"}, {\"column\": \"spot\", \"format\": \"0.0000\"}]}}, {\"id\": \"smile\", \"chart\": {\"version\": 1, \"title\": \"EURUSD\", \"surface\": {\"data\": \"vols\", \"x\": \"tenor\", \"y\": \"delta\", \"z\": \"vol\", \"zTitle\": \"Volatility\"}}}], \"layout\": [{\"views\": [\"pairs\", \"smile\"]}], \"links\": [{\"from\": \"pairs\", \"to\": [\"smile\"], \"on\": [\"pair\"]}]}",
+      "links": [
+        {
+          "from": "pairs",
+          "to": [
+            "smile"
+          ],
+          "on": [
+            "pair"
+          ]
+        }
+      ]
     }
   ]
 }

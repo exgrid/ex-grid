@@ -1,0 +1,957 @@
+{
+  "about": "Amounts and Changes in a Chart Spec (ADR-0750, ADR-0751, ADR-0753, ADR-0320): the kinds, the stack, a walk's totals and its sum, and the down axis an AI writes, and the refusals it reads.",
+  "kind": "chart",
+  "tables": {
+    "pnl": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX"
+      ],
+      "actual": [
+        120,
+        -45,
+        0
+      ],
+      "budget": [
+        100,
+        20,
+        null
+      ]
+    },
+    "long": {
+      "desk": [
+        "Rates",
+        "Rates",
+        "Credit"
+      ],
+      "pnl": [
+        1,
+        2,
+        3
+      ]
+    },
+    "months": {
+      "month": [
+        "Jan",
+        "Feb"
+      ],
+      "rates": [
+        {
+          "decimal": "0.1"
+        },
+        50
+      ],
+      "fx": [
+        {
+          "decimal": "0.2"
+        },
+        -20
+      ]
+    },
+    "pairs": {
+      "month": [
+        "Jan",
+        "Jan",
+        "Feb",
+        "Feb"
+      ],
+      "desk": [
+        "Rates",
+        "FX",
+        "Rates",
+        "FX"
+      ],
+      "pnl": [
+        3,
+        1,
+        4,
+        2
+      ]
+    },
+    "explain": {
+      "step": [
+        "Opening",
+        "Delta",
+        "Theta",
+        "Closing"
+      ],
+      "npv": [
+        100,
+        12,
+        -5,
+        107
+      ],
+      "total": [
+        true,
+        false,
+        null,
+        true
+      ],
+      "date": [
+        {
+          "date": "2026-01-02"
+        },
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-06"
+        },
+        {
+          "date": "2026-01-07"
+        }
+      ],
+      "word": [
+        "yes",
+        "",
+        "",
+        ""
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0750: a Chart Spec's amounts are bars, one a row, a null no bar",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual"
+          },
+          {
+            "id": "b",
+            "name": "Budget",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "budget"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "kind",
+          "is": [
+            "amount",
+            "amount"
+          ]
+        },
+        {
+          "at": "definition.series.1.points",
+          "map": "y",
+          "is": [
+            100,
+            20,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: amounts naming one stack stand in it",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks"
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0750: a stack of anything but amounts and levels is refused at its path",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "rateOverInterval",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack belongs to an amount or a level: a rateOverInterval added to another is no quantity."
+      }
+    },
+    {
+      "name": "ADR-0750, ADR-0811: two rows of one category are refused, naming the column that would tell them apart",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "long",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"long\" both stand at Rates, and an amount holds one value a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0900: levels naming one stack stand in it, one a value of the column that splits them",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "desk",
+            "name": "Desk",
+            "kind": "level",
+            "data": "pairs",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "kind",
+          "is": [
+            "level",
+            "level"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0900: an amount and a level in one stack are refused of the chart, its series each being whole",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks"
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "level",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'Desks' has 'Rates', an Amount, and 'FX', a Level: bars and areas do not stand on one another."
+      }
+    },
+    {
+      "name": "ADR-0901: levels of a stack read in shares, one a value of the column that splits them",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "desk",
+            "name": "Desk",
+            "kind": "level",
+            "data": "pairs",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "Desks",
+            "share": true
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "share",
+          "is": [
+            true,
+            true
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a share that is false is the value",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": false
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "share",
+          "is": [
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a share of no stack is refused at its path",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].share",
+        "message": "series[0].share draws a series as its share of what its stack comes to, and it names no stack."
+      }
+    },
+    {
+      "name": "ADR-0901: a share that is no true or false is refused at its path",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": "percent"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].share",
+        "message": "series[0].share is true or false."
+      }
+    },
+    {
+      "name": "ADR-0901: a stack of a share and a value is refused of the chart, its series each being whole",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": true
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'Desks' draws 'Rates' as a share and 'FX' as its value: one stack is read in one of the two."
+      }
+    },
+    {
+      "name": "ADR-0750: a stack read on two axes is refused of the chart, its series each being whole",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "stack": "S"
+          },
+          {
+            "id": "b",
+            "name": "Budget",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "budget",
+            "stack": "S",
+            "axis": "right"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'S' has 'Actual' on the left axis and 'Budget' on the right: one stack is read on one axis."
+      }
+    },
+    {
+      "name": "ADR-0753: a Chart Spec's axis runs down where it says so, and is across where it says nothing",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.down",
+          "is": true
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0753: down is true or false",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "down": "yes"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Actual",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is true or false."
+      }
+    },
+    {
+      "name": "ADR-0753: a down axis in a Chart Spec refuses what does not lie, by its name",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "numbers",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "h",
+            "name": "Hazard",
+            "kind": "rateOverInterval",
+            "data": "pnl",
+            "x": "actual",
+            "y": "budget"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: 'Hazard' is a Rate over an interval, whose steps run across: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
+      }
+    },
+    {
+      "name": "ADR-0751: a Chart Spec's changes walk, the rows its total column marks being totals",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "data": "explain",
+            "x": "step",
+            "y": "npv",
+            "total": "total"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.kind",
+          "is": "change"
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            100,
+            12,
+            -5,
+            107
+          ]
+        },
+        {
+          "at": "definition.series.0.points.0.part",
+          "is": "total"
+        },
+        {
+          "at": "definition.series.0.points.3.part",
+          "is": "total"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a sum adds a bar after the last row, whose value the chart adds up",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "sum": "Firm"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Firm"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "x",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            120,
+            -45,
+            0,
+            null
+          ]
+        },
+        {
+          "at": "definition.series.0.points.3.part",
+          "is": "sum"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: two walks may name one sum, which stands at one place",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Desk"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "sum": "Firm"
+          },
+          {
+            "id": "b",
+            "name": "Budget",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "budget",
+            "sum": "Firm"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Firm"
+          ]
+        },
+        {
+          "at": "definition.series.1.points.3.x",
+          "is": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0751: a sum named as a row is refused, so that no row is taken for it",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "sum": "FX"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum \"FX\" is a row's label already: the bar added after the last row needs a name of its own."
+      }
+    },
+    {
+      "name": "ADR-0751: a sum with an empty name is refused",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "sum": ""
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum is empty: it names the bar the chart adds after the last row, such as \"Total\"."
+      }
+    },
+    {
+      "name": "ADR-0751: a sum on dates is refused, which have no place after the last row",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "data": "explain",
+            "x": "date",
+            "y": "npv",
+            "sum": "Total"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum adds a bar after the last row, which only a labels axis has a place for: on dates, hand the total in as a row, and name its column in \"total\"."
+      }
+    },
+    {
+      "name": "ADR-0751: a total column that is not true or false is refused at its row",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "data": "explain",
+            "x": "step",
+            "y": "npv",
+            "total": "word"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].total",
+        "message": "series[0].total: row 1 of \"explain\" holds \"yes\", which is not true or false."
+      }
+    },
+    {
+      "name": "ADR-0751: a total on an amount is refused, and the kind that has one named",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "amount",
+            "data": "explain",
+            "x": "step",
+            "y": "npv",
+            "total": "total"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].total",
+        "message": "series[0].total belongs to a change, whose rows walk to one; a series of kind \"amount\" has none."
+      }
+    },
+    {
+      "name": "ADR-0751: a sum on an amount is refused",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "sum": "Firm"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum belongs to a change, whose rows walk to one; a series of kind \"amount\" has none."
+      }
+    },
+    {
+      "name": "ADR-0751: a change in a stack is refused, for it stands on the ones before it",
+      "spec": {
+        "version": 1,
+        "title": "NPV",
+        "axis": {
+          "values": "labels",
+          "title": "Step"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "change",
+            "data": "pnl",
+            "x": "desk",
+            "y": "actual",
+            "stack": "S"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack belongs to an amount or a level: a change stands on the ones before it, not on another series."
+      }
+    }
+  ]
+}

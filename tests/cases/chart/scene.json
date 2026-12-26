@@ -399,6 +399,104 @@
       ]
     },
     {
+      "name": "ADR-0251: a line that lies along the end of its axis is drawn there, though its values stand a rounding error past it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                15.000000000000002
+              ],
+              [
+                2,
+                15.000000000000002
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.max",
+          "is": 15
+        },
+        {
+          "at": "panels.0.series.0.lines",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.series.0.lines.0",
+          "count": true,
+          "is": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0251, ADR-0253: a step at the end of its axis is drawn, though it stands a rounding error past it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "rateOverInterval",
+            "points": [
+              [
+                0,
+                null
+              ],
+              [
+                1,
+                15.000000000000002
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "step": "preceding"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.max",
+          "is": 15
+        },
+        {
+          "at": "panels.0.series.0.lines",
+          "count": true,
+          "is": 2
+        }
+      ]
+    },
+    {
       "name": "ADR-0251: values above zero on one axis and below it on the other are both on the chart, zero between them",
       "definition": {
         "axis": {
@@ -684,7 +782,7 @@
         },
         {
           "at": "notes",
-          "has": "USD SOFR: 30Y–40Y Flat (extrapolated)"
+          "has": "USD SOFR: 30–40 Flat (extrapolated)"
         },
         {
           "at": "panels.0.series.0.extrapolated",
@@ -940,7 +1038,7 @@
         {
           "at": "xTicks",
           "map": "2",
-          "has": "6M"
+          "is": ["0.5", "1", "10"]
         }
       ]
     },

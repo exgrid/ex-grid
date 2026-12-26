@@ -2,11 +2,21 @@
   "about": "A Board Diff (ADR-0340, Q7): read back from its JSON, written again byte for byte, and laid against a Board, what no longer fits dropped by name. Transcribed from ExBoard.Tests' BoardDiffTests; the changes a user makes in a running Board stay there and in @ex-grid/board's own tests.",
   "kind": "boardDiff",
   "boards": {
+    "drawnOn": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"level\",\"data\":\"nav\",\"x\":\"day\",\"y\":\"value\"}],\"sketches\":[{\"kind\":\"level\",\"from\":{\"value\":95},\"text\":\"Stop\",\"tone\":\"negative\"},{\"kind\":\"note\",\"from\":{\"at\":\"2026-12-02\",\"series\":\"nav\"},\"text\":\"Results\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
+    "notDrawnOn": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"level\",\"data\":\"nav\",\"x\":\"day\",\"y\":\"value\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
+    "drillsNow": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\",\"drill\":[\"day\"]},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"amount\",\"data\":\"nav\",\"x\":\"desk\",\"y\":\"value\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
     "written": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "changed": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\"}, {\"column\": \"desk\"}, {\"column\": \"day\"}]}}, {\"id\": \"byDay\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"day\"}]}}}, {\"id\": \"curve\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDay\"]}, {\"views\": [\"curve\"]}]}",
     "deskInteger": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"integer\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "pnlGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\"}, {\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
-    "deskGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}"
+    "deskGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
+    "drilled": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\", \"trader\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
+    "drilledLess": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
+    "opensAt3Months": "{\"version\": 1, \"inputs\": {\"nav\": {\"columns\": [{\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"value\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"nav\", \"chart\": {\"version\": 1, \"title\": \"NAV\", \"axis\": {\"values\": \"dates\", \"periods\": [\"1 month\", \"3 months\", \"all\"], \"shows\": \"3 months\"}, \"series\": [{\"id\": \"n\", \"name\": \"NAV\", \"kind\": \"level\", \"data\": \"nav\", \"x\": \"day\", \"y\": \"value\"}]}}], \"layout\": [{\"views\": [\"nav\"]}]}",
+    "opensWhole": "{\"version\": 1, \"inputs\": {\"nav\": {\"columns\": [{\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"value\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"nav\", \"chart\": {\"version\": 1, \"title\": \"NAV\", \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"n\", \"name\": \"NAV\", \"kind\": \"level\", \"data\": \"nav\", \"x\": \"day\", \"y\": \"value\"}]}}], \"layout\": [{\"views\": [\"nav\"]}]}",
+    "grouped": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90, \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+    "groupedPinned": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"pinned\": true}, {\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"id\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+    "levels": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"day\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"day\"], \"openLevels\": 1}}], \"layout\": [{\"views\": [\"blotter\"]}]}"
   },
   "cases": [
     {
@@ -94,11 +104,11 @@
       }
     },
     {
-      "name": "ADR-0340 Q7: a view's part holds one of grid, pivot and chart",
+      "name": "ADR-0340 Q7: a view's part holds one of grid, pivot, chart and sheet",
       "read": "{\"version\": 1, \"views\": {\"curve\": {\"chart\": {}, \"grid\": {}}}}",
       "refused": {
         "path": "views.curve",
-        "message": "View 'curve''s part is an object holding one of grid, pivot and chart."
+        "message": "View 'curve''s part is an object holding one of grid, pivot, chart and sheet."
       }
     },
     {
@@ -106,7 +116,7 @@
       "read": "{\"version\": 1, \"views\": {\"curve\": {\"table\": {}}}}",
       "refused": {
         "path": "views.curve",
-        "message": "View 'curve''s part is an object holding one of grid, pivot and chart."
+        "message": "View 'curve''s part is an object holding one of grid, pivot, chart and sheet."
       }
     },
     {
@@ -236,10 +246,10 @@
     },
     {
       "name": "ADR-0340 Q7: a grid's View State is refused as its own reader refuses it",
-      "read": "{\"version\": 1, \"views\": {\"blotter\": {\"grid\": {\"viewState\": {\"version\": 2, \"columns\": [], \"sorts\": []}}}}}",
+      "read": "{\"version\": 1, \"views\": {\"blotter\": {\"grid\": {\"viewState\": {\"version\": 3, \"columns\": [], \"sorts\": []}}}}}",
       "refused": {
         "path": "views.blotter.grid.viewState",
-        "message": "A View State of version 2 cannot be read; this reader reads version 1 (ADR-0207)."
+        "message": "A View State of version 3 cannot be read; this reader reads versions 1 and 2 (ADR-0207)."
       }
     },
     {
@@ -276,10 +286,10 @@
     },
     {
       "name": "ADR-0340 Q7: a pivot's layout of another version is refused by its path",
-      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 3}}}}}",
+      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 9}}}}}",
       "refused": {
         "path": "views.byDesk.pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -317,6 +327,20 @@
       "dropped": [
         "views.byDesk.pivot: the layout places field 'desk' as text, which input 'trades' now declares integer."
       ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0783: a pivot layout that groups a field reads the input's column, and is kept whole",
+      "read": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"form\":\"compact\",\"rows\":[{\"field\":\"Years (day)\"},{\"field\":\"day\"}],\"columns\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"aggregation\":\"sum\"}],\"groups\":[{\"name\":\"Years (day)\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"year\"},{\"name\":\"day\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"month\"}]},\"kinds\":{\"day\":\"date\",\"desk\":\"text\",\"pnl\":\"decimal\"}}}}}",
+      "fitTo": "written",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Years (day)\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"year\"},{\"name\":\"day\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"month\"}],\"filters\":[],\"rows\":[{\"field\":\"Years (day)\"},{\"field\":\"day\"}],\"columns\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"aggregation\":\"sum\"}]},\"kinds\":{\"day\":\"date\",\"desk\":\"text\",\"pnl\":\"decimal\"}}}}}"
+    },
+    {
+      "name": "ADR-0783: a pivot layout that groups a field declared another kind since is dropped whole",
+      "read": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"rows\":[{\"field\":\"desk\"}],\"groups\":[{\"name\":\"desk\",\"field\":\"desk\",\"kind\":\"range\",\"width\":10}]},\"kinds\":{\"desk\":\"integer\"}}}}}",
+      "fitTo": "written",
+      "dropped": ["views.byDesk.pivot: the layout places field 'desk' as integer, which input 'trades' now declares text."],
       "writes": "{\"version\":1,\"views\":{}}"
     },
     {
@@ -369,6 +393,441 @@
         "views.blotter.grid: the filter on column 'day', which view 'blotter' no longer shows."
       ],
       "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: the names the user had gone into are written after the rest of a chart's part, outermost first, and lie over the Board they were taken on",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}",
+      "fitTo": "drilled",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}"
+    },
+    {
+      "name": "ADR-0937: a name of no text is a name",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[\"\"]}}}}",
+      "writes": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[\"\"]}}}}"
+    },
+    {
+      "name": "ADR-0937: no name gone into is no change",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[]}}}}",
+      "fitTo": "drilled",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: more names than the chart opens into are dropped by name, with the range that was of what stood there",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"from\":1},\"opened\":[\"Americas\",\"Rates\"]}}}}",
+      "fitTo": "drilledLess",
+      "dropped": [
+        "views.byRegion.chart.opened: the chart opens into 1 column, and the user had gone into Americas › Rates."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0937: what the user had gone into is a list of names",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"opened\":[1]}}}}",
+      "refused": {
+        "path": "views.byRegion.chart.opened",
+        "message": "A chart's 'opened' is a list of the names gone into, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0939: the period the user chose is written as it is, and is the last month tomorrow too",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"1 month\"}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"1 month\"}}}}}"
+    },
+    {
+      "name": "ADR-0939: a value axis narrowed beside a period is written after it",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"yFrom\":100,\"yTo\":105}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"yFrom\":100,\"yTo\":105}}}}}"
+    },
+    {
+      "name": "ADR-0939: the period the Board opens the chart at is no change",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: the whole, of a chart that opens at a period, is an empty range",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}"
+    },
+    {
+      "name": "ADR-0939: the whole, of a chart that opens at the whole, is no change",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}",
+      "fitTo": "opensWhole",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: a period over a Board whose chart opens at the whole is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "opensWhole",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}"
+    },
+    {
+      "name": "ADR-0939: a period over a chart whose axis places names since is dropped by name",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "drilled",
+      "dropped": [
+        "views.byRegion.chart.range: the chart's axis places no dates, and the user's range, 3 months, is counted back over them."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: a period written another way is refused",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3M\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: everything there is, is an empty range and no period",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"all\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: a period is a text",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":3}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: where a period begins is no part of what is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"from\":740000}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.from",
+        "message": "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data."
+      }
+    },
+    {
+      "name": "ADR-0939: where a period ends is no part of what is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"to\":740000}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.to",
+        "message": "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data."
+      }
+    },
+    {
+      "name": "ADR-0801: a hidden column the Board now groups by is shown again where the Board has it, and said",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"pnl\",\"width\":120,\"pinned\":false},{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"pnl\",\"direction\":\"Descending\"}]},\"hidden\":[\"desk\"],\"kinds\":{}}}}}",
+      "fitTo": "grouped",
+      "dropped": [
+        "views.blotter.grid.hidden: the Board groups this grid by column 'desk'."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"pnl\",\"width\":120,\"pinned\":false},{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[{\"column\":\"pnl\",\"direction\":\"Descending\"}]},\"hidden\":[],\"kinds\":{}}}}}"
+    },
+    {
+      "name": "ADR-0801: a column shown again stands with the pinned ones where the Board pins it, and the pinned stay leading",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"pnl\",\"width\":120,\"pinned\":true}],\"sorts\":[]},\"hidden\":[\"desk\",\"id\"],\"kinds\":{}}}}}",
+      "fitTo": "groupedPinned",
+      "dropped": [
+        "views.blotter.grid.hidden: the Board groups this grid by column 'desk'.",
+        "views.blotter.grid.hidden: the Board groups this grid by column 'id'."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"pnl\",\"width\":120,\"pinned\":true}],\"sorts\":[]},\"hidden\":[],\"kinds\":{}}}}}"
+    },
+    {
+      "name": "ADR-0801: a grid that only hid the column the Board now groups by keeps no change",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[\"desk\"],\"kinds\":{}}}}}",
+      "fitTo": "grouped",
+      "dropped": [
+        "views.blotter.grid.hidden: the Board groups this grid by column 'desk'."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0801: a hidden column the Board shows a figure in stays hidden",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[\"pnl\"],\"kinds\":{}}}}}",
+      "fitTo": "grouped",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[\"pnl\"],\"kinds\":{}}}}}"
+    },
+    {
+      "name": "ADR-0801: the groups the user opened or closed are kept by the values of their paths, one the data no longer has among them",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"],[null],[\"Z\\u00FCrich \\u0026 Co\"]]}}}}}",
+      "fitTo": "grouped",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"],[null],[\"Z\\u00FCrich \\u0026 Co\"]]}}}}}"
+    },
+    {
+      "name": "ADR-0801: groups of a Board that opens levels say how many, and a date is written as an output writes one",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"day\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"openLevels\":1,\"toggled\":[[\"Rates\",\"2026-12-18\"],[\"FX\"],[\"Rates\",\"2026-12-18T09:30:00.5\"]]}}}}}",
+      "fitTo": "levels",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"day\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"openLevels\":1,\"toggled\":[[\"Rates\",\"2026-12-18\"],[\"FX\"],[\"Rates\",\"2026-12-18T09:30:00.5\"]]}}}}}"
+    },
+    {
+      "name": "ADR-0801: values of every kind come back as they were written, and a group named twice is kept once",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"b\":\"boolean\",\"d\":\"decimal\",\"f\":\"double\",\"n\":\"integer\"},\"groups\":{\"by\":[\"n\",\"d\",\"f\",\"b\"],\"openLevels\":4,\"toggled\":[[12,-0.05,1.5,true],[-9007199254740993,1234567.25,\"NaN\",false],[12,-0.05,1.5,true],[null,null,null,null]]}}}}}",
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"b\":\"boolean\",\"d\":\"decimal\",\"f\":\"double\",\"n\":\"integer\"},\"groups\":{\"by\":[\"n\",\"d\",\"f\",\"b\"],\"openLevels\":4,\"toggled\":[[12,-0.05,1.5,true],[-9007199254740993,1234567.25,\"NaN\",false],[null,null,null,null]]}}}}}"
+    },
+    {
+      "name": "ADR-0801: no levels open is the same left out or written, as in a Board",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"openLevels\":0,\"toggled\":[[\"Rates\"]]}}}}}",
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"]]}}}}}"
+    },
+    {
+      "name": "ADR-0801: a grid whose groups stand as the Board has them keeps no change",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[]}}}}}",
+      "fitTo": "grouped",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0801: over a Board that groups by other columns the opened groups are dropped, and said",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"pnl\",\"width\":90,\"pinned\":false},{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"day\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"]]}}}}}",
+      "fitTo": "levels",
+      "dropped": [
+        "views.blotter.grid.groups: the Board groups this grid anew."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"pnl\",\"width\":90,\"pinned\":false},{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"day\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{}}}}}"
+    },
+    {
+      "name": "ADR-0801: over a Board that opens other levels of the same columns they are dropped, for opened would mean closed",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"day\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"toggled\":[[\"Rates\"]]}}}}}",
+      "fitTo": "levels",
+      "dropped": [
+        "views.blotter.grid.groups: the Board groups this grid anew."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0801: over a Board that groups by none they are dropped",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"]]}}}}}",
+      "fitTo": "written",
+      "dropped": [
+        "views.blotter.grid.groups: the Board groups this grid anew."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0801: over a Board that declares a column grouped by as another kind they are dropped, for the values name nothing",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"desk\":\"integer\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[3]]}}}}}",
+      "fitTo": "grouped",
+      "dropped": [
+        "views.blotter.grid.groups: the Board groups this grid anew."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0801: a grid's groups are an object",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":[\"desk\"]}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups",
+        "message": "A grid's 'groups' is an object: the columns it is grouped 'by', and the groups 'toggled'."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid's groups have no member they do not know",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[],\"open\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.open",
+        "message": "A grid's 'groups' has no member 'open'."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid's groups name their columns",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.by",
+        "message": "A grid's groups name the columns they are 'by', outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: the columns grouped by are named by text",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",2],\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.by",
+        "message": "A grid's groups name the columns they are 'by', outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid is grouped by a column once",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"desk\"],\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.by[1]",
+        "message": "The grid groups by column 'desk' twice."
+      }
+    },
+    {
+      "name": "ADR-0801: the kind of a column grouped by is said, or its values could not be read",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"pnl\"],\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.by[1]",
+        "message": "The grid groups by column 'pnl', whose kind its 'kinds' does not say."
+      }
+    },
+    {
+      "name": "ADR-0801: the levels open are no more than there are",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"openLevels\":3,\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: the levels open are a whole number",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"openLevels\":0.5,\"toggled\":[]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.openLevels",
+        "message": "The grid opens a number of its 1 level, 0 to 1."
+      }
+    },
+    {
+      "name": "ADR-0801: the groups toggled are a list",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.toggled",
+        "message": "The groups 'toggled' are a list, each the list of its values from the outermost level down."
+      }
+    },
+    {
+      "name": "ADR-0801: a group is named by the list of its values",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[\"Rates\"],\"FX\"]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.toggled[1]",
+        "message": "The groups 'toggled' are a list, each the list of its values from the outermost level down."
+      }
+    },
+    {
+      "name": "ADR-0801: a group is named by a value of each level down to its own",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"toggled\":[[\"Rates\",\"2026-12-18\",\"t1\"]]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.toggled[0]",
+        "message": "A group's path holds a value for each level down to its own, at most 2, and this one holds 3."
+      }
+    },
+    {
+      "name": "ADR-0801: a group is named by one value at least",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\"],\"toggled\":[[]]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.toggled[0]",
+        "message": "A group's path holds a value for each level down to its own, at most 1, and this one holds 0."
+      }
+    },
+    {
+      "name": "ADR-0801: a value that names a group is of its column's kind",
+      "read": "{\"version\":1,\"views\":{\"blotter\":{\"grid\":{\"viewState\":{\"version\":1,\"columns\":[{\"column\":\"id\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"desk\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"pnl\",\"width\":90,\"pinned\":false}],\"sorts\":[]},\"hidden\":[],\"kinds\":{\"day\":\"date\",\"desk\":\"text\"},\"groups\":{\"by\":[\"desk\",\"day\"],\"toggled\":[[\"Rates\",\"2026-12-18\"],[\"FX\",\"18/12/2026\"]]}}}}}",
+      "refused": {
+        "path": "views.blotter.grid.groups.toggled[1][1]",
+        "message": "Column 'day' is date, and this value is not."
+      }
+    },
+    {
+      "name": "ADR-0966: what the user drew is kept as the chart hands it over, the Board's own first, each once",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952}},{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\",\"panel\":\"\",\"axis\":\"left\"},{\"id\":\"s2\",\"kind\":\"note\",\"axis\":\"right\",\"panel\":\"V\",\"from\":{\"at\":1,\"name\":\"FX\",\"value\":-0.25},\"text\":\"A \\\"b\\\"\\nc\"}],\"sketchesRemoved\":[\"s4\",\"s3\",\"s4\"]}}}}",
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"s2\",\"kind\":\"note\",\"panel\":\"V\",\"axis\":\"right\",\"from\":{\"at\":1,\"name\":\"FX\",\"value\":-0.25},\"text\":\"A \\u0022b\\u0022\\nc\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952}}],\"sketchesRemoved\":[\"s3\",\"s4\"]}}}}"
+    },
+    {
+      "name": "ADR-0966: a list is what is drawn",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":{\"id\":\"1\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: a list."
+      }
+    },
+    {
+      "name": "ADR-0966: a drawing has no member it does not know",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952},\"colour\":\"red\"}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches[0].colour",
+        "message": "A drawing on a chart has no member 'colour'."
+      }
+    },
+    {
+      "name": "ADR-0966: nor has an end of it",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952,\"series\":\"nav\"}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches[1].from.series",
+        "message": "An end of a drawing has no member 'series'."
+      }
+    },
+    {
+      "name": "ADR-0966: two drawings have two identities",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"1\",\"kind\":\"upright\",\"from\":{\"at\":739952}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a line has two ends",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"text\":\"Trend\"}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a note says something",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"note\",\"from\":{\"at\":739950,\"value\":1}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a level stands at no position",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"level\",\"from\":{\"at\":739950,\"value\":1}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: what is no drawing is none",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[3]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: the Board's taken off are named by their identities",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketchesRemoved\":[1]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketchesRemoved",
+        "message": "A chart's 'sketchesRemoved' is a list of the Board's drawings the user took off, each by its id."
+      }
+    },
+    {
+      "name": "ADR-0966: what the user drew is kept on a Board that lets them, with what they changed of its own",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}",
+      "fitTo": "drawnOn",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}"
+    },
+    {
+      "name": "ADR-0966: what they drew is kept where the Board says nothing of drawing, and what it no longer draws is dropped",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}",
+      "fitTo": "notDrawnOn",
+      "dropped": [
+        "views.nav.chart.sketches: the Board writes one of its drawings otherwise now, or no longer, so how the user had changed it is dropped."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}]}}}}"
+    },
+    {
+      "name": "ADR-0966: nothing drawn is kept on a chart that takes none, and the reason is the chart's",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[\"NAV\"],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}]}}}}",
+      "fitTo": "drillsNow",
+      "dropped": [
+        "views.nav.chart.sketches: what the user had drawn on the chart is dropped, since sketches is not said beside axis.drill: a drawing stands at positions of its own, and a click opens others."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[\"NAV\"]}}}}"
     }
   ]
 }

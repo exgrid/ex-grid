@@ -4,7 +4,7 @@
 // written as the type .NET reads that value as: text, a Boolean, a number as the decimal the C# core's filter panel
 // writes, a whole number past a double as a long or a decimal, or a date by its ticks.
 
-import { writeGridQueryJson, type FilterClause, type GridFilter, type RowRange, type SortSpec } from '@ex-grid/core';
+import { mapFilterSpecs, writeGridQueryJson, type FilterClause, type GridFilter, type RowRange, type SortSpec } from '@ex-grid/core';
 import { ticksOfTemporal } from '@ex-grid/data';
 
 /** The range every query the bridge writes carries, which .NET's source reads only for its Sort and Filter. */
@@ -21,15 +21,14 @@ export function filterText(filter: GridFilter | undefined): string {
 }
 
 function typedFilter(filter: GridFilter): GridFilter {
-    const columns = Object.fromEntries(Object.entries(filter.columns).map(([name, spec]) => [name, {
+    return mapFilterSpecs(filter, (_, spec) => ({
         ...spec,
         clauses: spec.clauses.map((clause): FilterClause => ({
             ...clause,
             ...(clause.value === undefined ? {} : { value: operandOf(clause.value) }),
             ...(clause.values === undefined ? {} : { values: clause.values.map(value => (value === null ? null : operandOf(value))) }),
         })),
-    }]));
-    return filter.opaque === undefined ? { columns } : { columns, opaque: filter.opaque };
+    }));
 }
 
 const ticksPerSecond = 10_000_000n;

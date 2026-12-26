@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSelection } from '../src/selection/selection';
 import { AppearanceStyles } from '../src/paint/appearance-styles';
 import { checkedAppearance } from '../src/paint/row-appearances';
@@ -37,12 +37,19 @@ function keyOn(name: string): void {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
 }
 
+/** Every number painted as `$` and `1.00` at its cell's edges, a character repeated between them. */
+const filled = (repeated: string): NonNullable<GridOptions<Line>['paintedText']> => (line, column) =>
+    (typeof line.cells[indexOf(column)] === 'number' ? { before: '$', repeated, after: '1.00' } : undefined);
+
 function sheet(lines: readonly Line[], options: Partial<GridOptions<Line>> = {}): HTMLElement {
     return mount({ columns: sheetColumns, rows: lines, rowHeight: 24, viewportHeight: 480, ...options }).root;
 }
 
 const cellAt = (root: HTMLElement, row: number, column: number): HTMLElement =>
     q(root, `.ex-viewport > .ex-rows > .ex-row[aria-rowindex="${row + 2}"] > [aria-colindex="${column + 1}"]`);
+
+/** What the first row's three cells wear. */
+const classesOf = (root: HTMLElement): string[] => [0, 1, 2].map(column => cellAt(root, 0, column).className);
 
 describe('Per-cell declarations (ADR-0050)', () => {
     it('ADR-0006: a Cell State is painted as its class and nothing more, and the function\'s identity is the change signal', async () => {
@@ -105,6 +112,30 @@ describe('Per-cell declarations (ADR-0050)', () => {
         expect(cellAt(root, 0, 2).getAttribute('aria-label')).toBe('12345678901234');
     });
 
+    it('ADR-0050 item 6 / DC-26: a cell declared Text in a Number column is left-aligned and never ####, and a kind that is none of the four is refused by name', async () => {
+        const numbers = sheetColumns.map((column): GridColumn<Line> => ({ ...column, type: 'number' }));
+        const heading = 'A heading far longer than its column is wide';
+        const root = sheet([{ cells: [heading, 12_345_678_901_234] }], { columns: numbers, cellType });
+        await painted();
+        expect(cellAt(root, 0, 0).className).toBe('ex-cell');
+        expect(cellAt(root, 0, 0).textContent).toBe(heading);
+        expect(cellAt(root, 0, 1).querySelector('.ex-hashes')?.textContent).toMatch(/^#+$/u);
+        expect(() => sheet([{ cells: ['a'] }], { cellType: () => 'money' as never }))
+            .toThrow('cellType answers text, number, date or boolean, not money (ADR-0050, item 6).');
+    });
+
+    it('ADR-0050 item 7 / DC-29: without a cell\'s own alignment the column\'s decides, then the kind, and one that is none of the four is refused by name', async () => {
+        const columns = sheetColumns.map((column, i): GridColumn<Line> => (i === 2 ? column : { ...column, align: 'center' }));
+        const line: Line = { cells: ['a', 1, 2] };
+        const byColumn = sheet([line], { columns, cellType });
+        const byCell = sheet([line], { columns, cellType, cellAlign: (_line, column) => (indexOf(column) === 1 ? 'right' : 'auto') });
+        await painted();
+        expect(classesOf(byColumn)).toEqual(['ex-cell ex-align-center', 'ex-cell ex-cell-numeric ex-align-center', 'ex-cell ex-cell-numeric']);
+        // The cell's answer stands in place of its column's, `auto` too, which is its kind's.
+        expect(classesOf(byCell)).toEqual(['ex-cell', 'ex-cell ex-cell-numeric ex-align-right', 'ex-cell ex-cell-numeric']);
+        expect(() => sheet([line], { cellAlign: () => 'middle' as never })).toThrow('align is one of auto, left, center, right, not "middle".');
+    });
+
     it('ADR-0050 items 7 and 11: a cell\'s own alignment, and its painted text fitted to the content width, named by its value', async () => {
         const widths: number[] = [];
         const root = sheet([{ cells: ['left', 0.123_456_789] }], {
@@ -125,6 +156,22 @@ describe('Per-cell declarations (ADR-0050)', () => {
         // The column's width less the cell's padding on both sides.
         expect(widths[0]).toBeLessThan(80);
         expect(widths[0]).toBeGreaterThan(60);
+    });
+
+    it('ADR-0830: a text that fills its cell is painted in its two parts, the repeated character as many whole times as fit, and is judged by the parts alone', async () => {
+        const spaces = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled(' ') });
+        const dashes = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled('-') });
+        const narrow = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled('-'), columns: sheetColumns.map(column => ({ ...column, width: 40 })) });
+        await painted();
+        const parts = (root: HTMLElement): (string | null)[] => [...q(cellAt(root, 0, 1), '.ex-filled').children].map(part => part.textContent);
+        expect(parts(spaces)).toEqual(['$', '', '1.00']);
+        expect(cellAt(spaces, 0, 1).getAttribute('aria-label')).toBe('1');
+        const [before, run, after] = parts(dashes);
+        expect([before, after]).toEqual(['$', '1.00']);
+        expect(run).toMatch(/^-+$/u);
+        // Where the two parts alone do not fit, the cell says so as any number does.
+        expect(cellAt(narrow, 0, 1).querySelector('.ex-filled')).toBeNull();
+        expect(cellAt(narrow, 0, 1).textContent).toMatch(/^#+$/u);
     });
 
     it('ADR-0071, ADR-0590: a Font and a Fill are interned classes whose rules the generated stylesheet, adopted by the document, holds', async () => {

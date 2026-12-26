@@ -68,11 +68,20 @@ export function decodePng(buffer) {
  * CSS px; `across` and `down` answer the device pixels along a line through the region.
  */
 export async function painted(page, { x, y, width, height }) {
-    const clip = { x, y, width, height };
+    // Chromium's picture begins at the fraction asked for. WebKit and Firefox move a clip to whole pixels and do not say
+    // which way, so they are asked for whole ones, around the region.
+    const engine = page.context().browser().browserType().name();
+    const whole = engine !== 'chromium';
+    const [left, top] = whole ? [Math.floor(x), Math.floor(y)] : [x, y];
+    // Firefox 159 keeps a page scrolled to a fraction of a pixel, and from a half up the picture comes a pixel late.
+    const [lateX, lateY] = engine === 'firefox' ? await page.evaluate(() => [scrollX, scrollY].map((at) => Math.round(at) - Math.floor(at))) : [0, 0];
+    const clip = whole
+        ? { x: left + lateX, y: top + lateY, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top }
+        : { x, y, width, height };
     const image = decodePng(await page.screenshot({ clip, scale: 'device', animations: 'disabled', caret: 'hide' }));
-    const scale = image.width / width;
-    const col = (px) => Math.min(image.width - 1, Math.max(0, Math.floor((px - x) * scale)));
-    const row = (py) => Math.min(image.height - 1, Math.max(0, Math.floor((py - y) * scale)));
+    const scale = image.width / clip.width;
+    const col = (px) => Math.min(image.width - 1, Math.max(0, Math.floor((px - left) * scale)));
+    const row = (py) => Math.min(image.height - 1, Math.max(0, Math.floor((py - top) * scale)));
     return {
         scale,
         at: (px, py) => image.at(col(px), row(py)),
@@ -111,7 +120,9 @@ export function runsOf(pixels, colour, tolerance = 48) {
 /** A CSS colour as the page resolves it, in sRGB bytes — whatever syntax the cascade kept it in. */
 export function resolvedColour(page, css) {
     return page.evaluate((colour) => {
-        const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        // An element, not an OffscreenCanvas: a system colour means something to Firefox's only in a document.
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+        const context = canvas.getContext('2d', { willReadFrequently: true });
         context.fillStyle = colour;
         context.fillRect(0, 0, 1, 1);
         return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
@@ -443,8 +454,9 @@ export function pixelsApart(a, b, threshold) {
 // kept except the test's own mark and Playwright's preparation for a screenshot, and so is every
 // scroll. Playwright makes the caret transparent on every field with an inline style before a
 // shot, and writes back what was there after it — which leaves `style=""` where there was none;
-// given the screenshot option `style`, it also lays a <style> under <html> for the shot.
-function watchThePage(marked, mark) {
+// given the screenshot option `style`, it also lays a <style> under <html> for the shot. In WebKit it hides the caret with
+// a <style> in the head instead (`headIsPlaywrights`).
+function watchThePage(marked, [mark, headIsPlaywrights]) {
     const records = [];
     const observer = new MutationObserver((list) => records.push(...list));
     observer.observe(document, {
@@ -495,7 +507,7 @@ function watchThePage(marked, mark) {
                         + `${clip(record.target.getAttribute(record.attributeName))} now`);
                 } else if (record.type === 'childList') {
                     const nodes = [...record.addedNodes, ...record.removedNodes];
-                    const playwrights = record.target === document.documentElement
+                    const playwrights = (record.target === document.documentElement || (headIsPlaywrights && record.target === document.head))
                         && nodes.every((node) => node.nodeName === 'STYLE' && !node.isConnected);
                     if (!playwrights) {
                         changes.push(`children of ${name(record.target)}: ${record.addedNodes.length} added, `
@@ -540,10 +552,11 @@ export async function stillPictures(subject, {
     shoot = (thing) => thing.screenshot({ animations: 'disabled', caret: 'hide' }),
 }) {
     const page = subject.page();
+    const webkit = page.context().browser().browserType().name() === 'webkit';
     const seen = [];
     for (let attempt = 1; attempt <= attempts; attempt++) {
         await circuitQuiet();
-        const watch = await on.evaluateHandle(watchThePage, mark);
+        const watch = await on.evaluateHandle(watchThePage, [mark, webkit]);
         const pictures = {};
         let changes;
         try {

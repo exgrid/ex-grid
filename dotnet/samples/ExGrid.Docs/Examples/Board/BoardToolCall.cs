@@ -23,9 +23,9 @@ public static class BoardToolCall
           "views": [
             {"id": "table", "title": "By day", "grid": {"data": "daily",
               "columns": [{"column": "day", "header": "Day"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)", "tone": "sign"}]}},
-            {"id": "line", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
-              "series": [{"id": "pnl", "name": "P&L", "kind": "observation", "data": "daily", "x": "day", "y": "pnl"}]}}],
-          "layout": [{"views": ["table"], "height": 200}, {"views": ["line"], "height": 280}]},
+            {"id": "bars", "title": "P&L by day", "chart": {"version": 1, "axis": {"values": "dates"},
+              "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "daily", "x": "day", "y": "pnl"}]}}],
+          "layout": [{"views": ["table"], "height": 200}, {"views": ["bars"], "height": 280}]},
          "data": {"daily": [["2026-10-14", "120500"], ["2026-10-15", "-42000"], ["2026-10-16", "88250"],
                             ["2026-10-19", null], ["2026-10-20", "61000"]]}}
         """;
@@ -41,5 +41,5 @@ public static class BoardToolCall
     /// <summary>What the tool answers a call that sends the Board again: <paramref name="diff"/>, what the user changed on
     /// <paramref name="drawn"/>, is kept where the call sets nothing anew, and the answer says what was kept and dropped.</summary>
     public static BoardSpecAnswer Answer(string call, BoardDiff? diff, BoardReading? drawn)
-        => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null, null, diff, drawn);
+        => BoardSpec.Answer(call, handle => handle == "h-7f3a" ? Trades : null, new BoardAnswerOptions { Diff = diff, Drawn = drawn });
 }

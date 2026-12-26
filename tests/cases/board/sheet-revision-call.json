@@ -1,0 +1,746 @@
+{
+  "about": "What draw_board's answer says of the cells a Board sent again changes of a sheet, and what the host is told of each (ADR-0890).",
+  "kind": "boardCall",
+  "cases": [
+    {
+      "name": "ADR-0890: what a call changes of a sheet is told, a number, a Formula and a cell emptied",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",120],[null,90],[\"EQ\",\"=B2*3\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes B2 from 100 to 120; A3 from \"FX\" to empty; B4 from \"=B2*2\" to \"=B2*3\".\nFigures, as the views show them:\n- plan (\"Budget\"): B4 360.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B2",
+          "before": "100",
+          "after": "120",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A3",
+          "before": "\"FX\"",
+          "after": "null",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B4",
+          "before": "\"=B2*2\"",
+          "after": "\"=B2*3\"",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a cell the user typed in goes from what they typed to what the call that resets it writes",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",95],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{},\"reset\":[\"plan!B3\"]}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":90},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":150},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]}}}}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. The user's changes to plan!B3 are dropped, as the call asks. Of the sheet plan, this call changes B3 from 150 to 95.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B3",
+          "before": "150",
+          "after": "95",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a cell the user typed in that the call leaves is no change",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",120],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":90},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":150},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]}}}}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. Kept of the user's changes: plan, changed by the user: B3 is now 150. Of the sheet plan, this call changes B2 from 100 to 120.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 240.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B2",
+          "before": "100",
+          "after": "120",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a look alone is counted, and told to the host by its cell",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]},\"formats\":[{\"range\":\"A1:B1\",\"bold\":true},{\"range\":\"B2:B4\",\"number\":\"0.00\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes the look of 5 cells.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.00.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A1",
+          "before": "\"Desk\"",
+          "after": "\"Desk\"",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B1",
+          "before": "\"Budget\"",
+          "after": "\"Budget\"",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B2",
+          "before": "100",
+          "after": "100",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B3",
+          "before": "90",
+          "after": "90",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B4",
+          "before": "\"=B2*2\"",
+          "after": "\"=B2*2\"",
+          "restyled": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a look beside what a cell holds",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",120],[\"FX\",90],[\"EQ\",\"=B2*2\"]]},\"formats\":[{\"range\":\"B2:B3\",\"number\":\"0.00\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes B2 from 100 to 120; and the look of 1 other cell.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 240.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B2",
+          "before": "100",
+          "after": "120",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B3",
+          "before": "90",
+          "after": "90",
+          "restyled": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: an empty cell looks otherwise by its fill and borders, never by a format of nothing",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]},\"formats\":[{\"range\":\"D1:D3\",\"number\":\"0.00\",\"bold\":true,\"align\":\"right\"},{\"range\":\"D2\",\"fill\":\"#EEF2F7\"},{\"range\":\"D3\",\"borders\":{\"bottom\":\"thin\"}}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes the look of 2 cells.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "D2",
+          "before": "null",
+          "after": "null",
+          "restyled": true
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "D3",
+          "before": "null",
+          "after": "null",
+          "restyled": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: nothing is told of a sheet sent as it was",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.",
+      "revisions": []
+    },
+    {
+      "name": "ADR-0890: a sheet the Board did not have is no change",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}},{\"id\":\"more\",\"title\":\"More\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"a\",1]]}}]}}],\"layout\":[{\"views\":[\"plan\",\"more\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 2 views in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula. more (\"More\") is a sheet: Plan, A1:B1 with no Formula. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.\n- more (\"More\"): no Formula.",
+      "revisions": []
+    },
+    {
+      "name": "ADR-0890: with several Sheets each cell is told with its own",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",120],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}},{\"name\":\"New costs\",\"cells\":{\"A1\":\"Rent\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B4 with 1 Formula; New costs, A1 with no Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes Plan!B2 from 100 to 120; 'New costs'!A1 from empty to \"Rent\".\nFigures, as the views show them:\n- plan (\"Budget\"): Plan!B4 240.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B2",
+          "before": "100",
+          "after": "120",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "New costs",
+          "at": "A1",
+          "before": "null",
+          "after": "\"Rent\"",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a call that forgets a row is told so",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B3 with no Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes A4 from \"EQ\" to empty; B4 from \"=B2*2\" to empty.\nFigures, as the views show them:\n- plan (\"Budget\"): no Formula.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A4",
+          "before": "\"EQ\"",
+          "after": "null",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B4",
+          "before": "\"=B2*2\"",
+          "after": "null",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: forty cells are named, and how many more there are",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"],[\"Row 0\",0],[\"Row 1\",1],[\"Row 2\",2],[\"Row 3\",3],[\"Row 4\",4],[\"Row 5\",5],[\"Row 6\",6],[\"Row 7\",7],[\"Row 8\",8],[\"Row 9\",9],[\"Row 10\",10],[\"Row 11\",11],[\"Row 12\",12],[\"Row 13\",13],[\"Row 14\",14],[\"Row 15\",15],[\"Row 16\",16],[\"Row 17\",17],[\"Row 18\",18],[\"Row 19\",19],[\"Row 20\",20],[\"Row 21\",21],[\"Row 22\",22],[\"Row 23\",23],[\"Row 24\",24],[\"Row 25\",25],[\"Row 26\",26],[\"Row 27\",27],[\"Row 28\",28],[\"Row 29\",29]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Plan, A1:B34 with 1 Formula. No view narrows another, and nothing is handed on. Of the sheet plan, this call changes A5 from empty to \"Row 0\"; B5 from empty to 0; A6 from empty to \"Row 1\"; B6 from empty to 1; A7 from empty to \"Row 2\"; B7 from empty to 2; A8 from empty to \"Row 3\"; B8 from empty to 3; A9 from empty to \"Row 4\"; B9 from empty to 4; A10 from empty to \"Row 5\"; B10 from empty to 5; A11 from empty to \"Row 6\"; B11 from empty to 6; A12 from empty to \"Row 7\"; B12 from empty to 7; A13 from empty to \"Row 8\"; B13 from empty to 8; A14 from empty to \"Row 9\"; B14 from empty to 9; A15 from empty to \"Row 10\"; B15 from empty to 10; A16 from empty to \"Row 11\"; B16 from empty to 11; A17 from empty to \"Row 12\"; B17 from empty to 12; A18 from empty to \"Row 13\"; B18 from empty to 13; A19 from empty to \"Row 14\"; B19 from empty to 14; A20 from empty to \"Row 15\"; B20 from empty to 15; A21 from empty to \"Row 16\"; B21 from empty to 16; A22 from empty to \"Row 17\"; B22 from empty to 17; A23 from empty to \"Row 18\"; B23 from empty to 18; A24 from empty to \"Row 19\"; B24 from empty to 19; and 20 more.\nCut or out of sight, as it is drawn:\n- plan (\"Budget\"): Rows 10 to 34 are reached only by scrolling.\nFigures, as the views show them:\n- plan (\"Budget\"): B4 200.",
+      "revisions": [
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A5",
+          "before": "null",
+          "after": "\"Row 0\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B5",
+          "before": "null",
+          "after": "0",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A6",
+          "before": "null",
+          "after": "\"Row 1\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B6",
+          "before": "null",
+          "after": "1",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A7",
+          "before": "null",
+          "after": "\"Row 2\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B7",
+          "before": "null",
+          "after": "2",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A8",
+          "before": "null",
+          "after": "\"Row 3\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B8",
+          "before": "null",
+          "after": "3",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A9",
+          "before": "null",
+          "after": "\"Row 4\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B9",
+          "before": "null",
+          "after": "4",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A10",
+          "before": "null",
+          "after": "\"Row 5\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B10",
+          "before": "null",
+          "after": "5",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A11",
+          "before": "null",
+          "after": "\"Row 6\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B11",
+          "before": "null",
+          "after": "6",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A12",
+          "before": "null",
+          "after": "\"Row 7\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B12",
+          "before": "null",
+          "after": "7",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A13",
+          "before": "null",
+          "after": "\"Row 8\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B13",
+          "before": "null",
+          "after": "8",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A14",
+          "before": "null",
+          "after": "\"Row 9\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B14",
+          "before": "null",
+          "after": "9",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A15",
+          "before": "null",
+          "after": "\"Row 10\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B15",
+          "before": "null",
+          "after": "10",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A16",
+          "before": "null",
+          "after": "\"Row 11\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B16",
+          "before": "null",
+          "after": "11",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A17",
+          "before": "null",
+          "after": "\"Row 12\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B17",
+          "before": "null",
+          "after": "12",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A18",
+          "before": "null",
+          "after": "\"Row 13\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B18",
+          "before": "null",
+          "after": "13",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A19",
+          "before": "null",
+          "after": "\"Row 14\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B19",
+          "before": "null",
+          "after": "14",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A20",
+          "before": "null",
+          "after": "\"Row 15\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B20",
+          "before": "null",
+          "after": "15",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A21",
+          "before": "null",
+          "after": "\"Row 16\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B21",
+          "before": "null",
+          "after": "16",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A22",
+          "before": "null",
+          "after": "\"Row 17\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B22",
+          "before": "null",
+          "after": "17",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A23",
+          "before": "null",
+          "after": "\"Row 18\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B23",
+          "before": "null",
+          "after": "18",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A24",
+          "before": "null",
+          "after": "\"Row 19\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B24",
+          "before": "null",
+          "after": "19",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A25",
+          "before": "null",
+          "after": "\"Row 20\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B25",
+          "before": "null",
+          "after": "20",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A26",
+          "before": "null",
+          "after": "\"Row 21\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B26",
+          "before": "null",
+          "after": "21",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A27",
+          "before": "null",
+          "after": "\"Row 22\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B27",
+          "before": "null",
+          "after": "22",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A28",
+          "before": "null",
+          "after": "\"Row 23\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B28",
+          "before": "null",
+          "after": "23",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A29",
+          "before": "null",
+          "after": "\"Row 24\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B29",
+          "before": "null",
+          "after": "24",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A30",
+          "before": "null",
+          "after": "\"Row 25\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B30",
+          "before": "null",
+          "after": "25",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A31",
+          "before": "null",
+          "after": "\"Row 26\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B31",
+          "before": "null",
+          "after": "26",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A32",
+          "before": "null",
+          "after": "\"Row 27\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B32",
+          "before": "null",
+          "after": "27",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A33",
+          "before": "null",
+          "after": "\"Row 28\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B33",
+          "before": "null",
+          "after": "28",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "A34",
+          "before": "null",
+          "after": "\"Row 29\"",
+          "restyled": false
+        },
+        {
+          "view": "plan",
+          "sheet": "Plan",
+          "at": "B34",
+          "before": "null",
+          "after": "29",
+          "restyled": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0890: a refused call changes nothing",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",95],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "drawn": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",90],[\"EQ\",\"=B2*2\"]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
+      "diff": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":90},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":150},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"formula\":\"=B2*2\"}]}]}}}}}",
+      "accepted": false,
+      "text": "board.views[0].sheet: The user has changed cells of this sheet that the call would write over: B3, which the user set to 150 and the Board to 95. Write what the user set where it now belongs. To have the call's in a cell, name it in 'reset', such as 'plan!B3'; 'plan' in 'reset' drops all the user changed in the sheet."
+    }
+  ]
+}

@@ -11,9 +11,12 @@
 import { Culture } from '../culture';
 import { equalsIgnoreCase } from '../dotnet';
 import { formulaConstantLongest, writtenText } from '../number-text';
+import type { Value } from '../value';
 import { findFunction } from './function-library';
 import { isFormulaWhitespace, tokenize, type Token } from './lexer';
 import { quoteSheetName, type Reference } from './reference';
+import { StructuredReference } from './structured-reference';
+import type { ValueArray } from './value-array';
 
 /** The stored text of a Formula already read into `tokens`. */
 export function normalizeFormula(formula: string, tokens: readonly Token[]): string {
@@ -34,7 +37,8 @@ export function normalizeFormula(formula: string, tokens: readonly Token[]): str
  * The stored text with every Reference passed through `map`: the new Reference, or `undefined` where the cells it
  * named no longer exist, written `#REF!` as Excel writes it, after the Reference's Sheet qualifier when it had
  * one (`Sheet1!#REF!`). `requalify`, when given, maps the qualifier of a `#REF!` already written so (a rename),
- * `undefined` for a Sheet that is gone. The same string when nothing changed.
+ * `undefined` for a Sheet that is gone, and that of a Sheet's own name (`Sheet1!Rate`; ADR-0832). The same string when
+ * nothing changed.
  */
 export function rewriteReferences(stored: string, map: (reference: Reference) => Reference | undefined,
     requalify?: (sheet: string) => string | undefined): string {
@@ -43,7 +47,7 @@ export function rewriteReferences(stored: string, map: (reference: Reference) =>
     let changed = false;
     let at = 0;
     for (const token of tokens) {
-        if (token.kind === 'error' && token.sheetName !== undefined && requalify !== undefined) {
+        if ((token.kind === 'error' || token.kind === 'name') && token.sheetName !== undefined && requalify !== undefined) {
             const qualifier = token.sheetName;
             const renamed = requalify(qualifier);
             if (renamed === qualifier) continue;
@@ -51,7 +55,7 @@ export function rewriteReferences(stored: string, map: (reference: Reference) =>
             text += stored.slice(at, token.position);
             // A qualifier requalified to none names a Sheet that is gone: what is left is #REF! (ADR-0331).
             if (renamed !== undefined) text += `${quoteSheetName(renamed)}!`;
-            text += '#REF!';
+            text += token.kind === 'name' && renamed !== undefined ? token.text : '#REF!';
             at = token.position + token.length;
             continue;
         }
@@ -81,26 +85,39 @@ export function rewriteReferences(stored: string, map: (reference: Reference) =>
 }
 
 /**
- * The stored text with every structured reference written as `spell` spells its table and column — the Linked
- * Table's declared case (ADR-0047, ADR-0049) — or left as it is where it gives `undefined`. The same string when
- * nothing changed.
+ * The stored text with every structured reference written as `spell` writes it, or left as it is where it gives
+ * `undefined`. The same string when nothing changed.
  */
-export function rewriteStructuredReferences(stored: string,
-    spell: (table: string, column: string) => { readonly table: string; readonly column: string } | undefined): string {
-    const tokens = tokenize(stored, 1);
+export function rewriteStructuredReferences(stored: string, spell: (reference: StructuredReference) => string | undefined): string {
+    if (!stored.includes('[')) return stored;
     let text = '';
-    let changed = false;
     let at = 0;
-    for (const token of tokens) {
-        if (token.kind !== 'structuredReference' || token.tableName === undefined) continue;
-        const spelled = spell(token.tableName, token.text);
-        if (spelled === undefined) continue;
-        if (spelled.table === token.tableName && spelled.column === token.text) continue;
-        changed = true;
-        text += stored.slice(at, token.position) + structuredReferenceText(spelled.table, spelled.column);
-        at = token.position + token.length;
+    for (const token of tokenize(stored, 1)) {
+        if (token.structured === undefined) continue;
+        const spelled = spell(token.structured);
+        const end = token.position + token.length;
+        if (spelled === undefined || spelled === stored.slice(token.position, end)) continue;
+        text += stored.slice(at, token.position) + spelled;
+        at = end;
     }
-    return changed ? text + stored.slice(at) : stored;
+    return at === 0 ? stored : text + stored.slice(at);
+}
+
+/**
+ * The stored text with the names standing at `spelled`'s positions written as it spells them: the case each is defined in
+ * (ADR-0832). The same string when nothing changed.
+ */
+export function rewriteNames(stored: string, spelled: ReadonlyMap<number, string>): string {
+    let text = '';
+    let at = 0;
+    for (const token of tokenize(stored, 1)) {
+        const name = token.kind === 'name' ? spelled.get(token.position) : undefined;
+        if (name === undefined || name === token.text) continue;
+        const end = token.position + token.length;
+        text += stored.slice(at, end - token.text.length) + name;
+        at = end;
+    }
+    return at === 0 ? stored : text + stored.slice(at);
 }
 
 function tokenText(formula: string, token: Token, next: Token | undefined): string {
@@ -116,13 +133,19 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
             if (error === undefined) throw new Error('Internal: an error token holds its Error Value.');
             return token.sheetName === undefined ? error : `${quoteSheetName(token.sheetName)}!${error}`;
         }
+        case 'array': {
+            const array = token.array;
+            if (array === undefined) throw new Error('Internal: an array token holds its Values.');
+            return arrayText(array);
+        }
         case 'reference':
             if (token.reference === undefined) throw new Error('Internal: a reference token holds its Reference.');
             return token.reference.write();
         case 'structuredReference':
-            if (token.tableName === undefined) throw new Error('Internal: a structured reference token holds its table.');
-            return structuredReferenceText(token.tableName, token.text);
+            if (token.structured === undefined) throw new Error('Internal: a structured reference token holds what it names.');
+            return token.structured.write();
         case 'name': {
+            if (token.sheetName !== undefined) return `${quoteSheetName(token.sheetName)}!${token.text}`;
             const call = next !== undefined && next.kind === 'leftParenthesis' && !next.afterSpace;
             if (call) return findFunction(token.text)?.name ?? token.text;
             if (equalsIgnoreCase(token.text, 'TRUE')) return 'TRUE';
@@ -132,6 +155,7 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
         case 'end':
             return '';
         case 'operator':
+        case 'optionalName':
         case 'leftParenthesis':
         case 'rightParenthesis':
         case 'comma':
@@ -141,19 +165,29 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
     }
 }
 
-/**
- * A structured reference into a Linked Table, `Table[Column]` (ADR-0049), in single brackets whatever the
- * column's name holds, with `'` before each of `[ ] # ' @`: Excel writes `Positions[[Market Value]]` back as
- * `Positions[Market Value]` and `Positions[[Rate'#]]` as `Positions[Rate'#]` (observed,
- * verification/2026-09-27-windows-excel). Double brackets are still read. An `@` is escaped too, as Excel's own
- * form escapes it: unescaped, the lexer refuses it, and Excel reads `[@Column]` as the row the Formula stands in.
- */
-export function structuredReferenceText(table: string, column: string): string {
-    let text = `${table}[`;
-    for (let i = 0; i < column.length; i++) {
-        const c = column.charAt(i);
-        if (c === '[' || c === ']' || c === '#' || c === "'" || c === '@') text += "'";
-        text += c;
+/** An array constant as Excel writes it: no whitespace, its numbers as a Formula's constants are written (ADR-0834). */
+export function arrayText(array: ValueArray): string {
+    const rows: string[] = [];
+    for (let r = 0; r < array.rows; r++) {
+        const row: string[] = [];
+        for (let c = 0; c < array.columns; c++) row.push(constantText(array.at(r, c)));
+        rows.push(row.join(','));
     }
-    return `${text}]`;
+    return `{${rows.join(';')}}`;
+}
+
+function constantText(value: Value | undefined): string {
+    if (value === undefined) throw new Error('Internal: an array constant holds no blank.');
+    switch (value.kind) {
+        case 'number': return writtenText(value.number, Culture.invariant, formulaConstantLongest);
+        case 'text': return `"${value.text.replaceAll('"', '""')}"`;
+        case 'boolean': return value.boolean ? 'TRUE' : 'FALSE';
+        case 'error': return value.error;
+        default: throw new Error(`Internal: ${String(value.kind)} is no kind of Value.`);
+    }
+}
+
+/** A structured reference to one column, `Table[Column]` (ADR-0049), in single brackets whatever the column's name holds. */
+export function structuredReferenceText(table: string, column: string): string {
+    return new StructuredReference(table, undefined, column, undefined).write();
 }

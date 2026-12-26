@@ -78,9 +78,12 @@ public sealed partial class Sheet
         var sheet = new Sheet(SheetDocument.ResolveCulture(document.Culture), document.Name);
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) sheet.Declare(table.Name, table.Columns, table.KeyColumns);
+        sheet.Workbook.NormalFont = document.NormalFont;
         sheet.OpenFormats(document);
         // Its Workbook's only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
         sheet.SetSheetHidden(false);
+        sheet.Workbook.OpenNames(document.Names);
+        sheet.Workbook.OpenTables(sheet, document);
         sheet.OpenEntries(document);
         sheet.Workbook.Opened();
         return sheet;
@@ -95,6 +98,11 @@ public sealed partial class Sheet
         (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
         (RowOutline, ColumnOutline) = (document.RowOutline, document.ColumnOutline);
         (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
+        _conditionalFormats = [.. document.ConditionalFormats.Select(rule => rule.OpenedIn(Culture))];
+        _dataValidations = document.DataValidations;
+        _annotations = ExSheet.Engine.Annotations.Of(document.Annotations);
+        RowHeights = document.RowHeights;
+        MergedCells = document.MergedCells;
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -109,15 +117,17 @@ public sealed partial class Sheet
         }
         foreach (var cell in document.Cells)
         {
-            if (cell.NumberFormat is null && cell.Alignment is null && cell.Font is null && cell.Fill is null && cell.Borders is null && cell.Locked is null) continue;
+            if (cell.NumberFormat is null && cell.Alignment is null && cell.Font is null && cell.Fill is null && cell.Borders is null && cell.Locked is null
+                && cell.Placement is null) continue;
             _cells[cell.Address] = new Cell(cell.Address)
             {
                 NumberFormat = cell.NumberFormat?.OpenedIn(Culture),
                 Alignment = cell.Alignment,
-                Font = cell.Font,
+                Font = cell.Font?.Under(Workbook.NormalFont),
                 Fill = cell.Fill,
                 Borders = cell.Borders,
                 Locked = cell.Locked,
+                Placement = cell.Placement,
             };
         }
     }
@@ -129,9 +139,9 @@ public sealed partial class Sheet
         Workbook.ForgetChanges();
     }
 
-    /// <summary>A column's or row's format as this Sheet opens it: its Number Format read under the Sheet's culture (<see cref="NumberFormat.OpenedIn"/>).</summary>
+    /// <summary>A column's or row's format as this Sheet opens it: its Number Format read under the Sheet's culture (<see cref="NumberFormat.OpenedIn"/>), its Font under the Workbook's Normal Font.</summary>
     private AxisFormat Opened(AxisFormat level) =>
-        level.NumberFormat is { } format ? level with { NumberFormat = format.OpenedIn(Culture) } : level;
+        level with { NumberFormat = level.NumberFormat?.OpenedIn(Culture), Font = level.Font?.Under(Workbook.NormalFont) };
 
     /// <summary>
     /// The Sheet as a Sheet Document: its culture, its name, its Linked Tables' declarations, its
@@ -140,14 +150,14 @@ public sealed partial class Sheet
     /// ADR-0071). Adjacent columns or rows formatted alike, and adjacent columns of one width, are
     /// recorded as one entry; a column at the default width records none.
     /// </summary>
-    internal SheetDocument ToDocument() => ToDocument(TableDeclarations);
+    internal SheetDocument ToDocument() => ToDocument(TableDeclarations, [.. Workbook.Names.Where(n => n.Sheet is null || n.Sheet == Name)]);
 
     /// <summary>The Sheet as a Sheet Document declaring <paramref name="tables"/>: none for a Sheet of a Workbook Document, which records them once (ADR-0331).</summary>
-    internal SheetDocument ToDocument(IReadOnlyList<SheetDocumentTable> tables) =>
+    internal SheetDocument ToDocument(IReadOnlyList<SheetDocumentTable> tables, IReadOnlyList<DefinedName>? names = null) =>
         new(Culture.Name, Name, tables, [.. _cells.Values
             .Where(c => c.Entry is not null || c.IsFormatted)
             .OrderBy(c => c.Address)
-            .Select(c => new SheetDocumentCell(c.Address, c.Entry, c.NumberFormat, c.Alignment, c.Font, c.Fill, c.Borders) { Locked = c.Locked })])
+            .Select(c => new SheetDocumentCell(c.Address, c.Entry, c.NumberFormat, c.Alignment, c.Font, c.Fill, c.Borders) { Locked = c.Locked, Placement = c.Placement })])
         {
             IsProtected = IsProtected,
             FrozenRows = FrozenRows,
@@ -160,9 +170,16 @@ public sealed partial class Sheet
             FilteredRows = FilteredRows,
             TabColour = TabColour,
             IsHidden = IsHidden,
+            ConditionalFormats = _conditionalFormats,
+            DataValidations = _dataValidations, Annotations = _annotations.List,
+            Names = names ?? [],
+            Tables = Tables,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
+            RowHeights = RowHeights,
+            MergedCells = MergedCells,
+            NormalFont = Workbook.NormalFont,
         };
 
     /// <summary>The addresses of every cell holding an Entry, in row-major order.</summary>
@@ -179,7 +196,7 @@ public sealed partial class Sheet
     {
         if (!double.IsFinite(number))
             return null;
-        var (text, cannotShow, _) = GetNumberFormat(address).Format(Value.FromNumber(number), Culture);
+        var (text, cannotShow, _, _) = GetNumberFormat(address).Format(Value.FromNumber(number), Culture);
         return cannotShow ? null : text;
     }
 
@@ -208,7 +225,8 @@ public sealed partial class Sheet
     /// What the cell shows at no particular width: its Value formatted by its number format under
     /// the Sheet's culture — a number in General in full, at fifteen significant digits — with
     /// its alignment resolved (ADR-0046/0047). It is the text for a cell's accessible name and for
-    /// a copy; what a column shows is <see cref="GetDisplay(CellAddress, double)"/>.
+    /// a copy; what a column shows is <see cref="GetDisplay(CellAddress, double)"/>. The number format is
+    /// the one its Conditional Formats show, where one sets it (ADR-0770).
     /// </summary>
     public CellDisplay GetDisplay(CellAddress address)
     {
@@ -216,8 +234,24 @@ public sealed partial class Sheet
         {
             return new CellDisplay("", Resolve(GetAlignment(address), null), false, false);
         }
-        var (text, cannotShow, colour) = GetNumberFormat(address).Format(value, Culture);
-        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
+        var (text, cannotShow, colour, fill) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture);
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour) { Fill = fill };
+    }
+
+    /// <summary>
+    /// What the cell shows, written under <paramref name="culture"/> rather than the Sheet's own: its Value,
+    /// computed under the Sheet's culture, formatted as <see cref="GetDisplay(CellAddress)"/> formats it at no
+    /// particular width. For whoever says a cell's figure elsewhere than on the Sheet, as a Board says it to an
+    /// AI (ADR-0761, ADR-0800).
+    /// </summary>
+    /// <param name="address">The cell.</param>
+    /// <param name="culture">The culture its text is written in.</param>
+    public CellDisplay GetDisplayIn(CellAddress address, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        if (!_cells.TryGetValue(address, out var cell) || cell.Value is not { } value) return GetDisplay(address);
+        var (text, cannotShow, colour, fill) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, HeldCulture.Of(culture));
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour) { Fill = fill };
     }
 
     private static HorizontalAlignment Resolve(HorizontalAlignment alignment, ValueKind? kind) =>
@@ -277,12 +311,14 @@ public sealed partial class Sheet
     internal SheetChange EnterInto(IReadOnlyList<CellAddress> cells, CellAddress enteredAt, string typed)
     {
         var (entered, _) = ReadTyped(enteredAt, typed, pasted: false);
+        // Of a Merged Cell, its first cell (ADR-0877).
+        List<CellAddress> written = [.. cells.Where(cell => !MergedCells.IsCovered(cell))];
         if (entered is not { IsFormula: true })
         {
-            return Enter(cells.Select(cell => new KeyValuePair<CellAddress, string>(cell, typed)), pasted: false);
+            return Enter(written.Select(cell => new KeyValuePair<CellAddress, string>(cell, typed)), pasted: false);
         }
-        var entries = new List<KeyValuePair<CellAddress, Entry?>>(cells.Count);
-        foreach (var cell in cells)
+        var entries = new List<KeyValuePair<CellAddress, Entry?>>(written.Count);
+        foreach (var cell in written)
         {
             entries.Add(new(cell, ReferenceShift.Shift(entered, cell.Row - enteredAt.Row, cell.Column - enteredAt.Column)));
         }
@@ -299,6 +335,8 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0 || text[0] == '=')
         {
+            // An Unread Cell's own text given back leaves it as it is (ADR-0835).
+            if (_cells.GetValueOrDefault(address)?.Entry is { Unread: not null } held && string.Equals(held.Formula, text, StringComparison.Ordinal)) return (held, null);
             Entry? entry;
             try
             {
@@ -308,7 +346,7 @@ public sealed partial class Sheet
             {
                 entry = Entry.FromValue(Value.FromText(text));
             }
-            return (entry is null ? null : InDeclaredCase(InOwnName(entry)), null);
+            return (entry is null ? null : InDeclaredCase(InOwnName(entry), address), null);
         }
         // A date or a percentage typed into a General cell gives the cell its format, as in Excel.
         var (value, format) = ConstantParser.ParseWithFormat(text, Culture);
@@ -323,7 +361,7 @@ public sealed partial class Sheet
             // as a pasted Formula that cannot be read is (ADR-0048); typed, it is refused.
             signed = null;
         }
-        if (signed is not null) return (InDeclaredCase(InOwnName(signed)), null);
+        if (signed is not null) return (InDeclaredCase(InOwnName(signed), address), null);
         // A plain number typed into a cell that shows percentages is read as a percentage,
         // Excel's automatic percent entry (on by default): 0.5 into a 0% cell is 0.005
         // (LVL-015, ADR-0047 second run). Only typed; a paste is taken as it is.
@@ -406,8 +444,10 @@ public sealed partial class Sheet
         return Recalculate(changed, rows);
     }
 
-    private void Register(CellAddress formulaCell, Node formula)
+    private void Register(CellAddress formulaCell, Node typed)
     {
+        if (_cells.GetValueOrDefault(formulaCell)?.Entry?.Unread is not null) _unreadCells.Add(formulaCell);
+        var formula = BindNames(formulaCell, typed);
         var areas = new List<Area>();
         var remote = new List<Reference>();
         foreach (var reference in formula.References)
@@ -438,12 +478,17 @@ public sealed partial class Sheet
         RegisterTableReaders(formulaCell, formula);
         RegisterTodayReader(formulaCell, formula);
         RegisterVolatile(formulaCell, formula);
+        RegisterCustomCaller(formulaCell, formula);
         RegisterRandomReader(formulaCell, formula);
         RegisterSubtotalReader(formulaCell, formula);
     }
 
-    private void Unregister(CellAddress formulaCell, Node formula)
+    private void Unregister(CellAddress formulaCell, Node typed)
     {
+        var formula = Computed(formulaCell, typed);
+        _bound.Remove(formulaCell);
+        _nameReaders.Remove(formulaCell);
+        _unreadCells.Remove(formulaCell);
         foreach (var reference in formula.References)
         {
             var area = reference.Area;
@@ -458,6 +503,7 @@ public sealed partial class Sheet
         UnregisterTableReaders(formulaCell, formula);
         _todayReaders.Remove(formulaCell);
         _volatileFormulas.Remove(formulaCell);
+        UnregisterCustomCaller(formulaCell, formula);
         _randomReaders.Remove(formulaCell);
         _subtotalReaders.Remove(formulaCell);
     }
@@ -581,8 +627,12 @@ public sealed partial class Sheet
         /// <summary>The cell's own record of Locked; <see langword="null"/> when it takes its row's or column's (ADR-0650).</summary>
         public bool? Locked { get; set; }
 
+        /// <summary>The cell's own Text Placement; <see langword="null"/> when it takes its row's or column's (ADR-0873).</summary>
+        public TextPlacement? Placement { get; set; }
+
         /// <summary>Whether the cell records any part of a Cell Format of its own.</summary>
-        public bool IsFormatted => NumberFormat is not null || Alignment is not null || Font is not null || Fill is not null || Borders is not null || Locked is not null;
+        public bool IsFormatted => NumberFormat is not null || Alignment is not null || Font is not null || Fill is not null || Borders is not null || Locked is not null
+            || Placement is not null;
 
         public bool IsEmpty => Entry is null && !IsFormatted && SpilledFrom is null;
 
@@ -595,6 +645,9 @@ public sealed partial class Sheet
         /// <summary>For a cell of a Spill Range, the Anchor whose array gives its Value; it holds no Entry of its own.</summary>
         public CellAddress? SpilledFrom { get; set; }
 
+        /// <summary>Whether its Formula was computed from the Value of an Unread Cell, directly or through others (ADR-0835).</summary>
+        public bool ReadsUnread { get; set; }
+
         /// <summary>What the cell shows over <paramref name="inherited"/>: each part its own, else the level's.</summary>
         public CellFormat Over(CellFormat inherited) => new(
             NumberFormat ?? inherited.NumberFormat,
@@ -604,6 +657,7 @@ public sealed partial class Sheet
             Borders ?? inherited.Borders)
         {
             Locked = Locked ?? inherited.Locked,
+            Placement = Placement ?? inherited.Placement,
         };
 
         /// <summary>Records the Cell Format <paramref name="other"/> records of its own, and nothing else of it.</summary>
@@ -615,6 +669,7 @@ public sealed partial class Sheet
             Fill = other.Fill;
             Borders = other.Borders;
             Locked = other.Locked;
+            Placement = other.Placement;
         }
 
         /// <summary>
@@ -623,14 +678,15 @@ public sealed partial class Sheet
         /// </summary>
         public bool Take(CellFormatChange change, CellFormat shown, CellFormat inherited)
         {
-            var was = (NumberFormat, Alignment, Font, Fill, Borders, Locked);
+            var was = (NumberFormat, Alignment, Font, Fill, Borders, Locked, Placement);
             if (change.NumberFormat is not null) NumberFormat = shown.NumberFormat.Equals(inherited.NumberFormat) ? null : shown.NumberFormat;
-            if (change.Alignment is not null) Alignment = Own(shown.Alignment, inherited.Alignment);
+            if (change.SetsAlignment) Alignment = Own(shown.Alignment, inherited.Alignment);
             if (change.SetsFont) Font = Own(shown.Font, inherited.Font);
             if (change.Fill is not null) Fill = Own(shown.Fill, inherited.Fill);
             if (change.SetsBorders) Borders = Own(shown.Borders, inherited.Borders);
             if (change.Locked is not null) Locked = Own(shown.Locked, inherited.Locked);
-            return !was.Equals((NumberFormat, Alignment, Font, Fill, Borders, Locked));
+            if (change.SetsPlacement) Placement = Own(shown.Placement, inherited.Placement);
+            return !was.Equals((NumberFormat, Alignment, Font, Fill, Borders, Locked, Placement));
         }
     }
 }

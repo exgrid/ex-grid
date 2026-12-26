@@ -77,7 +77,10 @@ internal static class RazorSlot
                     var other => throw new InvalidOperationException($"Internal: the script sent '{other}' as the editor's mode."),
                 },
                 ScriptJson.Present(json, "error", out var error) ? error.GetString() : null,
-                json.GetProperty("pending").GetBoolean()),
+                json.GetProperty("pending").GetBoolean())
+            {
+                Lines = json.GetProperty("lines").GetBoolean(),
+            },
             ScriptSlots.FormulaBarText => new GridFormulaBarTextView(),
             ScriptSlots.NameBox => new GridNameBoxView(),
             ScriptSlots.EditorCompletion => new GridEditorCompletionView(
@@ -124,7 +127,12 @@ internal static class RazorSlot
                     "or" => FilterCombinator.Or,
                     var other => throw new InvalidOperationException($"Internal: the script sent '{other}' as the join of two conditions."),
                 },
-                form.GetProperty("second") is { ValueKind: JsonValueKind.Object } second ? ConditionOf(second) : null);
+                form.GetProperty("second") is { ValueKind: JsonValueKind.Object } second ? ConditionOf(second) : null)
+            {
+                Periods = [.. form.GetProperty("periods").EnumerateArray().Select(period => new GridFilterPeriodView(ScriptJson.Text(period, "id"), ScriptJson.Text(period, "label")))],
+                Period = form.GetProperty("period") is { ValueKind: JsonValueKind.String } chosen ? chosen.GetString() : null,
+                PeriodLabel = ScriptJson.Text(form, "periodLabel"),
+            };
         }
         return new GridFilterView(
             ScriptJson.Text(json, "column"),

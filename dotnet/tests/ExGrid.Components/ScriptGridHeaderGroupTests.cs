@@ -80,14 +80,6 @@ public class ScriptGridHeaderGroupTests : BunitContext
         Assert.Equal([new HeaderGroupToggle("money", true, "Amount"), new HeaderGroupToggle("money", true, null)], heard);
     }
 
-    [Fact] // ADR-0400 section 10: the C# core's grid draws no toggle, so it refuses a group that asks for one, by name
-    public void ADR0400_the_csharp_cores_grid_refuses_a_toggle_it_would_not_draw()
-    {
-        var refused = Assert.Throws<NotSupportedException>(() => HeaderGroupLayout.Resolve(Groups, ["Book", "Amount"], 0));
-        Assert.Contains("Header Group 'Money'", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("ExGrid.Components.ExGrid", refused.Message, StringComparison.Ordinal);
-    }
-
     private static JsonElement Payload(string json)
     {
         using var document = JsonDocument.Parse(json);

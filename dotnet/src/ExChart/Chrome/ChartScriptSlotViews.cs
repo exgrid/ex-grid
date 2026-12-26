@@ -60,6 +60,9 @@ public sealed record ChartCommandView(string Id, string Label, bool Enabled)
     /// <summary>For a toggle — Chart Filters, View as table — whether what it opens is open; null for a plain command.</summary>
     public bool? Expanded { get; init; }
 
+    /// <summary>For a command that turns a mode on and off (Select points, ADR-0935), whether the mode is on; null for any other.</summary>
+    public bool? Pressed { get; init; }
+
     /// <summary>Why it is not available, where the chart says why (CSV on a thinned chart, ADR-0344); null otherwise.</summary>
     public string? Title { get; init; }
 }
@@ -67,7 +70,8 @@ public sealed record ChartCommandView(string Id, string Label, bool Enabled)
 /// <summary>What a Chrome draws the toolbar from over the Script Core (ADR-0281, ADR-0410). A new view is made only
 /// when something in it changed, so a Chrome compares it to skip its render.</summary>
 /// <param name="Name">The toolbar's accessible name: the chart's title, or its word for a chart.</param>
-/// <param name="Commands">Chart Filters' toggle, Reset range, View as table, then CSV, SVG and PNG.</param>
+/// <param name="Commands">Chart Filters' toggle, Reset range, Select points and Clear selection where the page hears a selection (ADR-0935),
+/// View as table, then CSV, SVG and PNG; or a 3D surface's (ADR-0969), which are Contour map, Difference, its sides, Reset view, Compare slices and View as table.</param>
 /// <param name="Filters">Chart Filters while it is open; null while it is closed.</param>
 /// <param name="Words">The chart's words for the toolbar's own controls.</param>
 public sealed record ChartToolbarView(string Name, EquatableList<ChartCommandView> Commands, ChartFiltersView? Filters, ChartToolbarWords Words);
@@ -93,10 +97,17 @@ public sealed record ChartFiltersView(AxisValues Values, EquatableList<string> L
 /// <param name="Categories">An axis of categories.</param>
 /// <param name="Downloads">The downloads' group.</param>
 /// <param name="Filters">Chart Filters' own name.</param>
-public sealed record ChartToolbarWords(string From, string To, string Apply, string Axis, string Proportional, string Categories, string Downloads, string Filters);
+public sealed record ChartToolbarWords(string From, string To, string Apply, string Axis, string Proportional, string Categories, string Downloads, string Filters)
+{
+    /// <summary>The group of the buttons that show a stretch at the end of the data (ADR-0939).</summary>
+    public string Periods { get; init; } = "Period";
+
+    /// <summary>The group of the buttons that turn a surface to one of its sides (ADR-0969).</summary>
+    public string Views { get; init; } = "View";
+}
 
 /// <summary>What a Chrome draws the context menu's content from over the Script Core (ADR-0281, ADR-0410). The frame
 /// around it, where it opens and what closes it are the chart's.</summary>
 /// <param name="Name">The menu's accessible name.</param>
-/// <param name="Commands">Reset range, View as table, then CSV, SVG and PNG.</param>
+/// <param name="Commands">Reset range, Select points and Clear selection where the page hears a selection (ADR-0935), View as table, then CSV, SVG and PNG.</param>
 public sealed record ChartMenuView(string Name, EquatableList<ChartCommandView> Commands);

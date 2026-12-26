@@ -1,0 +1,14 @@
+@using ExChart
+@using ExChart.Components
+
+<ExChart Definition="DeskRisk.TwoYearEnds" Title="What each desk could lose in a day (99% VaR), USD millions" Width="720" Height="340" OnPointClick="Clicked" />
+<p role="status">@_clicked</p>
+<ExChart Definition="DeskRisk.Days" Title="Brent crude, each day's low and high, USD a barrel" Width="720" Height="300" />
+<ExChart Definition="DeskRisk.Quotes" Title="Implied volatility quoted, bid to offer, percent" Width="720" Height="300" />
+
+@code {
+    private string _clicked = "Click a desk.";
+
+    // A span's position is its desk's place on the axis.
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {DeskRisk.TwoYearEnds.Axis.Labels[(int)click.Position]}";
+}

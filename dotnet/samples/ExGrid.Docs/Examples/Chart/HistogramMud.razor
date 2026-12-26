@@ -1,0 +1,33 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <MudToggleGroup T="string" Value="_name" ValueChanged="Show" Size="Size.Small" Style="width: fit-content">
+        @foreach (var (name, _) in Widths)
+        {
+            <MudToggleItem Value="name" Text="@name" />
+        }
+    </MudToggleGroup>
+    <ExChart Definition="_year" Title="Days of the year by P&L" Width="720" Height="340" Chrome="MudChartChrome.Default" OnPointClick="Clicked" />
+    <p role="status">@_clicked</p>
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="PnlSpread.Sizes" Title="Trades of the month by size" Width="720" Height="280" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private static readonly (string Name, double? Width)[] Widths = [("The width the days ask for", null), ("Bins of 5,000", 5_000), ("Bins of 25,000", 25_000)];
+
+    private string _name = Widths[0].Name;
+    private ChartDefinition _year = PnlSpread.Year(null);
+    private string _clicked = "Click a bar.";
+
+    private void Show(string name) =>
+        (_name, _year, _clicked) = (name, PnlSpread.Year(Widths.Single(w => w.Name == name).Width), "Click a bar.");
+
+    // A bar's position is its bin's middle.
+    private void Clicked(ChartPointClick click) =>
+        _clicked = FormattableString.Invariant($"Clicked: {click.SeriesId}, the bin from {click.Position - _year.Axis.BinWidth / 2:#,##0} to {click.Position + _year.Axis.BinWidth / 2:#,##0}");
+}

@@ -91,4 +91,14 @@ public sealed class FetchedShapedGridTests
     [Fact] // ADR-0343: a page claiming rows past its own count is refused where it is made
     public void A_page_running_past_its_count_is_refused() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new ShapedPage(Page(0, 3), 5, 6));
+
+    [Theory] // ADR-0801: a page cannot answer what grouping asks, so a fetched grid takes neither groups nor figures
+    [InlineData("""[{"column": "desk"}]""", """, "groupBy": ["desk"]""", "groupBy")]
+    [InlineData("""[{"column": "desk"}, {"column": "pnl", "format": "0", "aggregation": "sum"}]""", "", "columns[1].aggregation")]
+    public void A_fetched_grid_is_refused_its_groups(string columns, string members, string path)
+    {
+        var spec = GridViewSpec.Read($$"""{"data": "trades", "columns": {{columns}}{{members}}}""", _ => Shape);
+        var refused = Assert.Throws<BoardRefusedException>(() => ShapedGrid.Fetch(spec, (_, _) => throw new InvalidOperationException("No page is asked for.")));
+        Assert.Equal(path, refused.Path);
+    }
 }

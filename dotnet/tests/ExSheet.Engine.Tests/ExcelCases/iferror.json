@@ -77,13 +77,11 @@
     {
       "id": "IFERROR-009",
       "source": "observed",
-      "description": "IFERROR does not turn the refusal of a range where one Value is wanted into a fallback",
+      "description": "IFERROR over a range is applied to each Value (ADR-0836)",
       "fixture": "functionData",
       "cells": {"ZZ1000": "=IFERROR(A1:A2,0)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0125: functions are not lifted over arrays yet; an array where the function wants one Value is #VALUE!, where Excel 365 lifts it and spills; IFERROR does not catch that refusal",
-      "excelExpect": {"value2": 1}
+      "expect": {"value2": 1}
     },
     {
       "id": "IFERROR-010",
@@ -148,22 +146,18 @@
     {
       "id": "IFERROR-017",
       "source": "observed",
-      "description": "IFERROR does not turn into a fallback the refusal of a function given a range where it wants one Value, nested inside it, as it does not given the range itself (IFERROR-009). Excel answers 1 (the oracle run of 2026-10-18), the difference by decision",
+      "description": "IFERROR over a function given a range is applied to each of its answers (ADR-0836); Excel answered 1 (the oracle run of 2026-10-18)",
       "cells": {"A1": "a", "A3": "b", "ZZ1000": "=IFERROR(LEN(A1:A3),0)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0125: functions are not lifted over arrays yet; LEN given a range is #VALUE!, where Excel 365 applies it to each Value and spills, and the refusal is the Formula's, which IFERROR does not catch",
-      "excelExpect": {"value2": 1}
+      "expect": {"value2": 1}
     },
     {
       "id": "IFERROR-018",
       "source": "observed",
-      "description": "IFERROR does not catch the refusal of a function the engine does not support, AGGREGATE's 16, PERCENTILE.INC, inside it. Excel's AGGREGATE(16,6,A1:A11,0.5) alone was 34 (AGGREGATE-028); what it gives under IFERROR is asked. Excel answers 34 (the oracle run of 2026-10-18), the difference by decision",
+      "description": "IFERROR over AGGREGATE's 16, PERCENTILE.INC, which gives a number: refused until the engine had the function (ADR-0840), and 34 in Excel (the oracle run of 2026-10-18)",
       "cells": {"ZZ1000": "=IFERROR(AGGREGATE(16,6,A1:A11,0.5),0)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0047 (2026-10-12, decided with the user: a refusal is never caught, anywhere): the Formula is refused whatever IFERROR would make of it, where IFERROR caught the refusal before",
-      "excelExpect": {"value2": 34},
+      "expect": {"value2": 34},
       "fixture": "aggregateData"
     },
     {

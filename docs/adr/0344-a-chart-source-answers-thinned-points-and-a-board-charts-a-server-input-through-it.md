@@ -24,7 +24,8 @@ was built.
   the version of the data it was read from, an `IChartData` with the columns `X` and `Y` holding the
   rows kept, in order across, and the `PixelSummary` of each pixel that held more than one point. A
   Chart Spec reads that table as it reads any other, so every refusal it says about data — a value
-  that is no number, a date with a time of day — is said of what the source answered.
+  that is no number, a position that is no date — is said of what the source answered.
+  *Amended 2026-12-24 by [ADR-0816](./0816-a-dates-axis-holds-the-time-of-day-and-names-each-day-once-under-its-times.md):* a date with a time of day was the example here; it is a position now, and a range is answered by time.
 - **Thinning is ADR-0254's, done on the data's positions:** the range is cut into `Pixels` equal
   columns, and each keeps its first, last, lowest and highest row, never one picked by LTTB (ADR-0322).
   A row with no value is kept, so a gap stays a gap. `ChartSource.Thin(IChartData, ChartSourceQuery)`
@@ -58,6 +59,10 @@ was built.
   chart keeps what it shows until the answer comes, an answer to an ask a later one has replaced is
   dropped, and one older than the version the chart shows is never drawn (ADR-0322). A source that
   fails says why in the chart's place.
+  *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md).)* A range may be a period counted back
+  from the end of the data, which only an answer about the whole tells: it is asked for whole first, then from where the period begins.
+  *(2026-12-24, [ADR-0934](0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md).)* A chart with a Navigator draws the whole beside its
+  range, so each question for a range is asked with one for the whole, thinned like any answer about the whole.
 - **`BoardSource.Thin` is how a host's source answers a chart**, handed a `BoardChartQuery`: the view,
   the Chart Source query and the narrowing. A Board with a chart over a server input whose
   source has no `Thin` is refused at binding, by path.
@@ -76,3 +81,5 @@ was built.
   a server input is drawn.
 - A Chart Spec answered by the AI tool (`draw_chart`) still reads Data Handles held in memory; a host
   whose handles are on a server reads with `ReadAsync`.
+
+*Note of 2026-12-26, [ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md):* a Board's 3D surface stands on every row of its grid, so one over an input held on a server is refused by its path, as `ChartSpec.ReadAsync` refuses one.

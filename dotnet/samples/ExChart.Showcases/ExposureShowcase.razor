@@ -21,6 +21,7 @@
         <p class="xs-note">
             Select the Date and the figures to plot, then right-click and choose Chart. CVA is the amount of
             each bucket, drawn per year over its bucket; a Diff that crosses zero gets a panel of its own.
+            An exposure falls each year on the day a fixed payment comes in.
         </p>
         @if (Mud)
         {
@@ -50,7 +51,7 @@
     [Parameter] public bool Mud { get; set; }
 
     private const double ChartWidth = 1000, ChartHeight = 380;
-    private static readonly ViewportSize GridHeight = 260;
+    private static readonly ViewportSize GridHeight = 236;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private static Func<object, string> Money => v => ((decimal)v).ToString("#,##0.00;-#,##0.00", Invariant);

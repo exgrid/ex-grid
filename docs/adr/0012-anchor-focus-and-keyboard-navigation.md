@@ -426,6 +426,13 @@ handlers ([ADR-0004](./0004-cap-the-cells-touched-per-frame.md)'s economy).
   ([ADR-0001](./0001-consumer-pushes-the-window-grid-does-not-fetch.md)). A range taller than the
   Window will move the Focus onto rows that have not been fetched. The Focus cell is a Placeholder
   meanwhile, so **editing does not start until the data arrives**.
+  *(2026-12-24: an undo or a redo that takes the Focus to such a row holds what is typed after it until the row
+  is there,
+  [ADR-0790](./0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md) section 8.)*
+  *(2026-12-25: so does typing itself. What is typed on a Focus whose row is not in hand, scrolled away from or still
+  being read, brings the cell into view and waits for the row, in
+  [ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+  section of that date. It was dropped without a word until then.)*
 - **A change of the Row Sequence Version discards the Focus and Extent too** (ADR-0011 drops
   the whole selection; a change that leaves the visible sequence identical keeps it —
   [ADR-0023](./0023-filter-and-sort-semantics-of-the-reference-implementation.md)).
@@ -511,6 +518,9 @@ tell a click from the start of a drag, and here it differs from a Heading:
 a cell and an Interactive cell, and before the way out: with a copy outlined, Escape removes the
 outline and does nothing else, and the next Escape releases Tab and raises `OnLeave` as before.
 Excel's Escape ends copy mode in the same place.
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 3: the Copy Notice is a layer above that one. While a copy is under way Escape cancels it; once the notice says what
+became of the copy, Escape takes the notice away. Either does nothing else.)*
 
 ## Added after a run under Citrix: a reveal is repainted *(2026-10-08, decided with the user)*
 
@@ -645,3 +655,10 @@ own coordinate space: the press's offset in it, less the scroll offset and the h
 in the readable box, which is what the rows' box's offsets give after the arithmetic. Outside the readable
 box it is no press on a cell. These are the browser's facts about the event, as the offsets of a press on
 the rows' box are, and no layout is read.
+
+*(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* **F6 on a row whose Row Panel is open puts the
+keyboard in the panel, and Shift+F6 brings it back**, as they go from pane to pane in Excel. On any other row, and in a grid whose page gives no panel, F6 is the
+browser's as before. Tab stays the Selection's, and Escape the way out of the grid.
+
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) section 3.)* **The Focus may be a Merged Cell**, held as its first cell and painted round all of it.
+An arrow leaves from the edge it points to, along the row or the column the Focus came by; Shift with an arrow goes on until the range changes; Enter and Tab inside a range visit it once. The Viewport shows it whole where it has the room, and otherwise the part the move came in by.

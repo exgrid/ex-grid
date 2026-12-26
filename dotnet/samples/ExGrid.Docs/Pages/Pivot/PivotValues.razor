@@ -3,7 +3,7 @@
 
 
 <DocsPage Product="ExPivot" Title="Values"
-          Lead="What a cell holds: a Value Field's Aggregation over the records where its row and column meet, shown as itself or as a share of a total, in the number format you choose.">
+          Lead="What a cell holds: a Value Field's Aggregation over the records where its row and column meet, shown as itself, a share, a difference, a running total or a rank, in the number format you choose.">
 
     <DocsSection Title="Aggregations">
         <p>
@@ -16,6 +16,7 @@
             <li><strong>Sum</strong>, <strong>Average</strong>, <strong>Max</strong>, <strong>Min</strong> and <strong>Product</strong> of the numbers.</li>
             <li><strong>Count</strong> counts every value that is not Blank, numbers or not (Excel's <code>COUNTA</code>); <strong>Count Numbers</strong> counts the numbers only (<code>COUNT</code>).</li>
             <li><strong>StdDev</strong> and <strong>Var</strong> are the sample statistics, of two or more numbers; <strong>StdDevp</strong> and <strong>Varp</strong> the population ones.</li>
+            <li><strong>Distinct Count</strong> and <strong>Median</strong> are <a href="expivot/values#distinct-count-and-median">below</a>.</li>
             <li>
                 A total is aggregated from its records, never from the totals below it: the Average of a
                 region is the average of its sales, not the average of its countries' averages.
@@ -23,8 +24,8 @@
         </ul>
         <p>
             Values may hold several Value Fields, the same field more than once. They stand side by side
-            under <strong>Σ Values</strong>, innermost in Columns; set <code>PivotLayout.ValuesAxis</code> to
-            <code>PivotAxis.Rows</code>, or drag Σ Values to Rows, to stack them instead. Each is captioned as
+            under <strong>Σ Values</strong>, innermost in Columns, and can stand
+            <a href="expivot/values#where-the-values-stand">elsewhere</a>. Each is captioned as
             Excel captions it: <code>Sum of Revenue</code>, and <code>Count of Revenue</code> for Count and Count
             Numbers alike; a caption a second one would repeat takes the next free number, <code>Count of
             Revenue2</code>. <code>Caption</code> gives a Value Field a name of its own, Excel's <em>Custom
@@ -56,15 +57,219 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Distinct Count and Median">
+        <p>
+            <strong>Distinct Count</strong> counts each value once: how many customers bought, where Count says how many
+            orders there were. <strong>Median</strong> is the middle number, which a few very large sales do not move as
+            they move the average. Both are in Value Field Settings' list, for a source in the browser and one on a
+            server alike.
+        </p>
+        <ul>
+            <li>
+                A total is counted from its records too. A day with a sale in two regions is one day in the grand
+                total, so the total is less than the regions added up.
+            </li>
+            <li>
+                Values are the same where the report would show them as one Item: text whatever its case, numbers by
+                their value. <strong>Blank is not counted</strong>, as Count does not count it. Excel's own Distinct
+                Count, of a PivotTable on the Data Model, counts Blank as one more value.
+            </li>
+            <li>
+                The Median of an even number of records is the average of the two in the middle, exact for decimals.
+                Over values with no number among them it is <code>#NUM!</code>, as Excel's <code>MEDIAN</code> is, and
+                over Blanks alone it is empty.
+            </li>
+            <li>
+                A source on a server sends the values themselves with how often each occurs, so a field in which nearly every
+                record differs makes a large answer. A source of your own says in its <code>Features</code> which
+                Aggregations it answers, and the user is offered only those.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DistinctAndMedian)" Mud="typeof(DistinctAndMedianMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Your own aggregations">
+        <p>
+            Some figures are no sum of others. The average price of a region is its revenue over its units, not the average
+            of its countries' prices, and a report that averaged them would look right and be wrong. A <strong>Custom
+            Aggregation</strong> says such a figure as arithmetic over Aggregations: <em>Average price</em> is Sum of Revenue
+            divided by Sum of Units. Every cell, subtotal and grand total computes it from its own records.
+        </p>
+        <ul>
+            <li>
+                <code>CustomAggregations</code> (<code>customAggregations</code> in TypeScript) lists those your users may
+                choose, after Excel's own in Value Field Settings. Each may name the fields it is offered on, and the number
+                format it brings.
+            </li>
+            <li>
+                An expression reads any Aggregation, of a field you name (<code>PivotExpression.Sum("Units")</code>) or of
+                the Value Field's own (<code>PivotExpression.Max()</code>), and has <code>+ - * /</code>, numbers,
+                <code>Power</code>, <code>Largest</code>, <code>Smallest</code>, <code>Abs</code>, <code>Sqrt</code>,
+                <code>Ln</code> and <code>Exp</code>.
+            </li>
+            <li>
+                It is data and not a function. The layout carries it whole, so a saved report keeps its figures, a server
+                computes the same ones without your code, and an AI writes one through <code>draw_board</code>. A report
+                saved before you changed the list shows what it was saved with.
+            </li>
+            <li>
+                A cell with no value at all is empty. In a cell with some, a missing one counts as 0, as a blank cell does
+                in an Excel formula. Dividing by 0 is <code>#DIV/0!</code>, and what has no answer, such as the square root
+                of a negative number, is <code>#NUM!</code>.
+            </li>
+            <li>
+                What is computed of each record first, such as price times units where the data has no revenue, is a field
+                you declare on the source. A percentile cannot be said this way, except the
+                <a href="expivot/values#distinct-count-and-median">Median</a>.
+            </li>
+        </ul>
+        <p>
+            In the Example, open the arrow of <em>Sum of Revenue</em> in Values, choose <em>Value Field Settings…</em>, and
+            pick <em>Margin</em> under <em>Summarize value field by</em>.
+        </p>
+        <DocsExample Builtin="typeof(CustomAggregations)" Mud="typeof(CustomAggregationsMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Where the values stand">
+        <p>
+            With two or more Value Fields, <strong>Σ Values</strong> is an entry of Columns, below the fields there:
+            each year has its Revenue and its Units side by side. Set <code>PivotLayout.ValuesAxis</code> to
+            <code>PivotAxis.Rows</code>, or drag Σ Values to Rows, and they are stacked under each Item instead.
+        </p>
+        <p>
+            Σ Values can stand above other fields too. Drag it, or use <em>Move Up</em> and the commands beside it in its
+            menu, or set <code>ValuesPosition</code> (<code>valuesPosition</code>), the number of fields of its axis that
+            stand before it. The report is then divided into one block for each Value Field, headed by its caption, and
+            the fields below Σ Values are laid out in each:
+        </p>
+        <ul>
+            <li>Over the years, all of Revenue comes first and then all of Units, so one figure's years stand side by side.</li>
+            <li>
+                An Item above Σ Values has a subtotal for each Value Field, at the bottom of its group. The grand totals
+                stand together after the last block, <code>Total Sum of Revenue</code> and <code>Total Sum of Units</code>.
+            </li>
+            <li>An Item collapsed in one block is collapsed in all of them.</li>
+            <li>
+                A field you tick, or send to the Area from its menu, goes above an innermost Σ Values; one you drop below
+                Σ Values goes inside its blocks.
+            </li>
+        </ul>
+        <p>
+            No figure changes with the place, and a source is not asked anything new. A layout that names a position is
+            saved as version 3 of its JSON, which an ExPivot before this feature refuses rather than show Σ Values
+            somewhere else.
+        </p>
+        <DocsExample Builtin="typeof(ValuesApart)" Mud="typeof(ValuesApartMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Drag <em>Σ Values</em> below Year in the pane, or open its menu and choose <em>Move Down</em>, to put
+            each year's Revenue and Units side by side.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Show Values As">
         <p>
-            <code>ShowValuesAs</code> shows each aggregated value as a share of a total, after aggregation:
-            <strong>% of Grand Total</strong>, <strong>% of Column Total</strong> or <strong>% of Row Total</strong>.
-            A Value Field with no number format of its own is then shown as <code>0.00%</code>.
+            <code>ShowValuesAs</code> shows each aggregated value as something else, after aggregation: a share of a
+            total, a difference, a running total, a rank. It is Excel's <em>Show Values As</em>, with Excel's fifteen
+            choices, and the user picks one in <em>Value Field Settings…</em>. The same field can stand in Values
+            several times, each shown its own way.
         </p>
+        <ul>
+            <li>
+                <strong>A share of a total</strong>: % of Grand Total, % of Column Total and % of Row Total; % of Parent
+                Row Total and % of Parent Column Total, the total one level up; and % of Parent Total, the total of the
+                Item you name the field of.
+            </li>
+            <li>
+                <strong>Against another Item</strong>: % Of, Difference From and % Difference From compare each value
+                with the one before it, the one after it, or one Item, such as every month with January.
+            </li>
+            <li>
+                <strong>Along a field's Items</strong>: Running Total In and % Running Total In add the values up in the
+                order the report shows them, and Rank Smallest to Largest and Rank Largest to Smallest number them.
+            </li>
+            <li>
+                <strong>Index</strong>: the weight of a value among its row's and its column's totals.
+            </li>
+        </ul>
         <DocsExample Builtin="typeof(ShowValuesAs)" Mud="typeof(ShowValuesAsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Revenue, and the same revenue as each region's share of its year.
         </DocsExample>
+        <p>
+            The second and the third groups, and % of Parent Total, are calculated in a <strong>Base Field</strong>, a
+            field in Rows or Columns: <code>BaseField</code>. The three that compare also name a <strong>Base
+            Item</strong>: <code>BaseItem</code>, which is <code>PivotBaseItem.Previous</code>,
+            <code>PivotBaseItem.Next</code> or <code>PivotBaseItem.Of(…)</code> an Item (in TypeScript
+            <code>'previous'</code>, <code>'next'</code> or the Item's key). <em>Value Field Settings…</em> shows both
+            lists under <em>Show values as</em> while the calculation takes them.
+        </p>
+        <ul>
+            <li>
+                <strong>Each parent apart.</strong> With Year above Month, a running total in Month starts again every
+                January, a rank is a month's place in its own year, and January has no month before it. A total above
+                the Base Field's Items shows nothing.
+            </li>
+            <li>
+                <strong>Nothing to compare with.</strong> The first Item for the one before, the last for the one after
+                and the Base Item itself show no difference, and 100% as a share. A Base Item the report does not show
+                under the same parent gives <code>#N/A</code>, and so does a Base Field that stands in neither Rows nor
+                Columns. A value that is missing has no share of its Base Item: <code>#NULL!</code>.
+            </li>
+            <li>
+                <strong>Added up as shown.</strong> A running total adds the figures the cells would show without it: of
+                averages, it is a sum of averages.
+            </li>
+            <li>
+                <strong>Formats.</strong> A Value Field with no number format of its own is shown as <code>0.00%</code>
+                when its calculation is a percentage, and in General otherwise.
+            </li>
+            <li>
+                <strong>Sorting.</strong> A sort by a Value Field shown as one of these, the shares of the grand, the
+                column and the row total aside, goes by the value under the calculation.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(MonthByMonth)" Mud="typeof(MonthByMonthMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by month, its change from the month before, the year to date, and each month's rank in its year. Open
+            <em>Change</em>'s menu in Values and choose <em>Value Field Settings…</em> to compare with another month, or
+            by Year.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Conditional formatting">
+        <p>
+            <strong>Conditional Formatting…</strong> gives a value field's figures a look by what they are: a data bar, a colour
+            scale, an icon set, the top or bottom figures, those above or below the average, those compared with a number, and
+            cells with an error. It is in the value field's menu in Values, and in the menu of a right click on one of its
+            figures. The panel lists the field's rules, the first winning where two set the same part of a look.
+        </p>
+        <ul>
+            <li>
+                <strong>A rule belongs to the value field, not to cells.</strong> It holds on when the report is pivoted,
+                filtered or refreshed, and it is saved with the layout (<code>ConditionalFormats</code>,
+                <code>conditionalFormats</code> in TypeScript). An AI asks for one through <code>draw_board</code>.
+            </li>
+            <li>
+                <strong>Totals take no part unless you say so.</strong> A grand total is the sum of the others: in one scale
+                with them it would take the darkest colour and leave every other cell pale. A rule over all cells is
+                <code>AllCells</code> (<code>cells: 'all'</code>).
+            </li>
+            <li>
+                A rule judges the figure the cell shows, so under <em>Show Values As</em> it is the percentage or the
+                difference. An empty cell takes no look, whatever text it shows.
+            </li>
+            <li>
+                The lowest, the highest and the average are those of the whole report, not of the rows on screen. Where the
+                rows of a report arrive in parts, from a server that sends no such figures, a rule that needs them is not
+                judged, and the pivot says so.
+            </li>
+            <li>
+                A rule that sets a fill and no font colour paints its text black or white, whichever reads better on it, so
+                the figure can be read in a dark theme too.
+            </li>
+            <li>An Excel file written from the report has the figures without these looks.</li>
+        </ul>
+        <p>
+            In the Example, right-click a figure under <em>Sum of Profit</em> and choose <em>Conditional Formatting…</em>.
+        </p>
+        <DocsExample Builtin="typeof(ConditionalFormats)" Mud="typeof(ConditionalFormatsMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Number formats and ####">

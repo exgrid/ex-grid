@@ -1,5 +1,6 @@
 import { createGrid, type GridHandle, type GridOptions } from '@ex-grid/core';
 import type { PivotShowDetailsEvent } from './details';
+import { pivotContains } from './parts';
 import { PivotView, type PivotViewOptions } from './pivot-view';
 
 /** An ExPivot drawn into an element, handed back by {@link createPivot}. */
@@ -21,6 +22,10 @@ export interface PivotHandle {
      * report's next one while the report draws none, and a grid being made for a part it mounted before placing it,
      * which meanwhile holds every grid. */
     holdSettled(element: Element): () => void;
+    /** Gives the keyboard to the grid `element` stands in, as `gridAround` finds it, from contents of a Chrome's that held it
+     * as they went; a control the pivot owes it to, such as a field's entry .NET has not drawn yet, still takes it once it
+     * stands (ADR-0410 section 5). */
+    returnKeyboard(element: Element): void;
     /** Stops the pivot: it asks and hears nothing more, and empties its element. The source stays the
      * Consumer's. */
     destroy(): void;
@@ -39,6 +44,7 @@ export function createPivot(element: HTMLElement, options: PivotViewOptions): Pi
         openDetails: (event: PivotShowDetailsEvent) => { view.openDetails(event); },
         gridAround: (within: Element) => grids.around(within),
         holdSettled: (within: Element) => grids.holdSettled(within),
+        returnKeyboard: (within: Element) => { view.keepingOwed(() => { grids.around(within)?.focus(); }); },
         destroy: () => { view.destroy(); },
     });
 }
@@ -119,6 +125,8 @@ export class PivotGrids {
     // The Input Root an element stands in: the pivot's, or a Show Details grid's; undefined for one outside the pivot,
     // or not yet in the document.
     #inputRootOf(element: Element): HTMLElement | undefined {
+        // The Field List at its place on the page is the pivot's Input Root's (ADR-0784).
+        if (!this.#pivot.contains(element) && pivotContains(this.#pivot, element)) return this.#pivot;
         const around = element.parentElement?.closest<HTMLElement>('[data-ex-input-root]');
         return around === null || around === undefined || !this.#pivot.contains(around) ? undefined : around;
     }

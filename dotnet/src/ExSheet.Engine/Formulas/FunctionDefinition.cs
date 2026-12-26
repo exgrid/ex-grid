@@ -68,6 +68,9 @@ internal enum ThreeDArgument
     /// <summary>Read as one range across its span, Sheet by Sheet in tab order: <c>SUM</c> and its kin.</summary>
     Range,
 
+    /// <summary>Read across its span as <see cref="Range"/> is, by <c>CONCAT</c> and <c>TEXTJOIN</c>, which take no union (ADR-0834).</summary>
+    TextRange,
+
     /// <summary>Handed on as it is, to be read by what the call stands in: <c>IF</c>'s and <c>CHOOSE</c>'s values.</summary>
     HandOn,
 
@@ -80,6 +83,12 @@ internal enum ThreeDArgument
     /// Handed on to one, it is <c>#VALUE!</c> there too.
     /// </summary>
     OneSheet,
+
+    /// <summary>
+    /// Of a function admitted from Microsoft's documentation, Excel has not been asked it: the Formula is
+    /// refused (ADR-0840 §4).
+    /// </summary>
+    Unasked,
 }
 
 /// <summary>One call of a function: its argument nodes, evaluated only when the function asks (so <c>IF</c> is lazy, as in Excel).</summary>
@@ -88,6 +97,11 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     public Evaluator Evaluator { get; } = evaluator;
 
     public int Count => arguments.Count;
+
+    /// <summary>The arguments computed before the function asks for them, or kept for the call's other elements (ADR-0836); <see langword="null"/> where none are.</summary>
+    public Func<int, Operand>? Computed { get; init; }
+
+    private Operand Evaluated(int index) => Computed is { } computed ? computed(index) : Evaluator.Operand(arguments[index]);
 
     /// <summary>
     /// Argument <paramref name="index"/>, evaluated. One that holds a kept blank
@@ -109,7 +123,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// </summary>
     public Operand Operand(int index)
     {
-        var operand = Admitted(index, Evaluator.Operand(arguments[index]));
+        var operand = Admitted(index, Evaluated(index));
         return operand.KeptBlank ? Evaluator.Refuse() : operand;
     }
 
@@ -125,22 +139,28 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// <c>VLOOKUP</c>, <c>HLOOKUP</c> and <c>XLOOKUP</c> answer where they never read it, answers by
     /// agreement that no run read; each refuses the Formula where its readings part.
     /// </summary>
-    public Operand KeepingBlanks(int index) => Admitted(index, Evaluator.Operand(arguments[index]));
+    public Operand KeepingBlanks(int index) => Admitted(index, Evaluated(index));
 
     /// <summary>
     /// What a 3D Reference given as argument <paramref name="index"/> is to the function called, as Excel
-    /// answered (<see cref="FunctionDefinition.ThreeD"/>, ADR-0331 §7); any other operand as it is. Every
+    /// answered (<see cref="FunctionDefinition.ThreeD"/>, ADR-0331 §7); any other operand but a <c>LAMBDA</c> as it is. Every
     /// door an argument comes in by passes through here, so a 3D Reference reaches only a function that
     /// reads it as a range, or hands it on.
     /// </summary>
     private Operand Admitted(int index, Operand operand)
     {
-        if (operand.Kind != OperandKind.ThreeD) return operand;
-        return (ThreeD?.Invoke(index, arguments.Count) ?? ThreeDArgument.Value) switch
+        // A LAMBDA is handed on by the functions that hand a value on, and no page says what any other makes of one (ADR-0845).
+        if (operand.Kind == OperandKind.Lambda) return ThreeD?.Invoke(index, arguments.Count) == ThreeDArgument.HandOn ? operand : Evaluator.Refuse();
+        if (operand.Kind is not (OperandKind.ThreeD or OperandKind.Union)) return operand;
+        var policy = ThreeD?.Invoke(index, arguments.Count) ?? ThreeDArgument.Value;
+        // A union is read where Excel documents one, by what reads numbers of many ranges, and handed on by IF and CHOOSE (ADR-0834).
+        if (operand.Kind == OperandKind.Union) return policy is ThreeDArgument.Range or ThreeDArgument.HandOn ? operand : Evaluator.Refuse();
+        return policy switch
         {
-            ThreeDArgument.Range => operand,
+            ThreeDArgument.Range or ThreeDArgument.TextRange => operand,
             ThreeDArgument.HandOn => operand.HandOn(),
             ThreeDArgument.ValueError or ThreeDArgument.OneSheet => Formulas.Operand.Of(ErrorValue.Value),
+            ThreeDArgument.Unasked => Evaluator.Refuse(),
             _ => Formulas.Operand.Of(Evaluator.ScalarOf(operand)!.Value),
         };
     }
@@ -158,14 +178,14 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// </summary>
     public Operand OneValue(int index)
     {
-        var operand = Admitted(index, Evaluator.Operand(arguments[index]));
+        var operand = Admitted(index, Evaluated(index));
         return operand is { KeptBlank: true, Kind: OperandKind.Array } ? Evaluator.Refuse() : operand;
     }
 
     /// <summary>The argument's syntax, when a function must distinguish a literal Reference from a computed one.</summary>
     public Node Argument(int index) => arguments[index];
 
-    /// <summary>For <c>RAND</c> and <c>RANDBETWEEN</c>: which of the Formula's draws this call is, counted in its text (ADR-0180).</summary>
+    /// <summary>For <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c>: which of the Formula's draws this call is, counted in its text (ADR-0180).</summary>
     public int Place { get; init; }
 
     /// <summary>
@@ -173,8 +193,11 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// it is read, so a kept blank is counted in the extent, as Excel's <c>ROWS</c> counted
     /// <c>UNIQUE</c>'s (UNIQUE-011, 012), never refused.
     /// </summary>
-    public Operand Measured(int index) => Admitted(index, Evaluator.Operand(arguments[index]));
+    public Operand Measured(int index) => Admitted(index, Evaluated(index));
+
+    /// <summary>Argument <paramref name="index"/> as a function to call with <paramref name="count"/> arguments (<see cref="Evaluator.TryFunction"/>), or the failure (ADR-0845).</summary>
+    public bool TryLambda(int index, int count, out Lambda lambda, out Operand failure) => Evaluator.TryFunction(arguments[index], count, out lambda, out failure);
 
     /// <summary>Whether argument <paramref name="index"/> was given and not left empty (<see cref="MissingNode.IsEmpty"/>).</summary>
-    public bool Has(int index) => index < arguments.Count && !MissingNode.IsEmpty(arguments[index]);
+    public bool Has(int index) => index < arguments.Count && !Evaluator.IsLeftEmpty(arguments[index]);
 }

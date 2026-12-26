@@ -32,20 +32,23 @@ internal static class CsvLoad
         var builder = new SnapshotColumnsBuilder(options, cancellationToken);
         var read = new CsvRead(plan, builder);
         var total = Remaining(stream);
+        using var file = await CsvBytes.OpenAsync(stream, plan.Schema.Encoding, total, options?.MaxUnpackedBytes ?? SnapshotLoadOptions.DefaultMaxUnpackedBytes, cancellationToken).ConfigureAwait(false);
+        var text = file.Text;
 
         // A stream that knows its length gets no larger a buffer than it needs, and a byte more, so
         // that the read that fills it finds the end too.
-        var size = total is { } known && known < bufferSize ? (int)known + 1 : bufferSize;
+        var size = file.IsAsItIs && total is { } known && known < bufferSize ? (int)known + 1 : bufferSize;
         var buffer = new byte[Math.Max(4, size)];
-        var (end, eof) = await FillAsync(stream, buffer, 0, cancellationToken).ConfigureAwait(false);
-        var start = Preamble(buffer.AsSpan(0, end), plan.Schema.Encoding, out var encoding);
-        read.Begin(encoding);
-        long consumed = start;
+        // The text's own bytes, the file's progress is told in, but where they are not the file's.
+        var consumed = file.Read;
+        read.Begin(file.Encoding);
+        var (end, eof) = await FillAsync(text, buffer, 0, cancellationToken).ConfigureAwait(false);
+        var start = 0;
         while (true)
         {
             var status = read.Parse(buffer.AsSpan(start, end - start), eof, out var used);
             start += used;
-            consumed += used;
+            consumed = file.IsAsItIs ? consumed + used : file.Read;
             await builder.CheckpointAsync(consumed, total).ConfigureAwait(false);
             if (status == ParseStatus.Done)
                 break;
@@ -63,7 +66,7 @@ internal static class CsvLoad
                         throw read.TooLong();
                     Array.Resize(ref buffer, (int)Math.Min(MaxRecordBytes, buffer.Length * 2L));
                 }
-                (end, eof) = await FillAsync(stream, buffer, end, cancellationToken).ConfigureAwait(false);
+                (end, eof) = await FillAsync(text, buffer, end, cancellationToken).ConfigureAwait(false);
             }
         }
         read.Finish();
@@ -97,24 +100,6 @@ internal static class CsvLoad
         }
         return (end, false);
     }
-
-    /// <summary>
-    /// The length of the byte-order mark the file begins with, and the encoding it is read in: UTF-8
-    /// after UTF-8's mark, whatever the Schema declares, and the declared encoding otherwise. A file
-    /// that begins with UTF-16's mark is refused, since a CSV is read only in UTF-8 or Shift-JIS.
-    /// </summary>
-    internal static int Preamble(ReadOnlySpan<byte> head, CsvEncoding declared, out CsvEncoding encoding)
-    {
-        if (head.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
-        {
-            encoding = CsvEncoding.Utf8;
-            return 3;
-        }
-        if (head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || head.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
-            throw new SnapshotException(null, null, $"The file begins with UTF-16's byte-order mark; a CSV is read in UTF-8 or Shift-JIS, and the Schema declares {declared.Name}.");
-        encoding = declared;
-        return 0;
-    }
 }
 
 /// <summary>Where a batch of records left the load.</summary>
@@ -144,7 +129,7 @@ internal sealed class CsvRead : IFieldContext
 
     private readonly CsvPlan plan;
     private readonly ColumnBuilder[] targets;
-    private readonly CsvTokenizer tokenizer;
+    private CsvTokenizer tokenizer;
     private readonly int[] fieldOf;
     private readonly long[] lines = new long[Batch];
     private FieldReader[] readers = [];
@@ -152,6 +137,11 @@ internal sealed class CsvRead : IFieldContext
     private string[]? header;
     private int expectedFields = -1;
     private bool headerPending;
+    private int linesToSkip;
+
+    /// <summary>The line of the first empty line after the last record read, where a record has more than one
+    /// field, or 0: refused once a record follows it, and not a record when none does.</summary>
+    private long emptyLine;
 
     public CsvRead(CsvPlan plan, SnapshotColumnsBuilder builder)
     {
@@ -172,13 +162,16 @@ internal sealed class CsvRead : IFieldContext
         }
         if (plan.KeyOrdinal >= 0)
             builder.Key(plan.Columns[plan.KeyOrdinal].Name);
-        tokenizer = new CsvTokenizer(plan.Separator);
+        tokenizer = new CsvTokenizer(plan.Form, plan.Schema.Encoding);
+        linesToSkip = plan.Schema.SkipLines;
         fieldOf = new int[targets.Length];
         headerPending = plan.Schema.HasHeader;
         Encoding = plan.Schema.Encoding;
     }
 
     public CsvEncoding Encoding { get; private set; }
+
+    public CsvForm Form => plan.Form;
 
     /// <summary>The data records read.</summary>
     public int Rows { get; private set; }
@@ -189,6 +182,8 @@ internal sealed class CsvRead : IFieldContext
     /// <summary>Starts reading in <paramref name="encoding"/>, which the file's preamble settled.</summary>
     public void Begin(CsvEncoding encoding)
     {
+        if (encoding != Encoding)
+            tokenizer = new CsvTokenizer(plan.Form, encoding);
         Encoding = encoding;
         readers = new FieldReader[targets.Length];
         for (var c = 0; c < targets.Length; c++)
@@ -201,8 +196,26 @@ internal sealed class CsvRead : IFieldContext
     {
         var pos = 0;
         consumed = 0;
+        for (; linesToSkip > 0; linesToSkip--, Line++)
+        {
+            if (!CsvTokenizer.LineAfter(data, pos, final, out var after))
+            {
+                consumed = pos;
+                return ParseStatus.NeedMore;
+            }
+            if (pos == data.Length)
+                break;
+            pos = after;
+        }
         if (headerPending)
         {
+            if (!Skip(data, ref pos, final))
+            {
+                consumed = pos;
+                return ParseStatus.NeedMore;
+            }
+            // What is skipped is read, whatever the header comes to.
+            consumed = pos;
             var cut = tokenizer.Cut(data, pos, final, out var next);
             if (cut == CutResult.NeedMore)
                 return ParseStatus.NeedMore;
@@ -225,6 +238,11 @@ internal sealed class CsvRead : IFieldContext
         var miscounted = false;
         while (records < Batch)
         {
+            if (!Skip(data, ref pos, final))
+            {
+                status = ParseStatus.NeedMore;
+                break;
+            }
             var cut = tokenizer.Append(data, pos, final, out var next);
             if (cut == CutResult.NeedMore)
             {
@@ -244,7 +262,15 @@ internal sealed class CsvRead : IFieldContext
             var count = tokenizer.FieldCount;
             if (expectedFields < 0)
                 Place(count);
-            if (count != expectedFields)
+            if (expectedFields != 1 && tokenizer.IsEmptyLine)
+            {
+                if (emptyLine == 0)
+                    emptyLine = Line;
+                Line++;
+                pos = next;
+                continue;
+            }
+            if (count != expectedFields || emptyLine != 0)
             {
                 miscounted = true;
                 break;
@@ -256,12 +282,24 @@ internal sealed class CsvRead : IFieldContext
 
         if (records > 0)
             ReadBatch(data, records);
+        if (emptyLine != 0 && (malformed || miscounted))
+            throw Empty();
         if (malformed)
             throw Malformed(data);
         if (miscounted)
             throw FieldCount(tokenizer.FieldCount);
         consumed = pos;
         return status;
+    }
+
+    /// <summary>Passes over the lines before the next record that the Schema skips; false when the bytes at
+    /// hand end inside one.</summary>
+    private bool Skip(ReadOnlySpan<byte> data, ref int pos, bool final)
+    {
+        var whole = tokenizer.Skip(data, pos, final, out var next, out var lines);
+        pos = next;
+        Line += lines;
+        return whole;
     }
 
     /// <summary>
@@ -292,7 +330,7 @@ internal sealed class CsvRead : IFieldContext
     public void Finish()
     {
         if (headerPending)
-            throw new SnapshotException(null, null, "The file is empty.");
+            throw new SnapshotException(null, null, Line == 1 ? "The file is empty." : "The file holds no header: every line of it is skipped.");
     }
 
     /// <summary>A refusal of the record at hand — the one after the last read — in <paramref name="column"/>.</summary>
@@ -305,6 +343,8 @@ internal sealed class CsvRead : IFieldContext
     /// <summary>The refusal of a record longer than <see cref="CsvLoad.MaxRecordBytes"/>.</summary>
     public SnapshotException TooLong()
     {
+        if (emptyLine != 0)
+            return Empty();
         var reason = $"is longer than {CsvLoad.MaxRecordBytes >> 20} MiB, which no spreadsheet writes; a quote may be left open";
         return headerPending
             ? new SnapshotException(null, null, string.Create(CultureInfo.InvariantCulture, $"The header {reason} (line {Line:N0})."))
@@ -397,10 +437,17 @@ internal sealed class CsvRead : IFieldContext
 
     private SnapshotException FieldCount(int count)
     {
-        var source = header is null ? "the first record" : "the header";
-        if (count == 1 && tokenizer.Length(0) == 0 && tokenizer.Flags(0) == 0)
-            return Refuse(null, $"the line is empty, where {source} has {Fields(expectedFields)}");
-        return Refuse(null, string.Create(CultureInfo.InvariantCulture, $"the record has {Fields(count)} where {source} has {expectedFields:N0}"));
+        return Refuse(null, string.Create(CultureInfo.InvariantCulture, $"the record has {Fields(count)} where {Counted} has {expectedFields:N0}"));
+    }
+
+    /// <summary>What says how many fields a record has.</summary>
+    private string Counted => header is null ? "the first record" : "the header";
+
+    /// <summary>The refusal of an empty line that a record follows.</summary>
+    private SnapshotException Empty()
+    {
+        Line = emptyLine;
+        return Refuse(null, $"the line is empty, where {Counted} has {Fields(expectedFields)}");
     }
 
     private SnapshotException Malformed(ReadOnlySpan<byte> data)
@@ -427,14 +474,7 @@ internal sealed class CsvRead : IFieldContext
         if ((tokenizer.Flags(field) & CsvTokenizer.Doubled) == 0)
             return content;
         var unescaped = new byte[content.Length];
-        var written = 0;
-        for (var i = 0; i < content.Length; i++)
-        {
-            unescaped[written++] = content[i];
-            if (content[i] == CsvTokenizer.Quote)
-                i++;
-        }
-        return unescaped.AsSpan(0, written);
+        return unescaped.AsSpan(0, plan.Form.Undouble(content, unescaped));
     }
 
     private static string Fields(int count) => count == 1 ? "1 field" : string.Create(CultureInfo.InvariantCulture, $"{count:N0} fields");

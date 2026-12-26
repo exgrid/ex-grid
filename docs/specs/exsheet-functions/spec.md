@@ -1,9 +1,8 @@
 # ExSheet's function catalogue
 
-Status: done — but for [ticket 13](issues/13-financial-iteration.md) (`needs-info`): `IRR`, `XIRR` and
-`RATE` are Blocked, since no algorithm reproduces Excel's, and are not pursued for now; and `NPV` is
-Blocked with them since the area pass of 2026-10-12, since no evaluation searched gives every double
-Excel gave for it (ADR-0202's note of that date). And but for
+Status: done — `IRR`, `XIRR`, `RATE` and `NPV`, Blocked until 2026-12-24 since no algorithm reproduces Excel's last
+digits, answer the exact value by the user's decision of that date (ADR-0844,
+[ticket 13](issues/13-financial-iteration.md)) — but for
 tickets [07](issues/07-log-and-trigonometry.md) and [16](issues/16-subtotal-and-aggregate.md)
 (`ready-for-human`): the `uncertain` cases the seventeenth run's answers led to are asked by an
 `oracle.ps1 -Area` run before the tag (ADR-0208). Tickets 14 to 18,
@@ -93,7 +92,25 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `VAR.S` | Supported | — | |
 | `VAR.P` | Supported | — | |
 | `SUBTOTAL` | Supported | — | Admitted while a Sheet cannot hide a row, behind a test that fails when one can; a cell whose Formula calls `SUBTOTAL` or `AGGREGATE` anywhere is nested and passed over, as Excel does (ADR-0047, 2026-10-10 and 2026-10-12). Ticket 16 |
-| `AGGREGATE` | Supported | — | As `SUBTOTAL`; options 0 to 3 pass over a nested cell and 4 to 7 count it, and a function number for a function the engine does not support (13, 16 to 19) is `#VALUE!`; text or a boolean given as the array holds no number. Ticket 16 |
+| `AGGREGATE` | Supported | — | As `SUBTOTAL`; options 0 to 3 pass over a nested cell and 4 to 7 count it; all nineteen function numbers since ADR-0840; text or a boolean given as the array holds no number. Ticket 16 |
+| `AVERAGEA` | Supported | — | In a range text counts as 0, TRUE as 1 and FALSE as 0 |
+| `MAXA` | Supported | — | As `AVERAGEA` |
+| `MINA` | Supported | — | As `AVERAGEA` |
+| `STDEVA` | Supported | — | As `AVERAGEA` |
+| `STDEVPA` | Supported | — | As `AVERAGEA` |
+| `VARA` | Supported | — | As `AVERAGEA` |
+| `VARPA` | Supported | — | As `AVERAGEA` |
+| `STDEV` | Supported | — | `STDEV.S` under its older name |
+| `STDEVP` | Supported | — | `STDEV.P` under its older name |
+| `VAR` | Supported | — | `VAR.S` under its older name |
+| `VARP` | Supported | — | `VAR.P` under its older name |
+| `RANK` | Supported | — | `RANK.EQ` under its older name |
+| `RANK.AVG` | Supported | — | As `RANK.EQ` |
+| `SUMSQ` | Supported | — | |
+| `SUMX2MY2` | Supported | — | A pair with text, a boolean or a blank is passed over; refused with no pair of numbers |
+| `SUMX2PY2` | Supported | — | As `SUMX2MY2` |
+| `SUMXMY2` | Supported | — | As `SUMX2MY2` |
+| `PERCENTOF` | Supported | — | |
 
 ### Logic and errors
 
@@ -133,6 +150,9 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `COLUMNS` | Supported | — | |
 | `OFFSET` | Supported | — | Volatile (ADR-0124): recalculated after every change, its computed Reference read as it stands |
 | `INDIRECT` | Supported | — | Volatile, as `OFFSET`; A1-style text naming a place on the same Sheet, not rewritten by an insertion; R1C1 text (each R and C a number, an offset in brackets from the Formula's own cell, or none, the own row or column; a cell, a whole row or column, the rectangle two parts of the same kind span, or one cell's Spill Range with `#`), a Linked Table's column as structured text, and `A1#`, as the seventeenth run, the two area passes, run 18a and the oracle run of 2026-10-18 observed and by the rule they settle: an R1C1 offset past the Sheet's edge wraps round to the far side, and parts joined by `:` are joined left to right (`R2:R3C2:C3` is B2:C3); `#VALUE!` by decision for a declared Linked Table's bare name (ADR-0049's rule 2); `#REF!` for text that names no place, R1C1 parts of two kinds joined but a cell then a whole column and a whole row then a cell, an R1C1 row or column number 0 or past the Sheet's edge, `#` after a range, a row or a column or inside a join in either style (`A1:A2#`, `R3#`, `A1#:A2`), and A1 text past the Sheet's edge (`XFE1`) included (ADR-0124, 2026-10-10, 2026-10-12, 2026-10-14 and 2026-10-18) *(2026-10-12, decided with the user: a declared Linked Table's bare name stays `#VALUE!`, in either style; in R1C1 style, a row or column number past the Sheet's edge is `#VALUE!` until Excel is asked; A1 text past the edge stays `#REF!`, as `XFE1` was observed to be)* *(2026-10-18: Excel was asked; the R1C1 number past the edge is `#REF!`)*. Ticket 18 |
+| `LOOKUP` | Supported | — | Both forms. A vector not sorted is refused, but for a number or text above every one in it, which finds the last |
+| `ADDRESS` | Supported | — | A1 and R1C1 styles |
+| `FORMULATEXT` | Supported | — | Its own cell is `#CIRC!`; a cell another's array covers is refused |
 
 ### Math and rounding
 
@@ -156,6 +176,33 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `LOG10` | Supported | — | |
 | `LOG` | Supported | — | Base 10 when left out, through `LOG10`'s logarithm; base 1 is `#DIV/0!`, as Excel's (the seventeenth run, LOG-007) |
 | `PI` | Supported | — | |
+| `CEILING` | Supported | — | As `CEILING.MATH` near a multiple; a significance of 0 is refused |
+| `FLOOR` | Supported | — | As `CEILING` |
+| `CEILING.PRECISE` | Supported | — | `CEILING.MATH` without its mode |
+| `ISO.CEILING` | Supported | — | `CEILING.PRECISE` under its other name |
+| `FLOOR.PRECISE` | Supported | — | `FLOOR.MATH` without its mode |
+| `EVEN` | Supported | — | |
+| `ODD` | Supported | — | |
+| `QUOTIENT` | Supported | — | |
+| `GCD` | Supported | — | |
+| `LCM` | Supported | — | |
+| `FACT` | Supported | — | Exact, rounded once |
+| `FACTDOUBLE` | Supported | — | |
+| `COMBIN` | Supported | — | Exact, rounded once |
+| `COMBINA` | Supported | — | |
+| `PERMUT` | Supported | — | |
+| `PERMUTATIONA` | Supported | — | |
+| `MULTINOMIAL` | Supported | — | |
+| `SQRTPI` | Supported | — | |
+| `SERIESSUM` | Supported | — | |
+| `ROMAN` | Supported | — | All five forms |
+| `ARABIC` | Supported | — | A numeral `ROMAN` writes in none of its forms is refused |
+| `BASE` | Supported | — | |
+| `DECIMAL` | Supported | — | |
+| `MMULT` | Supported | — | Spills |
+| `MDETERM` | Supported | — | Exact, rounded once: Excel leaves a rounding error such as 6.66E-16 where the determinant is 0 |
+| `MINVERSE` | Supported | — | As `MDETERM`; spills |
+| `MUNIT` | Supported | — | Spills |
 
 ### Trigonometry
 
@@ -214,6 +261,13 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `SECOND` | Supported | — | A serial between -1 and 0 is #VALUE! until Excel is asked (SECOND-003), and -1 or below #NUM! |
 | `TODAY` | Supported | — | The Sheet Day: a fixed day, or the day in the Consumer's time zone, or else the browser's; `#GETTING_DATA` until one is known (ADR-0121, ADR-0122) |
 | `NOW` | Supported | — | Volatile, and moved on each minute; the moment in the Sheet's zone (ADR-0124) |
+| `WEEKNUM` | Supported | — | |
+| `ISOWEEKNUM` | Supported | — | |
+| `DAYS360` | Supported | — | US method: a date on February's last day is refused |
+| `NETWORKDAYS.INTL` | Supported | — | |
+| `WORKDAY.INTL` | Supported | — | |
+| `DATEVALUE` | Supported | — | The texts a cell takes as a typed date |
+| `TIMEVALUE` | Supported | — | The texts a cell takes as a typed time |
 
 ### Text
 
@@ -239,6 +293,24 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `TEXT` | Supported | — | Its code in the invariant spelling, under every culture, shown as a cell format shows it (ADR-0120) |
 | `VALUE` | Supported | — | Under the Sheet's culture, as the operators read text (ADR-0124) |
 | `NUMBERVALUE` | Supported | — | Its separators are arguments, so it does not depend on a culture |
+| `CHAR` | Supported | — | 1 to 127; above it the computer's own character set decides, and it is refused |
+| `CODE` | Supported | — | As `CHAR` |
+| `UNICHAR` | Supported | — | |
+| `UNICODE` | Supported | — | |
+| `CLEAN` | Supported | — | |
+| `FIXED` | Supported | — | |
+| `DOLLAR` | Supported | — | Under en-US; refused under another culture |
+| `VALUETOTEXT` | Supported | — | |
+| `ARRAYTOTEXT` | Supported | — | |
+| `ENCODEURL` | Supported | — | |
+| `ASC` | Supported | — | Under a Japanese culture |
+| `DBCS` | Supported | — | As `ASC`; a Japanese Excel names it `JIS` |
+| `TEXTSPLIT` | Supported | — | Without regard to case: ASCII, and characters without case; others are refused |
+| `TEXTBEFORE` | Supported | — | As `TEXTSPLIT` |
+| `TEXTAFTER` | Supported | — | As `TEXTSPLIT` |
+| `REGEXTEST` | Supported | — | PCRE2's patterns, read by ExSheet itself (ADR-0842); what it does not read is refused |
+| `REGEXEXTRACT` | Supported | — | As `REGEXTEST` |
+| `REGEXREPLACE` | Supported | — | As `REGEXTEST` |
 
 ### Financial
 
@@ -247,11 +319,58 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `PMT` | Supported | — | Kept by ADR-0047's exception for `PMT` alone (decided with the user, 2026-10-12): its result may differ from Excel's in its last digits: 23 of the 30 payments Excel was asked differ from ExSheet's by 1 to 11 units in the last place, two of them in the 15th significant digit (note 16), and no evaluation searched gives them all; a Known limitation of 0.1.0 (ADR-0202). Where it answers, the payment is the exact payment rounded once, at the end of each period and at the start (decided with the user, 2026-10-13), held between bounds that decide its double however small the rate (PMT-011, PMT-012; `pmt_exact.py` checked 20,000 inputs against Python's decimal). #VALUE! until Excel is asked where PMT's readings part in kind or beyond the last digits (note 16): at a rate of -1 with periods (PMT-034, PMT-037), below -1 with a whole `nper` or a fraction whose reciprocal is odd (PMT-035, PMT-036; any other fraction is #NUM!), where a quantity a reading computes passes a double's range or falls below its normal numbers (PMT-038 to PMT-044), at a growth below 2^-52 (PMT-045), with no periods at the start (PMT-046), and where a reading magnifies its own roundings more than 2^6 times, as where pv g and fv nearly cancel or `nper` is tiny at the start (PMT-047 to PMT-053). Excel gives a General cell its currency format on entry (the area pass of 2026-10-12 read `$#,##0.00_);[Red]($#,##0.00)` for PMT, PV, FV and NPV); ExSheet gives none |
 | `PV` | Supported | — | `type` is read as a truth value; 1+rate is raised to any `nper` by a power that gives every double and Error Value Excel was observed to give for `PV` and `FV`: squaring, 1 over the power to a negative `nper`, the square root at 0.5, else e^(nper ln(1+rate)), the exponential correctly rounded, as XNPV-013 found Excel's, and the logarithm correctly rounded too (ADR-0047, note of 2026-10-12). Where `PV`'s own observations leave other readings (PV-014, PV-015) and where a correctly rounded logarithm parts from glibc's (PV-016), that is the engine's reading, which those cases ask. At a rate of -1 with an `nper` above 0, #VALUE! until Excel is asked (PV-013) |
 | `FV` | Supported | — | As `PV`, at a rate of -1 too (FV-023 and FV-024 ask where the power is the engine's reading); with both a present value and a payment, the sum as written, which gives Excel's doubles (FV-014, FV-015, FV-019) |
-| `NPV` | Blocked | P3 | Observed: no evaluation searched gives every double Excel gave, to the last bit (NPV-001 to 022, none of 5,796 in `spikes/exsheet-financial-evaluation/`). Refused for 0.1.0 as IRR is (ADR-0202, note of 2026-10-12). Ticket 13 |
+| `NPV` | Supported | — | Exact (ADR-0844) |
 | `XNPV` | Supported | — | Each value divided by 1+rate raised as `PV` raises it to the days over 365, summed from the first: one of the two evaluations that give every observed double (XNPV-001, 004 to 006, 011, 013 to 016). #NUM! at a rate below 0, a check of the rate no evaluation gives: Excel's at -0.5, -1, -1.5 and -2 (XNPV-007 to 010, 012, 017), the engine's at other negative rates (XNPV-020 asks -0.01). #VALUE! at a rate of 0 whose counts and dates are in order (XNPV-019), where the last addition nearly cancels (XNPV-018), and where an Error Value in the rate, the values or the dates fails beside another check that gives another answer (a rate below 0 or of 0, counts that differ, a date before the first wherever it lies, a cell that is not a number, a different Error Value), the order of the checks being unobserved: XNPV reads the rate and every cell before it answers (XNPV-021 to XNPV-030), until Excel is asked. A cell of the values or the dates that is not a number, text, a boolean or a blank, is #VALUE!, whatever else is among them |
-| `IRR` | Blocked | P3 | Observation complete; candidate solvers do not reproduce Excel's root, stopping result and failures to 15 significant digits. Not pursued for now (ADR-0047, 2026-10-10). Ticket 13 |
-| `XIRR` | Blocked | P3 | Observation complete; candidate solvers do not reproduce Excel's root, stopping result and failures to 15 significant digits. Not pursued for now (ADR-0047, 2026-10-10). Ticket 13 |
-| `RATE` | Blocked | P3 | Observation complete; candidate solvers do not reproduce Excel's root, stopping result and failures to 15 significant digits. Not pursued for now (ADR-0047, 2026-10-10). Ticket 13 |
+| `IRR` | Supported | — | Exact, and refused where more than one rate may fit (ADR-0844) |
+| `XIRR` | Supported | — | Exact, and refused where more than one rate may fit (ADR-0844) |
+| `RATE` | Supported | — | Exact, and refused where more than one rate may fit (ADR-0844) |
+| `MIRR` | Supported | — | |
+| `NPER` | Supported | — | |
+| `IPMT` | Supported | — | |
+| `PPMT` | Supported | — | |
+| `CUMIPMT` | Supported | — | |
+| `CUMPRINC` | Supported | — | |
+| `ISPMT` | Supported | — | |
+| `FVSCHEDULE` | Supported | — | |
+| `PDURATION` | Supported | — | |
+| `RRI` | Supported | — | |
+| `EFFECT` | Supported | — | |
+| `NOMINAL` | Supported | — | |
+| `DOLLARDE` | Supported | — | The price is read as its decimal digits are written |
+| `DOLLARFR` | Supported | — | The price is read as its decimal digits are written |
+| `SLN` | Supported | — | |
+| `SYD` | Supported | — | |
+| `DB` | Supported | — | |
+| `DDB` | Supported | — | |
+| `VDB` | Supported | — | A start within a period is refused |
+| `AMORLINC` | Supported | — | |
+| `AMORDEGRC` | Supported | — | The last periods are refused: the page does not say which are raised to 50 and 100 percent |
+| `ACCRINT` | Supported | — | A settlement after the first interest date is refused |
+| `ACCRINTM` | Supported | — | |
+| `COUPDAYBS` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPDAYS` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPDAYSNC` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPNCD` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPNUM` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `COUPPCD` | Supported | — | A maturity at a month's end has its coupons at month ends |
+| `DISC` | Supported | — | |
+| `DURATION` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `INTRATE` | Supported | — | |
+| `MDURATION` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDFPRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDFYIELD` | Supported | — | Exact; the days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDLPRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `ODDLYIELD` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `PRICE` | Supported | — | The days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `PRICEDISC` | Supported | — | |
+| `PRICEMAT` | Supported | — | |
+| `RECEIVED` | Supported | — | |
+| `TBILLEQ` | Supported | — | More than 182 days are refused |
+| `TBILLPRICE` | Supported | — | |
+| `TBILLYIELD` | Supported | — | |
+| `YIELD` | Supported | — | Exact; the days of the period must add up under the basis, or it is refused (ADR-0844) |
+| `YIELDDISC` | Supported | — | |
+| `YIELDMAT` | Supported | — | |
 
 ### Dynamic arrays
 
@@ -266,6 +385,20 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 | `SEQUENCE` | Supported | — | Spills (ADR-0125) |
 | `TRANSPOSE` | Supported | — | Spills (ADR-0125); a blank spills as 0 (TRANSPOSE-004). A blank it keeps is read inside a Formula as `SORT`'s is, which no run has read for `TRANSPOSE` (TRANSPOSE-005 to 007 ask) |
 | `LET` | Supported | — | Names bound inside one Formula, as Excel's keyboard accepts them; a function's name, declared or not, and an R1C1 shape that is no A1 Reference are names, a value may be left empty, and `TRUE`, `FALSE` and a name that reads as an A1 Reference are refused on entry (ADR-0181, the seventeenth run). Ticket 14 |
+| `VSTACK` | Supported | — | A narrower array is filled with `#N/A`; takes a 3D Reference |
+| `HSTACK` | Supported | — | A shorter array is filled with `#N/A`; takes a 3D Reference |
+| `TAKE` | Supported | — | A Reference when given one |
+| `DROP` | Supported | — | A Reference when given one |
+| `CHOOSECOLS` | Supported | — | |
+| `CHOOSEROWS` | Supported | — | |
+| `EXPAND` | Supported | — | |
+| `TOCOL` | Supported | — | |
+| `TOROW` | Supported | — | |
+| `WRAPROWS` | Supported | — | |
+| `WRAPCOLS` | Supported | — | |
+| `TRIMRANGE` | Supported | — | A Reference when given one; a range with nothing in it is refused |
+| `GROUPBY` | Supported | — | One function, or several named ones side by side by `HSTACK` over one column of values. With two fields or more, `total_depth` must be given. Generated headers (`field_headers` 2) are refused (ADR-0846) |
+| `PIVOTBY` | Supported | — | As `GROUPBY`, with one column field and one column of values; headers shown, and a parent's total in `relative_to`, are refused (ADR-0846) |
 
 ### Random
 
@@ -273,6 +406,210 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 |---|---|---|---|
 | `RAND` | Supported | — | Draws from the Sheet Seed, and draws again at each change, never on the clock (ADR-0180). Ticket 15 |
 | `RANDBETWEEN` | Supported | — | As `RAND`; a fractional bound and a bound past 2^53 are `#VALUE!` (ADR-0180). Ticket 15 |
+| `RANDARRAY` | Supported | — | Volatile. The numbers come from the Consumer's seed, as `RAND`'s do (ADR-0180) |
+
+### Statistics
+
+Computed in doubles as Microsoft writes each formula, and refused where its pages leave a case open
+(ADR-0840).
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `PERCENTILE.INC` | Supported | — | |
+| `PERCENTILE.EXC` | Supported | — | |
+| `PERCENTILE` | Supported | — | `PERCENTILE.INC` under its older name |
+| `QUARTILE.INC` | Supported | — | |
+| `QUARTILE.EXC` | Supported | — | |
+| `QUARTILE` | Supported | — | `QUARTILE.INC` under its older name |
+| `PERCENTRANK.INC` | Supported | — | Refused for an `x` just above a number that appears more than once, and over a single number |
+| `PERCENTRANK.EXC` | Supported | — | Refused for an `x` just above a number that appears more than once |
+| `PERCENTRANK` | Supported | — | `PERCENTRANK.INC` under its older name |
+| `MODE.SNGL` | Supported | — | Of several, the first met |
+| `MODE.MULT` | Supported | — | Spills, in the order the numbers are first met |
+| `MODE` | Supported | — | `MODE.SNGL` under its older name |
+| `GEOMEAN` | Supported | — | |
+| `HARMEAN` | Supported | — | |
+| `TRIMMEAN` | Supported | — | |
+| `AVEDEV` | Supported | — | |
+| `DEVSQ` | Supported | — | |
+| `SKEW` | Supported | — | |
+| `SKEW.P` | Supported | — | |
+| `KURT` | Supported | — | |
+| `CORREL` | Supported | — | |
+| `PEARSON` | Supported | — | |
+| `RSQ` | Supported | — | |
+| `COVARIANCE.P` | Supported | — | |
+| `COVARIANCE.S` | Supported | — | |
+| `COVAR` | Supported | — | `COVARIANCE.P` under its older name |
+| `SLOPE` | Supported | — | |
+| `INTERCEPT` | Supported | — | |
+| `STEYX` | Supported | — | |
+| `FORECAST.LINEAR` | Supported | — | |
+| `FORECAST` | Supported | — | `FORECAST.LINEAR` under its older name |
+| `FREQUENCY` | Supported | — | Spills one more count than there are bins; refused for bins that are not numbers in ascending order |
+| `STANDARDIZE` | Supported | — | |
+| `PROB` | Supported | — | Refused for a probability of 0 |
+
+### Information
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `N` | Supported | — | |
+| `T` | Supported | — | |
+| `TYPE` | Supported | — | |
+| `ISERR` | Supported | — | |
+| `ISEVEN` | Supported | — | |
+| `ISODD` | Supported | — | |
+| `ISLOGICAL` | Supported | — | |
+| `ISNONTEXT` | Supported | — | |
+| `ISREF` | Supported | — | |
+| `ISFORMULA` | Supported | — | As `FORMULATEXT` |
+
+### Logical
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `TRUE` | Supported | — | `TRUE()`; without parentheses it is the constant |
+| `FALSE` | Supported | — | As `TRUE` |
+| `LAMBDA` | Supported | — | Called as `LAMBDA(x,x+1)(2)`, by a `LET` name or by the functions below; `[y]` may be left out. `#CALC!` where a cell does not call it. Functions named in Name Manager are not read (ADR-0845) |
+| `MAP` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845); arrays of different sizes are refused |
+| `REDUCE` | Supported | — | The accumulator may be an array |
+| `SCAN` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845) |
+| `BYROW` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845). A function named in the `LAMBDA`'s place, as in `BYROW(A1:C2,SUM)`, is one of the 16 `GROUPBY` offers |
+| `BYCOL` | Supported | — | As `BYROW` |
+| `MAKEARRAY` | Supported | — | Each call must answer one Value, or the Formula is refused (ADR-0845) |
+| `ISOMITTED` | Supported | — | Of a `LAMBDA`'s parameter alone |
+
+### Engineering
+
+Admitted from Microsoft's documentation (ADR-0840).
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `BIN2DEC` | Supported | — | |
+| `BIN2HEX` | Supported | — | |
+| `BIN2OCT` | Supported | — | |
+| `DEC2BIN` | Supported | — | |
+| `DEC2HEX` | Supported | — | |
+| `DEC2OCT` | Supported | — | |
+| `HEX2BIN` | Supported | — | |
+| `HEX2DEC` | Supported | — | |
+| `HEX2OCT` | Supported | — | |
+| `OCT2BIN` | Supported | — | |
+| `OCT2DEC` | Supported | — | |
+| `OCT2HEX` | Supported | — | |
+| `BITAND` | Supported | — | |
+| `BITOR` | Supported | — | |
+| `BITXOR` | Supported | — | |
+| `BITLSHIFT` | Supported | — | |
+| `BITRSHIFT` | Supported | — | |
+| `DELTA` | Supported | — | |
+| `GESTEP` | Supported | — | |
+| `ERF` | Supported | — | Exact, rounded once (ADR-0841) |
+| `ERF.PRECISE` | Supported | — | |
+| `ERFC` | Supported | — | |
+| `ERFC.PRECISE` | Supported | — | |
+
+### Database
+
+Admitted from Microsoft's documentation (ADR-0840). A criterion is read as `COUNTIF` reads one, but a text
+with no operator finds the texts that begin with it, and the rows of the criteria are alternatives.
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `DAVERAGE` | Supported | — | |
+| `DCOUNT` | Supported | — | |
+| `DCOUNTA` | Supported | — | |
+| `DGET` | Supported | — | |
+| `DMAX` | Supported | — | |
+| `DMIN` | Supported | — | |
+| `DPRODUCT` | Supported | — | |
+| `DSTDEV` | Supported | — | |
+| `DSTDEVP` | Supported | — | |
+| `DSUM` | Supported | — | A criterion under a label that is not the list's (Excel's computed criterion) is refused |
+| `DVAR` | Supported | — | |
+| `DVARP` | Supported | — | |
+
+### Statistical
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `LINEST` | Supported | — | Exact, each answer rounded once; spills. Variables of which one follows from the others are refused, where Excel leaves one out |
+| `LOGEST` | Supported | — | As `LINEST` |
+| `TREND` | Supported | — | As `LINEST` |
+| `GROWTH` | Supported | — | As `LINEST` |
+| `NORM.DIST` | Supported | — | Exact, rounded once (ADR-0841) |
+| `NORMDIST` | Supported | — | |
+| `NORM.INV` | Supported | — | |
+| `NORMINV` | Supported | — | |
+| `NORM.S.DIST` | Supported | — | |
+| `NORMSDIST` | Supported | — | |
+| `NORM.S.INV` | Supported | — | |
+| `NORMSINV` | Supported | — | |
+| `LOGNORM.DIST` | Supported | — | |
+| `LOGNORMDIST` | Supported | — | |
+| `LOGNORM.INV` | Supported | — | |
+| `LOGINV` | Supported | — | |
+| `PHI` | Supported | — | |
+| `GAUSS` | Supported | — | |
+| `CONFIDENCE.NORM` | Supported | — | |
+| `CONFIDENCE` | Supported | — | |
+| `CONFIDENCE.T` | Supported | — | |
+| `Z.TEST` | Supported | — | |
+| `ZTEST` | Supported | — | |
+| `EXPON.DIST` | Supported | — | |
+| `EXPONDIST` | Supported | — | |
+| `WEIBULL.DIST` | Supported | — | |
+| `WEIBULL` | Supported | — | |
+| `GAMMA.DIST` | Supported | — | |
+| `GAMMADIST` | Supported | — | |
+| `GAMMA.INV` | Supported | — | |
+| `GAMMAINV` | Supported | — | |
+| `GAMMA` | Supported | — | |
+| `GAMMALN` | Supported | — | |
+| `GAMMALN.PRECISE` | Supported | — | |
+| `CHISQ.DIST` | Supported | — | |
+| `CHISQ.DIST.RT` | Supported | — | |
+| `CHIDIST` | Supported | — | |
+| `CHISQ.INV` | Supported | — | |
+| `CHISQ.INV.RT` | Supported | — | |
+| `CHIINV` | Supported | — | |
+| `CHISQ.TEST` | Supported | — | |
+| `CHITEST` | Supported | — | |
+| `POISSON.DIST` | Supported | — | |
+| `POISSON` | Supported | — | |
+| `BETA.DIST` | Supported | — | |
+| `BETADIST` | Supported | — | |
+| `BETA.INV` | Supported | — | |
+| `BETAINV` | Supported | — | |
+| `F.DIST` | Supported | — | |
+| `F.DIST.RT` | Supported | — | |
+| `FDIST` | Supported | — | |
+| `F.INV` | Supported | — | |
+| `F.INV.RT` | Supported | — | |
+| `FINV` | Supported | — | |
+| `F.TEST` | Supported | — | |
+| `FTEST` | Supported | — | |
+| `T.DIST` | Supported | — | |
+| `T.DIST.RT` | Supported | — | |
+| `T.DIST.2T` | Supported | — | |
+| `TDIST` | Supported | — | |
+| `T.INV` | Supported | — | |
+| `T.INV.2T` | Supported | — | |
+| `TINV` | Supported | — | |
+| `T.TEST` | Supported | — | |
+| `TTEST` | Supported | — | |
+| `FISHER` | Supported | — | |
+| `FISHERINV` | Supported | — | |
+| `BINOM.DIST` | Supported | — | |
+| `BINOMDIST` | Supported | — | |
+| `BINOM.DIST.RANGE` | Supported | — | |
+| `BINOM.INV` | Supported | — | |
+| `CRITBINOM` | Supported | — | |
+| `NEGBINOM.DIST` | Supported | — | |
+| `NEGBINOMDIST` | Supported | — | |
+| `HYPGEOM.DIST` | Supported | — | |
+| `HYPGEOMDIST` | Supported | — | |
 
 ## Excel's functions not in the queue
 
@@ -287,63 +624,27 @@ Excel has beyond its rows, and `LetTests` binds each name-shaped one as a `LET` 
 letter, in order, and has no row. Cataloguing a function moves its name from here to a row; a
 function Excel adds is listed here.
 
-- **A**: `ACCRINT`, `ACCRINTM`, `ADDRESS`, `AMORDEGRC`, `AMORLINC`, `ARABIC`, `AREAS`,
-  `ARRAYTOTEXT`, `ASC`, `AVEDEV`, `AVERAGEA`
-- **B**: `BAHTTEXT`, `BASE`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
-  `BETADIST`, `BETAINV`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BINOM.DIST`, `BINOM.DIST.RANGE`,
-  `BINOM.INV`, `BINOMDIST`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `BYCOL`, `BYROW`
-- **C**: `CALL`, `CEILING`, `CEILING.PRECISE`, `CELL`, `CHAR`, `CHIDIST`, `CHIINV`, `CHISQ.DIST`,
-  `CHISQ.DIST.RT`, `CHISQ.INV`, `CHISQ.INV.RT`, `CHISQ.TEST`, `CHITEST`, `CHOOSECOLS`, `CHOOSEROWS`,
-  `CLEAN`, `CODE`, `COMBIN`, `COMBINA`, `COMPLEX`, `CONFIDENCE`, `CONFIDENCE.NORM`, `CONFIDENCE.T`,
-  `CONVERT`, `COPILOT`, `CORREL`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`,
-  `COUPPCD`, `COVAR`, `COVARIANCE.P`, `COVARIANCE.S`, `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
-  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`,
-  `CUMPRINC`
-- **D**: `DATEVALUE`, `DAVERAGE`, `DAYS360`, `DB`, `DBCS`, `DCOUNT`, `DCOUNTA`, `DDB`, `DEC2BIN`,
-  `DEC2HEX`, `DEC2OCT`, `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DEVSQ`, `DGET`, `DISC`, `DMAX`,
-  `DMIN`, `DOLLAR`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`,
-  `DURATION`, `DVAR`, `DVARP`
-- **E**: `ECMA.CEILING`, `EFFECT`, `ENCODEURL`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`,
-  `EUROCONVERT`, `EVEN`, `EXPAND`, `EXPON.DIST`, `EXPONDIST`
-- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FACT`, `FACTDOUBLE`, `FALSE`,
-  `FDIST`, `FIELDVALUE`, `FILTERXML`, `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FIXED`, `FLOOR`,
-  `FLOOR.PRECISE`, `FORECAST`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`,
-  `FORECAST.ETS.STAT`, `FORECAST.LINEAR`, `FORMULATEXT`, `FREQUENCY`, `FTEST`, `FVSCHEDULE`
-- **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
-  `GAUSS`, `GCD`, `GEOMEAN`, `GESTEP`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
-- **H**: `HARMEAN`, `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`,
-  `HYPGEOMDIST`
+- **A**: `AREAS`
+- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`
+- **C**: `CALL`, `CELL`, `COMPLEX`, `CONVERT`, `COPILOT`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
+  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`
+- **D**: `DETECTLANGUAGE`
+- **E**: `ECMA.CEILING`, `EUROCONVERT`
+- **F**: `FIELDVALUE`, `FILTERXML`, `FINDB`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
+  `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`
+- **G**: `GETPIVOTDATA`
+- **H**: `HYPERLINK`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
-  `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `INTERCEPT`, `INTRATE`, `IPMT`, `ISERR`, `ISEVEN`, `ISFORMULA`, `ISLOGICAL`, `ISNONTEXT`,
-  `ISO.CEILING`, `ISODD`, `ISOMITTED`, `ISOWEEKNUM`, `ISPMT`, `ISREF`
+  `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`
 - **J**: `JIS`
-- **K**: `KURT`
-- **L**: `LAMBDA`, `LCM`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`,
-  `LOGNORM.INV`, `LOGNORMDIST`, `LOOKUP`
-- **M**: `MAKEARRAY`, `MAP`, `MAXA`, `MDETERM`, `MDURATION`, `MIDB`, `MINA`, `MINVERSE`, `MIRR`,
-  `MMULT`, `MODE`, `MODE.MULT`, `MODE.SNGL`, `MULTINOMIAL`, `MUNIT`
-- **N**: `N`, `NEGBINOM.DIST`, `NEGBINOMDIST`, `NETWORKDAYS.INTL`, `NOMINAL`, `NORM.DIST`,
-  `NORM.INV`, `NORM.S.DIST`, `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
-- **O**: `OCT2BIN`, `OCT2DEC`, `OCT2HEX`, `ODD`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PDURATION`, `PEARSON`, `PERCENTILE`, `PERCENTILE.EXC`, `PERCENTILE.INC`, `PERCENTOF`,
-  `PERCENTRANK`, `PERCENTRANK.EXC`, `PERCENTRANK.INC`, `PERMUT`, `PERMUTATIONA`, `PHI`, `PHONETIC`,
-  `PIVOTBY`, `POISSON`, `POISSON.DIST`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PROB`, `PY`
-- **Q**: `QUARTILE`, `QUARTILE.EXC`, `QUARTILE.INC`, `QUOTIENT`
-- **R**: `RANDARRAY`, `RANK`, `RANK.AVG`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`,
-  `REGEXTEST`, `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `ROMAN`, `RRI`, `RSQ`, `RTD`
-- **S**: `SCAN`, `SEARCHB`, `SERIESSUM`, `SHEET`, `SHEETS`, `SKEW`, `SKEW.P`, `SLN`, `SLOPE`,
-  `SQRTPI`, `STANDARDIZE`, `STDEV`, `STDEVA`, `STDEVP`, `STDEVPA`, `STEYX`, `STOCKHISTORY`, `SUMSQ`,
-  `SUMX2MY2`, `SUMX2PY2`, `SUMXMY2`, `SYD`
-- **T**: `T`, `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
-  `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TIMEVALUE`, `TINV`,
-  `TOCOL`, `TOROW`, `TRANSLATE`, `TREND`, `TRIMMEAN`, `TRIMRANGE`, `TRUE`, `TTEST`, `TYPE`
-- **U**: `UNICHAR`, `UNICODE`
-- **V**: `VALUETOTEXT`, `VAR`, `VARA`, `VARP`, `VARPA`, `VDB`, `VSTACK`
-- **W**: `WEBSERVICE`, `WEEKNUM`, `WEIBULL`, `WEIBULL.DIST`, `WORKDAY.INTL`, `WRAPCOLS`, `WRAPROWS`
-- **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
-- **Z**: `Z.TEST`, `ZTEST`
+- **L**: `LEFTB`, `LENB`
+- **M**: `MIDB`
+- **P**: `PHONETIC`, `PY`
+- **R**: `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RTD`
+- **S**: `SEARCHB`, `SHEET`, `SHEETS`, `STOCKHISTORY`
+- **T**: `TRANSLATE`
+- **W**: `WEBSERVICE`
 
 ## Order of work
 
@@ -368,7 +669,7 @@ function Excel adds is listed here.
 11. **The last Decide rows, decided with the user on 2026-10-10.** Ready: `RAND` and `RANDBETWEEN`
     (ADR-0180, ticket 15), `LET` (ADR-0181, ticket 14), `SUBTOTAL` and `AGGREGATE` (ticket 16),
     `ERROR.TYPE` (ticket 17) and `INDIRECT` (ticket 18). Blocked: `IRR`, `XIRR` and `RATE`, which
-    are not pursued for now (ticket 13). No row is Decide any more.
+    are not pursued for now (ticket 13; Supported since 2026-12-24, ADR-0844). No row is Decide any more.
 12. **Tickets 14 to 18 built** (2026-10-11): `ERROR.TYPE`, `SUBTOTAL`, `AGGREGATE`, `INDIRECT`, `LET`,
     `RAND` and `RANDBETWEEN` are Supported. Their `uncertain` cases, and the questions their tickets
     name, go to the next Windows run. No row is Ready any more.
@@ -442,3 +743,8 @@ observed result in `excelExpect` and names ADR-0047 in `engineDiffersByDecision`
 Formula's, and every Formula's that reads its cell, which no Formula catches (ADR-0047, 2026-10-12,
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
+17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841),
+then the functions that reshape arrays (ticket 24, ADR-0840), then those that take texts apart (ticket 25, ADR-0842). Beside Excel's,
+the functions an application declares (ticket 26, ADR-0843). A case the documentation leaves open is refused, and its
+    `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

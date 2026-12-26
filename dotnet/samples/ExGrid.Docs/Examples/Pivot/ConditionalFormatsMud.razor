@@ -1,0 +1,54 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExPivot Source="_source" @bind-Layout="_layout" Chrome="MudPivotChrome.Default" ViewportHeight="640" />
+</MudExGridPaper>
+
+@code {
+    private static readonly PivotConditionalLook Good = new() { Fill = "#C6EFCE", FontColour = "#006100" };
+    private static readonly PivotConditionalLook Bad = new() { Fill = "#FFC7CE", FontColour = "#9C0006" };
+
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Country")],
+        Values =
+        [
+            // A bar as long as the figure is large.
+            new PivotValueField("Revenue", PivotAggregation.Sum)
+            {
+                NumberFormat = "#,##0",
+                ConditionalFormats = [new PivotDataBarRule("#638EC6")],
+            },
+            // A colour between that of the lowest figure and that of the highest.
+            new PivotValueField("Units", PivotAggregation.Sum)
+            {
+                NumberFormat = "#,##0",
+                ConditionalFormats =
+                [
+                    new PivotColourScaleRule(
+                    [
+                        new PivotScalePoint(PivotScalePlace.Min, "#FFFFFF"),
+                        new PivotScalePoint(PivotScalePlace.Max, "#63BE7B"),
+                    ]),
+                ],
+            },
+            // The three highest and the three lowest.
+            new PivotValueField("Profit", PivotAggregation.Sum)
+            {
+                NumberFormat = "#,##0",
+                ConditionalFormats = [new PivotTopRule(3, Good), new PivotTopRule(3, Bad, bottom: true)],
+            },
+            // An icon for each third of the way from the lowest to the highest, on the total too.
+            new PivotValueField("Revenue", PivotAggregation.Average)
+            {
+                Caption = "Average sale",
+                NumberFormat = "#,##0",
+                ConditionalFormats = [new PivotIconSetRule("3TrafficLights1") { AllCells = true }],
+            },
+        ],
+    };
+}

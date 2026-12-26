@@ -64,7 +64,7 @@ public class ScriptGridAnswerTests : BunitContext
         $$"""{"answer":{{answer}},"row":{{row}},"column":"Book","value":"{{value}}","seenText":"Alpha","replacedText":"Alpha"}""");
 
     private static JsonElement Paste(long answer) => Payload(
-        $$"""{"answer":{{answer}},"targets":[{"topRow":0,"leftColumn":0,"rowCount":1,"columnCount":1}],"source":{"rows":1,"columns":1},"collapsesSelection":false,"values":[["x"]],"origins":[["shownText"]],"rowSequenceVersion":0}""");
+        $$"""{"answer":{{answer}},"targets":[{"topRow":0,"leftColumn":0,"rowCount":1,"columnCount":1}],"source":{"rows":1,"columns":1},"values":[["x"]],"origins":[["shownText"]],"rowSequenceVersion":0}""");
 
     private static JsonElement Payload(string json)
     {
@@ -90,6 +90,14 @@ public class ScriptGridAnswerTests : BunitContext
         Assert.Equal("""{"kind":"flag","message":"Not a book we trade."}""", flagged);
     }
 
+    [Fact] // ADR-0774: a verdict that ends the edit crosses back with nothing to say
+    public async Task ADR0774_a_discard_is_answered_as_its_kind_alone()
+    {
+        var cut = Grid(Columns(new("Book", ColumnType.Text, r => r.Book, editable: true, validate: (_, _) => EditVerdict.Discard)));
+
+        Assert.Equal("""{"kind":"discard"}""", await cut.InvokeAsync(() => Bridge().Validate(1, 1, IdOf(0), "Book", "Delta")));
+    }
+
     [Fact] // ED-35 / ED-34: a verdict answered later sees the user's cancel on its token, and its answer is not read
     public async Task ED35_ADR0380_a_later_verdict_is_called_off_by_the_users_cancel()
     {
@@ -110,6 +118,29 @@ public class ScriptGridAnswerTests : BunitContext
 
         Assert.True(token.IsCancellationRequested);
         Assert.Null(await answer);
+    }
+
+    [Fact] // ADR-0050 item 9: MarkFor hands over the mark each field carried, tiled as its value is, and null where it carried none
+    public async Task ADR0050_a_pasted_fields_mark_reaches_the_intent()
+    {
+        var pasted = new List<(string Value, string? Mark)>();
+        var cut = Grid(Columns(new("Book", ColumnType.Text, r => r.Book, editable: true)), ps => ps
+            .Add(g => g.OnPaste, (GridPasteIntent intent) => pasted.AddRange(
+                Enumerable.Range(0, 4).Select(row => (intent.ValueFor(new(row, 0)), intent.MarkFor(new(row, 0)))))));
+        const string twoRowsOverFour =
+            """
+            "targets":[{"topRow":0,"leftColumn":0,"rowCount":4,"columnCount":1}],"source":{"rows":2,"columns":1},"collapsesSelection":false,
+            "values":[["#VALUE!"],["Rates"]],"origins":[["invariant"],["invariant"]],"rowSequenceVersion":0
+            """;
+
+        await cut.InvokeAsync(() => Bridge().Heard("paste", Payload($$"""{"answer":1,{{twoRowsOverFour}},"marks":[["refused:TODAY"],[null]]}""")));
+        await cut.InvokeAsync(() => Bridge().Heard("paste", Payload($$"""{"answer":2,{{twoRowsOverFour}}}""")));
+
+        Assert.Equal(
+            [
+                ("#VALUE!", "refused:TODAY"), ("Rates", null), ("#VALUE!", "refused:TODAY"), ("Rates", null),
+                ("#VALUE!", null), ("Rates", null), ("#VALUE!", null), ("Rates", null),
+            ], pasted);
     }
 
     [Fact] // ED-35: OnEdit's Refuse crosses back as its sentence, and OnPaste's as a refusal with none

@@ -486,8 +486,8 @@ describe('a flagged cell\'s message', () => {
         expect([asked, shown(root)]).toEqual([['Book-0/Notional'], 'out of range']);
     });
 
-    it('ADR-0021: the pointer is not heard for a rest while nobody asks why', async () => {
-        const { root, told } = mount({ columns, rows: trades(20), rowHeight: 24, viewportHeight: 480 });
+    it('ADR-0021: the pointer is not heard for a rest while nobody asks why and no whole text is shown', async () => {
+        const { root, told } = mount({ columns, rows: trades(20), rowHeight: 24, viewportHeight: 480, hideFullText: true });
         await painted();
         mouse(root, 'mousemove', 150, 50);
         expect(told.clock.pending).toBe(0);
@@ -584,6 +584,38 @@ describe('a message\'s look follows what it is (ADR-0034, issue #579)', () => {
         view.update({ ...options, cellState: () => 'error' });
         await painted();
         expect([shown(root), look(root)]).toEqual(['Above the limit.', 'ex-message ex-message-error']);
+    });
+});
+
+describe('a message and a popover', () => {
+    it('ADR-0774: the message gives way while a popover stands, and is back once it closes', async () => {
+        const { root, view, told } = mount({ columns, source: keyed().source, rowHeight: 24, viewportHeight: 480, ...asking() });
+        await painted();
+        click(root, 10, 5);
+        await painted();
+        told.clock.advance(300);
+        await painted();
+        expect(shown(root)).toBe('out of range');
+        view.openPopover(() => document.createElement('div'), 'List');
+        await painted();
+        expect(shown(root)).toBeUndefined();
+        view.closePopover();
+        await painted();
+        expect(shown(root)).toBe('out of range');
+    });
+
+    it('ADR-0774: the message stays while the find panel stands', async () => {
+        const { root, told } = mount({ columns, source: keyed().source, rowHeight: 24, viewportHeight: 480, ...asking() });
+        await painted();
+        click(root, 10, 5);
+        await painted();
+        told.clock.advance(300);
+        await painted();
+        expect(shown(root)).toBe('out of range');
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }));
+        await painted();
+        expect(root.querySelector('.ex-popover-find')).not.toBeNull();
+        expect(shown(root)).toBe('out of range');
     });
 });
 

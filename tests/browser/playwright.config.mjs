@@ -1,19 +1,26 @@
 import { defineConfig } from '@playwright/test';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { API_URL, BASE_URL, HOST_LOG, HOST_PORT, LATENCY_CONTROL_URL, REACT, SERVER } from './hosting.mjs';
+import { BASE_URL, LANE, LANES, laneOf, REACT, SERVER } from './hosting.mjs';
 
-// The host is started on whatever port BASE_URL names, so two checkouts — one per
+// The host is started on whatever port the base URL names, so two checkouts — one per
 // parallel agent — do not share a port: with reuseExistingServer a second runner on
 // the same port would be driving the OTHER checkout's DemoHost and passing (AGENTS.md,
-// "Working in parallel"). Which host, and every port derived from it, is hosting.mjs's.
-const HOST_URL = `http://localhost:${HOST_PORT}`;
+// "Working in parallel"). Which host, and every port derived from it, is hosting.mjs's,
+// for each of the run's lanes (ADR-0920).
+const lanes = Array.from({ length: LANES }, (_, index) => laneOf(index));
 
-// A fresh log per run: CON-6 reads what each test appended to it. The config is loaded
-// again in every worker, and a worker is replaced after each failing test, so only the
-// runner itself clears it — a worker doing so would erase the lines it is meant to read.
-if (SERVER && process.env.TEST_WORKER_INDEX === undefined) {
-    fs.rmSync(HOST_LOG, { force: true });
+// The config is loaded by the runner and again in every worker. A fresh log per run: CON-6
+// reads what each test appended to it, and a worker is replaced after each failing test, so
+// only the runner itself clears it — a worker doing so would erase the lines it is meant to read.
+if (process.env.TEST_WORKER_INDEX === undefined) {
+    if (SERVER) {
+        lanes.forEach((lane) => fs.rmSync(lane.hostLog, { force: true }));
+    }
+} else if (LANE.display !== null) {
+    // Every browser this worker opens is a window on its own lane's display, and the clipboard is the display's.
+    process.env.DISPLAY = LANE.display;
 }
 
 // What starts the hosts. By default the projects themselves, with `dotnet run`: the
@@ -50,19 +57,7 @@ const development = { ASPNETCORE_ENVIRONMENT: 'Development' };
 const REACT_HOST = '../../samples/ExGrid.DemoHost.React';
 // Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest (ADR-0370 section 9).
 const DOTNET = path.join(import.meta.dirname, '..', '..', 'dotnet');
-const reactHost = REACT
-    ? {
-        command: PUBLISHED
-            ? `node static-host.mjs ${JSON.stringify(published('react'))} ${HOST_PORT}`
-            : `npm --prefix ${REACT_HOST} run build && node static-host.mjs ${REACT_HOST}/dist ${HOST_PORT}`,
-        url: `${BASE_URL}/wide`,
-        reuseExistingServer: true,
-        timeout: 180_000,
-        stdout: 'pipe',
-        stderr: 'pipe',
-    }
-    : null;
-
+const dotnetRun = (lane) => (lane.index === 0 ? 'dotnet run' : 'dotnet run --no-build');
 // Which tests a host runs (ADR-0370 section 11): the React host the behaviour specs, the Script Core
 // under the built-in Chrome; both Blazor hosts the Blazor specs, anything that passes through Blazor.
 // Each test's title names one (fixtures.mjs's `hostTag` refuses a test that names neither or both),
@@ -72,50 +67,65 @@ const reactHost = REACT
 const HOST_SPECS = process.env.EXGRID_EVERY_HOST === '1' ? undefined
     : REACT ? /^(?!.*@behaviour\b).*@blazor\b/ : /^(?!.*@blazor\b).*@behaviour\b/;
 
-const hostServers = reactHost !== null
-    ? [reactHost]
-    : SERVER
-    ? [
-        {
-            ...(PUBLISHED
-                ? {
-                    command: `dotnet ExGrid.DemoHost.Server.dll --urls ${HOST_URL}`,
-                    cwd: published('server'),
-                    env: { ...development, EXGRID_HOST_LOG: HOST_LOG },
-                }
-                : {
-                    cwd: DOTNET,
-                    command: `dotnet run --project samples/ExGrid.DemoHost.Server --urls ${HOST_URL}`,
-                    env: { EXGRID_HOST_LOG: HOST_LOG },
-                }),
-            url: `${HOST_URL}/wide`,
-            reuseExistingServer: true,
-            timeout: 180_000,
-            stdout: 'pipe',
-            stderr: 'pipe',
-        },
-        {
-            // The browser reaches the Server host through this, at 0 ms until a test
-            // sets a round trip (ED-22, SRV-5, SRV-6).
-            command: `node latency-proxy.mjs ${new URL(BASE_URL).port} ${HOST_PORT} ${new URL(LATENCY_CONTROL_URL).port}`,
-            url: `${BASE_URL}/wide`,
-            reuseExistingServer: true,
-            timeout: 180_000,
-        },
-    ]
-    : [
-        {
-            ...(PUBLISHED ? {} : { cwd: DOTNET }),
+// Playwright starts these one after another, so what the first lane's command built stands when the next lane's
+// starts, and is not built again under the host that is serving it.
+const hostServers = (lane) => {
+    const hostUrl = `http://localhost:${lane.hostPort}`;
+    const buildReact = lane.index === 0 ? `npm --prefix ${REACT_HOST} run build && ` : '';
+    if (REACT) {
+        return [{
             command: PUBLISHED
-                ? `node static-host.mjs ${JSON.stringify(path.join(published('wasm'), 'wwwroot'))} ${HOST_PORT}`
-                : `dotnet run --project samples/ExGrid.DemoHost --urls ${HOST_URL}`,
-            url: `${BASE_URL}/wide`,
+                ? `node static-host.mjs ${JSON.stringify(published('react'))} ${lane.hostPort}`
+                : `${buildReact}node static-host.mjs ${REACT_HOST}/dist ${lane.hostPort}`,
+            url: `${lane.baseUrl}/wide`,
             reuseExistingServer: true,
             timeout: 180_000,
             stdout: 'pipe',
             stderr: 'pipe',
-        },
-    ];
+        }];
+    }
+    if (SERVER) {
+        return [
+            {
+                ...(PUBLISHED
+                    ? {
+                        command: `dotnet ExGrid.DemoHost.Server.dll --urls ${hostUrl}`,
+                        cwd: published('server'),
+                        env: { ...development, EXGRID_HOST_LOG: lane.hostLog },
+                    }
+                    : {
+                        cwd: DOTNET,
+                        command: `${dotnetRun(lane)} --project samples/ExGrid.DemoHost.Server --urls ${hostUrl}`,
+                        env: { EXGRID_HOST_LOG: lane.hostLog },
+                    }),
+                url: `${hostUrl}/wide`,
+                reuseExistingServer: true,
+                timeout: 180_000,
+                stdout: 'pipe',
+                stderr: 'pipe',
+            },
+            {
+                // The browser reaches the Server host through this, at 0 ms until a test
+                // sets a round trip (ED-22, SRV-5, SRV-6).
+                command: `node latency-proxy.mjs ${new URL(lane.baseUrl).port} ${lane.hostPort} ${new URL(lane.latencyControlUrl).port}`,
+                url: `${lane.baseUrl}/wide`,
+                reuseExistingServer: true,
+                timeout: 180_000,
+            },
+        ];
+    }
+    return [{
+        ...(PUBLISHED ? {} : { cwd: DOTNET }),
+        command: PUBLISHED
+            ? `node static-host.mjs ${JSON.stringify(path.join(published('wasm'), 'wwwroot'))} ${lane.hostPort}`
+            : `${dotnetRun(lane)} --project samples/ExGrid.DemoHost --urls ${hostUrl}`,
+        url: `${lane.baseUrl}/wide`,
+        reuseExistingServer: true,
+        timeout: 180_000,
+        stdout: 'pipe',
+        stderr: 'pipe',
+    }];
+};
 
 // The demo API server (ADR-0069), beside either host: the pages on both call it over HTTP,
 // at their own port plus 3000 (hosting.mjs). Its first start for a count generates the
@@ -125,28 +135,42 @@ const hostServers = reactHost !== null
 // only for the port. A reused server keeps the count it was started with, so no test
 // assumes one. Stopped with SIGTERM rather than killed, so it deletes the copy of the trades
 // it served (a killed one's copy is removed by the next start).
-const apiServer = {
-    name: 'DemoApi',
-    ...(PUBLISHED
-        ? {
-            command: `dotnet ExGrid.DemoApi.dll --urls ${API_URL}`,
-            cwd: published('api'),
-            env: { ...development, EXGRID_DEMO_TRADES: process.env.EXGRID_DEMO_TRADES ?? '20000' },
-        }
-        : {
-            cwd: DOTNET,
-            command: `dotnet run --project samples/ExGrid.DemoApi --urls ${API_URL}`,
-            env: { EXGRID_DEMO_TRADES: process.env.EXGRID_DEMO_TRADES ?? '20000' },
-        }),
-    url: `${API_URL}/api/status`,
-    reuseExistingServer: true,
-    timeout: 300_000,
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
-    stdout: 'pipe',
-    stderr: 'pipe',
+const apiServer = (lane) => {
+    const env = {
+        EXGRID_DEMO_TRADES: process.env.EXGRID_DEMO_TRADES ?? '20000',
+        // Two servers starting on one directory would each clear away what the other is writing.
+        ...(LANES > 1 ? { EXGRID_DEMO_DATA: path.join(process.env.EXGRID_DEMO_DATA ?? path.join(os.tmpdir(), 'exgrid-demo-data'), `lane-${lane.index + 1}`) } : {}),
+    };
+    return {
+        name: 'DemoApi',
+        ...(PUBLISHED
+            ? {
+                command: `dotnet ExGrid.DemoApi.dll --urls ${lane.apiUrl}`,
+                cwd: published('api'),
+                env: { ...development, ...env },
+            }
+            : {
+                cwd: DOTNET,
+                command: `${dotnetRun(lane)} --project samples/ExGrid.DemoApi --urls ${lane.apiUrl}`,
+                env,
+            }),
+        url: `${lane.apiUrl}/api/status`,
+        reuseExistingServer: true,
+        timeout: 300_000,
+        gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+        stdout: 'pipe',
+        stderr: 'pipe',
+    };
 };
 
-const webServer = [...hostServers, apiServer];
+const webServer = lanes.flatMap((lane) => [...hostServers(lane), apiServer(lane)]);
+
+// The tests that judge the grid beside a scroll bar that occupies layout, which a headless Firefox does not show.
+const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
+
+// Firefox lets a script read the clipboard only behind a menu the user answers, which no test can, unless its own test
+// preference is set; and on Linux it lays its scroll bars over the page unless told not to. What the grid does is the same.
+const FIREFOX = { firefoxUserPrefs: { 'dom.events.testing.asyncClipboard': true, 'widget.gtk.overlay-scrollbars.enabled': false } };
 
 export default defineConfig({
     testDir: '.',
@@ -157,15 +181,15 @@ export default defineConfig({
     // A test still waits for the state it expects, and reads the moment it holds.
     timeout: 300_000,
     expect: { timeout: 60_000 },
-    // One worker, because a run shares what one machine has only one of: the OS clipboard
-    // (one per display, and these browsers are headed), the records fixtures.mjs
-    // read-modify-writes, and on the Server host the latency proxy's round trip and the
-    // host's log. Not the zoom, which this comment used to give: the device scale is
-    // emulated per page, and each worker has a browser of its own (ADR-0056). More at once
-    // is done across machines — CI's shards (ADR-0041) — where none of it is shared, and a
-    // shard boots each spec file it takes once: CI's whole files, the Hunt's a file's tests together, or a
-    // spread file's share of them (shard-files.mjs).
-    workers: 1,
+    // One worker a lane (ADR-0920), and one lane unless lanes.sh started more. A run shares what one
+    // machine has only one of: the OS clipboard (one per display, and these browsers are headed),
+    // the demo API server's trades, and on the Server host the latency proxy's round trip and the
+    // host's log. Two workers on one of each would read each other's (ADR-0056), so a lane has its
+    // own of all of them (hosting.mjs), and the records every lane writes are written one at a time
+    // (fixtures.mjs). A file stays with one worker, which boots its app once, unless the file says its
+    // tests may be split: the longest do (mode: 'parallel'). More at once
+    // is done across machines too — CI's shards (ADR-0041), and the Hunt's (shard-files.mjs).
+    workers: LANES,
     fullyParallel: false,
     reporter: [['list']],
     // A failing layout assertion is a real answer about this platform, not a flake.
@@ -185,6 +209,17 @@ export default defineConfig({
         // page down, after its assertions had passed. The hub is the browser's own window furniture,
         // not the page's behaviour, so it is turned off; the download itself still runs.
         { name: 'msedge', use: { channel: 'msedge', launchOptions: { args: ['--disable-features=msDownloadsHub'] } } },
+        // Safari's engine (ADR-0017, "Desktop Safari"), which the weekly run drives (engines.yml). Safari itself is a
+        // Mac's, and Playwright drives its own build of WebKit instead, so this one browser is not the installed
+        // one: `npx playwright install webkit` brings it, and a machine without it fails this project by name.
+        // Headless, because on Linux the headed build is GTK's, with scroll bars and menus no Safari has.
+        { name: 'webkit', use: { browserName: 'webkit', headless: true } },
+        // Firefox (ADR-0017, "Desktop Firefox"), in Playwright's own build of it (`npx playwright install firefox`). Headless, because a window of its on a
+        // display with no window manager never answers a change of size. Playwright hides the scroll bars of a headless
+        // one, so the tests that need them to take their room run in a window: `firefox-window`.
+        // A project's own `grepInvert` replaces the one above, so it names the other host's specs again.
+        { name: 'firefox', grepInvert: [HOST_SPECS, NEEDS_BARS].filter(Boolean), use: { browserName: 'firefox', headless: true, launchOptions: FIREFOX } },
+        { name: 'firefox-window', grep: NEEDS_BARS, use: { browserName: 'firefox', headless: false, launchOptions: FIREFOX } },
         // The Layout Ceiling at 150% (ADR-0053, VZ-15): Chrome with the display scale set
         // the way the OS sets it, on the command line, and the viewport left to the window.
         // Playwright's deviceScaleFactor does NOT reproduce this — it raises

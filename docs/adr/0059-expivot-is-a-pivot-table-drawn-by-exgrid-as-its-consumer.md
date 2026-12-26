@@ -141,7 +141,9 @@ indented beside the label, inside the cell that paints the label, which only a T
   in a column header's menu, and a menu on a Header Group. It would also move ExGrid's release
   criteria. The same commands are on each placed field's menu in the Field List, and in the Context
   Menu; the Pivot Toolbar's toggle brings the Field List back whenever it is hidden (ADR-0061). The
-  dropdown waits for an ADR on ExGrid's header menus.
+  dropdown waits for an ADR on ExGrid's header menus. *(Note, 2026-12-24: wired since. A Consumer declares a Header Button,
+  [ADR-0911](./0911-a-consumer-declares-a-header-button-the-grid-draws-it-and-notifies-its-press.md), and the report's
+  headers carry Excel's dropdowns, [ADR-0912](./0912-a-reports-headers-carry-excels-dropdowns-over-the-layouts-own-commands.md).)*
 
 **Copy is ExGrid's, unchanged.** A value cell's `text/plain` is its display text, and its
 `text/html` is the full-precision number, so the report pastes into Excel as numbers
@@ -255,14 +257,16 @@ measurements, and the Japanese words with Q6.
 | **Date parts**: year, quarter and month declared as fields in one line, in calendar order (ADR-0060) | ✓ | | |
 | **The words of Excel's Japanese edition**, chosen by the Consumer (ADR-0060) | ✓ | | |
 | **The report written to `.xlsx`**, as the cells it shows, by a package beside the component *(added 2026-12-16, [ADR-0640](./0640-a-pivot-report-is-written-to-xlsx-as-the-cells-it-shows.md); it was in neither column before)* | ✓ | | |
-| Σ Values at any position but the innermost | | ✓ | its subtotal rules differ, ADR-0060 |
-| Collapsing one column Item | | ✓ | the ± would sit in a header cell, which ExGrid draws |
-| Excel's Group… command: ranges of numbers, and dates grouped from the report | | ✓ | the date parts serve the common case |
+| **The report's chart**, a Chart Definition made from the report by a package beside the component *(added 2026-12-24, [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md); it was in neither column before)* | ✓ | | |
+| **The report written to `.xlsx` as a PivotTable of Excel's own**, over its records *(added 2026-12-24, [ADR-0889](./0889-a-pivot-report-is-also-written-as-a-pivottable-of-excels-own.md))* | | ✓ | |
+| Σ Values at any position but the innermost *(built 2026-12-24, [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md))* | | ✓ | its subtotal rules differ, ADR-0060 |
+| Collapsing one column Item *(built 2026-12-24, [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md))* | | ✓ | the ± would sit in a header cell, which ExGrid draws |
+| Excel's Group… command: ranges of numbers, and dates grouped from the report *(built 2026-12-24, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md))* | | ✓ | the date parts serve the common case |
 | Label filters, value filters, Top 10 | | ✓ | |
-| The other Show Values As (% of parent, difference from, running total, rank) | | ✓ | |
+| The other Show Values As (% of parent, difference from, running total, rank) *(built 2026-12-24, [ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md))* | | ✓ | |
 | Calculated fields and calculated items | | ✓ | a formula language, which ExSheet owns |
-| A Field List placed outside the component | | ✓ | |
-| A dropdown on the report's headers ("Row Labels ▾") | | ✓ | ExGrid's header menus first (above) |
+| A Field List placed outside the component *(built 2026-12-24, [ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md))* | | ✓ | |
+| A dropdown on the report's headers ("Row Labels ▾") *(built 2026-12-24, [ADR-0912](./0912-a-reports-headers-carry-excels-dropdowns-over-the-layouts-own-commands.md))* | | ✓ | ExGrid's header menus first (above) |
 | A source that writes its own SQL | | ✓ | one dialect per database, ADR-0066 |
 | Editing values in the report (writeback) | | ✗ | a report is computed; Excel refuses it too |
 

@@ -1,0 +1,21 @@
+{
+  "about": "A Snapshot of one column of each kind, the C# engine tests' Row: of six rows, for the rows a layout's filters let through.",
+  "snapshot": {
+    "columns": [
+      {"name": "Text", "kind": "text", "caption": "Label"},
+      {"name": "Money", "kind": "decimal"},
+      {"name": "Measure", "kind": "double"},
+      {"name": "Count", "kind": "integer"},
+      {"name": "When", "kind": "date"},
+      {"name": "Flag", "kind": "boolean"}
+    ]
+  },
+  "rows": [
+    ["Rates", {"decimal": "100"}, null, 1, {"date": "2026-11-03"}, true],
+    ["Rates", {"decimal": "40"}, null, 12, {"date": "2026-12-01"}, true],
+    ["Credit", {"decimal": "70"}, null, 3, {"date": "2026-11-20"}, false],
+    ["FX", {"decimal": "30"}, null, 27, {"date": "2026-12-15"}, true],
+    [null, {"decimal": "5"}, null, 8, null, null],
+    ["rates", {"decimal": "10"}, null, 2, {"date": "2025-12-24"}, false]
+  ]
+}

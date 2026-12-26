@@ -53,28 +53,4 @@ public readonly record struct ColumnWidthSpec
     /// fit. It does not stop a user's drag, and it does not bound a Fixed width, which is
     /// how the Consumer records one (ADR-0016).</summary>
     public double MaxWidthPx { get; }
-
-    /// <summary>A width brought within [<see cref="MinWidthPx"/>, <see cref="MaxWidthPx"/>].</summary>
-    internal double Clamp(double px) => Math.Clamp(px, MinWidthPx, MaxWidthPx);
-
-    /// <summary>
-    /// "Size to fit": fixes the width at the content of this moment, clamped — an
-    /// approximation over the fetched rows (ADR-0016). Takes the widest value's full
-    /// required cell width (<see cref="CellTextMetrics.EstimatePx(string)"/> output, padding
-    /// included — the same unit <see cref="AutoWidth.Observe"/> takes). Always yields a
-    /// Fixed width, and it MAY be narrower than the current one: this is the only way
-    /// an Auto column narrows.
-    /// </summary>
-    internal ColumnWidth SizeToFit(double requiredWidthPx)
-    {
-        if (!double.IsFinite(requiredWidthPx) || requiredWidthPx < 0)
-            throw new ArgumentOutOfRangeException(nameof(requiredWidthPx), requiredWidthPx,
-                "A required width is a finite, non-negative number of pixels.");
-        return ColumnWidth.Fixed(Clamp(requiredWidthPx));
-    }
-
-    /// <summary>The one place the Auto-or-Fixed branch lives, so no consumer re-derives
-    /// which width applies (ADR-0016).</summary>
-    internal double ResolveWidthPx(AutoWidth current)
-        => Width.IsAuto ? current.CurrentPx : Width.FixedPx;
 }

@@ -1,0 +1,511 @@
+{
+  "about": "A Chart Spec that says having no row means zero (ADR-0905): the zeros a part of a stack or of a split is given and where, what the answer says of them, what stays missing, and what is refused, each in words that say what to write.",
+  "kind": "chart",
+  "tables": {
+    "trades": {
+      "cpty": ["A", "A", "B", "C", "C", "C"],
+      "product": ["Swaps", "Options", "Swaps", "Options", "Swaps", "Repo"],
+      "usd": [10, 30, 50, 5, 15, 2]
+    },
+    "held": {
+      "month": [
+        {"date": "2026-01-01"},
+        {"date": "2026-01-01"},
+        {"date": "2026-02-01"},
+        {"date": "2026-03-01"},
+        {"date": "2026-03-01"},
+        {"date": "2026-04-01"}
+      ],
+      "desk": ["Rates", "Credit", "Rates", "Credit", "Rates", "Credit"],
+      "usd": [4, 2, 5, 3, 6, 1],
+      "state": ["Final", "Final", "Final", "Plan", "Plan", "Plan"]
+    },
+    "blank": {"cpty": ["A", "A", "B"], "product": ["Swaps", "Options", "Options"], "usd": [10, null, 5]},
+    "rates": {"cpty": ["A", "B"], "usd": [7, 8]},
+    "other": {"cpty": ["B", "D"], "usd": [1, 2]},
+    "empty": {"cpty": [], "product": [], "usd": []},
+    "notional2": {"cpty": ["A", "A"], "product": ["Swaps", "Options"], "usd": [1, 2]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0905: a part of a stack with no row is 0 where it is said to be, and the answer says how many",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["Swaps", "Options", "Repo"]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 1, 2]},
+        {"at": "definition.series.0.points", "map": "y", "is": [10, 50, 15]},
+        {"at": "definition.series.1.points", "map": "y", "is": [30, 0, 5]},
+        {"at": "definition.series.2.points", "map": "y", "is": [0, 0, 2]},
+        {"at": "remarks", "is": ["Exposure: 3 of 9 values have no row in \"trades\" and are read as 0, as the Chart Spec says."]}
+      ]
+    },
+    {
+      "name": "ADR-0905: left out, a part with no row is not there",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [10, 50, 15]},
+        {"at": "definition.series.1.points", "map": "y", "is": [30, 5]},
+        {"at": "definition.series.1.points", "map": "x", "is": [0, 2]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0905: one is said as one",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "blank",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [10, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [null, 5]},
+        {"at": "remarks", "is": ["Exposure: 1 of 4 values has no row in \"blank\" and is read as 0, as the Chart Spec says."]}
+      ]
+    },
+    {
+      "name": "ADR-0905: a row whose value is empty stays missing",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "blank",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B", "A"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [0, 10]},
+        {"at": "definition.series.1.points", "map": "y", "is": [5, null]}
+      ]
+    },
+    {
+      "name": "ADR-0905: where every part has its rows nothing is said",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "notional2",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [{"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0905: where it is not said, the largest few leave out a stack that lacks a part, and the answer says why",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels", "order": {"most": 1}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["C"]},
+        {"at": "remarks", "is": ["The largest of 3 names by Exposure; 2 lack a part and have no total."]}
+      ]
+    },
+    {
+      "name": "ADR-0905: and where it is, they do not",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels", "order": {"most": 1}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B"]},
+        {
+          "at": "remarks",
+          "is": [
+            "Exposure: 3 of 9 values have no row in \"trades\" and are read as 0, as the Chart Spec says.",
+            "The largest of 3 names by Exposure; the other 2 come to 55.4% of the whole."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0905: a stack so made whole has an order and a line of the share reached",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero",
+            "cumulative": "Cumulative share"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["B", "A", "C"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [50, 10, 15]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0, 30, 5]},
+        {"at": "definition.series.3.points", "map": "y", "is": [0.44642857142857145, 0.8035714285714286, 1]},
+        {
+          "at": "remarks",
+          "is": [
+            "Exposure: 3 of 9 values have no row in \"trades\" and are read as 0, as the Chart Spec says.",
+            "\"Cumulative share\" is of 112 in all."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0905: levels on one another have a 0 in the month they are not held",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Held",
+            "kind": "level",
+            "data": "held",
+            "x": "month",
+            "y": "usd",
+            "split": "desk",
+            "stack": "Held",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [4, 5, 6, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [2, 0, 3, 1]},
+        {"at": "remarks", "is": ["Held: 2 of 8 values have no row in \"held\" and are read as 0, as the Chart Spec says."]}
+      ]
+    },
+    {
+      "name": "ADR-0905: a split with no stack has its zeros where another value has a row",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "dates"},
+        "series": [{"id": "n", "name": "Held", "kind": "level", "data": "held", "x": "month", "y": "usd", "split": "desk", "noRow": "zero"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [4, 5, 6, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [2, 0, 3, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0905: a 0 among rows of a forecast is one of it",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Held",
+            "kind": "level",
+            "data": "held",
+            "x": "month",
+            "y": "usd",
+            "split": "desk",
+            "stack": "Held",
+            "noRow": "zero",
+            "forecast": {"column": "state", "values": ["Plan"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.forecasts", "map": "to", "is": [739706]},
+        {"at": "definition.series.1.forecasts", "map": "to", "is": [739706]}
+      ]
+    },
+    {
+      "name": "ADR-0905: a series of its own in a stack is 0 where the others stand",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "data": "rates", "x": "cpty", "y": "usd", "stack": "All", "noRow": "zero"},
+          {"id": "b", "name": "Options", "kind": "amount", "data": "other", "x": "cpty", "y": "usd", "stack": "All"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["A", "B", "D"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [7, 8, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [1, 2]},
+        {"at": "remarks", "is": ["Swaps: 1 of 3 values has no row in \"rates\" and is read as 0, as the Chart Spec says."]}
+      ]
+    },
+    {
+      "name": "ADR-0905: another stack's positions are not this one's",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "data": "rates", "x": "cpty", "y": "usd", "stack": "All", "noRow": "zero"},
+          {"id": "b", "name": "Options", "kind": "amount", "data": "other", "x": "cpty", "y": "usd", "stack": "Rest"}
+        ]
+      },
+      "expect": [{"at": "definition.series.0.points", "map": "y", "is": [7, 8]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0905: a table with no rows has no zeros",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "empty",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.points", "map": "y", "is": []}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0905: shares are of the whole so made",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "zero",
+            "share": true
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [10, 50, 15]},
+        {"at": "definition.series.2.points", "map": "y", "is": [0, 0, 2]},
+        {"at": "definition.series", "map": "share", "is": [true, true, true]}
+      ]
+    },
+    {
+      "name": "ADR-0905: another meaning is refused with the one there is",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": "previous"
+          }
+        ]
+      },
+      "refused": {"path": "series[0].noRow", "message": "series[0].noRow \"previous\" is not known: it is one of zero."}
+    },
+    {
+      "name": "ADR-0905: a number is refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "stack": "Exposure",
+            "noRow": 0
+          }
+        ]
+      },
+      "refused": {"path": "series[0].noRow", "message": "series[0].noRow is text, not number."}
+    },
+    {
+      "name": "ADR-0905: a series that is no part is refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [{"id": "n", "name": "Exposure", "kind": "amount", "data": "rates", "x": "cpty", "y": "usd", "noRow": "zero"}]
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow is said of a part, which has no row where another has one: name the column that tells the parts apart in split, or the stack the series is part of."
+      }
+    },
+    {
+      "name": "ADR-0905: a rate with no row is not known",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Exposure",
+            "kind": "rateOverInterval",
+            "data": "trades",
+            "x": "cpty",
+            "y": "usd",
+            "split": "product",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow belongs to an amount or a level, of which there may be none: a value of kind \"rateOverInterval\" with no row is not known, and not 0."
+      }
+    },
+    {
+      "name": "ADR-0905: bounds around no row are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "n",
+            "name": "Held",
+            "kind": "level",
+            "data": "held",
+            "x": "month",
+            "y": "usd",
+            "split": "desk",
+            "noRow": "zero",
+            "interval": {"lower": "usd", "upper": "usd", "meaning": "Range"}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].noRow", "message": "series[0].noRow is not said beside interval: no bounds stand around a value that has no row."}
+    },
+    {
+      "name": "ADR-0905: an axis of bins needs none said",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "trades", "x": "usd", "split": "product", "noRow": "zero"}]
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow is left out where axis.bins divides x: a bin that holds no row is 0 as it is."
+      }
+    }
+  ]
+}

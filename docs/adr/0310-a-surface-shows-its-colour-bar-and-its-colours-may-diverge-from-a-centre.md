@@ -46,3 +46,13 @@ is spine rule 1's quiet error: the picture is plausible and says the wrong thing
   drawing (ADR-0282), and a saved surface without its key is unreadable.
 - **A Wrapper or component parameter for the centre.** The same data would read differently on two
   pages. The centre is a fact about the values.
+
+## Beside the Contour Map, 2026-12-25
+
+Seen flat ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)) a surface has the same nine colours, and the same centre with colours alike on both sides, but its bands end at round values and the bar beside it shows each as high as the values it holds.
+The nine equal bands decided here stay the 3D form's, whose faces are coloured by their own mean.
+
+## The 3D form takes the Contour Map's bands, 2026-12-26
+
+The nine equal bands and the neutral one across the centre are gone. A face is cut where it crosses a round value, both forms have the bands of the Contour Map, and the colours part **at** the centre, up to four to either side. The tokens are the ones named here, and the middle one,
+`--ex-chart-diverge-4`, is the colour of no band ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md)). The bar is the colours': where a surface is coloured by another value than its height, it is that value's bar, with its title over it.

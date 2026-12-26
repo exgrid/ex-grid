@@ -1,0 +1,26 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudChipSet T="string" SelectionMode="SelectionMode.MultiSelection" CheckMark="true" SelectedValues="_chosen" SelectedValuesChanged="Choose" Class="mb-2">
+    @foreach (var indicator in IndexIndicators.All)
+    {
+        <MudChip Value="indicator.Name" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">@indicator.Name</MudChip>
+    }
+</MudChipSet>
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="Equity index" Width="720" Height="620" Range="_range" OnRangeChanged="r => _range = r" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private IReadOnlyCollection<string> _chosen = IndexIndicators.AtFirst;
+    private ChartDefinition _definition = IndexIndicators.Chart(IndexIndicators.AtFirst);
+    private ChartRange? _range = ChartRange.Last(ChartPeriod.Months(6));
+
+    private void Choose(IReadOnlyCollection<string>? chosen)
+    {
+        _chosen = chosen ?? [];
+        _definition = IndexIndicators.Chart(_chosen);
+    }
+}

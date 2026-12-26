@@ -14,7 +14,7 @@ import { numberArgument, numberResult, scalarArgument } from './shared';
  * (`FunctionCall.operand`), unless `keepingBlanks` says this function gives the same answer for every reading of
  * it.
  */
-function arrayArgument(call: FunctionCall, index: number, keepingBlanks = false): ValueArray | Operand {
+export function arrayArgument(call: FunctionCall, index: number, keepingBlanks = false): ValueArray | Operand {
     const operand = keepingBlanks ? call.keepingBlanks(index) : call.operand(index);
     if (operand.isError) return operand;
     const array = call.evaluator.toArray(operand);
@@ -24,11 +24,11 @@ function arrayArgument(call: FunctionCall, index: number, keepingBlanks = false)
 }
 
 /**
- * The array `UNIQUE`, `SORT`, `SORTBY`, `FILTER` or `TRANSPOSE` made (ADR-0125), a blank it kept from its array
+ * The array `UNIQUE`, `SORT`, `SORTBY`, `FILTER`, `TRANSPOSE` or one that reshapes made (ADR-0125), a blank it kept from its array
  * marked as a kept blank (`Operand.keptBlank`): it spills as 0 (SORT-012, UNIQUE-010, TRANSPOSE-004), `COUNTA`
  * counts it in the array (SORT-021, UNIQUE-017), and taken out by `INDEX` it is blank to `ISBLANK` (SORT-022).
  */
-function made(result: ValueArray): Operand {
+export function made(result: ValueArray): Operand {
     return Operand.ofArray(result).withKeptBlank();
 }
 
@@ -126,7 +126,7 @@ export function unique(call: FunctionCall): Operand {
     return made(result);
 }
 
-function sameItem(x: Value | undefined, y: Value | undefined): boolean {
+export function sameItem(x: Value | undefined, y: Value | undefined): boolean {
     if (x === undefined || y === undefined) return x === y;
     return x.kind === y.kind && (x.isError ? x.error === y.error : compareValues(x, y) === 0);
 }
@@ -195,7 +195,7 @@ export function sortBy(call: FunctionCall): Operand {
     return made(reorder(array, order, byColumn === true));
 }
 
-interface SortKey {
+export interface SortKey {
     readonly keys: readonly (Value | undefined)[];
     readonly descending: boolean;
 }
@@ -207,7 +207,7 @@ interface SortKey {
  * different Error Values are ordered where the readings their one observation leaves agree (`errorKeysSettled`);
  * `undefined` where they part.
  */
-function orderLines(keys: readonly SortKey[], lines: number): number[] | undefined {
+export function orderLines(keys: readonly SortKey[], lines: number): number[] | undefined {
     for (const { keys: values, descending } of keys) {
         if (!errorKeysSettled(values, descending)) return undefined;
     }

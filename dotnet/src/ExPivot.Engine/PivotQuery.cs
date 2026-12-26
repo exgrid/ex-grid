@@ -99,6 +99,30 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
 
     private readonly PivotLevels? _levels;
 
+    /// <summary>
+    /// The Field Groups among the fields placed (ADR-0783): each names the field it groups and the name it is placed under.
+    /// The source sorts its records into them, and answers with the groups as Items; one that does not says so
+    /// (<see cref="PivotSourceFeatures.GroupsFields"/>), and a question carrying them is not asked of it. A field in
+    /// <see cref="Values"/> is the source's own, whatever is grouped. Refuses a group of a name the question does not place.
+    /// </summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(Groups));
+            var groups = PivotFieldGroups.Checked(value, nameof(Groups));
+            foreach (var group in groups)
+            {
+                if (!Places(group.Name))
+                    throw new ArgumentException($"The question groups '{group.Field}' as '{group.Name}', and places no field of that name (ADR-0783).", nameof(Groups));
+            }
+            _groups = groups;
+        }
+    }
+
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
+
     // A row field's order names a field in Values whose parts its Aggregation reads; a column
     // field's names none, since only row sets are windowed; a window's parent names an Item of each
     // row field above the set.
@@ -142,20 +166,27 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         foreach (var value in layout.Values)
         {
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
-            var parts = PartsOf(value.Aggregation);
-            if (index.TryGetValue(value.Field, out var at))
+            foreach (var (field, aggregation) in value.Reads)
             {
-                values[at] = new PivotQueryValue(value.Field, values[at].Parts | parts);
-            }
-            else
-            {
-                index[value.Field] = values.Count;
-                values.Add(new PivotQueryValue(value.Field, parts));
+                var parts = PartsOf(aggregation);
+                if (index.TryGetValue(field, out var at))
+                {
+                    values[at] = new PivotQueryValue(field, values[at].Parts | parts);
+                }
+                else
+                {
+                    index[field] = values.Count;
+                    values.Add(new PivotQueryValue(field, parts));
+                }
             }
         }
         Placements(layout.Filters);
+        var filters = Hiding(layout.Filters);
         return new PivotQuery(
-            Placements(layout.Rows), Placements(layout.Columns), Placements(Hiding(layout.Filters)), values, maxLeaves);
+            Placements(layout.Rows), Placements(layout.Columns), Placements(filters), values, maxLeaves)
+        {
+            Groups = [.. layout.Rows.Concat(layout.Columns).Concat(filters).Select(p => layout.Groups.Named(p.Field)).OfType<PivotFieldGroup>()],
+        };
     }
 
     /// <summary>
@@ -168,13 +199,15 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         return new PivotQuery(query.Rows, query.Columns, query.Filters, query.Values, query.MaxLeaves)
         {
             Levels = PivotLevels.Of(layout),
+            Groups = query.Groups,
         };
     }
 
     /// <summary>
     /// The parts an Aggregation reads besides the counts (ADR-0066): Sum and Average the sum;
     /// Max and Min the extremes; Product the product; StdDev, StdDevp, Var and Varp the running
-    /// variance; Count and Count Numbers nothing more.
+    /// variance; Distinct Count the Tally of Items and Median the Tally of numbers (ADR-0880); Count and
+    /// Count Numbers nothing more.
     /// </summary>
     public static PivotParts PartsOf(PivotAggregation aggregation) => aggregation switch
     {
@@ -182,6 +215,8 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         PivotAggregation.Max or PivotAggregation.Min => PivotParts.Extremes,
         PivotAggregation.Product => PivotParts.Product,
         PivotAggregation.StdDev or PivotAggregation.StdDevp or PivotAggregation.Var or PivotAggregation.Varp => PivotParts.Variance,
+        PivotAggregation.DistinctCount => PivotParts.ItemTally,
+        PivotAggregation.Median => PivotParts.NumberTally,
         PivotAggregation.Count or PivotAggregation.CountNumbers => PivotParts.Counts,
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown PivotAggregation."),
     };
@@ -199,6 +234,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
                     && Rows.SequenceEqual(other.Rows)
                     && Columns.SequenceEqual(other.Columns)
                     && Filters.SequenceEqual(other.Filters)
+                    && Placed.All(field => PivotFieldGroups.Same(field.Field, Groups, other.Groups))
                     && Values.SequenceEqual(other.Values)));
 
     /// <inheritdoc />
@@ -221,6 +257,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
     public override string ToString()
         => $"Rows [{string.Join(", ", Rows)}] Columns [{string.Join(", ", Columns)}] Filters [{string.Join(", ", Filters)}] "
             + $"Values [{string.Join(", ", Values)}] MaxLeaves {MaxLeaves}"
+            + (Groups.Count == 0 ? "" : $" Groups [{string.Join(", ", Groups)}]")
             + (Levels is null ? "" : $" Levels {Levels}");
 
     // Each path a field hides names one Item of each field of its axis down to it (ADR-0641).
@@ -243,6 +280,9 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
     private static PivotQueryField[] Placements(IReadOnlyList<PivotFieldPlacement> placements)
         => placements.Select(p => p.LabelFilter is not null
             ? throw new ArgumentException($"'{p.Field}' carries a Label Filter, which a question cannot say; the engine judges its Items first, and asks "
+                + "with those that fail hidden (ADR-0641).")
+            : p.DateFilter is not null
+            ? throw new ArgumentException($"'{p.Field}' carries a Date Filter, which a question cannot say; the engine judges its Items first, and asks "
                 + "with those that fail hidden (ADR-0641).")
             : p.ValueFilter is not null
             ? throw new ArgumentException($"'{p.Field}' carries a Value Filter, which a question cannot say; the engine judges its Items first, and asks "
@@ -386,13 +426,17 @@ public sealed class PivotLevels : IEquatable<PivotLevels>
         Window = window;
     }
 
-    /// <summary>The groups a layout shows: each row and column field's collapse state.</summary>
+    /// <summary>The groups a layout's report reads: each row and column field's collapse state, except
+    /// that a Base Field whose Items a Value Field compares, some of them expanded, has them all
+    /// expanded, since a cell under one is read against the cells under the others (ADR-0780).</summary>
     public static PivotLevels Of(PivotLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        return new PivotLevels(
-            layout.Rows.Select(PivotLevelRule.Of).ToArray(),
-            layout.Columns.Select(PivotLevelRule.Of).ToArray());
+        var compared = layout.Values.Where(value => value.ShowValuesAs != PivotShowValuesAs.PercentOfParentTotal)
+            .Select(value => value.TakenBaseField).ToHashSet();
+        PivotLevelRule Rule(PivotFieldPlacement placement) => placement.ToggledItems.Count > 0 && compared.Contains(placement.Field)
+            ? PivotLevelRule.Expanded : PivotLevelRule.Of(placement);
+        return new PivotLevels(layout.Rows.Select(Rule).ToArray(), layout.Columns.Select(Rule).ToArray());
     }
 
     /// <summary>The row fields' rules, outermost first.</summary>
@@ -654,7 +698,8 @@ public sealed class PivotLevelRule : IEquatable<PivotLevelRule>
 /// for; the counts always travel.</summary>
 public sealed record PivotQueryValue
 {
-    private const PivotParts Known = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance;
+    private const PivotParts Known = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance
+        | PivotParts.ItemTally | PivotParts.NumberTally;
 
     /// <summary>Asks for one field's parts.</summary>
     /// <param name="field">The Pivot Field's name.</param>
@@ -733,6 +778,17 @@ public sealed record PivotItemsQuery
 
     /// <summary>The most Items the page holds.</summary>
     public int Max { get; }
+
+    /// <summary>The Field Group whose groups are listed as Items, where the field is one: <see cref="Field"/> is then its
+    /// name (ADR-0783). Null for the source's own field.</summary>
+    public PivotFieldGroup? Group
+    {
+        get => _group;
+        init => _group = value is null || value.Name == Field ? value
+            : throw new ArgumentException($"The Items of '{Field}' are asked for with the group '{value.Name}' (ADR-0783).", nameof(Group));
+    }
+
+    private readonly PivotFieldGroup? _group;
 }
 
 /// <summary>
@@ -814,6 +870,15 @@ public sealed class PivotDetailsQuery : IEquatable<PivotDetailsQuery>
 
     private readonly IReadOnlyList<IReadOnlyList<PivotFieldItem>> _hiddenPaths = [];
 
+    /// <summary>The Field Groups among the fields named, whose groups their Items are (ADR-0783). Empty for none.</summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init => _groups = value is null ? throw new ArgumentNullException(nameof(Groups)) : PivotFieldGroups.Checked(value, nameof(Groups));
+    }
+
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
+
     /// <summary>The Source Version the records are asked under.</summary>
     public string SourceVersion { get; }
 
@@ -840,6 +905,7 @@ public sealed class PivotDetailsQuery : IEquatable<PivotDetailsQuery>
                     && RowItems.SequenceEqual(other.RowItems)
                     && ColumnItems.SequenceEqual(other.ColumnItems)
                     && HiddenItems.SequenceEqual(other.HiddenItems)
+                    && Groups.SequenceEqual(other.Groups)
                     && HiddenPaths.Count == other.HiddenPaths.Count
                     && HiddenPaths.Zip(other.HiddenPaths).All(pair => pair.First.SequenceEqual(pair.Second))));
 

@@ -1,0 +1,1891 @@
+{
+  "about": "What each bar of an Amount is read against (ADR-0909): where its line stands on every kind of axis and beside other bars, what a bar without one and a value that is missing leave, where there is no room for it, the tooltip, the summary and the files, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0909: the line stands across the place at the target, wider than the bar",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets.0", "near": 1e-06, "is": {"x": 175, "halfWidth": 26, "y": 66.833333333, "position": 0}},
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [0, 1, 2]},
+        {"yOf": [0, "left", 5], "near": 1e-06, "sameAs": "panels.0.series.0.targets.0.y"},
+        {"yOf": [0, "left", 4], "near": 1e-06, "sameAs": "panels.0.series.0.targets.1.y"},
+        {"yOf": [0, "left", 2], "near": 1e-06, "sameAs": "panels.0.series.0.targets.2.y"},
+        {"yOf": [0, "left", 5.4], "near": 1e-06, "sameAs": "panels.0.series.0.bars.0.endY"},
+        {"at": "panels.0.series.0.bars", "map": "halfWidth", "is": [16.8, 16.8, 16.8], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [175, 341.8, 508.6], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "x", "is": [175, 341.8, 508.6], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "halfWidth", "is": [26, 26, 26], "near": 1e-06},
+        {"at": "notes", "is": ["Exposure: the line across a bar is its Limit."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: the axis reaches a target that no bar reaches",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 90], [2, 5]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.max", "atLeast": 90}]
+    },
+    {
+      "name": "ADR-0909: and one below zero",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 1]],
+            "target": {"name": "Budget", "values": [[0, -40], [1, 1], [2, 1]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.left.min", "below": -39.9}]
+    },
+    {
+      "name": "ADR-0909: a bar that has none is counted, and one whose value is missing has its line",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [0, 2]},
+        {"at": "panels.0.series.0.bars", "map": "from", "is": [0, 1, 3]},
+        {"at": "notes", "is": ["Exposure: the line across a bar is its Limit; 2 bars have none."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: one bar that has none",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 5], [1, 3]], "target": {"name": "Limit", "values": [[0, 4]]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "notes", "is": ["Exposure: the line across a bar is its Limit; 1 bar has none."]}]
+    },
+    {
+      "name": "ADR-0909: series stand side by side, each bar with a line of its own, and one name is said once",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 2], [1, 2], [2, 2]]}
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "amount",
+            "points": [[0, 2], [1, 3], [2, 4]],
+            "target": {"name": "Limit", "values": [[0, 4], [1, 4], [2, 4]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [147.2, 314.0, 480.8], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "x", "is": [147.2, 314.0, 480.8], "near": 1e-06},
+        {"at": "panels.0.series.1.targets", "map": "x", "is": [202.8, 369.6, 536.4], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "halfWidth", "is": [25.8, 25.8, 25.8], "near": 1e-06},
+        {"at": "panels.0.series.1.bars", "map": "halfWidth", "is": [16.68, 16.68, 16.68], "near": 1e-06},
+        {"at": "notes", "is": ["2025, 2026: the line across a bar is its Limit."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: targets of other names are said apart",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 2], [1, 2], [2, 2]]}
+          },
+          {
+            "id": "b",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, 2], [1, 3], [2, 4]],
+            "target": {"name": "Budget", "values": [[0, 4], [1, 4]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "notes",
+          "is": ["Exposure: the line across a bar is its Limit.", "P&L: the line across a bar is its Budget; 1 bar has none."]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: a bar beside them that has no target is as wide as its place",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 2], [1, 2], [2, 2]]}
+          },
+          {"id": "b", "name": "Margin", "kind": "amount", "points": [[0, 2], [1, 3], [2, 4]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.bars", "map": "halfWidth", "is": [16.68, 16.68, 16.68], "near": 1e-06},
+        {"at": "panels.0.series.1.bars", "map": "halfWidth", "is": [27.8, 27.8, 27.8], "near": 1e-06},
+        {"at": "panels.0.series.1.targets", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0909: a hidden series takes its lines and its words along",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 2], [1, 2], [2, 2]]}
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "amount",
+            "points": [[0, 2], [1, 3], [2, 4]],
+            "target": {"name": "Limit", "values": [[0, 4], [1, 4], [2, 4]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["a"]}},
+      "expect": [
+        {"at": "panels.0.series", "count": true, "is": 1},
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [0, 1, 2]},
+        {"at": "notes", "is": ["2026: the line across a bar is its Limit."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a target below zero, and one at zero",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, -2], [1, 3], [2, 1]],
+            "target": {"name": "Budget", "values": [[0, -1], [1, -1], [2, 0]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"yOf": [0, "left", -1], "near": 1e-06, "sameAs": "panels.0.series.0.targets.0.y"},
+        {"yOf": [0, "left", -1], "near": 1e-06, "sameAs": "panels.0.series.0.targets.1.y"},
+        {"yOf": [0, "left", 0], "near": 1e-06, "sameAs": "panels.0.series.0.targets.2.y"}
+      ]
+    },
+    {
+      "name": "ADR-0909: on a down axis they lie with their bars",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"], "down": true},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "x", "is": [66.833333333, 148.5, 230.166666667], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "y", "is": [469.4, 388.6, 227.0], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "halfWidth", "is": [18.416666667, 18.416666667, 18.416666667], "near": 1e-06},
+        {"at": "panels.0.plot", "near": 1e-06, "is": {"x": 65.4, "y": 26, "width": 484.8, "height": 245}}
+      ]
+    },
+    {
+      "name": "ADR-0909: on numbers each stands at its position, in any order it was handed in",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[1, 2], [2, 3], [4, 1]],
+            "target": {"name": "Limit", "values": [[4, 2], [1, 3]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [4, 1]},
+        {"at": "panels.0.series.0.targets", "map": "x", "is": [529.45, 154.15], "near": 1e-06},
+        {"at": "panels.0.series.0.bars", "map": "x", "is": [154.15, 279.25, 529.45], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0909: on dates too",
+      "definition": {
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "e",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[{"date": "2026-01-31"}, 1], [{"date": "2026-02-28"}, 2], [{"date": "2026-03-31"}, 3]],
+            "target": {"name": "Budget", "values": [[{"date": "2026-01-31"}, 2], [{"date": "2026-02-28"}, 2], [{"date": "2026-03-31"}, 2]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "x", "is": [172.124137931, 333.172413793, 511.475862069], "near": 1e-06},
+        {"at": "panels.0.series.0.targets", "map": "halfWidth", "is": [26, 26, 26], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0909: a forecast's bar has its line as well",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Budget", "values": [[0, 2], [1, 2], [2, 2]]},
+            "forecasts": [{"from": 2, "meaning": "Plan"}]
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [0, 1, 2]},
+        {"at": "panels.0.series.0.bars", "map": "forecast", "is": [false, false, true]}
+      ]
+    },
+    {
+      "name": "ADR-0909: an axis narrowed past a target drops it, and its bar is cut",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5], [1, 3], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 6], [1, 2.5], [2, 1]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yFrom": 0, "yTo": 4}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [1, 2]},
+        {"at": "panels.0.series.0.bars", "map": "from", "is": [0, 1, 2]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a range narrowed leaves out those outside it, and does not count them",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 2}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "position", "is": [2]},
+        {"at": "notes", "is": ["Exposure: the line across a bar is its Limit; 1 bar has none."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a range with no point of the series says nothing of it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 5]], "target": {"name": "Limit", "values": [[0, 4]]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 2}},
+      "expect": [{"at": "notes", "empty": true}]
+    },
+    {
+      "name": "ADR-0909: where a place is narrower than three pixels the bars take all of it and no line is drawn, which is said",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [0, 0],
+              [1, 1],
+              [2, 2],
+              [3, 3],
+              [4, 4],
+              [5, 5],
+              [6, 6],
+              [7, 0],
+              [8, 1],
+              [9, 2],
+              [10, 3],
+              [11, 4],
+              [12, 5],
+              [13, 6],
+              [14, 0],
+              [15, 1],
+              [16, 2],
+              [17, 3],
+              [18, 4],
+              [19, 5],
+              [20, 6],
+              [21, 0],
+              [22, 1],
+              [23, 2],
+              [24, 3],
+              [25, 4],
+              [26, 5],
+              [27, 6],
+              [28, 0],
+              [29, 1],
+              [30, 2],
+              [31, 3],
+              [32, 4],
+              [33, 5],
+              [34, 6],
+              [35, 0],
+              [36, 1],
+              [37, 2],
+              [38, 3],
+              [39, 4],
+              [40, 5],
+              [41, 6],
+              [42, 0],
+              [43, 1],
+              [44, 2],
+              [45, 3],
+              [46, 4],
+              [47, 5],
+              [48, 6],
+              [49, 0],
+              [50, 1],
+              [51, 2],
+              [52, 3],
+              [53, 4],
+              [54, 5],
+              [55, 6],
+              [56, 0],
+              [57, 1],
+              [58, 2],
+              [59, 3]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [0, 5],
+                [1, 5],
+                [2, 5],
+                [3, 5],
+                [4, 5],
+                [5, 5],
+                [6, 5],
+                [7, 5],
+                [8, 5],
+                [9, 5],
+                [10, 5],
+                [11, 5],
+                [12, 5],
+                [13, 5],
+                [14, 5],
+                [15, 5],
+                [16, 5],
+                [17, 5],
+                [18, 5],
+                [19, 5],
+                [20, 5],
+                [21, 5],
+                [22, 5],
+                [23, 5],
+                [24, 5],
+                [25, 5],
+                [26, 5],
+                [27, 5],
+                [28, 5],
+                [29, 5],
+                [30, 5],
+                [31, 5],
+                [32, 5],
+                [33, 5],
+                [34, 5],
+                [35, 5],
+                [36, 5],
+                [37, 5],
+                [38, 5],
+                [39, 5],
+                [40, 5],
+                [41, 5],
+                [42, 5],
+                [43, 5],
+                [44, 5],
+                [45, 5],
+                [46, 5],
+                [47, 5],
+                [48, 5],
+                [49, 5],
+                [50, 5],
+                [51, 5],
+                [52, 5],
+                [53, 5],
+                [54, 5],
+                [55, 5],
+                [56, 5],
+                [57, 5],
+                [58, 5],
+                [59, 5]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 200, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "empty": true},
+        {"at": "panels.0.series.0.bars.3.halfWidth", "is": 0.5, "near": 1e-06},
+        {"at": "notes", "is": ["Exposure: the bars are too narrow to draw Limit across; narrow the range or widen the chart."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: where bars are merged there is none either",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [0, 0],
+              [1, 1],
+              [2, 2],
+              [3, 3],
+              [4, 4],
+              [5, 5],
+              [6, 6],
+              [7, 0],
+              [8, 1],
+              [9, 2],
+              [10, 3],
+              [11, 4],
+              [12, 5],
+              [13, 6],
+              [14, 0],
+              [15, 1],
+              [16, 2],
+              [17, 3],
+              [18, 4],
+              [19, 5],
+              [20, 6],
+              [21, 0],
+              [22, 1],
+              [23, 2],
+              [24, 3],
+              [25, 4],
+              [26, 5],
+              [27, 6],
+              [28, 0],
+              [29, 1],
+              [30, 2],
+              [31, 3],
+              [32, 4],
+              [33, 5],
+              [34, 6],
+              [35, 0],
+              [36, 1],
+              [37, 2],
+              [38, 3],
+              [39, 4],
+              [40, 5],
+              [41, 6],
+              [42, 0],
+              [43, 1],
+              [44, 2],
+              [45, 3],
+              [46, 4],
+              [47, 5],
+              [48, 6],
+              [49, 0],
+              [50, 1],
+              [51, 2],
+              [52, 3],
+              [53, 4],
+              [54, 5],
+              [55, 6],
+              [56, 0],
+              [57, 1],
+              [58, 2],
+              [59, 3],
+              [60, 4],
+              [61, 5],
+              [62, 6],
+              [63, 0],
+              [64, 1],
+              [65, 2],
+              [66, 3],
+              [67, 4],
+              [68, 5],
+              [69, 6],
+              [70, 0],
+              [71, 1],
+              [72, 2],
+              [73, 3],
+              [74, 4],
+              [75, 5],
+              [76, 6],
+              [77, 0],
+              [78, 1],
+              [79, 2],
+              [80, 3],
+              [81, 4],
+              [82, 5],
+              [83, 6],
+              [84, 0],
+              [85, 1],
+              [86, 2],
+              [87, 3],
+              [88, 4],
+              [89, 5],
+              [90, 6],
+              [91, 0],
+              [92, 1],
+              [93, 2],
+              [94, 3],
+              [95, 4],
+              [96, 5],
+              [97, 6],
+              [98, 0],
+              [99, 1],
+              [100, 2],
+              [101, 3],
+              [102, 4],
+              [103, 5],
+              [104, 6],
+              [105, 0],
+              [106, 1],
+              [107, 2],
+              [108, 3],
+              [109, 4],
+              [110, 5],
+              [111, 6],
+              [112, 0],
+              [113, 1],
+              [114, 2],
+              [115, 3],
+              [116, 4],
+              [117, 5],
+              [118, 6],
+              [119, 0],
+              [120, 1],
+              [121, 2],
+              [122, 3],
+              [123, 4],
+              [124, 5],
+              [125, 6],
+              [126, 0],
+              [127, 1],
+              [128, 2],
+              [129, 3],
+              [130, 4],
+              [131, 5],
+              [132, 6],
+              [133, 0],
+              [134, 1],
+              [135, 2],
+              [136, 3],
+              [137, 4],
+              [138, 5],
+              [139, 6],
+              [140, 0],
+              [141, 1],
+              [142, 2],
+              [143, 3],
+              [144, 4],
+              [145, 5],
+              [146, 6],
+              [147, 0],
+              [148, 1],
+              [149, 2],
+              [150, 3],
+              [151, 4],
+              [152, 5],
+              [153, 6],
+              [154, 0],
+              [155, 1],
+              [156, 2],
+              [157, 3],
+              [158, 4],
+              [159, 5],
+              [160, 6],
+              [161, 0],
+              [162, 1],
+              [163, 2],
+              [164, 3],
+              [165, 4],
+              [166, 5],
+              [167, 6],
+              [168, 0],
+              [169, 1],
+              [170, 2],
+              [171, 3],
+              [172, 4],
+              [173, 5],
+              [174, 6],
+              [175, 0],
+              [176, 1],
+              [177, 2],
+              [178, 3],
+              [179, 4],
+              [180, 5],
+              [181, 6],
+              [182, 0],
+              [183, 1],
+              [184, 2],
+              [185, 3],
+              [186, 4],
+              [187, 5],
+              [188, 6],
+              [189, 0],
+              [190, 1],
+              [191, 2],
+              [192, 3],
+              [193, 4],
+              [194, 5],
+              [195, 6],
+              [196, 0],
+              [197, 1],
+              [198, 2],
+              [199, 3],
+              [200, 4],
+              [201, 5],
+              [202, 6],
+              [203, 0],
+              [204, 1],
+              [205, 2],
+              [206, 3],
+              [207, 4],
+              [208, 5],
+              [209, 6],
+              [210, 0],
+              [211, 1],
+              [212, 2],
+              [213, 3],
+              [214, 4],
+              [215, 5],
+              [216, 6],
+              [217, 0],
+              [218, 1],
+              [219, 2],
+              [220, 3],
+              [221, 4],
+              [222, 5],
+              [223, 6],
+              [224, 0],
+              [225, 1],
+              [226, 2],
+              [227, 3],
+              [228, 4],
+              [229, 5],
+              [230, 6],
+              [231, 0],
+              [232, 1],
+              [233, 2],
+              [234, 3],
+              [235, 4],
+              [236, 5],
+              [237, 6],
+              [238, 0],
+              [239, 1],
+              [240, 2],
+              [241, 3],
+              [242, 4],
+              [243, 5],
+              [244, 6],
+              [245, 0],
+              [246, 1],
+              [247, 2],
+              [248, 3],
+              [249, 4]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [0, 5],
+                [1, 5],
+                [2, 5],
+                [3, 5],
+                [4, 5],
+                [5, 5],
+                [6, 5],
+                [7, 5],
+                [8, 5],
+                [9, 5],
+                [10, 5],
+                [11, 5],
+                [12, 5],
+                [13, 5],
+                [14, 5],
+                [15, 5],
+                [16, 5],
+                [17, 5],
+                [18, 5],
+                [19, 5],
+                [20, 5],
+                [21, 5],
+                [22, 5],
+                [23, 5],
+                [24, 5],
+                [25, 5],
+                [26, 5],
+                [27, 5],
+                [28, 5],
+                [29, 5],
+                [30, 5],
+                [31, 5],
+                [32, 5],
+                [33, 5],
+                [34, 5],
+                [35, 5],
+                [36, 5],
+                [37, 5],
+                [38, 5],
+                [39, 5],
+                [40, 5],
+                [41, 5],
+                [42, 5],
+                [43, 5],
+                [44, 5],
+                [45, 5],
+                [46, 5],
+                [47, 5],
+                [48, 5],
+                [49, 5],
+                [50, 5],
+                [51, 5],
+                [52, 5],
+                [53, 5],
+                [54, 5],
+                [55, 5],
+                [56, 5],
+                [57, 5],
+                [58, 5],
+                [59, 5],
+                [60, 5],
+                [61, 5],
+                [62, 5],
+                [63, 5],
+                [64, 5],
+                [65, 5],
+                [66, 5],
+                [67, 5],
+                [68, 5],
+                [69, 5],
+                [70, 5],
+                [71, 5],
+                [72, 5],
+                [73, 5],
+                [74, 5],
+                [75, 5],
+                [76, 5],
+                [77, 5],
+                [78, 5],
+                [79, 5],
+                [80, 5],
+                [81, 5],
+                [82, 5],
+                [83, 5],
+                [84, 5],
+                [85, 5],
+                [86, 5],
+                [87, 5],
+                [88, 5],
+                [89, 5],
+                [90, 5],
+                [91, 5],
+                [92, 5],
+                [93, 5],
+                [94, 5],
+                [95, 5],
+                [96, 5],
+                [97, 5],
+                [98, 5],
+                [99, 5],
+                [100, 5],
+                [101, 5],
+                [102, 5],
+                [103, 5],
+                [104, 5],
+                [105, 5],
+                [106, 5],
+                [107, 5],
+                [108, 5],
+                [109, 5],
+                [110, 5],
+                [111, 5],
+                [112, 5],
+                [113, 5],
+                [114, 5],
+                [115, 5],
+                [116, 5],
+                [117, 5],
+                [118, 5],
+                [119, 5],
+                [120, 5],
+                [121, 5],
+                [122, 5],
+                [123, 5],
+                [124, 5],
+                [125, 5],
+                [126, 5],
+                [127, 5],
+                [128, 5],
+                [129, 5],
+                [130, 5],
+                [131, 5],
+                [132, 5],
+                [133, 5],
+                [134, 5],
+                [135, 5],
+                [136, 5],
+                [137, 5],
+                [138, 5],
+                [139, 5],
+                [140, 5],
+                [141, 5],
+                [142, 5],
+                [143, 5],
+                [144, 5],
+                [145, 5],
+                [146, 5],
+                [147, 5],
+                [148, 5],
+                [149, 5],
+                [150, 5],
+                [151, 5],
+                [152, 5],
+                [153, 5],
+                [154, 5],
+                [155, 5],
+                [156, 5],
+                [157, 5],
+                [158, 5],
+                [159, 5],
+                [160, 5],
+                [161, 5],
+                [162, 5],
+                [163, 5],
+                [164, 5],
+                [165, 5],
+                [166, 5],
+                [167, 5],
+                [168, 5],
+                [169, 5],
+                [170, 5],
+                [171, 5],
+                [172, 5],
+                [173, 5],
+                [174, 5],
+                [175, 5],
+                [176, 5],
+                [177, 5],
+                [178, 5],
+                [179, 5],
+                [180, 5],
+                [181, 5],
+                [182, 5],
+                [183, 5],
+                [184, 5],
+                [185, 5],
+                [186, 5],
+                [187, 5],
+                [188, 5],
+                [189, 5],
+                [190, 5],
+                [191, 5],
+                [192, 5],
+                [193, 5],
+                [194, 5],
+                [195, 5],
+                [196, 5],
+                [197, 5],
+                [198, 5],
+                [199, 5],
+                [200, 5],
+                [201, 5],
+                [202, 5],
+                [203, 5],
+                [204, 5],
+                [205, 5],
+                [206, 5],
+                [207, 5],
+                [208, 5],
+                [209, 5],
+                [210, 5],
+                [211, 5],
+                [212, 5],
+                [213, 5],
+                [214, 5],
+                [215, 5],
+                [216, 5],
+                [217, 5],
+                [218, 5],
+                [219, 5],
+                [220, 5],
+                [221, 5],
+                [222, 5],
+                [223, 5],
+                [224, 5],
+                [225, 5],
+                [226, 5],
+                [227, 5],
+                [228, 5],
+                [229, 5],
+                [230, 5],
+                [231, 5],
+                [232, 5],
+                [233, 5],
+                [234, 5],
+                [235, 5],
+                [236, 5],
+                [237, 5],
+                [238, 5],
+                [239, 5],
+                [240, 5],
+                [241, 5],
+                [242, 5],
+                [243, 5],
+                [244, 5],
+                [245, 5],
+                [246, 5],
+                [247, 5],
+                [248, 5],
+                [249, 5]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 200, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "empty": true},
+        {"at": "notes", "is": ["Exposure: the bars are too narrow to draw Limit across; narrow the range or widen the chart."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: on a down axis there the chart is to be taller",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month", "down": true},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [0, 0],
+              [1, 1],
+              [2, 2],
+              [3, 3],
+              [4, 4],
+              [5, 5],
+              [6, 6],
+              [7, 0],
+              [8, 1],
+              [9, 2],
+              [10, 3],
+              [11, 4],
+              [12, 5],
+              [13, 6],
+              [14, 0],
+              [15, 1],
+              [16, 2],
+              [17, 3],
+              [18, 4],
+              [19, 5],
+              [20, 6],
+              [21, 0],
+              [22, 1],
+              [23, 2],
+              [24, 3],
+              [25, 4],
+              [26, 5],
+              [27, 6],
+              [28, 0],
+              [29, 1],
+              [30, 2],
+              [31, 3],
+              [32, 4],
+              [33, 5],
+              [34, 6],
+              [35, 0],
+              [36, 1],
+              [37, 2],
+              [38, 3],
+              [39, 4],
+              [40, 5],
+              [41, 6],
+              [42, 0],
+              [43, 1],
+              [44, 2],
+              [45, 3],
+              [46, 4],
+              [47, 5],
+              [48, 6],
+              [49, 0],
+              [50, 1],
+              [51, 2],
+              [52, 3],
+              [53, 4],
+              [54, 5],
+              [55, 6],
+              [56, 0],
+              [57, 1],
+              [58, 2],
+              [59, 3]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [0, 5],
+                [1, 5],
+                [2, 5],
+                [3, 5],
+                [4, 5],
+                [5, 5],
+                [6, 5],
+                [7, 5],
+                [8, 5],
+                [9, 5],
+                [10, 5],
+                [11, 5],
+                [12, 5],
+                [13, 5],
+                [14, 5],
+                [15, 5],
+                [16, 5],
+                [17, 5],
+                [18, 5],
+                [19, 5],
+                [20, 5],
+                [21, 5],
+                [22, 5],
+                [23, 5],
+                [24, 5],
+                [25, 5],
+                [26, 5],
+                [27, 5],
+                [28, 5],
+                [29, 5],
+                [30, 5],
+                [31, 5],
+                [32, 5],
+                [33, 5],
+                [34, 5],
+                [35, 5],
+                [36, 5],
+                [37, 5],
+                [38, 5],
+                [39, 5],
+                [40, 5],
+                [41, 5],
+                [42, 5],
+                [43, 5],
+                [44, 5],
+                [45, 5],
+                [46, 5],
+                [47, 5],
+                [48, 5],
+                [49, 5],
+                [50, 5],
+                [51, 5],
+                [52, 5],
+                [53, 5],
+                [54, 5],
+                [55, 5],
+                [56, 5],
+                [57, 5],
+                [58, 5],
+                [59, 5]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 150}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "empty": true},
+        {"at": "notes", "is": ["Exposure: the bars are too narrow to draw Limit across; narrow the range or make the chart taller."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: narrowed to a few they are drawn",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [0, 0],
+              [1, 1],
+              [2, 2],
+              [3, 3],
+              [4, 4],
+              [5, 5],
+              [6, 6],
+              [7, 0],
+              [8, 1],
+              [9, 2],
+              [10, 3],
+              [11, 4],
+              [12, 5],
+              [13, 6],
+              [14, 0],
+              [15, 1],
+              [16, 2],
+              [17, 3],
+              [18, 4],
+              [19, 5],
+              [20, 6],
+              [21, 0],
+              [22, 1],
+              [23, 2],
+              [24, 3],
+              [25, 4],
+              [26, 5],
+              [27, 6],
+              [28, 0],
+              [29, 1],
+              [30, 2],
+              [31, 3],
+              [32, 4],
+              [33, 5],
+              [34, 6],
+              [35, 0],
+              [36, 1],
+              [37, 2],
+              [38, 3],
+              [39, 4],
+              [40, 5],
+              [41, 6],
+              [42, 0],
+              [43, 1],
+              [44, 2],
+              [45, 3],
+              [46, 4],
+              [47, 5],
+              [48, 6],
+              [49, 0],
+              [50, 1],
+              [51, 2],
+              [52, 3],
+              [53, 4],
+              [54, 5],
+              [55, 6],
+              [56, 0],
+              [57, 1],
+              [58, 2],
+              [59, 3]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [0, 5],
+                [1, 5],
+                [2, 5],
+                [3, 5],
+                [4, 5],
+                [5, 5],
+                [6, 5],
+                [7, 5],
+                [8, 5],
+                [9, 5],
+                [10, 5],
+                [11, 5],
+                [12, 5],
+                [13, 5],
+                [14, 5],
+                [15, 5],
+                [16, 5],
+                [17, 5],
+                [18, 5],
+                [19, 5],
+                [20, 5],
+                [21, 5],
+                [22, 5],
+                [23, 5],
+                [24, 5],
+                [25, 5],
+                [26, 5],
+                [27, 5],
+                [28, 5],
+                [29, 5],
+                [30, 5],
+                [31, 5],
+                [32, 5],
+                [33, 5],
+                [34, 5],
+                [35, 5],
+                [36, 5],
+                [37, 5],
+                [38, 5],
+                [39, 5],
+                [40, 5],
+                [41, 5],
+                [42, 5],
+                [43, 5],
+                [44, 5],
+                [45, 5],
+                [46, 5],
+                [47, 5],
+                [48, 5],
+                [49, 5],
+                [50, 5],
+                [51, 5],
+                [52, 5],
+                [53, 5],
+                [54, 5],
+                [55, 5],
+                [56, 5],
+                [57, 5],
+                [58, 5],
+                [59, 5]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 200, "height": 300}, "view": {"from": 0, "to": 5}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "count": true, "is": 6},
+        {"at": "notes", "is": ["Exposure: the line across a bar is its Limit."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: beside a Distribution each has a place of one width",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 2], [1, 2], [2, 2]]}
+          },
+          {
+            "id": "b",
+            "name": "Days",
+            "kind": "distribution",
+            "distribution": {"whiskers": "the last value within 1.5 times the box's length", "boxes": [[0, 1, 2, 3, 4, 5]]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.series.0.targets", "map": "halfWidth", "is": [25.8, 25.8, 25.8], "near": 1e-06},
+        {"at": "panels.0.series.1.boxes", "map": "halfWidth", "is": [25.8], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0909: a line and a limit for all run over them",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          },
+          {"id": "l", "name": "Average", "kind": "level", "points": [[0, 4], [1, 4], [2, 4]]}
+        ],
+        "referenceLines": [{"name": "Desk total", "at": 9, "reach": true}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.series.0.targets", "map": "position", "is": [0, 1, 2]}, {"at": "panels.0.left.max", "atLeast": 9}]
+    },
+    {
+      "name": "ADR-0909: a value written at a bar keeps clear of the line, inside the bar where the line lies just past its end",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 4.9], [1, 2], [2, 4]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]},
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["4.9", "2", "4"], "near": 1e-06},
+        {"at": "panels.0.labels", "map": "y", "is": [79.316666667, 180.933333333, 99.266666667], "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0909: an Event Mark about a bar frames its line too",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          }
+        ],
+        "eventMarks": [{"at": 1, "name": "New model", "series": "e"}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.eventFrames", "count": true, "is": 1},
+        {
+          "at": "panels.0.eventFrames.0",
+          "near": 1e-06,
+          "is": {"box": {"x": 313.8, "y": 117.333333333, "width": 56, "height": 155.666666667}, "tone": null}
+        },
+        {"yOf": [0, "left", 4], "near": 1e-06, "sameAs": "panels.0.series.0.targets.1.y"}
+      ]
+    },
+    {
+      "name": "ADR-0909: the tooltip says how much of the target the value is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.value", "is": "5.4"}, {"at": "lines.0.note", "is": "108% of Limit 5"}]
+    },
+    {
+      "name": "ADR-0909: all of it where the two are the same",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 4], [2, 2]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "100% of Limit 2"}]
+    },
+    {
+      "name": "ADR-0909: a hair past it is not all of it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 100.01]], "target": {"name": "Limit", "values": [[0, 100]]}}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": ">100% of Limit 100"}]
+    },
+    {
+      "name": "ADR-0909: nor a hair short",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 99.99]], "target": {"name": "Limit", "values": [[0, 100]]}}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": ">99.9% of Limit 100"}]
+    },
+    {
+      "name": "ADR-0909: a value of zero has the target alone",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 0]], "target": {"name": "Limit", "values": [[0, 100]]}}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "Limit 100"}]
+    },
+    {
+      "name": "ADR-0909: and so has one below zero, or a target that is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, -2], [1, 3], [2, 1]],
+            "target": {"name": "Budget", "values": [[0, -1], [1, -1], [2, 0]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "Budget -1"}]
+    },
+    {
+      "name": "ADR-0909: written by the series' code",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5400]],
+            "target": {"name": "Limit", "values": [[0, 5000]]},
+            "formatCode": "#,##0"
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 0, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.value", "is": "5,400"}, {"at": "lines.0.note", "is": "108% of Limit 5,000"}]
+    },
+    {
+      "name": "ADR-0909: a bar with none says so",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 1, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.value", "is": "3.1"}, {"at": "lines.0.note", "is": "no Limit"}]
+    },
+    {
+      "name": "ADR-0909: and one that was not said a value at all",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 3, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "no Limit"}]
+    },
+    {
+      "name": "ADR-0909: a missing value has its target",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.value", "is": null}, {"at": "lines.0.note", "is": "missing, Limit 3"}]
+    },
+    {
+      "name": "ADR-0909: beside what a forecast is",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Budget", "values": [[0, 2], [1, 2], [2, 2]]},
+            "forecasts": [{"from": 2, "meaning": "Plan"}]
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"position": 2, "panel": 0, "pointerY": 100}},
+      "expect": [{"at": "lines.0.note", "is": "150% of Budget 2, Plan"}]
+    },
+    {
+      "name": "ADR-0909: the summary says where it is above and where below, the most each way, and where the same",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Repo", "Credit", "XVA", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 9], [2, 3.1], [3, 1], [4, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 6], [2, 4], [3, 3], [4, 2]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "Limits"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Limits. Desk, Rates to FX. Left axis, 0 to 10. Exposure: maximum 9 at Repo. Exposure against Limit at 5 positions: above at 2, the most 3 at Repo; below at 2, the most -2 at XVA; equal at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0761: bars read against a target are said to an AI by their figures, and by where they are above and below it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Repo", "Credit", "XVA", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 9], [2, 3.1], [3, 1], [4, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 6], [2, 4], [3, 3], [4, 2]]}
+          }
+        ]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Exposure: 5 values, first 5.4 at Rates, last 2 at FX, least 1 at XVA, greatest 9 at Repo. Exposure against Limit at 5 positions: above at 2, the most 3 at Repo; below at 2, the most -2 at XVA; equal at 1."
+        ]}]
+    },
+    {
+      "name": "ADR-0909: of one position each way, the difference, exactly",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Rate",
+            "kind": "amount",
+            "points": [[0, 0.3], [1, 0.1]],
+            "target": {"name": "Plan", "values": [[0, 0.1], [1, 0.3]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Desk, Rates to Credit. Left axis, 0 to 0.3. Rate: maximum 0.3 at Rates. Rate against Plan at 2 positions: above at 1, 0.2 at Rates; below at 1, -0.2 at Credit."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: and at how many one of the two is not there",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Desk, Rates to Repo. Left axis, 0 to 6. Exposure: maximum 5.4 at Rates. Exposure against Limit at 1 position: above at 1, 0.4 at Rates; no Limit at 2; a Limit and no value at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: where no position has both, that",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, null]],
+            "target": {"name": "Limit", "values": [[0, null], [1, 3]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Desk, Rates to Credit. Left axis, 0 to 3. Exposure: maximum 1 at Rates. Exposure against Limit: no position has both; no Limit at 1; a Limit and no value at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: of the range shown alone",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"from": 0, "to": 1}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Desk, Rates to Credit. Left axis, 0 to 6. Exposure: maximum 5.4 at Rates. Exposure against Limit at 1 position: above at 1, 0.4 at Rates; no Limit at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: the table has a column for it, by its name",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "csv": {"metrics": {"width": 600, "height": 300}, "view": {}, "form": "wide"},
+      "expect": [{"at": "$", "is": "﻿Desk,Exposure,Exposure Limit\r\nRates,5.4,5\r\nCredit,3.1,\r\nFX,,3\r\nRepo,1,\r\n"}]
+    },
+    {
+      "name": "ADR-0909: the long file calls it a target",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX", "Repo"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 3.1], [2, null], [3, 1]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, null], [2, 3]]}
+          }
+        ]
+      },
+      "csv": {"metrics": {"width": 600, "height": 300}, "view": {}, "form": "long"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,Desk,Value,Kind,Method\r\nExposure,Rates,5.4,quoted,\r\nExposure,Credit,3.1,quoted,\r\nExposure,FX,,quoted,\r\nExposure,Repo,1,quoted,\r\nExposure Limit,Rates,5,target,\r\nExposure Limit,Credit,,target,\r\nExposure Limit,FX,3,target,\r\nExposure Limit,Repo,,target,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: a target with no name is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3]], "target": {"name": " ", "values": [[0, 1]]}}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Exposure' has a target with no name: say what its values are, such as Limit or Budget."]
+    },
+    {
+      "name": "ADR-0909: a target of a Level is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Rate",
+            "kind": "level",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Rate' has a target, Limit, which belongs to an Amount: a bar is read against it."]
+    },
+    {
+      "name": "ADR-0909: of a Change too",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "P&L",
+            "kind": "change",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'P&L' has a target, Limit, which belongs to an Amount: a bar is read against it."]
+    },
+    {
+      "name": "ADR-0909: a target of a Stack's part is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "stack": "Desks",
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "'Exposure' has a target, Limit, and stands in the stack 'Desks', where a bar ends where the others put it: a target belongs to an Amount that stands alone."
+      ]
+    },
+    {
+      "name": "ADR-0909: a target where there is no point is refused, with its position",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2]],
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Exposure' has a Limit at FX, where it has no point: give it one, whose value may be missing."]
+    },
+    {
+      "name": "ADR-0909: two at one position are refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 1], [0, 2]]}
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Exposure' has two values of Limit at Rates."]
+    },
+    {
+      "name": "ADR-0909: a target of counts is refused",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Month", "binWidth": 10},
+        "series": [{"id": "e", "name": "Count", "kind": "amount", "points": [[5, 1]], "target": {"name": "Plan", "values": [[5, 2]]}}]
+      },
+      "throws": "chartRefused",
+      "saying": ["'Count' has a target, Plan, and stands in bins, whose bars are counts: a target belongs to an Amount of a position."]
+    },
+    {
+      "name": "ADR-0909: a heat map is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": ["'Exposure' is read against a target, Limit, and a colour has no height to read one against."]
+    },
+    {
+      "name": "ADR-0909: a round chart is refused",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 1], [1, 2], [2, 3]],
+            "target": {"name": "Limit", "values": [[0, 1], [1, 2], [2, 3]]}
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": ["A pie is drawn of shares, and 'Exposure' is none: name the stack it is a part of and draw it as its share."]
+    }
+  ]
+}

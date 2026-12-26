@@ -1,7 +1,7 @@
 @* A Consumer's page that declares the Sheet Toolbar of the Script ExSheet as it would the Razor component's
    (ADR-0100, ADR-0370 step 2): the default row, and a row of its own holding its buttons, one with content of its
    own, among ExSheet's items, Excel's View tab's Freeze Panes in a row of its own (ADR-0730), and Sort in a Data row
-   (ADR-0732). *@
+   (ADR-0732), and Conditional Formatting in a Format row (ADR-0770). *@
 @* A namespace outside ExSheet.Components, where ExSheet names the product's namespace and not the Razor component. *@
 @namespace ScriptSheetSupport
 @using global::ExSheet
@@ -20,6 +20,11 @@
         </ToolbarRow>
         <ToolbarRow Label="Data" KeyTip="A">
             <SortItem />
+        </ToolbarRow>
+        <ToolbarRow Label="Format">
+            <ConditionalFormatItem />
+            <DataValidationItem />
+            <CommentsItem />
         </ToolbarRow>
     </ToolbarContent>
 </ExSheet.Components.ExSheet>

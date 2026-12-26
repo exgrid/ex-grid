@@ -1,4 +1,4 @@
-import { test, expect, setRoundTrip, alterPage, circuitQuiet, scrollRowToTop, settled, chromeHost, roundTripHost } from './fixtures.mjs';
+import { test, expect, setRoundTrip, holdAnswers, alterPage, circuitQuiet, scrollRowToTop, settled, chromeHost, roundTripHost } from './fixtures.mjs';
 import { SERVER } from './hosting.mjs';
 import { expectKeyboardOn, expectActiveDescendant, keyField } from './keyboard.mjs';
 import {
@@ -189,7 +189,8 @@ test('SH-18/DC-11: the Name Box takes the Focus to an address, scrolled into vie
     await expectFocusAt(grid, 'D201');
 
     // An address the Sheet cannot read moves nothing and is said so.
-    await typeIntoNameBox(grid, 'nonsense');
+    // Neither an address nor a name one could define: a new name would be defined for the Selection (ADR-0832).
+    await typeIntoNameBox(grid, 'non sense');
     await nameBox(grid).press('Enter');
     await expect(page.locator('.ex-sheet-notice')).not.toBeEmpty();
     await expectActiveDescendant(grid, /-r200c3$/);
@@ -612,14 +613,16 @@ test('SH-29 (ADR-0048): the commands grey out while 99 is typed over C4, and Ent
 // The press that reaches the refusal: on a circuit the button greys out a round trip after the
 // first key, and a press inside that round trip lands on a button still offered. ExSheet refuses
 // the insertion by name (the page shows the refusal) and nothing moves under the editor.
-test('SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums\' row @blazor', async ({ page }) => {
+test('SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums\' row @blazor', async ({ page }) => {
     test.skip(!SERVER, 'WebAssembly has no round trip: the button greys out before a press can reach it');
     const grid = sheet(page);
     await pressCell(grid, 'C4');
-    await setRoundTrip(150);
-    // No wait for anything: the press follows the typing as a user's does.
+    // The host's answers are held across the typing and the press, so the button is still offered when the press lands,
+    // however long the press takes to be aimed (ADR-0220): on a loaded runner it took longer than a 150 ms round trip.
+    await holdAnswers(true);
     await page.keyboard.type('99');
     await page.locator('#sheet-insert-row').click();
+    await holdAnswers(false);
 
     await expect(page.locator('#sheet-status')).toContainText('a cell is being edited');
     await expect(editor(grid)).toHaveValue('99');
@@ -638,7 +641,6 @@ test('SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button
     // 12 × 0.5 + 7 × 0.75 + 20 × 99. The defect painted 703, with 99 as Pears' price.
     await expect(cell(grid, 'D5')).toHaveText('1991.25');
     await expectCommandsOffered(page);
-    await setRoundTrip(0);
 });
 
 test('SH-29 (ADR-0048/0049): the buttons follow each way an edit opens and ends, and a Linked Table push is taken meanwhile @behaviour', async ({ page }) => {
@@ -735,11 +737,10 @@ for (const surface of ['cell', 'bar']) {
     }
 }
 
-// ST-2 as refined (ADR-0007's note of 2026-10-11): a character typed as the Window moves off the row,
-// on a 150 ms circuit, reaches the field before the grid's question does. The field no longer holds the
-// text the edit opened with, so the browser answers that something was typed, and the edit stays with
-// it, as ADR-0142 has it — the core's own copy of the text, a round trip behind, took it for untyped
-// and lost the character. Brought back into view, Enter writes it.
+// ST-2 as refined (ADR-0007's note of 2026-10-11): a character typed while a fling carries the row away
+// is in the field before the Window without the row comes. The field no longer holds the text the edit
+// opened with, so the edit stays with it, as ADR-0142 has it — a core's own copy of the text, a round
+// trip behind, took it for untyped and lost the character. Brought back into view, Enter writes it.
 test('ST-2 (ADR-0007, refined): a character typed as the Window moves off an F2 edit, on a 150 ms circuit, keeps the edit with it, and Enter writes it @blazor', async ({ page }) => {
     test.skip(!SERVER, 'WebAssembly has no round trip: the core holds the text as it is typed');
     const grid = sheet(page);
@@ -751,18 +752,30 @@ test('ST-2 (ADR-0007, refined): a character typed as the Window moves off an F2 
     await expectCommandsGreyedOut(page);
     await setRoundTrip(150);
 
-    // The Sheet scrolled far, and a character typed into the edit as soon as the far rows are on
-    // screen, read every frame. By then the browser has acknowledged the render that painted them,
-    // which is when the grid asks the Sheet for their Window, so the character reaches the host after
-    // the Window has moved off C4's row; and the grid's question reaches the browser after the
-    // character is in the field.
+    // The Sheet flung far, and a character typed into the edit as soon as the far rows are on screen,
+    // read every frame. The grid asks for their Window once the scroll has stood still for 150 ms, so
+    // the scroll is kept moving, as a wheel's momentum keeps it, until the character is in the field.
+    // Left to stand, a busy machine's key came after those 150 ms, and the edit, still untyped, had
+    // closed first, as it should (ADR-0451, the hunt of 2026-12-25).
     const scroller = grid.locator('.ex-scroller').first();
     const viewport = await grid.locator('.ex-viewport').first().elementHandle();
-    await scroller.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    const fling = await scroller.evaluateHandle((element) => {
+        const end = element.scrollHeight - element.clientHeight;
+        const moving = { on: true };
+        const step = (at) => {
+            element.scrollTop = at;
+            if (moving.on) requestAnimationFrame(() => step(at === end ? end - 40 : end));
+        };
+        step(end);
+        return moving;
+    });
     await page.waitForFunction((v) => Number(v.getAttribute('data-ex-first-row')) > 1000, viewport, { polling: 'raf' });
     await page.keyboard.type('9');
+    await expect(editor(grid)).toHaveValue(`${before}9`);
+    await fling.evaluate((moving) => { moving.on = false; });
 
-    // Everything the host will say, said: the Window moved, the question asked and answered.
+    // The Window has moved off C4's row, and the host has said all it will.
+    await settled(grid);
     await circuitQuiet();
     await expect(editor(grid)).toHaveValue(`${before}9`);
     await expect(bar(grid)).toHaveValue(`${before}9`);

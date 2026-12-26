@@ -561,3 +561,6 @@ html { scroll-padding-top: calc(var(--mud-appbar-height) - var(--mud-appbar-heig
     background: var(--docs-code-bg);
     white-space: nowrap;
 }
+
+/* A Board's own buttons in a Built-in Example: MudBlazor, which dresses this site, takes a native button's border away. */
+.docs-example :where(.ex-board-confirm, .ex-board-ask) { padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; background-color: ButtonFace; color: ButtonText; }

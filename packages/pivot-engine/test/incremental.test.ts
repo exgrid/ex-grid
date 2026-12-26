@@ -13,9 +13,9 @@ import { createChangeBatch, createSnapshot, decimalFromText, type Snapshot } fro
 import { describe, expect, it } from 'vitest';
 import {
     blankItemKey, booleanItemKey, createPivotLayout, datePartField, dateItemKey, LocalPivotReportSource, numberItemKey, pivotAggregations,
-    pivotField, pivotSort, SnapshotPivotSource, textItemKey, writePivotLayoutJson, type PivotDisplayRow, type PivotField,
+    pivotField, pivotShowValuesAsList, pivotSort, pivotTakesBaseField, pivotTakesBaseItem, SnapshotPivotSource, textItemKey, writePivotLayoutJson, type PivotDisplayRow, type PivotField,
     type PivotFieldPlacementInput, type PivotItemKey, type PivotLayout, type PivotReportAnswer, type PivotReportRequest, type PivotReportSettings,
-    type PivotReportUpdate, type PivotShowValuesAs, type PivotSlicing, type PivotValueFieldInput,
+    type PivotReportUpdate, type PivotSlicing, type PivotValueFieldInput,
 } from '../src/index';
 
 /** A reproducible stream of numbers in [0, 1). */
@@ -59,7 +59,6 @@ interface Row {
 
 // 'east' and 'East' are one Item, labelled by the first spelling among the records present (ADR-0060).
 const regions = ['East', 'West', 'North', 'south', 'east'];
-const showValuesAs: readonly PivotShowValuesAs[] = ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'];
 // Each Value Field's number format, or none for the format the Aggregation gives.
 const formats = ['none', '0.00', 'G17', '0%', '#,##0'];
 const axisFields = ['Region', 'Desk', 'Day', 'Month', 'Flag', 'Qty'];
@@ -136,10 +135,18 @@ function drawLayout(next: () => number, ordinal: number): PivotLayout {
     const values = Array.from({ length: valueCount }, (_, v): PivotValueFieldInput => {
         // Every Aggregation and every Show Values As, cycled across the layouts drawn.
         const format = pick(next, formats);
+        const showValuesAs = entry(pivotShowValuesAsList, (ordinal * 4 + v) % pivotShowValuesAsList.length);
+        // Mostly a Base Field the layout places, and a Base Item it may not have (ADR-0780).
+        const base = pick(next, [...rows, ...columns, ...rows, ...columns, 'Qty']);
+        const beside = between(next, 0, 3);
         return {
             field: pick(next, valueFields),
             aggregation: entry(pivotAggregations, (ordinal * 3 + v) % pivotAggregations.length),
-            showValuesAs: entry(showValuesAs, (ordinal + v) % showValuesAs.length),
+            // Now and then arithmetic over the Aggregation, and over a field no other Value Field may ask for (ADR-0888).
+            ...(between(next, 0, 4) === 0 ? { customAggregation: { name: 'Custom', expression: { divide: [{ add: ['sum', entry(pivotAggregations, (ordinal + v) % pivotAggregations.length)] }, { count: pick(next, valueFields) }] } } } : {}),
+            showValuesAs,
+            ...(pivotTakesBaseField(showValuesAs) ? { baseField: base } : {}),
+            ...(pivotTakesBaseItem(showValuesAs) ? { baseItem: beside === 0 ? 'previous' : beside === 1 ? 'next' : itemOf(base, next) } : {}),
             ...(format === 'none' ? {} : { numberFormat: format }),
         };
     });
@@ -174,6 +181,8 @@ function drawLayout(next: () => number, ordinal: number): PivotLayout {
         grandTotalColumn: between(next, 0, 4) !== 0,
         repeatItemLabels: between(next, 0, 3) === 0,
         valuesAxis: next() < 0.5 ? 'rows' : 'columns',
+        // Σ Values innermost, or at any place among the fields, so that a node stands once in each block (ADR-0782).
+        ...(next() < 0.5 ? {} : { valuesPosition: between(next, 0, 3) }),
     });
 }
 
@@ -314,6 +323,36 @@ describe('the incremental computation (ADR-0153)', () => {
                     await expectSameAsFresh(after, data, layout, where);
                     expectSharesUnchangedRows(shown, after, where);
                     shown = after;
+                }
+                source.dispose();
+            }
+        });
+    }
+
+    // Which rows and columns stand is then asked of the source anew for each version, so every row is laid out again.
+    for (const seed of [885, 20261224, 48]) {
+        it(`ADR-0885 (PV-91): over random layouts whose fields show Items with no data, seed ${seed}, a Window after a Change Batch, a gesture and a collapse equals a fresh computation`, { timeout: 60_000 }, async () => {
+            const next = random(seed);
+            for (let drawn = 0; drawn < 6; drawn++) {
+                const drawnLayout = drawLayout(next, (seed % 1000) + drawn);
+                const showing = (placements: PivotLayout['rows']): PivotFieldPlacementInput[] => placements.map(p => ({ ...p, showItemsWithNoData: next() < 0.7 }));
+                const layout = createPivotLayout({ ...drawnLayout, rows: showing(drawnLayout.rows), columns: showing(drawnLayout.columns) });
+                const held = new Map(Array.from({ length: 40 }, (_, i) => [i, rowOf(i, next)]));
+                let nextId = 1000;
+                const data = new SnapshotPivotSource(records([...held.values()]), fields);
+                const source = new LocalPivotReportSource(data);
+                const context = `seed ${seed}, layout ${drawn}: ${writePivotLayoutJson(layout)}`;
+                let shown = answered(await source.window(request(layout)), context);
+                await expectSameAsFresh(shown, data, layout, `${context}, first`);
+                for (let step = 0; step < 5; step++) {
+                    applyBatch(next, data, held, () => nextId++);
+                    const where = `${context}, step ${step}`;
+                    // Turned off and on again as a gesture does, and every field collapsed, from the data shown and the newest.
+                    const collapsed = createPivotLayout({ ...layout, rows: layout.rows.map(p => ({ ...p, collapsed: !p.collapsed })) });
+                    for (const each of [layout, drawnLayout, collapsed, layout]) {
+                        shown = answered(await source.window(request(each, shown.metadata.version)), where);
+                        await expectSameAsFresh(shown, data, each, where);
+                    }
                 }
                 source.dispose();
             }

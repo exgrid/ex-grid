@@ -1,25 +1,32 @@
 // An .xlsx workbook opened for reading (ADR-0330 §1, §9), as ExGrid.Data.Xlsx's XlsxReader opens it. Opening reads the
 // package's parts that are small and whole — the workbook part, the shared strings, the styles and the theme — and
 // refuses by name a file that is not a plain .xlsx, or that passes a limit. Each worksheet's cells are then read as a
-// stream, a batch at a time, through `openSheet`; no worksheet is ever held as a document, nor is the file.
+// stream, a batch at a time, through `openSheet`; no worksheet is ever held as a document, nor is the file, save one
+// protected with a password, which is held decrypted (ADR-1006).
 
-import { grouped, parseHex32 } from './invariant';
+import { grouped, parseHex32 } from '../../shared/src/invariant';
 import { formatCell } from './cell-reference';
-import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
+import type { XlsxCommentsRead } from './comments';
+import { readComments } from './comments-read';
+import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowHeightRun, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility, XlsxTableRead } from './model';
 import {
-    binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, templateContent,
+    addInContent, binaryContent, drawingNamespace, macroTemplateContent, macroWorkbookContent, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
 } from './names';
-import { classifyOle, isOle, isZip, Package } from './package';
+import { isOle, isZip, Package } from './package';
+import { CompoundFile } from './compound-file';
+import { decryptWorkbook } from './encryption';
 import { defaultMaxCells, defaultMaxUncompressedBytes, Pacer, type XlsxProgress, type XlsxReadOptions } from './pacer';
+import { relationships, type Relationship } from './relationships';
 import { XlsxSharedStrings } from './shared-strings';
 import { SheetReader, type SheetOwner, type XlsxSheetReader } from './sheet-reader';
 import { low, runSteps, type StepEnd } from './steps';
 import type { XlsxStyles } from './styles';
-import { defaultStyles } from './styles';
-import { readStyles } from './styles-reader';
+import { noStyles, readStyles, type StylesRead } from './styles-reader';
+import { tableRead } from './table-read';
+import { readWhole } from './whole-element';
 import { XlsxTheme } from './theme';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 import { decodeXString } from './x-string';
 import { readText } from './string-item';
 import { XlsxError } from './xlsx-error';
@@ -49,13 +56,18 @@ export interface XlsxWorksheet {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     /** The rows in a group, or that mark one collapsed, as runs in order; empty for none. */
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
+    /** The runs of rows whose height is set by hand, in order, each with its height in points: those that set one, and, where
+     * the sheet gives every row a height by default, those that say none of their own. */
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     /** Whether the sheet's view freezes panes. */
     readonly frozenPanes: boolean;
 }
 
-interface Relationship {
-    readonly type: string;
-    readonly target: string;
+/** A sheet that is a worksheet, with a part of its own. */
+type WorksheetInfo = XlsxSheetInfo & { readonly part: string };
+
+function isWorksheet(sheet: XlsxSheetInfo): sheet is WorksheetInfo {
+    return sheet.part !== null;
 }
 
 /** The shared strings read between two looks at the clock: a few microseconds' work. */
@@ -85,18 +97,30 @@ export interface XlsxReader {
     readonly theme: XlsxTheme;
     /** Whether the package has a theme part of its own. */
     readonly hasTheme: boolean;
+    /** Whether the file holds macros: a VBA project, as an `.xlsm` does. It is never opened, run or handed on; the workbook is
+     * read as it would be saved without it (ADR-1005). */
+    readonly hasMacros: boolean;
     /** Every part the package holds, by name, as `xl/comments1.xml`: what else it holds than what is read. */
     readonly parts: readonly string[];
     /** The cells read so far, every worksheet counted. */
     readonly cellsRead: number;
     /** The worksheets' uncompressed bytes, as the zip declares them. */
     readonly sheetBytes: number;
+    /** The Excel Tables on the worksheet at `index`, in the order its relationships list them; none for a sheet that is not
+     * a worksheet. Read apart from its cells, and at any time. */
+    readTables(index: number): Promise<readonly XlsxTableRead[]>;
     /** Opens the worksheet at `index` for reading its cells as a stream. One worksheet is read at a time: close the reader
      * before opening the next. */
     openSheet(index: number): Promise<XlsxSheetReader>;
     /** Reads the worksheet at `index` whole: its columns, its cells and what else it holds. For a sheet that is small, or a
      * test; a large one is read a batch at a time through `openSheet`. */
     readSheet(index: number): Promise<XlsxWorksheet>;
+    /**
+     * Reads what the worksheet at `index` says about its cells beside their values: its Notes and its threaded comments, which
+     * stand in parts of their own. None of it refuses the file: a part of them that is not well-formed, and a comment on no cell,
+     * is named in what is given and left out. A part past a limit refuses, as every part does.
+     */
+    readComments(index: number): Promise<XlsxCommentsRead>;
 }
 
 class WorkbookReader implements XlsxReader {
@@ -126,6 +150,8 @@ class WorkbookReader implements XlsxReader {
     readonly theme: XlsxTheme;
     /** Whether the package has a theme part of its own. */
     readonly hasTheme: boolean;
+    /** Whether the file holds macros, which are never opened, run or handed on (ADR-1005). */
+    readonly hasMacros: boolean;
     /** The worksheets' uncompressed bytes, as the zip declares them. */
     readonly sheetBytes: number;
 
@@ -138,9 +164,10 @@ class WorkbookReader implements XlsxReader {
         this.activeSheet = read.active;
         this.date1904 = read.date1904;
         this.definedNames = read.names;
-        this.styles = read.styles;
+        this.styles = read.styles.styles;
         this.theme = read.theme;
         this.hasTheme = read.hasTheme;
+        this.hasMacros = read.hasMacros;
         this.#dynamicArrayMetadata = read.dynamicArrayMetadata;
         this.sheetBytes = read.sheets.reduce((sum, s) => (s.part === null ? sum : sum + pkg.lengthOf(s.part)), 0);
         const progress = (sheet: number): XlsxProgress => ({
@@ -148,6 +175,7 @@ class WorkbookReader implements XlsxReader {
         });
         this.#owner = {
             styles: this.styles,
+            differentialFormats: read.styles.differential,
             sharedStrings: () => this.#sharedStrings,
             isDynamicArray: cm => this.#dynamicArrayMetadata.has(cm),
             countCell: (sheet, row, column) => {
@@ -176,9 +204,17 @@ class WorkbookReader implements XlsxReader {
     static async open(file: Uint8Array | ArrayBuffer | Blob, options: XlsxReadOptions = {}): Promise<WorkbookReader> {
         options.signal?.throwIfAborted();
         const max = options.maxUncompressedBytes === undefined ? defaultMaxUncompressedBytes : options.maxUncompressedBytes;
-        const source = byteSource(file);
-        const head = await source.read(0, 8);
-        if (isOle(head)) throw await classifyOle(source);
+        let source = byteSource(file);
+        let head = await source.read(0, 8);
+        if (isOle(head)) {
+            const compound = await CompoundFile.open(source);
+            if (compound === undefined || (compound.encryptionInfo === undefined && compound.encryptedPackage === undefined)) {
+                throw new XlsxError('legacy',
+                    'The file is an Excel 97–2003 workbook (.xls), or another Office binary file, not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).');
+            }
+            source = byteSource(await decryptWorkbook(compound, options.password, max, new Pacer(options)));
+            head = await source.read(0, 8);
+        }
         if (!isZip(head)) throw new XlsxError('notAZip', head.length === 0 ? 'The file is empty.' : 'The file is not a zip package, so it is not an .xlsx.');
         const pkg = await Package.open(source, max);
         const read = await readWorkbookParts(pkg);
@@ -202,16 +238,36 @@ class WorkbookReader implements XlsxReader {
         return this.#cells;
     }
 
+    /** The Excel Tables on the worksheet at `index`, in the order its relationships list them. */
+    async readTables(index: number): Promise<readonly XlsxTableRead[]> {
+        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
+            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
+        }
+        const sheet = elementAt(this.sheets, index);
+        if (sheet.part === null) return [];
+        const tables: XlsxTableRead[] = [];
+        for (const { type, target } of (await relationships(this.#package, sheet.part)).values()) {
+            if (type !== tableType) continue;
+            const where = { part: target, sheet: sheet.name };
+            const opened = await this.#package.readXml(target);
+            if (opened === undefined) throw new XlsxError('malformed', 'The worksheet names a table part the package does not hold.', where);
+            try {
+                opened.xml.moveToContent();
+                tables.push(tableRead(readWhole(opened.xml), where));
+            } catch (error) {
+                if (error instanceof XmlError) throw Package.refuse(error, opened, target);
+                throw error;
+            }
+        }
+        return Object.freeze(tables);
+    }
+
     /**
      * Opens the worksheet at `index` for reading its cells as a stream. One worksheet is read at a time: close the reader
      * before opening the next.
      */
     async openSheet(index: number): Promise<XlsxSheetReader> {
-        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
-            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
-        }
-        const sheet = elementAt(this.sheets, index);
-        if (sheet.part === null) throw new Error(`The sheet '${sheet.name}' is not a worksheet and holds no cells.`);
+        const sheet = this.#worksheet(index);
         if (this.#sheetOpen) throw new Error('Another worksheet is being read: close its reader first.');
         const opened = await this.#package.openXml(sheet.part, sheet.name);
         if (opened === undefined) {
@@ -244,11 +300,28 @@ class WorkbookReader implements XlsxReader {
                 hiddenRows: reader.hiddenRows,
                 hiddenRowRuns: Object.freeze([...reader.hiddenRowRuns]),
                 rowOutlineRuns: Object.freeze([...reader.rowOutlineRuns]),
+                rowHeights: Object.freeze([...reader.rowHeights]),
                 frozenPanes: reader.frozenPanes,
             });
         } finally {
             await reader.close();
         }
+    }
+
+    /** Reads the Notes and the threaded comments of the worksheet at `index`, from the parts it names. */
+    async readComments(index: number): Promise<XlsxCommentsRead> {
+        const sheet = this.#worksheet(index);
+        return readComments(this.#package, sheet.part, this.workbookPart);
+    }
+
+    /** The sheet at `index`, which is a worksheet. */
+    #worksheet(index: number): WorksheetInfo {
+        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
+            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
+        }
+        const sheet = elementAt(this.sheets, index);
+        if (!isWorksheet(sheet)) throw new Error(`The sheet '${sheet.name}' is not a worksheet and holds no cells.`);
+        return sheet;
     }
 
     /**
@@ -319,11 +392,12 @@ export function openXlsx(file: Uint8Array | ArrayBuffer | Blob, options?: XlsxRe
 
 interface WorkbookRead {
     readonly part: string;
+    readonly hasMacros: boolean;
     readonly sheets: readonly XlsxSheetInfo[];
     readonly active: number;
     readonly date1904: boolean;
     readonly names: readonly XlsxDefinedName[];
-    readonly styles: XlsxStyles;
+    readonly styles: StylesRead;
     readonly theme: XlsxTheme;
     readonly hasTheme: boolean;
     readonly dynamicArrayMetadata: ReadonlySet<number>;
@@ -331,7 +405,7 @@ interface WorkbookRead {
 }
 
 async function readWorkbookParts(pkg: Package): Promise<WorkbookRead> {
-    const part = await workbookPartOf(pkg);
+    const { part, hasMacros } = await workbookPartOf(pkg);
     const rels = await relationships(pkg, part);
     const { sheets, active, date1904, names } = await readWorkbook(pkg, part, rels);
     const target = (type: string): string | undefined => {
@@ -342,8 +416,8 @@ async function readWorkbookParts(pkg: Package): Promise<WorkbookRead> {
     const themePart = target(themeType);
     const metadataPart = target(sheetMetadataType);
     return {
-        part, sheets, active, date1904, names,
-        styles: stylesPart === undefined ? defaultStyles : await readStyles(pkg, stylesPart),
+        part, hasMacros, sheets, active, date1904, names,
+        styles: stylesPart === undefined ? noStyles : await readStyles(pkg, stylesPart),
         theme: themePart === undefined ? XlsxTheme.office : await readTheme(pkg, themePart),
         hasTheme: themePart !== undefined,
         dynamicArrayMetadata: metadataPart === undefined ? new Set() : await readDynamicArrayMetadata(pkg, metadataPart),
@@ -361,10 +435,11 @@ function extensionOf(name: string): string {
     return dot < 0 || dot < name.lastIndexOf('/') ? '' : name.slice(dot + 1);
 }
 
-/** The workbook part, from the content types and the package's relationships; refused by name when the package is not
- * a plain transitional workbook. */
-async function workbookPartOf(pkg: Package): Promise<string> {
+/** The workbook part, from the content types and the package's relationships, and whether the package holds macros beside it;
+ * refused by name when the package is not a transitional workbook. */
+async function workbookPartOf(pkg: Package): Promise<{ readonly part: string; readonly hasMacros: boolean }> {
     const { defaults, overrides } = await readContentTypes(pkg);
+    const contentTypeOf = (name: string): string => overrides.get(foldCase(name)) ?? defaults.get(foldCase(extensionOf(name))) ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- ExGrid.Data.Xlsx: a part with no content type is one of none, and a document of none is refused below by that absence
     const root = await relationships(pkg, '');
     let office: Relationship | undefined;
     for (const r of root.values()) {
@@ -379,21 +454,21 @@ async function workbookPartOf(pkg: Package): Promise<string> {
     }
     if (office.type.startsWith(strictPrefix)) throw strict();
     const part = office.target;
-    const contentType = overrides.get(foldCase(part)) ?? defaults.get(foldCase(extensionOf(part))) ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- ExGrid.Data.Xlsx: a document with no content type is refused below by that absence
+    const contentType = contentTypeOf(part);
     if (contentType === binaryContent || foldCase(part).endsWith('.bin')) {
         throw new XlsxError('binary', 'The file is an Excel Binary Workbook (.xlsb), not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).', { part });
     }
-    if (foldCase(contentType).includes(foldCase('macroEnabled')) || [...overrides.values(), ...defaults.values()].includes(vbaProjectContent)) {
-        throw new XlsxError('macroEnabled',
-            'The file is a workbook with macros (.xlsm), which is not read. Save it from Excel as an Excel Workbook (.xlsx), which leaves the macros out.', { part });
+    if (contentType === addInContent) {
+        throw new XlsxError('macroEnabled', 'The file is an Excel add-in (.xlam), which holds macros for other workbooks to use, and is not read.', { part });
     }
-    if (contentType !== workbookContent && contentType !== templateContent) {
+    if (contentType !== workbookContent && contentType !== templateContent && contentType !== macroWorkbookContent && contentType !== macroTemplateContent) {
         throw new XlsxError('notAWorkbook', contentType === ''
             ? "The package's document has no content type, so it is not an .xlsx."
             : `The package's document is '${contentType}', not a workbook: the file is not an .xlsx.`, { part });
     }
     if (!pkg.has(part)) throw new XlsxError('malformed', 'The package names a workbook part it does not hold.', { part });
-    return part;
+    // Only that the VBA project is there is looked at: the part itself is never opened (ADR-1005).
+    return { part, hasMacros: pkg.partNames.some(name => contentTypeOf(name) === vbaProjectContent) };
 }
 
 /** The content types: the defaults by extension and the overrides by part, each keyed in any case. */
@@ -422,79 +497,6 @@ async function readContentTypes(pkg: Package): Promise<{ defaults: Map<string, s
         throw error;
     }
     return { defaults, overrides };
-}
-
-/** The relationships of `source` (the package itself when empty), by id, each target resolved to a part name. */
-async function relationships(pkg: Package, source: string): Promise<Map<string, Relationship>> {
-    const slash = source.lastIndexOf('/');
-    const dir = slash < 0 ? '' : source.slice(0, slash);
-    const part = `${dir === '' ? '' : `${dir}/`}_rels/${source.slice(slash + 1)}.rels`;
-    const found = new Map<string, Relationship>();
-    const opened = await pkg.readXml(part);
-    if (opened === undefined) return found;
-    const xml = opened.xml;
-    try {
-        while (xml.read()) {
-            if (xml.nodeType() !== 'element' || xml.localName() !== 'Relationship') continue;
-            const id = xml.getAttribute('Id');
-            const type = xml.getAttribute('Type');
-            const target = xml.getAttribute('Target');
-            if (id === undefined || type === undefined || target === undefined || xml.getAttribute('TargetMode') === 'External') continue;
-            found.set(id, { type, target: resolve(dir, target) });
-        }
-    } catch (error) {
-        if (error instanceof XmlError) throw Package.refuse(error, opened, part);
-        throw error;
-    }
-    return found;
-}
-
-/** `Uri.UnescapeDataString`: each run of `%XX` escapes that spells UTF-8 decoded, and any other `%` left as it is. */
-function unescapeData(text: string): string {
-    return text.replace(/(?:%[0-9A-Fa-f]{2})+/g, run => {
-        const bytes = Uint8Array.from(run.match(/%[0-9A-Fa-f]{2}/g) ?? [], h => Number.parseInt(h.slice(1), 16)); // oxlint-disable-line ex-grid/no-stand-in-default -- the run matched the pattern, so it holds at least one escape
-        let out = '';
-        let at = 0;
-        while (at < bytes.length) {
-            const length = utf8Length(bytes, at);
-            if (length === 0) {
-                out += run.slice(at * 3, at * 3 + 3);
-                at++;
-            } else {
-                out += new TextDecoder().decode(bytes.subarray(at, at + length));
-                at += length;
-            }
-        }
-        return out;
-    });
-}
-
-/** The length of the well-formed UTF-8 sequence at `at`, or 0 when none starts there. */
-function utf8Length(bytes: Uint8Array, at: number): number {
-    const b = elementAt(bytes, at);
-    const length = b < 0x80 ? 1 : b >= 0xC2 && b < 0xE0 ? 2 : b >= 0xE0 && b < 0xF0 ? 3 : b >= 0xF0 && b < 0xF5 ? 4 : 0;
-    if (length === 0 || at + length > bytes.length) return 0;
-    for (let i = 1; i < length; i++) {
-        if ((elementAt(bytes, at + i) & 0xC0) !== 0x80) return 0;
-    }
-    const second = length > 1 ? elementAt(bytes, at + 1) : 0;
-    if ((b === 0xE0 && second < 0xA0) || (b === 0xED && second >= 0xA0) || (b === 0xF0 && second < 0x90) || (b === 0xF4 && second >= 0x90)) return 0;
-    return length;
-}
-
-function resolve(dir: string, given: string): string {
-    const target = unescapeData(given.replaceAll('\\', '/'));
-    const path = target.startsWith('/') ? target.replace(/^\/+/, '') : dir === '' ? target : `${dir}/${target}`;
-    const parts: string[] = [];
-    for (const segment of path.split('/')) {
-        if (segment === '' || segment === '.') continue;
-        if (segment === '..') {
-            parts.pop();
-            continue;
-        }
-        parts.push(segment);
-    }
-    return parts.join('/');
 }
 
 interface Workbook {

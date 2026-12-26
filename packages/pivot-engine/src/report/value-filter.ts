@@ -5,13 +5,14 @@
 // hides Items; one on a field below hides Item paths, one list a parent, which the question carries as
 // `hiddenPaths`. The C# engine's PivotValueFilters.
 
-import { cubeParts, type AxisNode, type PivotCube } from '../cube/cube';
+import { cubeParts, readValueField, type AxisNode, type PivotCube } from '../cube/cube';
 import { hiddenPathsOf, queryForLayout, withHiddenPaths, type PivotQuery, type PivotQueryField } from '../cube/query';
 import type { PivotItemKey } from '../items/item-key';
 import {
     createPivotFieldPlacement, createPivotLayout, withLayout, type PivotFieldPlacement, type PivotLayout, type PivotValueFilter,
 } from '../layout/pivot-layout';
 import { elementAt } from '../must';
+import { withItems } from './effective-layout';
 
 /** Whether the layout carries a Value Filter on a row or column field. */
 export function hasValueFilters(layout: PivotLayout): boolean {
@@ -36,8 +37,8 @@ export function valueFilterSteps(layout: PivotLayout): readonly ValueFilterStep[
 }
 
 function bare(placement: PivotFieldPlacement): PivotFieldPlacement {
-    const { valueFilter: _value, labelFilter: _label, ...rest } = placement;
-    return createPivotFieldPlacement(rest);
+    const { valueFilter, labelFilter: _label, dateFilter: _date, showItemsWithNoData, ...rest } = placement;
+    return createPivotFieldPlacement(valueFilter === undefined && showItemsWithNoData === true ? { ...rest, showItemsWithNoData } : rest);
 }
 
 /**
@@ -65,7 +66,11 @@ export function valueFilterQuestion(working: PivotLayout, step: ValueFilterStep,
         rows: step.axis === 'rows' ? own : across,
         columns: step.axis === 'rows' ? across : own,
         filters,
-        values: [{ field: valueField.field, aggregation: valueField.aggregation }],
+        values: [{
+            field: valueField.field, aggregation: valueField.aggregation,
+            ...(valueField.customAggregation === undefined ? {} : { customAggregation: valueField.customAggregation }),
+        }],
+        ...(working.groups === undefined ? {} : { groups: working.groups }),
     });
     const paths = new Map([...own, ...across].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
     const layout = withHiddenPaths(asked, paths);
@@ -78,14 +83,12 @@ export function failingPaths(working: PivotLayout, step: ValueFilterStep, cube: 
     const placement = elementAt(working[step.axis], step.level);
     const filter = placement.valueFilter;
     if (filter === undefined) throw new Error(`Internal: '${placement.field}' carries no Value Filter to judge.`);
-    const aggregation = elementAt(working.values, filter.value).aggregation;
+    const valueField = elementAt(working.values, filter.value);
     const parts = cubeParts(cube);
     const axis = step.axis === 'rows' ? parts.rows : parts.columns;
     const otherRoot = step.axis === 'rows' ? parts.columns.root : parts.rows.root;
     const figure = (node: AxisNode): number | undefined => {
-        const read = step.axis === 'rows'
-            ? parts.cells.read(node.id, otherRoot.id, 0, aggregation)
-            : parts.cells.read(otherRoot.id, node.id, 0, aggregation);
+        const read = step.axis === 'rows' ? readValueField(parts, node, otherRoot, valueField) : readValueField(parts, otherRoot, node, valueField);
         return read.kind === 'number' ? read.number : undefined;
     };
     const failing: (readonly PivotItemKey[])[] = [];
@@ -176,10 +179,11 @@ function compares(filter: PivotValueFilter, figure: number): boolean {
 export function withJudged(working: PivotLayout, step: ValueFilterStep, failing: readonly (readonly PivotItemKey[])[]): PivotLayout {
     const placements = [...working[step.axis]];
     const placement = elementAt(placements, step.level);
-    const { valueFilter: _judged, ...rest } = placement;
+    // Judged, it shows only Items with a value: those with no data have none to pass by (ADR-0885).
+    const { valueFilter: _judged, showItemsWithNoData: _shown, ...rest } = placement;
     const paths = new Map([...working.rows, ...working.columns].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
     if (step.level === 0) {
-        placements[0] = createPivotFieldPlacement({ ...rest, hiddenItems: failing.map(path => elementAt(path, 0)) });
+        placements[0] = createPivotFieldPlacement({ ...rest, hiddenItems: withItems(placement.hiddenItems, failing.map(path => elementAt(path, 0))) });
     } else {
         placements[step.level] = createPivotFieldPlacement(rest);
         paths.set(placement.field, failing);
@@ -187,16 +191,20 @@ export function withJudged(working: PivotLayout, step: ValueFilterStep, failing:
     return withHiddenPaths(withLayout(working, { [step.axis]: Object.freeze(placements) }), paths);
 }
 
-/** The row and column fields that carry a Label or a Value Filter, rows first. */
+/** The fields that carry a Label, a Date or a Value Filter, rows first and Filters last. */
 export function filteredPlacements(layout: PivotLayout): readonly PivotFieldPlacement[] {
-    return [...layout.rows, ...layout.columns].filter(placement => placement.labelFilter !== undefined || placement.valueFilter !== undefined);
+    return [...layout.rows, ...layout.columns, ...layout.filters].filter(isFiltered);
+}
+
+function isFiltered(placement: PivotFieldPlacement): boolean {
+    return placement.labelFilter !== undefined || placement.dateFilter !== undefined || placement.valueFilter !== undefined;
 }
 
 /** What a judged layout hides of each field `layout` filters (ADR-0641): its Hidden Items, and its Item paths
  * where a Value Filter below the outermost field hides those. */
 export function judgedHiding(layout: PivotLayout, judged: PivotLayout): readonly PivotQueryField[] {
     return Object.freeze(filteredPlacements(layout).map(filtered => {
-        const placement = [...judged.rows, ...judged.columns].find(each => each.field === filtered.field);
+        const placement = [...judged.rows, ...judged.columns, ...judged.filters].find(each => each.field === filtered.field);
         if (placement === undefined) throw new Error(`Internal: the report was laid out without '${filtered.field}'.`);
         const paths = hiddenPathsOf(judged, filtered.field);
         return Object.freeze(paths.length === 0
@@ -211,13 +219,13 @@ export function layoutJudgedAs(layout: PivotLayout, hiding: readonly PivotQueryF
     const given = new Map(hiding.map(field => [field.field, field] as const));
     const paths = new Map<string, readonly (readonly PivotItemKey[])[]>();
     const resolve = (placements: readonly PivotFieldPlacement[]): readonly PivotFieldPlacement[] => Object.freeze(placements.map(placement => {
-        if (placement.labelFilter === undefined && placement.valueFilter === undefined) return placement;
+        if (!isFiltered(placement)) return placement;
         const judged = given.get(placement.field);
         if (judged === undefined) throw new Error(`Internal: the filter of '${placement.field}' was not judged.`);
         if (judged.hiddenPaths !== undefined) paths.set(placement.field, judged.hiddenPaths);
         return createPivotFieldPlacement({ ...bare(placement), hiddenItems: judged.hiddenItems });
     }));
-    return withHiddenPaths(withLayout(layout, { rows: resolve(layout.rows), columns: resolve(layout.columns) }), paths);
+    return withHiddenPaths(withLayout(layout, { rows: resolve(layout.rows), columns: resolve(layout.columns), filters: resolve(layout.filters) }), paths);
 }
 
 /** The layout with its Label and Value Filters taken off and nothing hidden in their place: its fields, collapse

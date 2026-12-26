@@ -5,6 +5,9 @@ import { journalPress, pressFirstCell } from './press-journal.mjs';
 
 test.use({ viewport: { width: 1280, height: 1100 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 async function scrollColumnToUnpinnedEdge(scroller, offset) {
     await scroller.evaluate((element, offset) => {
         const left = element.getBoundingClientRect().left;

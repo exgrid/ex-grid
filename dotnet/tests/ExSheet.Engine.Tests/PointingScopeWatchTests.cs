@@ -6,9 +6,10 @@ namespace ExSheet.Engine.Tests;
 
 /// <summary>
 /// ADR-0058, "Not in the first version, and what watches for it" (ticket 40, SH-37). A range of
-/// columns cannot be pointed at through a Pointing Scope, because the engine refuses what it would
-/// write. The test passes while it refuses, and fails the day it stops: that day needs a decision,
-/// not a new expectation. A key of several columns was watched the same way until spilled arrays
+/// columns cannot be pointed at through a Pointing Scope, because no Linked Table is read by one: the
+/// grammar reads it since Sheet Tables came (ADR-0833), and the engine still computes none of it over a
+/// Linked Table. The test passes while it computes none, and fails the day it does: that day needs a
+/// decision, not a new expectation. A key of several columns was watched the same way until spilled arrays
 /// (ADR-0125) made the pair readable; it was then decided with the user (ADR-0058, amended
 /// 2026-10-03), and what a Scope writes for it is pinned here instead.
 /// </summary>
@@ -101,18 +102,19 @@ public class PointingScopeWatchTests
         Assert.True(FormulaEntry.LookupFinds([Value.FromText("x"), Value.FromNumber(0.3)], [Value.FromText("x"), Value.FromNumber(0.1 + 0.2)]));
     }
 
-    [Theory] // ADR-0058 (SH-37): watches for column ranges — a range of columns is refused by the grammar
+    [Theory] // ADR-0058 (SH-37): watches for column ranges — a range of a Linked Table's columns is not computed (its note of 2026-12-24)
     [InlineData("=Xva[[A]:[B]]")]
     [InlineData("=SUM(Xva[[CVA Before]:[CVA Diff]])")]
-    public void ADR0058_a_range_of_columns_is_refused_by_the_grammar(string formula)
+    public void ADR0058_a_range_of_a_Linked_Tables_columns_is_not_computed(string formula)
     {
         var sheet = NewSheet();
         sheet.DeclareLinkedTable("Xva", ["A", "B", "CVA Before", "CVA Diff"]);
 
-        var read = Record.Exception(() => Entry.FromFormula(formula));
-        var entered = Record.Exception(() => sheet.Enter("A1", formula));
+        sheet.PushLinkedTable("Xva", [[Value.FromNumber(1), Value.FromNumber(2), Value.FromNumber(3), Value.FromNumber(4)]]);
 
-        Assert.True(read is FormulaSyntaxException && entered is FormulaSyntaxException,
-            Gone($"{formula} is read as a Formula", "a range of columns"));
+        var value = sheet.Evaluate(formula);
+
+        Assert.True(value is { IsRefused: true, Error: ErrorValue.Name },
+            Gone($"{formula} answers {value}", "a range of columns"));
     }
 }

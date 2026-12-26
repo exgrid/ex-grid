@@ -21,13 +21,11 @@
     {
       "id": "CONCATENATE-003",
       "source": "observed",
-      "description": "A range of several cells would spill",
+      "description": "A range of several cells spills (ADR-0836)",
       "fixture": "functionData",
       "cells": {"ZZ1000": "=CONCATENATE(A1:A2)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0125: functions are not lifted over arrays yet; an array where the function wants one Value is #VALUE!, where Excel 365 lifts it and spills",
-      "excelExpect": {"value2": "1"}
+      "expect": {"value2": "1"}
     }
   ]
 }

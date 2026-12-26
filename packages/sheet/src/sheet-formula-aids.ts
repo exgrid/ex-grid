@@ -3,7 +3,7 @@
 
 import { EditorCompletion, EditorHint, type GridEditorReference, type GridEditorRewrite, type ReferenceKeyColour } from '@ex-grid/core';
 import {
-    type CellRange, cycleReference, formulaHintAt, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
+    type CellAddress, type CellRange, cycleReference, formulaPointAt, LinkedTableColumn, moveReference, referenceText, type ArgumentHint, type Sheet,
 } from '@ex-grid/sheet-engine';
 import { defined } from './must';
 import { SheetPlaces } from './sheet-places';
@@ -16,14 +16,15 @@ export function sheetPointAt(text: string, caret: number): boolean {
 
 /**
  * Completion and the argument hint (ADR-0051, ADR-0058), as the C# Sheet's `SheetFormulaAids.Complete`: the declared
- * functions and `sheet`'s Linked Tables whose names begin with the name at the caret, a table's columns after `Table[`,
+ * functions, the Workbook's Custom Functions and `sheet`'s Linked Tables whose names begin with the name at the caret, a table's columns after `Table[`,
  * an argument's values where it takes one of a fixed list, and the hint for the function whose argument list holds the
- * caret. Nothing for text that is not a Formula.
+ * caret. A Sheet Table is offered as a Linked Table is, and `[@` offers the columns of the one that holds `at`, the cell the
+ * Formula is typed in (ADR-0833). Nothing for text that is not a Formula.
  */
-export function sheetCompletion(sheet: Sheet, text: string, caret: number): EditorCompletion | undefined {
+export function sheetCompletion(sheet: Sheet, text: string, caret: number, at?: CellAddress): EditorCompletion | undefined {
     if (!text.startsWith('=') || caret < 0 || caret > text.length) return undefined;
-    const completion = sheet.complete(text, caret);
-    const hint = hintOf(formulaHintAt(text, caret));
+    const completion = sheet.complete(text, caret, at);
+    const hint = hintOf(sheet.hint(text, caret));
     if (completion === undefined && hint === undefined) return undefined;
     const candidates = completion === undefined ? [] : completion.candidates.map(candidate => ({
         label: candidate.name, start: completion.start, length: completion.length, insert: candidate.insertText,
@@ -68,9 +69,12 @@ export function sheetReferenceTextOn(range: CellRange, shown: Sheet, home: Sheet
 /**
  * A Reference Outline dragged by its edge or a corner square (ADR-0480): the Reference, as it stands in the Formula,
  * rewritten to name `range` on `sheet`, the Sheet shown, written as it was: each part's `$` kept, a Sheet qualifier
- * kept, and whole columns or rows still whole where they span every row or column of the Sheet's size (ADR-0460).
+ * kept, and whole columns or rows still whole where they span every row or column of the Sheet's size (ADR-0460). A
+ * structured reference names no other cells than its table's, so it becomes the Reference Point writes for `range` in the
+ * Formula typed on `home` (ADR-0833).
  */
-export function sheetMoveReference(sheet: Sheet, reference: string, range: CellRange): string {
+export function sheetMoveReference(sheet: Sheet, reference: string, range: CellRange, home?: Sheet): string {
+    if (reference.includes('[')) return sheetReferenceTextOn(range, sheet, home);
     return moveReference(reference, range, sheet.workbook.size);
 }
 
@@ -86,13 +90,15 @@ export function sheetCycleReference(text: string, selectionStart: number, select
 /**
  * The References function (ADR-0057): each Reference in the text being edited, with its span and the cells it names
  * on `sheet`, for the grid to colour and outline. A structured reference names no cells here, so it carries the key
- * of its Linked Table's column instead. Nothing for text that is not a Formula.
+ * of its Linked Table's column instead, unless it reads a Sheet Table on `sheet`, whose cells it names; `at` is the cell the
+ * Formula is typed in, whose row `[@Revenue]` reads (ADR-0833). Nothing for text that is not a Formula.
  */
-export function sheetReferences(sheet: Sheet, text: string, home?: Sheet, places: SheetPlaces = SheetPlaces.of(sheet)): readonly GridEditorReference[] {
+export function sheetReferences(sheet: Sheet, text: string, home?: Sheet, places: SheetPlaces = SheetPlaces.of(sheet), at?: CellAddress): readonly GridEditorReference[] {
     // While a Formula typed on `home` is edited with `sheet` shown, a Reference names cells on the Sheet shown only where
-    // it names a Sheet: one that names none is the home Sheet's (ADR-0331 §5).
+    // it names a Sheet: one that names none is the home Sheet's (ADR-0331 §5). A Sheet Table is the Workbook's, read from any
+    // Sheet by its name (ADR-0833).
     const away = home !== undefined && home !== sheet;
-    const found = sheet.references(text).filter(({ start, length, cells }) => !away || cells === undefined || text.slice(start, start + length).includes('!'));
+    const found = sheet.references(text, away ? undefined : at).filter(({ start, length, cells }) => !away || cells === undefined || /[![]/.test(text.slice(start, start + length)));
     // The cells are outlined where the grid shows them: a range over hidden rows from its first shown row to its last
     // (ADR-0731 section 3). One the Sheet hides whole is outlined nowhere, and coloured by what it names.
     return found.map(({ start, length, cells, linkedColumn }) => {

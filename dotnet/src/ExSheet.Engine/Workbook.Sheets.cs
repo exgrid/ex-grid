@@ -25,7 +25,28 @@ public sealed partial class Workbook
     }
 
     /// <summary>What a rename did, and the Formulas it rewrote on every Sheet, as they were, for undoing it.</summary>
-    internal sealed record SheetRename(SheetChange Change, string OldName, IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> Rewritten);
+    internal sealed record SheetRename(SheetChange Change, string OldName, RewrittenFormulas Rewritten, HeldNames NamesBefore);
+
+    /// <summary>What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the rules of its Sheets (ADR-0770 section 4, ADR-0773 section 6).</summary>
+    internal sealed class RewrittenFormulas
+    {
+        public List<(Sheet Sheet, CellAddress Address, Entry Entry)> Entries { get; } = [];
+
+        public List<(Sheet Sheet, SheetRules Rules)> Rules { get; } = [];
+
+        public void Clear()
+        {
+            Entries.Clear();
+            Rules.Clear();
+        }
+    }
+
+    /// <summary>Puts back what an operation rewrote, exactly as it was.</summary>
+    private void PutBackRewritten(RewrittenFormulas rewritten)
+    {
+        foreach (var (owner, address, entry) in rewritten.Entries) owner.ReplaceEntry(address, entry);
+        foreach (var (owner, rules) in rewritten.Rules) Collect(owner, owner.PutRules(rules));
+    }
 
     /// <summary>
     /// Renames <paramref name="sheet"/>: every Reference on every Sheet qualified with its old name is
@@ -36,9 +57,10 @@ public sealed partial class Workbook
     internal SheetRename Rename(Sheet sheet, string name)
     {
         var oldName = sheet.Name;
-        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, []);
+        if (string.Equals(oldName, name, StringComparison.Ordinal)) return new SheetRename(SheetChange.None, oldName, new RewrittenFormulas(), _held);
         if (NameTaken(name, sheet) is { } refusal) throw new SheetRefusedException(refusal);
-        var rewritten = new List<(Sheet, CellAddress, Entry)>();
+        var rewritten = new RewrittenFormulas();
+        var namesBefore = _held;
         var change = Reshape(sheet, dirty =>
         {
             string? Requalify(string qualifier) => Sheet.Names(qualifier, oldName) ? name : qualifier;
@@ -50,16 +72,17 @@ public sealed partial class Workbook
             }, Requalify, rewritten, dirty);
             sheet.Name = name;
         });
-        return new SheetRename(change, oldName, rewritten);
+        return new SheetRename(change, oldName, rewritten, namesBefore);
     }
 
     /// <summary>Undoes a rename: the old name back, and the Formulas it rewrote exactly as they were. The undo of a rename that changed nothing changes nothing.</summary>
     internal SheetChange UndoRename(Sheet sheet, SheetRename rename)
     {
         if (string.Equals(sheet.Name, rename.OldName, StringComparison.Ordinal)) return SheetChange.None;
+        HoldNames(rename.NamesBefore);
         return Reshape(sheet, _ =>
         {
-            foreach (var (owner, address, entry) in rename.Rewritten) owner.ReplaceEntry(address, entry);
+            PutBackRewritten(rename.Rewritten);
             sheet.Name = rename.OldName;
         });
     }
@@ -71,15 +94,12 @@ public sealed partial class Workbook
             : null;
 
     /// <summary>
-    /// The name a new Sheet takes, as Excel names one (exsheet-workbook ticket 12, answer 13;
+    /// The number a new Sheet is named with, as Excel names one (exsheet-workbook ticket 12, answer 13;
     /// verification/2026-10-25-windows-sheet-names): <c>Sheet</c> and the next number of the Workbook's count
     /// of the Sheets it has made, passing over a name a Sheet has. So with Sheet1 renamed Sheet5 the next is
     /// Sheet2, and after Sheet2 is inserted and deleted Sheet3; in a Workbook opened from a document, which
     /// keeps no count, the first number no Sheet has.
     /// </summary>
-    internal string NextSheetName() => SheetName(NextSheetNumber());
-
-    /// <summary>The number <see cref="NextSheetName"/> gives the next new Sheet.</summary>
     internal int NextSheetNumber()
     {
         for (var n = _sheetsMade + 1; ; n++)
@@ -91,7 +111,7 @@ public sealed partial class Workbook
     /// <summary><c>Sheet</c> and <paramref name="number"/>: the name a new Sheet numbered so takes.</summary>
     internal static string SheetName(int number) => "Sheet" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>A Workbook just opened from a document: it has made no Sheet yet, as Excel's opened workbook has not (<see cref="NextSheetName"/>).</summary>
+    /// <summary>A Workbook just opened from a document: it has made no Sheet yet, as Excel's opened workbook has not (<see cref="NextSheetNumber"/>).</summary>
     internal void Opened() => _sheetsMade = 0;
 
     /// <summary>
@@ -135,11 +155,11 @@ public sealed partial class Workbook
     }
 
     /// <summary>Puts back a Sheet taken out, at <paramref name="index"/>, with what it held.</summary>
-    internal SheetChange PutBack(Sheet sheet, int index, IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> rewritten, bool shown) =>
+    internal SheetChange PutBack(Sheet sheet, int index, RewrittenFormulas rewritten, bool shown) =>
         Reshape(sheet, _ =>
         {
             _sheets.Insert(index, sheet);
-            foreach (var (owner, address, entry) in rewritten) owner.ReplaceEntry(address, entry);
+            PutBackRewritten(rewritten);
             if (shown) _shown = sheet;
         });
 
@@ -150,7 +170,7 @@ public sealed partial class Workbook
     /// nothing is rewritten. The Sheet shown, if it was this one, becomes the next one not hidden, or the one
     /// before where none is; where every Sheet left is hidden, the one that takes its place is shown again (ADR-0735).
     /// </summary>
-    internal SheetChange TakeOut(Sheet sheet, bool delete, List<(Sheet Sheet, CellAddress Address, Entry Entry)> rewritten)
+    internal SheetChange TakeOut(Sheet sheet, bool delete, RewrittenFormulas rewritten)
     {
         var index = _sheets.IndexOf(sheet);
         var before = _sheets.Select(s => s.Name).ToList();
@@ -160,6 +180,8 @@ public sealed partial class Workbook
             if (delete)
             {
                 var name = sheet.Name;
+                // A Sheet's own names and its tables go with it, as in Excel (ADR-0832, ADR-0833).
+                _held = new HeldNames([.. _held.Names.Where(n => n.Scope != sheet)], [.. _held.Tables.Where(t => t.Sheet != sheet)]);
                 Rewrite(r => r.IsThreeD ? Deleted(r, before, name) : r.SheetName is { } qualifier && Sheet.Names(qualifier, name) ? null : r,
                     q => Sheet.Names(q, name) ? null : q, rewritten, dirty);
             }
@@ -178,7 +200,7 @@ public sealed partial class Workbook
     /// moved past the other end, hands that end to the Sheet next to it inward (<see cref="Moved"/>); each
     /// Formula so rewritten is added to <paramref name="rewritten"/> as it was, for undoing the move.
     /// </summary>
-    internal SheetChange Move(Sheet sheet, int index, List<(Sheet Sheet, CellAddress Address, Entry Entry)> rewritten)
+    internal SheetChange Move(Sheet sheet, int index, RewrittenFormulas rewritten)
     {
         var before = _sheets.Select(s => s.Name).ToList();
         return Reshape(sheet, dirty =>
@@ -191,12 +213,12 @@ public sealed partial class Workbook
     }
 
     /// <summary>Undoes a move: <paramref name="sheet"/> back at <paramref name="index"/>, and the Formulas it rewrote exactly as they were.</summary>
-    internal SheetChange MoveBack(Sheet sheet, int index, IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> rewritten) =>
+    internal SheetChange MoveBack(Sheet sheet, int index, RewrittenFormulas rewritten) =>
         Reshape(sheet, _ =>
         {
             _sheets.Remove(sheet);
             _sheets.Insert(index, sheet);
-            foreach (var (owner, address, entry) in rewritten) owner.ReplaceEntry(address, entry);
+            PutBackRewritten(rewritten);
         });
 
     /// <summary>
@@ -216,16 +238,19 @@ public sealed partial class Workbook
             copy.OpenFormats(document);
             // A copy of a hidden Sheet is shown (ADR-0735 section 4); it keeps the tab's colour.
             copy.SetSheetHidden(false);
+            Reference? Map(Reference r) => r.IsThreeD ? Sheet.Names(r.SheetName, sourceName) || Sheet.Names(r.LastSheetName, sourceName) ? null : r
+                : r.SheetName is { } qualifier && Sheet.Names(qualifier, sourceName) ? r with { SheetName = name } : r;
+            string? Requalify(string q) => Sheet.Names(q, sourceName) ? name : q;
+            copy.PutRules(copy.Rules.Rewritten(Map, Requalify));
             foreach (var cell in document.Cells)
             {
                 if (cell.Entry is not { } entry) continue;
-                var requalified = ReferenceRewriter.Rewrite(entry,
-                    r => r.IsThreeD ? Sheet.Names(r.SheetName, sourceName) || Sheet.Names(r.LastSheetName, sourceName) ? null : r
-                        : r.SheetName is { } qualifier && Sheet.Names(qualifier, sourceName) ? r with { SheetName = name } : r,
-                    q => Sheet.Names(q, sourceName) ? name : q);
+                var requalified = ReferenceRewriter.Rewrite(entry, Map, Requalify);
                 copy.ReplaceEntry(cell.Address, requalified);
                 dirty.Add(new SheetCell(copy, cell.Address));
             }
+            CopyTables(source, copy);
+            _held = NamesCopied(source, copy);
         });
         return copy;
     }
@@ -268,17 +293,25 @@ public sealed partial class Workbook
 
     /// <summary>Rewrites every Formula on every Sheet that names a Sheet through <paramref name="map"/> and <paramref name="requalify"/>, recording each as it was,
     /// and marks it to be recalculated: a Formula left naming no Sheet (<c>=#REF!*2</c>) is no longer among the qualified ones the change recalculates.</summary>
-    private void Rewrite(Func<Reference, Reference?> map, Func<string, string?> requalify, List<(Sheet, CellAddress, Entry)> rewritten, HashSet<SheetCell> dirty)
+    private void Rewrite(Func<Reference, Reference?> map, Func<string, string?> requalify, RewrittenFormulas rewritten, HashSet<SheetCell> dirty)
     {
+        HoldNames(MapNames(map, requalify));
         foreach (var sheet in _sheets)
         {
+            var rules = sheet.Rules;
+            var mappedRules = rules.Rewritten(map, requalify);
+            if (!mappedRules.IsSameAs(rules))
+            {
+                rewritten.Rules.Add((sheet, rules));
+                Collect(sheet, sheet.PutRules(mappedRules));
+            }
             foreach (var (address, entry) in sheet.FormulaEntries().ToList())
             {
                 // A qualified #REF! (Sheet1!#REF!) is no Reference, but its qualifier is rewritten too.
                 if (!entry.Formula!.Contains('!', StringComparison.Ordinal)) continue;
                 var mapped = ReferenceRewriter.Rewrite(entry, map, requalify);
                 if (ReferenceEquals(mapped, entry)) continue;
-                rewritten.Add((sheet, address, entry));
+                rewritten.Entries.Add((sheet, address, entry));
                 sheet.ReplaceEntry(address, mapped);
                 dirty.Add(new SheetCell(sheet, address));
             }

@@ -97,10 +97,14 @@ export function concat(call: FunctionCall): Operand {
                 break;
             case 'missing':
                 break;
+            case 'union':
+                return evaluator.refuse();
             case 'scalar':
                 if (operand.scalar?.isError === true) return operand;
                 joined += evaluator.toText(operand.scalar);
                 break;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
         if (joined.length > textLimit) return Operand.ofError('#VALUE!');
@@ -140,6 +144,8 @@ export function formatAsText(call: FunctionCall): Operand {
         return general === undefined ? Operand.ofError('#VALUE!') : textResult(general);
     }
     const formatted = format.format(shown, culture);
+    // How Excel's TEXT fits General among a section's text is not known, so it is not answered (ADR-0830).
+    if (shown.kind === 'number' && format.fitsNumbers) return call.evaluator.refuse();
     return formatted.cannotShow ? Operand.ofError('#VALUE!') : textResult(formatted.text);
 }
 
@@ -218,9 +224,14 @@ function* itemsOf(operand: Operand): Generator<Value | undefined> {
         case 'missing':
             yield undefined;
             return;
+        case 'union':
+            for (const part of operand.partsOf()) yield* itemsOf(part);
+            return;
         case 'scalar':
             yield operand.scalar;
             return;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
 }

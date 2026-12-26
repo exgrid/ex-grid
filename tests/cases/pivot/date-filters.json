@@ -1,0 +1,317 @@
+{
+  "about": "Date Filters (ADR-0882): which dates a day, a period told from `today` or a quarter or month of any year shows, and several filters on one field. Expectations are written by the C# engine.",
+  "kind": "pivotReport",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "today": "2026-03-10",
+  "cases": [
+    {
+      "name": "ADR-0882 (PV-84): a date that equals a day",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "equals", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/20/2026 || 70", "t Grand Total || 70"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a date that does not equal a day",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "doesNotEqual", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/10/2026 || 100", "i 1/12/2026 || 50", "i 2/3/2026 || 30", "i 2/15/2026 || 20", "i 2/18/2026 || 10", "i 3/1/2026 || 5", "t Grand Total || 215"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a date that is before a day",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "before", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/10/2026 || 100", "i 1/12/2026 || 50", "t Grand Total || 150"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a date that is a day or before it",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "beforeOrEqual", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/10/2026 || 100", "i 1/12/2026 || 50", "i 1/20/2026 || 70", "t Grand Total || 220"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a date that is after a day",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "after", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/3/2026 || 30", "i 2/15/2026 || 20", "i 2/18/2026 || 10", "i 3/1/2026 || 5", "t Grand Total || 65"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a date that is a day or after it",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "afterOrEqual", "value": "2026-01-20"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/20/2026 || 70", "i 2/3/2026 || 30", "i 2/15/2026 || 20", "i 2/18/2026 || 10", "i 3/1/2026 || 5", "t Grand Total || 135"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): dates between two days, both included",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "between", "value": "2026-01-12", "value2": "2026-02-15"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/12/2026 || 50", "i 1/20/2026 || 70", "i 2/3/2026 || 30", "i 2/15/2026 || 20", "t Grand Total || 170"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): dates outside two days",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "notBetween", "value": "2026-01-12", "value2": "2026-02-15"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/10/2026 || 100", "i 2/18/2026 || 10", "i 3/1/2026 || 5", "t Grand Total || 115"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): tomorrow, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "tomorrow"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/11/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): today, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "today"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/10/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): yesterday, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "yesterday"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/9/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): next week, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "nextWeek"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/15/2026 || 1", "i 3/21/2026 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): this week, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "thisWeek"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "t Grand Total || 5"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last week, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastWeek"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): next month, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "nextMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 4/1/2026 11:59:59 PM || 1", "i 4/30/2026 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): this month, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "thisMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "i 3/15/2026 || 1", "i 3/21/2026 || 1", "i 3/22/2026 || 1", "i 3/31/2026 || 1", "t Grand Total || 11"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last month, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/1/2026 || 1", "i 2/28/2026 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): next quarter, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "nextQuarter"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 4/1/2026 11:59:59 PM || 1", "i 4/30/2026 || 1", "i 5/1/2026 || 1", "i 6/30/2026 || 1", "t Grand Total || 4"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): this quarter, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "thisQuarter"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2026 11:59:59 PM || 1", "i 1/31/2026 || 1", "i 2/1/2026 || 1", "i 2/28/2026 || 1", "i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "i 3/15/2026 || 1", "i 3/21/2026 || 1", "i 3/22/2026 || 1", "i 3/31/2026 || 1", "t Grand Total || 15"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last quarter, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastQuarter"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 10/1/2025 || 1", "i 12/31/2025 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): next year, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "nextYear"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2027 || 1", "i 12/31/2027 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): this year, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "thisYear"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2026 11:59:59 PM || 1", "i 1/31/2026 || 1", "i 2/1/2026 || 1", "i 2/28/2026 || 1", "i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "i 3/15/2026 || 1", "i 3/21/2026 || 1", "i 3/22/2026 || 1", "i 3/31/2026 || 1", "i 4/1/2026 11:59:59 PM || 1", "i 4/30/2026 || 1", "i 5/1/2026 || 1", "i 6/30/2026 || 1", "i 7/1/2026 || 1", "i 8/15/2026 11:59:59 PM || 1", "i 11/5/2026 || 1", "i 12/31/2026 || 1", "t Grand Total || 23"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last year, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastYear"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2025 11:59:59 PM || 1", "i 3/10/2025 || 1", "i 9/30/2025 || 1", "i 10/1/2025 || 1", "i 12/31/2025 || 1", "t Grand Total || 5"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): year to date, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "yearToDate"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2026 11:59:59 PM || 1", "i 1/31/2026 || 1", "i 2/1/2026 || 1", "i 2/28/2026 || 1", "i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "t Grand Total || 9"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): quarter 1, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "quarter1"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2025 11:59:59 PM || 1", "i 3/10/2025 || 1", "i 1/1/2026 11:59:59 PM || 1", "i 1/31/2026 || 1", "i 2/1/2026 || 1", "i 2/28/2026 || 1", "i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "i 3/15/2026 || 1", "i 3/21/2026 || 1", "i 3/22/2026 || 1", "i 3/31/2026 || 1", "i 1/1/2027 || 1", "i 1/1/2028 11:59:59 PM || 1", "t Grand Total || 19"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): quarter 2, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "quarter2"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 4/1/2026 11:59:59 PM || 1", "i 4/30/2026 || 1", "i 5/1/2026 || 1", "i 6/30/2026 || 1", "t Grand Total || 4"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): quarter 3, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "quarter3"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 9/30/2025 || 1", "i 7/1/2026 || 1", "i 8/15/2026 11:59:59 PM || 1", "t Grand Total || 3"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): quarter 4, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "quarter4"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 10/1/2025 || 1", "i 12/31/2025 || 1", "i 11/5/2026 || 1", "i 12/31/2026 || 1", "i 12/31/2027 || 1", "t Grand Total || 5"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): january, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "january"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2025 11:59:59 PM || 1", "i 1/1/2026 11:59:59 PM || 1", "i 1/31/2026 || 1", "i 1/1/2027 || 1", "i 1/1/2028 11:59:59 PM || 1", "t Grand Total || 5"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): february, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "february"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/1/2026 || 1", "i 2/28/2026 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): march, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "march"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 3/10/2025 || 1", "i 3/1/2026 || 1", "i 3/7/2026 11:59:59 PM || 1", "i 3/8/2026 || 1", "i 3/9/2026 || 1", "i 3/10/2026 || 1", "i 3/11/2026 || 1", "i 3/14/2026 11:59:59 PM || 1", "i 3/15/2026 || 1", "i 3/21/2026 || 1", "i 3/22/2026 || 1", "i 3/31/2026 || 1", "t Grand Total || 12"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): april, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "april"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 4/1/2026 11:59:59 PM || 1", "i 4/30/2026 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): may, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "may"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 5/1/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): june, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "june"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 6/30/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): july, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "july"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 7/1/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): august, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "august"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 8/15/2026 11:59:59 PM || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): september, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "september"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 9/30/2025 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): october, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "october"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 10/1/2025 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): november, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "november"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 11/5/2026 || 1", "t Grand Total || 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): december, on Tuesday 10 March 2026",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "december"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 12/31/2025 || 1", "i 12/31/2026 || 1", "i 12/31/2027 || 1", "t Grand Total || 3"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): (blank) is outside any two days, as it does not equal any",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "notBetween", "value": "2025-01-01", "value2": "2027-12-31"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "data": "calendar",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 1/1/2028 11:59:59 PM || 1", "i (blank) || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last month in January is December of the year before",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "records": [["East", "Apples", {"date": "2025-11-30"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2025-12-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2025-12-31"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2026-01-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-01-31"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-02-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-02-29"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-03-01"}, {"decimal": "1"}, {"integer": "1"}, true]],
+      "today": "2026-01-31",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 12/1/2025 || 1", "i 12/31/2025 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): last month on 31 March of a leap year is all 29 days of February",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "records": [["East", "Apples", {"date": "2025-11-30"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2025-12-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2025-12-31"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2026-01-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-01-31"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-02-01"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-02-29"}, {"decimal": "1"}, {"integer": "1"}, true], ["East", "Apples", {"date": "2028-03-01"}, {"decimal": "1"}, {"integer": "1"}, true]],
+      "today": "2028-03-31",
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/1/2028 || 1", "i 2/29/2028 || 1", "t Grand Total || 2"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): in Filters, a Date Filter narrows every figure",
+      "layout": {"rows": [{"field": "Region"}], "filters": [{"field": "Date", "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i East || 30", "i North || 10", "i West || 20", "t Grand Total || 60"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): on a column field, the columns that fail go, and the totals are of the ones left",
+      "layout": {"rows": [{"field": "Region"}], "columns": [{"field": "Date", "dateFilter": {"comparison": "january"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "1/10/2026", "1/12/2026", "1/20/2026", "Grand Total"], "lines": ["i East || 100 | 50 |  | 150", "i West ||  |  | 70 | 70", "t Grand Total || 100 | 50 | 70 | 220"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a filter no date passes leaves no Item",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "nextYear"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["t Grand Total ||"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-85): last month and the two largest at once: the Value Filter ranks what the Date Filter leaves",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "lastMonth"}, "valueFilter": {"value": 0, "comparison": "top", "operand": 2, "basis": "items"}}], "values": [{"field": "Amount", "aggregation": "sum"}], "multipleFilters": true},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/3/2026 || 30", "i 2/15/2026 || 20", "t Grand Total || 50"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-85): Hidden Items, a Label Filter and a Value Filter on one field each take away what they take",
+      "layout": {"rows": [{"field": "Product", "hiddenItems": [{"kind": "text", "value": "Plums"}], "labelFilter": {"comparison": "contains", "value": "p"}, "valueFilter": {"value": 0, "comparison": "greaterThan", "operand": 100}}], "values": [{"field": "Amount", "aggregation": "sum"}], "multipleFilters": true},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i Apples || 200", "t Grand Total || 200"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-85): Hidden Items beside a Date Filter hide days of the ones it leaves",
+      "layout": {"rows": [{"field": "Date", "hiddenItems": [{"kind": "date", "value": "2026-02-15T00:00:00"}], "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Amount", "aggregation": "sum"}], "multipleFilters": true},
+      "expect": {"headers": ["Row Labels", "Sum of Amount"], "lines": ["i 2/3/2026 || 30", "i 2/18/2026 || 10", "t Grand Total || 40"], "spans": []}
+    },
+    {
+      "name": "ADR-0882 (PV-84): a field that holds no dates carries no Date Filter",
+      "layout": {"rows": [{"field": "Region", "dateFilter": {"comparison": "today"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Region' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882)."}
+    },
+    {
+      "name": "ADR-0882 (PV-84): dates in groups carry no Date Filter",
+      "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "today"}}], "values": [{"field": "Amount", "aggregation": "sum"}], "groups": [{"name": "Date", "field": "Date", "kind": "date", "unit": "month"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Date' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882)."}
+    },
+    {
+      "name": "ADR-0883 (PV-86): a timeline changes no figure: the Date Filter it writes does",
+      "layout": {"filters": [{"field": "Date", "slicer": "months", "dateFilter": {"comparison": "between", "value": "2026-02-01", "value2": "2026-02-28"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Sum of Amount"], "lines": ["t  || 60"], "spans": []}
+    },
+    {
+      "name": "ADR-0883 (PV-86): a field that holds no dates carries no timeline",
+      "layout": {"rows": [{"field": "Region", "slicer": "months"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Region' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883)."}
+    },
+    {
+      "name": "ADR-0883 (PV-86): dates in groups carry no timeline",
+      "layout": {"rows": [{"field": "Date", "slicer": "days"}], "values": [{"field": "Amount", "aggregation": "sum"}], "groups": [{"name": "Date", "field": "Date", "kind": "date", "unit": "month"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Date' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883)."}
+    }
+  ]
+}

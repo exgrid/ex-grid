@@ -8,12 +8,14 @@ import { chartChromeMounts, type ChartMountsMade, type ExChartChrome } from '@ex
 import { browserPivotLocale } from '@ex-grid/pivot';
 import { pivotChromeMounts, type ExPivotChrome, type PivotMountsMade } from '@ex-grid/pivot-react';
 import { chromeMounts, useGridPortals, type ChromeMountsMade, type ExGridChrome, type GridPortals } from '@ex-grid/react';
+import { sheetChromeMounts, type ExSheetChrome, type SheetMountsMade } from '@ex-grid/sheet-react';
 
 /**
  * The Chrome a Board's views are drawn with, by kind, each as its product's React component takes it: the grids'
- * as ExGrid's `chrome`, the pivots' as ExPivot's, the charts' as ExChart's. ExBoard has no Wrapper of its own
- * (ADR-0370 section 5): a Wrapper's Chromes dress it, `mantineChrome`, `mantinePivotChrome` and `mantineChartChrome`
- * for Mantine. The grids' Chrome also dresses the pivots' report grids where `pivot` names no grid of its own.
+ * as ExGrid's `chrome`, the pivots' as ExPivot's, the charts' as ExChart's, the sheets' as ExSheet's. ExBoard has no
+ * Wrapper of its own (ADR-0370 section 5): a Wrapper's Chromes dress it, `mantineChrome`, `mantinePivotChrome`,
+ * `mantineChartChrome` and `mantineSheetChrome` for Mantine. The grids' Chrome also dresses the pivots' report grids
+ * where `pivot` names no grid of its own, and the sheets' grids where `sheet` is not given.
  */
 export interface ExBoardChrome {
     /** The grids' Chrome, and the pivots' report grids' where `pivot` names no grid of its own. */
@@ -22,6 +24,8 @@ export interface ExBoardChrome {
     readonly pivot?: ExPivotChrome;
     /** The charts' Chrome. */
     readonly chart?: ExChartChrome;
+    /** The sheets' Chrome (ADR-0800); left out, `grid` dresses the grid they are drawn by. */
+    readonly sheet?: ExSheetChrome;
 }
 
 /**
@@ -46,7 +50,8 @@ interface BoardMountsMade {
     readonly grid: ChromeMountsMade;
     readonly pivot: PivotMountsMade;
     readonly chart: ChartMountsMade;
-    laid?: { readonly grid: unknown; readonly pivot: unknown; readonly chart: unknown; readonly portals: GridPortals; readonly chrome: BoardChrome };
+    readonly sheet: SheetMountsMade;
+    laid?: { readonly grid: unknown; readonly pivot: unknown; readonly chart: unknown; readonly sheet: unknown; readonly portals: GridPortals; readonly chrome: BoardChrome };
 }
 
 /** The Board's Chrome as the core takes it: each kind's render functions as the mount functions its product's React
@@ -57,15 +62,15 @@ function boardChromeMounts(given: ExBoardChrome | undefined, portals: GridPortal
     const chrome: unknown = given;
     if (chrome === undefined) return undefined;
     if (typeof chrome !== 'object' || chrome === null) {
-        throw new TypeError('An ExBoard\'s chrome is an object of each kind\'s Chrome: grid, pivot and chart (ADR-0390).');
+        throw new TypeError('An ExBoard\'s chrome is an object of each kind\'s Chrome: grid, pivot, chart and sheet (ADR-0390).');
     }
-    const { grid, pivot, chart, ...others }: { readonly grid?: unknown; readonly pivot?: unknown; readonly chart?: unknown } = chrome;
+    const { grid, pivot, chart, sheet, ...others }: { readonly grid?: unknown; readonly pivot?: unknown; readonly chart?: unknown; readonly sheet?: unknown } = chrome;
     const other = Object.keys(others)[0];
-    if (other !== undefined) throw new TypeError(`An ExBoard's chrome has no kind '${other}': its kinds are grid, pivot and chart (ADR-0390).`);
+    if (other !== undefined) throw new TypeError(`An ExBoard's chrome has no kind '${other}': its kinds are grid, pivot, chart and sheet (ADR-0390).`);
     // The same kinds' Chromes in another object, as a Consumer writes them inline, are the Board's Chrome as it stands:
     // handed another, every view would be dressed again for each render of the Consumer's.
     const { laid } = made;
-    if (laid !== undefined && laid.grid === grid && laid.pivot === pivot && laid.chart === chart && laid.portals === portals) return laid.chrome;
+    if (laid !== undefined && laid.grid === grid && laid.pivot === pivot && laid.chart === chart && laid.sheet === sheet && laid.portals === portals) return laid.chrome;
     // Each product's own maker checks what it is handed, in its own words, as its React component checks its chrome.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked by chromeMounts
     const gridMounts = chromeMounts(grid as ExGridChrome<unknown> | undefined, portals, made.grid);
@@ -73,17 +78,20 @@ function boardChromeMounts(given: ExBoardChrome | undefined, portals: GridPortal
     const pivotMounts = pivotChromeMounts(pivot as ExPivotChrome | undefined, portals, made.pivot);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked by chartChromeMounts
     const chartMounts = chartChromeMounts(chart as ExChartChrome | undefined, portals, made.chart);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked by sheetChromeMounts
+    const sheetMounts = sheetChromeMounts(sheet as ExSheetChrome | undefined, portals, made.sheet);
     const laidNow: BoardChrome = {
         ...(gridMounts === undefined ? {} : { grid: gridMounts }),
         ...(pivotMounts === undefined ? {} : { pivot: pivotMounts }),
         ...(chartMounts === undefined ? {} : { chart: chartMounts }),
+        ...(sheetMounts === undefined ? {} : { sheet: sheetMounts }),
     };
-    made.laid = { grid, pivot, chart, portals, chrome: laidNow };
+    made.laid = { grid, pivot, chart, sheet, portals, chrome: laidNow };
     return laidNow;
 }
 
 /**
- * A Board (ADR-0340): its grids, pivots and charts laid out in its rows, drawn by ExGrid, ExPivot and ExChart. The
+ * A Board (ADR-0340): its grids, pivots, charts, sheets and figures laid out in its rows, the first four drawn by ExGrid, ExPivot, ExChart and ExSheet. The
  * element it renders is the Board's root, which the Script Core owns; every render hands the core the props again, and
  * what did not change costs nothing.
  */
@@ -94,7 +102,7 @@ export function ExBoard(props: ExBoardProps): ReactElement {
     const browserLocale = useRef<string | undefined>(undefined);
     // The Chrome slots' content, rendered by this component into the slots its views keep (ADR-0390).
     const portals = useGridPortals();
-    const [made] = useState<BoardMountsMade>(() => ({ grid: new Map(), pivot: { pivot: new Map(), grid: new Map() }, chart: {} }));
+    const [made] = useState<BoardMountsMade>(() => ({ grid: new Map(), pivot: { pivot: new Map(), grid: new Map() }, chart: {}, sheet: { slots: new Map() } }));
     const mounts = useMemo(() => boardChromeMounts(chrome, portals, made), [chrome, portals, made]);
     // Drawn before the browser paints, so a mounted Board is never seen empty.
     useLayoutEffect(() => {

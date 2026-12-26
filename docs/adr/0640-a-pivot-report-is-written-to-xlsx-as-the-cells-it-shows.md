@@ -46,7 +46,8 @@ over a cache of the records.
 
 *Rejected for now:* a real PivotTable, which a reader could pivot again in Excel. It is a different
 feature (handing over the data with a starting layout, where this one hands over a report) and can be
-decided on its own later, for the bundled source alone.
+decided on its own later, for the bundled source alone. *(Decided 2026-12-24 as a second function beside this one, for any source
+that answers its records whole: [ADR-0889](./0889-a-pivot-report-is-also-written-as-a-pivottable-of-excels-own.md).)*
 
 ### 2. Two packages, beside ExSheet's
 

@@ -54,8 +54,35 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <summary>Raised with the layout the report shows after each change the user made, once it is answered.</summary>
     [Parameter] public EventCallback<PivotLayout> LayoutChanged { get; set; }
 
+    /// <summary>The Custom Aggregations Value Field Settings… offers after Excel's own (ADR-0888), in the order given, no two
+    /// of one name. One the user chooses goes into the layout whole; a layout needs none of them listed to be shown.</summary>
+    [Parameter] public IReadOnlyList<PivotOfferedAggregation>? CustomAggregations { get; set; }
+
+    /// <summary>The Field List's folders (ADR-0910): the source's fields arranged under names, in the order given, the fields no
+    /// folder names after them. A folder is where a field is looked for and nothing else: no layout knows of one. Left out,
+    /// the list is flat.</summary>
+    [Parameter] public IReadOnlyList<PivotFieldFolder>? FieldFolders { get; set; }
+
+    /// <summary>The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given,
+    /// no two of one name. An empty list has the button too; null, as unless set, has none.</summary>
+    [Parameter] public IReadOnlyList<PivotSavedReport>? SavedReports { get; set; }
+
+    /// <summary>Hears the user save the report on screen under a name (ADR-0887): the Consumer puts it in its list, in place of
+    /// one of that name. Without it, Reports ▾ saves nothing.</summary>
+    [Parameter] public EventCallback<PivotSavedReport> OnSaveReport { get; set; }
+
+    /// <summary>Hears the user delete a Saved Report, the one on screen, by its name (ADR-0887): the Consumer takes it out of
+    /// its list. Without it, Reports ▾ deletes nothing.</summary>
+    [Parameter] public EventCallback<string> OnDeleteReport { get; set; }
+
     /// <summary>Whether the Field List stands beside the report; true unless set.</summary>
     [Parameter] public bool ShowFieldList { get; set; } = true;
+
+    /// <summary>The place on the page the Field List stands in, a side panel's or a drawer's, instead of beside the
+    /// report (ADR-0784): the <see cref="ExPivotFieldList"/> handed the same object renders it. The Field List stays this
+    /// pivot's, and <see cref="ShowFieldList"/> shows and hides it there. While no component renders the place, as in a
+    /// closed drawer, the Field List stands nowhere. Null, as unless set, is beside the report.</summary>
+    [Parameter] public PivotFieldListPlace? FieldListPlace { get; set; }
 
     /// <summary>The report's accessible name, in the Consumer's words, which its grid carries on its root (ADR-0620).
     /// Unless set, the grid's words for its id <c>grid</c>, through <c>Label</c>, else "Grid". A blank name is
@@ -124,6 +151,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// marks nothing.</summary>
     [Parameter] public TimeSpan? ChangeHighlightDuration { get; set; }
 
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882): last month is the month before this day's.
+    /// Unless set, the day on the reader's clock, in the browser, which a report left open follows past midnight.</summary>
+    [Parameter] public DateOnly? Today { get; set; }
+
     /// <summary>Where the records behind a value cell open on a double click: a tab at the report's foot, or a dialog;
     /// a tab unless set.</summary>
     [Parameter] public PivotDetailsView? DetailsView { get; set; }
@@ -140,6 +171,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <summary>Whether the Selection Summary is shown under the report (ADR-0130): Excel's status-bar figures over the
     /// cells selected, summed over the whole report in the browser. On unless set off.</summary>
     [Parameter] public bool ShowSelectionSummary { get; set; } = true;
+
+    /// <summary>Whether the report's headers carry the fields' dropdowns (ADR-0912), Excel's "Row Labels ▾" and "Column Labels ▾",
+    /// which sort and filter from the report itself. On unless set off.</summary>
+    [Parameter] public bool ShowHeaderDropdowns { get; set; } = true;
 
     /// <summary>The Selection Summary's figures (ADR-0130); Excel's Average, Count and Sum unless set. The report holds the
     /// figures menu's choice from then on; figures handed here that differ from the ones handed before replace it.</summary>
@@ -209,6 +244,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     // sent when it raised it. Handed back while no other layout of the Consumer's has been sent since, it is the one on
     // screen and is not sent; handed back after one was, the screen has moved on, and it is sent like any other.
     private readonly ConditionalWeakTable<PivotLayout, StrongBox<int>> _raised = [];
+    // The Saved Reports' layouts as they were written, by identity (ADR-0887).
+    private readonly ConditionalWeakTable<PivotLayout, string> _savedLayouts = [];
     // The Layout parameter as last set: a layout is the Consumer's to send only when the parameter moves to one, so a
     // layout set once and never bound leaves the user's changes on screen, and one set again after the user's is sent.
     private PivotLayout? _layoutParameter;
@@ -223,6 +260,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     private readonly TaskCompletionSource _letGo = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Queue<Func<Task>> _heard = new();
     private bool _hearing;
+
+    // The Field List's place as last set, and the id of its element the browser holds, none while it holds none.
+    private PivotFieldListPlace? _place;
+    private string? _sentPlace;
 
     private ElementReference _root;
     private IJSObjectReference? _module;
@@ -300,6 +341,14 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
                 snapshot.Batched += _hearBatch;
             }
         }
+        if (!ReferenceEquals(FieldListPlace, _place))
+        {
+            if (_place is { } left)
+                left.Moved -= OnPlaceMoved;
+            _place = FieldListPlace;
+            if (_place is { } taken)
+                taken.Moved += OnPlaceMoved;
+        }
         if (!ReferenceEquals(Layout, _layoutParameter))
         {
             _layoutParameter = Layout;
@@ -315,8 +364,32 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
-        if (_attached)
-            await SendUpdateAsync();
+        if (!_attached)
+            return;
+        await SendUpdateAsync();
+        await SendPlaceAsync();
+    }
+
+    // A place rendered or taken away, told on its own component's render, which is this one's dispatcher.
+    private void OnPlaceMoved() => _ = InvokeAsync(SendPlaceAsync);
+
+    // The element of the Field List's place, when it is another than the browser holds.
+    private async Task SendPlaceAsync()
+    {
+        if (_pivot is not { } pivot || _disposed)
+            return;
+        var element = _place?.Element;
+        if (element?.Id == _sentPlace)
+            return;
+        _sentPlace = element?.Id;
+        try
+        {
+            await pivot.InvokeVoidAsync("placeFieldList", element);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
+        {
+            // The circuit is gone, and the browser's pivot with it.
+        }
     }
 
     /// <inheritdoc />
@@ -452,6 +525,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         // A slot the pivot mounted as it attached may have been drawn already, before there was a pivot to hand it to.
         await ReportSlotsAsync();
         await SendUpdateAsync();
+        await SendPlaceAsync();
         if (_noticeOwed is var (generation, notice))
         {
             // A source replaced meanwhile went with its notice: the update sent the next, which is asked afresh.
@@ -587,6 +661,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         var culture = global::ExGrid.Data.HeldCultures.NameOf(Culture ?? CultureInfo.CurrentCulture);
         json.WriteString("locale", culture.Length == 0 ? "invariant" : culture);
         json.WriteBoolean("showFieldList", ShowFieldList);
+        if (FieldListPlace is not null)
+            json.WriteBoolean("fieldListPlaced", true);
         if (AriaLabel is { } ariaLabel)
             json.WriteString("ariaLabel", ariaLabel);
         if (FieldListWidth is { } fieldListWidth)
@@ -615,9 +691,12 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             json.WriteNumber("redrawInterval", redraw.TotalMilliseconds);
         if (ChangeHighlightDuration is { } highlight)
             json.WriteNumber("changeHighlightDuration", highlight.TotalMilliseconds);
+        if (Today is { } today)
+            json.WriteString("today", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         if (DetailsView is { } detailsView)
             json.WriteString("detailsView", Camel(detailsView));
         json.WriteBoolean("showSelectionSummary", ShowSelectionSummary);
+        json.WriteBoolean("showHeaderDropdowns", ShowHeaderDropdowns);
         if (SummaryFigures is { } figures)
         {
             json.WriteStartArray("summaryFigures");
@@ -650,6 +729,46 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             }
             json.WriteEndArray();
         }
+        if (CustomAggregations is { } offered)
+        {
+            json.WriteStartArray("customAggregations");
+            foreach (var offer in offered)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", offer.Name);
+                json.WritePropertyName("expression");
+                json.WriteRawValue(offer.Expression.ToString());
+                if (offer.Fields is { } fields)
+                {
+                    json.WriteStartArray("fields");
+                    foreach (var field in fields)
+                        json.WriteStringValue(field);
+                    json.WriteEndArray();
+                }
+                if (offer.NumberFormat is { } format)
+                    json.WriteString("numberFormat", format);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        if (FieldFolders is { } folders)
+        {
+            json.WritePropertyName("fieldFolders");
+            WriteFolders(json, folders);
+        }
+        // Read each time, since a list may be changed in place; a layout, which is immutable, is written once.
+        if (SavedReports is { } saved)
+        {
+            json.WriteStartArray("savedReports");
+            foreach (var report in saved)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", report.Name);
+                json.WriteString("layout", _savedLayouts.GetValue(report.Layout, PivotLayoutJson.Write));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         json.WriteStartArray("hears");
         if (ShowFieldListChanged.HasDelegate)
             json.WriteStringValue("showFieldListChanged");
@@ -663,6 +782,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             json.WriteStringValue("selectionSummaryChanged");
         if (OnFontProblem.HasDelegate)
             json.WriteStringValue("fontProblem");
+        if (OnSaveReport.HasDelegate)
+            json.WriteStringValue("saveReport");
+        if (OnDeleteReport.HasDelegate)
+            json.WriteStringValue("deleteReport");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -823,6 +946,16 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             {
                 var problem = ScriptMetricsJson.ReadFontProblem(payload);
                 return () => OnFontProblem.InvokeAsync(problem);
+            }
+            case "saveReport":
+            {
+                var report = new PivotSavedReport(Text(payload.GetProperty("name")), PivotLayoutJson.Read(Text(payload.GetProperty("layout"))));
+                return () => OnSaveReport.InvokeAsync(report);
+            }
+            case "deleteReport":
+            {
+                var name = Text(payload);
+                return () => OnDeleteReport.InvokeAsync(name);
             }
             case "selectionSummaryChanged":
             {
@@ -1089,6 +1222,86 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
     }
 
+    /// <summary>
+    /// Prints the whole report under the layout on screen, every row and column of it, in the browser (ADR-0886): the page
+    /// around the pivot is not printed. The reader saves a PDF from the same dialog. The report is cut to
+    /// <see cref="PivotHtmlOptions.Paper"/>, A4 unless set, so that no column is lost at the page's edge.
+    /// </summary>
+    /// <param name="options">The title, the paper and further CSS.</param>
+    /// <returns>A task done once the browser is done with its dialog, printed or not; which of the two, no browser
+    /// says.</returns>
+    /// <exception cref="PivotTableException">The source refused the report.</exception>
+    /// <exception cref="InvalidOperationException">The pivot is not on screen: it has not attached yet, or was
+    /// disposed.</exception>
+    public async Task PrintAsync(PivotHtmlOptions? options = null)
+    {
+        options ??= new PivotHtmlOptions();
+        var refused = await OnScreen().InvokeAsync<string?>("print", Timeout.InfiniteTimeSpan, Json(json =>
+        {
+            json.WriteStartObject();
+            if (options.Title is { } title)
+                json.WriteString("title", title);
+            if (options.Paper is { } paper)
+                json.WriteString("paper", Camel(paper));
+            json.WriteString("orientation", Camel(options.Orientation));
+            json.WriteString("css", options.Css);
+            json.WriteEndObject();
+        }));
+        if (refused is not null)
+        {
+            using var why = JsonDocument.Parse(refused);
+            throw NotWritten(why.RootElement);
+        }
+    }
+
+    /// <summary>
+    /// Paints the whole report under the layout on screen to a PNG, in the colours and the font this pivot has on the page
+    /// (ADR-0886). Delivering the picture is the application's, as it is for a file.
+    /// </summary>
+    /// <param name="options">The title and the scale.</param>
+    /// <returns>The PNG's bytes.</returns>
+    /// <exception cref="PivotTableException">The source refused the report.</exception>
+    /// <exception cref="PivotPictureException">The picture is larger than a browser's canvas holds.</exception>
+    /// <exception cref="InvalidOperationException">The pivot is not on screen: it has not attached yet, or was
+    /// disposed.</exception>
+    public async Task<byte[]> PictureAsync(PivotPictureOptions? options = null)
+    {
+        options ??= new PivotPictureOptions();
+        if (options.Scale is { } asked && !(asked > 0 && double.IsFinite(asked)))
+            throw new ArgumentOutOfRangeException(nameof(options), asked, "A picture's scale is above 0.");
+        var pivot = OnScreen();
+        using var answer = JsonDocument.Parse(await pivot.InvokeAsync<string>("picture", Timeout.InfiniteTimeSpan, Json(json =>
+        {
+            json.WriteStartObject();
+            if (options.Title is { } title)
+                json.WriteString("title", title);
+            if (options.Scale is { } scale)
+                json.WriteNumber("scale", scale);
+            json.WriteEndObject();
+        })));
+        if (!answer.RootElement.TryGetProperty("picture", out var number))
+            throw NotWritten(answer.RootElement);
+        // As a stream, since a circuit's hub limits a message's size and a picture is larger.
+        await using var png = await pivot.InvokeAsync<IJSStreamReference>("takePicture", number.GetInt32());
+        await using var stream = await png.OpenReadStreamAsync(maxAllowedSize: png.Length);
+        using var bytes = new MemoryStream();
+        await stream.CopyToAsync(bytes);
+        return bytes.ToArray();
+    }
+
+    private IJSObjectReference OnScreen() => _pivot is { } pivot && !_disposed ? pivot
+        : throw new InvalidOperationException("The pivot is not on screen: a report is printed or painted once the component has rendered in the browser, and until it is disposed.");
+
+    private static Exception NotWritten(JsonElement why)
+    {
+        var message = Text(why.GetProperty("message"));
+        if (Text(why.GetProperty("refused")) == "picture")
+            return new PivotPictureException(message);
+        return new PivotTableException(message, why.TryGetProperty("kind", out var named) && Enum.TryParse<PivotReportRefusalKind>(Text(named), ignoreCase: true, out var kind)
+            ? new PivotReportRefusal(kind, message, why.TryGetProperty("field", out var field) ? Text(field) : null)
+            : null);
+    }
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -1097,6 +1310,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         _disposed = true;
         if (_source is not null)
             Unhear(_source);
+        if (_place is { } place)
+            place.Moved -= OnPlaceMoved;
         // While it attaches, the pivot it makes is stopped once it is made, the bridge let go after it, and what it
         // asked meanwhile is called off then (CallOff).
         if (_attaching)
@@ -1136,5 +1351,24 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
             // pivot goes with it: nothing is left there to stop.
         }
+    }
+
+    private static void WriteFolders(Utf8JsonWriter json, IReadOnlyList<PivotFieldFolder> folders)
+    {
+        json.WriteStartArray();
+        foreach (var folder in folders)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", folder.Name);
+            json.WriteStartArray("fields");
+            foreach (var field in folder.Fields)
+                json.WriteStringValue(field);
+            json.WriteEndArray();
+            json.WritePropertyName("folders");
+            WriteFolders(json, folder.Folders);
+            json.WriteBoolean("open", folder.Open);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
     }
 }

@@ -8,7 +8,8 @@ import {
     type GridFont, type SummaryFigure, type ViewportSize,
 } from '@ex-grid/core';
 import {
-    crossingCalls, HeldMessages, holdPointingScope, isGridRazorSlotName, RazorSlotHost, slotHostOptionsOf, takeMount, WireMetrics, type GridRazorSlotName,
+    crossingCalls, describeAnswer, HeldMessages, holdPointingScope, isGridRazorSlotName, RazorSlotHost, ScriptModules, slotHostOptionsOf, takeMount, WireMetrics, type GridRazorSlotName,
+    type LoadedScriptFunction, type WireScript,
     type PagePointingScope,
     type WireHeld, type WirePresentationDefaults,
 } from '@ex-grid/blazor-shared';
@@ -19,7 +20,8 @@ import {
 } from '@ex-grid/sheet';
 import {
     autoFilterOperators, CellAddress, CellRange, columnCount, DocumentChanges, FormulaSyntaxError, readCellFormatChange, readLinkedRows, readSheetEdit, RepeatedKeyError, SheetDocumentError, SheetRefusedError,
-    WorkbookDocument, writeCellFormat, writeLinkedRows, writeRepeatedKey, type SheetDay, type SheetMoment, type SheetRefusal, type Value,
+    WorkbookDocument, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey, type CommentAuthor, type CustomArgument, type CustomFunction, type CustomFunctionCall,
+    type CustomFunctionFailure, type CustomFunctionResult, type SheetDay, type SheetMoment, type SheetRefusal, type Value,
     type Workbook, type AutoFilterCondition, type AutoFilterCriterion,
 } from '@ex-grid/sheet-engine';
 import { isSheetRazorSlotName, sheetRazorSlotKinds, toolbarContentSlotName, type SheetRazorSlotName } from './razor-sheet-slots';
@@ -28,7 +30,8 @@ import { isSheetRazorSlotName, sheetRazorSlotKinds, toolbarContentSlotName, type
  * always heard, since the component answers `IsEditing`. */
 export type HeardKind =
     | 'workbookChanged' | 'documentChanged' | 'sheetsChanged' | 'showToolbarChanged' | 'summaryFiguresChanged' | 'selectionChanged'
-    | 'selectionSummaryChanged' | 'formatKeyRefused' | 'pointingRefused' | 'linkedColumnColoursChanged' | 'fontProblem';
+    | 'selectionSummaryChanged' | 'formatKeyRefused' | 'pointingRefused' | 'linkedColumnColoursChanged' | 'fontProblem'
+    | 'functionFailed';
 
 /** ExSheet's command ids as the Razor component names them (`SheetCommandIds`), each with the id the Script Core
  * words it by, so a Consumer's `CommandLabel` words both components alike. */
@@ -41,9 +44,17 @@ const commandIdAliases: ReadonlyMap<string, SheetWordId> = new Map<string, Sheet
     ['exsheet.unhide-rows', 'command.unhideRows'],
     ['exsheet.hide-columns', 'command.hideColumns'],
     ['exsheet.unhide-columns', 'command.unhideColumns'],
+    ['exsheet.merge-cells', 'command.mergeCells'],
+    ['exsheet.unmerge-cells', 'command.unmergeCells'],
     ['exsheet.sort-ascending', 'command.sortAscending'],
     ['exsheet.sort-descending', 'command.sortDescending'],
     ['exsheet.custom-sort', 'command.customSort'],
+    ['exsheet.new-comment', 'command.newComment'],
+    ['exsheet.new-note', 'command.newNote'],
+    ['exsheet.reply-to-comment', 'command.replyToComment'],
+    ['exsheet.delete-comment', 'command.deleteComment'],
+    ['exsheet.edit-note', 'command.editNote'],
+    ['exsheet.delete-note', 'command.deleteNote'],
     ['exsheet.format-cells', 'command.formatCells'],
     ['exsheet.summary-refused', 'summaryRefused'],
 ]);
@@ -58,12 +69,12 @@ export function labelIds(): readonly string[] {
 type PassedOption =
     | 'showFormulaBar' | 'pinnedColumnCount' | 'pinnedRowCount' | 'showRowHeadings' | 'showColumnHeadings' | 'showSheetTabs' | 'showToolbar'
     | 'showSelectionSummary' | 'summaryFigures' | 'allowCopyWithHeaders' | 'allowSheetProtection' | 'rowHeight' | 'viewportWidth' | 'viewportHeight'
-    | 'today' | 'timeZone' | 'sheetSize' | 'ariaLabel' | 'font';
+    | 'today' | 'timeZone' | 'commentAuthor' | 'sheetSize' | 'ariaLabel' | 'font' | 'fontNames';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFormulaBar', 'pinnedColumnCount', 'pinnedRowCount', 'showRowHeadings', 'showColumnHeadings', 'showSheetTabs', 'showToolbar',
     'showSelectionSummary', 'summaryFigures', 'allowCopyWithHeaders', 'allowSheetProtection', 'rowHeight', 'viewportWidth', 'viewportHeight',
-    'today', 'timeZone', 'sheetSize', 'ariaLabel', 'font',
+    'today', 'timeZone', 'commentAuthor', 'sheetSize', 'ariaLabel', 'font', 'fontNames',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends what the Razor component defaults,
@@ -94,8 +105,12 @@ export interface WireOptions {
     readonly presentationDefaults?: WirePresentationDefaults;
     /** The component's font (ADR-0630), each part where the Consumer gave it. */
     readonly font?: GridFont;
+    /** The typefaces listed after the Workbook's Normal Font, where the Consumer names them (ADR-0875). */
+    readonly fontNames?: readonly string[];
     readonly today?: SheetDay;
     readonly timeZone?: string;
+    /** Who is writing Notes and Comments (ADR-0776), where the Consumer said. */
+    readonly commentAuthor?: CommentAuthor;
     /** The Sheet Seed, an unsigned 64-bit integer written in decimal: JSON's numbers cannot hold one. */
     readonly seed?: string;
     /** The Pointing Scope's name in the page, where the Sheet joins it (ADR-0430). */
@@ -128,6 +143,17 @@ export type WireToolbarEntry = SheetToolbarCommand | 'separator' | {
     readonly content: boolean;
 };
 
+/** A Custom Function as the component's `Functions` declares it (ADR-0843), computed by a function of the Consumer's own
+ * script (ADR-0420), since a Formula computes in the browser and at once. */
+export interface WireFunction {
+    readonly name: string;
+    readonly description: string;
+    readonly arguments: readonly CustomArgument[];
+    readonly repeats: boolean;
+    readonly volatile: boolean;
+    readonly script: WireScript;
+}
+
 /** The Consumer's word for each of {@link labelIds} it answers, or `null` to keep the English. */
 export type WireWords = Readonly<Record<string, string>> | null;
 
@@ -140,6 +166,8 @@ export interface WireAttach {
     /** How many of the Consumer's documents .NET has sent, this one included. */
     readonly documentsSent: number;
     readonly words: WireWords;
+    /** The Custom Functions declared, fixed for the Sheet's life; `attachWithFunctions` alone takes them. */
+    readonly functions?: readonly WireFunction[];
     /** Whether .NET is across a circuit, Blazor Server's, whose hub limits the size of a message: only then is a
      * message too large for one held (`HeldMessages`). WebAssembly's .NET takes any message as it is. */
     readonly circuit: boolean;
@@ -193,6 +221,9 @@ export interface WireSaved {
     readonly changes: number;
     readonly today: SheetDay | null;
     readonly now: SheetMoment | null;
+    /** What the Formulas that call a Custom Function show, as `writeCustomFunctionResults` writes it: .NET has not the
+     * script that computes them. Null where none is declared. */
+    readonly customResults: string | null;
 }
 
 /** A Linked Table as the Sheet declares it, for .NET's `LinkedTable`. */
@@ -257,6 +288,8 @@ export interface BlazorSheet {
     declareLinkedTable(name: string, columns: readonly string[], key: readonly string[]): Crossing<WireAnswer<null>>;
     /** Pushes a snapshot .NET's `SheetWire` wrote. */
     pushLinkedTable(name: string, rows: string): Crossing<WireAnswer<null>>;
+    /** Recalculates the Formulas that call the Custom Functions named (ADR-0843). */
+    recalculateFunctions(names: readonly string[]): Crossing<WireAnswer<null>>;
     /**
      * Opens a file at this call's place in the Input Order (ADR-0330 §10): in its turn the Sheet asks .NET to read the
      * opening numbered `id`, and an Escape that cancels it tells .NET so. Called from the OnClick of the press numbered
@@ -295,6 +328,32 @@ export interface DotNetHandle {
  */
 export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): BlazorSheet {
     const init = parsed<WireAttach>(json);
+    if (init.functions !== undefined) throw new Error('Internal: .NET declared Custom Functions to an attach that loads no module.');
+    return attached(root, bridge, init, undefined);
+}
+
+// The modules of the Consumer's functions, each once in the page, whatever Sheets call them.
+const pageModules = new ScriptModules();
+
+/**
+ * Attaches as {@link attach} does, once every module the Custom Functions name has loaded (ADR-0843, ADR-0420): a Sheet
+ * shown without one would show `#NAME?` where the function's answer belongs. One that cannot be had refuses the attach.
+ */
+export async function attachWithFunctions(root: HTMLElement, bridge: DotNetHandle, json: string): Promise<BlazorSheet> {
+    const init = parsed<WireAttach>(json);
+    if (init.functions === undefined) throw new Error('Internal: .NET declared no Custom Function to load.');
+    const loaded = await pageModules.load(init.functions.map(f => f.script));
+    if (!root.isConnected) throw new Error('The page let the Sheet\'s element go while its functions\' modules loaded.');
+    return attached(root, bridge, init, init.functions.map(({ script, ...declared }) => ({ ...declared, calculate: calculateOf(loaded(script)) })));
+}
+
+// What the script's function answers is the engine's to judge: what is no Value refuses the Formula.
+function calculateOf(f: LoadedScriptFunction): CustomFunction['calculate'] {
+    const called = f as (call: CustomFunctionCall) => CustomFunctionResult; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the Consumer's own script; the engine reads its answer as an untyped caller's
+    return call => called(call);
+}
+
+function attached(root: HTMLElement, bridge: DotNetHandle, init: WireAttach, functions: readonly CustomFunction[] | undefined): BlazorSheet {
     takeMount(root);
     let stopped = false;
     // An event or a save's Workbook too large for a message of its own is held, and .NET takes it in its turn, as the
@@ -418,7 +477,7 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
     // The same defaults written again are the same object, so the Sheet measures its columns anew only when they move.
     const metrics = new WireMetrics();
     const made = createSheet(root, sheetOptions(
-        init.options, document, words, heard, scopeNamed(init.options.pointingScope), chromeOf(init.options), toolbarOf(init.options, words), metrics,
+        init.options, document, words, heard, scopeNamed(init.options.pointingScope), chromeOf(init.options), toolbarOf(init.options, words), metrics, functions,
     ));
     making.sheet = made;
     return Object.freeze({
@@ -435,7 +494,7 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
             if (!hears.has('workbookChanged') && !hears.has('documentChanged')) changes.forget();
             made.update(sheetOptions(
                 next.options, nextDocument, nextWords, heard, scopeNamed(next.options.pointingScope), chromeOf(next.options), toolbarOf(next.options, nextWords),
-                metrics,
+                metrics, functions,
             ));
             document = nextDocument;
             words = nextWords;
@@ -509,6 +568,10 @@ export function attach(root: HTMLElement, bridge: DotNetHandle, json: string): B
         })),
         pushLinkedTable: (name: string, rows: string) => answer(answered(() => {
             made.pushLinkedTable(name, readLinkedRows(rows));
+            return null;
+        })),
+        recalculateFunctions: (names: readonly string[]) => answer(answered(() => {
+            made.recalculateFunctions(...names);
             return null;
         })),
         open: async (id: number, press: number | null) => answer(await answeredLater(() => placeOf(press).open(signal => readInDotNet(dotnet, id, signal, () => stopped)))),
@@ -599,6 +662,7 @@ function savedOf(workbook: Workbook): WireSaved {
         changes: workbook.changes,
         today: today === undefined ? null : { year: today.year, month: today.month, day: today.day },
         now: moment === undefined ? null : moment,
+        customResults: workbook.customFunctions.length === 0 ? null : writeCustomFunctionResults(workbook),
     };
 }
 
@@ -643,7 +707,8 @@ function sheetDocumentOf(sheet: SheetHandle): string | null {
 
 type Handlers = Required<Pick<SheetOptions,
     'onWorkbookChanged' | 'onSheetsChanged' | 'onShowToolbarChanged' | 'onSummaryFiguresChanged' | 'onSelectionChanged' | 'onEditingChanged'
-    | 'onHistoryChanged' | 'onSelectionSummaryChanged' | 'onFormatKeyRefused' | 'onPointingRefused' | 'onLinkedColumnColoursChanged' | 'onFontProblem'>>;
+    | 'onHistoryChanged' | 'onSelectionSummaryChanged' | 'onFormatKeyRefused' | 'onPointingRefused' | 'onLinkedColumnColoursChanged' | 'onFontProblem'
+    | 'onFunctionFailed'>>;
 
 // One function per event, made once, so the Sheet sees the same handler on every update.
 function handlers(
@@ -676,6 +741,10 @@ function handlers(
         // Each column under the names the Consumer declared, and its colour by its place in the palette (ADR-0431).
         onLinkedColumnColoursChanged: columns => {
             send('linkedColumnColoursChanged', columns.map(({ column, colour }) => ({ table: column.table, column: column.column, colour })));
+        },
+        // What a Custom Function threw, as the text .NET can be told of it (ADR-0843).
+        onFunctionFailed: ({ name, sheet, cell, error }: CustomFunctionFailure) => {
+            send('functionFailed', { name, sheet, cell: cell.toString(), message: error instanceof Error ? error.message : describeAnswer(error) });
         },
         // A face of the Sheet's font that failed to load, which .NET reads back as a GridFontProblem (ADR-0630).
         onFontProblem: problem => { send('fontProblem', problem); },
@@ -805,6 +874,7 @@ export function wordsOf(words: WireWords): Words {
 function sheetOptions(
     wire: WireOptions, document: WorkbookDocument | undefined, words: Words, heard: Handlers, pointingScope: PointingScope | undefined,
     chrome: SheetChrome | undefined, toolbar: SheetOptions['toolbar'], metrics: WireMetrics,
+    functions: readonly CustomFunction[] | undefined,
 ): SheetOptions {
     const hears = new Set(wire.hears);
     const presentationDefaults = metrics.presentationDefaults(wire.presentationDefaults);
@@ -831,6 +901,8 @@ function sheetOptions(
         ...(toolbar === undefined ? {} : { toolbar }),
         ...(hears.has('pointingRefused') ? { onPointingRefused: heard.onPointingRefused } : {}),
         ...(hears.has('linkedColumnColoursChanged') ? { onLinkedColumnColoursChanged: heard.onLinkedColumnColoursChanged } : {}),
+        ...(functions === undefined ? {} : { functions }),
+        ...(hears.has('functionFailed') ? { onFunctionFailed: heard.onFunctionFailed } : {}),
         ...(hears.has('fontProblem') ? { onFontProblem: heard.onFontProblem } : {}),
         onEditingChanged: heard.onEditingChanged,
         // Always: .NET's CanUndo and CanRedo read it.

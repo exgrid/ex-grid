@@ -23,8 +23,10 @@ internal static partial class FunctionLibrary
 
     private static ThreeDArgument AcrossSecond(int index, int count) => index == 1 ? ThreeDArgument.Range : ThreeDArgument.Value;
 
+    private static ThreeDArgument AcrossText(int index, int count) => ThreeDArgument.TextRange;
+
     // TEXTJOIN reads its delimiters across a span, and its texts; ignore_empty is one Value.
-    private static ThreeDArgument AcrossTexts(int index, int count) => index == 1 ? ThreeDArgument.Value : ThreeDArgument.Range;
+    private static ThreeDArgument AcrossTexts(int index, int count) => index == 1 ? ThreeDArgument.Value : ThreeDArgument.TextRange;
 
     // IF's and CHOOSE's values, and IFERROR's and IFNA's fallback.
     private static ThreeDArgument HandedOnAfterFirst(int index, int count) => index == 0 ? ThreeDArgument.Value : ThreeDArgument.HandOn;
@@ -73,6 +75,9 @@ internal static partial class FunctionLibrary
     private static ThreeDArgument OneSheetAfterSecond(int index, int count) => index >= 2 ? ThreeDArgument.OneSheet : ThreeDArgument.Value;
 
     private static ThreeDArgument ValueErrorEverywhere(int index, int count) => ThreeDArgument.ValueError;
+
+    /// <summary>Excel has not been asked what a 3D Reference is to it: the Formula is refused (ADR-0840 §4).</summary>
+    private static ThreeDArgument Unasked(int index, int count) => ThreeDArgument.Unasked;
 
     private static partial IEnumerable<FunctionDefinition> Declare() =>
     [
@@ -132,7 +137,7 @@ internal static partial class FunctionLibrary
         new("LEN", 1, 1, "text", "Returns the number of characters in a text string.", Len),
         new("TRIM", 1, 1, "text", "Removes spaces from text, leaving single spaces between words.", Trim),
         new("TEXT", 2, 2, "value, format_text", "Formats a number and converts it to text.", FormatAsText),
-        new("CONCAT", 1, 253, "text1, [text2], ...", "Combines the text from multiple ranges and strings.", Concat) { ThreeD = Across },
+        new("CONCAT", 1, 253, "text1, [text2], ...", "Combines the text from multiple ranges and strings.", Concat) { ThreeD = AcrossText },
         new("VLOOKUP", 3, 4, "lookup_value, table_array, col_index_num, [range_lookup]", "Searches the first column of a table and returns the value in the specified column of the matching row.", VLookup)
         {
             ThreeD = OneSheetTable,
@@ -221,7 +226,7 @@ internal static partial class FunctionLibrary
         new("AGGREGATE", 3, Open, "function_num, options, ref1, [ref2], ...", "Returns an aggregate in a list or database.", Aggregate)
         {
             ThreeD = OneSheetAfterSecond,
-            // The functions the engine supports, of Excel's nineteen (13 and 16 to 19 are #VALUE!), and
+            // Excel's nineteen functions and
             // the eight options, with Excel's texts as the seventeenth Windows run read them (Part B's b4;
             // ADR-0047, 2026-10-10). Its third and fourth arguments take a Value (the array form's array
             // and k); from the fifth on, a Reference only: Excel refuses AGGREGATE(14,6,A1:A11,1,2) on entry.
@@ -233,7 +238,8 @@ internal static partial class FunctionLibrary
                     new("1", "1 - AVERAGE"), new("2", "2 - COUNT"), new("3", "3 - COUNTA"), new("4", "4 - MAX"),
                     new("5", "5 - MIN"), new("6", "6 - PRODUCT"), new("7", "7 - STDEV.S"), new("8", "8 - STDEV.P"),
                     new("9", "9 - SUM"), new("10", "10 - VAR.S"), new("11", "11 - VAR.P"), new("12", "12 - MEDIAN"),
-                    new("14", "14 - LARGE"), new("15", "15 - SMALL"),
+                    new("13", "13 - MODE.SNGL"), new("14", "14 - LARGE"), new("15", "15 - SMALL"), new("16", "16 - PERCENTILE.INC"),
+                    new("17", "17 - QUARTILE.INC"), new("18", "18 - PERCENTILE.EXC"), new("19", "19 - QUARTILE.EXC"),
                 ],
                 [1] =
                 [
@@ -327,6 +333,321 @@ internal static partial class FunctionLibrary
                 ],
             },
         },
+        // ADR-0840: the statistics that were left, and the legacy names of those already here.
+        new("AVERAGEA", 1, Open, "value1, [value2], ...", "Returns the average of its arguments, text counting as 0 and TRUE as 1.", AverageA) { ThreeD = Across },
+        new("MAXA", 1, Open, "value1, [value2], ...", "Returns the largest value in a list of arguments, text counting as 0 and TRUE as 1.", MaxA) { ThreeD = Across },
+        new("MINA", 1, Open, "value1, [value2], ...", "Returns the smallest value in a list of arguments, text counting as 0 and TRUE as 1.", MinA) { ThreeD = Across },
+        new("STDEVA", 1, Open, "value1, [value2], ...", "Estimates standard deviation based on a sample, text counting as 0 and TRUE as 1.", StdevA) { ThreeD = Across },
+        new("STDEVPA", 1, Open, "value1, [value2], ...", "Calculates standard deviation based on the entire population, text counting as 0 and TRUE as 1.", StdevPA) { ThreeD = Across },
+        new("VARA", 1, Open, "value1, [value2], ...", "Estimates variance based on a sample, text counting as 0 and TRUE as 1.", VarA) { ThreeD = Across },
+        new("VARPA", 1, Open, "value1, [value2], ...", "Calculates variance based on the entire population, text counting as 0 and TRUE as 1.", VarPA) { ThreeD = Across },
+        new("STDEV", 1, Open, "number1, [number2], ...", "Estimates standard deviation based on a sample. The same as STDEV.S.", StdevS) { ThreeD = Across },
+        new("STDEVP", 1, Open, "number1, [number2], ...", "Calculates standard deviation based on the entire population. The same as STDEV.P.", StdevP) { ThreeD = Across },
+        new("VAR", 1, Open, "number1, [number2], ...", "Estimates variance based on a sample. The same as VAR.S.", VarS) { ThreeD = Across },
+        new("VARP", 1, Open, "number1, [number2], ...", "Calculates variance based on the entire population. The same as VAR.P.", VarP) { ThreeD = Across },
+        new("RANK", 2, 3, "number, ref, [order]", "Returns the rank of a number in a list of numbers. The same as RANK.EQ.", RankEq) { ReferenceOnly = (1, 1), ThreeD = AcrossSecond },
+        new("RANK.AVG", 2, 3, "number, ref, [order]", "Returns the rank of a number in a list of numbers, equal numbers sharing the mean of their ranks.", RankAvg) { ReferenceOnly = (1, 1), ThreeD = Unasked },
+        new("SUMSQ", 1, Open, "number1, [number2], ...", "Returns the sum of the squares of the arguments.", SumSq) { ThreeD = Unasked },
+        new("SUMX2MY2", 2, 2, "array_x, array_y", "Returns the sum of the difference of squares of corresponding values in two arrays.", SumX2MY2) { ThreeD = Unasked },
+        new("SUMX2PY2", 2, 2, "array_x, array_y", "Returns the sum of the sum of squares of corresponding values in two arrays.", SumX2PY2) { ThreeD = Unasked },
+        new("SUMXMY2", 2, 2, "array_x, array_y", "Returns the sum of squares of differences of corresponding values in two arrays.", SumXMY2) { ThreeD = Unasked },
+        new("PERCENTILE.INC", 2, 2, "array, k", "Returns the k-th percentile of values in a range, where k is from 0 to 1, inclusive.", PercentileInc) { ThreeD = Unasked },
+        new("PERCENTILE.EXC", 2, 2, "array, k", "Returns the k-th percentile of values in a range, where k is from 0 to 1, exclusive.", PercentileExc) { ThreeD = Unasked },
+        new("PERCENTILE", 2, 2, "array, k", "Returns the k-th percentile of values in a range. The same as PERCENTILE.INC.", PercentileInc) { ThreeD = Unasked },
+        new("QUARTILE.INC", 2, 2, "array, quart", "Returns the quartile of a data set, based on percentile values from 0 to 1, inclusive.", QuartileInc) { ThreeD = Unasked },
+        new("QUARTILE.EXC", 2, 2, "array, quart", "Returns the quartile of a data set, based on percentile values from 0 to 1, exclusive.", QuartileExc) { ThreeD = Unasked },
+        new("QUARTILE", 2, 2, "array, quart", "Returns the quartile of a data set. The same as QUARTILE.INC.", QuartileInc) { ThreeD = Unasked },
+        new("PERCENTRANK.INC", 2, 3, "array, x, [significance]", "Returns the rank of a value in a data set as a percentage (0 to 1, inclusive) of the data set.", PercentRankInc) { ThreeD = Unasked },
+        new("PERCENTRANK.EXC", 2, 3, "array, x, [significance]", "Returns the rank of a value in a data set as a percentage (0 to 1, exclusive) of the data set.", PercentRankExc) { ThreeD = Unasked },
+        new("PERCENTRANK", 2, 3, "array, x, [significance]", "Returns the percentage rank of a value in a data set. The same as PERCENTRANK.INC.", PercentRankInc) { ThreeD = Unasked },
+        new("MODE.SNGL", 1, Open, "number1, [number2], ...", "Returns the most frequently occurring value in a data set.", ModeSngl) { ThreeD = Unasked },
+        new("MODE.MULT", 1, Open, "number1, [number2], ...", "Returns a vertical array of the most frequently occurring values in a data set.", ModeMult) { ThreeD = Unasked },
+        new("MODE", 1, Open, "number1, [number2], ...", "Returns the most common value in a data set. The same as MODE.SNGL.", ModeSngl) { ThreeD = Unasked },
+        new("GEOMEAN", 1, Open, "number1, [number2], ...", "Returns the geometric mean.", GeoMean) { ThreeD = Unasked },
+        new("HARMEAN", 1, Open, "number1, [number2], ...", "Returns the harmonic mean.", HarMean) { ThreeD = Unasked },
+        new("TRIMMEAN", 2, 2, "array, percent", "Returns the mean of the interior of a data set.", TrimMean) { ThreeD = Unasked },
+        new("AVEDEV", 1, Open, "number1, [number2], ...", "Returns the average of the absolute deviations of data points from their mean.", AveDev) { ThreeD = Unasked },
+        new("DEVSQ", 1, Open, "number1, [number2], ...", "Returns the sum of squares of deviations.", DevSq) { ThreeD = Unasked },
+        new("SKEW", 1, Open, "number1, [number2], ...", "Returns the skewness of a distribution.", Skew) { ThreeD = Unasked },
+        new("SKEW.P", 1, Open, "number1, [number2], ...", "Returns the skewness of a distribution based on a population.", SkewP) { ThreeD = Unasked },
+        new("KURT", 1, Open, "number1, [number2], ...", "Returns the kurtosis of a data set.", Kurt) { ThreeD = Unasked },
+        new("CORREL", 2, 2, "array1, array2", "Returns the correlation coefficient between two data sets.", Correl) { ThreeD = Unasked },
+        new("PEARSON", 2, 2, "array1, array2", "Returns the Pearson product moment correlation coefficient.", Correl) { ThreeD = Unasked },
+        new("RSQ", 2, 2, "known_y's, known_x's", "Returns the square of the Pearson product moment correlation coefficient.", RSq) { ThreeD = Unasked },
+        new("COVARIANCE.P", 2, 2, "array1, array2", "Returns covariance, the average of the products of paired deviations.", CovarianceP) { ThreeD = Unasked },
+        new("COVARIANCE.S", 2, 2, "array1, array2", "Returns the sample covariance, the average of the products of paired deviations.", CovarianceS) { ThreeD = Unasked },
+        new("COVAR", 2, 2, "array1, array2", "Returns covariance. The same as COVARIANCE.P.", CovarianceP) { ThreeD = Unasked },
+        new("SLOPE", 2, 2, "known_y's, known_x's", "Returns the slope of the linear regression line.", Slope) { ThreeD = Unasked },
+        new("INTERCEPT", 2, 2, "known_y's, known_x's", "Returns the intercept of the linear regression line.", Intercept) { ThreeD = Unasked },
+        new("STEYX", 2, 2, "known_y's, known_x's", "Returns the standard error of the predicted y-value for each x in the regression.", SteYX) { ThreeD = Unasked },
+        new("FORECAST.LINEAR", 3, 3, "x, known_y's, known_x's", "Returns a future value along a linear trend.", ForecastLinear) { ThreeD = Unasked },
+        new("FORECAST", 3, 3, "x, known_y's, known_x's", "Returns a future value along a linear trend. The same as FORECAST.LINEAR.", ForecastLinear) { ThreeD = Unasked },
+        new("FREQUENCY", 2, 2, "data_array, bins_array", "Returns a frequency distribution as a vertical array.", Frequency) { ThreeD = Unasked },
+        new("STANDARDIZE", 3, 3, "x, mean, standard_dev", "Returns a normalized value.", Standardize) { ThreeD = Unasked },
+        new("PROB", 3, 4, "x_range, prob_range, lower_limit, [upper_limit]", "Returns the probability that values in a range are between two limits.", Prob) { ThreeD = Unasked },
+        // ADR-0840: LOOKUP, ADDRESS, the rest of the information functions, and the calendar ones.
+        new("LOOKUP", 2, 3, "lookup_value, lookup_vector, [result_vector]", "Looks up a value in a sorted row or column, and returns the value at the same place in another.", Lookup) { ThreeD = Unasked },
+        new("ADDRESS", 2, 5, "row_num, column_num, [abs_num], [a1], [sheet_text]", "Returns a reference as text to a single cell in a worksheet.", Address) { ThreeD = Unasked },
+        new("FORMULATEXT", 1, 1, "reference", "Returns the formula at the given reference as text.", FormulaText) { ReferenceOnly = (0, 0), ThreeD = Unasked },
+        new("N", 1, 1, "value", "Returns a value converted to a number.", N) { ThreeD = Unasked },
+        new("T", 1, 1, "value", "Returns text itself, and empty text for anything else.", T) { ThreeD = Unasked },
+        new("TYPE", 1, 1, "value", "Returns a number indicating the data type of a value.", TypeFunction) { ThreeD = Unasked },
+        new("ISERR", 1, 1, "value", "Returns TRUE if the value is any error value except #N/A.", IsErr) { ThreeD = Unasked },
+        new("ISEVEN", 1, 1, "number", "Returns TRUE if the number is even.", IsEven) { ThreeD = Unasked },
+        new("ISODD", 1, 1, "number", "Returns TRUE if the number is odd.", IsOdd) { ThreeD = Unasked },
+        new("ISLOGICAL", 1, 1, "value", "Returns TRUE if the value is a logical value.", IsLogical) { ThreeD = Unasked },
+        new("ISNONTEXT", 1, 1, "value", "Returns TRUE if the value is not text.", IsNonText) { ThreeD = Unasked },
+        new("ISREF", 1, 1, "value", "Returns TRUE if the value is a reference.", IsRef) { ThreeD = Unasked },
+        new("ISFORMULA", 1, 1, "reference", "Returns TRUE if there is a reference to a cell that contains a formula.", IsFormula) { ReferenceOnly = (0, 0), ThreeD = Unasked },
+        new("TRUE", 0, 0, "", "Returns the logical value TRUE.", TrueFunction) { ThreeD = Unasked },
+        new("FALSE", 0, 0, "", "Returns the logical value FALSE.", FalseFunction) { ThreeD = Unasked },
+        new("WEEKNUM", 1, 2, "serial_number, [return_type]", "Converts a serial number to a number representing where the week falls numerically with a year.", WeekNum) { ThreeD = Unasked },
+        new("ISOWEEKNUM", 1, 1, "date", "Returns the number of the ISO week number of the year for a given date.", IsoWeekNum) { ThreeD = Unasked },
+        new("DAYS360", 2, 3, "start_date, end_date, [method]", "Calculates the number of days between two dates based on a 360-day year.", Days360) { ThreeD = Unasked },
+        new("NETWORKDAYS.INTL", 2, 4, "start_date, end_date, [weekend], [holidays]", "Returns the number of whole workdays between two dates, with the weekend days named.", NetworkDaysIntl) { ThreeD = Unasked },
+        new("WORKDAY.INTL", 2, 4, "start_date, days, [weekend], [holidays]", "Returns the serial number of the date before or after a specified number of workdays, with the weekend days named.", WorkdayIntl) { ThreeD = Unasked },
+        new("DATEVALUE", 1, 1, "date_text", "Converts a date in the form of text to a serial number.", DateValue) { ThreeD = Unasked },
+        new("TIMEVALUE", 1, 1, "time_text", "Converts a time in the form of text to a serial number.", TimeValue) { ThreeD = Unasked },
+        // ADR-0840: the functions of whole numbers, the matrices, and the text functions that were left.
+        new("CEILING", 2, 2, "number, significance", "Rounds a number to the nearest multiple of significance, away from zero where both have one sign.", Ceiling) { ThreeD = Unasked },
+        new("FLOOR", 2, 2, "number, significance", "Rounds a number down to a multiple of significance, toward zero where both have one sign.", Floor) { ThreeD = Unasked },
+        new("CEILING.PRECISE", 1, 2, "number, [significance]", "Rounds a number up to the nearest multiple of significance, whatever its sign.", CeilingMath) { ThreeD = Unasked },
+        new("ISO.CEILING", 1, 2, "number, [significance]", "Rounds a number up to the nearest multiple of significance, whatever its sign. The same as CEILING.PRECISE.", CeilingMath) { ThreeD = Unasked },
+        new("FLOOR.PRECISE", 1, 2, "number, [significance]", "Rounds a number down to the nearest multiple of significance, whatever its sign.", FloorMath) { ThreeD = Unasked },
+        new("EVEN", 1, 1, "number", "Rounds a number away from zero to the nearest even integer.", Even) { ThreeD = Unasked },
+        new("ODD", 1, 1, "number", "Rounds a number away from zero to the nearest odd integer.", Odd) { ThreeD = Unasked },
+        new("QUOTIENT", 2, 2, "numerator, denominator", "Returns the integer portion of a division.", Quotient) { ThreeD = Unasked },
+        new("GCD", 1, Open, "number1, [number2], ...", "Returns the greatest common divisor.", Gcd) { ThreeD = Unasked },
+        new("LCM", 1, Open, "number1, [number2], ...", "Returns the least common multiple.", Lcm) { ThreeD = Unasked },
+        new("FACT", 1, 1, "number", "Returns the factorial of a number.", Fact) { ThreeD = Unasked },
+        new("FACTDOUBLE", 1, 1, "number", "Returns the double factorial of a number.", FactDouble) { ThreeD = Unasked },
+        new("COMBIN", 2, 2, "number, number_chosen", "Returns the number of combinations for a given number of objects.", Combin) { ThreeD = Unasked },
+        new("COMBINA", 2, 2, "number, number_chosen", "Returns the number of combinations with repetitions for a given number of items.", CombinA) { ThreeD = Unasked },
+        new("PERMUT", 2, 2, "number, number_chosen", "Returns the number of permutations for a given number of objects.", Permut) { ThreeD = Unasked },
+        new("PERMUTATIONA", 2, 2, "number, number_chosen", "Returns the number of permutations for a given number of objects, with repetitions.", PermutationA) { ThreeD = Unasked },
+        new("MULTINOMIAL", 1, Open, "number1, [number2], ...", "Returns the multinomial of a set of numbers.", Multinomial) { ThreeD = Unasked },
+        new("SQRTPI", 1, 1, "number", "Returns the square root of a number multiplied by pi.", SqrtPi) { ThreeD = Unasked },
+        new("SERIESSUM", 4, 4, "x, n, m, coefficients", "Returns the sum of a power series based on the formula.", SeriesSum) { ThreeD = Unasked },
+        new("ROMAN", 1, 2, "number, [form]", "Converts an arabic numeral to roman, as text.", Roman) { ThreeD = Unasked },
+        new("ARABIC", 1, 1, "text", "Converts a Roman number to Arabic, as a number.", Arabic) { ThreeD = Unasked },
+        new("BASE", 2, 3, "number, radix, [min_length]", "Converts a number into a text representation with the given radix (base).", Base) { ThreeD = Unasked },
+        new("DECIMAL", 2, 2, "text, radix", "Converts a text representation of a number in a given base into a decimal number.", Decimal) { ThreeD = Unasked },
+        new("MMULT", 2, 2, "array1, array2", "Returns the matrix product of two arrays.", MMult) { ThreeD = Unasked },
+        new("MDETERM", 1, 1, "array", "Returns the matrix determinant of an array.", MDeterm) { ThreeD = Unasked },
+        new("MINVERSE", 1, 1, "array", "Returns the matrix inverse of an array.", MInverse) { ThreeD = Unasked },
+        new("MUNIT", 1, 1, "dimension", "Returns the unit matrix for the specified dimension.", MUnit) { ThreeD = Unasked },
+        new("BIN2DEC", 1, 1, "number", "Converts a binary number to decimal.", Bin2Dec) { ThreeD = Unasked },
+        new("BIN2HEX", 1, 2, "number, [places]", "Converts a binary number to hexadecimal.", Bin2Hex) { ThreeD = Unasked },
+        new("BIN2OCT", 1, 2, "number, [places]", "Converts a binary number to octal.", Bin2Oct) { ThreeD = Unasked },
+        new("DEC2BIN", 1, 2, "number, [places]", "Converts a decimal number to binary.", Dec2Bin) { ThreeD = Unasked },
+        new("DEC2HEX", 1, 2, "number, [places]", "Converts a decimal number to hexadecimal.", Dec2Hex) { ThreeD = Unasked },
+        new("DEC2OCT", 1, 2, "number, [places]", "Converts a decimal number to octal.", Dec2Oct) { ThreeD = Unasked },
+        new("HEX2BIN", 1, 2, "number, [places]", "Converts a hexadecimal number to binary.", Hex2Bin) { ThreeD = Unasked },
+        new("HEX2DEC", 1, 1, "number", "Converts a hexadecimal number to decimal.", Hex2Dec) { ThreeD = Unasked },
+        new("HEX2OCT", 1, 2, "number, [places]", "Converts a hexadecimal number to octal.", Hex2Oct) { ThreeD = Unasked },
+        new("OCT2BIN", 1, 2, "number, [places]", "Converts a octal number to binary.", Oct2Bin) { ThreeD = Unasked },
+        new("OCT2DEC", 1, 1, "number", "Converts a octal number to decimal.", Oct2Dec) { ThreeD = Unasked },
+        new("OCT2HEX", 1, 2, "number, [places]", "Converts a octal number to hexadecimal.", Oct2Hex) { ThreeD = Unasked },
+        new("BITAND", 2, 2, "number1, number2", "Returns a bitwise And of two numbers.", BitAnd) { ThreeD = Unasked },
+        new("BITOR", 2, 2, "number1, number2", "Returns a bitwise OR of two numbers.", BitOr) { ThreeD = Unasked },
+        new("BITXOR", 2, 2, "number1, number2", "Returns a bitwise Exclusive Or of two numbers.", BitXor) { ThreeD = Unasked },
+        new("BITLSHIFT", 2, 2, "number, shift_amount", "Returns a number shifted left by the specified number of bits.", BitLShift) { ThreeD = Unasked },
+        new("BITRSHIFT", 2, 2, "number, shift_amount", "Returns a number shifted right by the specified number of bits.", BitRShift) { ThreeD = Unasked },
+        new("DELTA", 1, 2, "number1, [number2]", "Tests whether two values are equal.", Delta) { ThreeD = Unasked },
+        new("GESTEP", 1, 2, "number, [step]", "Tests whether a number is greater than a threshold value.", GeStep) { ThreeD = Unasked },
+        new("CHAR", 1, 1, "number", "Returns the character specified by the code number.", Char) { ThreeD = Unasked },
+        new("CODE", 1, 1, "text", "Returns a numeric code for the first character in a text string.", Code) { ThreeD = Unasked },
+        new("UNICHAR", 1, 1, "number", "Returns the Unicode character referenced by the given numeric value.", UniChar) { ThreeD = Unasked },
+        new("UNICODE", 1, 1, "text", "Returns the number (code point) that corresponds to the first character of the text.", Unicode) { ThreeD = Unasked },
+        new("CLEAN", 1, 1, "text", "Removes all nonprintable characters from text.", Clean) { ThreeD = Unasked },
+        new("FIXED", 1, 3, "number, [decimals], [no_commas]", "Formats a number as text with a fixed number of decimals.", Fixed) { ThreeD = Unasked },
+        new("DOLLAR", 1, 2, "number, [decimals]", "Converts a number to text, using the dollar currency format.", Dollar) { ThreeD = Unasked },
+        new("VALUETOTEXT", 1, 2, "value, [format]", "Returns text from any specified value.", ValueToText) { ThreeD = Unasked },
+        new("ARRAYTOTEXT", 1, 2, "array, [format]", "Returns an array of text values from any specified range.", ArrayToText) { ThreeD = Unasked },
+        new("ENCODEURL", 1, 1, "text", "Returns a URL-encoded string.", EncodeUrl) { ThreeD = Unasked },
+        new("ASC", 1, 1, "text", "Changes full-width letters or katakana within a character string to half-width characters.", Asc) { ThreeD = Unasked },
+        new("DBCS", 1, 1, "text", "Changes half-width letters or katakana within a character string to full-width characters.", Dbcs) { ThreeD = Unasked },
+        // ADR-0840: the database functions and the regressions.
+        new("DAVERAGE", 3, 3, "database, field, criteria", "Averages the values in a column of a list or database that match conditions you specify.", DAverage) { ThreeD = Unasked },
+        new("DCOUNT", 3, 3, "database, field, criteria", "Counts the cells that contain numbers in a column of a list or database that match conditions you specify.", DCount) { ThreeD = Unasked },
+        new("DCOUNTA", 3, 3, "database, field, criteria", "Counts the nonblank cells in a column of a list or database that match conditions you specify.", DCountA) { ThreeD = Unasked },
+        new("DGET", 3, 3, "database, field, criteria", "Extracts a single value from a column of a list or database that matches conditions you specify.", DGet) { ThreeD = Unasked },
+        new("DMAX", 3, 3, "database, field, criteria", "Returns the largest number in a column of a list or database that matches conditions you specify.", DMax) { ThreeD = Unasked },
+        new("DMIN", 3, 3, "database, field, criteria", "Returns the smallest number in a column of a list or database that matches conditions you specify.", DMin) { ThreeD = Unasked },
+        new("DPRODUCT", 3, 3, "database, field, criteria", "Multiplies the values in a column of a list or database that match conditions you specify.", DProduct) { ThreeD = Unasked },
+        new("DSTDEV", 3, 3, "database, field, criteria", "Estimates the standard deviation from the selected database entries as a sample.", DStDev) { ThreeD = Unasked },
+        new("DSTDEVP", 3, 3, "database, field, criteria", "Calculates the standard deviation of the selected database entries as the entire population.", DStDevP) { ThreeD = Unasked },
+        new("DSUM", 3, 3, "database, field, criteria", "Adds the numbers in a column of a list or database that match conditions you specify.", DSum) { ThreeD = Unasked },
+        new("DVAR", 3, 3, "database, field, criteria", "Estimates the variance from the selected database entries as a sample.", DVar) { ThreeD = Unasked },
+        new("DVARP", 3, 3, "database, field, criteria", "Calculates the variance of the selected database entries as the entire population.", DVarP) { ThreeD = Unasked },
+        new("LINEST", 1, 4, "known_y's, [known_x's], [const], [stats]", "Returns the statistics of the straight line that best fits the data, by least squares.", Linest) { ThreeD = Unasked },
+        new("LOGEST", 1, 4, "known_y's, [known_x's], [const], [stats]", "Returns the statistics of the exponential curve that best fits the data.", Logest) { ThreeD = Unasked },
+        new("TREND", 1, 4, "known_y's, [known_x's], [new_x's], [const]", "Returns values along the straight line that best fits the data.", Trend) { ThreeD = Unasked },
+        new("GROWTH", 1, 4, "known_y's, [known_x's], [new_x's], [const]", "Returns values along the exponential curve that best fits the data.", Growth) { ThreeD = Unasked },
+        // ADR-0840: the probability distributions, exact (ADR-0841).
+        new("NORM.DIST", 4, 4, "x, mean, standard_dev, cumulative", "Returns the normal distribution for the specified mean and standard deviation.", NormDist) { ThreeD = Unasked },
+        new("NORMDIST", 4, 4, "x, mean, standard_dev, cumulative", "Returns the normal distribution for the specified mean and standard deviation. The same as NORM.DIST.", NormDist) { ThreeD = Unasked },
+        new("NORM.INV", 3, 3, "probability, mean, standard_dev", "Returns the inverse of the normal cumulative distribution.", NormInv) { ThreeD = Unasked },
+        new("NORMINV", 3, 3, "probability, mean, standard_dev", "Returns the inverse of the normal cumulative distribution. The same as NORM.INV.", NormInv) { ThreeD = Unasked },
+        new("NORM.S.DIST", 2, 2, "z, cumulative", "Returns the standard normal distribution.", NormSDist) { ThreeD = Unasked },
+        new("NORMSDIST", 1, 1, "z", "Returns the standard normal cumulative distribution.", NormSDist) { ThreeD = Unasked },
+        new("NORM.S.INV", 1, 1, "probability", "Returns the inverse of the standard normal cumulative distribution.", NormSInv) { ThreeD = Unasked },
+        new("NORMSINV", 1, 1, "probability", "Returns the inverse of the standard normal cumulative distribution. The same as NORM.S.INV.", NormSInv) { ThreeD = Unasked },
+        new("LOGNORM.DIST", 4, 4, "x, mean, standard_dev, cumulative", "Returns the lognormal distribution of x, where ln(x) is normally distributed.", LogNormDist) { ThreeD = Unasked },
+        new("LOGNORMDIST", 3, 3, "x, mean, standard_dev", "Returns the cumulative lognormal distribution of x.", LogNormDist) { ThreeD = Unasked },
+        new("LOGNORM.INV", 3, 3, "probability, mean, standard_dev", "Returns the inverse of the lognormal cumulative distribution.", LogNormInv) { ThreeD = Unasked },
+        new("LOGINV", 3, 3, "probability, mean, standard_dev", "Returns the inverse of the lognormal cumulative distribution. The same as LOGNORM.INV.", LogNormInv) { ThreeD = Unasked },
+        new("PHI", 1, 1, "x", "Returns the value of the density function for a standard normal distribution.", Phi) { ThreeD = Unasked },
+        new("GAUSS", 1, 1, "z", "Returns 0.5 less than the standard normal cumulative distribution.", Gauss) { ThreeD = Unasked },
+        new("CONFIDENCE.NORM", 3, 3, "alpha, standard_dev, size", "Returns the confidence interval for a population mean, using a normal distribution.", ConfidenceNorm) { ThreeD = Unasked },
+        new("CONFIDENCE", 3, 3, "alpha, standard_dev, size", "Returns the confidence interval for a population mean, using a normal distribution. The same as CONFIDENCE.NORM.", ConfidenceNorm) { ThreeD = Unasked },
+        new("CONFIDENCE.T", 3, 3, "alpha, standard_dev, size", "Returns the confidence interval for a population mean, using a Student's t distribution.", ConfidenceT) { ThreeD = Unasked },
+        new("Z.TEST", 2, 3, "array, x, [sigma]", "Returns the one-tailed probability value of a z-test.", ZTest) { ThreeD = Unasked },
+        new("ZTEST", 2, 3, "array, x, [sigma]", "Returns the one-tailed probability value of a z-test. The same as Z.TEST.", ZTest) { ThreeD = Unasked },
+        new("EXPON.DIST", 3, 3, "x, lambda, cumulative", "Returns the exponential distribution.", ExponDist) { ThreeD = Unasked },
+        new("EXPONDIST", 3, 3, "x, lambda, cumulative", "Returns the exponential distribution. The same as EXPON.DIST.", ExponDist) { ThreeD = Unasked },
+        new("WEIBULL.DIST", 4, 4, "x, alpha, beta, cumulative", "Returns the Weibull distribution.", WeibullDist) { ThreeD = Unasked },
+        new("WEIBULL", 4, 4, "x, alpha, beta, cumulative", "Returns the Weibull distribution. The same as WEIBULL.DIST.", WeibullDist) { ThreeD = Unasked },
+        new("GAMMA.DIST", 4, 4, "x, alpha, beta, cumulative", "Returns the gamma distribution.", GammaDist) { ThreeD = Unasked },
+        new("GAMMADIST", 4, 4, "x, alpha, beta, cumulative", "Returns the gamma distribution. The same as GAMMA.DIST.", GammaDist) { ThreeD = Unasked },
+        new("GAMMA.INV", 3, 3, "probability, alpha, beta", "Returns the inverse of the gamma cumulative distribution.", GammaInv) { ThreeD = Unasked },
+        new("GAMMAINV", 3, 3, "probability, alpha, beta", "Returns the inverse of the gamma cumulative distribution. The same as GAMMA.INV.", GammaInv) { ThreeD = Unasked },
+        new("GAMMA", 1, 1, "number", "Returns the gamma function value.", Gamma) { ThreeD = Unasked },
+        new("GAMMALN", 1, 1, "x", "Returns the natural logarithm of the gamma function.", GammaLn) { ThreeD = Unasked },
+        new("GAMMALN.PRECISE", 1, 1, "x", "Returns the natural logarithm of the gamma function. The same as GAMMALN.", GammaLn) { ThreeD = Unasked },
+        new("CHISQ.DIST", 3, 3, "x, deg_freedom, cumulative", "Returns the chi-squared distribution.", ChiSqDist) { ThreeD = Unasked },
+        new("CHISQ.DIST.RT", 2, 2, "x, deg_freedom", "Returns the right-tailed probability of the chi-squared distribution.", ChiSqDistRt) { ThreeD = Unasked },
+        new("CHIDIST", 2, 2, "x, deg_freedom", "Returns the right-tailed probability of the chi-squared distribution. The same as CHISQ.DIST.RT.", ChiSqDistRt) { ThreeD = Unasked },
+        new("CHISQ.INV", 2, 2, "probability, deg_freedom", "Returns the inverse of the left-tailed probability of the chi-squared distribution.", ChiSqInv) { ThreeD = Unasked },
+        new("CHISQ.INV.RT", 2, 2, "probability, deg_freedom", "Returns the inverse of the right-tailed probability of the chi-squared distribution.", ChiSqInvRt) { ThreeD = Unasked },
+        new("CHIINV", 2, 2, "probability, deg_freedom", "Returns the inverse of the right-tailed probability of the chi-squared distribution. The same as CHISQ.INV.RT.", ChiSqInvRt) { ThreeD = Unasked },
+        new("CHISQ.TEST", 2, 2, "actual_range, expected_range", "Returns the test for independence.", ChiSqTest) { ThreeD = Unasked },
+        new("CHITEST", 2, 2, "actual_range, expected_range", "Returns the test for independence. The same as CHISQ.TEST.", ChiSqTest) { ThreeD = Unasked },
+        new("POISSON.DIST", 3, 3, "x, mean, cumulative", "Returns the Poisson distribution.", PoissonDist) { ThreeD = Unasked },
+        new("POISSON", 3, 3, "x, mean, cumulative", "Returns the Poisson distribution. The same as POISSON.DIST.", PoissonDist) { ThreeD = Unasked },
+        new("BETA.DIST", 4, 6, "x, alpha, beta, cumulative, [A], [B]", "Returns the beta distribution.", BetaDist) { ThreeD = Unasked },
+        new("BETADIST", 3, 5, "x, alpha, beta, [A], [B]", "Returns the cumulative beta distribution.", BetaDistLegacy) { ThreeD = Unasked },
+        new("BETA.INV", 3, 5, "probability, alpha, beta, [A], [B]", "Returns the inverse of the beta cumulative distribution.", BetaInv) { ThreeD = Unasked },
+        new("BETAINV", 3, 5, "probability, alpha, beta, [A], [B]", "Returns the inverse of the beta cumulative distribution. The same as BETA.INV.", BetaInv) { ThreeD = Unasked },
+        new("F.DIST", 4, 4, "x, deg_freedom1, deg_freedom2, cumulative", "Returns the F probability distribution.", FDist) { ThreeD = Unasked },
+        new("F.DIST.RT", 3, 3, "x, deg_freedom1, deg_freedom2", "Returns the right-tailed F probability distribution.", FDistRt) { ThreeD = Unasked },
+        new("FDIST", 3, 3, "x, deg_freedom1, deg_freedom2", "Returns the right-tailed F probability distribution. The same as F.DIST.RT.", FDistRt) { ThreeD = Unasked },
+        new("F.INV", 3, 3, "probability, deg_freedom1, deg_freedom2", "Returns the inverse of the F probability distribution.", FInv) { ThreeD = Unasked },
+        new("F.INV.RT", 3, 3, "probability, deg_freedom1, deg_freedom2", "Returns the inverse of the right-tailed F probability distribution.", FInvRt) { ThreeD = Unasked },
+        new("FINV", 3, 3, "probability, deg_freedom1, deg_freedom2", "Returns the inverse of the right-tailed F probability distribution. The same as F.INV.RT.", FInvRt) { ThreeD = Unasked },
+        new("F.TEST", 2, 2, "array1, array2", "Returns the result of an F-test, the two-tailed probability that the variances are not significantly different.", FTest) { ThreeD = Unasked },
+        new("FTEST", 2, 2, "array1, array2", "Returns the result of an F-test. The same as F.TEST.", FTest) { ThreeD = Unasked },
+        new("T.DIST", 3, 3, "x, deg_freedom, cumulative", "Returns the Student's left-tailed t-distribution.", TDist) { ThreeD = Unasked },
+        new("T.DIST.RT", 2, 2, "x, deg_freedom", "Returns the right-tailed Student's t-distribution.", TDistRt) { ThreeD = Unasked },
+        new("T.DIST.2T", 2, 2, "x, deg_freedom", "Returns the two-tailed Student's t-distribution.", TDist2T) { ThreeD = Unasked },
+        new("TDIST", 3, 3, "x, deg_freedom, tails", "Returns the percentage points for the Student's t-distribution, of one tail or two.", TDistLegacy) { ThreeD = Unasked },
+        new("T.INV", 2, 2, "probability, deg_freedom", "Returns the left-tailed inverse of the Student's t-distribution.", TInv) { ThreeD = Unasked },
+        new("T.INV.2T", 2, 2, "probability, deg_freedom", "Returns the two-tailed inverse of the Student's t-distribution.", TInv2T) { ThreeD = Unasked },
+        new("TINV", 2, 2, "probability, deg_freedom", "Returns the two-tailed inverse of the Student's t-distribution. The same as T.INV.2T.", TInv2T) { ThreeD = Unasked },
+        new("T.TEST", 4, 4, "array1, array2, tails, type", "Returns the probability associated with a Student's t-Test.", TTest) { ThreeD = Unasked },
+        new("TTEST", 4, 4, "array1, array2, tails, type", "Returns the probability associated with a Student's t-Test. The same as T.TEST.", TTest) { ThreeD = Unasked },
+        new("FISHER", 1, 1, "x", "Returns the Fisher transformation.", Fisher) { ThreeD = Unasked },
+        new("FISHERINV", 1, 1, "y", "Returns the inverse of the Fisher transformation.", FisherInv) { ThreeD = Unasked },
+        new("BINOM.DIST", 4, 4, "number_s, trials, probability_s, cumulative", "Returns the individual term binomial distribution probability.", BinomDist) { ThreeD = Unasked },
+        new("BINOMDIST", 4, 4, "number_s, trials, probability_s, cumulative", "Returns the individual term binomial distribution probability. The same as BINOM.DIST.", BinomDist) { ThreeD = Unasked },
+        new("BINOM.DIST.RANGE", 3, 4, "trials, probability_s, number_s, [number_s2]", "Returns the probability of a trial result using a binomial distribution.", BinomDistRange) { ThreeD = Unasked },
+        new("BINOM.INV", 3, 3, "trials, probability_s, alpha", "Returns the smallest value for which the cumulative binomial distribution is at least a criterion value.", BinomInv) { ThreeD = Unasked },
+        new("CRITBINOM", 3, 3, "trials, probability_s, alpha", "Returns the smallest value for which the cumulative binomial distribution is at least a criterion value. The same as BINOM.INV.", BinomInv) { ThreeD = Unasked },
+        new("NEGBINOM.DIST", 4, 4, "number_f, number_s, probability_s, cumulative", "Returns the negative binomial distribution.", NegBinomDist) { ThreeD = Unasked },
+        new("NEGBINOMDIST", 3, 3, "number_f, number_s, probability_s", "Returns the negative binomial distribution, of exactly that many failures.", NegBinomDist) { ThreeD = Unasked },
+        new("HYPGEOM.DIST", 5, 5, "sample_s, number_sample, population_s, number_pop, cumulative", "Returns the hypergeometric distribution.", HypGeomDist) { ThreeD = Unasked },
+        new("HYPGEOMDIST", 4, 4, "sample_s, number_sample, population_s, number_pop", "Returns the hypergeometric distribution, of exactly that many successes.", HypGeomDist) { ThreeD = Unasked },
+        new("ERF", 1, 2, "lower_limit, [upper_limit]", "Returns the error function integrated between lower_limit and upper_limit.", Erf) { ThreeD = Unasked },
+        new("ERF.PRECISE", 1, 1, "x", "Returns the error function integrated between 0 and x.", Erf) { ThreeD = Unasked },
+        new("ERFC", 1, 1, "x", "Returns the complementary error function integrated between x and infinity.", Erfc) { ThreeD = Unasked },
+        new("ERFC.PRECISE", 1, 1, "x", "Returns the complementary error function integrated between x and infinity. The same as ERFC.", Erfc) { ThreeD = Unasked },
+        // ADR-0840: arrays taken apart and put together.
+        new("VSTACK", 1, Open, "array1, [array2], ...", "Stacks arrays one under another into one array.", VStack) { ThreeD = Across },
+        new("HSTACK", 1, Open, "array1, [array2], ...", "Puts arrays side by side into one array.", HStack) { ThreeD = Across },
+        new("TAKE", 2, 3, "array, rows, [columns]", "Returns rows or columns from the start or, for a negative count, the end of an array.", Take) { ReturnsReference = true, ThreeD = Unasked },
+        new("DROP", 2, 3, "array, rows, [columns]", "Returns an array without rows or columns at its start or, for a negative count, its end.", Drop) { ReturnsReference = true, ThreeD = Unasked },
+        new("CHOOSECOLS", 2, Open, "array, col_num1, [col_num2], ...", "Returns the chosen columns of an array.", ChooseCols) { ThreeD = Unasked },
+        new("CHOOSEROWS", 2, Open, "array, row_num1, [row_num2], ...", "Returns the chosen rows of an array.", ChooseRows) { ThreeD = Unasked },
+        new("EXPAND", 2, 4, "array, rows, [columns], [pad_with]", "Makes an array larger, filling the new cells.", Expand) { ThreeD = Unasked },
+        new("TOCOL", 1, 3, "array, [ignore], [scan_by_column]", "Returns the values of an array in one column.", ToCol) { ThreeD = Unasked },
+        new("TOROW", 1, 3, "array, [ignore], [scan_by_column]", "Returns the values of an array in one row.", ToRow) { ThreeD = Unasked },
+        new("WRAPROWS", 2, 3, "vector, wrap_count, [pad_with]", "Cuts a row or a column of values into rows of a given length.", WrapRows) { ThreeD = Unasked },
+        new("WRAPCOLS", 2, 3, "vector, wrap_count, [pad_with]", "Cuts a row or a column of values into columns of a given length.", WrapCols) { ThreeD = Unasked },
+        new("TRIMRANGE", 1, 3, "range, [trim_rows], [trim_cols]", "Returns a range without the blank rows and columns at its edges.", TrimRange) { ReturnsReference = true, ThreeD = Unasked },
+        new("RANDARRAY", 0, 5, "[rows], [columns], [min], [max], [integer]", "Returns an array of random numbers.", RandArray) { ThreeD = Unasked },
+        new("PERCENTOF", 2, 2, "data_subset, data_all", "Returns the sum of a subset as a part of the sum of all the data.", PercentOf) { ThreeD = Unasked },
+        // ADR-0842: texts taken apart.
+        new("TEXTSPLIT", 2, 6, "text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]", "Splits a text into columns and rows by delimiters.", TextSplit) { ThreeD = Unasked },
+        new("TEXTBEFORE", 2, 6, "text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]", "Returns the text before a delimiter.", TextBefore) { ThreeD = Unasked },
+        new("TEXTAFTER", 2, 6, "text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]", "Returns the text after a delimiter.", TextAfter) { ThreeD = Unasked },
+        new("REGEXTEST", 2, 3, "text, pattern, [case_sensitivity]", "Tests whether any part of a text matches a regular expression.", RegexTest) { ThreeD = Unasked },
+        new("REGEXEXTRACT", 2, 4, "text, pattern, [return_mode], [case_sensitivity]", "Returns what matches a regular expression in a text.", RegexExtract) { ThreeD = Unasked },
+        new("REGEXREPLACE", 3, 5, "text, pattern, replacement, [occurrence], [case_sensitivity]", "Replaces what matches a regular expression in a text.", RegexReplace) { ThreeD = Unasked },
+        // ADR-0844: interest, loans, cash flows and depreciation.
+        new("NPV", 2, Open, "rate, value1, [value2], ...", "Returns the net present value of cash flows one period apart.", Npv) { ThreeD = Unasked },
+        new("IRR", 1, 2, "values, [guess]", "Returns the rate at which cash flows one period apart are worth nothing.", Irr) { ThreeD = Unasked },
+        new("XIRR", 2, 3, "values, dates, [guess]", "Returns the yearly rate at which cash flows on given dates are worth nothing.", XIrr) { ThreeD = Unasked },
+        new("RATE", 3, 6, "nper, pmt, pv, [fv], [type], [guess]", "Returns the interest rate per period of an annuity.", Rate) { ThreeD = Unasked },
+        new("MIRR", 3, 3, "values, finance_rate, reinvest_rate", "Returns the rate of return of cash flows whose receipts are reinvested.", Mirr) { ThreeD = Unasked },
+        new("NPER", 3, 5, "rate, pmt, pv, [fv], [type]", "Returns the number of periods of an annuity.", NPer) { ThreeD = Unasked },
+        new("IPMT", 4, 6, "rate, per, nper, pv, [fv], [type]", "Returns the interest in one payment of a loan.", Ipmt) { ThreeD = Unasked },
+        new("PPMT", 4, 6, "rate, per, nper, pv, [fv], [type]", "Returns what one payment of a loan pays back.", Ppmt) { ThreeD = Unasked },
+        new("CUMIPMT", 6, 6, "rate, nper, pv, start_period, end_period, type", "Returns the interest paid on a loan between two periods.", CumIpmt) { ThreeD = Unasked },
+        new("CUMPRINC", 6, 6, "rate, nper, pv, start_period, end_period, type", "Returns what is paid back on a loan between two periods.", CumPrinc) { ThreeD = Unasked },
+        new("ISPMT", 4, 4, "rate, per, nper, pv", "Returns the interest in one period of a loan paid back in even parts.", IsPmt) { ThreeD = Unasked },
+        new("FVSCHEDULE", 2, 2, "principal, schedule", "Returns the future value of a principal after a series of interest rates.", FvSchedule) { ThreeD = Unasked },
+        new("PDURATION", 3, 3, "rate, pv, fv", "Returns the periods an investment takes to reach a value.", PDuration) { ThreeD = Unasked },
+        new("RRI", 3, 3, "nper, pv, fv", "Returns the interest rate at which an investment grows to a value.", Rri) { ThreeD = Unasked },
+        new("EFFECT", 2, 2, "nominal_rate, npery", "Returns the effective yearly interest rate.", Effect) { ThreeD = Unasked },
+        new("NOMINAL", 2, 2, "effect_rate, npery", "Returns the nominal yearly interest rate.", Nominal) { ThreeD = Unasked },
+        new("DOLLARDE", 2, 2, "fractional_dollar, fraction", "Turns a price written with a fraction into a decimal number.", DollarDe) { ThreeD = Unasked },
+        new("DOLLARFR", 2, 2, "decimal_dollar, fraction", "Turns a decimal price into one written with a fraction.", DollarFr) { ThreeD = Unasked },
+        new("SLN", 3, 3, "cost, salvage, life", "Returns the straight-line depreciation of an asset for one period.", Sln) { ThreeD = Unasked },
+        new("SYD", 4, 4, "cost, salvage, life, per", "Returns the depreciation of an asset by the sum of the years' digits.", Syd) { ThreeD = Unasked },
+        new("DB", 4, 5, "cost, salvage, life, period, [month]", "Returns the depreciation of an asset by a fixed declining balance.", Db) { ThreeD = Unasked },
+        new("DDB", 4, 5, "cost, salvage, life, period, [factor]", "Returns the depreciation of an asset by a double declining balance.", Ddb) { ThreeD = Unasked },
+        new("VDB", 5, 7, "cost, salvage, life, start_period, end_period, [factor], [no_switch]", "Returns the depreciation of an asset between two times by a declining balance.", Vdb) { ThreeD = Unasked },
+        new("AMORLINC", 6, 7, "cost, date_purchased, first_period, salvage, period, rate, [basis]", "Returns the depreciation of an asset in a French accounting period.", AmorLinc) { ThreeD = Unasked },
+        new("AMORDEGRC", 6, 7, "cost, date_purchased, first_period, salvage, period, rate, [basis]", "Returns the depreciation of an asset in a French accounting period, with a coefficient for its life.", AmorDegrc) { ThreeD = Unasked },
+        // ADR-0844: bonds, bills and other securities.
+        new("ACCRINT", 6, 8, "issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]", "Returns the interest accrued on a security that pays it periodically.", AccrInt) { ThreeD = Unasked },
+        new("ACCRINTM", 4, 5, "issue, settlement, rate, par, [basis]", "Returns the interest accrued on a security that pays it at maturity.", AccrIntM) { ThreeD = Unasked },
+        new("COUPDAYBS", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the days from the start of the coupon period to the settlement.", CoupDayBs) { ThreeD = Unasked },
+        new("COUPDAYS", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the days in the coupon period that holds the settlement.", CoupDays) { ThreeD = Unasked },
+        new("COUPDAYSNC", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the days from the settlement to the next coupon.", CoupDaysNc) { ThreeD = Unasked },
+        new("COUPNCD", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the date of the next coupon after the settlement.", CoupNcd) { ThreeD = Unasked },
+        new("COUPNUM", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the coupons payable between the settlement and the maturity.", CoupNum) { ThreeD = Unasked },
+        new("COUPPCD", 3, 4, "settlement, maturity, frequency, [basis]", "Returns the date of the last coupon before the settlement.", CoupPcd) { ThreeD = Unasked },
+        new("DISC", 4, 5, "settlement, maturity, pr, redemption, [basis]", "Returns the discount rate of a security.", Disc) { ThreeD = Unasked },
+        new("DURATION", 5, 6, "settlement, maturity, coupon, yld, frequency, [basis]", "Returns the Macaulay duration of a bond in years.", Duration) { ThreeD = Unasked },
+        new("INTRATE", 4, 5, "settlement, maturity, investment, redemption, [basis]", "Returns the interest rate of a fully invested security.", IntRate) { ThreeD = Unasked },
+        new("MDURATION", 5, 6, "settlement, maturity, coupon, yld, frequency, [basis]", "Returns the modified duration of a bond.", MDuration) { ThreeD = Unasked },
+        new("ODDFPRICE", 8, 9, "settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, [basis]", "Returns the price of a bond with an odd first period.", OddFPrice) { ThreeD = Unasked },
+        new("ODDFYIELD", 8, 9, "settlement, maturity, issue, first_coupon, rate, pr, redemption, frequency, [basis]", "Returns the yield of a bond with an odd first period.", OddFYield) { ThreeD = Unasked },
+        new("ODDLPRICE", 7, 8, "settlement, maturity, last_interest, rate, yld, redemption, frequency, [basis]", "Returns the price of a bond with an odd last period.", OddLPrice) { ThreeD = Unasked },
+        new("ODDLYIELD", 7, 8, "settlement, maturity, last_interest, rate, pr, redemption, frequency, [basis]", "Returns the yield of a bond with an odd last period.", OddLYield) { ThreeD = Unasked },
+        new("PRICE", 6, 7, "settlement, maturity, rate, yld, redemption, frequency, [basis]", "Returns the price of a bond per 100 of face value.", Price) { ThreeD = Unasked },
+        new("PRICEDISC", 4, 5, "settlement, maturity, discount, redemption, [basis]", "Returns the price of a discounted security per 100 of face value.", PriceDisc) { ThreeD = Unasked },
+        new("PRICEMAT", 5, 6, "settlement, maturity, issue, rate, yld, [basis]", "Returns the price of a security that pays interest at maturity.", PriceMat) { ThreeD = Unasked },
+        new("RECEIVED", 4, 5, "settlement, maturity, investment, discount, [basis]", "Returns the amount received at maturity for a fully invested security.", Received) { ThreeD = Unasked },
+        new("TBILLEQ", 3, 3, "settlement, maturity, discount", "Returns the bond-equivalent yield of a Treasury bill.", TBillEq) { ThreeD = Unasked },
+        new("TBILLPRICE", 3, 3, "settlement, maturity, discount", "Returns the price of a Treasury bill per 100 of face value.", TBillPrice) { ThreeD = Unasked },
+        new("TBILLYIELD", 3, 3, "settlement, maturity, pr", "Returns the yield of a Treasury bill.", TBillYield) { ThreeD = Unasked },
+        new("YIELD", 6, 7, "settlement, maturity, rate, pr, redemption, frequency, [basis]", "Returns the yield of a bond.", Yield) { ThreeD = Unasked },
+        new("YIELDDISC", 4, 5, "settlement, maturity, pr, redemption, [basis]", "Returns the yearly yield of a discounted security.", IntRate) { ThreeD = Unasked },
+        new("YIELDMAT", 5, 6, "settlement, maturity, issue, rate, pr, [basis]", "Returns the yearly yield of a security that pays interest at maturity.", YieldMat) { ThreeD = Unasked },
+        // ADR-0845: LAMBDA, and the functions that call one.
+        new("LAMBDA", 1, 254, "parameter_or_calculation, ...", "Writes a function, to be called where it stands, by a LET name or by MAP and its kin.", LambdaFunction) { ReturnsReference = true, ThreeD = Unasked },
+        new("MAP", 2, Open, "array1, lambda_or_array2, ...", "Returns the array a LAMBDA makes of each value.", Map) { ThreeD = Unasked },
+        new("REDUCE", 3, 3, "[initial_value], array, lambda", "Reduces an array to one accumulated value by a LAMBDA.", Accumulate) { ReturnsReference = true, ThreeD = Unasked },
+        new("SCAN", 3, 3, "[initial_value], array, lambda", "Returns every value REDUCE accumulates on its way.", Scan) { ThreeD = Unasked },
+        new("BYROW", 2, 2, "array, lambda", "Returns what a LAMBDA answers for each row.", ByRow) { ThreeD = Unasked },
+        new("BYCOL", 2, 2, "array, lambda", "Returns what a LAMBDA answers for each column.", ByCol) { ThreeD = Unasked },
+        new("MAKEARRAY", 3, 3, "rows, cols, lambda", "Returns an array of the size asked, each value a LAMBDA's.", MakeArray) { ThreeD = Unasked },
+        new("ISOMITTED", 1, 1, "argument", "Checks whether a LAMBDA's parameter was left out.", IsOmitted) { ThreeD = Unasked },
+        // ADR-0846: a table grouped and totalled in one Formula.
+        new("GROUPBY", 3, 8, "row_fields, values, function, [field_headers], [total_depth], [sort_order], [filter_array], [field_relationship]", "Groups rows by their fields and totals the values of each group.", GroupBy) { ThreeD = Unasked },
+        new("PIVOTBY", 4, 11, "row_fields, col_fields, values, function, [field_headers], [row_total_depth], [row_sort_order], [col_total_depth], [col_sort_order], [filter_array], [relative_to]", "Groups by rows and by columns and totals the values where they cross.", PivotBy) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------
@@ -367,7 +688,7 @@ internal static partial class FunctionLibrary
                     else if (value.IsError) return value.Error;
                 }
                 break;
-            case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+            case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                 foreach (var value in evaluator.RangeValues(operand))
                 {
                     if (value.Kind == ValueKind.Number) numbers.Add(value.Number);
@@ -467,7 +788,7 @@ internal static partial class FunctionLibrary
             var operand = call.KeepingBlanks(i);
             switch (operand.Kind)
             {
-                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                     count += evaluator.RangeValues(operand).Count(v => v.Kind == ValueKind.Number);
                     break;
                 case OperandKind.Missing:
@@ -508,7 +829,7 @@ internal static partial class FunctionLibrary
                 case OperandKind.Array when operand.KeptBlank:
                     count += operand.Array!.Rows * operand.Array.Columns;
                     break;
-                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                     count += evaluator.RangeValues(operand).Count();
                     break;
                 case OperandKind.Missing:
@@ -527,14 +848,15 @@ internal static partial class FunctionLibrary
     /// <summary>
     /// Whether an argument where one Value is wanted holds several: a range of several cells, a Linked
     /// Table's column of several, an array, or a 3D Reference that reached a function reading it across its
-    /// span (<c>TEXTJOIN</c>'s delimiter, which Excel cycles through, as through a range's). Excel 365 applies the function to each Value and spills
-    /// the results; the engine does not yet (ADR-0125, "Not yet: functions lifted over arrays"), so the
-    /// function refuses the Formula (<see cref="Unlifted"/>).
+    /// span (<c>TEXTJOIN</c>'s delimiter, which Excel cycles through, as through a range's). The evaluator applies a
+    /// function to each Value before it is asked (ADR-0836), so one that still arrives here is one it does not apply it over
+    /// (<see cref="Lifting.LiftedAs"/>), and the function refuses the Formula (<see cref="Unlifted"/>).
     /// </summary>
     private static bool IsArray(Operand operand) =>
         (operand.Kind == OperandKind.Area && !operand.Area.IsSingleCell)
         || (operand.Kind == OperandKind.Column && operand.Column!.Count != 1)
-        || operand.Kind is OperandKind.Array or OperandKind.ThreeD;
+        || (operand.Kind == OperandKind.Array && (operand.IsSpillRange || !operand.Array!.IsSingle))
+        || operand.Kind is OperandKind.ThreeD or OperandKind.Union;
 
     /// <summary>
     /// The refusal of an array where a function wants one Value (<see cref="IsArray"/>): <c>#VALUE!</c>,
@@ -604,9 +926,8 @@ internal static partial class FunctionLibrary
         {
             if (!call.Has(1)) return Operand.Blank;
             var fallback = call.Operand(1);
-            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7).
-            if (fallback.Kind == OperandKind.ThreeD) return fallback;
-            if (IsArray(fallback)) return Unlifted(call);
+            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7), and an array or a range as IF's values are (ADR-0836).
+            if (IsArray(fallback)) return fallback;
             return call.Evaluator.ScalarOf(fallback) is { } caught ? Operand.Of(caught) : Operand.Blank;
         }
         return value is { } v ? Operand.Of(v) : Operand.Blank;

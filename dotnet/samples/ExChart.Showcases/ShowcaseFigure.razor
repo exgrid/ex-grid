@@ -1,0 +1,75 @@
+@using System.Globalization
+@* A headline figure over a Showcase's grid: what it is, its number, and what it is read against, with the way it moved
+   or the share it takes where the page gives one. Its colours are the shell's. *@
+<div class="xs-figure">
+    <span class="xs-figure-label">@Label</span>
+    <span class="@($"xs-figure-value {Tone switch { > 0 => "xs-up", < 0 => "xs-down", _ => "" }}")">@Value</span>
+    @if (Note.Length > 0)
+    {
+        <span class="xs-figure-note">@Note</span>
+    }
+    @if (Share is { } share)
+    {
+        <span class="xs-figure-share" aria-hidden="true"><span style="@($"width: {Number(Math.Clamp(share, 0, 1) * 100)}%")"></span></span>
+    }
+    @if (Trend is { Count: > 1 } trend)
+    {
+        var line = Line(trend);
+        <svg class="xs-figure-picture" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+            <path class="xs-trend-under" d="@($"M0 32L{line}L100 32Z")" />
+            <path class="xs-trend-line" d="@($"M{line}")" />
+        </svg>
+    }
+    @if (Bars is { Count: > 0 } bars)
+    {
+        <svg class="@(bars.Any(value => value < 0) ? "xs-figure-picture xs-figure-signed" : "xs-figure-picture")" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+            @foreach (var (x, y, width, height, loss) in Columns(bars))
+            {
+                <rect class="@(loss ? "xs-bar-loss" : "xs-bar-gain")" x="@Number(x)" y="@Number(y)" width="@Number(width)" height="@Number(height)" />
+            }
+        </svg>
+    }
+</div>
+
+@code {
+    /// <summary>What the number is.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The number, written.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>What the number is read against, or empty for nothing.</summary>
+    [Parameter] public string Note { get; set; } = "";
+
+    /// <summary>Above zero for a number in the good colour, below for the bad one, zero for the text's.</summary>
+    [Parameter] public int Tone { get; set; }
+
+    /// <summary>The number's own past, oldest first, drawn as a small line, or null for none.</summary>
+    [Parameter] public IReadOnlyList<double>? Trend { get; set; }
+
+    /// <summary>The number's parts, drawn as small columns from zero, or null for none.</summary>
+    [Parameter] public IReadOnlyList<double>? Bars { get; set; }
+
+    /// <summary>The share of a whole the number is, 0 to 1, drawn as a bar, or null for none.</summary>
+    [Parameter] public double? Share { get; set; }
+
+    // Its lowest at the box's foot and its highest at the top; a line that never moved stands in the middle.
+    private static string Line(IReadOnlyList<double> trend)
+    {
+        var (low, high) = (trend.Min(), trend.Max());
+        return string.Join("L", trend.Select((value, i) =>
+            $"{Number(i * 100.0 / (trend.Count - 1))} {Number(high > low ? 30 - (value - low) / (high - low) * 28 : 16)}"));
+    }
+
+    // From a zero the largest gain and the largest loss leave between them.
+    private static IEnumerable<(double X, double Y, double Width, double Height, bool Loss)> Columns(IReadOnlyList<double> bars)
+    {
+        var (low, high) = (Math.Min(0, bars.Min()), Math.Max(0, bars.Max()));
+        var scale = high > low ? 32 / (high - low) : 0;
+        var step = 100.0 / bars.Count;
+        return bars.Select((value, i) =>
+            (i * step + step * 0.15, (high - Math.Max(value, 0)) * scale, step * 0.7, Math.Max(Math.Abs(value) * scale, 0.6), value < 0));
+    }
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

@@ -7,28 +7,29 @@
 import {
     createGrid, EditorCompletion, EditorHint, gridInputRoot, type AggregateResult, type CellAppearance, type CellPosition, type CompletionCandidate, type CellState, type EditVerdict,
     type GridChromeStylesheet, type GridColumn, type GridCommand, type GridContextMenuContext, type GridCopyAnswer, type GridCopyRequest, type GridDeclaredKeyPress, type GridDirection, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type GridEditorReference,
-    type GridEditorRewrite, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest, type GridFindPattern, type GridFindResult, type GridHandle, type GridOptions, type GridPointedAt, type GridRefusal, type GridReplaceRequest, type GridReplaceResult,
-    type GridSelection, type GridSummaryRequest, type GridSummaryResult, type RowKind, type RowMarkCounts, type RowMarkIntent, type RowMarks, type SelectionRange, type SelectionSummary,
+    type GridEditorRewrite, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest, type GridFindPattern, type GridFindResult, type GridHandle, type GridHistory, type GridOptions, type GridPointedAt, type GridRefusal, type GridReplaceRequest, type GridReplaceResult,
+    type GridSelection, type GridStepDirection, type GridStepOutcome, type GridSummaryRequest, type GridSummaryResult, type RowKind, type RowMarkCounts, type RowMarkIntent, type RowMarks, type SelectionRange, type SelectionSummary,
     type SummaryFigure, type GridPopoverContext, type GridTurn, type GridViewRead, type ViewPlace, findAllPage, findMatches, textOf,
 } from '@ex-grid/core';
 import {
     awaitPointingScope, bridgeTemporal, crossingCalls, describeAnswer, HeldMessages, isGridRazorSlotName, keyOf, ScriptFunctionError, scriptFunctionName, ScriptModules,
     slotHostOptionsOf, takeMount, WireMetrics, type DotNetCalls, type WireHeld, type GridRazorSlotName, type LoadedScriptFunction, type WireCellMetrics, type WirePresentationDefaults, type WireScript,
 } from '@ex-grid/blazor-shared';
+import { ticksOfTemporal } from '@ex-grid/data';
 import { ConsumerClaims } from './consumer-claims';
 import { InputNumbers, LostCall } from './input-numbers';
 import { DotNetSource, type DotNetHandle, type SummarizeOf, type WireSourceTraits, type WireState } from './dotnet-source';
 import { RazorSlots } from './razor-slots';
-import { ColumnSet, RowSet, type BlazorRow, type RowCollector, type VerdictOf, type WireColumn } from './wire-rows';
+import { ColumnSet, RowSet, type BlazorRow, type ChoicesOf, type RowCollector, type VerdictOf, type WireColumn } from './wire-rows';
 import { WriteGate } from './write-gate';
 
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
-    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'columnOrderChanged'
-    | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
+    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'rowHeightChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
+    | 'columnHidden' | 'pinnedCountChanged' | 'pinnedTrailingCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
-    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
+    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem' | 'insertRows' | 'deleteRows' | 'step';
 
 /** The component's parameters, as the core's options are spelt. .NET sends only what the Consumer set, and the
  * core's own default stands for the rest, so a default is written once, in the core. */
@@ -73,8 +74,13 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly scripts?: WireScripts;
     /** Whether the Consumer answers each row's Row Kind, which comes with the row (ADR-0024). */
     readonly rowKinds?: true;
-    /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it. */
+    /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it, and the name the
+     * Consumer gives its toggle where it gives one (ADR-0801). */
     readonly rowToggleColumn?: string;
+    /** Whether the Consumer answers how deep each row stands, which comes with the row (ADR-0860). */
+    readonly rowDepths?: true;
+    /** Whether the Consumer fills the Row Panels its source opens, each a Razor slot .NET draws (ADR-0876). */
+    readonly rowPanels?: true;
     /** Whether the Consumer answers cells' Font, Fill and Borders, which come with each row (ADR-0050 item 15). */
     readonly appearances?: true;
     /** Whether the Consumer answers when cells changed, which comes with each row (ADR-0068). */
@@ -86,6 +92,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly copies?: true;
     /** Whether the Consumer answers Replace All, asked of .NET (ADR-0332). */
     readonly replaces?: true;
+    /** Whether the component has a `History`, which .NET asks for each undo and redo (ADR-0790). */
+    readonly history?: true;
     /** Whether the component's `OnSummarize` answers the Selection Summary, asked of .NET (ADR-0130). */
     readonly summarizes?: true;
 }
@@ -113,15 +121,15 @@ export interface WirePointedAt {
 
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
-    | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
+    | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedTrailingColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
-    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'outlinedColumns'
+    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'showSearchBox' | 'showFilterRow' | 'hideFullText' | 'showEmptyMessage' | 'showFilterBuilder' | 'columnChoices' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
-    'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
+    'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedTrailingColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
-    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'outlinedColumns',
+    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'showSearchBox', 'showFilterRow', 'hideFullText', 'showEmptyMessage', 'showFilterBuilder', 'columnChoices', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
 ]);
 
@@ -134,6 +142,8 @@ export interface BlazorGrid {
     state(json: string): void;
     /** Places the Selection, one range or a list of them as handed, as the core's handle does (ADR-0050 item 4). */
     placeSelection(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean;
+    /** Searches the rows for `text` as the Search Box does, as the core's handle does (ADR-0852). */
+    search(text: string): void;
     /** Hands the keyboard to the grid (ADR-0080). */
     focus(): void;
     /** Gives the keyboard back to the grid, from the frame `from` when .NET names one, as the core's handle does
@@ -180,6 +190,10 @@ export interface BlazorGrid {
     /** Opens the Consumer's popover of the opening .NET numbered, its contents a Razor slot .NET draws (ADR-0441
      * section 4): false where the core refuses it, an edit being open. .NET hears it close (`PopoverClosed`). */
     openPopover(opening: number, label: string): boolean;
+    /** Commits the open edit, and answers once it has landed: false where the editor stays open (ADR-0858 section 5). */
+    commitEdit(): Promise<boolean>;
+    /** Opens the Column Panel (ADR-0856): false where an open edit could not be committed. */
+    openColumnPanel(): boolean;
     /** Closes the Consumer's popover where one stands. */
     closePopover(): void;
     /** The contents of the opening `opening` close their popover, while it stands. */
@@ -263,7 +277,7 @@ function pageFunctionOf(script: WireScript): LoadedScriptFunction {
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: `ScriptBridge.Held`. */
 const heldGridCalls: ReadonlySet<string> = new Set([
-    'Call', 'Heard', 'Complete', 'Release', 'MountSlot', 'UpdateSlot', 'Summarize',
+    'Call', 'Heard', 'Complete', 'Release', 'MountSlot', 'UpdateSlot', 'Summarize', 'SetRowFit',
 ]);
 
 /** Where a grid's root keeps its input journal, which a failed layer-3 test reads and prints (ADR-0451). */
@@ -366,7 +380,13 @@ export function attach(
         passed: number => { if (!stopped) void dotnet.invokeMethodAsync('ClaimPassed', number); },
     });
     const slots = new RazorSlots(dotnet, slotHostOptionsOf(() => made.grid, 'grid'), claims);
-    const columns = new ColumnSet(verdict, (slot, cell) => slots.template(slot, cell));
+    const choices: ChoicesOf = async (row, column) => {
+        const answer: unknown = await dotnet.invokeMethodAsync('Choices', columns.version, row.id, column);
+        const listed: unknown = typeof answer === 'string' ? JSON.parse(answer) : undefined;
+        if (!Array.isArray(listed) || !listed.every(each => typeof each === 'string')) throw new TypeError(`Internal: .NET answered the choices of column '${column}' with no list of texts.`);
+        return listed;
+    };
+    const columns: ColumnSet = new ColumnSet(verdict, (slot, cell) => slots.template(slot, cell), choices);
     columns.take(init.options.columns, init.options.columnsVersion);
     // .NET answers the rows it let go, whose values the bridge then lets go too.
     const rows: RowSet = new RowSet(makeCollector, (ids, seen) => { void dotnet.invokeMethodAsync('Release', ids, seen).then(answer => { rows.released(answer); }); });
@@ -497,7 +517,7 @@ export function attach(
     const menus = contextMenus(numbered, () => ({ generation: source.generation, columnsVersion: columns.version }));
     const metrics = new WireMetrics();
     const marks = new WireMarks(() => source, write);
-    const asked = askedThrough(numbered, asking, marks, summarize, write);
+    const asked = askedThrough(numbered, asking, marks, summarize, write, numbers);
     // A key or press made while a numbered call is unanswered may wait on one lost, which nothing numbered follows
     // while it waits: .NET is told how far the numbers have gone, and finds any that never arrived (ADR-0240 section 11).
     // Heard on the grid's Input Root, as the core finds it, in the capture phase and before the grid's own listeners
@@ -565,6 +585,7 @@ export function attach(
             gate.flush();
             return grid.placeSelection(ranges, focus, rowSequenceVersion);
         },
+        search: (text: string) => { grid.search(text); },
         focus: () => { grid.focus(); },
         returnKeyboard: (from: Element | null) => { grid.returnKeyboard(from === null ? undefined : from); },
         handKeyboardTo: (control: HTMLElement | null, preventScroll: boolean) => {
@@ -660,6 +681,14 @@ export function attach(
                 if (!stopped) void dotnet.invokeMethodAsync('PopoverClosed', opening);
             });
         },
+        commitEdit: () => {
+            gate.flush();
+            return grid.commitEdit();
+        },
+        openColumnPanel: () => {
+            gate.flush();
+            return grid.openColumnPanel();
+        },
         closePopover: () => {
             gate.flush();
             grid.closePopover();
@@ -681,6 +710,7 @@ export function attach(
             // Nothing is let go once .NET has let go of the bridge, and nothing held is taken in.
             gate.stop();
             rows.stop();
+            source.stop();
             slots.dispose();
             claims.dispose();
             holding.clear();
@@ -704,9 +734,9 @@ export function parsed<T>(json: string): T {
 }
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
-    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onColumnOrderChanged'
-    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
-    | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
+    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onRowHeightChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
+    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onPinnedTrailingCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
+    | 'onOverwriteNotice' | 'onInsertRows' | 'onDeleteRows' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
 type Asking = <T>(signal: AbortSignal, ask: (number: number) => Promise<T>) => Promise<T>;
 
@@ -735,6 +765,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             return asking(intent.signal, async answer => {
                 const answered = await write('edit', {
                     answer, row: intent.row.id, column: intent.column, value: intent.value, seenText: intent.seenText, replacedText: intent.replacedText,
+                    ...readOf(intent.read),
                 }, true);
                 // Never reached .NET: refused in the editor, which keeps the text, never sent again; cancelled meanwhile,
                 // nothing was written.
@@ -751,8 +782,10 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             intent.answersCancel();
             return asking(intent.signal, async answer => {
                 const answered = await write('paste', {
-                    answer, targets: intent.plan.targets, source: intent.plan.source, collapsesSelection: intent.plan.collapsesSelection, values: intent.values,
+                    answer, targets: intent.plan.targets, source: intent.plan.source, values: intent.values,
                     origins: intent.origins, rowSequenceVersion: intent.rowSequenceVersion, enteredAt: intent.enteredAt, fillSource: intent.fillSource,
+                    // As JSON: null in the place of a field that carried none, and no member at all where no field did.
+                    marks: intent.marks,
                 });
                 if (answered instanceof LostCall) {
                     intent.signal.throwIfAborted();
@@ -779,13 +812,36 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             });
         },
         onClear: intent => { inTurn(() => write('clear', { targets: intent.targets, rowSequenceVersion: intent.rowSequenceVersion })); },
+        // .NET answers what its Consumer said it did, by position: its source holds the rows, and has sent them before it
+        // answers (ADR-0858). A call lost on the way did nothing, which the grid has said (ADR-0240 section 11).
+        onInsertRows: async intent => {
+            const answered = await write('insertRows', {
+                side: intent.side, beside: intent.beside === undefined ? null : intent.beside.id, position: intent.position, count: intent.count,
+                rowSequenceVersion: intent.rowSequenceVersion,
+            });
+            if (answered === null || answered instanceof LostCall) return;
+            const { position, count, hidden } = rowsAnswer<{ readonly position: number | null; readonly count: number; readonly hidden: boolean }>(answered);
+            intent.addedAt(position === null ? undefined : position, { count, hidden });
+        },
+        onDeleteRows: async intent => {
+            const answered = await write('deleteRows', { ranges: intent.ranges, rowSequenceVersion: intent.rowSequenceVersion });
+            if (answered === null || answered instanceof LostCall) return;
+            intent.deleted(rowsAnswer<{ readonly count: number }>(answered).count);
+        },
         onUndo: () => { carry('undo', null); },
         onRedo: () => { carry('redo', null); },
-        onRefused: (refusal: GridRefusal<BlazorRow>) => { send('refused', wireRefusal(refusal)); },
+        // A step .NET's history refused is .NET's to raise, with the row the history named, which may not be here.
+        onRefused: (refusal: GridRefusal<BlazorRow>) => { if (refusal.kind !== 'history') send('refused', wireRefusal(refusal)); },
         onColumnWidthChanged: change => { send('columnWidthChanged', change); },
+        onComputedColumnChanged: change => { send('computedColumnChanged', change); },
+        // The height the rows need crosses as no height: JSON has no `undefined` (ADR-0871).
+        onRowHeightChanged: change => { send('rowHeightChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
+        onGroupedByChanged: groupedBy => { send('groupedByChanged', groupedBy); },
+        onColumnsChosen: chosen => { send('columnsChosen', chosen); },
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
+        onPinnedTrailingCountChanged: count => { send('pinnedTrailingCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
         onRowToggled: toggle => { carry('rowToggled', { row: toggle.row.id, open: toggle.open }); },
         onEditingChanged: open => { send('editingChanged', open); },
@@ -802,6 +858,15 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
     });
 }
 
+/** What .NET answered an undo or a redo (ADR-0790): `message` is a refusal's words, the grid's or the history's own. */
+function stepOutcomeOf(answer: unknown): GridStepOutcome {
+    if (typeof answer !== 'string') throw new TypeError('Internal: .NET answered a step with something other than its outcome.');
+    const { kind, message } = parsed<{ readonly kind: unknown; readonly message?: unknown }>(answer);
+    if (kind === 'done' || kind === 'nothing') return { kind };
+    if (kind !== 'refused' || typeof message !== 'string') throw new TypeError(`Internal: .NET answered a step with ${answer}.`);
+    return { kind, message };
+}
+
 /** What .NET answered an edit, a paste or a fill of the user's own (ADR-0380 sections 3 and 5): taken, or refused with
  * the Consumer's sentence, empty for a paste or a fill, which carry none. Cancelled, the user's cancel reached .NET
  * before the Consumer's handler wrote, and nothing was: the signal's reason is thrown, which tells the core so (ED-34). */
@@ -816,12 +881,19 @@ function writeOutcomeOf(answer: unknown, signal: AbortSignal): { readonly kind: 
     throw signal.reason;
 }
 
+/** What .NET answered rows added or deleted, where its Consumer said they were. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote
+function rowsAnswer<T>(answer: unknown): T {
+    if (typeof answer !== 'string') throw new TypeError('Internal: .NET answered rows added or deleted with something other than JSON text.');
+    return parsed<T>(answer);
+}
+
 /** .NET's Edit Verdict, as `ExGrid.Components` writes it. */
 function verdictOf(answer: unknown, column: string): EditVerdict {
     if (answer === null) throw new Error(`.NET gave no verdict on column '${column}': its Validate failed, and the component with it.`);
     if (typeof answer !== 'string') throw new TypeError(`Internal: .NET answered the verdict on column '${column}' with something other than JSON text.`);
     const verdict = parsed<{ readonly kind: unknown; readonly message?: unknown }>(answer);
-    if (verdict.kind === 'accept') return { kind: 'accept' };
+    if (verdict.kind === 'accept' || verdict.kind === 'discard') return { kind: verdict.kind };
     if ((verdict.kind === 'flag' || verdict.kind === 'reject') && typeof verdict.message === 'string') return { kind: verdict.kind, message: verdict.message };
     throw new TypeError(`Internal: .NET answered the verdict on column '${column}' with ${JSON.stringify(verdict)}.`);
 }
@@ -987,6 +1059,8 @@ interface Paint {
     readonly cellState: NonNullable<GridOptions<BlazorRow>['cellState']>;
     readonly rowKind: (row: BlazorRow) => RowKind;
     readonly rowOpen: (row: BlazorRow) => boolean | undefined;
+    readonly rowDepth: (row: BlazorRow) => number | undefined;
+    readonly rowToggleLabel: (row: BlazorRow) => string | undefined;
     readonly cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>) => CellAppearance;
     readonly cellChangedAt: (row: BlazorRow, column: string) => number | undefined;
     /** The message function for the Consumer's judgement numbered `judgement`: the same while the number is, and
@@ -1018,6 +1092,8 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
         // Each comes with its row, as a state does: a row whose kind, appearance or change times change is another object.
         rowKind: (row: BlazorRow): RowKind => row.kind ?? 'detail', // oxlint-disable-line ex-grid/no-stand-in-default -- a Detail row crosses with no kind (RowPaint.WriteRow)
         rowOpen: (row: BlazorRow): boolean | undefined => row.open,
+        rowDepth: (row: BlazorRow): number | undefined => row.depth,
+        rowToggleLabel: (row: BlazorRow): string | undefined => row.toggleLabel,
         cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>): CellAppearance => {
             if (row.appearances === undefined) return noAppearance;
             const appearance = row.appearances[columns.indexOf(column)];
@@ -1036,6 +1112,18 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
 // The reference rule over the text .NET formats (ADR-0332 §4), for a source in .NET that finds by it, so a mark agrees
 // with the step. One function for every grid: its identity never asks the painted rows to judge again (ADR-0003).
 const referenceMark = (row: BlazorRow, column: GridColumn<BlazorRow>, pattern: GridFindPattern): boolean => findMatches(textOf(column, row), pattern);
+
+// What an entry was read as (ADR-0850), as .NET reads it back: a number in its own shortest text, which
+// .NET reads as the decimal it says and never as a double's; nothing where the grid read nothing.
+function readOf(read: unknown): object {
+    if (read === undefined) return {};
+    if (typeof read === 'number' || typeof read === 'bigint') return { read: { number: String(read) } };
+    if (read === null || typeof read === 'boolean' || typeof read === 'string') return { read: { value: read } };
+    // A day, or a date and time, by its ticks, as a filter's operand crosses.
+    const ticks = typeof read === 'object' ? ticksOfTemporal(read) : undefined;
+    if (ticks !== undefined) return { read: { ticks: String(ticks), dateOnly: Object.prototype.toString.call(read) === '[object Temporal.PlainDate]' } };
+    throw new TypeError(`Internal: an entry was read as a ${typeof read}, which nothing here carries to .NET.`);
+}
 
 /** No Font, Fill or Border of the Consumer's: the column's own paint. */
 const noAppearance: CellAppearance = Object.freeze({});
@@ -1064,13 +1152,18 @@ function gridOptions(
         temporal: bridgeTemporal,
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
-        ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),
+        ...(wire.rowToggleColumn === undefined ? {} : {
+            rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, rowToggleLabel: paint.rowToggleLabel, onRowToggled: heard.onRowToggled,
+        }),
+        ...(wire.rowDepths === true ? { rowDepth: paint.rowDepth } : {}),
+        ...(wire.rowPanels === true ? { rowPanel: slots.rowPanel } : {}),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),
         ...(wire.marks === true ? { marks: asked.marks } : {}),
         ...(wire.copies === true ? { copyAnswerAsync: asked.copyAnswerAsync } : {}),
         ...(wire.replaces === true ? { onReplace: asked.onReplace } : {}),
         ...(wire.summarizes === true ? { onSummarize: asked.onSummarize } : {}),
+        ...(wire.history === true ? { history: asked.history } : {}),
         ...(hears.has('declaredKey') ? { onDeclaredKey: asked.onDeclaredKey } : {}),
         ...(hears.has('selectionSummaryChanged') ? { onSelectionSummaryChanged: asked.onSelectionSummaryChanged } : {}),
         ...(hears.has('summaryFiguresChanged') ? { onSummaryFiguresChanged: asked.onSummaryFiguresChanged } : {}),
@@ -1090,13 +1183,20 @@ function gridOptions(
         ...(hears.has('paste') ? { onPaste: heard.onPaste } : {}),
         ...(hears.has('fill') ? { onFill: heard.onFill } : {}),
         ...(hears.has('clear') ? { onClear: heard.onClear } : {}),
+        ...(hears.has('insertRows') ? { onInsertRows: heard.onInsertRows } : {}),
+        ...(hears.has('deleteRows') ? { onDeleteRows: heard.onDeleteRows } : {}),
         ...(hears.has('undo') ? { onUndo: heard.onUndo } : {}),
         ...(hears.has('redo') ? { onRedo: heard.onRedo } : {}),
         ...(hears.has('refused') ? { onRefused: heard.onRefused } : {}),
         ...(hears.has('columnWidthChanged') ? { onColumnWidthChanged: heard.onColumnWidthChanged } : {}),
+        ...(hears.has('computedColumnChanged') ? { onComputedColumnChanged: heard.onComputedColumnChanged } : {}),
+        ...(hears.has('rowHeightChanged') ? { onRowHeightChanged: heard.onRowHeightChanged } : {}),
         ...(hears.has('columnOrderChanged') ? { onColumnOrderChanged: heard.onColumnOrderChanged } : {}),
+        ...(hears.has('groupedByChanged') ? { onGroupedByChanged: heard.onGroupedByChanged } : {}),
+        ...(hears.has('columnsChosen') ? { onColumnsChosen: heard.onColumnsChosen } : {}),
         ...(hears.has('columnHidden') ? { onColumnHidden: heard.onColumnHidden } : {}),
         ...(hears.has('pinnedCountChanged') ? { onPinnedCountChanged: heard.onPinnedCountChanged } : {}),
+        ...(hears.has('pinnedTrailingCountChanged') ? { onPinnedTrailingCountChanged: heard.onPinnedTrailingCountChanged } : {}),
         ...(hears.has('headerGroupToggled') ? { onHeaderGroupToggled: heard.onHeaderGroupToggled } : {}),
         ...(hears.has('editingChanged') ? { onEditingChanged: heard.onEditingChanged } : {}),
         ...(hears.has('editDiscarded') ? { onEditDiscarded: heard.onEditDiscarded } : {}),
@@ -1234,7 +1334,7 @@ export function wireSelection(selection: GridSelection): unknown {
 }
 
 /** A refusal as .NET reads it back: a row it names by its id, or `null` where the Window no longer holds it. */
-function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
+function wireRefusal(refusal: Exclude<GridRefusal<BlazorRow>, { readonly kind: 'history' }>): unknown {
     switch (refusal.kind) {
         case 'action':
         case 'rowToggle': return { ...refusal, row: refusal.row === undefined ? null : refusal.row.id };
@@ -1243,7 +1343,8 @@ function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
         case 'commit':
         case 'find':
         case 'mark':
-        case 'placement': return refusal;
+        case 'placement':
+        case 'rows': return refusal;
         // ExGrid's Blazor component declares no Cell Button (ADR-0734 section 8), so none of its presses is refused.
         case 'cellButton': throw new Error('Internal: a Cell Button refused on a grid that declares none.');
         default: throw new Error(`Internal: a refusal of the kind ${String((refusal as { readonly kind: unknown }).kind)}.`);
@@ -1257,6 +1358,7 @@ interface Asked {
     readonly copyAnswerAsync: NonNullable<GridOptions<BlazorRow>['copyAnswerAsync']>;
     readonly onReplace: NonNullable<GridOptions<BlazorRow>['onReplace']>;
     readonly onSummarize: NonNullable<GridOptions<BlazorRow>['onSummarize']>;
+    readonly history: GridHistory;
     readonly onDeclaredKey: NonNullable<GridOptions<BlazorRow>['onDeclaredKey']>;
     readonly onSelectionSummaryChanged: NonNullable<GridOptions<BlazorRow>['onSelectionSummaryChanged']>;
     readonly onSummaryFiguresChanged: NonNullable<GridOptions<BlazorRow>['onSummaryFiguresChanged']>;
@@ -1264,11 +1366,18 @@ interface Asked {
 
 // A declared key, a Replace All and a marking gesture are writes of the user's: each goes by `write`, which holds what
 // .NET sends until .NET has handled it, and the core holds the input after it until it has (ADR-0240's note of
-// 2026-10-19, ADR-0142). A copy's answer and a summary are questions, numbered so a newer one calls off the older.
+// 2026-10-19, ADR-0142). An undo is numbered as they are, and holds the input after it, but not what .NET sends: a history
+// that asks a server may take a while, and live data goes on meanwhile (ADR-0790). A copy's answer and a summary are questions, numbered so a newer one calls off the older.
 function askedThrough(
-    dotnet: DotNetCalls, asking: Asking, marks: WireMarks, summarize: SummarizeOf, write: Write,
+    dotnet: DotNetCalls, asking: Asking, marks: WireMarks, summarize: SummarizeOf, write: Write, numbers: InputNumbers,
 ): Asked {
     const send = (kind: HeardKind, payload: unknown): void => { void dotnet.invokeMethodAsync('Heard', kind, payload); };
+    const stepOf = async (direction: GridStepDirection): Promise<GridStepOutcome> => {
+        const answer = await numbers.call('Heard', ['step', direction], true);
+        // Never reached .NET: nothing was done, and the user hears why.
+        if (answer instanceof LostCall) return { kind: 'refused', message: answer.words };
+        return stepOutcomeOf(answer);
+    };
     return Object.freeze({
         marks,
         copyAnswerAsync: (request: GridCopyRequest, signal: AbortSignal) => asking(signal, async number => {
@@ -1283,6 +1392,12 @@ function askedThrough(
             return replaceResultOf(answer);
         },
         onSummarize: (request: GridSummaryRequest, signal: AbortSignal) => summarize(undefined, request, signal),
+        // The history is .NET's: whether there is a step is its answer too, so every press is asked, in its turn. What a
+        // gesture writes is one step there, where the handlers run.
+        history: Object.freeze({
+            canUndo: true, canRedo: true,
+            undo: () => stepOf('undo'), redo: () => stepOf('redo'),
+        }),
         onDeclaredKey: async (press: GridDeclaredKeyPress) => {
             await write('declaredKey', { key: press.key, editOpen: press.editOpen, selection: wireSelection(press.selection), rowSequenceVersion: press.rowSequenceVersion });
         },

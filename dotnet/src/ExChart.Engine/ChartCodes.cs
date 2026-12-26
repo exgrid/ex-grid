@@ -19,15 +19,15 @@ internal static class ChartCodes
 
     /// <summary>
     /// A position through <paramref name="code"/>: a Dates axis' day number as the date and time it is, a Numbers
-    /// axis' as the number. The ticks of a fraction of a day are rounded half away from zero, as the Script Core rounds them.
+    /// axis' as the number. A fraction of a day is its time to the millisecond, so that <c>hh:mm</c> writes 09:30 and never the
+    /// 09:29 a double falls short to (ADR-0816).
     /// </summary>
     public static string WritePosition(FormatCode code, AxisValues values, double position)
     {
         if (values != AxisValues.Dates)
             return code.Format(position, CultureInfo.InvariantCulture);
-        var day = Math.Floor(position);
-        var ticks = (long)day * TimeSpan.TicksPerDay + (long)Math.Round((position - day) * TimeSpan.TicksPerDay, MidpointRounding.AwayFromZero);
-        return code.Format(new DateTime(ticks), CultureInfo.InvariantCulture);
+        var (day, ms) = Moments.Of(position);
+        return code.Format(new DateTime((long)day * TimeSpan.TicksPerDay + ms * TimeSpan.TicksPerMillisecond), CultureInfo.InvariantCulture);
     }
 
     /// <summary>An axis' code the reader cannot read, said by name.</summary>
@@ -36,8 +36,11 @@ internal static class ChartCodes
     /// <summary>A series' code the reader cannot read, said by name.</summary>
     public static string SeriesRefusal(string name, string code, string reason) => $"'{name}''s format code \"{code}\" {reason}.";
 
-    /// <summary>Refuses an axis' code it cannot write with, naming it (ADR-0420).</summary>
-    public static void CheckAxis(ChartAxis axis)
+    /// <summary>
+    /// Refuses an axis' code it cannot write with, naming it (ADR-0420). <paramref name="clock"/> is that of the positions, or null
+    /// where they are not known yet: a code of the time alone is taken where they have times, their days standing under them (ADR-0816).
+    /// </summary>
+    public static void CheckAxis(ChartAxis axis, AxisClock? clock)
     {
         if (axis.FormatScript is { } script)
         {
@@ -58,7 +61,7 @@ internal static class ChartCodes
                 throw new ChartRefusedException($"The axis places labels, which it writes as they are: the format code \"{code}\" has nothing to write.");
             case AxisValues.Dates when axis.CodeWritesDates == false:
                 throw new ChartRefusedException($"The axis' format code \"{code}\" writes numbers, and the axis places dates.");
-            case AxisValues.Dates when TickLayout.CodeResolution(axis.Write) is null:
+            case AxisValues.Dates when TickLayout.PartsWritten(axis.WriteTick) is var parts && (parts == 0 || (clock == AxisClock.Day && !TickLayout.WritesDate(parts))):
                 throw new ChartRefusedException($"The axis' format code \"{code}\" writes no day, month or year, and the axis places dates.");
             case AxisValues.Numbers when axis.CodeWritesDates == true:
                 throw new ChartRefusedException($"The axis' format code \"{code}\" writes dates, and the axis places numbers.");
@@ -89,14 +92,17 @@ internal static class ChartCodes
         }
     }
 
-    /// <summary>Refuses a surface's code for its values it cannot write them with (ADR-0420).</summary>
-    public static void CheckZ(SurfaceDefinition surface, string code, FormatCode? read, string? refusal)
+    /// <summary>
+    /// Refuses a surface's code for its values it cannot write them with (ADR-0420); <paramref name="beside"/> is the
+    /// writer the surface has already, a ZFormat or a script function, null where it has none.
+    /// </summary>
+    public static void CheckZ(string zTitle, string? beside, string code, FormatCode? read, string? refusal)
     {
-        var name = surface.ZTitle.Length > 0 ? $"the surface's '{surface.ZTitle}'" : "the surface's values";
+        var name = zTitle.Length > 0 ? $"the surface's '{zTitle}'" : "the surface's values";
         if (refusal is not null || read is null)
             throw new ChartRefusedException($"The format code \"{code}\" of {name} {refusal}.");
-        if (surface.ZFormat is not null || surface.ZFormatScript is not null)
-            throw new ChartRefusedException($"The format code \"{code}\" of {name} stands beside its {(surface.ZFormat is not null ? "ZFormat" : "script function")}: it would write one value two ways.");
+        if (beside is not null)
+            throw new ChartRefusedException($"The format code \"{code}\" of {name} stands beside its {beside}: it would write one value two ways.");
         if (read.IsDate)
             throw new ChartRefusedException($"The format code \"{code}\" of {name} writes dates, and its values are numbers.");
     }

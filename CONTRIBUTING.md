@@ -112,9 +112,9 @@ your environment alone.
 | [`dotnet/src/ExGrid.MudBlazor/`](dotnet/src/ExGrid.MudBlazor/) | The ExGrid.MudBlazor package: the Wrapper for MudBlazor applications |
 | [`dotnet/src/ExSheet.Engine/`](dotnet/src/ExSheet.Engine/), [`dotnet/src/ExSheet/`](dotnet/src/ExSheet/), [`dotnet/src/ExSheet.MudBlazor/`](dotnet/src/ExSheet.MudBlazor/) | ExSheet: its Formula engine, the Sheet ExGrid draws, and its MudBlazor Wrapper |
 | [`dotnet/src/ExGrid.Data/`](dotnet/src/ExGrid.Data/), [`dotnet/src/ExGrid.Data.Arrow/`](dotnet/src/ExGrid.Data.Arrow/) | The Snapshot, its loaders and Change Batches; and its Apache Arrow reader and writer |
-| [`dotnet/src/ExPivot.Engine/`](dotnet/src/ExPivot.Engine/), [`dotnet/src/ExPivot/`](dotnet/src/ExPivot/), [`dotnet/src/ExPivot.MudBlazor/`](dotnet/src/ExPivot.MudBlazor/), [`dotnet/src/ExPivot.Xlsx/`](dotnet/src/ExPivot.Xlsx/) | ExPivot: the pivot engine and the Pivot Source, the component, its MudBlazor Wrapper, and a report written to `.xlsx` |
+| [`dotnet/src/ExPivot.Engine/`](dotnet/src/ExPivot.Engine/), [`dotnet/src/ExPivot/`](dotnet/src/ExPivot/), [`dotnet/src/ExPivot.MudBlazor/`](dotnet/src/ExPivot.MudBlazor/), [`dotnet/src/ExPivot.Xlsx/`](dotnet/src/ExPivot.Xlsx/), [`dotnet/src/ExPivot.Chart/`](dotnet/src/ExPivot.Chart/) | ExPivot: the pivot engine and the Pivot Source, the component, its MudBlazor Wrapper, a report written to `.xlsx`, and a report's chart |
 | [`dotnet/src/ExChart.Engine/`](dotnet/src/ExChart.Engine/), [`dotnet/src/ExChart/`](dotnet/src/ExChart/), [`dotnet/src/ExChart.MudBlazor/`](dotnet/src/ExChart.MudBlazor/) | ExChart: the chart engine, the component, and its MudBlazor Wrapper |
-| [`dotnet/src/ExBoard/`](dotnet/src/ExBoard/) | ExBoard: a Board of grids, pivots and charts, read from JSON |
+| [`dotnet/src/ExBoard/`](dotnet/src/ExBoard/) | ExBoard: a Board of grids, pivots, charts, sheets and figures, read from JSON |
 | [`dotnet/src/ExGrid.Data.Xlsx/`](dotnet/src/ExGrid.Data.Xlsx/), [`dotnet/src/ExSheet.Xlsx/`](dotnet/src/ExSheet.Xlsx/) | `.xlsx`: a workbook's cells read and written as a stream, and a Workbook opened from and saved to a file |
 | [`dotnet/starters/ExGrid.Templates/`](dotnet/starters/ExGrid.Templates/) | The Starter for Blazor: the template pack `dotnet new exgrid` installs, packed beside the packages and outside the solution ([ADR-0550](docs/adr/0550-a-starter-writes-a-first-application-and-ships-on-the-train.md)) |
 | [`dotnet/tests/`](dotnet/tests/) | The .NET test layers — xUnit for each package's logic (`ExGrid.Tests`, `ExSheet.Engine.Tests`, `ExPivot.Engine.Tests`, `ExGrid.Data.Tests`, `ExGrid.Data.Arrow.Tests`, and `ExGrid.DemoApi.Tests` for the demo server), bUnit for the components (`ExGrid.Components`, `ExGrid.MudBlazor.Tests`, `ExSheet.Components`, `ExSheet.MudBlazor.Tests`, `ExPivot.Components`, `ExPivot.MudBlazor.Tests`), and `ExGrid.PackageSmoke`, the packages taken as a Consumer takes them |
@@ -128,7 +128,7 @@ your environment alone.
 | [`dotnet/samples/ExGrid.DemoApi/`](dotnet/samples/ExGrid.DemoApi/) | The demo API server both hosts' pages call: SQLite, Arrow, a Pivot Source answered in SQL, and live changes over SignalR. A Consumer's server, not shipped |
 | [`dotnet/samples/ExGrid.Docs/`](dotnet/samples/ExGrid.Docs/) | The Docs Site, published to GitHub Pages by `docs.yml` ([ADR-0110](docs/adr/0110-the-docs-site-is-a-webassembly-app-on-github-pages-and-its-examples-show-the-code-they-run.md)). A Consumer, not shipped, and not layer 3's fixture |
 | [`dotnet/samples/ExGrid.Docs.Generator/`](dotnet/samples/ExGrid.Docs.Generator/) | The Docs Site's build step: highlights each Example's source and reads the API documentation |
-| [`tools/readme-media/`](tools/readme-media/) | Records the README's GIFs from the Docs Site's Showcases (see its README) |
+| [`tools/readme-media/`](tools/readme-media/) | Takes the README's pictures and animations and the Docs Site's numbered figures from the running site (see its README) |
 | [`spikes/render-bench/`](spikes/render-bench/) | Disposable render-cost measurement harness (see its README) |
 | [`AGENTS.md`](AGENTS.md) | Working rules for AI agents; useful reading for humans too |
 
@@ -161,20 +161,22 @@ watch the trend in `spikes/render-bench/results/` instead):
 |---|---|---|
 | 1. Pure logic | Vitest for the Script Cores, xUnit for the .NET packages; the shared cases under [`tests/cases/`](tests/cases/) | Selection arithmetic, navigation, paste/copy rules, overflow, widths, formulas, aggregation |
 | 2. Component | Vitest with a DOM, bUnit (no browser) | Which rows render; whether row memoisation actually skips; what each adapter hands its Script Core |
-| 3. Browser | Playwright, on the installed Chrome and Edge | Capture-phase keys, clipboard, popovers, scrollbars, multi-instance independence |
+| 3. Browser | Playwright, on the installed Chrome and Edge, and weekly on WebKit, Safari's engine, and on Firefox | Capture-phase keys, clipboard, popovers, scrollbars, multi-instance independence |
 
 ```sh
-nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run build && npm test'
+nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run compat && npm run build && npm test'
 nix develop -c bash -c 'cd dotnet && dotnet test ExGrid.slnx'
 ```
 
 **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml),
 [ADR-0041](docs/adr/0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)) runs all
 three on every push to `main` and on every pull request. Layer 3 runs
-on Linux, headed under xvfb, on the runner's installed Chrome and Edge, against the React host and
-both Blazor hosts. The soak and ST-1 at 10⁶ rows run weekly, or on demand from the Actions tab.
-Coverage counts the shipped code only, and is reported, never gated: each run's summary carries the
-table, and the README's two badges, TypeScript's and .NET's, follow `main` (history on the `badges`
+on Linux, headed under xvfb, on the runner's installed Chrome, against the React host and
+both Blazor hosts; Edge runs it every day, in [`hunt.yml`](.github/workflows/hunt.yml), and before a release. The soak and ST-1 at 10⁶ rows run weekly, or on demand from the Actions tab.
+A run on a tree an earlier run judged green judges nothing and names that run, and a stack of pull requests is judged
+once, at its top ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)).
+Coverage counts the shipped code only, and is reported, never gated: `main`'s runs carry the
+table in their summary, and the README's two badges, TypeScript's and .NET's, follow them (history on the `badges`
 branch). The rows once checked by hand, a Windows desktop at a fractional scale (VZ-14) and a real IME
 (ED-30) among them, run on CI's own Windows and macOS desktops
 ([ADR-0450](docs/adr/0450-the-rows-once-checked-by-hand-run-on-ci-s-own-windows-and-macos-desktops.md)).

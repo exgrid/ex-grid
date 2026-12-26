@@ -12,7 +12,7 @@ namespace ExSheet.Engine.Formulas;
 internal static partial class FunctionLibrary
 {
     /// <summary>The most characters a cell holds; CONCAT is <c>#VALUE!</c> past it.</summary>
-    private const int TextLimit = 32_767;
+    internal const int TextLimit = 32_767;
 
     private static Operand Left(FunctionCall call) => Edge(call, fromStart: true);
 
@@ -110,8 +110,8 @@ internal static partial class FunctionLibrary
     /// observed to (TEXTFN-018), and text and booleans as any code without a text section shows
     /// them. A number the format cannot show is <c>#VALUE!</c>, as Excel's <c>TEXT(-1,"yyyy")</c> was
     /// (TEXTFN-015). A code the cell formats refuse is refused (<see cref="Evaluator.Refuse"/>: <c>#VALUE!</c>,
-    /// the Formula's): Excel reads codes outside their subset, a fraction or a condition (TEXTFN-019, 020),
-    /// and the system locale's own spelling (TEXTFN-010), so whether Excel would answer is not known. The
+    /// the Formula's): Excel reads codes outside their subset, and the system locale's own spelling
+    /// (TEXTFN-010), so whether Excel would answer is not known. The
     /// code's colour is dropped.
     /// </summary>
     private static Operand FormatAsText(FunctionCall call)
@@ -135,7 +135,9 @@ internal static partial class FunctionLibrary
                 ? Operand.Of(Value.FromText(general))
                 : Operand.Of(ErrorValue.Value);
         }
-        var (formatted, cannotShow, _) = format.Format(shown, culture);
+        // How Excel's TEXT fits General among a section's text is not known, so it is not answered (ADR-0830).
+        if (shown.Kind == ValueKind.Number && format.FitsNumbers) return call.Evaluator.Refuse();
+        var (formatted, cannotShow, _, _) = format.Format(shown, culture);
         return cannotShow ? Operand.Of(ErrorValue.Value) : Operand.Of(Value.FromText(formatted));
     }
 

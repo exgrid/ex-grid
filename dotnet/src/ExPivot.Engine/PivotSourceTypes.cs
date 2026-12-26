@@ -11,54 +11,11 @@ public sealed class PivotSourceFeatures
 {
     private readonly HashSet<PivotAggregation> _offered;
 
-    /// <summary>Declares a source's features.</summary>
+    /// <summary>Declares the Aggregations a source answers, and whether it can be refreshed. What else it does is said by the
+    /// properties: <c>new PivotSourceFeatures(aggregations) { CountsItems = true, GroupsFields = true }</c>.</summary>
     /// <param name="aggregations">The Aggregations it answers.</param>
-    /// <param name="canRefresh">Whether it can be refreshed; the Pivot Toolbar then
-    /// offers Refresh.</param>
+    /// <param name="canRefresh">Whether it can be refreshed (<see cref="CanRefresh"/>).</param>
     public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh = false)
-        : this(aggregations, canRefresh, countsItems: false)
-    {
-    }
-
-    /// <summary>Declares a source's features, and whether it counts its fields' Items.</summary>
-    /// <param name="aggregations">The Aggregations it answers.</param>
-    /// <param name="canRefresh">Whether it can be refreshed; the Pivot Toolbar then
-    /// offers Refresh.</param>
-    /// <param name="countsItems">Whether it answers each field's count of Items
-    /// (<see cref="PivotSource.ItemCountsAsync"/>, ADR-0370 section 3); ExPivot then asks it once when
-    /// the source is opened and again under a new Source Version.</param>
-    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems)
-        : this(aggregations, canRefresh, countsItems, answersLevels: false)
-    {
-    }
-
-    /// <summary>Declares a source's features, whether it counts its fields' Items, and whether it
-    /// answers Level Aggregates.</summary>
-    /// <param name="aggregations">The Aggregations it answers.</param>
-    /// <param name="canRefresh">Whether it can be refreshed; the Pivot Toolbar then
-    /// offers Refresh.</param>
-    /// <param name="countsItems">Whether it answers each field's count of Items
-    /// (<see cref="PivotSource.ItemCountsAsync"/>, ADR-0370 section 3).</param>
-    /// <param name="answersLevels">Whether it answers a question carrying <see cref="PivotQuery.Levels"/>
-    /// whose leaves pass <see cref="PivotQuery.MaxLeaves"/> with the cells of the groups shown
-    /// (<see cref="PivotAnswer.IsLevels"/>, ADR-0370 section 3). ExPivot does not ask with levels yet: the
-    /// report made from Level Aggregates comes with the TypeScript engine.</param>
-    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels)
-        : this(aggregations, canRefresh, countsItems, answersLevels, excludesPaths: false)
-    {
-    }
-
-    /// <summary>Declares a source's features, and whether it leaves out the Item paths a question
-    /// names (ADR-0641).</summary>
-    /// <param name="aggregations">The Aggregations it answers.</param>
-    /// <param name="canRefresh">Whether it can be refreshed.</param>
-    /// <param name="countsItems">Whether it answers each field's count of Items.</param>
-    /// <param name="answersLevels">Whether it answers Level Aggregates.</param>
-    /// <param name="excludesPaths">Whether it leaves out the records of the Item paths a question
-    /// carries (<see cref="PivotQueryField.HiddenPaths"/>), as a Value Filter on a field that is not
-    /// the outermost of its axis asks. A question that carries them is refused by a source that
-    /// does not.</param>
-    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths)
     {
         ArgumentNullException.ThrowIfNull(aggregations);
         _offered = [];
@@ -70,29 +27,62 @@ public sealed class PivotSourceFeatures
         }
         Aggregations = Enum.GetValues<PivotAggregation>().Where(_offered.Contains).ToArray();
         CanRefresh = canRefresh;
-        CountsItems = countsItems;
-        AnswersLevels = answersLevels;
-        ExcludesPaths = excludesPaths;
     }
 
-    /// <summary>Every Aggregation, Item paths left out, and no Refresh — the bundled source's
+    /// <summary>Declares a source's features, and whether it counts its fields' Items.</summary>
+    /// <param name="aggregations">The Aggregations it answers.</param>
+    /// <param name="canRefresh">Whether it can be refreshed (<see cref="CanRefresh"/>).</param>
+    /// <param name="countsItems">Whether it answers each field's count of Items (<see cref="CountsItems"/>).</param>
+    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems)
+        : this(aggregations, canRefresh) => CountsItems = countsItems;
+
+    /// <summary>Declares a source's features, whether it counts its fields' Items, and whether it
+    /// answers Level Aggregates.</summary>
+    /// <param name="aggregations">The Aggregations it answers.</param>
+    /// <param name="canRefresh">Whether it can be refreshed (<see cref="CanRefresh"/>).</param>
+    /// <param name="countsItems">Whether it answers each field's count of Items (<see cref="CountsItems"/>).</param>
+    /// <param name="answersLevels">Whether it answers Level Aggregates (<see cref="AnswersLevels"/>).</param>
+    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels)
+        : this(aggregations, canRefresh, countsItems) => AnswersLevels = answersLevels;
+
+    /// <summary>Declares a source's features, and whether it leaves out the Item paths a question
+    /// names (ADR-0641).</summary>
+    /// <param name="aggregations">The Aggregations it answers.</param>
+    /// <param name="canRefresh">Whether it can be refreshed (<see cref="CanRefresh"/>).</param>
+    /// <param name="countsItems">Whether it answers each field's count of Items (<see cref="CountsItems"/>).</param>
+    /// <param name="answersLevels">Whether it answers Level Aggregates (<see cref="AnswersLevels"/>).</param>
+    /// <param name="excludesPaths">Whether it leaves out the records of the Item paths a question carries (<see cref="ExcludesPaths"/>).</param>
+    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths)
+        : this(aggregations, canRefresh, countsItems, answersLevels) => ExcludesPaths = excludesPaths;
+
+    /// <summary>Every Aggregation, Item paths left out, fields grouped, and no Refresh — the bundled source's
     /// features: it is refreshed by handing ExPivot a new source (ADR-0066).</summary>
-    public static PivotSourceFeatures All { get; } = new(Enum.GetValues<PivotAggregation>(), false, false, false, excludesPaths: true);
+    public static PivotSourceFeatures All { get; } = new(Enum.GetValues<PivotAggregation>()) { ExcludesPaths = true, GroupsFields = true };
 
     /// <summary>The Aggregations the source answers, in the enum's order.</summary>
     public IReadOnlyList<PivotAggregation> Aggregations { get; }
 
-    /// <summary>Whether the source can be refreshed.</summary>
-    public bool CanRefresh { get; }
+    /// <summary>Whether the source can be refreshed; the Pivot Toolbar then offers Refresh.</summary>
+    public bool CanRefresh { get; init; }
 
-    /// <summary>Whether the source answers each field's count of Items (ADR-0370 section 3).</summary>
-    public bool CountsItems { get; }
+    /// <summary>Whether the source answers each field's count of Items (<see cref="PivotSource.ItemCountsAsync"/>, ADR-0370
+    /// section 3); ExPivot then asks it once when the source is opened and again under a new Source Version.</summary>
+    public bool CountsItems { get; init; }
 
-    /// <summary>Whether the source answers Level Aggregates (ADR-0370 section 3).</summary>
-    public bool AnswersLevels { get; }
+    /// <summary>Whether the source answers a question carrying <see cref="PivotQuery.Levels"/> whose leaves pass
+    /// <see cref="PivotQuery.MaxLeaves"/> with the cells of the groups shown, Level Aggregates
+    /// (<see cref="PivotAnswer.IsLevels"/>, ADR-0370 section 3).</summary>
+    public bool AnswersLevels { get; init; }
 
-    /// <summary>Whether the source leaves out the Item paths a question carries (ADR-0641).</summary>
-    public bool ExcludesPaths { get; }
+    /// <summary>Whether the source leaves out the records of the Item paths a question carries
+    /// (<see cref="PivotQueryField.HiddenPaths"/>, ADR-0641), as a Value Filter on a field that is not the outermost of its
+    /// axis asks. A question that carries them is refused by a source that does not.</summary>
+    public bool ExcludesPaths { get; init; }
+
+    /// <summary>Whether the source sorts its records into the Field Groups a question carries (<see cref="PivotQuery.Groups"/>,
+    /// ADR-0783) and answers with them as the field's Items. A question that carries any is refused by a source that does
+    /// not, and Group… is offered disabled over it.</summary>
+    public bool GroupsFields { get; init; }
 
     /// <summary>Whether the source answers <paramref name="aggregation"/>.</summary>
     public bool Offers(PivotAggregation aggregation) => _offered.Contains(aggregation);
@@ -138,6 +128,14 @@ public enum PivotSourceRefusalKind
     /// (<see cref="PivotSourceFeatures.ExcludesPaths"/>, ADR-0641).
     /// <see cref="PivotSourceRefusal.Field"/> names the field whose Value Filter needs them.</summary>
     PathsNotExcluded,
+
+    /// <summary>The question groups a field, and the source groups none (<see cref="PivotSourceFeatures.GroupsFields"/>,
+    /// ADR-0783). <see cref="PivotSourceRefusal.Field"/> names the field.</summary>
+    GroupsNotOffered,
+
+    /// <summary>The question groups a field whose values are in no such groups (ADR-0783): text among the numbers of a
+    /// field in ranges. <see cref="PivotSourceRefusal.Field"/> names the field.</summary>
+    FieldNotGroupable,
 }
 
 /// <summary>
@@ -195,6 +193,19 @@ public sealed record PivotSourceRefusal(PivotSourceRefusalKind Kind, string Mess
         {
             Field = field,
         };
+
+    /// <summary>The refusal of a question that groups a field, by a source that groups none (ADR-0783).</summary>
+    public static PivotSourceRefusal GroupsNotOffered(string field)
+        => new(PivotSourceRefusalKind.GroupsNotOffered,
+            $"The source groups no field, which the layout asks of '{field}'; ungroup it, or use a source that can.")
+        {
+            Field = field,
+        };
+
+    /// <summary>The refusal of a question that groups a field whose values are in no such groups, saying which
+    /// (ADR-0783).</summary>
+    public static PivotSourceRefusal FieldNotGroupable(string field, string message)
+        => new(PivotSourceRefusalKind.FieldNotGroupable, message) { Field = field };
 
     /// <summary>The refusal of a question asked under a Source Version the source no longer
     /// holds.</summary>

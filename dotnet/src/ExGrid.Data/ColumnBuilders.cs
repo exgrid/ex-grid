@@ -151,26 +151,9 @@ public sealed class TextColumnBuilder : ColumnBuilder
         Texts.Add(chars.AsSpan(0, length));
     }
 
-    /// <summary>Appends a value and returns its code in the dictionary, for a reader that remembers
-    /// the codes of the bytes it has decoded.</summary>
-    internal int AppendText(ReadOnlySpan<char> value)
-    {
-        Room(1);
-        var code = Interner.Intern(value);
-        Texts.AddCode(code);
-        return code;
-    }
-
-    /// <summary>Appends a code <see cref="AppendText"/> returned.</summary>
-    internal void AppendCode(int code)
-    {
-        Room(1);
-        Texts.AddCode(code);
-    }
-
     /// <summary>
-    /// Appends codes <see cref="Interner"/> gave, and -1 for a Blank, as <see cref="AppendCode"/> would
-    /// one at a time, looking at the segment once per run rather than once per code.
+    /// Appends codes <see cref="Interner"/> gave, and -1 for a Blank, looking at the segment once per run rather
+    /// than once per code.
     /// <paramref name="mayHoldBlanks"/> is false only when no code is -1.
     /// </summary>
     internal void AppendCodes(ReadOnlySpan<int> codes, bool mayHoldBlanks)
@@ -299,14 +282,6 @@ public sealed class DecimalColumnBuilder : ColumnBuilder
         }
     }
 
-    /// <summary>Appends <paramref name="value"/> × 10^-<paramref name="scale"/>, a scale the caller has
-    /// checked lies within 0 to 28.</summary>
-    internal void AppendScaled(long value, int scale)
-    {
-        Room(1);
-        Numbers.AddScaled(value, scale);
-    }
-
     /// <summary>The scale by which <see cref="AppendRows"/> is told a row is a Blank.</summary>
     internal const byte BlankRow = 0xFF;
 
@@ -314,7 +289,7 @@ public sealed class DecimalColumnBuilder : ColumnBuilder
     internal const byte ExactRow = 0xFE;
 
     /// <summary>
-    /// Appends rows as <see cref="ColumnBuilder.AppendBlank"/>, <see cref="AppendScaled(long, int)"/>
+    /// Appends rows as <see cref="ColumnBuilder.AppendBlank"/>, <see cref="AppendScaled"/>
     /// and <see cref="Append(decimal)"/> would, one after another, looking at the segment once per run:
     /// row i is a Blank when <c>scales[i]</c> is <see cref="BlankRow"/>, <c>exacts[i]</c> when it is
     /// <see cref="ExactRow"/>, and <c>values[i]</c> × 10^-<c>scales[i]</c> otherwise, a scale within 0 to 28.

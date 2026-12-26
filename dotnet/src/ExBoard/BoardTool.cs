@@ -1,10 +1,13 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using ExChart.Engine;
 using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
+using ExSheet.Engine;
+using static ExBoard.Words;
 
 namespace ExBoard;
 
@@ -19,7 +22,49 @@ public sealed record BoardSpecTool(string Name, string Description, string Input
 /// <param name="Text">The Board said in words, or the refusal: one sentence naming the path and the reason.</param>
 /// <param name="Board">The Board read, when accepted: what a workflow saves and runs again.</param>
 /// <param name="Bound">The Board bound to the tables its Data Handles name, when accepted: what the host draws now.</param>
-public sealed record BoardSpecAnswer(bool Accepted, string Text, BoardReading? Board, BoundBoard? Bound);
+public sealed record BoardSpecAnswer(bool Accepted, string Text, BoardReading? Board, BoundBoard? Bound)
+{
+    /// <summary>The cells of the sheets drawn before that the Board changes, of what the user had before them (ADR-0890), in
+    /// their order: for a host that keeps a record of what an AI did, or asks before it draws. Empty where the call was answered
+    /// without the Board drawn before, and where it is refused.</summary>
+    public IReadOnlyList<BoardCellRevision> Revisions { get; init; } = [];
+}
+
+/// <summary>How <see cref="BoardSpec.Answer(string, Func{string, Snapshot?}, BoardAnswerOptions)"/> answers a call.</summary>
+public sealed class BoardAnswerOptions
+{
+    /// <summary>The culture a grid's text is written in; the invariant culture when null.</summary>
+    public CultureInfo? Culture { get; init; }
+
+    /// <summary>
+    /// What the user has changed, as the Board last raised it, made on <see cref="Drawn"/>; null for nothing. It is laid over
+    /// the Board, less the views the call's <c>reset</c> names (ADR-0722): each part the Board sets anew drops the user's
+    /// change to it, and the answer says what of the user's changes it kept and dropped. The host draws the Board bound, with
+    /// its <see cref="BoundBoard.Diff"/>.
+    /// </summary>
+    public BoardDiff? Diff { get; init; }
+
+    /// <summary>The Board <see cref="Diff"/> was made on, the one the host drew last; null for the first.</summary>
+    public BoardReading? Drawn { get; init; }
+
+    /// <summary>
+    /// Whether the answer ends with the key figures of what was drawn (<see cref="BoardSpec.SayFigures"/>), so that the AI can
+    /// say them (ADR-0761); true by default. A host that has promised that no figure of its data reaches the model says false.
+    /// </summary>
+    public bool Figures { get; init; } = true;
+
+    /// <summary>
+    /// The width the Board is drawn at, in CSS pixels, as <c>ExBoard</c>'s own <c>Width</c> (ADR-0892). With it the answer says
+    /// which columns of a sheet lie past its right edge and how many of a chart's names are written; null says nothing of them.
+    /// </summary>
+    public double? Width { get; init; }
+
+    /// <summary>
+    /// Whether the Board is drawn with an AI that answers its AI Columns, <c>ExBoard</c>'s own <c>Ai</c> (ADR-0893). Where it is
+    /// not, a call that asks for such a column is refused, as nobody would ever fill it in.
+    /// </summary>
+    public bool Asks { get; init; }
+}
 
 public static partial class BoardSpec
 {
@@ -27,16 +72,14 @@ public static partial class BoardSpec
     /// The tool an AI calls to draw a Board: its name, what it does, and the JSON Schema of its input, which
     /// is the Board (<c>board</c>) and the Data Handle each of its inputs is bound to now (<c>data</c>).
     /// </summary>
-    public static BoardSpecTool Tool { get; } = new("draw_board",
-        "Draws a Board: grids, pivots and charts laid out in rows over data capabilities already made, with links that "
-        + "narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's "
-        + "columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability "
-        + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
-        + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
-        + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
-        + "Board said in words, to check against what was meant. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
-        + "and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
-        Schema);
+    public static BoardSpecTool Tool => DrawBoard.Value;
+
+    // A chart view is described by the Chart Spec's own definitions, the ones ChartSpec.Tool says (ADR-0723).
+    private static readonly Lazy<BoardSpecTool> DrawBoard = new(() =>
+    {
+        var tool = ToolDefinition.Read("draw-board.json", "chart-spec-definitions.json");
+        return new BoardSpecTool(tool.Name, tool.Description, tool.InputSchema);
+    });
 
     /// <summary>
     /// What the AI is told of a source while it composes (ADR-0340): its shape without its rows, in the form
@@ -65,37 +108,44 @@ public static partial class BoardSpec
 
     /// <summary>
     /// Reads the tool's input and answers as the tool answers the AI: the refusal, or the Board said in words,
-    /// bound to the tables its Data Handles name.
+    /// bound to the tables its Data Handles name, and ended with the key figures of what was drawn (ADR-0761).
     /// </summary>
     /// <param name="json">The tool's input: <c>{"board": {…}, "data": {"trades": "h-7f3a"}}</c>.</param>
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
     /// <param name="culture">The culture a grid's text is written in.</param>
+    // Before the overload with options, so that a null written here is still the culture's.
+    [OverloadResolutionPriority(1)]
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture = null)
-        => Answer(json, tables, culture, diff: null, drawn: null);
+        => Answer(json, tables, new BoardAnswerOptions { Culture = culture });
 
     /// <summary>
-    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?)"/> does, for a
-    /// Board sent again over one the user has changed (ADR-0722): <paramref name="diff"/>, made on
-    /// <paramref name="drawn"/>, is laid over the Board, less the views the call's <c>reset</c> names; each part the
-    /// Board sets anew drops the user's change to it, and the answer says what of the user's changes it kept and dropped.
-    /// The host draws the Board bound, with its <see cref="BoundBoard.Diff"/>.
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?)"/> does, with
+    /// what <paramref name="options"/> says: a Board sent again over one the user has changed (ADR-0722), whether the figures
+    /// are said, the width the Board is drawn at, and whether an AI answers its AI Columns.
     /// </summary>
     /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
-    /// <param name="culture">The culture a grid's text is written in.</param>
-    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
-    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
-    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn)
+    /// <param name="options">How the call is answered.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, BoardAnswerOptions options)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
+        ArgumentNullException.ThrowIfNull(options);
+        var (culture, diff, drawn) = (options.Culture, options.Diff, options.Drawn);
         try
         {
             var (board, data, byValue, reset) = ReadCall(json, tables);
+            if (!options.Asks)
+                CheckNoneAsked(board);
             // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
             // lose is not said.
-            var resetting = diff is null ? [] : reset.Where(id => diff.Grids.ContainsKey(id) || diff.Pivots.ContainsKey(id) || diff.Charts.ContainsKey(id)).ToList();
-            var laid = diff?.Without(reset);
+            var resetting = diff is null ? [] : reset.Views.Where(id => diff.Has(id) || diff.Inputs.ContainsKey(id)).ToList();
+            var laid = diff is null ? null : WithoutCells(diff.Without(reset.Views), reset.Cells, resetting);
+            if (laid is not null)
+            {
+                CheckEnteredKept(board, laid);
+                CheckSheetsKept(board, laid);
+            }
             BoundBoard bound;
             try
             {
@@ -111,7 +161,13 @@ public static partial class BoardSpec
                     : new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
             var reverted = resetting.Count == 0 ? "" : $" The user's changes to {And(resetting)} are dropped, as the call asks.";
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted, board, bound);
+            var told = options.Figures ? $"\n{SayFigures(bound)}" : "";
+            var revisions = drawn is null ? [] : SheetRevision.Of(bound, drawn, diff, culture ?? CultureInfo.InvariantCulture);
+            var revised = string.Concat(bound.Views.OfType<BoundSheetView>()
+                .Select(view => (View: view, Cells: revisions.Where(cell => cell.View == view.View.Id).ToList()))
+                .Where(sheet => sheet.Cells.Count > 0)
+                .Select(sheet => $" {SheetRevision.Say(sheet.View.View.Id, sheet.Cells, sheet.View.Document.Sheets.Count > 1)}"));
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + BoardSight.Say(bound, options.Width) + told, board, bound) { Revisions = revisions };
         }
         catch (BoardRefusedException e)
         {
@@ -119,7 +175,106 @@ public static partial class BoardSpec
         }
     }
 
-    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue, List<string> Reset) ReadCall(string json, Func<string, Snapshot?> tables)
+    // Cells of a sheet view a call's `reset` names (ADR-0804), as `plan!C3:C8`: `Text` as the call wrote it.
+    private sealed record ResetCells(string View, string Sheet, CellRange Range, string Text, string Path);
+
+    // What a call's `reset` names: views, inputs the user fills in, and cells of sheet views.
+    private sealed record Reset(IReadOnlyList<string> Views, IReadOnlyList<ResetCells> Cells);
+
+    // The Diff without what the user changed in the cells a call resets (ADR-0804), each set of them that held a change named
+    // in `resetting`.
+    private static BoardDiff WithoutCells(BoardDiff diff, IReadOnlyList<ResetCells> cells, List<string> resetting)
+    {
+        var sheets = diff.Sheets.ToDictionary(StringComparer.Ordinal);
+        foreach (var (view, sheet, range, text, path) in cells)
+        {
+            if (!sheets.TryGetValue(view, out var change))
+                continue;
+            if (change.Moved)
+            {
+                throw new BoardRefusedException(path,
+                    $"The user has moved cells of '{view}', so its addresses no longer name the cells the call wrote: name '{view}' to drop all the user changed in it.");
+            }
+            var workbook = SheetMerge.Revert(change.Written, change.Workbook,
+                (name, address) => string.Equals(name, sheet, StringComparison.OrdinalIgnoreCase) && range.Contains(address));
+            if (SheetViewWorkbook.Same(workbook, change.Workbook))
+                continue;
+            resetting.Add(text);
+            sheets[view] = new BoardSheetChange(change.Written, workbook);
+        }
+        return new BoardDiff(diff.Grids, diff.Pivots, diff.Charts, sheets, diff.Inputs);
+    }
+
+    // A host with no AI for a column has the call refused (ADR-0893): a column nobody will ever fill in is worse than none.
+    private static void CheckNoneAsked(BoardReading board)
+    {
+        foreach (var input in board.Inputs)
+        {
+            for (var i = 0; i < input.Entered.Count; i++)
+            {
+                if (input.Entered[i].Ask is null)
+                    continue;
+                throw new BoardRefusedException($"board.inputs.{input.Name}.entered[{i}].ask",
+                    $"This application has no AI that answers a column row by row, so nobody would fill in '{input.Entered[i].Name}'. "
+                    + "Leave 'ask' and 'reads' out for a column the user fills in, or leave the column out and say so.");
+            }
+        }
+    }
+
+    // What the user filled in is data too (ADR-0806): a call that would lose some of it by declaring the input otherwise is
+    // refused with what would go. An input it no longer declares goes with the views over it, and the answer says so.
+    private static void CheckEnteredKept(BoardReading board, BoardDiff diff)
+    {
+        foreach (var (name, change) in diff.Inputs)
+        {
+            if (board.Input(name) is null)
+                continue;
+            // What an AI answered is asked again for what the call now asks (ADR-0893), and nobody typed it.
+            var typed = new BoardEnteredChange(change.Key, change.Kinds, change.Rows);
+            var dropped = new BoardDiff(null, null, null, null, new Dictionary<string, BoardEnteredChange> { [name] = typed }).FitTo(board).Dropped;
+            if (dropped.Count == 0)
+                continue;
+            throw new BoardRefusedException($"board.inputs.{name}",
+                $"The call would lose what the user has filled in: {string.Join(' ', dropped.Select(said => said[$"inputs.{name}: ".Length..]))} "
+                + $"Declare the input's key and entered columns as they were, or name '{name}' in 'reset' to let it go.");
+        }
+    }
+
+    private const string NotesAreKept =
+        "A call writes no notes and no comments: leave the cell of one where it stood, or ask the user before 'reset' drops it. ";
+
+    // How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
+    private static string SayReset(BoardSheetView view, IReadOnlyList<SheetConflict> conflicts)
+    {
+        var whole = $"'{view.Id}' in 'reset' drops all the user changed in the sheet.";
+        return conflicts.FirstOrDefault(conflict => conflict.Cell is not null) is { } cell
+            ? $"To have the call's in a cell, name it in 'reset', such as '{view.Id}!{(view.Sheet.Sheets.Count == 1 ? cell.Cell : $"{cell.Sheet}!{cell.Cell}")}'; {whole}"
+            : whole;
+    }
+
+    // What the user typed into a sheet is data, not a way of looking at it: a call that would write over some of it is refused
+    // with what it would lose, so that the AI writes it into the new one, says it is to go, or asks (ADR-0800, ADR-0804).
+    private static void CheckSheetsKept(BoardReading board, BoardDiff diff)
+    {
+        for (var i = 0; i < board.Views.Count; i++)
+        {
+            if (board.Views[i] is not BoardSheetView view || !diff.Sheets.TryGetValue(view.Id, out var change))
+                continue;
+            if (SheetViewWorkbook.Over(board, view, change) is var (laid, conflicts))
+            {
+                if (conflicts.Count == 0)
+                    continue;
+                throw new BoardRefusedException($"board.views[{i}].sheet",
+                    $"The user has changed cells of this sheet that the call would write over: {SheetSaid.SayConflicts(laid, change.Workbook, conflicts)}. "
+                    + $"Write what the user set where it now belongs. {(conflicts.Any(conflict => conflict is SheetConflict.Note) ? NotesAreKept : "")}{SayReset(view, conflicts)}");
+            }
+            throw new BoardRefusedException($"board.views[{i}].sheet",
+                $"The user has moved cells of this sheet since it was drawn, and the call writes it anew: {SheetSaid.SayChange(change)}. "
+                + $"Write what is to stay into the new sheet and name '{view.Id}' in 'reset', or send the sheet as it was drawn, which keeps the user's changes.");
+        }
+    }
+
+    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue, Reset Reset) ReadCall(string json, Func<string, Snapshot?> tables)
     {
         JsonDocument document;
         try
@@ -175,12 +330,13 @@ public static partial class BoardSpec
         }
     }
 
-    // The views a call's `reset` names (ADR-0722): each one of the Board's, named once.
-    private static List<string> ResetOf(JsonElement root, BoardReading board)
+    // The views a call's `reset` names (ADR-0722), and the cells of its sheets (ADR-0804): each of the Board's, named once.
+    private static Reset ResetOf(JsonElement root, BoardReading board)
     {
         var ids = new List<string>();
+        var cells = new List<ResetCells>();
         if (!root.TryGetProperty("reset", out var reset))
-            return ids;
+            return new Reset(ids, cells);
         if (reset.ValueKind != JsonValueKind.Array)
             throw new BoardRefusedException("reset", "'reset' is a list of the ids of the views whose changes by the user are dropped.");
         var i = 0;
@@ -189,17 +345,36 @@ public static partial class BoardSpec
             if (item.ValueKind != JsonValueKind.String)
                 throw new BoardRefusedException($"reset[{i}]", "A view to reset is named by its id, a string.");
             var id = item.GetString()!;
-            if (board.View(id) is null)
-                throw new BoardRefusedException($"reset[{i}]", $"The Board has no view '{id}'.");
             if (ids.Contains(id))
                 throw new BoardRefusedException($"reset[{i}]", $"View '{id}' is named twice.");
-            ids.Add(id);
+            if (board.View(id) is null && board.Input(id) is null)
+                cells.Add(CellsOf(id, board, $"reset[{i}]"));
+            else
+                ids.Add(id);
             i++;
         }
-        return ids;
+        return new Reset(ids, cells);
     }
 
-    /// <summary>The Board said in words, as the tool answers an accepted one: its views in the layout's
+    // `plan!C3`, `plan!C3:C8` or `plan!Costs!C3`: cells of a sheet view, whose id may hold a `!` too.
+    private static ResetCells CellsOf(string text, BoardReading board, string path)
+    {
+        var named = board.Views.Where(view => text.StartsWith($"{view.Id}!", StringComparison.Ordinal)).MaxBy(view => view.Id.Length)
+            ?? throw new BoardRefusedException(path, $"The Board has no view '{text}'.");
+        if (named is not BoardSheetView view)
+            throw new BoardRefusedException(path, $"View '{named.Id}' is not a sheet, so it has no cells to name: name '{named.Id}'.");
+        var rest = text[(view.Id.Length + 1)..];
+        var sheets = view.Sheet.Sheets;
+        var at = rest.LastIndexOf('!');
+        if (at < 0 && sheets.Count > 1)
+            throw new BoardRefusedException(path, $"View '{view.Id}' writes {Count(sheets.Count, "Sheet")}: name the cells' own, as '{view.Id}!{sheets[0].Name}!{rest}'.");
+        return CellRange.TryParse(rest[(at + 1)..], out var range)
+            ? new ResetCells(view.Id, at < 0 ? sheets[0].Name : rest[..at], range, text, path)
+            : throw new BoardRefusedException(path, $"'{rest[(at + 1)..]}' is not a cell or a range of cells.");
+    }
+
+    /// <summary>The Board said in words, as the tool answers an accepted one: what the user fills in of its inputs, what they compute and how many of their
+    /// rows are Blank for it (ADR-0802), then its views in the layout's
     /// order, each with what it shows, then its links and its outputs.</summary>
     public static string Say(BoundBoard board)
     {
@@ -209,12 +384,26 @@ public static partial class BoardSpec
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{(reading.Title is { Length: > 0 } title ? $"Board \"{title}\"" : "The Board")}: ");
         text.Append(CultureInfo.InvariantCulture, $"{Count(cells.Count, "view")} in {Count(reading.Layout.Count, "row")}.");
+        foreach (var input in reading.Inputs)
+        {
+            if (input.Entered.Count > 0)
+                text.Append(' ').Append(SayEntered(input, board));
+            if (input.Computed.Count > 0)
+                text.Append(' ').Append(SayComputed(input, board));
+        }
         foreach (var cell in cells)
             text.Append(' ').Append(SayView(board[cell.View]));
+        // Going into a chart's bars narrows by its links as a selection does (ADR-0937).
         foreach (var link in reading.Links)
-            text.Append(CultureInfo.InvariantCulture, $" A selection in {link.From} narrows {And(link.To)} on {And(link.On)}.");
+        {
+            var narrows = link.By == BoardLinkBy.Filters ? $"The filters of {link.From} narrow"
+                : $"A selection in {link.From}{(board[link.From] is BoundChartView { Thinned: false, Whole.OpensInto.Count: > 0 } ? ", or what is opened there," : "")} narrows";
+            text.Append(CultureInfo.InvariantCulture, $" {narrows} {And(link.To)} on {And(link.On)}.");
+        }
+        foreach (var together in reading.Sync)
+            text.Append(CultureInfo.InvariantCulture, $" {And(together)} are read at one position and narrowed to one range.");
         foreach (var output in reading.Outputs)
-            text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of the rows selected in {output.From}, as output {output.Name}.");
+            text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of {(output.Entered ? "every row filled in" : $"the rows selected in {output.From}")}, as output {output.Name}.");
         if (reading.Links.Count == 0 && reading.Outputs.Count == 0)
             text.Append(" No view narrows another, and nothing is handed on.");
         // What the user changed and the Board keeps, then what it dropped (ADR-0722): the AI describes the Board the
@@ -228,6 +417,61 @@ public static partial class BoardSpec
         return text.ToString();
     }
 
+    // What the user fills in of `input`, and how far they are (ADR-0806). A column no grid shows is one nobody can fill in, which
+    // is said.
+    private static string SayEntered(BoardInput input, BoundBoard board)
+    {
+        var answered = input.Entered.Where(column => column.Ask is not null).Select(column => SayAnswered(input, column, board)).ToList();
+        var typed = input.Entered.Where(column => column.Ask is null).ToList();
+        if (typed.Count == 0)
+            return string.Join(' ', answered);
+        var columns = typed.Select(column =>
+            $"{OneLine(column.Name)} ({(column.Choices is { } choices ? $"one of {And(choices.Select(OneLine))}" : BoardInput.NameOf(column.Kind))}"
+            + $"{(column.StartsAs is { } startsAs ? $", starting as {OneLine(startsAs)}" : "")})");
+        var grids = board.Board.Views.OfType<BoardGridView>().Where(view => view.Grid.Data == input.Name).ToList();
+        var unshown = typed.Select(column => column.Name).Where(column => !grids.Any(view => view.Grid.Columns.Any(shown => shown.Column == column))).ToList();
+        var rows = board.EnteredRows(input.Name).Count;
+        return $"The user fills in {And(columns)} of {OneLine(input.Name)}, each row known by {And(input.Key.Select(OneLine))}, and has filled in {(rows == 0 ? "none" : Count(rows, "row"))} so far"
+            + $"{(unshown.Count == 0 ? "" : $"; no grid shows {And(unshown.Select(OneLine))}, so nobody can fill {(unshown.Count == 1 ? "it" : "them")} in")}.{string.Concat(answered.Select(said => $" {said}"))}";
+    }
+
+    // How far an AI is with an AI Column (ADR-0893). Its values are not told: a view by the column counts them.
+    private static string SayAnswered(BoardInput input, EnteredColumn column, BoundBoard board)
+    {
+        var done = board.AnsweredCount(input.Name, column.Name);
+        var shown = board.Board.Views.OfType<BoardGridView>().Any(view => view.Grid.Data == input.Name && view.Grid.Columns.Any(one => one.Column == column.Name));
+        return $"Another AI answers {OneLine(column.Name)} ({(column.Choices is { } choices ? $"one of {And(choices.Select(OneLine))}" : BoardInput.NameOf(column.Kind))}) of {OneLine(input.Name)} row by row, from {And(column.Reads.Select(OneLine))}, and has answered "
+            + $"{(done == 0 ? "none" : done.ToString("N0", CultureInfo.InvariantCulture))} of {Count(board.Data[input.Name].RowCount, "row")} so far; {(!shown ? "no grid shows it, so nobody can have it answered" : done == board.Data[input.Name].RowCount ? "the user may write over any answer" : "the user has the rest answered from under the grid, and may write over any answer")}.";
+    }
+
+    // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
+    private static string SayComputed(BoardInput input, BoundBoard board)
+    {
+        var formulas = input.Computed.Select(c => $"{OneLine(c.Name)} as {OneLine(c.Formula[1..].Trim())}");
+        var blanks = new List<string>();
+        foreach (var column in board.Blanks[input.Name].Where(c => c.Count > 0))
+        {
+            var reasons = new List<string>();
+            if (column.MissingValue > 0)
+                reasons.Add("a value is missing");
+            if (column.ZeroDivisor > 0)
+                reasons.Add("the divisor is 0");
+            if (column.NotFinite > 0)
+                reasons.Add("the answer is no finite number");
+            var count = column.Count.ToString("N0", CultureInfo.InvariantCulture);
+            var rows = blanks.Count == 0 ? $"is Blank in {count} of {Count(board.Data[input.Name].RowCount, "row")}" : $"in {count}";
+            var why = reasons.Count == 1 ? reasons[0] : $"{string.Join(", ", reasons.SkipLast(1))} or {reasons[^1]}";
+            blanks.Add($"{OneLine(column.Column)} {rows}, where {why}");
+        }
+        var told = blanks.Count switch
+        {
+            0 => "",
+            1 => $"; {blanks[0]}",
+            _ => $"; {string.Join(", ", blanks.SkipLast(1))}, and {blanks[^1]}",
+        };
+        return $"{OneLine(input.Name)} computes {And(formulas)}{told}.";
+    }
+
     // What of the user's change to `view` the Board keeps, in what changes a figure the user reads: a grid's sort,
     // filter and hidden columns, a pivot's layout, a chart's hidden series, range and scale. Null where there is none.
     private static string? SayKept(BoardDiff diff, BoundView view)
@@ -238,7 +482,7 @@ public static partial class BoardSpec
             case BoundGridView grid when diff.Grids.TryGetValue(id, out var change):
             {
                 var spec = grid.Spec;
-                string Header(string name) => spec.Columns.First(c => c.Column == name).Header;
+                string Header(string name) => HeaderOf(spec, name);
                 var parts = new List<string>();
                 var state = change.ViewState;
                 if (!state.Sorts.SequenceEqual(spec.ViewState.Sorts))
@@ -254,21 +498,70 @@ public static partial class BoardSpec
             }
             case BoundPivotView when diff.Pivots.ContainsKey(id):
                 return $"{id} laid out by the user";
-            case BoundChartView when diff.Charts.TryGetValue(id, out var change):
+            case BoundChartView or BoundPivotChartView when diff.Charts.TryGetValue(id, out var change):
             {
                 var parts = new List<string>();
                 if (change.HiddenSeries.Count > 0)
                     parts.Add($"hiding series {And(change.HiddenSeries.Order(StringComparer.Ordinal))}");
-                if (change.Range is not null)
-                    parts.Add("narrowed to a range");
+                // An empty range is the whole of a chart that opens at a period (ADR-0939).
+                if (change.Range is { } range)
+                    parts.Add(range.Period is { } period ? $"at the period \"{period}\"" : BoardChartChange.IsWhole(range) ? "returned to the whole" : "narrowed to a range");
                 if (change.Scale is { } scale)
                     parts.Add($"on a {scale switch { AxisScale.Proportional => "proportional", AxisScale.Categories => "categories", AxisScale.Logarithmic => "logarithmic", _ => throw new System.Diagnostics.UnreachableException($"Scale {scale} has no name.") }} axis");
+                if (change.Opened.Count > 0)
+                    parts.Add($"opened to {string.Join(" › ", change.Opened)}");
+                parts.AddRange(change.Drawn.Say());
                 return parts.Count == 0 ? null : $"{id} {And(parts)}";
             }
+            case BoundSheetView when diff.Sheets.TryGetValue(id, out var change):
+                return $"{id}, changed by the user: {SheetSaid.SayChange(change)}";
             default:
                 return null;
         }
     }
+
+    // How a grid gathers its rows and what its groups and its total show (ADR-0801), of the columns shown: a figure the user
+    // hid is on no row.
+    private static string Gathered(BoundGridView view)
+    {
+        var spec = view.Spec;
+        ShapedColumn Of(string name) => spec.Columns.First(column => column.Column == name);
+        var figures = view.Columns.Select(column => Of(column.Name)).Where(column => column.Aggregation is not null)
+            .Select(column => $"the {(column.Aggregation is ShapedAggregation.RatioOfSums ? "ratio of the sums" : GridAggregations.Written(column.Aggregation!.Value))} of {column.Header}").ToList();
+        if (spec.GroupBy.Count == 0)
+            return spec.GrandTotalRow && figures.Count > 0 ? $"; with a total row showing {And(figures)}" : "";
+        var opened = spec.OpenLevels == 0 ? "closed" : spec.OpenLevels == spec.GroupBy.Count ? "open"
+            : string.Create(CultureInfo.InvariantCulture, $"{spec.OpenLevels} of {spec.GroupBy.Count} levels open");
+        return $"; grouped by {And(spec.GroupBy.Select(name => Of(name).Header))}, {opened}"
+            + (figures.Count == 0 ? "" : $", each group {(spec.GrandTotalRow ? "and a total row " : "")}showing {And(figures)}");
+    }
+
+    // A column's header in a grid, or its own name where the grid narrows by one it does not show.
+    private static string HeaderOf(GridViewSpecReading spec, string name) => spec.Columns.FirstOrDefault(c => c.Column == name)?.Header ?? name;
+
+    // What a grid opens filtered on (ADR-0807); its figures say how many rows that leaves.
+    private static string OpenedOn(GridViewSpecReading spec) => spec.ViewState.Filter is { Columns.Count: > 0 } filter
+        ? $"; opened filtered on {And(filter.Columns.Keys.Select(name => HeaderOf(spec, name)))}"
+        : "";
+
+    // What a Value Field shows, as the answer says it: a Custom Aggregation by its name, of its field where it reads it
+    // (ADR-0888).
+    private static string Summarized(PivotValueField value) => value.CustomAggregation switch
+    {
+        null => $"{value.Aggregation} of {value.Field}",
+        { Expression.ReadsOwnField: true } custom => $"{custom.Name} of {value.Field}",
+        var custom => custom.Name,
+    };
+
+    // A field a pivot places, as the answer says it: a Field Group by the field it groups and how (ADR-0783).
+    private static string PlacedAs(PivotLayout layout, string name) => BoardDiff.GroupNamed(layout, name) switch
+    {
+        null => name,
+        PivotRangeGroup range => $"{range.Field} in ranges of {JsonSerializer.Serialize(range.Width)}",
+        PivotDateGroup { Days: { } days } group => $"{group.Field} by {days} days",
+        PivotDateGroup group => $"{group.Field} by {group.Unit.ToString().ToLowerInvariant()}",
+        _ => throw new InvalidOperationException("Internal: a Field Group of no kind."),
+    };
 
     private static string SayView(BoundView view)
     {
@@ -279,19 +572,26 @@ public static partial class BoardSpec
             case BoundGridView grid:
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
-                    .Select(c => $"{c.Header} toned {(c.Tone == ShapedTone.Sign ? "by its sign" : "below zero")}").ToList();
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}.";
+                    .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
+                var shown0 = (BoardGridView)grid.View;
+                var drawn = string.Concat(GridTrends.Said(shown0.Trends, grid.Spec, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot)
+                    .Concat(GridHighlighting.Said(shown0.Highlight, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot)).Select(said => $"; {said}"));
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{drawn}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
                 if (layout.Rows.Count > 0)
-                    parts.Add($"rows {And(layout.Rows.Select(f => f.Field))}");
+                    parts.Add($"rows {And(layout.Rows.Select(f => PlacedAs(layout, f.Field)))}");
                 if (layout.Columns.Count > 0)
-                    parts.Add($"columns {And(layout.Columns.Select(f => f.Field))}");
+                    parts.Add($"columns {And(layout.Columns.Select(f => PlacedAs(layout, f.Field)))}");
                 if (layout.Filters.Count > 0)
-                    parts.Add($"filtered by {And(layout.Filters.Select(f => f.Field))}");
-                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(v => $"{v.Aggregation} of {v.Field}"))}");
+                    parts.Add($"filtered by {And(layout.Filters.Select(f => PlacedAs(layout, f.Field)))}");
+                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(Summarized))}");
                 return $"{named} is a pivot of {(pivot.Source is { } snapshot ? Count(snapshot.Snapshot.RowCount, "row") : "a report")} of {pivot.Input}: {string.Join("; ", parts)}.";
+            case BoundChartView { Refusal: not null, Waits: { } waits }:
+                return $"{named} is a chart, a 3D surface drawn once a selection narrows its rows, and until then in its place: {waits.Shown} Every row together is refused: {waits.Reason}";
+            case BoundChartView { Reading: { Surface: { } surface, Title: var surfaceTitle } }:
+                return $"{named} is a chart. {SurfaceMesh.Summary(surface, surfaceTitle, null)}";
             case BoundChartView chart:
                 ChartScene scene;
                 try
@@ -302,11 +602,49 @@ public static partial class BoardSpec
                 {
                     return $"{named} is a chart that cannot be drawn: {e.Message}";
                 }
-                return $"{named} is a chart. {ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, chart.Reading.Title)}";
+                // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
+                var titled = string.Join(": ", new[] { chart.Reading.Title, string.Join(" › ", chart.Reading.Opened) }.Where(text => text.Length > 0));
+                string[] opens = chart.Reading.OpensInto.Count == 0 ? [] : [$"A click on a bar opens it into {string.Join(", then ", chart.Reading.OpensInto)}."];
+                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, titled), .. chart.Reading.Remarks, .. opens, .. chart.Reading.PeriodsInWords(chart.Thinned), .. chart.Reading.OtherNamesInWords()]);
+            case BoundPivotChartView { View: BoardPivotChartView { Chart: var ofPivot } }:
+                return $"{named} is the chart of pivot {ofPivot.Pivot}, in {(ofPivot.Lines ? "lines" : ofPivot.Stack ? "stacked bars" : "bars")}{(ofPivot.Down ? ", laid across" : "")}"
+                    + $"{(ofPivot.ByValue ? ", placed by value" : "")}, and follows it.";
+            case BoundFigureView { Figure: var figure }:
+                // What a part took from the figure is said with the rest of it, so that what the AI left out is seen.
+                var tone = figure.Tone is { } sign ? $", {Toned(sign == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}" : "";
+                var said = new List<string> { SayPart(figure) + tone };
+                said.AddRange(figure.Compare.Select(one => $"compared with {one.Label}, {SayPart(one)}{(one.Tone is { } rise ? $", the difference {Toned(rise)}" : "")}"));
+                if (figure.Trend is { } trend)
+                    said.Add($"its trend along {FigureSpec.TrendAxis(trend.By, trend.Every)}, {SayPart(trend)}");
+                return $"{named} is a figure: {string.Join("; ", said)}.";
+            case BoundSheetView sheet:
+                return $"{named} is {SheetSaid.Say(sheet)}";
             default:
-                return $"{named}.";
+                throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}.");
         }
     }
+
+    private static string SayPart(FigurePart part)
+    {
+        if (part.Per is not { } per)
+            return SayMeasure(part);
+        // Two over the same rows are said once: `Sum of profit / Sum of revenue over trades (quarter: Q4)`.
+        return per.Data != part.Data || FigureSpec.WhereText(per.Where) != FigureSpec.WhereText(part.Where)
+            ? $"{SayMeasure(part)} / {SayMeasure(per)}"
+            : FigureSpec.NameOf(part) + OverRows(part);
+    }
+
+    private static string SayMeasure(FigureMeasure measure) => FigureSpec.MeasureName(measure) + OverRows(measure);
+
+    private static string OverRows(FigureMeasure measure) => $" over {measure.Data}{(measure.Where.Count == 0 ? "" : $" ({FigureSpec.WhereText(measure.Where)})")}";
+
+    private static string Toned(DifferenceTone tone) => tone switch
+    {
+        DifferenceTone.Sign => "toned by its sign",
+        DifferenceTone.Negative => "toned below zero",
+        DifferenceTone.Reversed => "toned as a loss where it rises",
+        _ => throw new InvalidOperationException($"Internal: the tone {tone}."),
+    };
 
     /// <summary>
     /// The rows an AI wrote for <paramref name="input"/> (ADR-0720): each an array of its values in the order the input
@@ -414,433 +752,9 @@ public static partial class BoardSpec
     }
 
     /// <summary>A decimal's digits without trailing zeros, as the Script Core writes a canonical decimal.</summary>
-    private static string Canonical(decimal value)
+    internal static string Canonical(decimal value)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
         return text.Contains('.', StringComparison.Ordinal) ? text.TrimEnd('0').TrimEnd('.') : text;
     }
-
-    private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {noun}{(count == 1 ? "" : "s")}");
-
-    private static string And(IEnumerable<string> items)
-    {
-        var list = items.ToList();
-        return list.Count switch
-        {
-            0 => "nothing",
-            1 => list[0],
-            _ => $"{string.Join(", ", list.Take(list.Count - 1))} and {list[^1]}",
-        };
-    }
-
-    private const string Schema = """
-        {
-          "type": "object",
-          "required": ["board", "data"],
-          "additionalProperties": false,
-          "properties": {
-            "board": {
-              "type": "object",
-              "description": "The Board, as it is saved and run again.",
-              "required": ["version", "inputs", "views", "layout"],
-              "additionalProperties": false,
-              "properties": {
-                "version": { "const": 1 },
-                "title": { "type": "string" },
-                "inputs": {
-                  "type": "object",
-                  "description": "Each input by name, its columns declared as the capability said its shape.",
-                  "additionalProperties": {
-                    "type": "object",
-                    "required": ["columns"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "columns": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                          "type": "object",
-                          "required": ["name", "type"],
-                          "additionalProperties": false,
-                          "properties": {
-                            "name": { "type": "string" },
-                            "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] }
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "views": {
-                  "type": "array",
-                  "minItems": 1,
-                  "items": {
-                    "type": "object",
-                    "required": ["id"],
-                    "additionalProperties": false,
-                    "description": "One of grid, pivot and chart.",
-                    "properties": {
-                      "id": { "type": "string" },
-                      "title": { "type": "string" },
-                      "grid": {
-                        "type": "object",
-                        "required": ["data", "columns"],
-                        "additionalProperties": false,
-                        "properties": {
-                          "data": { "type": "string", "description": "The input it shows." },
-                          "columns": {
-                            "type": "array",
-                            "minItems": 1,
-                            "items": {
-                              "type": "object",
-                              "required": ["column"],
-                              "additionalProperties": false,
-                              "properties": {
-                                "column": { "type": "string" },
-                                "header": { "type": "string" },
-                                "format": {
-                                  "type": "string",
-                                  "description": "An Excel format code; a decimal or double column always gives one, as its places are yours to choose."
-                                },
-                                "tone": {
-                                  "enum": ["sign", "negative"],
-                                  "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's."
-                                },
-                                "width": { "type": "number" },
-                                "pinned": { "type": "boolean" }
-                              }
-                            }
-                          },
-                          "sorts": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } }
-                            }
-                          },
-                          "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }
-                        }
-                      },
-                      "pivot": {
-                        "type": "object",
-                        "required": ["data", "layout"],
-                        "additionalProperties": false,
-                        "properties": {
-                          "data": { "type": "string", "description": "The input it pivots." },
-                          "layout": { "$ref": "#/$defs/pivotLayout" }
-                        }
-                      },
-                      "chart": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": ["version", "axis", "series"],
-                        "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. A chart draws no bars.",
-                        "properties": {
-                          "version": { "const": 1, "description": "The version of the Chart Spec." },
-                          "title": { "type": "string", "description": "The chart's title." },
-                          "axis": { "$ref": "#/$defs/axis" },
-                          "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
-                          "notes": {
-                            "type": "array",
-                            "items": { "type": "string" },
-                            "description": "Lines said under the chart, such as the data's source."
-                          }
-                        }
-                      }
-                    }
-                  }
-                },
-                "layout": {
-                  "type": "array",
-                  "minItems": 1,
-                  "description": "Rows of views, each view placed once.",
-                  "items": {
-                    "type": "object",
-                    "required": ["views"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "views": { "type": "array", "items": { "type": "string" } },
-                      "widths": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
-                      "height": { "type": "number" }
-                    }
-                  }
-                },
-                "links": {
-                  "type": "array",
-                  "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects.",
-                  "items": {
-                    "type": "object",
-                    "required": ["from", "to", "on"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "from": { "type": "string" },
-                      "to": { "type": "array", "items": { "type": "string" } },
-                      "on": { "type": "array", "items": { "type": "string" } }
-                    }
-                  }
-                },
-                "outputs": {
-                  "type": "object",
-                  "description": "What the user hands on from a grid's selected rows, only when they press its confirm.",
-                  "additionalProperties": {
-                    "type": "object",
-                    "required": ["from", "on", "confirm"],
-                    "additionalProperties": false,
-                    "properties": {
-                      "from": { "type": "string" },
-                      "on": { "type": "array", "items": { "type": "string" } },
-                      "confirm": { "type": "string" }
-                    }
-                  }
-                }
-              }
-            },
-            "data": {
-              "type": "object",
-              "description": "Each input by name: the Data Handle it is bound to now, or its rows.",
-              "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "array" } }] }
-            },
-            "reset": {
-              "type": "array",
-              "items": { "type": "string" },
-              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort."
-            }
-          },
-          "$defs": {
-            "axis": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["values"],
-              "properties": {
-                "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are." },
-                "title": { "type": "string" },
-                "scale": {
-                  "enum": ["proportional", "categories", "logarithmic"],
-                  "description": "How positions are placed; by default labels are categories and the rest proportional."
-                },
-                "packed": {
-                  "type": "boolean",
-                  "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped."
-                }
-              }
-            },
-            "series": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["id", "name", "kind", "data", "x"],
-              "properties": {
-                "id": { "type": "string", "description": "Its identity, unique in the chart." },
-                "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "observation", "priceRange"] },
-                "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
-                "x": { "type": "string", "description": "The column of its positions across." },
-                "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
-                "open": { "type": "string", "description": "A priceRange's open column, optional." },
-                "high": { "type": "string", "description": "A priceRange's high column." },
-                "low": { "type": "string", "description": "A priceRange's low column." },
-                "close": { "type": "string", "description": "A priceRange's close column." },
-                "volume": { "type": "string", "description": "A priceRange's volume column, optional." },
-                "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
-                "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
-                "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
-                "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
-                "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
-                "colour": { "$ref": "#/$defs/colour" },
-                "size": { "$ref": "#/$defs/size" },
-                "key": { "type": "string", "description": "An observation's column of node keys, which its edges name." },
-                "edges": { "$ref": "#/$defs/edges" },
-                "tooltip": {
-                  "type": "array",
-                  "items": { "type": "string" },
-                  "description": "An observation's columns its tooltip says beside its values, such as a node's probability; no other column is said."
-                },
-                "interval": {
-                  "$ref": "#/$defs/interval",
-                  "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed."
-                },
-                "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." }
-              }
-            },
-            "interval": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["lower", "upper", "meaning"],
-              "properties": {
-                "lower": { "type": "string", "description": "The column of each row's lower bound." },
-                "upper": { "type": "string", "description": "The column of each row's upper bound." },
-                "meaning": {
-                  "type": "string",
-                  "description": "What the bounds are, such as 95% CI, ±1σ or Bid–Ask; said in the legend and the tooltip."
-                },
-                "style": {
-                  "enum": ["whiskers", "band"],
-                  "description": "Whiskers at each point, or a level's band joining neighbours; by default whiskers."
-                }
-              }
-            },
-            "edges": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["data", "from", "to"],
-              "description": "An observation's edges, from a table of its own: each a line between two nodes, which stand where their points do. Nothing is laid out.",
-              "properties": {
-                "data": { "type": "string", "description": "The Data Handle of the edges' table." },
-                "from": { "type": "string", "description": "Its column of the keys edges start at." },
-                "to": { "type": "string", "description": "Its column of the keys edges end at." }
-              }
-            },
-            "colour": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["column", "scale"],
-              "description": "An observation's colour read from a column, in bands; its colour bar is always drawn. Never a colour value.",
-              "properties": {
-                "column": { "type": "string", "description": "The column of one value a point." },
-                "scale": {
-                  "enum": ["sequential", "diverging"],
-                  "description": "sequential from the lowest to the highest; diverging from a centre."
-                },
-                "centre": { "type": "number", "description": "A diverging scale's value that means nothing, such as 0 for a P&L or 1 for a ratio." },
-                "title": { "type": "string", "description": "What the values are; by default the column's name." }
-              }
-            },
-            "size": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["column"],
-              "description": "An observation's size read from a column, its area in proportion to the value; its key is always drawn.",
-              "properties": {
-                "column": { "type": "string", "description": "The column of one value a point, never negative." },
-                "title": { "type": "string", "description": "What the values are; by default the column's name." }
-              }
-            },
-            "pivotLayout": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["version"],
-              "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
-              "properties": {
-                "version": { "enum": [1, 2], "description": "2 where a field has a labelFilter or a valueFilter; else 1." },
-                "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
-                "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
-                "subtotalsAtTop": { "type": "boolean" },
-                "grandTotalRow": { "type": "boolean" },
-                "grandTotalColumn": { "type": "boolean" },
-                "repeatItemLabels": { "type": "boolean" },
-                "filters": {
-                  "type": "array",
-                  "items": { "$ref": "#/$defs/pivotField" },
-                  "description": "Fields that narrow the whole report, by the items they hide."
-                },
-                "rows": { "type": "array", "items": { "$ref": "#/$defs/pivotField" }, "description": "Fields down the rows, outermost first." },
-                "columns": {
-                  "type": "array",
-                  "items": { "$ref": "#/$defs/pivotField" },
-                  "description": "Fields across the columns, outermost first."
-                },
-                "values": { "type": "array", "items": { "$ref": "#/$defs/pivotValue" } }
-              }
-            },
-            "pivotField": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["field"],
-              "properties": {
-                "field": { "type": "string", "description": "The input column it groups by." },
-                "sort": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "direction": { "enum": ["ascending", "descending"] },
-                    "byValue": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Sorts by this value field, counted from 0 in values; without it, by the labels."
-                    }
-                  }
-                },
-                "subtotals": { "type": "boolean", "description": "By default true." },
-                "collapsed": { "type": "boolean", "description": "Its items shown closed; by default false." },
-                "hiddenItems": { "type": "array", "items": { "$ref": "#/$defs/pivotItem" }, "description": "Items left out of the report." },
-                "labelFilter": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["comparison", "value"],
-                  "description": "Keeps the items whose labels compare so; the layout is then version 2, and the field has no hiddenItems.",
-                  "properties": {
-                    "comparison": {
-                      "enum": [
-                        "equals",
-                        "doesNotEqual",
-                        "beginsWith",
-                        "doesNotBeginWith",
-                        "endsWith",
-                        "doesNotEndWith",
-                        "contains",
-                        "doesNotContain",
-                        "greaterThan",
-                        "greaterThanOrEqual",
-                        "lessThan",
-                        "lessThanOrEqual",
-                        "between",
-                        "notBetween"
-                      ]
-                    },
-                    "value": { "type": "string" },
-                    "value2": { "type": "string", "description": "The second operand of between and notBetween alone." }
-                  }
-                },
-                "valueFilter": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["value", "comparison", "operand"],
-                  "description": "Keeps the items whose figure of a value field compares so, or Top 10's top or bottom; the layout is then version 2, and the field has no hiddenItems and no labelFilter.",
-                  "properties": {
-                    "value": { "type": "integer", "minimum": 0, "description": "The value field, counted from 0 in values." },
-                    "comparison": {
-                      "enum": [
-                        "equals",
-                        "doesNotEqual",
-                        "greaterThan",
-                        "greaterThanOrEqual",
-                        "lessThan",
-                        "lessThanOrEqual",
-                        "between",
-                        "notBetween",
-                        "top",
-                        "bottom"
-                      ]
-                    },
-                    "operand": { "type": "number", "description": "The figure compared with; for top and bottom, how many." },
-                    "operand2": { "type": "number", "description": "The second operand of between and notBetween alone." },
-                    "basis": { "enum": ["items", "percent", "sum"], "description": "What top and bottom count; by default items." }
-                  }
-                }
-              }
-            },
-            "pivotItem": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["kind"],
-              "description": "One item: its kind and its value as invariant text, a date as yyyy-MM-ddTHH:mm:ss; (blank) has no value.",
-              "properties": { "kind": { "enum": ["number", "date", "text", "boolean", "error", "blank"] }, "value": { "type": "string" } }
-            },
-            "pivotValue": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["field"],
-              "properties": {
-                "field": { "type": "string", "description": "The input column it summarises." },
-                "aggregation": {
-                  "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
-                  "description": "By default sum."
-                },
-                "caption": { "type": "string", "description": "Its header; by default Excel's, such as Sum of pnl." },
-                "showValuesAs": { "enum": ["noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal"] },
-                "numberFormat": { "type": "string", "description": "An Excel format code." }
-              }
-            }
-          }
-        }
-        """;
 }

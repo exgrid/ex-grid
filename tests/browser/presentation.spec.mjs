@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, alterPage, circuitQuiet, twoFrames, holdAnswers, settled } from './fixtures.mjs';
 import { painted, sameColour } from './pixels.mjs';
 import { expectActiveDescendant, gridElement } from './keyboard.mjs';
@@ -62,8 +63,11 @@ const PRESETS = {
 function paintedGeometry(page) {
     return grid(page).evaluate((g) => {
         const box = (el) => {
-            const r = el.getBoundingClientRect();
-            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+            // To 1/64 px, which Chrome and Safari lay out in, and between two of which no length of Firefox's, in sixtieths,
+            // falls halfway: a rect is single precision, and Firefox's shows it (32.00003).
+            const [left, top, right, bottom, width, height] = ['left', 'top', 'right', 'bottom', 'width', 'height']
+                .map((side) => Math.round(el.getBoundingClientRect()[side] * 64) / 64);
+            return { left, top, right, bottom, width, height };
         };
         const shown = (selector) => [...g.querySelectorAll(selector)].map(box).find((r) => r.width > 0) ?? null;
         const cell = g.querySelector('.ex-cell');
@@ -198,7 +202,8 @@ test('nothing inside the Viewport transitions or animates (UX-6) @behaviour', as
     expect(offenders).toEqual([]);
 });
 
-test('UX-7 / ADR-0027, ADR-0029: under forced colors every Cell State and Row Kind stays tellable without its background, on /cells @behaviour', async ({ page }) => {
+test('UX-7 / ADR-0027, ADR-0029: under forced colors every Cell State and Row Kind stays tellable without its background, on /cells @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Safari has no forced colours: Playwright answers the media query there, and nothing discards a ground');
     await page.emulateMedia({ forcedColors: 'active' });
     await page.goto('/cells');
     await expect(grid(page).locator('.ex-row').first()).toBeVisible();
@@ -417,6 +422,45 @@ test('the Modified mark is a triangle in the top right corner alone, in the colo
     expect(position).toBe('sticky');
 });
 
+// The Generated mark (ADR-0893): a value an AI wrote is told from one the user changed by the mark's shape, not by its colour
+// alone. The star is 9px, a pixel in from the corner; each arm is about a pixel wide halfway out, so what lies between two arms
+// is the cell's ground, which a triangle, a square or a disc in that corner would cover.
+test('the Generated mark is a four-pointed star in the top right corner, in the colour its token names (UX-20, ADR-0893) @behaviour', async ({ page }) => {
+    await page.goto('/board-asked');
+    const list = page.locator(`[data-ex-view="list"]`);
+    const team = (id) => list.locator('.ex-viewport [role=row]').filter({ has: page.getByText(id, { exact: true }) }).locator('[aria-colindex="3"]');
+    await list.getByRole('button', { name: 'Have the AI fill in Team' }).click();
+    await page.locator('#answer').click();
+    await expect(team('C-1')).toHaveClass(/ex-state-generated/);
+    await expect(team('C-5')).not.toHaveClass(/ex-state-/);
+    // Out of the cells, so that no row is painted as the pointer's.
+    await page.mouse.move(0, 0);
+    await alterPage(page, () => {
+        document.body.style.setProperty('--ex-state-generated-mark', 'rgb(0, 160, 0)');
+        return () => document.body.style.removeProperty('--ex-state-generated-mark');
+    });
+
+    const centre = (box) => [box.x + box.width - 5.5, box.y + 5.5];
+    const from = (dx, dy) => (box) => { const [x, y] = centre(box); return [x + dx, y + dy]; };
+    const star = { centre: from(0, 0), 'the arm up': from(0, -2), 'the arm right': from(2, 0), 'the arm down': from(0, 2), 'the arm left': from(-2, 0) };
+    const ground = {
+        'between up and right': from(3, -3), 'between right and down': from(3, 3), 'between down and left': from(-3, 3), 'between left and up': from(-3, -3),
+        'the top edge, halfway': (box) => [box.x + box.width / 2, box.y + 1.5],
+        'the right edge, halfway': (box) => [box.x + box.width - 1.5, box.y + box.height / 2],
+    };
+    // The same spots of a cell nobody has filled in, so that the column's rule is in both and only the mark can differ.
+    const read = async (id, spots) => {
+        const box = await team(id).boundingBox();
+        const region = await painted(page, box);
+        return Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, region.at(...at(box))]));
+    };
+    const [marked, beside, plain] = [await read('C-1', star), await read('C-1', ground), await read('C-5', { ...star, ...ground })];
+    expect(sameColour(marked.centre, [0, 160, 0], 8), `the centre takes its token's colour: ${marked.centre}`).toBe(true);
+    // An arm is narrower than a pixel at its edges, so it is judged by being green, not by the token's exact colour.
+    for (const name of Object.keys(star)) expect(sameColour(marked[name], plain[name], 60), `${name}: ${marked[name]} against ${plain[name]}`).toBe(false);
+    for (const name of Object.keys(ground)) expect(sameColour(beside[name], plain[name], 2), `${name}: ${beside[name]} against ${plain[name]}`).toBe(true);
+});
+
 test('under a dark scheme the untouched grid stays readable (UX-8) @behaviour', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open(page);
@@ -474,6 +518,9 @@ test('inside an RTL ancestor the grid stays an LTR island (DIR-2) @behaviour', a
     expect(headers[0]).toBeLessThan(headers[1]);
 });
 
+// How far a letter's box may reach into the next one's: WebKit answers it in whole pixels, Chromium within half of one.
+const LETTER_PX = 1;
+
 /** The Arabic Trader on /features — عمر, three letters — read where it is painted: its cell's
  * box, the Trader header's, and each letter's box in logical order, from the text itself. */
 function arabicLayout(page) {
@@ -516,8 +563,8 @@ test('DIR-3 / ADR-0031: an Arabic value reads right to left inside its cell, and
         // The value reads right to left: its first letter, ع, stands rightmost, its last, ر,
         // leftmost — the bidi algorithm inside an LTR context, as Excel shows it.
         const [first, second, third] = layout.letters;
-        expect(first.left, `${when}: ع stands right of م`).toBeGreaterThanOrEqual(second.right - 0.5);
-        expect(second.left, `${when}: م stands right of ر`).toBeGreaterThanOrEqual(third.right - 0.5);
+        expect(first.left, `${when}: ع stands right of م`).toBeGreaterThanOrEqual(second.right - LETTER_PX);
+        expect(second.left, `${when}: م stands right of ر`).toBeGreaterThanOrEqual(third.right - LETTER_PX);
         // Every letter is inside its cell.
         for (const letter of layout.letters) {
             expect(letter.left, when).toBeGreaterThanOrEqual(layout.cell.left);
@@ -649,86 +696,25 @@ test('the Blazor error UI never appears (CON-5) @blazor', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// UX-4 (ADR-0029): the classes the core paints under its root are exactly ADR-0029's — the stable
-// table, the internal list with what later ADRs entered in either there, and the internal names,
-// prefixes and families its section of 2026-10-11 lists. Transcribed from the ADR, never from the
-// stylesheet or the markup: a class the grid paints that nothing names is one a Wrapper could take
-// for a contract, or one no decision ever made, and it fails the walk by name.
+// UX-4 (ADR-0029): the classes the core paints under its root are the ones ADR-0029 gives, in the
+// stable table or as internal. Read from the ADR, never from the stylesheet or the markup: a class the
+// grid paints that nothing names is one a Wrapper could take for a contract, or one no decision ever
+// made, and it fails the walk by name. Layer 1 holds every class the core's source writes to the same
+// names (packages/core/test/class-names.test.ts); the walk judges what is worn as the grid runs.
 
-/** ADR-0029's stable table, with the entries added there by ADR-0043, ADR-0050/0051, ADR-0052,
- * ADR-0068 and ADR-0125. */
-const STABLE_CLASSES = [
-    'ex-grid', 'ex-loading',
-    'ex-header', 'ex-header-cell', 'ex-header-group',
-    'ex-align-left', 'ex-align-center', 'ex-align-right',
-    'ex-row', 'ex-placeholder', 'ex-row-group', 'ex-row-total', 'ex-row-stripe',
-    'ex-cell', 'ex-cell-numeric', 'ex-pinned',
-    'ex-state-stale', 'ex-state-missing', 'ex-state-error', 'ex-state-modified',
-    'ex-tone-positive', 'ex-tone-negative',
-    'ex-formula-bar-borrowed', 'ex-changed',
-    'ex-range', 'ex-focus',
-    'ex-action', 'ex-interactive', 'ex-action-chosen',
-    'ex-mark', 'ex-mark-all',
-    'ex-editor', 'ex-editing',
-    'ex-resize-guide', 'ex-drop-indicator',
-    'ex-row-heading', 'ex-headings-corner', 'ex-formula-bar', 'ex-name-box', 'ex-fill-handle',
-    'ex-size-tip',
-];
+const ADR_0029 = readFileSync(
+    new URL('../../docs/adr/0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md', import.meta.url), 'utf8');
 
-/** ADR-0029's internal list, with the entries added there by ADR-0050/0051, ADR-0057, ADR-0058,
- * ADR-0130, ADR-0170 and ADR-0008 (2026-10-12 and 2026-10-13). */
-const INTERNAL_CLASSES = [
-    'ex-scroller', 'ex-spacer', 'ex-viewport', 'ex-gap', 'ex-selection', 'ex-selection-pinned',
-    'ex-header-groups-pinned', 'ex-focus-row', 'ex-pager', 'ex-status', 'ex-mark-count',
-    'ex-resize-grip', 'ex-menu-button', 'ex-popover', 'ex-popover-list', 'ex-popover-actions',
-    'ex-editor-pinned', 'ex-announce',
-    'ex-summary', 'ex-summary-figure', 'ex-summary-pending', 'ex-summary-declined',
-    'ex-summary-menu', 'ex-summary-menu-item', 'ex-summary-menu-shown', 'ex-summary-menu-tick',
-    'ex-formula-bar-text', 'ex-name-box-form', 'ex-fill-target',
-    'ex-completion', 'ex-completion-list', 'ex-completion-item', 'ex-completion-selected', 'ex-completion-hint',
-    'ex-point', 'ex-range-single',
-    'ex-reference-outline', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `ex-reference-${n}`),
-    'ex-reference-text', 'ex-reference-text-line', 'ex-reference-text-cell', 'ex-reference-text-bar',
-    'ex-reference-text-shown', 'ex-reference-pointed',
-    'ex-pointed-at', 'ex-point-dashes',
-    'ex-copied-range',
-    // ADR-0029, "The classes UX-4's walk found unnamed" (2026-10-11): internal, every one.
-    'ex-ceiling-probe', 'ex-focus-wrap', 'ex-hashes', 'ex-hover-row', 'ex-message', 'ex-select-all',
-    'ex-value-list', 'ex-mark-result', 'ex-editor-away', 'ex-point-on-reference',
-    'ex-key-field', 'ex-key-field-layer', 'ex-key-field-held', 'ex-key-field-composing',
-    // The same section: the selection's tint and the pinned shade layer (ADR-0206).
-    'ex-range-tint', 'ex-shade-pinned',
-    // The Focus among several ranges (ADR-0008 of 2026-10-12, entered in ADR-0029).
-    'ex-focus-among-ranges',
-    // The Heading Mark (ADR-0008 of 2026-10-13, entered in ADR-0029): each box, the edge its line is
-    // on, the header band's pinned layer and the Row Headings' layer.
-    'ex-heading-mark', 'ex-heading-mark-column', 'ex-heading-mark-row', 'ex-heading-marks-pinned', 'ex-heading-marks-rows',
-    'ex-heading-marked', 'ex-heading-whole', 'ex-heading-state', 'ex-headings-corner-marked',
-    // A Blazor Chrome's Razor fragment, moved into its slot (ADR-0410), and a paste waiting for its answer (ADR-0240
-    // section 12), both entered in ADR-0029.
-    'ex-razor-slot', 'ex-pasting',
-    // A Reference Outline's grips (ADR-0480, entered in ADR-0029): each edge's strip and corner's square.
-    'ex-reference-grip', 'ex-reference-square',
-    ...['top', 'bottom', 'left', 'right', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'].map((kind) => `ex-reference-grip-${kind}`),
-    // The Focus column band (ADR-0008 of 2026-11-03, entered in ADR-0029).
-    'ex-focus-column',
-    // A compact header's Header Box where the column has no menu button (ADR-0500, entered in ADR-0029).
-    'ex-header-state',
-    // An error's message, told from a description (ADR-0034 of 2026-12-08, entered in ADR-0029).
-    'ex-message-error',
-    // The Grid Element and the rowgroup boxes it owns (ADR-0610, entered in ADR-0029).
-    'ex-table', 'ex-rows',
-    // A heading beside rows or columns left out (ADR-0731, entered in ADR-0029).
-    'ex-heading-gap-before', 'ex-heading-gap-after',
-];
+/** Each class ADR-0029 gives in full. */
+const NAMED_CLASSES = new Set(ADR_0029.match(/(?<![\w-])ex-[a-z][\w-]*\w(?![\w-])/g));
 
-/** The same section's prefixes: every popover part not named above, and every part of Find. */
-const INTERNAL_PREFIXES = ['ex-popover-', 'ex-find-'];
+/** The beginnings its families share: "every class that begins `ex-find-`". */
+const FAMILIES = ADR_0029.match(/(?<=begins `)ex-[\w-]+-(?=`)/g);
 
-/** And its families, generated from a Sheet's document data: the Fill, the Font and the Border
+/** And the classes generated from a Sheet's document data: the Fill, the Font and the Border
  * sides (a side, a style and a colour), each named by its colour as six hex digits; and a Split
  * Fill, named by its two colours, upper-left then lower-right (ADR-0490). */
-const INTERNAL_FAMILIES = [
+const GENERATED = [
     /^ex-lined$/,
     /^ex-fill-[0-9a-f]{6}$/,
     /^ex-fill-[0-9a-f]{6}-[0-9a-f]{6}$/,
@@ -736,13 +722,10 @@ const INTERNAL_FAMILIES = [
     /^ex-l[trbl]-[a-z]+-[0-9a-f]{6}$/,
 ];
 
-const NAMED_CLASSES = new Set([...STABLE_CLASSES, ...INTERNAL_CLASSES]);
-
-/** Whether ADR-0029 names a class: in the stable table, by an internal name, by an internal
- * prefix, or as one of the internal families. */
+/** Whether ADR-0029 names a class: in full, by its family's beginning, or as one of the generated. */
 const named = (name) => NAMED_CLASSES.has(name)
-    || INTERNAL_PREFIXES.some((prefix) => name.startsWith(prefix))
-    || INTERNAL_FAMILIES.some((family) => family.test(name));
+    || FAMILIES.some((beginning) => name.startsWith(beginning))
+    || GENERATED.some((made) => made.test(name));
 
 /**
  * Notes every class worn under a grid root from now until the test ends, the root's own
@@ -935,12 +918,9 @@ test('every class under the root is one ADR-0029 names, stable or internal (UX-4
         'ex-heading-marked', 'ex-heading-whole', 'ex-heading-state', 'ex-headings-corner-marked'];
     expect(reached.filter((name) => !worn.has(name)), 'states the walk set out to reach and did not').toEqual([]);
 
-    // Each kind of name the section lists was met, so none of them is a pattern that matches nothing.
-    const met = (test) => [...worn.keys()].some(test);
-    expect({
-        prefixes: INTERNAL_PREFIXES.filter((prefix) => !met((name) => name.startsWith(prefix) && !NAMED_CLASSES.has(name))),
-        families: INTERNAL_FAMILIES.filter((family) => !met((name) => family.test(name))).map(String),
-    }, 'internal prefixes and families the walk never met').toEqual({ prefixes: [], families: [] });
+    // Each generated kind was met, so none of them is a pattern that matches nothing.
+    expect(GENERATED.filter((made) => ![...worn.keys()].some((name) => made.test(name))).map(String),
+        'generated classes the walk never met').toEqual([]);
 
     const unnamed = [...worn].filter(([name]) => !named(name)).map(([name, where]) => `${name} (${where})`).sort();
     expect(unnamed, 'classes painted under the root that ADR-0029 names nowhere').toEqual([]);

@@ -42,8 +42,9 @@ computes, ExGrid paints, selects, navigates and reports.
   discarded, and said, rather than entered into the new document; handing back the one it raised
   changes nothing.
 - **`Culture`** is the declared culture of a Sheet started empty; a document carries its own.
-- **`PinnedColumnCount`** freezes leading columns. Every row has the same height, and a
-  `RowHeight` at which the full extent would pass the browser's scroll ceiling is refused by name.
+- **`PinnedColumnCount`** freezes leading columns.
+- **`RowHeight`** is the height of a row that has none of its own and holds no taller wrapped text (ADR-0873). One at
+  which the full extent would pass the browser's scroll ceiling is refused by name.
 - **`ShowRowHeadings`, `ShowColumnHeadings` and `ShowFormulaBar`** hide either Heading or the
   Formula Bar. The cells are still addressed `A1`.
 - **`AllowCopyWithHeaders`** puts ExGrid's copy with headers back in the Context Menu. It is off
@@ -309,16 +310,22 @@ the user is told why, and `OnFormatKeyRefused` is raised with the refusal.
 
 ## The Paper and the Ink
 
-A cell's Font, Fill and Borders are painted as recorded: its colour, bold, italic, underline and
+A cell's Font, Fill and Borders are painted as recorded: its typeface and size, its colour, bold, italic, underline and
 strikethrough, its one solid Fill, and a line in each of Excel's thirteen styles on each side, on
 the cells that hold nothing as well when a whole row or column records them. A line is drawn as
 Excel draws it, centred on the gridline in the screen's own pixels, a thick one reaching into both
 cells, over the Fills and under the Selection; where both cells record a line on one edge, the
-upper or left cell's is drawn. Every row keeps its one height, where Excel would raise a row for a
+upper or left cell's is drawn. A row keeps its height, where Excel would raise one for a
 medium or a thick line. A Number Format's colour (`[Red]` and the seven others) is painted in Excel's
 colour for that name, in place of the Font's. A bold number is judged by the bold widths, so one that
 does not fit shows `####` rather than being cut. A cell keeps its Fill and Font while it is edited,
 with the Font's own colour, since the editor shows the Entry and not the formatted Value.
+
+A Font's size is in points against the Workbook's **Normal Font** (ADR-0875), Calibri 11 unless the document or its `.xlsx`
+says otherwise. Text in the Normal Font is painted in the Sheet's own font, and every other size in proportion to it. Each
+font is measured by the browser once per page, and a number is `####` by its own font's widths. A row nobody has sized grows
+to its largest text; a size set on whole columns grows the rows that hold something in them. `FontNames` says which typefaces
+Format Cells and the toolbar offer.
 
 The ground the cells lie on is the **Paper**, Excel's white, and text whose Font colour is
 Automatic is the **Ink**, Excel's black — in every colour scheme, as Excel's cells stay white under
@@ -335,8 +342,8 @@ A recorded colour is the user's choice, so a Paper you darken can make some of t
 
 ## Format Cells
 
-Format Cells sets a Cell Format as Excel's dialog does (ADR-0071): five tabs — Number, Alignment,
-Font, Border and Fill — in Excel's order, opened on the Focus cell's Cell Format, with what differs
+Format Cells sets a Cell Format as Excel's dialog does (ADR-0071): six tabs — Number, Alignment,
+Font, Border, Fill and Protection — in Excel's order, opened on the Focus cell's Cell Format, with what differs
 across the selection shown as Excel shows it. A code typed under Custom is read as the Sheet's
 culture spells codes: under ja-JP `dd-mmm-yy` is the date key's built-in and shows `05-1-26`, while
 `d-mmm-yy` is a code of its own and shows `5-1-26`, as in Excel. OK sets only the parts the user
@@ -352,8 +359,8 @@ It is a popover inside the Sheet's box, which scrolls when the box is small, und
 where it stands, Escape, a press elsewhere, Tab wrapping inside it and the keyboard back on the grid
 as it closes are the grid's. A Chrome that implements `ISheetChrome` and names
 `SheetScriptSlots.FormatCells` draws its contents in Razor from a `SheetFormatCellsView`, every tab's
-controls marked with `SheetScriptSlotAttributes` and no handler of their own; what ExSheet offers is
-in `FormatCellsOffer`, so every Chrome sets the same parts. In a MudBlazor application,
+controls marked with `SheetScriptSlotAttributes` and no handler of their own; the view carries every
+choice ExSheet offers, so every Chrome sets the same parts. In a MudBlazor application,
 [ExSheet.MudBlazor](https://www.nuget.org/packages/ExSheet.MudBlazor)'s `MudSheetChrome` is that
 Chrome: Format Cells in MudBlazor's controls, and ExGrid.MudBlazor's controls in the grid.
 
@@ -416,7 +423,9 @@ Sheet, goes where the keyboard lands. A row or a `ToolbarButton` of yours has a 
 that collide at one level are refused when the toolbar renders. ExSheet's items are `BoldItem`,
 `ItalicItem`, `UnderlineItem`, `StrikethroughItem`, `FontColourItem`, `FillItem`, `BordersItem`,
 `AlignLeftItem`, `AlignCenterItem`, `AlignRightItem`, `NumberFormatItem`, `PercentItem`,
-`CommaItem`, `FormatCellsItem` and `ToolbarSeparator`.
+`CommaItem`, `FormatCellsItem` and `ToolbarSeparator`, and, left out of the default row for its width, `FontNameItem`,
+`FontSizeItem`, `IncreaseFontSizeItem`, `DecreaseFontSizeItem`, `AlignTopItem`, `AlignMiddleItem`, `AlignBottomItem`,
+`DecreaseIndentItem`, `IncreaseIndentItem`, `WrapTextItem`, `MergeCellsItem` and `FreezePanesItem`.
 
 - **The look is the Chrome's.** The built-in Chrome draws plain buttons with inline-SVG pictures.
   `MudSheetChrome` draws MudBlazor's controls. A Chrome of your own implements `ISheetChrome`, names

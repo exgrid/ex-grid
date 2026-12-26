@@ -72,21 +72,28 @@ public sealed partial class Sheet
         if (!adjacent)
         {
             return new FillPlan(new SheetRefusal(SheetRefusalReason.FillShapeNotSupported,
-                $"A fill {direction.ToString().ToLowerInvariant()} from {source} extends it along one axis; {target} does not."), states, null);
+                $"A fill {direction.ToString().ToLowerInvariant()} from {source} extends it along one axis; {target} does not."), states, null, MergedCells);
         }
 
         var length = vertical ? source.RowCount : source.ColumnCount;
         var count = vertical ? target.RowCount : target.ColumnCount;
         // Lines that run the whole axis: a fill down from whole rows, or across from whole columns.
         var wholeAxis = vertical ? source.IsWholeRows : source.IsWholeColumns;
-        var single = source.First == source.Last;
+        var merged = MergedByFill(source, target, vertical, length, out var cut);
+        if (cut is not null) return new FillPlan(cut, states, null, MergedCells);
+        // One Merged Cell is one cell of the pattern, whatever it spans (ADR-0877).
+        var single = source.First == source.Last || MergedCells.At(source.First) == source;
         var held = _cells.Values.Where(c => c.Entry is not null && source.Contains(c.Address)).Take(2).ToList();
         // The source's one Entry, a number: it goes on as a series from a source of several cells.
         var loneNumber = !single && held is [{ Entry.Constant: { Kind: ValueKind.Number } }];
         // Every cell of a source of several cells holds a number, so a line of one cell copies its own.
         var allNumbers = !single && !wholeAxis && Enumerable.Range(0, source.RowCount).All(r => Enumerable.Range(0, source.ColumnCount)
-            .All(c => StateOf(new CellAddress(source.First.Row + r, source.First.Column + c)).Recorded.Entry?.Constant is { Kind: ValueKind.Number }));
-        foreach (var line in LinesToFill(source, target, vertical, wholeAxis))
+            .All(c => new CellAddress(source.First.Row + r, source.First.Column + c) is var cell
+                && (MergedCells.IsCovered(cell) || StateOf(cell).Recorded.Entry?.Constant is { Kind: ValueKind.Number })));
+        var lines = LinesToFill(source, target, vertical, wholeAxis);
+        // Each line writes every cell along it. Judged before one is planned (ADR-0050 item 10).
+        if ((long)lines.Count * count > CellsWritten.Most) return new FillPlan(CellsWritten.Refusal($"Filling {target}"), states, null, MergedCells);
+        foreach (var line in lines)
         {
             CellAddress SourceAt(int i) => vertical
                 ? new CellAddress(source.First.Row + i, source.First.Column + line)
@@ -95,8 +102,10 @@ public sealed partial class Sheet
             // Position along the axis relative to the source's first cell: 0..length-1 is the
             // source; the target is length.. going forward and ..-1 going back.
             var cells = Enumerable.Range(0, length).Select(i => CarriedState(SourceAt(i))).ToArray();
-            var rule = FillRule(cells, SourceAt, copyOnly, wholeAxis, single, loneNumber, allNumbers, out var refusal);
-            if (refusal is not null) return new FillPlan(refusal, [], null);
+            // The pattern is the line's cells less the covered ones, which take nothing but a Cell Format (ADR-0877).
+            int[] kept = [.. Enumerable.Range(0, length).Where(i => !MergedCells.IsCovered(SourceAt(i)))];
+            var rule = FillRule([.. kept.Select(i => cells[i])], place => SourceAt(kept[place]), copyOnly, wholeAxis, single, loneNumber, allNumbers, out var refusal);
+            if (refusal is not null) return new FillPlan(refusal, [], null, MergedCells);
             for (var k = 0; k < count; k++)
             {
                 var x = forward ? length + k : -1 - k;
@@ -105,10 +114,11 @@ public sealed partial class Sheet
                     : new CellAddress(source.First.Row + line, source.First.Column + x);
                 var i = ((x % length) + length) % length;
                 var state = cells[i];
-                states.Add((at, state with { Entry = rule(x, i, at) }));
+                var place = Array.BinarySearch(kept, i);
+                states.Add((at, state with { Entry = place < 0 ? null : rule((x - i) / length * kept.Length + place, place, at) }));
             }
         }
-        return new FillPlan(null, states, wholeAxis ? LevelsOf(source, vertical, forward, length, count) : null);
+        return new FillPlan(null, states, wholeAxis ? LevelsOf(source, vertical, forward, length, count) : null, merged);
     }
 
     /// <summary>
@@ -120,7 +130,8 @@ public sealed partial class Sheet
     /// <param name="Levels">For a fill from whole columns (whole rows), the format each target column
     /// (row) records, written before the cells are settled against it; <see langword="null"/> for any
     /// other fill.</param>
-    internal sealed record FillPlan(SheetRefusal? Refusal, List<(CellAddress Address, CellState State)> States, FillLevels? Levels);
+    /// <param name="Merged">The Sheet's Merged Cells once it is filled (ADR-0877).</param>
+    internal sealed record FillPlan(SheetRefusal? Refusal, List<(CellAddress Address, CellState State)> States, FillLevels? Levels, MergedCells Merged);
 
     /// <summary>The formats a fill from whole columns (<paramref name="Columns"/>) or whole rows writes on its target's columns (rows), by index.</summary>
     internal sealed record FillLevels(bool Columns, IReadOnlyList<(int Index, AxisFormat Level)> Levels);

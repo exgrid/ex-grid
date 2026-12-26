@@ -1,0 +1,113 @@
+@using ExGrid.Data
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+@using ExSheet.Xlsx
+@using Microsoft.AspNetCore.Components.Forms
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
+    @foreach (var file in CsvFiles.All)
+    {
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => OpenAsync(file.Name, _ => CsvFiles.Bytes(file), file.Options)">Open @file.Name</MudButton>
+    }
+    @* Blazor's InputFile, hidden, chosen through the button that labels it. *@
+    <InputFile id="@_inputId" accept=".csv,.tsv,.txt" hidden OnChange="args => OpenOwnAsync(args.File)" />
+    <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Size="Size.Small">Your own</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="SaveAsync">Save as .csv</MudButton>
+    <MudText Typo="Typo.body2" role="status">@_said</MudText>
+</MudStack>
+@if (_kept.Count > 0)
+{
+    <MudList T="string" Dense="true" Class="mb-2">
+        @foreach (var line in _kept)
+        {
+            <MudListItem T="string" Text="@line" />
+        }
+    </MudList>
+}
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" @bind-Workbook="_workbook" Chrome="MudSheetChrome.Default"
+             ViewportHeight="220" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@if (_saved is { } saved)
+{
+    <MudText Typo="Typo.body2" Class="mt-3">
+        @if (saved.Link is not null)
+        {
+            <MudLink Href="@saved.Link" download="@saved.Name" Typo="Typo.body2">Download @saved.Name</MudLink>
+        }
+        It begins:
+    </MudText>
+    <pre style="overflow: auto; font-size: 12px">@saved.FirstLines</pre>
+}
+
+@code {
+    // The largest file this page takes from a user.
+    private const long Largest = 50 << 20;
+
+    // The longest address Chromium takes, which a data: link is.
+    private const int MaxLink = 2 * 1024 * 1024;
+
+    private readonly string _inputId = $"csv-{Guid.NewGuid():N}";
+    private ExSheet _sheet = default!;
+    private WorkbookDocument? _workbook = Expenses.Workbook();
+    private string _said = "Open one of the files, or one of yours. It stays in your browser.";
+    private List<string> _kept = [];
+    private (string Name, string? Link, string FirstLines)? _saved;
+
+    private Task OpenOwnAsync(IBrowserFile file) => OpenAsync(file.Name, token => file.OpenReadStream(Largest, token), null);
+
+    // The read is handed over still to do, and takes its place in the Sheet's order now: what is typed while
+    // the file is read waits, and lands on the Workbook it opens. Escape cancels it while the Sheet says so.
+    private async Task OpenAsync(string name, Func<CancellationToken, Stream> bytes, CsvOpenOptions? options)
+    {
+        CsvOpenResult? read = null;
+        try
+        {
+            var opened = await _sheet.OpenAsync(async token =>
+            {
+                await using var stream = bytes(token);
+                read = await CsvWorkbookReader.ReadAsync(stream, CsvFiles.Culture, options, cancellationToken: token);
+                return read.Document;
+            });
+            _said = opened ? $"Opened {name}." : "The opening was cancelled; the Workbook is as it was.";
+            if (opened)
+                (_kept, _saved) = (CsvFiles.KeptLines(read!.KeptAsText), null);
+        }
+        catch (Exception refused) when (refused is SnapshotException or IOException or SheetRefusedException)
+        {
+            // Nothing opened: a refusal names the line, an IOException is a file over the bytes OpenReadStream allows
+            // here, and a SheetRefusedException is a cell being edited.
+            _said = refused.Message;
+        }
+    }
+
+    // Written from the Sheet shown, as the inputs before the save left it. The other Sheets, the Formulas and the formats
+    // are not in a CSV. A browser application hands the bytes to a link; a server would write them to a response.
+    private async Task SaveAsync()
+    {
+        using var file = new MemoryStream();
+        var name = "";
+        try
+        {
+            await _sheet.SaveAsync(workbook =>
+            {
+                name = $"{workbook.Shown.Name}.csv";
+                return CsvWorkbookWriter.WriteAsync(workbook, file).AsTask();
+            });
+            var bytes = file.ToArray();
+            var link = $"data:text/csv;charset=utf-8;base64,{Convert.ToBase64String(bytes)}";
+            // The link carries the file in its address, which Chromium caps at 2 MB: refused by name, not cut short.
+            _saved = (name, link.Length <= MaxLink ? link : null, CsvFiles.FirstLines(bytes));
+            _said = $"Saved {bytes.Length:N0} bytes{(link.Length <= MaxLink ? "" : ", too many for this page's download link")}.";
+        }
+        catch (Exception refused) when (refused is SheetRefusedException or ExportException)
+        {
+            // A cell being edited, or a text no file can carry, named.
+            _saved = null;
+            _said = refused.Message;
+        }
+    }
+}

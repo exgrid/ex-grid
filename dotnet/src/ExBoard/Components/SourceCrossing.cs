@@ -14,7 +14,7 @@ namespace ExBoard.Components;
 /// named it for the same input; one dropped and handed in again is numbered anew, so a number the browser let go is
 /// never named again, in whichever order the browser's release and .NET's next message cross.
 /// </summary>
-/// <remarks>A source a pivot view reads makes a Pivot Source the browser's pivot asks through .NET
+/// <remarks>A source a pivot view or a Figure View reads makes a Pivot Source the browser's pivot asks through .NET
 /// (<see cref="BoardSource.Pivot"/>, ADR-0370 section 3). The browser makes one each time the view's narrowing changes,
 /// at once, so it is told the fields and what such a source answers with the number: they are read from the one the
 /// source makes over every row, which answers the first pivot the browser makes over every row.</remarks>
@@ -49,9 +49,9 @@ internal sealed class SourceCrossing
                 number = ++_last;
                 _held[number] = held;
             }
-            // Declared once per number, as a Board that pivots the input first names it: a later Board sharing the
-            // declaration may add the pivot.
-            if (!_pivots.ContainsKey(number) && source.Pivot is { } pivot && board.Views.OfType<BoardPivotView>().Any(view => view.Input == input))
+            // Declared once per number, as a Board that pivots the input, or shows a figure of it (ADR-0760), first names
+            // it: a later Board sharing the declaration may add the view.
+            if (!_pivots.ContainsKey(number) && source.Pivot is { } pivot && board.Views.Any(view => view is BoardPivotView or BoardFigureView && view.Data.Contains(input)))
             {
                 var whole = pivot([]) ?? throw new InvalidOperationException($"The source of input '{input}' made no Pivot Source.");
                 _pivots[number] = Members(whole);
@@ -67,6 +67,7 @@ internal sealed class SourceCrossing
                 json.WriteRawValue(members);
             else
                 json.WriteNullValue();
+            json.WriteBoolean("within", source.PivotWithin is not null);
             json.WriteEndObject();
         }
         json.WriteEndObject();
@@ -80,19 +81,21 @@ internal sealed class SourceCrossing
         ? held
         : throw new InvalidOperationException($"Internal: the browser names source {number}, which .NET never sent or the browser let go.");
 
-    /// <summary>A Pivot Source over the rows of source <paramref name="number"/> that <paramref name="narrowing"/> lets
-    /// through: the one made as the source was numbered, for the first over every row, and one the source makes for
+    /// <summary>A Pivot Source over the rows of source <paramref name="number"/> that <paramref name="narrowing"/> and
+    /// <paramref name="ranges"/> let through: the one made as the source was numbered, for the first over every row, and one the source makes for
     /// every other.</summary>
-    public PivotSource PivotOver(int number, IReadOnlyList<LinkCondition> narrowing)
+    public PivotSource PivotOver(int number, IReadOnlyList<LinkCondition> narrowing, IReadOnlyList<BoardRange> ranges)
     {
         var held = this[number];
         if (!_pivots.ContainsKey(number))
             throw new InvalidOperationException($"Internal: the browser made a pivot over source {number}, which .NET declared none for.");
         // The one over every row is the first pivot's, or nobody's: never held past the first pivot made.
-        if (_unclaimed.Remove(number, out var whole) && narrowing.Count == 0)
+        if (_unclaimed.Remove(number, out var whole) && narrowing.Count == 0 && ranges.Count == 0)
             return whole;
         var pivot = held.Source.Pivot ?? throw new InvalidOperationException($"Internal: source {number} makes no Pivot Source.");
-        var made = pivot(narrowing) ?? throw new InvalidOperationException($"The source of input '{held.Input}' made no Pivot Source.");
+        var within = ranges.Count == 0 ? null
+            : held.Source.PivotWithin ?? throw new InvalidOperationException($"Internal: source {number} executes no range.");
+        var made = (within is null ? pivot(narrowing) : within(narrowing, ranges)) ?? throw new InvalidOperationException($"The source of input '{held.Input}' made no Pivot Source.");
         // The browser's pivot reads the one declaration: a source made with other fields or answers is refused by name.
         if (Members(made) != _pivots[number])
         {

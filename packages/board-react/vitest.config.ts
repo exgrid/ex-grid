@@ -14,9 +14,13 @@ export default defineConfig({
             '@ex-grid/core': source('core'),
             '@ex-grid/data': source('data'),
             '@ex-grid/pivot': source('pivot'),
+            '@ex-grid/pivot-chart': source('pivot-chart'),
             '@ex-grid/pivot-engine': source('pivot-engine'),
             '@ex-grid/pivot-react': source('pivot-react'),
             '@ex-grid/react': source('react'),
+            '@ex-grid/sheet': source('sheet'),
+            '@ex-grid/sheet-engine': source('sheet-engine'),
+            '@ex-grid/sheet-react': source('sheet-react'),
         },
     },
 });

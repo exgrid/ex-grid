@@ -7,4 +7,12 @@ namespace ExGrid;
 /// </summary>
 public sealed record GridFilter(
     IReadOnlyDictionary<string, FilterSpec> Columns,
-    object? Opaque = null);
+    object? Opaque = null)
+{
+    /// <summary>What the row's cells are searched for (ADR-0852), combined with the columns by And; null for none.</summary>
+    public GridSearch? Search { get; init; }
+
+    /// <summary>Conditions across columns (ADR-0855): a group joined by And or Or, which may hold groups. Combined with the
+    /// columns and the Search by And; null for none.</summary>
+    public FilterGroup? Where { get; init; }
+}

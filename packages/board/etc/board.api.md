@@ -4,19 +4,32 @@
 
 ```ts
 
+import { AggregateResult } from '@ex-grid/data';
+import { Aggregation } from '@ex-grid/data';
 import { AxisScale } from '@ex-grid/chart';
+import type { AxisValues } from '@ex-grid/chart';
 import { BoardInput } from '@ex-grid/data';
+import { CellAddress } from '@ex-grid/sheet-engine';
+import { CellFormatChange } from '@ex-grid/sheet-engine';
+import { CellRange } from '@ex-grid/sheet-engine';
 import { ChartChrome } from '@ex-grid/chart';
 import { ChartHandle } from '@ex-grid/chart';
 import { ChartOptions } from '@ex-grid/chart';
+import type { ChartPeriod } from '@ex-grid/chart';
+import { ChartPointRows } from '@ex-grid/chart';
 import { ChartRange } from '@ex-grid/chart';
 import type { ChartSourceAnswer } from '@ex-grid/chart';
 import type { ChartSourceQuery } from '@ex-grid/chart';
 import { ChartSourceReading } from '@ex-grid/chart';
 import { ChartSpecReading } from '@ex-grid/chart';
+import { ComputedColumn } from '@ex-grid/data';
+import { ComputedSnapshot } from '@ex-grid/data';
+import { ConditionalFormat } from '@ex-grid/sheet-engine';
 import { DataShape } from '@ex-grid/data';
 import { DataShapeColumn } from '@ex-grid/data';
+import { Entry } from '@ex-grid/sheet-engine';
 import { FetchingGridSource } from '@ex-grid/core';
+import { FormatCode } from '@ex-grid/core';
 import { GridChrome } from '@ex-grid/core';
 import { GridColumn } from '@ex-grid/core';
 import { GridHandle } from '@ex-grid/core';
@@ -27,23 +40,59 @@ import { GridSource } from '@ex-grid/core';
 import { GridViewState } from '@ex-grid/core';
 import { InMemoryGridSource } from '@ex-grid/core';
 import { JsonValue } from '@ex-grid/data';
+import { NumberFormat } from '@ex-grid/sheet-engine';
 import { PivotChrome } from '@ex-grid/pivot';
 import { PivotFieldItem } from '@ex-grid/pivot-engine';
 import { PivotHandle } from '@ex-grid/pivot';
 import { PivotLayout } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
 import { PivotViewOptions } from '@ex-grid/pivot';
+import { RowKind } from '@ex-grid/core';
+import { SelectedPoint } from '@ex-grid/chart';
 import type { ShapedSource } from '@ex-grid/data';
+import { SheetChrome } from '@ex-grid/sheet';
+import { SheetHandle } from '@ex-grid/sheet';
+import { SheetMoment } from '@ex-grid/sheet-engine';
+import { SheetOptions } from '@ex-grid/sheet';
+import { Sketch } from '@ex-grid/chart';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 import { SnapshotKind } from '@ex-grid/data';
+import { SurfaceHandle } from '@ex-grid/chart';
+import { SurfaceOptions } from '@ex-grid/chart';
 import { TemporalLike } from '@ex-grid/core';
+import { Value } from '@ex-grid/sheet-engine';
+import { Workbook } from '@ex-grid/sheet-engine';
+import { WorkbookDocument } from '@ex-grid/sheet-engine';
 
 // @public
-export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options?: Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'>): BoardSpecAnswer;
+export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> {
+    readonly asks?: boolean;
+    readonly figures?: boolean;
+    readonly width?: number;
+}
+
+// @public
+export function answerBoardSpec(json: string, tables: (handle: string) => Snapshot | undefined, options?: AnswerBoardOptions): BoardSpecAnswer;
 
 // @public
 export function answerDescribeData(json: string, tables: (handle: string) => Snapshot | undefined): DataDescriptionAnswer;
+
+// @public
+export function answerReadSheet(json: string, bound: BoundBoard): SheetReadingAnswer;
+
+// @public
+export function askColumn(bound: BoundBoard, input: string, column: string, ai: BoardAi, options?: {
+    readonly signal?: AbortSignal;
+    readonly onAnswered?: (asked: AskedColumn) => void;
+}): Promise<AskedColumn>;
+
+// @public
+export interface AskedColumn {
+    readonly answered: number;
+    readonly reason: string | undefined;
+    readonly refused: number;
+}
 
 // @public
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options?: BindBoardOptions): BoundBoard;
@@ -64,27 +113,66 @@ export interface BindBoardThroughOptions extends BindBoardOptions {
 }
 
 // @public
+export interface BoardAi {
+    readonly ask: (ask: BoardAsk, signal: AbortSignal) => Promise<unknown>;
+    readonly batch?: number;
+    readonly parallel?: number;
+    readonly upTo?: number;
+}
+
+// @public
+export interface BoardAnswer {
+    readonly key: readonly BoardValue[];
+    readonly of: string;
+    readonly value: BoardValue;
+}
+
+// @public
+export interface BoardAsk {
+    readonly column: string;
+    readonly input: string;
+    readonly prompt: string;
+    readonly rowCount: number;
+    readonly schema: string;
+}
+
+// @public
 export interface BoardCell {
     readonly view: string;
     readonly width: number;
 }
 
 // @public
+export interface BoardCellRevision {
+    readonly after: string;
+    readonly at: string;
+    readonly before: string;
+    readonly restyled: boolean;
+    readonly sheet: string;
+    readonly view: string;
+}
+
+// @public
 export interface BoardCellsQuery {
     readonly cells: readonly PivotCellItems[];
     readonly layout: PivotLayout;
+    readonly locale?: string;
     readonly narrowing: readonly LinkCondition[];
     readonly on: readonly string[];
+    readonly today?: string;
     readonly view: string;
 }
 
 // @public
 export class BoardChartChange {
-    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale);
+    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened?: readonly string[], sketches?: Iterable<Sketch>, sketchesRemoved?: Iterable<string>);
     readonly hiddenSeries: readonly string[];
     get isNone(): boolean;
+    readonly opened: readonly string[];
     readonly range: ChartRange | undefined;
     readonly scale: AxisScale | undefined;
+    readonly sketches: readonly Sketch[];
+    readonly sketchesRemoved: readonly string[];
 }
 
 // @public
@@ -98,10 +186,20 @@ export interface BoardChartQuery {
 }
 
 // @public
+export interface BoardChartSeries {
+    readonly data: string;
+    readonly x: string | undefined;
+}
+
+// @public
 export interface BoardChartView {
+    readonly axis: AxisValues | undefined;
     readonly data: readonly string[];
     readonly id: string;
+    readonly isSurface: boolean;
     readonly kind: 'chart';
+    readonly series: readonly BoardChartSeries[];
+    readonly shows: ChartPeriod | undefined;
     readonly spec: string;
     readonly title: string;
 }
@@ -114,6 +212,7 @@ export interface BoardChrome {
     readonly chart?: ChartChrome;
     readonly grid?: GridChrome<unknown>;
     readonly pivot?: PivotChrome;
+    readonly sheet?: SheetChrome;
 }
 
 // @public
@@ -132,10 +231,13 @@ export class BoardDiff {
     static readonly empty: BoardDiff;
     fitTo(board: BoardReading): BoardDiffReading;
     readonly grids: ReadonlyMap<string, BoardGridChange>;
+    has(id: string): boolean;
+    readonly inputs: ReadonlyMap<string, BoardEnteredChange>;
     get isEmpty(): boolean;
     readonly pivots: ReadonlyMap<string, BoardPivotChange>;
     static read(json: string): BoardDiff;
     sameAs(other: BoardDiff | undefined): boolean;
+    readonly sheets: ReadonlyMap<string, BoardSheetChange>;
     since(drawn: BoardReading, board: BoardReading): BoardDiffReading;
     toJson(): string;
     static readonly version = 1;
@@ -146,7 +248,9 @@ export class BoardDiff {
 export interface BoardDiffParts {
     readonly charts?: ReadonlyMap<string, BoardChartChange>;
     readonly grids?: ReadonlyMap<string, BoardGridChange>;
+    readonly inputs?: ReadonlyMap<string, BoardEnteredChange>;
     readonly pivots?: ReadonlyMap<string, BoardPivotChange>;
+    readonly sheets?: ReadonlyMap<string, BoardSheetChange>;
 }
 
 // @public
@@ -156,23 +260,65 @@ export interface BoardDiffReading {
 }
 
 // @public
+export class BoardEnteredChange {
+    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>, answered?: ReadonlyMap<string, readonly BoardAnswer[]>);
+    readonly answered: ReadonlyMap<string, readonly BoardAnswer[]>;
+    readonly key: readonly string[];
+    readonly kinds: BoardColumnKinds;
+    readonly rows: readonly BoardEnteredRow[];
+}
+
+// @public
+export interface BoardEnteredRow {
+    readonly key: readonly BoardValue[];
+    readonly values: ReadonlyMap<string, Exclude<BoardValue, null>>;
+}
+
+// @public
+export interface BoardEntry {
+    readonly column: string;
+    readonly row: number;
+    readonly value: Exclude<BoardValue, null> | undefined;
+}
+
+// @public
+export interface BoardFigureView {
+    readonly data: readonly string[];
+    readonly figure: FigureSpecReading;
+    readonly id: string;
+    readonly kind: 'figure';
+    readonly title: string;
+}
+
+// @public
 export const boardGap = 12;
 
 // @public
 export class BoardGridChange {
-    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds?: BoardColumnKinds);
+    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds?: BoardColumnKinds, groups?: BoardGridGroups);
+    readonly groups: BoardGridGroups | undefined;
     readonly hidden: readonly string[];
     readonly kinds: BoardColumnKinds;
     readonly viewState: GridViewState;
 }
 
 // @public
+export class BoardGridGroups {
+    constructor(by: readonly string[], openLevels: number, toggled: Iterable<readonly BoardValue[]>);
+    readonly by: readonly string[];
+    readonly openLevels: number;
+    readonly toggled: readonly (readonly BoardValue[])[];
+}
+
+// @public
 export interface BoardGridView {
     readonly data: readonly string[];
     readonly grid: GridViewSpecReading;
+    readonly highlight: readonly GridHighlight[];
     readonly id: string;
     readonly kind: 'grid';
     readonly title: string;
+    readonly trends: readonly GridTrend[];
 }
 
 // @public
@@ -187,16 +333,22 @@ export function boardInput(board: BoardReading, name: string): BoardInput | unde
 
 // @public
 export interface BoardLink {
+    readonly by: BoardLinkBy;
     readonly from: string;
     readonly on: readonly string[];
     readonly to: readonly string[];
 }
 
 // @public
+export type BoardLinkBy = 'selection' | 'filters';
+
+// @public
 export interface BoardMounts {
     readonly chart: (element: HTMLElement, options: ChartOptions) => ChartHandle;
     readonly grid: (element: HTMLElement, options: GridOptions<ShapedRow>) => GridHandle<ShapedRow>;
     readonly pivot: (element: HTMLElement, options: PivotViewOptions) => PivotHandle;
+    readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
+    readonly surface?: (element: HTMLElement, options: SurfaceOptions) => SurfaceHandle;
 }
 
 // @public
@@ -204,6 +356,7 @@ export function boardOfChart(chartSpec: string, tables: (handle: string) => Data
 
 // @public
 export interface BoardOptions {
+    readonly ai?: BoardAi | undefined;
     readonly board: BoardReading;
     readonly chrome?: BoardChrome | undefined;
     readonly data: Readonly<Record<string, Snapshot>>;
@@ -211,6 +364,7 @@ export interface BoardOptions {
     readonly locale?: string;
     readonly onDiff?: (diff: BoardDiff) => void;
     readonly onOutput?: (output: BoardOutput) => void;
+    readonly reviewChanges?: boolean;
     readonly sanitizeFormulas?: boolean;
     readonly sources?: Readonly<Record<string, BoardSource>> | undefined;
     readonly temporal?: TemporalLike;
@@ -220,8 +374,12 @@ export interface BoardOptions {
 // @public
 export class BoardOutput {
     // @internal
-    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[]);
+    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[], entered?: readonly string[], fromAi?: readonly (readonly string[])[]);
     readonly condition: LinkCondition;
+    readonly entered: readonly string[];
+    // @internal
+    get enteredKinds(): readonly SnapshotKind[];
+    readonly fromAi: readonly (readonly string[])[];
     readonly input: string;
     readonly name: string;
     readonly sourceVersion: bigint;
@@ -232,6 +390,7 @@ export class BoardOutput {
 // @public
 export interface BoardOutputDeclaration {
     readonly confirm: string;
+    readonly entered: boolean;
     readonly from: string;
     readonly name: string;
     readonly on: readonly string[];
@@ -242,6 +401,24 @@ export class BoardPivotChange {
     constructor(layout: PivotLayout, kinds?: BoardColumnKinds);
     readonly kinds: BoardColumnKinds;
     readonly layout: PivotLayout;
+}
+
+// @public
+export interface BoardPivotChartSpec {
+    readonly across: 'names' | 'values';
+    readonly down: boolean;
+    readonly kind: 'amount' | 'level';
+    readonly pivot: string;
+    readonly stack: boolean;
+}
+
+// @public
+export interface BoardPivotChartView {
+    readonly chart: BoardPivotChartSpec;
+    readonly data: readonly string[];
+    readonly id: string;
+    readonly kind: 'pivotChart';
+    readonly title: string;
 }
 
 // @public
@@ -262,11 +439,28 @@ export interface BoardQuery {
 }
 
 // @public
+export class BoardRange {
+    constructor(column: string, ends: BoardRangeEnds);
+    readonly before: BoardRangeEnd | undefined;
+    readonly column: string;
+    readonly from: BoardRangeEnd | undefined;
+    keeps(value: BoardValue): boolean;
+    readonly to: BoardRangeEnd | undefined;
+}
+
+// @public
+export type BoardRangeEnd = SnapshotDecimal | number | bigint;
+
+// @public
+export type BoardRangeEnds = Partial<Pick<BoardRange, 'from' | 'to' | 'before'>>;
+
+// @public
 export interface BoardReading {
     readonly inputs: readonly BoardInput[];
     readonly layout: readonly BoardRow[];
     readonly links: readonly BoardLink[];
     readonly outputs: readonly BoardOutputDeclaration[];
+    readonly sync: readonly (readonly string[])[];
     readonly title: string;
     readonly views: readonly BoardView[];
 }
@@ -278,9 +472,28 @@ export interface BoardRow {
 }
 
 // @public
+export class BoardSheetChange {
+    constructor(written: WorkbookDocument, workbook: WorkbookDocument, moved?: boolean);
+    readonly moved: boolean;
+    readonly workbook: WorkbookDocument;
+    readonly written: WorkbookDocument;
+}
+
+// @public
+export interface BoardSheetView {
+    readonly data: readonly string[];
+    readonly id: string;
+    readonly kind: 'sheet';
+    readonly sheet: SheetViewSpecReading;
+    readonly spec: string;
+    readonly title: string;
+}
+
+// @public
 export interface BoardSource extends ShapedSource {
     fetch(query: BoardQuery, signal: AbortSignal): Promise<ShapedPage>;
     pivot?(narrowing: readonly LinkCondition[]): PivotSource;
+    pivotWithin?(narrowing: readonly LinkCondition[], ranges: readonly BoardRange[]): PivotSource;
     shape(signal?: AbortSignal): Promise<DataShape>;
     thin?(query: BoardChartQuery, signal: AbortSignal): Promise<ChartSourceAnswer>;
     under?(query: BoardCellsQuery, signal: AbortSignal): Promise<LinkCondition>;
@@ -292,11 +505,13 @@ export type BoardSpecAnswer = {
     readonly text: string;
     readonly board: BoardReading;
     readonly bound: BoundBoard;
+    readonly revisions: readonly BoardCellRevision[];
 } | {
     readonly accepted: false;
     readonly text: string;
     readonly board: undefined;
     readonly bound: undefined;
+    readonly revisions: undefined;
 };
 
 // @public
@@ -319,7 +534,7 @@ export type BoardValue = string | SnapshotDecimal | number | bigint | boolean | 
 export const boardVersion = 1;
 
 // @public
-export type BoardView = BoardGridView | BoardPivotView | BoardChartView;
+export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardPivotChartView | BoardFigureView | BoardSheetView;
 
 // @public
 export function boardView(board: BoardReading, id: string): BoardView | undefined;
@@ -327,29 +542,62 @@ export function boardView(board: BoardReading, id: string): BoardView | undefine
 // @public
 export class BoundBoard {
     // @internal
-    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]);
+    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[], locale: string);
+    answer(name: string, column: string, answers: readonly {
+        readonly row: number;
+        readonly value: BoardValue;
+    }[]): string | undefined;
+    answered(name: string, row: number, column: string): BoardValue | undefined;
+    answeredCount(name: string, column: string): number;
+    applyFilters(from: string): boolean;
+    applyFiltersThrough(from: string): Promise<boolean>;
     // @internal
     askChart(id: string): Promise<void>;
+    // @internal
+    askFigure(id: string, given?: AbortSignal): Promise<void>;
+    // @internal
+    begin(): void;
     readonly board: BoardReading;
     canConfirm(name: string): boolean;
     cellCondition(link: BoardLink, cells: readonly PivotCellItems[]): LinkCondition | undefined;
+    // @internal
+    get computed(): ReadonlyMap<string, ComputedSnapshot>;
     conditionOf(link: BoardLink): LinkCondition | undefined;
     confirm(name: string): BoardOutput | undefined;
     readonly data: ReadonlyMap<string, Snapshot>;
     get diff(): BoardDiff;
     dispose(): void;
+    // @internal
+    drawChart(view: BoundChartView): void;
     readonly dropped: readonly string[];
+    enter(name: string, entries: readonly BoardEntry[]): string | undefined;
+    enteredRows(name: string): readonly number[];
+    filledRows(name: string): readonly number[];
     gridCondition(link: BoardLink, selection: SelectedRows): LinkCondition | undefined;
+    isEntered(name: string, row: number, column: string): boolean;
+    isFromAi(name: string, row: number, column: string): boolean;
     narrow(link: BoardLink, condition: LinkCondition | undefined): void;
+    // @internal
+    narrowingOf(id: string): LinkCondition[];
+    openChart(id: string, opened: readonly string[]): boolean;
+    pointCondition(link: BoardLink, points: readonly SelectedPoint[]): LinkCondition | undefined;
+    // @internal
+    readBy(name: string): Snapshot | undefined;
+    // @internal
+    readFigure(view: BoundFigureView): void;
     // @internal
     readThrough(chart: BoundChartView, narrowing: readonly LinkCondition[], signal: AbortSignal | undefined): Promise<ChartSourceReading>;
     select(from: string, selection: SelectedRows): boolean;
     selectCells(from: string, cells: readonly PivotCellItems[] | undefined): boolean;
     selectCellsThrough(from: string, cells: readonly PivotCellItems[] | undefined): Promise<boolean>;
+    selectPoints(from: string, points: readonly SelectedPoint[]): boolean;
+    // @internal
+    settled(): Promise<void>;
     readonly sources: ReadonlyMap<string, BoardSource>;
     subscribe(listener: () => void): () => void;
     // @internal
     tellFailed(): void;
+    unanswered(name: string, column: string): readonly number[];
     view(id: string): BoundView;
     readonly views: readonly BoundView[];
 }
@@ -357,7 +605,10 @@ export class BoundBoard {
 // @public
 export class BoundChartView {
     // @internal
-    constructor(view: BoardChartView, reading: ChartSpecReading | undefined);
+    constructor(view: BoardChartView, reading: ChartSpecReading | undefined, waits?: {
+        readonly shown: string;
+        readonly reason: string;
+    });
     // @internal
     answers(asked: number): boolean;
     // @internal
@@ -370,11 +621,17 @@ export class BoundChartView {
     get change(): BoardChartChange | undefined;
     changeRange(range: ChartRange | undefined): void;
     changeScale(scale: AxisScale): void;
+    changeSketches(sketches: readonly Sketch[]): void;
     changeVisibility(key: string, hidden: boolean): void;
     hiddenSeries: readonly string[];
+    // @internal
+    isDated: boolean;
     readonly kind = "chart";
     // @internal
     layOver(change: BoardChartChange): void;
+    // @internal
+    open(opened: readonly string[]): boolean;
+    opened: readonly string[];
     range: ChartRange | undefined;
     // @internal
     read(reading: ChartSpecReading | ChartSourceReading): void;
@@ -382,13 +639,54 @@ export class BoundChartView {
     refusal: string | undefined;
     // @internal
     refuse(refusal: string): void;
+    // @internal
+    rowsUnder(points: readonly SelectedPoint[]): readonly ChartPointRows[];
     scale: AxisScale | undefined;
+    // @internal
+    select(points: readonly SelectedPoint[]): readonly ChartPointRows[];
+    selected: readonly SelectedPoint[];
+    get sketches(): readonly Sketch[] | undefined;
     // @internal
     stopAsking(): void;
     readonly thinned: boolean;
     // @internal
     get versions(): ReadonlyMap<string, bigint>;
     readonly view: BoardChartView;
+    // @internal
+    readonly waits: {
+        readonly shown: string;
+        readonly reason: string;
+    } | undefined;
+    // @internal
+    get whole(): ChartSpecReading;
+}
+
+// @public
+export class BoundFigureView {
+    // @internal
+    constructor(view: BoardFigureView, served: boolean, locale: string);
+    // @internal
+    answers(asked: number): boolean;
+    // @internal
+    ask(stop: AbortSignal): {
+        readonly asked: number;
+        readonly signal: AbortSignal;
+    };
+    // @internal
+    fail(failure: string): void;
+    failure: string | undefined;
+    readonly kind = "figure";
+    // @internal
+    get said(): FigureShown | undefined;
+    readonly served: boolean;
+    // Warning: (ae-forgotten-export) The symbol "FigureAnswers" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    show(answers: FigureAnswers): void;
+    shown: FigureShown | undefined;
+    // @internal
+    stopAsking(): void;
+    readonly view: BoardFigureView;
 }
 
 // @public
@@ -396,25 +694,26 @@ export class BoundGridView {
     // @internal
     constructor(view: BoardGridView, rows: {
         readonly snapshot: Snapshot;
+        readonly input: BoardInput;
     } | {
         readonly source: BoardSource;
         readonly alsoRead: readonly DataShapeColumn[];
     }, locale: string, path: string);
+    get asked(): readonly string[];
     // @internal
     begin(failed: () => void): void;
     get change(): BoardGridChange | undefined;
-    columns: readonly GridColumn<ShapedRow>[];
     // @internal
-    condition(on: readonly string[], selection: SelectedRows): {
-        readonly condition: LinkCondition;
-        readonly from: Snapshot | undefined;
-    } | undefined;
+    checkRead(snapshot: Snapshot): void;
+    choicesFor(column: string, text: string): readonly string[];
+    columns: readonly GridColumn<ShapedRow>[];
     get failure(): string | undefined;
     readonly fetched: FetchingGridSource<ShapedRow> | undefined;
     get hidden(): readonly string[];
     hide(column: string): boolean;
     // @internal
     holds(selection: SelectedRows): boolean;
+    get isEntered(): boolean;
     readonly kind = "grid";
     // @internal
     layOver(change: BoardGridChange, dropped: string[]): void;
@@ -422,13 +721,52 @@ export class BoundGridView {
     narrowTo(conditions: readonly LinkCondition[]): void;
     pin(count: number): boolean;
     get pinnedColumnCount(): number;
+    get pinnedTrailingRowCount(): number;
+    readTyped(column: string, text: string, temporal: TemporalLike | undefined, invariant?: boolean): TypedReading;
+    // @internal
+    refresh(snapshot: Snapshot, conditions: readonly LinkCondition[]): void;
     reorder(order: readonly string[]): boolean;
     resize(column: string, widthPx: number): boolean;
-    readonly snapshot: Snapshot | undefined;
+    readonly rowOpen: (row: ShapedRow) => boolean | undefined;
+    get rowToggleColumn(): string | undefined;
+    get rowToggleLabel(): (row: ShapedRow) => string | undefined;
+    // @internal
+    selected(selection: SelectedRows): {
+        readonly rows: readonly ShapedDetailRow[];
+        readonly stoodFor: readonly ShapedDetailRow[];
+        readonly withheld: string | undefined;
+    } | undefined;
+    get snapshot(): Snapshot | undefined;
     readonly source: GridSource<ShapedRow>;
+    toggle(row: ShapedRow, open: boolean): boolean;
+    typedText(row: ShapedRow, column: string): string | undefined;
     unread: string | undefined;
     readonly view: BoardGridView;
     get viewState(): GridViewState;
+    withheld: string | undefined;
+    writtenOver(bound: BoundBoard, row: ShapedRow, column: string): string | undefined;
+}
+
+// @public
+export class BoundPivotChartView {
+    // @internal
+    constructor(view: BoardPivotChartView);
+    get change(): BoardChartChange | undefined;
+    changeRange(range: ChartRange | undefined): void;
+    changeScale(scale: AxisScale): void;
+    changeVisibility(key: string, hidden: boolean): void;
+    // @internal
+    follow(pivot: BoundPivotView): void;
+    hiddenSeries: readonly string[];
+    readonly kind = "pivotChart";
+    // @internal
+    laidOut(): void;
+    // @internal
+    layOver(change: BoardChartChange): void;
+    get pivot(): BoundPivotView;
+    range: ChartRange | undefined;
+    scale: AxisScale | undefined;
+    readonly view: BoardPivotChartView;
 }
 
 // @public
@@ -437,10 +775,20 @@ export class BoundPivotView {
     constructor(view: BoardPivotView, shape: DataShape, snapshot: Snapshot | undefined, served: PivotSource | undefined);
     get change(): BoardPivotChange | undefined;
     changeLayout(layout: PivotLayout): void;
+    // @internal
+    filter(stop: AbortSignal): {
+        readonly filtered: number;
+        readonly signal: AbortSignal;
+    };
+    // @internal
+    get filtered(): number;
+    filterFailure: string | undefined;
     readonly kind = "pivot";
     layout: PivotLayout;
     // @internal
     narrowTo(narrowed: Snapshot | undefined, served: PivotSource | undefined): void;
+    // @internal
+    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, narrowsBy: readonly string[], show: () => void): void;
     // @internal
     select(stop: AbortSignal): {
         readonly selected: number;
@@ -451,13 +799,41 @@ export class BoundPivotView {
     readonly served: boolean;
     // @internal
     shownData(): Snapshot;
-    readonly snapshot: Snapshot | undefined;
+    get snapshot(): Snapshot | undefined;
     source: PivotSource;
+    // @internal
+    tells(chart: BoundPivotChartView): void;
     readonly view: BoardPivotView;
 }
 
 // @public
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView;
+export class BoundSheetView {
+    // @internal
+    constructor(view: BoardSheetView, inputs: ReadonlyMap<string, BoardInput>, snapshots: ReadonlyMap<string, Snapshot>, locale: string, path: string);
+    get change(): BoardSheetChange | undefined;
+    computed(): Workbook;
+    get document(): WorkbookDocument;
+    edit(document: WorkbookDocument, moved?: boolean): void;
+    // @internal
+    get isNarrowed(): boolean;
+    readonly kind = "sheet";
+    readonly linkedTableFormat: (table: string, column: string) => NumberFormat | undefined;
+    // @internal
+    narrowTo(conditions: readonly LinkCondition[]): void;
+    // @internal
+    refresh(): void;
+    get tables(): ReadonlyMap<string, SheetTableRows>;
+    toWorkbook(now?: SheetMoment): Workbook;
+    get unheld(): readonly {
+        readonly column: string;
+        readonly count: number;
+    }[];
+    readonly view: BoardSheetView;
+    readonly written: WorkbookDocument;
+}
+
+// @public
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundPivotChartView | BoundFigureView | BoundSheetView;
 
 // @public
 export function checkShapedPage(page: Snapshot, spec: GridViewSpecReading, alsoRead?: readonly DataShapeColumn[]): void;
@@ -494,15 +870,145 @@ export const describeDataTool: DescribeDataTool;
 export function describeSnapshot(snapshot: Snapshot): string;
 
 // @public
+export type DifferenceTone = ShapedTone | 'reversed';
+
+// @public
 export const familyMounts: BoardMounts;
 
 // @public
 export function fetchedColumns(spec: GridViewSpecReading, locale?: string): readonly GridColumn<ShapedRow>[];
 
 // @public
+export interface FigureBound {
+    readonly day: boolean;
+    readonly value: BoardRangeEnd;
+}
+
+// @public
+export interface FigureCompared {
+    readonly difference: string | undefined;
+    readonly label: string;
+    readonly rowCount: number;
+    readonly text: string;
+    readonly tone: 'positive' | 'negative' | undefined;
+}
+
+// @public
+export interface FigureComparison extends FigurePart {
+    readonly label: string;
+    readonly tone: DifferenceTone | undefined;
+}
+
+// @public
+export type FigureCondition = {
+    readonly column: string;
+    readonly kind: SnapshotKind;
+    readonly values: readonly BoardValue[];
+} | FigureRange;
+
+// @public
+export interface FigureMeasure {
+    readonly aggregation: Aggregation;
+    readonly column: string;
+    readonly data: string;
+    readonly where: readonly FigureCondition[];
+}
+
+// @public
+export interface FigurePart extends FigureMeasure {
+    readonly per: FigureMeasure | undefined;
+}
+
+// @public
+export interface FigureRange {
+    readonly column: string;
+    readonly from: FigureBound | undefined;
+    readonly kind: SnapshotKind;
+    readonly to: FigureBound | undefined;
+}
+
+// @public
+export interface FigureShown extends FigureText {
+    readonly compared: readonly FigureCompared[];
+    readonly trend: FigureTrendShown | undefined;
+}
+
+// @public
+export interface FigureSpecReading extends FigurePart {
+    readonly compare: readonly FigureComparison[];
+    readonly format: string;
+    readonly tone: ShapedTone | undefined;
+    readonly trend: FigureTrend | undefined;
+}
+
+// @public
+export interface FigureText {
+    readonly isNumber: boolean;
+    readonly rowCount: number;
+    readonly text: string;
+    readonly tone: 'positive' | 'negative' | undefined;
+}
+
+// @public
+export interface FigureTrend extends FigurePart {
+    readonly by: string;
+    readonly every: TrendPeriod | undefined;
+    readonly kind: SnapshotKind;
+}
+
+// @public
+export interface FigureTrendPoint {
+    readonly at: string;
+    readonly position: number;
+    readonly text: string;
+    readonly value: number | undefined;
+}
+
+// @public
+export interface FigureTrendShown {
+    readonly points: readonly FigureTrendPoint[];
+    readonly scale: string;
+}
+
+// @public
+export type GridHighlight = {
+    readonly look: GridLook;
+    readonly when: readonly FigureCondition[];
+    readonly columns: readonly string[] | undefined;
+} | {
+    readonly paint: GridPaint;
+    readonly columns: readonly string[];
+};
+
+// @public
+export type GridLook = 'bad' | 'warning' | 'good';
+
+// @public
+export type GridPaint = 'bar' | 'highGood' | 'lowGood' | 'strength';
+
+// @public
+export type GridTrend = {
+    readonly column: string;
+    readonly as: GridTrendDrawing;
+    readonly by: string;
+    readonly kind: SnapshotKind;
+    readonly every: TrendPeriod | undefined;
+} | {
+    readonly column: string;
+    readonly as: GridTrendDrawing;
+    readonly of: readonly string[];
+};
+
+// @public
+export type GridTrendDrawing = 'line' | 'columns' | 'winLoss';
+
+// @public
 export interface GridViewSpecReading {
     readonly columns: readonly ShapedColumn[];
     readonly data: string;
+    readonly grandTotalRow: boolean;
+    readonly groupBy: readonly string[];
+    readonly openLevels: number;
     readonly viewState: GridViewState;
 }
 
@@ -537,14 +1043,30 @@ export function readBoard(json: string): BoardReading;
 export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => DataShape | undefined, path: string): GridViewSpecReading;
 
 // @public
+export const readSheetTool: DescribeDataTool;
+
+// Warning: (ae-forgotten-export) The symbol "Shapes" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function readSheetViewSpec(spec: JsonValue, inputs: Shapes, path: string): SheetViewSpecReading;
+
+// @public
 export function sayBoard(bound: BoundBoard): string;
+
+// @public
+export function sayFigures(bound: BoundBoard): string;
 
 // @public
 export type SelectedRows = Pick<GridSelection, 'ranges'>;
 
 // @public
+export type ShapedAggregation = Extract<Aggregation, 'sum' | 'count' | 'average' | 'max' | 'min'> | 'ratioOfSums';
+
+// @public
 export interface ShapedColumn {
+    readonly aggregation: ShapedAggregation | undefined;
     readonly column: string;
+    readonly computed: ComputedColumn | undefined;
     readonly format: string | undefined;
     readonly header: string;
     readonly kind: SnapshotKind;
@@ -555,10 +1077,34 @@ export interface ShapedColumn {
 export function shapedColumns(snapshot: Snapshot, spec: GridViewSpecReading, locale?: string): readonly GridColumn<ShapedRow>[];
 
 // @public
+export interface ShapedDetailRow {
+    readonly at: number;
+    readonly kind: 'detail';
+    readonly snapshot: Snapshot;
+}
+
+// @public
+export class ShapedFigure {
+    // @internal
+    constructor(aggregation: ShapedAggregation, result: Exclude<AggregateResult, {
+        readonly kind: 'empty';
+    }>, code: FormatCode);
+    readonly aggregation: ShapedAggregation;
+    readonly result: Exclude<AggregateResult, {
+        readonly kind: 'empty';
+    }>;
+    text(locale?: string): string;
+    toString(): string;
+}
+
+// @public
 export interface ShapedGrid {
     readonly columns: readonly GridColumn<ShapedRow>[];
     readonly pinnedColumnCount: number;
-    readonly rows: readonly ShapedRow[];
+    readonly pinnedTrailingRowCount: number;
+    readonly rows: readonly ShapedDetailRow[];
+    readonly rowToggleColumn: string | undefined;
+    readonly rowToggleLabel: (row: ShapedRow) => string | undefined;
     readonly snapshot: Snapshot;
     readonly source: InMemoryGridSource<ShapedRow>;
     readonly spec: GridViewSpecReading;
@@ -568,6 +1114,17 @@ export interface ShapedGrid {
 export function shapedGrid(snapshot: Snapshot, spec: GridViewSpecReading, locale?: string, path?: string): ShapedGrid;
 
 // @public
+export interface ShapedGroupRow {
+    readonly figures: ReadonlyMap<string, ShapedFigure>;
+    readonly key: string;
+    readonly kind: 'group';
+    readonly level: number;
+    readonly open: boolean;
+    readonly path: readonly unknown[];
+    readonly rows: readonly ShapedDetailRow[];
+}
+
+// @public
 export interface ShapedPage {
     readonly rows: Snapshot;
     readonly start: number;
@@ -575,16 +1132,91 @@ export interface ShapedPage {
 }
 
 // @public
-export interface ShapedRow {
-    readonly at: number;
-    readonly snapshot: Snapshot;
-}
+export type ShapedRow = ShapedDetailRow | ShapedGroupRow | ShapedTotalRow;
 
 // @public
-export function shapedRows(snapshot: Snapshot): readonly ShapedRow[];
+export function shapedRowKind(row: ShapedRow): RowKind;
+
+// @public
+export function shapedRows(snapshot: Snapshot): readonly ShapedDetailRow[];
 
 // @public
 export type ShapedTone = 'sign' | 'negative';
+
+// @public
+export interface ShapedTotalRow {
+    readonly figures: ReadonlyMap<string, ShapedFigure>;
+    readonly kind: 'total';
+    readonly rows: readonly ShapedDetailRow[];
+}
+
+// @public
+export interface SheetReadingAnswer {
+    readonly accepted: boolean;
+    readonly text: string;
+}
+
+// @public
+export interface SheetSpec {
+    readonly cells: readonly SheetSpecCell[];
+    readonly formats: readonly SheetSpecFormat[];
+    readonly frozenColumns: number;
+    readonly frozenRows: number;
+    readonly highlight: readonly SheetSpecHighlight[];
+    readonly name: string;
+    readonly widths: readonly SheetSpecWidth[];
+}
+
+// @public
+export interface SheetSpecCell {
+    readonly address: CellAddress;
+    readonly dateFormat: NumberFormat | undefined;
+    readonly entry: Entry;
+}
+
+// @public
+export interface SheetSpecFormat {
+    readonly change: CellFormatChange;
+    readonly range: CellRange;
+}
+
+// @public
+export interface SheetSpecHighlight {
+    readonly look: GridLook | undefined;
+    readonly paint: GridPaint | undefined;
+    readonly rule: ConditionalFormat;
+    readonly when: string | undefined;
+}
+
+// @public
+export const sheetSpecMostCells = 100000;
+
+// @public
+export interface SheetSpecWidth {
+    readonly columns: CellRange;
+    readonly width: number;
+}
+
+// @public
+export type SheetTableRows = readonly (readonly (Value | undefined)[])[];
+
+// @public
+export interface SheetViewSpecReading {
+    readonly data: readonly string[];
+    readonly sheets: readonly SheetSpec[];
+}
+
+// @public
+export type TrendPeriod = 'day' | 'month' | 'quarter' | 'year';
+
+// @public
+export type TypedReading = {
+    readonly refusal: undefined;
+    readonly value: Exclude<BoardValue, null> | undefined;
+} | {
+    readonly refusal: string;
+    readonly value?: undefined;
+};
 
 // @public
 export function valuesUnder(data: Snapshot, query: BoardCellsQuery): LinkCondition;

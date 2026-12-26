@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":3}",
+      "read": "{\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":3}",
-      "read": "{\"version\":1,\"version\":3}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":9}",
+      "read": "{\"version\":1,\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -96,9 +96,9 @@
       "expect": {"refusal": "format", "saying": "'filters' is not a valuesAxis this reader knows."}
     },
     {
-      "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"median\"}]}",
-      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"median\"}]}",
-      "expect": {"refusal": "format", "saying": "'median' is not a aggregation this reader knows."}
+      "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"mode\"}]}",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"mode\"}]}",
+      "expect": {"refusal": "format", "saying": "'mode' is not a aggregation this reader knows."}
     },
     {
       "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"rows\":[{\"field\":\"Region\",\"sort\":{\"direction\":\"sideways\"}}]}",
@@ -171,11 +171,11 @@
       "expect": {"refusal": "format", "saying": "A field has 'hiddenItems' or a 'labelFilter', not both."}
     },
     {
-      "name": "ADR-0641: version 3 is refused",
-      "read": "{\"version\":3}",
+      "name": "ADR-0783: version 6 is refused",
+      "read": "{\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -216,6 +216,184 @@
       "name": "ADR-0641: a basis this reader does not know is refused by name",
       "read": "{\"version\":2,\"rows\":[{\"field\":\"Region\",\"valueFilter\":{\"value\":0,\"comparison\":\"top\",\"operand\":1,\"basis\":\"often\"}}]}",
       "expect": {"refusal": "format", "saying": "'often' is not a Top 10 basis this reader knows."}
+    },
+    {
+      "name": "ADR-0780: a Base Field and a Base Item are written and read back, an Item named previous told apart from the previous Item",
+      "read": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Year\",\"baseItem\":\"previous\"},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentOf\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"text\",\"value\":\"previous\"}},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentDifferenceFrom\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"blank\"},\"numberFormat\":\"0.0%\"},{\"field\":\"Amount\",\"aggregation\":\"count\",\"caption\":\"Rank\",\"showValuesAs\":\"rankLargestToSmallest\",\"baseField\":\"Region\"}]}",
+      "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Year\",\"baseItem\":\"previous\"},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentOf\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"text\",\"value\":\"previous\"}},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentDifferenceFrom\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"blank\"},\"numberFormat\":\"0.0%\"},{\"field\":\"Amount\",\"aggregation\":\"count\",\"caption\":\"Rank\",\"showValuesAs\":\"rankLargestToSmallest\",\"baseField\":\"Region\"}]}"
+    },
+    {
+      "name": "ADR-0780: a Base Item that is neither previous, next nor an Item is refused",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Region\",\"baseItem\":\"first\"}]}",
+      "expect": {"refusal": "format", "saying": "A 'baseItem' is previous, next or an Item."}
+    },
+    {
+      "name": "ADR-0780: a Show Values As this reader does not know is refused by name",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"showValuesAs\":\"moving\"}]}",
+      "expect": {"refusal": "format", "saying": "'moving' is not a showValuesAs this reader knows."}
+    },
+    {
+      "name": "ADR-0782: a layout that places Σ Values is written as version 3 and read back as the same layout",
+      "read": "{\"version\":3,\"valuesPosition\":1,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": "{\"version\":3,\"form\":\"compact\",\"valuesAxis\":\"rows\",\"valuesPosition\":1,\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"},{\"field\":\"Quantity\",\"aggregation\":\"sum\"}]}"
+    },
+    {
+      "name": "ADR-0782: a layout whose Σ Values is innermost is written as it was before, whatever version it was read from",
+      "read": "{\"version\":3,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"rows\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"},{\"field\":\"Quantity\",\"aggregation\":\"sum\"}]}"
+    },
+    {
+      "name": "ADR-0782: a version that has no position refuses a document that says one",
+      "read": "{\"version\":2,\"valuesPosition\":0,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "A Pivot Layout of version 2 has no 'valuesPosition'."}
+    },
+    {
+      "name": "ADR-0782: a position below 0 is refused",
+      "read": "{\"version\":3,\"valuesPosition\":-1,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "'valuesPosition' is a whole number from 0."}
+    },
+    {
+      "name": "ADR-0782: a position that is not a whole number is refused",
+      "read": "{\"version\":3,\"valuesPosition\":0.5,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "'valuesPosition' is a whole number from 0."}
+    },
+    {"name": "ADR-0783 (PV-74): a layout with groups is written as version 4, a group's settings after its kind", "read": "{\"version\":4,\"groups\":[{\"field\":\"Age\",\"kind\":\"range\",\"name\":\"Age\",\"width\":10,\"start\":0,\"end\":100},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01T00:00:00\",\"end\":\"2026-12-31T12:30:00\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":7,\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"}],\"rows\":[{\"field\":\"Age\"}],\"values\":[{\"field\":\"Amount\"}]}", "expect": "{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10,\"start\":0,\"end\":100},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":7,\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"}],\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"}]}"},
+    {"name": "ADR-0783: a version that has no groups refuses a document that has them", "read": "{\"version\":3,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}],\"rows\":[{\"field\":\"Age\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 3 has no 'groups'."}},
+    {"name": "ADR-0783: a layout of version 4 that groups nothing is written as it was before", "read": "{\"version\":4,\"groups\":[],\"rows\":[{\"field\":\"Age\"}]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0783: a width is written as the double it is", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":1e-1,\"start\":-0.0,\"end\":1E+3}],\"rows\":[{\"field\":\"Age\"}]}", "expect": "{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0.1,\"start\":0,\"end\":1000}],\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0783: a kind of group no reader knows is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"picked\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "'picked' is not a kind of Field Group this reader knows."}},
+    {"name": "ADR-0783: a group with no name is refused", "read": "{\"version\":4,\"groups\":[{\"field\":\"Age\",\"kind\":\"range\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "A Field Group's 'name' is a string, and is required."}},
+    {"name": "ADR-0783: a unit no reader knows is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"week\"}]}", "expect": {"refusal": "format", "saying": "'week' is not a unit of dates this reader knows."}},
+    {"name": "ADR-0783: ranges with no width are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\"}]}", "expect": {"refusal": "format", "saying": "A Field Group of ranges has a 'width'."}},
+    {"name": "ADR-0783: a width that is not a number is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":\"10\"}]}", "expect": {"refusal": "format", "saying": "A Field Group's 'width' is a number."}},
+    {"name": "ADR-0783: ranges of no width are refused, saying why", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: The ranges of 'Age' are wider than 0, not 0 (ADR-0783)."}},
+    {"name": "ADR-0783: a day that is not a whole number of days is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":1.5}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: A group of days holds from 1 to 32767 of them, not 1.5 (ADR-0783)."}},
+    {"name": "ADR-0783: a date that is none is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"1/1/2026\"}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: The start of 'Placed' is a date, 2026-01-31 or 2026-01-31T09:00:00, not '1/1/2026' (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in ranges twice is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10},{\"name\":\"Ages\",\"field\":\"Age\",\"kind\":\"range\",\"width\":5}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Age' is grouped into ranges, and once more; a field has one grouping (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in one unit twice is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"},{\"name\":\"Months\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Placed' is grouped by month twice (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): units with two starts are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"2026-01-01\"},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: The units of 'Placed' share one start and one end (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in ranges and in units at once is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"},{\"name\":\"P\",\"field\":\"Placed\",\"kind\":\"range\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Placed' is grouped into ranges, and once more; a field has one grouping (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): two groups of one name are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10},{\"name\":\"Age\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: Two Field Groups are named 'Age'; a layout could not say which it places (ADR-0783)."}},
+    {"name": "ADR-0783: groups that are not a list are refused", "read": "{\"version\":4,\"groups\":{}}", "expect": {"refusal": "format", "saying": "'groups' is an array."}},
+    {"name": "ADR-0783: a group that is not an object is refused", "read": "{\"version\":4,\"groups\":[1]}", "expect": {"refusal": "format", "saying": "A Field Group is an object."}},
+    {"name": "ADR-0881: a slicer is written with its field and read back, and needs no later version, since the figures are the same without it", "read": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Region\",\"hiddenItems\":[{\"kind\":\"text\",\"value\":\"West\"}],\"slicer\":\"buttons\"}],\"rows\":[],\"columns\":[],\"values\":[]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Region\",\"hiddenItems\":[{\"kind\":\"text\",\"value\":\"West\"}],\"slicer\":\"buttons\"}],\"rows\":[],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0883 (PV-86): a timeline is written by its level, and needs no later version either", "read": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Date\",\"slicer\":\"months\"}],\"rows\":[],\"columns\":[],\"values\":[]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Date\",\"slicer\":\"months\"}],\"rows\":[],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0881: a slicer of a kind the reader does not know is refused", "read": "{\"version\":1,\"rows\":[{\"field\":\"Region\",\"slicer\":\"wheel\"}]}", "expect": {"refusal": "format", "saying": "'wheel' is not a slicer this reader knows."}},
+    {"name": "ADR-0882 (PV-84): a layout with a Date Filter is written as version 5, its days as they are read", "read": "{\"version\":5,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"between\",\"value\":\"2026-01-01\",\"value2\":\"2026-02-28\"}}],\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"lastMonth\"}}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":5,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"between\",\"value\":\"2026-01-01\",\"value2\":\"2026-02-28\"}}],\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"lastMonth\"}}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0882 (PV-85): a layout that lets a field carry several filters is written as version 5, and every filter is read back", "read": "{\"version\":5,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"multipleFilters\":true,\"filters\":[],\"rows\":[{\"field\":\"Date\",\"hiddenItems\":[{\"kind\":\"blank\"}],\"labelFilter\":{\"comparison\":\"contains\",\"value\":\"1\"},\"valueFilter\":{\"value\":0,\"comparison\":\"top\",\"operand\":10,\"basis\":\"items\"},\"dateFilter\":{\"comparison\":\"thisYear\"}}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":5,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"multipleFilters\":true,\"filters\":[],\"rows\":[{\"field\":\"Date\",\"hiddenItems\":[{\"kind\":\"blank\"}],\"labelFilter\":{\"comparison\":\"contains\",\"value\":\"1\"},\"valueFilter\":{\"value\":0,\"comparison\":\"top\",\"operand\":10,\"basis\":\"items\"},\"dateFilter\":{\"comparison\":\"thisYear\"}}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0882: a layout of version 5 with neither is written as it was before", "read": "{\"version\":5,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0882: a version that has no Date Filter refuses a document that has one", "read": "{\"version\":4,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"lastMonth\"}}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 4 has no 'dateFilter'."}},
+    {"name": "ADR-0882: a version that lets no field carry several refuses a document that says it", "read": "{\"version\":4,\"multipleFilters\":true}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 4 has no 'multipleFilters'."}},
+    {"name": "ADR-0882: a comparison of dates no reader knows is refused", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"someday\"}}]}", "expect": {"refusal": "format", "saying": "'someday' is not a comparison this reader knows."}},
+    {"name": "ADR-0882: a period names no day", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"today\",\"value\":\"2026-01-01\"}}]}", "expect": {"refusal": "format", "saying": "A 'dateFilter' that cannot be: A Date Filter that is today names no day."}},
+    {"name": "ADR-0882: a between names two days", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"between\",\"value\":\"2026-01-01\"}}]}", "expect": {"refusal": "format", "saying": "A 'dateFilter' that cannot be: A Date Filter that is between names two days."}},
+    {"name": "ADR-0882: a day that is none is refused", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"equals\",\"value\":\"2026-02-30\"}}]}", "expect": {"refusal": "format", "saying": "A 'dateFilter' that cannot be: '2026-02-30' is not a day, which is written yyyy-MM-dd (ADR-0882)."}},
+    {"name": "ADR-0882: a Date Filter that is not an object is refused", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":\"today\"}]}", "expect": {"refusal": "format", "saying": "'dateFilter' is an object."}},
+    {"name": "ADR-0882 (PV-85): two filters on a field are refused where the layout does not say it carries several", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"hiddenItems\":[{\"kind\":\"blank\"}],\"dateFilter\":{\"comparison\":\"today\"}}]}", "expect": {"refusal": "format", "saying": "A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'."}},
+    {"name": "ADR-0885 (PV-90): what an empty cell shows is written as version 6, and read back", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"n/a\",\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}", "expect": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"n/a\",\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885 (PV-91): a field that shows its Items with no data is written as version 6, after its slicer", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\",\"slicer\":\"buttons\",\"showItemsWithNoData\":true}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\",\"slicer\":\"buttons\",\"showItemsWithNoData\":true}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885: a layout that says neither is written as the earlier version it needs", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"\",\"filters\":[],\"rows\":[{\"field\":\"Region\",\"showItemsWithNoData\":false}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885: a version that says nothing of empty cells refuses a document that does", "read": "{\"version\":5,\"emptyCells\":\"0\"}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'emptyCells'."}},
+    {"name": "ADR-0885: a version that shows no Items with no data refuses a document that does", "read": "{\"version\":5,\"rows\":[{\"field\":\"Region\",\"showItemsWithNoData\":true}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'showItemsWithNoData'."}},
+    {"name": "ADR-0885: what an empty cell shows is one line", "read": "{\"version\":6,\"emptyCells\":\"a\\nb\"}", "expect": {"refusal": "format", "saying": "'emptyCells' is one line of text, without a tab."}},
+    {"name": "ADR-0885: what an empty cell shows is text", "read": "{\"version\":6,\"emptyCells\":0}", "expect": {"refusal": "format", "saying": "'emptyCells' is a string."}},
+    {"name": "ADR-0888 (PV-101): a Custom Aggregation is written whole, in the Aggregation's place, as version 7, and read back", "read": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"customAggregation\":{\"name\":\"All of it\",\"expression\":{\"largest\":[{\"divide\":[{\"sum\":\"Amount\"},{\"count\":\"Quantity\"}]},{\"power\":[\"max\",2]},{\"add\":[1.5,{\"abs\":\"min\"},{\"sqrt\":\"var\"}]},{\"multiply\":[{\"ln\":\"sum\"},{\"exp\":-1},{\"smallest\":[\"stdDevp\",{\"median\":\"Quantity\"}]},{\"subtract\":[\"distinctCount\",3]}]}]}},\"caption\":\"Mine\",\"numberFormat\":\"0.0\"}]}", "expect": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"customAggregation\":{\"name\":\"All of it\",\"expression\":{\"largest\":[{\"divide\":[{\"sum\":\"Amount\"},{\"count\":\"Quantity\"}]},{\"power\":[\"max\",2]},{\"add\":[1.5,{\"abs\":\"min\"},{\"sqrt\":\"var\"}]},{\"multiply\":[{\"ln\":\"sum\"},{\"exp\":-1},{\"smallest\":[\"stdDevp\",{\"median\":\"Quantity\"}]},{\"subtract\":[\"distinctCount\",3]}]}]}},\"caption\":\"Mine\",\"numberFormat\":\"0.0\"}]}"},
+    {"name": "ADR-0888: a Value Field has an Aggregation or a Custom Aggregation", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Value Field has an 'aggregation' or a 'customAggregation', not both."}},
+    {"name": "ADR-0888: a Custom Aggregation is an object", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":\"max\"}]}", "expect": {"refusal": "format", "saying": "'customAggregation' is an object."}},
+    {"name": "ADR-0888: a Custom Aggregation has a name", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\" \",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: A Custom Aggregation has a name, on one line (ADR-0888)."}},
+    {"name": "ADR-0888: a Custom Aggregation has an expression", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression is a number, the name of an Aggregation, or an object of one member (ADR-0888)."}},
+    {"name": "ADR-0888: an Aggregation the reader does not know is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"mode\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: 'mode' is not an Aggregation an expression can read (ADR-0888)."}},
+    {"name": "ADR-0888: an operation the reader does not know is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"round\":[\"sum\",2]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: 'round' is not an operation an expression knows (ADR-0888)."}},
+    {"name": "ADR-0888: an expression's object has one member", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"sum\":\"A\",\"max\":\"A\"}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's object has one member, not 2 (ADR-0888)."}},
+    {"name": "ADR-0888: a division takes two operands", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"divide\":[\"sum\",\"count\",\"max\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'divide' takes two operands (ADR-0888)."}},
+    {"name": "ADR-0888: an addition takes two operands or more", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"add\":[\"sum\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'add' takes two operands or more (ADR-0888)."}},
+    {"name": "ADR-0888: an Aggregation of a field names it", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"sum\":[\"A\",\"B\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'sum' names the field it is of (ADR-0888)."}},
+    {"name": "ADR-0888: an expression that reads no field is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"add\":[1,2]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: The Custom Aggregation 'X' reads no Aggregation of any field (ADR-0888)."}},
+    {"name": "ADR-0888: an expression nests 32 deep at most", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":\"sum\"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression nests 32 deep at most (ADR-0888)."}},
+    {"name": "ADR-0888: a version that knows no Custom Aggregation refuses a document that has one", "read": "{\"version\":6,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 6 has no 'customAggregation'."}},
+    {
+      "name": "ADR-0913 (PV-115): Conditional Formats of every kind are written in one order of members, as version 8, and read back",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":-1.5,\"operand2\":10,\"look\":{\"fontColour\":\"#9C0006\",\"bold\":true,\"italic\":true,\"underline\":true,\"strikethrough\":true,\"fill\":\"#FFC7CE\"}},{\"kind\":\"cell\",\"comparison\":\"greaterThan\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"},\"cells\":\"all\"},{\"kind\":\"top\",\"count\":10,\"percent\":true,\"bottom\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"top\",\"count\":3,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"average\",\"below\":true,\"orEqual\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#F8696B\"},{\"at\":\"percentile\",\"value\":50,\"colour\":\"#FFEB84\"},{\"at\":\"max\",\"colour\":\"#63BE7B\"}]},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"negativeColour\":\"#FF0000\",\"gradient\":false,\"min\":{\"at\":\"number\",\"value\":0},\"max\":{\"at\":\"percent\",\"value\":90},\"showsValue\":false,\"cells\":\"all\"},{\"kind\":\"iconSet\",\"set\":\"3Arrows\",\"steps\":[{\"at\":\"percent\",\"value\":33},{\"at\":\"number\",\"value\":67.5,\"orEqual\":false}],\"reversed\":true,\"showsValue\":false}]}]}",
+      "expect": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":-1.5,\"operand2\":10,\"look\":{\"fontColour\":\"#9C0006\",\"bold\":true,\"italic\":true,\"underline\":true,\"strikethrough\":true,\"fill\":\"#FFC7CE\"}},{\"kind\":\"cell\",\"comparison\":\"greaterThan\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"},\"cells\":\"all\"},{\"kind\":\"top\",\"count\":10,\"percent\":true,\"bottom\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"top\",\"count\":3,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"average\",\"below\":true,\"orEqual\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#F8696B\"},{\"at\":\"percentile\",\"value\":50,\"colour\":\"#FFEB84\"},{\"at\":\"max\",\"colour\":\"#63BE7B\"}]},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"negativeColour\":\"#FF0000\",\"gradient\":false,\"min\":{\"at\":\"number\",\"value\":0},\"max\":{\"at\":\"percent\",\"value\":90},\"showsValue\":false,\"cells\":\"all\"},{\"kind\":\"iconSet\",\"set\":\"3Arrows\",\"steps\":[{\"at\":\"percent\",\"value\":33},{\"at\":\"number\",\"value\":67.5,\"orEqual\":false}],\"reversed\":true,\"showsValue\":false}]}]}"
+    },
+    {
+      "name": "ADR-0913 (PV-115): what a rule leaves out is its default, and what says a default is written without it",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"look\":{\"fill\":\"#ffc7ce\",\"bold\":false},\"operand\":-0.0,\"comparison\":\"equals\",\"kind\":\"cell\",\"cells\":\"items\"},{\"kind\":\"dataBar\",\"colour\":\"#638ec6\",\"gradient\":true},{\"kind\":\"iconSet\",\"set\":\"4Rating\"}]}]}",
+      "expect": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"equals\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\"},{\"kind\":\"iconSet\",\"set\":\"4Rating\",\"steps\":[{\"at\":\"percent\",\"value\":25},{\"at\":\"percent\",\"value\":50},{\"at\":\"percent\",\"value\":75}]}]}]}"
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a kind that is none",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"formula\",\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'formula' is not a kind of Conditional Format (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a member the kind does not have",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: A Conditional Format of kind 'error' has no 'operand' (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: one number where between takes two",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'between' compares with two numbers (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a comparison of Top 10",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"top\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'top' is not a comparison of a Conditional Format (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a look that sets nothing",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"bold\":false}}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Conditional Format's 'look' sets a part at least: a colour, bold, italic, underline, strikethrough or a Fill (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a colour by its name",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"fill\":\"red\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'fill' is a colour written #RRGGBB (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: more than every percent",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"top\",\"count\":101,\"percent\":true,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'count' is a whole number from 1 to 100 (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a scale of one point",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#FFFFFF\"}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: A Colour Scale has two points or three (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a scale that starts at the highest",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"colourScale\",\"points\":[{\"at\":\"max\",\"colour\":\"#FFFFFF\"},{\"at\":\"min\",\"colour\":\"#FFFFFF\"}]}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Colour Scale's lowest figure is its first point, and its highest the last (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: steps that are not as many as the icons",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"iconSet\",\"set\":\"5Quarters\",\"steps\":[{\"at\":\"number\",\"value\":1}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: An Icon Set of 5 icons has 4 steps (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: an end of a Data Bar at the wrong side",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"min\":{\"at\":\"max\"}}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Data Bar's shortest bar is not the highest figure's, nor its longest the lowest's (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a percent past 100",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"iconSet\",\"set\":\"3Flags\",\"steps\":[{\"at\":\"percent\",\"value\":101},{\"at\":\"percent\",\"value\":50}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: An Icon Set's step at a percent is 0 to 100 (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): a version that knows no Conditional Format refuses a document that has one",
+      "read": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "A Pivot Layout of version 7 has no 'conditionalFormats'."}
     }
   ]
 }

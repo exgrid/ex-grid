@@ -27,6 +27,9 @@ internal interface ICellReader
     /// <summary>Whether a Linked Table of this name is declared, the name read without regard to case (ADR-0049).</summary>
     bool IsLinkedTable(string name);
 
+    /// <summary>What a structured reference in text reads of a Sheet Table (ADR-0833), and on which Sheet; <see langword="null"/> where no Sheet Table has its name.</summary>
+    (string Sheet, SheetTables.Cells Cells)? SheetTableCells(StructuredReference reference);
+
     /// <summary>The Sheet Day <c>TODAY</c> answers (ADR-0121), or <see langword="null"/> while it is not known.</summary>
     DateOnly? Today { get; }
 
@@ -49,7 +52,7 @@ internal interface ICellReader
     IReadOnlyList<ICellReader>? ResolveSpan(string first, string last);
 
     /// <summary>
-    /// The draw of the <c>RAND</c> or <c>RANDBETWEEN</c> call at <paramref name="place"/> in the
+    /// The draw of the <c>RAND</c>, <c>RANDBETWEEN</c> or <c>RANDARRAY</c> call at <paramref name="place"/> in the
     /// Formula of <paramref name="cell"/> (ADR-0180), from the Sheet Seed and the count of changes;
     /// <see langword="null"/> while the Sheet has no seed.
     /// </summary>
@@ -67,6 +70,25 @@ internal interface ICellReader
     /// <c>AGGREGATE</c> read to tell a nested call (ADR-0047, 2026-10-10).
     /// </summary>
     Node? FormulaAt(CellAddress address);
+
+    /// <summary>
+    /// The text of the Formula a cell itself holds, <c>=</c> included: what FORMULATEXT answers
+    /// (ADR-0840); <see langword="null"/> for any other cell, one of a Spill Range that is not its
+    /// Anchor included.
+    /// </summary>
+    string? OwnFormulaAt(CellAddress address);
+
+    /// <summary>The Custom Function of that name the application declared, without regard to case (ADR-0843); <see langword="null"/> for none.</summary>
+    DeclaredCustomFunction? CustomFunction(string name);
+
+    /// <summary>Calls the application's code, during which the Workbook takes no change, and hands back what it answered or threw.</summary>
+    bool TryRunCustom(DeclaredCustomFunction custom, CustomFunctionCall call, out CustomFunctionResult answer, out Exception? thrown);
+
+    /// <summary>Keeps what a Custom Function threw in the Formula of <paramref name="cell"/>, for the application to be told (<see cref="Workbook.TakeFunctionFailures"/>).</summary>
+    void CustomFailed(DeclaredCustomFunction custom, CellAddress? cell, Exception error);
+
+    /// <summary>Makes the Formula being evaluated wait, <c>#GETTING_DATA</c> whatever the rest of it makes of that, as one that reads a waiting cell does.</summary>
+    void Waits();
 }
 
 /// <summary>
@@ -83,23 +105,25 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     public CellAddress? Self { get; set; }
 
     /// <summary>
-    /// A Formula's result. It is never blank: a Formula that reads an empty cell shows 0. When the
-    /// Formula's last operation is an addition or a subtraction whose result nearly cancels, the
-    /// result is 0, as Excel's is (<see cref="Arithmetic.FinalAdd"/>). Parentheses around it make
-    /// it no longer the last: Excel was observed to leave <c>=(0.1+0.2-0.3)</c> at 5.55E-17
-    /// (ADR-0047, second run).
+    /// How far every relative Reference is read from where it is written, wrapping at the Sheet's edges: a Conditional
+    /// Format's Formula is written for one cell and judged for every cell it covers (ADR-0770).
     /// </summary>
-    public Value Evaluate(Node node) => ScalarOf(EvaluateResult(node)) ?? Value.FromNumber(0);
+    public (int Rows, int Columns) Offset { get; set; }
 
     /// <summary>
     /// A Formula's result as it spills (ADR-0125): a range or an array of more than one Value is
-    /// returned as it is, for the Sheet to spill; anything else is one Value, never blank, with the
-    /// final addition's rule applied as in <see cref="Evaluate"/>. A Formula a call or an operator
-    /// refused (<see cref="Refuse"/>) is the refusal, <c>#VALUE!</c>, whatever the rest of it made of it
-    /// (<see cref="Value.Refusal"/>).
+    /// returned as it is, for the Sheet to spill; anything else is one Value, never blank: a Formula
+    /// that reads an empty cell shows 0. When the Formula's last operation is an addition or a
+    /// subtraction whose result nearly cancels, the result is 0, as Excel's is
+    /// (<see cref="Arithmetic.FinalAdd"/>). Parentheses around it make it no longer the last: Excel
+    /// was observed to leave <c>=(0.1+0.2-0.3)</c> at 5.55E-17 (ADR-0047, second run). A Formula a
+    /// call or an operator refused (<see cref="Refuse"/>) is the refusal, <c>#VALUE!</c>, whatever the
+    /// rest of it made of it (<see cref="Value.Refusal"/>).
     /// </summary>
     public Operand EvaluateResult(Node node)
     {
+        var (outerCalls, outerCall) = (_lambdaCalls, _lambdaCall);
+        (_lambdaCalls, _lambdaCall) = (0, 0);
         // A Formula computed on demand while another is evaluated has its own refusal; the outer
         // Formula's is put back after it.
         var outerRefusal = _refusal;
@@ -112,6 +136,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         finally
         {
             _refusal = outerRefusal;
+            (_lambdaCalls, _lambdaCall) = (outerCalls, outerCall);
         }
     }
 
@@ -132,8 +157,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// refused in turn, whatever it does with it (2026-10-12, decided with the user: a refusal is never
     /// caught, anywhere). Every function and operator refuses so, and never with a plain <c>#VALUE!</c>,
     /// where the readings of its evaluation part or no run has settled the answer: where it is given an
-    /// array and wants one Value, which it is not yet applied to each Value of (ADR-0125, "Not yet:
-    /// functions lifted over arrays"; IFERROR-009); where it would read a kept blank, and no run has
+    /// array and wants one Value, and is not applied to each Value of it (ADR-0836); where it would read a kept blank, and no run has
     /// settled how (ADR-0125, <see cref="FunctionCall.Operand"/>); and at every argument value "admitted
     /// with some argument values refused" keeps out (ADR-0047). A <c>#VALUE!</c> that is Excel's own
     /// answer, such as <c>=1+"a"</c>'s, is an Error Value like any other.
@@ -170,6 +194,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     private Operand Result(Node node)
     {
+        // The names a Formula reads stand around it: its last operation is still its own (ADR-0832).
+        if (node is LetNode { DefinesNames: true } names) return Let(names, Result);
         if (node is BinaryNode { Operator: "+" or "-" } final)
         {
             var left = Operand(final.Left);
@@ -178,7 +204,10 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
             return Formulas.Operand.Of(BinaryValues(final.Operator, ScalarOf(left), ScalarOf(right), finalOperation: true));
         }
         var result = Operand(node);
-        if (IsMulti(result)) return result;
+        // One Value in braces is that Value.
+        if (IsMulti(result) && !(result.Kind == OperandKind.Array && result.Array!.IsSingle)) return result;
+        // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
+        if (result.Kind == OperandKind.Lambda) return Formulas.Operand.Of(ErrorValue.Calc);
         return Formulas.Operand.Of(ScalarOf(result) ?? Value.FromNumber(0));
     }
 
@@ -254,8 +283,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     public Operand Operand(Node node) => node switch
     {
         BinaryNode or ParenthesesNode or UnaryNode or PercentNode or NameNode { Binding: not null } => Operator(node),
-        LetNode l => Let(l),
-        FunctionNode f => Call(f),
+        LetNode or FunctionNode or InvokeNode => Deeper(node),
+        LambdaNode l => Formulas.Operand.Of(new Lambda(l, new Dictionary<LetBinding, BindingSlot>(_bindings))),
         _ => Leaf(node),
     };
 
@@ -267,9 +296,156 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// </summary>
     private Operand Call(FunctionNode f) =>
         !RuntimeHelpers.TryEnsureSufficientExecutionStack() ? Refuse()
+        : f.Function is null && Cells.CustomFunction(f.Name) is { } custom ? FunctionLibrary.CallCustom(new FunctionCall(this, f.Arguments) { ThreeD = UnaskedThreeD }, custom)
         : f.Function is null ? ExcelFunctionNames.Undeclared(f.Name) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name)
         : SpanWhereOneSheetIsAsked(f) ? Formulas.Operand.Of(ErrorValue.Value)
+        : MayBeApplied(f, f.Function) ? Applied(f, f.Function)
         : f.Function.Invoke(new FunctionCall(this, f.Arguments) { Place = f.Place, ThreeD = f.Function.ThreeD });
+
+    /// <summary>Excel has no Custom Function of ExSheet's to say what a 3D Reference is to it: the Formula is refused (ADR-0843).</summary>
+    private static ThreeDArgument UnaskedThreeD(int index, int count) => ThreeDArgument.Unasked;
+
+    /// <summary>Whether an argument that wants one Value may hold several, by the call's text. Only such a one is computed before the function asks for it.</summary>
+    private static bool MayBeApplied(FunctionNode f, FunctionDefinition function)
+    {
+        for (var i = 0; i < f.Arguments.Count; i++)
+        {
+            if (Lifting.LiftedAs(function, i, f.Arguments.Count) is Lifted.Each or Lifted.EachOfArray && !Lifting.IsSurelyOne(f.Arguments[i])) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// A call that may be given an array where it wants one Value (ADR-0836). Given one, the function is applied to each Value, the
+    /// arrays paired as an operator pairs them, and its answers are an array. An element is an ordinary call: a range's Value is
+    /// given as its cell, so a blank or a number in it is read as it would be alone. An empty cell handed on is 0 in the array, as in
+    /// Excel's <c>MIN(IF(…))</c>. Refused where an element would itself be several Values, which Excel's arrays do not hold either.
+    /// </summary>
+    private Operand Applied(FunctionNode f, FunctionDefinition function)
+    {
+        var count = f.Arguments.Count;
+        var arguments = new CallArguments(this, f.Arguments);
+        var isOver = false;
+        for (var i = 0; i < count && !isOver; i++)
+        {
+            var lifted = Lifting.LiftedAs(function, i, count);
+            if (lifted is not (Lifted.Each or Lifted.EachOfArray) || Lifting.IsSurelyOne(f.Arguments[i])) continue;
+            var given = arguments.Compute(i);
+            isOver = HoldsSeveral(given) && (lifted == Lifted.Each || given is { Kind: OperandKind.Array, IsSpillRange: false });
+        }
+        if (!isOver) return function.Invoke(new FunctionCall(this, f.Arguments) { Place = f.Place, ThreeD = function.ThreeD, Computed = arguments.Read });
+
+        var shape = (Rows: 1, Columns: 1);
+        var over = new Operand?[count];
+        for (var i = 0; i < count; i++)
+        {
+            var lifted = Lifting.LiftedAs(function, i, count);
+            if (lifted == Lifted.Whole) continue;
+            var given = arguments.Read(i);
+            // Not computed for one element and left for another: a refusal in it is the Formula's.
+            if (_refusal is { } refusal) return Formulas.Operand.Of(refusal);
+            if (lifted == Lifted.EachOfArray && (given.Kind == OperandKind.Area || given.IsSpillRange)) continue;
+            if (!HoldsSeveral(given)) continue;
+            if (KnownShape.Paired(shape, ExtentOf(given)) is not { } both) return Formulas.Operand.Of(ErrorValue.Num);
+            shape = both;
+            over[i] = given;
+        }
+        var result = new ValueArray(shape.Rows, shape.Columns);
+        for (var r = 0; r < shape.Rows; r++)
+        {
+            for (var c = 0; c < shape.Columns; c++)
+            {
+                var (row, column) = (r, c);
+                var answer = function.Invoke(new FunctionCall(this, f.Arguments)
+                {
+                    Place = f.Place,
+                    ThreeD = function.ThreeD,
+                    Computed = i => over[i] is { } given ? ElementOf(given, row, column) : arguments.Read(i),
+                });
+                if (HoldsSeveral(answer) || answer.KeptBlank) return Refuse();
+                var value = ScalarOf(answer);
+                if (_refusal is { } refusal) return Formulas.Operand.Of(refusal);
+                result[r, c] = value ?? Value.FromNumber(0);
+            }
+        }
+        return Formulas.Operand.Of(result);
+    }
+
+    /// <summary>
+    /// The arguments of one call, each computed at most once, for every element the call is applied to (ADR-0836). The refusal
+    /// computing one was is the Formula's only once it is read.
+    /// </summary>
+    private sealed class CallArguments(Evaluator evaluator, IReadOnlyList<Node> nodes)
+    {
+        private readonly (Operand Operand, Value? Refusal)?[] _computed = new (Operand, Value?)?[nodes.Count];
+
+        /// <summary>Argument <paramref name="index"/>, computed and not yet read.</summary>
+        public Operand Compute(int index) => Computed(index).Operand;
+
+        public Operand Read(int index)
+        {
+            var (operand, refusal) = Computed(index);
+            if (refusal == Value.Refusal) evaluator._refusal = refusal;
+            else evaluator._refusal ??= refusal;
+            return operand;
+        }
+
+        private (Operand Operand, Value? Refusal) Computed(int index)
+        {
+            if (_computed[index] is { } known) return known;
+            var before = evaluator._refusal;
+            evaluator._refusal = null;
+            try
+            {
+                var operand = evaluator.Operand(nodes[index]);
+                var computed = (operand, evaluator._refusal);
+                _computed[index] = computed;
+                return computed;
+            }
+            finally
+            {
+                evaluator._refusal = before;
+            }
+        }
+    }
+
+    /// <summary>Whether an operand is more than one Value, or a Spill Range, whatever its size; one Value in braces is that Value.</summary>
+    private static bool HoldsSeveral(Operand operand) => IsMulti(operand) && (operand.Kind != OperandKind.Array || operand.IsSpillRange || !operand.Array!.IsSingle);
+
+    private static (int Rows, int Columns) ExtentOf(Operand operand) => operand.Kind switch
+    {
+        OperandKind.Area => (operand.Area.Rows, operand.Area.Columns),
+        OperandKind.Column => (Math.Max(1, operand.Column!.Count), 1),
+        OperandKind.Array => (operand.Array!.Rows, operand.Array.Columns),
+        _ => throw new InvalidOperationException($"A {operand.Kind} holds no elements."),
+    };
+
+    /// <summary>The element of what a call is applied over, paired as <see cref="ValueArray.Broadcast"/> pairs: a range's is its cell.</summary>
+    private static Operand ElementOf(Operand operand, int row, int column)
+    {
+        switch (operand.Kind)
+        {
+            case OperandKind.Area:
+                var area = operand.Area;
+                var r = area.Rows == 1 ? 0 : row;
+                var c = area.Columns == 1 ? 0 : column;
+                if (r >= area.Rows || c >= area.Columns) return Formulas.Operand.Of(ErrorValue.NA);
+                return Formulas.Operand.Of(new Area(area.Row1 + r, area.Column1 + c, area.Row1 + r, area.Column1 + c), operand.Cells!);
+            case OperandKind.Column:
+                var values = operand.Column!;
+                // A column of no rows is #VALUE!, as an operator reads it.
+                if (values.Count == 0) return Formulas.Operand.Of(ErrorValue.Value);
+                var at = values.Count == 1 ? 0 : row;
+                return at >= values.Count ? Formulas.Operand.Of(ErrorValue.NA) : OfOne(values[at]);
+            case OperandKind.Array:
+                var one = OfOne(operand.Array!.Broadcast(row, column));
+                return operand.KeptBlank ? one.WithKeptBlank() : one;
+            default:
+                throw new InvalidOperationException($"A {operand.Kind} holds no elements.");
+        }
+
+        static Operand OfOne(Value? value) => value is { } given ? Formulas.Operand.Of(given) : Formulas.Operand.Blank;
+    }
 
     /// <summary>
     /// Whether a 3D Reference is written as an argument where the function asks for a range of one Sheet
@@ -292,21 +468,83 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         NumberNode n => Formulas.Operand.Of(Value.FromNumber(n.Number)),
         TextNode t => Formulas.Operand.Of(Value.FromText(t.Text)),
         BooleanNode b => Formulas.Operand.Of(Value.FromBoolean(b.Value)),
-        ErrorNode e => Formulas.Operand.Of(e.Error),
+        ErrorNode e => ReferenceEquals(e, ErrorNode.Refusal) ? Refuse() : Formulas.Operand.Of(e.Error),
         MissingNode => Formulas.Operand.Missing,
-        // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the Workbook
-        // lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).
-        ReferenceNode { Reference: { IsThreeD: true } span } => span.Spilled ? Formulas.Operand.Of(ErrorValue.Ref)
-            : Cells.ResolveSpan(span.SheetName!, span.LastSheetName!) is { } sheets ? Formulas.Operand.Of(span.Area, sheets)
-            : Formulas.Operand.Of(ErrorValue.Name),
-        // A Reference reads the Sheet its qualifier names; a name no Sheet of the Workbook has names nothing (ADR-0046, ADR-0331).
-        ReferenceNode r => Cells.Resolve(r.Reference.SheetName) is not { } sheet ? Formulas.Operand.Of(ErrorValue.Ref)
-            : r.Reference.Spilled ? sheet.Spill(new CellAddress(r.Reference.Row1, r.Reference.Column1))
-            : Formulas.Operand.Of(r.Reference.Area, sheet),
-        StructuredReferenceNode s => Cells.TableColumn(s.Table, s.Column),
-        NameNode or IntersectionNode => NamesLinkedTable(node) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
+        ReferenceNode r => Read(ReferenceShift.Wrap(r.Reference, Offset.Rows, Offset.Columns)),
+        // A Linked Table is read by its columns alone (ADR-0049); a Sheet Table's cells stand in a structured reference's place (ADR-0833).
+        StructuredReferenceNode { Structured: { ColumnAlone: { } column } structured } => Cells.TableColumn(structured.Table, column),
+        StructuredReferenceNode s => Cells.IsLinkedTable(s.Structured.Table) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
+        NameNode or IntersectionNode when NamesLinkedTable(node) => RefuseName(),
+        IntersectionNode i when DefinedNames.Read(i).Count == 0 => Joined(i.Left, i.Right, IntersectionNode.Shared),
+        RangeNode r => Joined(r.Left, r.Right, Bounding),
+        UnionNode u => Union(u),
+        SingleNode s => Single(Operand(s.Operand)),
+        ArrayNode a => Formulas.Operand.OfConstant(a.Array),
+        NameNode or IntersectionNode => Formulas.Operand.Of(ErrorValue.Name),
         _ => throw new InvalidOperationException($"No evaluation for {node.GetType().Name}."),
     };
+
+    /// <summary>
+    /// The rectangle <paramref name="join"/> makes of two operands' (ADR-0834): the cells they share, <c>#NULL!</c> for
+    /// none, or those from one to the other. The first Error Value of the two is the answer; on two Sheets, or of what is
+    /// no one rectangle, it is refused.
+    /// </summary>
+    private Operand Joined(Node leftNode, Node rightNode, Func<Area, Area, Area?> join)
+    {
+        var left = Operand(leftNode);
+        if (left.IsError) return left;
+        var right = Operand(rightNode);
+        if (right.IsError) return right;
+        // Excel answers so for a 3D Reference on either side (ADR-0331 §7).
+        if (left.Kind == OperandKind.ThreeD || right.Kind == OperandKind.ThreeD) return Formulas.Operand.Of(ErrorValue.Value);
+        if (left.Kind != OperandKind.Area || right.Kind != OperandKind.Area || !ReferenceEquals(left.Cells, right.Cells)) return Refuse();
+        return join(left.Area, right.Area) is { } area ? left.SameSheet(area) : Formulas.Operand.Of(ErrorValue.Null);
+    }
+
+    /// <summary>The smallest rectangle that holds both.</summary>
+    private static Area? Bounding(Area a, Area b) =>
+        new Area(Math.Min(a.Row1, b.Row1), Math.Min(a.Column1, b.Column1), Math.Max(a.Row2, b.Row2), Math.Max(a.Column2, b.Column2));
+
+    private Operand Union(UnionNode union)
+    {
+        var parts = new List<Operand>();
+        foreach (var node in union.Parts)
+        {
+            var part = Operand(node);
+            if (part.IsError) return part;
+            if (part.Kind == OperandKind.Union) parts.AddRange(part.Parts!);
+            else if (part.Kind == OperandKind.Area) parts.Add(part);
+            else return Refuse();
+        }
+        return Formulas.Operand.OfUnion(parts);
+    }
+
+    /// <summary>
+    /// <c>@</c> (ADR-0834): a range's cell on the Formula's row, or column for a range of one row, <c>#VALUE!</c> where it has
+    /// none there; an array's first Value; one Value as it is.
+    /// </summary>
+    private Operand Single(Operand operand)
+    {
+        switch (operand.Kind)
+        {
+            case OperandKind.Scalar or OperandKind.Missing:
+                return operand;
+            case OperandKind.Area when operand.Area.IsSingleCell:
+                return operand;
+            case OperandKind.Area when Self is { } self:
+                var area = operand.Area;
+                if (area.Column1 == area.Column2 && self.Row >= area.Row1 && self.Row <= area.Row2) return operand.SameSheet(new Area(self.Row, area.Column1, self.Row, area.Column1));
+                if (area.Row1 == area.Row2 && self.Column >= area.Column1 && self.Column <= area.Column2) return operand.SameSheet(new Area(area.Row1, self.Column, area.Row1, self.Column));
+                return Formulas.Operand.Of(ErrorValue.Value);
+            // A Spill Range's cells have a place, which its Values do not say.
+            case OperandKind.Array when !operand.IsSpillRange:
+                return operand.Array![0, 0] is { } first ? Formulas.Operand.Of(first) : Formulas.Operand.Blank.WithKeptBlank();
+            case OperandKind.Column when operand.Column!.Count == 1:
+                return operand;
+            default:
+                return Refuse();
+        }
+    }
 
     /// <summary>Whether an unbound name, or a side of an intersection, is a declared Linked Table's bare name (ADR-0049).</summary>
     private bool NamesLinkedTable(Node node) => node switch
@@ -319,8 +557,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     /// <summary>
     /// An operand used as one Value: a single cell is read; a rectangle of more than one cell refuses
-    /// the Formula (<see cref="Refused"/>), because Excel 365 applies what wants one Value to each Value
-    /// of it, which ExSheet does not yet (ADR-0125), and ExSheet will not pick one cell of it silently.
+    /// the Formula (<see cref="Refused"/>): what wants one Value is applied to each Value of it before this
+    /// (ADR-0836), and where it is not, ExSheet will not pick one cell of it silently.
     /// An empty argument is blank. A 3D Reference is <c>#REF!</c> where it is written, and <c>#VALUE!</c>
     /// where a function handed it on (<see cref="Operand.HandedOn"/>), as Excel answered (ADR-0331 §7).
     /// </summary>
@@ -332,6 +570,9 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Column when operand.Column!.Count == 1 => operand.Column[0],
         OperandKind.Column => Refused(),
         OperandKind.Array => operand.Array!.IsSingle ? operand.Array[0, 0] : Refused(),
+        OperandKind.Union => Refused(),
+        // No page says what a LAMBDA read as a Value is (ADR-0845).
+        OperandKind.Lambda => Refused(),
         OperandKind.ThreeD => Value.FromError(operand.HandedOn ? ErrorValue.Value : ErrorValue.Ref),
         _ => null,
     };
@@ -344,26 +585,154 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Array => range.Array!.NonBlank(),
         // Sheet by Sheet in tab order, each row-major (ADR-0331 §7).
         OperandKind.ThreeD => range.Sheets!.SelectMany(sheet => sheet.NonBlankIn(range.Area).Select(a => sheet.Read(a)!.Value)),
+        OperandKind.Union => range.Parts!.SelectMany(RangeValues),
         _ => throw new ArgumentException("Not a range.", nameof(range)),
     };
 
-    public Value? Scalar(Node node) => ScalarOf(Operand(node));
+    /// <summary>
+    /// The <c>LET</c> bindings in scope while their <c>LET</c> is evaluated, each computed when first read
+    /// (ADR-0181), and the parameters of the <c>LAMBDA</c> being called: a call's own scope, while it lasts
+    /// (ADR-0845).
+    /// </summary>
+    private Dictionary<LetBinding, BindingSlot> _bindings = [];
 
-    /// <summary>The <c>LET</c> bindings in scope while their <c>LET</c> is evaluated, each computed when first read (ADR-0181).</summary>
-    private readonly Dictionary<LetBinding, BindingSlot> _bindings = [];
+    /// <summary>
+    /// How deep calls go inside a <c>LAMBDA</c>'s own (ADR-0845): each function, <c>LET</c> and <c>LAMBDA</c>
+    /// read inside another. Excel's page says too deep a recursion fails and gives no depth; deeper than
+    /// this, one of a function given itself could exhaust the stack, so the Formula is refused.
+    /// </summary>
+    internal const int MostLambdaLevels = 256;
 
-    /// <summary>A binding's one Value, once it has been read.</summary>
-    private sealed class BindingSlot
+    /// <summary>The most calls of its <c>LAMBDA</c>s one Formula makes, past which it is refused rather than run on (ADR-0845): a call for each cell of a whole column.</summary>
+    internal const int MostLambdaCalls = 1 << 20;
+
+    /// <summary>How many calls of a <c>LAMBDA</c> the Formula being evaluated has made.</summary>
+    private int _lambdaCalls;
+
+    /// <summary>Which of them is being computed, from 1; 0 outside every one. A draw in it is its own (<see cref="DrawInCall"/>).</summary>
+    private int _lambdaCall;
+
+    /// <summary>How deep the calls go inside it.</summary>
+    private int _levels;
+
+    /// <summary>A <c>LET</c> or a call; inside a <c>LAMBDA</c>'s own call one level deeper, and refused past <see cref="MostLambdaLevels"/> (ADR-0845).</summary>
+    private Operand Deeper(Node node)
     {
-        public Operand? Value { get; set; }
+        if (_levels == 0) return Within(node);
+        if (_levels >= MostLambdaLevels) return Refuse();
+        _levels++;
+        try
+        {
+            return Within(node);
+        }
+        finally
+        {
+            _levels--;
+        }
     }
+
+    private Operand Within(Node node) => node switch
+    {
+        LetNode l => Let(l, Operand),
+        InvokeNode i => Invoke(i),
+        _ => Call((FunctionNode)node),
+    };
+
+    /// <summary>
+    /// A <c>LAMBDA</c> called (ADR-0845). Refused, as no page says: what is no <c>LAMBDA</c> called, a name
+    /// of a function Excel has and ExSheet does not declare, a 3D Reference given, and <c>()</c> after one
+    /// that must be given one.
+    /// </summary>
+    private Operand Invoke(InvokeNode node)
+    {
+        if (node.Callee is NameNode name && ExcelFunctionNames.Undeclared(name.Name)) return RefuseName();
+        if (Operand(node.Callee).Lambda is not { } callee) return Refuse();
+        if (node.Arguments.Count == 0 && callee.Node.Required == 1) return Refuse();
+        var arguments = new Operand[node.Arguments.Count];
+        for (var i = 0; i < arguments.Length; i++) arguments[i] = Operand(node.Arguments[i]);
+        return Array.Exists(arguments, a => a.Kind == OperandKind.ThreeD) ? Refuse() : Apply(callee, arguments);
+    }
+
+    /// <summary>
+    /// What <paramref name="lambda"/> answers for the arguments, a parameter left out left empty: more of
+    /// them than its parameters, or fewer than it asks for, is <c>#VALUE!</c>, as its page says. Its
+    /// calculation reads the names in scope where the <c>LAMBDA</c> stands, and its parameters. Once the
+    /// Formula is refused no call is made: nothing it could answer would show.
+    /// </summary>
+    public Operand Apply(Lambda lambda, params ReadOnlySpan<Operand> arguments)
+    {
+        var parameters = lambda.Node.Parameters;
+        if (arguments.Length < lambda.Node.Required || arguments.Length > parameters.Count) return Formulas.Operand.Of(ErrorValue.Value);
+        if (_refusal is { Error: ErrorValue.Value } refusal) return Formulas.Operand.Of(refusal);
+        if (++_lambdaCalls > MostLambdaCalls || _levels >= MostLambdaLevels || !RuntimeHelpers.TryEnsureSufficientExecutionStack()) return Refuse();
+        var (outerBindings, outerOutOfScope, outerCall) = (_bindings, _bindingsOutOfScope, _lambdaCall);
+        _bindings = new Dictionary<LetBinding, BindingSlot>(lambda.Scope);
+        for (var i = 0; i < parameters.Count; i++)
+        {
+            _bindings[parameters[i]] = new BindingSlot { Value = i < arguments.Length ? arguments[i] : Formulas.Operand.Missing };
+        }
+        _bindingsOutOfScope = [];
+        _lambdaCall = _lambdaCalls;
+        _levels++;
+        try
+        {
+            return Operand(lambda.Node.Calculation);
+        }
+        finally
+        {
+            _levels--;
+            (_bindings, _bindingsOutOfScope, _lambdaCall) = (outerBindings, outerOutOfScope, outerCall);
+        }
+    }
+
+    /// <summary>
+    /// An argument that asks for a function of <paramref name="count"/> arguments (ADR-0845): a
+    /// <c>LAMBDA</c>, of any count, or the name of one of those <see cref="Lambda.NamedFunction"/> finds,
+    /// which is the <c>LAMBDA</c> that calls it. Anything else is refused, one left empty included.
+    /// </summary>
+    public bool TryFunction(Node argument, int count, out Lambda lambda, out Operand failure)
+    {
+        lambda = null!;
+        failure = default;
+        if (argument is NameNode { Binding: null } name)
+        {
+            if (Formulas.Lambda.NamedFunction(name.Name) is not { } definition)
+            {
+                failure = Refuse();
+                return false;
+            }
+            if (count < definition.MinimumArguments || count > definition.MaximumArguments)
+            {
+                failure = Formulas.Operand.Of(ErrorValue.Value);
+                return false;
+            }
+            var parameters = Enumerable.Range(0, count).Select(i => new LetBinding($"_{i}", isParameter: true)).ToArray();
+            var call = new FunctionNode(definition.Name, [.. parameters.Select(p => new NameNode(p.Name, name.Position, p))], definition);
+            lambda = new Lambda(new LambdaNode(parameters, count, call), new Dictionary<LetBinding, BindingSlot>());
+            return true;
+        }
+        if (Operand(argument).Lambda is { } given)
+        {
+            lambda = given;
+            return true;
+        }
+        failure = Refuse();
+        return false;
+    }
+
+    /// <summary>Whether an argument is left empty where it is read, a <c>LAMBDA</c>'s parameter as its call left it (<see cref="MissingNode.IsEmpty"/>).</summary>
+    public bool IsLeftEmpty(Node argument) =>
+        MissingNode.IsEmpty(argument, parameter => _bindings.TryGetValue(parameter, out var slot) && slot.Value is { Kind: OperandKind.Missing });
+
+    /// <summary>A draw as a call of a <c>LAMBDA</c> reads it: each call draws its own, the next after the last's (ADR-0845).</summary>
+    public ulong DrawInCall(ulong draw) => _lambdaCall == 0 ? draw : Draws.Nth(draw, _lambdaCall);
 
     /// <summary>
     /// <c>LET</c> (ADR-0181): its calculation, with its names in scope. A binding is computed when its
     /// name is first read and at most once, every read giving that one Value; one never read is never
     /// computed, so its Error Value does not reach the result.
     /// </summary>
-    private Operand Let(LetNode let)
+    private Operand Let(LetNode let, Func<Node, Operand> compute)
     {
         var outer = new BindingSlot?[let.Bindings.Count];
         for (var i = 0; i < outer.Length; i++)
@@ -374,7 +743,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         }
         try
         {
-            return Operand(let.Calculation);
+            return compute(let.Calculation);
         }
         finally
         {
@@ -441,8 +810,24 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// <summary>A node to compute, or (<see cref="Operands"/>) one whose operands are computed and stand on the stack of results.</summary>
     private readonly record struct Step(Node Node, bool Operands);
 
+    private Operand Read(Reference reference)
+    {
+        // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the Workbook
+        // lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).
+        if (reference.IsThreeD)
+        {
+            return reference.Spilled ? Formulas.Operand.Of(ErrorValue.Ref)
+                : Cells.ResolveSpan(reference.SheetName!, reference.LastSheetName!) is { } sheets ? Formulas.Operand.Of(reference.Area, sheets)
+                : Formulas.Operand.Of(ErrorValue.Name);
+        }
+        // A Reference reads the Sheet its qualifier names; a name no Sheet of the Workbook has names nothing (ADR-0046, ADR-0331).
+        return Cells.Resolve(reference.SheetName) is not { } sheet ? Formulas.Operand.Of(ErrorValue.Ref)
+            : reference.Spilled ? sheet.Spill(new CellAddress(reference.Row1, reference.Column1))
+            : Formulas.Operand.Of(reference.Area, sheet);
+    }
+
     /// <summary>The slots of the bindings <see cref="Operator"/> has taken out of scope while their value is computed.</summary>
-    private readonly Dictionary<LetBinding, BindingSlot> _bindingsOutOfScope = [];
+    private Dictionary<LetBinding, BindingSlot> _bindingsOutOfScope = [];
 
     /// <summary>Puts a node's operands on the work stack, after itself, or computes a node that holds none of those.</summary>
     private void Expand(Node node, Stack<Step> work, Stack<Operand> done, List<LetBinding> computing)

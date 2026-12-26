@@ -88,3 +88,8 @@ point's row and the outlier's mark; translucent markers alone — they thin noth
 grid beside the scatter, the least-squares and the Theil–Sen line over it, a distressed name pulling
 only the first, a log y axis to switch on, a click going to the row, the fits' coefficients in the
 Notes. An eighth page of the Chart section, **Scatter and fitted lines**.
+
+*Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* a row measured on more than two quantities is a **Profile**, drawn as a line across a scale for each or as a scatter of every two of them. An Observation is still a row on
+two value axes, along the first of which a chart is narrowed, zoomed and read together with others; a Profile has no such axis.
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* the definition may declare the vertical scale, and each panel now has its own answer to it: a value at or below zero, or a series drawn from zero, keeps the axes of its own panel proportional, and no longer those of the whole chart.

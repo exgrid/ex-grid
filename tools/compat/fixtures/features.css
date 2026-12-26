@@ -1,0 +1,26 @@
+/* What `npm run compat` must find a browser the check holds the packages to without, one line each. */
+.name {
+    field-sizing: content; /* expect: field-sizing, field-sizing: content */
+}
+
+.text {
+    user-select: none; /* expect: user-select */
+}
+
+/* Safari has this one, and the oldest Firefox supported does not. */
+.label {
+    text-box-trim: none; /* expect: text-box-trim, text-box-trim: none */
+}
+
+/* The prefix beside it is how Safari has it. */
+.text-prefixed {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Asked for by name before it is used. */
+@supports (field-sizing: content) {
+    .name-asked { field-sizing: content; }
+}
+
+.held { inset: 0; color: light-dark(#000, #fff); }

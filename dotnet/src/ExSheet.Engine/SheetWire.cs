@@ -87,6 +87,21 @@ public static class SheetWire
     }
 
     /// <summary>
+    /// What each Formula that calls a Custom Function shows, read from the JSON the Script Core's
+    /// <c>writeCustomFunctionResults</c> writes (ADR-0843), as <see cref="Workbook.TakeCustomFunctionResults"/> takes it.
+    /// </summary>
+    /// <exception cref="FormatException">The JSON is not results so written.</exception>
+    public static IReadOnlyList<(string Sheet, CellAddress Cell, IReadOnlyList<IReadOnlyList<Value?>> Rows)> ReadCustomFunctionResults(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        using var document = Parse(json);
+        return [.. Array(document.RootElement).Select(result => (
+            String(Member(result, "sheet")),
+            CellAddress.TryParse(String(Member(result, "cell")), out var cell) ? cell : throw new FormatException($"{result.GetRawText()} names no cell."),
+            (IReadOnlyList<IReadOnlyList<Value?>>)[.. Array(Member(result, "rows")).Select(row => (IReadOnlyList<Value?>)[.. Array(row).Select(ValueOf)])]))];
+    }
+
+    /// <summary>
     /// A Cell Format read from the JSON the Script Core writes for one: its <c>numberFormat</c> code, its
     /// <c>alignment</c>, its whole <c>font</c>, its <c>fill</c> and its four <c>borders</c>, each written.
     /// </summary>
@@ -127,7 +142,8 @@ public static class SheetWire
                     JsonValueKind.True => true,
                     JsonValueKind.False => false,
                     _ => throw new FormatException("'reformatsUnnamedRows' is a Boolean."),
-                }));
+                },
+                Bool(Member(change, "resizesRows")), Bool(Member(change, "mergesCells"))));
     }
 
     internal static void WriteAddresses(Utf8JsonWriter json, string name, IEnumerable<CellAddress> addresses)
@@ -176,13 +192,16 @@ public static class SheetWire
     internal static void WriteChange(Utf8JsonWriter json, CellFormatChange change)
     {
         json.WriteStartObject();
-        if (change.NumberFormat is { } format) json.WriteString("numberFormat", format.Code);
+        if (change.NumberFormat is { } format) WriteNumberFormat(json, format);
         if (change.Alignment is { } alignment) json.WriteString("alignment", Camel(alignment));
         if (change.FontColour is { } colour) json.WriteString("fontColour", colour.ToString());
         if (change.Bold is { } bold) json.WriteBoolean("bold", bold);
         if (change.Italic is { } italic) json.WriteBoolean("italic", italic);
         if (change.Underline is { } underline) json.WriteBoolean("underline", underline);
         if (change.Strikethrough is { } strikethrough) json.WriteBoolean("strikethrough", strikethrough);
+        if (change.FontName is { } fontName) json.WriteString("fontName", fontName);
+        if (change.FontSize is { } fontSize) json.WriteNumber("fontSize", fontSize);
+        if (change.FontSizeBy is { } sizeSteps) json.WriteNumber("fontSizeBy", sizeSteps);
         if (change.Fill is { } fill) json.WriteString("fill", FillText(fill));
         if (change.Borders is { } borders)
         {
@@ -196,6 +215,10 @@ public static class SheetWire
             json.WriteEndObject();
         }
         if (change.Locked is { } locked) json.WriteBoolean("locked", locked);
+        if (change.VerticalAlignment is { } vertical) json.WriteString("verticalAlignment", Camel(vertical));
+        if (change.Wrap is { } wrap) json.WriteBoolean("wrap", wrap);
+        if (change.Indent is { } indent) json.WriteNumber("indent", indent);
+        if (change.IndentBy is { } steps) json.WriteNumber("indentBy", steps);
         json.WriteEndObject();
     }
 
@@ -204,6 +227,7 @@ public static class SheetWire
     {
         json.WriteStartObject(name);
         json.WriteString("source", RangeText(block.Source));
+        if (block.MergedCells.Count > 0) WriteRanges(json, "mergedCells", block.MergedCells);
         json.WriteStartArray("cells");
         for (var row = 0; row < block.RowCount; row++)
         {
@@ -217,7 +241,7 @@ public static class SheetWire
                     json.WritePropertyName("entry");
                     WriteEntry(json, entry);
                 }
-                if (state.NumberFormat is { } format) json.WriteString("numberFormat", format.Code);
+                if (state.NumberFormat is { } format) WriteNumberFormat(json, format);
                 if (state.Alignment is { } alignment) json.WriteString("alignment", Camel(alignment));
                 if (state.Font is { } font)
                 {
@@ -227,6 +251,8 @@ public static class SheetWire
                     json.WriteBoolean("italic", font.Italic);
                     json.WriteBoolean("underline", font.Underline);
                     json.WriteBoolean("strikethrough", font.Strikethrough);
+                    if (font.Name is { } typeface) json.WriteString("name", typeface);
+                    if (font.Size is { } size) json.WriteNumber("size", size);
                     json.WriteEndObject();
                 }
                 if (state.Fill is { } fill) json.WriteString("fill", FillText(fill));
@@ -240,11 +266,22 @@ public static class SheetWire
                     json.WriteEndObject();
                 }
                 if (state.Locked is { } locked) json.WriteBoolean("locked", locked);
+                if (state.Placement is { } placement)
+                {
+                    json.WriteStartObject("placement");
+                    json.WriteString("verticalAlignment", Camel(placement.VerticalAlignment));
+                    json.WriteBoolean("wrap", placement.Wrap);
+                    json.WriteNumber("indent", placement.Indent);
+                    json.WriteEndObject();
+                }
                 json.WriteEndObject();
             }
             json.WriteEndArray();
         }
         json.WriteEndArray();
+        if (block.ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", block.ConditionalFormats);
+        if (block.DataValidations.Count > 0) DataValidationJson.Write(json, "dataValidations", block.DataValidations);
+        if (block.Annotations.Count > 0) AnnotationJson.Write(json, "annotations", block.Annotations);
         json.WriteEndObject();
     }
 
@@ -252,6 +289,19 @@ public static class SheetWire
     {
         var name = value.ToString();
         return char.ToLowerInvariant(name[0]) + name[1..];
+    }
+
+    /// <summary>A Number Format: its code, or <c>{"unread": code}</c> for one the engine does not read (ADR-0835).</summary>
+    private static void WriteNumberFormat(Utf8JsonWriter json, NumberFormat format)
+    {
+        if (!format.IsUnread)
+        {
+            json.WriteString("numberFormat", format.Code);
+            return;
+        }
+        json.WriteStartObject("numberFormat");
+        json.WriteString("unread", format.Code);
+        json.WriteEndObject();
     }
 
     private static void WriteEntry(Utf8JsonWriter json, Entry? entry)
@@ -265,6 +315,21 @@ public static class SheetWire
         if (entry.Formula is { } formula)
         {
             json.WriteString("formula", formula);
+            if (entry.Unread is { } unread)
+            {
+                json.WriteStartObject("unread");
+                json.WriteString("reason", Camel(unread.Reason));
+                json.WriteString("entered", Camel(unread.Entered));
+                json.WriteStartArray("values");
+                foreach (var row in unread.Values)
+                {
+                    json.WriteStartArray();
+                    foreach (var value in row) WriteValue(json, value);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
         }
         else
         {
@@ -344,15 +409,20 @@ public static class SheetWire
         var format = Object(element, "a Cell Format");
         var font = Object(Member(format, "font"), "a Font");
         var borders = Object(Member(format, "borders"), "the Borders");
+        var placement = Object(Member(format, "placement"), "a Text Placement");
         return new CellFormat(
-            NumberFormat.Parse(String(Member(format, "numberFormat"))),
+            Member(format, "numberFormat") is { ValueKind: JsonValueKind.Object } unread ? NumberFormat.Unread(String(Member(unread, "unread"))) : NumberFormat.Parse(String(Member(format, "numberFormat"))),
             EnumOf<HorizontalAlignment>(Member(format, "alignment")),
             new CellFont(
                 ColourOf(Member(font, "colour")),
                 Bool(Member(font, "bold")),
                 Bool(Member(font, "italic")),
                 Bool(Member(font, "underline")),
-                Bool(Member(font, "strikethrough"))),
+                Bool(Member(font, "strikethrough")))
+            {
+                Name = font.TryGetProperty("name", out var typeface) ? String(typeface) : null,
+                Size = font.TryGetProperty("size", out var size) ? Double(size) : null,
+            },
             String(Member(format, "fill")) is var fill && fill == "none" ? CellFill.None : CellFill.Solid(ColourOf(Member(format, "fill"))),
             new CellBorders(
                 LineOf(Member(borders, "top")),
@@ -361,6 +431,7 @@ public static class SheetWire
                 LineOf(Member(borders, "right"))))
         {
             Locked = Bool(Member(format, "locked")),
+            Placement = new TextPlacement(EnumOf<VerticalAlignment>(Member(placement, "verticalAlignment")), Bool(Member(placement, "wrap")), Int(Member(placement, "indent"))),
         };
     }
 
@@ -442,6 +513,9 @@ public static class SheetWire
         JsonValueKind.False => false,
         _ => throw new FormatException($"{element.GetRawText()} is no Boolean."),
     };
+
+    private static double Double(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Number && element.TryGetDouble(out var number) ? number : throw new FormatException($"{element.GetRawText()} is no number.");
 
     private static int Int(JsonElement element) =>
         element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number) ? number : throw new FormatException($"{element.GetRawText()} is no whole number.");

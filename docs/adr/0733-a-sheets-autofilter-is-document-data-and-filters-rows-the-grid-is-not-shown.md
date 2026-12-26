@@ -107,7 +107,9 @@ operator, as Excel's Custom AutoFilter does.
   rows one after another: over a Selection they repeat to fill it, and must do so whole, the rows shown counted
   (ADR-0014); onto one cell they run over as many shown rows from it as the block has. A Formula's relative References
   shift to the row it lands on. Nothing is written into a row left out, the paste is one step, and the Selection covers
-  what was pasted. On a Protected Sheet it is judged on the cells it writes (ADR-0650).
+  what was pasted. On a Protected Sheet it is judged on the cells it writes (ADR-0650). The Conditional Formats, Data
+  Validations and Annotations of the cells copied go where those cells land (ADR-0770, ADR-0773, ADR-0776), as the rules
+  of a row filled down go to the rows it is filled into, and a row left out keeps its own.
 
   *Decided with the user on 2026-12-24, before 0.7.0 was released. The first build refused such a paste, for this
   reason: "Excel pastes into the filtered rows too, which looks like it pasted into the shown ones". The user asked for

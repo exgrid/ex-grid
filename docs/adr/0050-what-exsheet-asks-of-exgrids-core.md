@@ -326,13 +326,49 @@ HTML flavours to write, or a refusal carrying the Consumer's own sentence.
   the page it lands, rather than turn a Refused Formula into an Error Value a Formula can catch
   (ADR-0047).)*
 
+- *(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+  sections 5 and 7: a Consumer may give both answers, the synchronous one (`copyAnswer`) and the one that comes
+  later (`copyAnswerAsync`). The first is asked for a copy of at most 20,000 cells, on the copy event, and the second
+  for a larger one, which may tell how much of itself it has made. ExSheet gives both. Until then the second was
+  refused beside the first. ExSheet copies at most one column whole, 1,048,576 cells, the number one edit of it writes
+  (item 10); the grid's own 1,000,000 had refused exactly that column. What one paste reads goes from 16 MB to 64 MB in
+  a Sheet, so that it takes back the column it copied.)*
+
 **10. A paste says where each field came from.** The paste notification marks each field as an
 invariant number (Excel's `x:num` attribute, or ExGrid's own unformatted HTML) or as shown text.
 ExSheet reads an invariant number as a number, and reads shown text as typed under the Sheet's
 culture. Otherwise `1234.5` from Excel would be misread under `de-DE`.
 
-**A paste over whole columns is not capped.** It is executed and measured (SH-19). Principle 5
-puts caps only on what cannot be executed.
+**One edit writes at most as many cells as one whole column holds, 1,048,576** *(2026-12-26, decided with the
+user)*. A paste, a fill or a Ctrl+Enter that would write more is refused before a cell is written: nothing changes, the
+Selection stands, and the notice says how many cells one edit writes (SH-260).
+
+- **This replaces "a paste over whole columns is not capped".** The reason given was that such a paste is executed and
+  measured (SH-19), and that principle 5 caps only what cannot be executed. SH-19 measures recalculation, never a
+  paste, and what cannot be executed was among them: a write costs an Entry for each cell, and Ctrl+A is 17,179,869,184
+  cells. One cell copied, Ctrl+A, Ctrl+V crashed the tab after 51 seconds, with everything in it. A text entered into
+  Ctrl+A threw `Set maximum size exceeded` after 10, and the user was told nothing.
+- **The number is the largest that went through in every case tried.** Seconds until the page answered again, one cell
+  of the Sheet copied (headless Chromium on Linux, the React DemoHost, 2026-12-26; some runs shared the machine: a
+  trend, never a gate). The smaller heap was set by a flag, for a machine with less memory:
+
+  | Whole columns pasted over | 1 | 2 | 3 | 4 | 5 | 10 | the Sheet |
+  |---|---|---|---|---|---|---|---|
+  | a value, 4 GB of heap | 10 | 23 | 35 | 51 | 70 | crash | crash |
+  | a value, 2 GB | 11 | 25 | 56 | | | | |
+  | a Formula, 4 GB | 44 | 93 | | crash | | | |
+  | a Formula, 2 GB | 52 | crash | | | | | |
+
+  So two and more columns of values, which went through, are refused too. One number for every edit can be said in one
+  sentence and does not depend on the machine, and the columns can be written one at a time.
+- **What is counted is the cells written**, a cell of two ranges once, and of a fill only the lines it writes: Ctrl+D
+  over the whole Sheet goes through where one column holds something, since the others stay empty.
+- **It holds for an edit given ranges**, which is as easily asked for over a Sheet as over two cells. Delete, a Cell
+  Format and a sort cost what the Sheet holds, not what is selected, and are not capped; nor is an edit given its cells
+  one by one (`SheetEdit.setEntries`), whose caller has listed them already.
+- **It is no promise about the Sheet as a whole.** A column of pasted values keeps about 0.4 GB with its undo step, so
+  columns written one after another still fill the browser's memory: the fifth in a row crashed the tab with 2 GB of
+  heap, and eight went through with 4.
 
 ## Added while building, fourth round *(2026-09-27, decided with the user)*
 
@@ -381,6 +417,10 @@ Excel's formatting keys: Ctrl+B, Ctrl+I, Ctrl+U and Ctrl+2 to Ctrl+5; Ctrl+Shift
 - **The key table keeps its arbitration** ([ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)).
   A declared key never takes a key the core already answers for itself. A declaration naming one is
   refused by name.
+  *(2026-12-24: Shift+F2 is not among them any more. The core answered it as F2, by not looking at Shift, and
+  Excel's Shift+F2 is another command, the cell's Note. The core leaves it alone, so ExSheet declares it
+  ([ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md), section 4);
+  a grid whose Consumer does not declare it opens no Cell Editor on it.)*
 - **A declared key is raised with the Selection as the grid holds it at the key, and the Row
   Sequence Version it is written in.** `SelectionChanged` is raised after the render that shows a
   move, which on a circuit is a round trip later. So a key pressed straight after a move can reach
@@ -492,6 +532,11 @@ the built-in Chrome.
 - Without the declaration, nothing changes.
 - The MudBlazor Chrome does not use it. It shows Format Cells in a `MudDialog`, whose frame is its
   own (ADR-0071; ADR-0010's note of 2026-09-30).
+- *(2026-12-24, [ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md).)* **It may stand beside the
+  Focus's cell.** Across the grid under the header it covered the cell a Note was being written on. `openPopover`'s `place`, `'besideFocus'`, stands it
+  right or left of the cell, on the side with the more room, level with it and down or up, whichever has the more. Where neither side has 260px, as
+  on a phone, it stands under or over the cell, centred across the grid. Where the cell is out of view, or neither of those has 160px, it stands across
+  the grid as before. The place comes from the cell's box and the grid's, which the core holds; nothing is measured.
 - *(2026-10-01, ticket 93.)* **A Consumer that opens a frame of its own hands the keyboard to it
   through the core.**
   - On a circuit, keys typed between the command that opens Format Cells and the frame taking
@@ -715,3 +760,20 @@ Editor opens nothing, and the core now tells its Consumer which cell, at its pla
 The grid itself still paints and says nothing. ExSheet asks for it so that a Locked cell of a Protected
 Sheet can say why it did not open ([ADR-0650](./0650-a-sheet-is-protected-as-excels-is-cells-are-locked-and-a-protected-sheet-refuses-what-would-change-them.md) sections 6 and 7); a
 Consumer that does not listen sees no change.
+
+## A cell's own layout, and the unit a row's height is said in *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) section 4 asks these of the core, for a Sheet whose cells each say how their text stands:
+
+- **`cellLayout(row, column)`**, beside `cellAlign` (item 7): whether the cell's text wraps, where it stands vertically, and an indent in pixels.
+  *(The same day, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md): and the last column its content is centred across, `centerTo`.)*
+- **`breaksLines`**: Alt+Enter in a cell edited on one line breaks it, because the Consumer wraps the cell when it hears the edit.
+- **`rowHeightUnit`**: what the Row height… form counts in, pixels or points.
+- **A cell's own font**, on the appearance of item 15 *([ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md), the same day)*: `CellAppearance.font`, a size, a family or both, by whose widths everything of the cell is judged. This one Blazor's ExGrid offers too.
+- **`nearestHeldCell(row, column, toward)`** *([ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md), the same day)*: the nearest cell of a row that holds something, which is what stops a text running over the cells beside it. Declaring it is what lets a text run on.
+
+- **`mergedCells`**, in the source's state *([ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md), the same day)*: the rectangles that are one cell to select, edit and paint. They come with the rows and the version they are positions of, and the source answers for each of their
+  cells with the whole's value, text, alignment and appearance.
+
+Each is a declaration a Consumer other than ExSheet may make, on `@ex-grid/core` and the React adapter. Blazor's ExGrid does not offer them yet: its cells' declarations are a column's (ADR-0350), and ExSheet's
+Blazor adapter draws through the Script Core's Sheet, which makes them there.

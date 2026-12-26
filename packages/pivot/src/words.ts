@@ -3,7 +3,7 @@
 // tables are the engine's, so a report's own words and the Field List's come from one place.
 
 import { fillPivotWord, pivotWord, type PivotArea, type PivotLabel, type PivotLayoutChoice, type PivotReportRefusal, type PivotSourceRefusal } from '@ex-grid/pivot-engine';
-import { unreachable } from './must';
+import { messageOf, unreachable } from './must';
 
 /** The words of one pivot, under the label function it was given. */
 export class PivotScreenWords {
@@ -87,9 +87,4 @@ export function layoutChoiceId(choice: PivotLayoutChoice): string {
         case 'doNotRepeatItemLabels': return 'do-not-repeat-item-labels';
         default: return unreachable(choice);
     }
-}
-
-// What a thrown value says: an Error's message, and anything else as it prints.
-function messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
 }

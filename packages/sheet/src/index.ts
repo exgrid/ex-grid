@@ -7,23 +7,24 @@
  *
  * @packageDocumentation
  */
-export {
-    createSheet, type FocusFormatReading, type SheetChrome, type SheetHandle, type SheetHistoryState, type SheetOptions, type SheetsChange, type SheetSizeOptions, type SheetToolbarButton, type SheetToolbarEntry, type SheetToolbarRowOptions, type SheetTurn,
-} from './create-sheet';
+export { createSheet, type SheetHandle } from './create-sheet';
+export type {
+    FocusFormatReading, SheetCellMark, SheetChrome, SheetHistoryState, SheetOptions, SheetsChange, SheetSizeOptions, SheetToolbarButton, SheetToolbarEntry, SheetToolbarRowOptions, SheetTurn,
+} from './sheet-options';
 export type {
     SheetFormatCellsSlot, SheetFormatCellsSlotContext, SheetTabAddSlot, SheetTabSlot, SheetTabSlotContext,
 } from './sheet-chrome-slots';
 export { FormatCellsDraft } from './format-cells-draft';
 export { formatCellsLineStroke } from './format-cells-panel';
 export {
-    formatCellsOffer, isDisabledCategory,
+    formatCellsOffer, formatCellsWholeNumber, isDisabledCategory,
     type BorderEdge, type BorderPreset, type ColourTarget, type DisabledNumberFormatCategory, type FontStyle, type FormatCellsTab,
     type NumberFormatCategory, type NumberFormatCategoryOffer, type PaletteSwatch, type StandardColourName, type SwatchStep,
     type ThemeColourName,
 } from './format-cells-offer';
 export { readNameBoxPlace, readNameBoxRange, type NameBoxPlace } from './name-box-text';
 export {
-    currencyCode, currencyNegativeStyles, customTypes, customTypesIn, dateTypes, defaultPlaces, mostDecimalPlaces, numberCode,
+    accountingCode, commaStyleCode, currencyCode, currencyNegativeStyles, customTypes, customTypesIn, dateTypes, dateTypesIn, defaultPlaces, fractionTypes, mostDecimalPlaces, numberCode,
     numberNegativeStyles, percentageCode, recogniseNumberFormat, scientificCode, timeTypes, type RecognisedNumberFormat,
 } from './number-format-codes';
 export type { PointingRefusal, PointingRefusalReason } from './pointing-refusal';
@@ -42,7 +43,7 @@ export { sheetTabKeys, sheetTabKeysDeclared, sheetTabStepOf } from './sheet-tab-
 export { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
 export {
     sheetWordIdList, sheetWords, SheetWords,
-    type FormatCellsLabel, type FormatCellsRefusal, type PointingRefusalWordCase, type SheetContextCommand, type SheetFindWithinWord, type SheetFreezeChoice, type SheetLabel, type SheetSortChoice, type SheetSortDialogWord, type SheetFilterWord, type SheetFilterChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand, type SheetWordId, type SheetWordsChoice,
+    type FormatCellsLabel, type FormatCellsRefusal, type PointingRefusalWordCase, type SheetContextCommand, type SheetFindWithinWord, type SheetFreezeChoice, type SheetLabel, type SheetColourScaleName, type SheetDataBarFill, type SheetDataBarName, type SheetIconName, type SheetIconSetGroup, type SheetAnnotationRefusal, type SheetAnnotationWord, type SheetRuleAverage, type SheetRuleLabel, type SheetRuleLook, type SheetRulePreset, type SheetRuleRefusal, type SheetRuleSaying, type SheetRulesChoice, type SheetRuleSubject, type SheetRuleType, type SheetRuleWord, type SheetMergeChoice, type SheetSortChoice, type SheetSortDialogWord, type SheetFilterWord, type SheetFilterChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand, type SheetValidationChoice, type SheetValidationKind, type SheetValidationLabel, type SheetValidationRefusal, type SheetValidationTab, type SheetValidationWord, type SheetWordId, type SheetWordsChoice,
 } from './sheet-words';
 export {
     GridPointedAt, PointingScope, type GridPointArrow, type GridPointDashes, type GridPointedPress, type GridPointedPressKind,

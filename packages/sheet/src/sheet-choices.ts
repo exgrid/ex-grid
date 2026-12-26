@@ -5,13 +5,22 @@
 // press makes one. A choice that cannot be made says why beside it. The elements wear the C# Sheet's classes, so one
 // stylesheet lays out both. What a choice means is the Sheet's: this draws, and reports what was chosen.
 
+import type { CellColour } from '@ex-grid/sheet-engine';
+import { paintOf } from './cell-colour';
 import { setAttr } from './dom-attributes';
+import { isImeKey } from './ime-key';
 
 /** One choice of a Toolbar Item's list. */
 export interface SheetToolbarChoice {
     readonly label: string;
     /** For a colour, the colour as CSS paints it: drawn as a swatch, the label its name. */
     readonly swatch: string | undefined;
+    /** For a colour scale, its colours as CSS paints them, from the highest number's: drawn as a strip beside the label. */
+    readonly strip: readonly string[] | undefined;
+    /** For a Data Bar or an Icon Set, the drawing beside the label. */
+    readonly picture: ((doc: Document) => Element) | undefined;
+    /** The heading it stands under, one for the choices that follow one another under it, or `undefined` for none. */
+    readonly heading: string | undefined;
     /** Whether it is what the Focus cell has. */
     readonly selected: boolean;
     /** Why it cannot be made, or `undefined` where it can. */
@@ -19,6 +28,23 @@ export interface SheetToolbarChoice {
     /** Whether it opens a popover in the list's place, as More Number Formats… opens Format Cells. */
     readonly opensPopover: boolean;
     readonly choose: () => void;
+}
+
+/** What a choice of a Toolbar Item's list is besides its label and what it does. */
+export interface ChoiceParts {
+    readonly swatch?: CellColour;
+    readonly strip?: readonly CellColour[];
+    readonly picture?: (doc: Document) => Element;
+    readonly heading?: string;
+    readonly selected?: boolean;
+    readonly disabledReason?: string;
+    readonly opensPopover?: boolean;
+}
+
+/** A choice of a Toolbar Item's list, its colours as CSS paints them. */
+export function choiceOf(label: string, choose: () => void,
+    { swatch, strip, picture, heading, selected = false, disabledReason, opensPopover = false }: ChoiceParts = {}): SheetToolbarChoice {
+    return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), strip: strip?.map(paintOf), picture, heading, selected, disabledReason, opensPopover, choose };
 }
 
 /** What the list tells the Sheet. */
@@ -57,6 +83,17 @@ export class SheetChoicesPanel {
                 const label = doc.createElement('span');
                 label.className = 'ex-sheet-choice-label';
                 label.textContent = choice.label;
+                if (choice.strip !== undefined) {
+                    const strip = doc.createElement('span');
+                    strip.className = 'ex-sheet-choice-strip';
+                    strip.style.backgroundImage = `linear-gradient(to right, ${choice.strip.join(', ')})`;
+                    button.classList.add('ex-sheet-choice-pictured');
+                    button.append(strip);
+                }
+                if (choice.picture !== undefined) {
+                    button.classList.add('ex-sheet-choice-pictured');
+                    button.append(choice.picture(doc));
+                }
                 button.append(label);
                 if (choice.disabledReason !== undefined) {
                     button.setAttribute('aria-disabled', 'true');
@@ -84,7 +121,27 @@ export class SheetChoicesPanel {
             });
             return button;
         });
-        this.element.append(...this.#buttons);
+        // The choices under a heading are a group of its name.
+        let into = this.element;
+        let under: string | undefined;
+        this.#buttons.forEach((button, at) => {
+            const heading = choices[at]?.heading;
+            if (heading === undefined) into = this.element;
+            else if (heading !== under) {
+                into = doc.createElement('div');
+                into.className = 'ex-sheet-choice-group';
+                into.setAttribute('role', 'group');
+                into.setAttribute('aria-label', heading);
+                const said = doc.createElement('div');
+                said.className = 'ex-sheet-choice-heading';
+                said.setAttribute('aria-hidden', 'true');
+                said.textContent = heading;
+                into.append(said);
+                this.element.append(into);
+            }
+            under = heading;
+            into.append(button);
+        });
         // The keys start from what the Focus cell has, or from the first choice that can be made.
         const selected = choices.findIndex(choice => choice.selected && choice.disabledReason === undefined);
         this.#focused = selected >= 0 ? selected : this.#next(-1, 1);
@@ -110,7 +167,7 @@ export class SheetChoicesPanel {
     }
 
     readonly #onKey = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
         if ((event.key === 'Enter' || event.key === ' ') && !event.shiftKey) {
             event.preventDefault();
             this.#choose(this.#focused);

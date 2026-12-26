@@ -987,20 +987,6 @@
       ]
     },
     {
-      "name": "ADR-0125, ADR-0202: where a function's reading of a kept blank parts, the Formula is refused with #VALUE!: =LEN(UNIQUE(D1:D3))",
-      "setup": "withNumbersAndABlank",
-      "steps": [
-        {"enter": {"ZZ1000": "=LEN(UNIQUE(D1:D3))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125, ADR-0202: where a function's reading of a kept blank parts, the Formula is refused with #VALUE!: =ISBLANK(SORT(D1:D3))",
-      "setup": "withNumbersAndABlank",
-      "steps": [
-        {"enter": {"ZZ1000": "=ISBLANK(SORT(D1:D3))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
       "name": "ADR-0125, ADR-0202: a function that reads its one Value through FunctionCall.Operand refuses a kept blank given as that Value, where MATCH's lookup value, read through FunctionCall.OneValue, reads it as a blank cell's: XLOOKUP's and XMATCH's lookup value, ROUND's arguments, ERROR.TYPE's and a criterion of the conditional aggregates: =XLOOKUP(INDEX(SORT(D1:D3),3),D1:D3,D1:D3)",
       "setup": "withNumbersAndABlank",
       "steps": [
@@ -1040,13 +1026,6 @@
       "setup": "withNumbersAndABlank",
       "steps": [
         {"enter": {"ZZ1000": "=COUNTIF(D1:D3,INDEX(SORT(D1:D3),3))"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125, ADR-0202: the refusal is the Formula's, so IFERROR cannot catch it, nor ISERROR or ISBLANK read it as an answer: =IFERROR(LEN(UNIQUE(D1:D3)),0)",
-      "setup": "withNumbersAndABlank",
-      "steps": [
-        {"enter": {"ZZ1000": "=IFERROR(LEN(UNIQUE(D1:D3)),0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {

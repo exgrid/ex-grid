@@ -407,12 +407,12 @@ internal static class SelectionReader
         _ => null,
     };
 
-    /// <summary>An axis cell's value as a position: a date's day number, or a number.</summary>
+    /// <summary>An axis cell's value as a position: a date's day number with its time (ADR-0816), or a number.</summary>
     internal static double? AxisX(object? value) => value switch
     {
         DateOnly date => date.DayNumber,
-        DateTime time => DateOnly.FromDateTime(time).DayNumber,
-        DateTimeOffset offset => DateOnly.FromDateTime(offset.Date).DayNumber,
+        DateTime time => ChartAxis.PositionOf(time),
+        DateTimeOffset offset => ChartAxis.PositionOf(offset.DateTime),
         _ => ValueOf(value)?.ToDouble(),
     };
 }

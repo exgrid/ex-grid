@@ -1,0 +1,102 @@
+{
+  "about": "A Board's sheet as a Workbook a file is written from where nothing draws it (ADR-0891): its columns' widths, what its cells show, and the format each table's dates take.",
+  "kind": "boardCall",
+  "cases": [
+    {
+      "name": "ADR-0891: a column no one gave a width is as wide as what it shows, and the dates of a table have a format",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"P&L\",\"Growth\",\"As of\"],[\"Rates and long-dated options\"],[\"FX\"],[\"Total\"]],\"B2:B3\":\"=SUMIFS(results[pnl],results[desk],A2)\",\"B4\":\"=SUM(B2:B3)\",\"C2\":0.05},\"formats\":[{\"range\":\"A1:D1\",\"bold\":true},{\"range\":\"B2:B4\",\"number\":\"#,##0\"},{\"range\":\"A4:B4\",\"bold\":true}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:D4 with 3 Formulas. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Next year\"): B2 1,234,567,890; B3 -12; B4 1,234,567,878.",
+      "file": {
+        "view": "plan",
+        "widths": {
+          "Plan!A": 24.923077,
+          "Plan!B": 12
+        },
+        "shown": {
+          "B2": "1,234,567,890",
+          "B4": "1,234,567,878"
+        },
+        "formats": {
+          "results.desk": null,
+          "results.day": "yyyy-mm-dd",
+          "results.at": "yyyy-mm-dd hh:mm:ss",
+          "results.pnl": null,
+          "results.none": null,
+          "none.day": null
+        }
+      }
+    },
+    {
+      "name": "ADR-0891: a width the Board gives a column is kept, and long text widens one to 60 characters at most",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"A note of what the plan assumes, which goes on for longer than any column of a sheet is made for\",\"B1\":1234567890},\"formats\":[{\"range\":\"B1\",\"number\":\"#,##0.00\"}],\"widths\":{\"B\":6}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:B1 with no Formula. No view narrows another, and nothing is handed on.\nCut or out of sight, as it is drawn:\n- plan (\"Next year\"): Column B, 6 wide, shows #### in B1: 15 shows it whole.\nFigures, as the views show them:\n- plan (\"Next year\"): no Formula.",
+      "file": {
+        "view": "plan",
+        "widths": {
+          "Plan!A": 60,
+          "Plan!B": 6
+        },
+        "shown": {
+          "B1": "1,234,567,890.00"
+        },
+        "formats": {}
+      }
+    },
+    {
+      "name": "ADR-0891: TODAY and NOW answer the moment the host gives, and the columns fit what they come to",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=TODAY()\",\"B1\":\"=TEXT(NOW(),\\\"yyyy-mm-dd hh:mm\\\")\",\"C1\":\"=TODAY()*1000000\"},\"formats\":[{\"range\":\"C1\",\"number\":\"#,##0\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:C1 with 3 Formulas. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Next year\"): A1 is computed on the screen; B1 is computed on the screen; C1 is computed on the screen.",
+      "file": {
+        "view": "plan",
+        "now": "2026-12-24T09:30:00",
+        "widths": {
+          "Plan!A": 9.333333,
+          "Plan!B": 15.384615,
+          "Plan!C": 13.025641
+        },
+        "shown": {
+          "A1": "12/24/2026",
+          "B1": "2026-12-24 09:30",
+          "C1": "46,380,000,000"
+        },
+        "formats": {}
+      }
+    },
+    {
+      "name": "ADR-0891: each Sheet is fitted, in Japanese too",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"金利デスクの来期予算\"}},{\"name\":\"Costs\",\"cells\":{\"B2\":98765432100},\"formats\":[{\"range\":\"B2\",\"number\":\"#,##0\"}]}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1 with no Formula; Costs, B2 with no Formula. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Next year\"): no Formula.",
+      "file": {
+        "view": "plan",
+        "widths": {
+          "Plan!A": 21.025641,
+          "Costs!B": 13.025641
+        },
+        "shown": {
+          "A1": "金利デスクの来期予算"
+        },
+        "formats": {}
+      }
+    },
+    {
+      "name": "ADR-0891: a Formula ExSheet refuses to calculate is given room for what Excel will come to",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"Café\",\"B1\":5,\"C1\":\"=UPPER(\\\"Ü\\\")\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:C1 with 1 Formula. Formulas ExSheet does not calculate as they are written, since its answer could differ from Excel's: C1. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Next year\"): C1 #VALUE!.",
+      "file": {
+        "view": "plan",
+        "widths": {
+          "Plan!C": 14.051282
+        },
+        "shown": {
+          "C1": "#VALUE!"
+        },
+        "formats": {}
+      }
+    }
+  ]
+}

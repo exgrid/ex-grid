@@ -1,0 +1,17 @@
+@* Three hundred positions, each with a panel under its row for its fills, which is a grid of its own (ADR-0876). The source says
+   how tall each panel is and holds which are open; the grid draws the toggle and gives the panel its room. *@
+<div style="display: flex; gap: 12px; margin-bottom: 12px; font-size: 14px">
+    <button type="button" @onclick="_source.RowPanels.OpenAll">Open all</button>
+    <button type="button" @onclick="_source.RowPanels.CloseAll">Close all</button>
+</div>
+
+<ExGrid TRow="Position" Source="_source" Columns="PositionFill.PositionColumns" RowToggleColumn="Instrument" RowOpen="_source.RowPanels.IsOpen"
+        OnRowToggled="t => _source.RowPanels.SetOpen(t.Row, t.Open)" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch">
+    <RowPanel Context="position">
+        <PositionFillsPanel Position="position" />
+    </RowPanel>
+</ExGrid>
+
+@code {
+    private readonly InMemoryGridSource<Position> _source = PositionFill.Source();
+}

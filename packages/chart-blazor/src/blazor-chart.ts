@@ -4,15 +4,19 @@
 // the legend, Chart Filters and what each gesture means are the Script Core's; the data is the Consumer's, in .NET.
 
 import {
-    createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
-    type ChartPointClick, type ChartRange, type LegendPlacement, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
-    type SurfaceSlice, type SurfaceView,
+    createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartMotion, type ChartOptions,
+    type ChartPointClick, type ChartRange, type LegendPlacement, type MapOutline, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
+    type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
 import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
-import { readDefinition, readSurface, scriptsOf, surfaceScriptsOf, type WireDefinition, type WireSurface } from './wire';
+import { SyncHeld } from './syncs';
+import {
+    HeldTexts, readDefinition, readOutlines, readSelection, readSurface, readUpdates, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireOutline, type WireSelection, type WireSurface,
+    type WireUpdates,
+} from './wire';
 
 /** What the browser calls in .NET: `Heard` with each event the chart raised, and the Razor Chrome's slots
  * (`MountSlot`, `UpdateSlot`, `UnmountSlot`, ADR-0410), a call too large for a message of its own as `Held`. */
@@ -21,7 +25,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick';
+export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -37,8 +41,30 @@ export interface WireChartOptions {
     readonly colourSlots: number;
     readonly hiddenSeries: readonly string[] | null;
     readonly range: ChartRange | null;
+    /** The last range .NET had heard of, and its Consumer had answered, when it wrote these, by the number it was raised with (ADR-0933); 0 for none. */
+    readonly rangeHeard: number;
+    /** What zooms it beside its keys (ADR-0933). */
+    readonly zoom: ChartZoom;
     readonly scale: AxisScale | null;
     readonly yScale: AxisScale | null;
+    /** The points chosen (ADR-0935); `null` for none. */
+    readonly selected: WireSelection | null;
+    /** The last selection .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
+    readonly selectionHeard: number;
+    /** What the user has drawn (ADR-0942), and the last list .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
+    readonly sketches: readonly Sketch[];
+    readonly sketchesHeard: number;
+    /** The names gone into, outermost first (ADR-0937); empty for none. */
+    readonly opened: readonly string[];
+    /** The name of the Chart Sync it was handed (ADR-0932), which no other has; `null` for none. */
+    readonly sync: string | null;
+    /** Whether a series stands out while the user follows it (ADR-0931), and the one the page has stand out while the user follows none. */
+    readonly followsSeries: boolean;
+    readonly followedSeries: string | null;
+    /** Whether what an update brought is marked (ADR-0938). */
+    readonly marksUpdates: boolean;
+    /** How it moves when its values change (ADR-0963); `null` for a chart that does not. */
+    readonly motion: ChartMotion | null;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -55,7 +81,11 @@ export interface WireChart {
     readonly options: WireChartOptions;
     /** The definition, sent with the attach and again only when the Consumer hands another. */
     readonly definition?: WireDefinition;
-    /** Which of the Consumer's definitions it is, counted by .NET; with `definition`. A click carries it back, so .NET
+    /** The outlines of the map the definition is on (ADR-0961), with `definition`, where the browser was not sent the same before. */
+    readonly outlines?: readonly WireOutline[];
+    /** What came for the definition sent last, in place of a whole one (ADR-0938); with `updateBy`. */
+    readonly updates?: WireUpdates;
+    /** Which of the Consumer's definitions it is, counted by .NET; with `definition` or `updates`. A click carries it back, so .NET
      * reads its Row Key against the definition it was taken on, and refuses one taken on another. */
     readonly generation?: number;
 }
@@ -64,6 +94,11 @@ export interface WireChart {
 export interface BlazorChart {
     /** Takes a {@link WireChart}, once every update before it is taken. */
     update(json: string): Promise<void>;
+    /**
+     * Takes a {@link WireChart} of updates, once every update before it is taken. False, and nothing drawn, where there is no definition to update, a script of
+     * the Consumer's having been refused in the chart's place: .NET then sends it whole.
+     */
+    updateBy(json: string): Promise<boolean>;
     /** Saves the chart as a file, as the user sees it (`ChartHandle.download`); false while the chart is refused. */
     download(format: ChartFileFormat): Promise<boolean>;
     /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
@@ -76,13 +111,18 @@ export interface BlazorChart {
      * has narrowed it again since.
      */
     dropRange(generation: number): void;
+    /**
+     * .NET refused a selection made on a definition the Consumer had replaced before it reached it (ADR-0935, spine rule 6): what is chosen of the
+     * definition drawn once every update before this is taken is raised again.
+     */
+    raiseSelection(): Promise<void>;
     /** Stops the chart and empties its element. */
     dispose(): void;
 }
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: a toolbar's data carry every
- * category of a category axis. */
-const heldChartCalls: ReadonlySet<string> = new Set(['MountSlot', 'UpdateSlot']);
+ * category of a category axis, and a box may choose every point of a chart. */
+const heldChartCalls: ReadonlySet<string> = new Set(['Heard', 'MountSlot', 'UpdateSlot']);
 
 /**
  * Mounts ExChart's Script Core on `root`, the element the Blazor component rendered, with `dotnet` the component's
@@ -96,22 +136,42 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     const holding = new HeldMessages(init.circuit);
     const crossing = crossingCalls(dotnet, holding, heldChartCalls);
     const send = heard(crossing);
-    // The definition the user's range was last narrowed on, which a refusal of it names.
-    let rangeOn: number | undefined;
-    const handlers = chartHandlers(send, () => generation, () => { rangeOn = generation; });
+    const ranges = new Ranges(send, () => generation);
+    const selections = new Selections(send, () => generation);
+    const drawings = new Drawings(send);
+    const handlers = chartHandlers(send, () => generation, ranges, selections, drawings);
     const slots = chartRazorSlots(crossing);
+    const syncHeld = new SyncHeld();
     const place = new Place<ChartHandle, ChartOptions>(root, (options: ChartOptions) => createChart(root, options));
     // The definition drawn, or none while the chart is refused in its place. It and its generation move only once the
     // chart has drawn it: until then a click is on the definition still drawn (spine rule 6).
     let definition: ChartDefinition | undefined;
+    let texts = new HeldTexts();
+    // The outlines .NET sent last, kept whatever became of the chart they came with: .NET does not send them again.
+    let outlines: readonly MapOutline[] | undefined;
     const take = async (next: WireChart): Promise<void> => {
         const size = next.options;
         let drawing = definition;
         let drawn = generation;
-        if (next.definition !== undefined) {
-            const wire = next.definition;
+        const { definition: wire, updates } = next;
+        if (next.outlines !== undefined) {
+            outlines = readOutlines(next.outlines);
+        }
+        if (wire !== undefined || (updates !== undefined && definition !== undefined)) {
+            const before = definition;
             drawn = generationOf(next);
-            drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls), size);
+            if (wire !== undefined) {
+                const read = new HeldTexts();
+                texts = read;
+                drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls, read, outlines), size);
+                // As the chart holds them, checked once: the next chart on the same map checks and projects them no more.
+                if (wire.map?.outlines === null) {
+                    outlines = drawing?.map?.outlines ?? outlines;
+                }
+            } else if (before !== undefined && updates !== undefined) {
+                // Its functions are loaded: an update brings values and no writer.
+                drawing = await place.read(() => [], () => readUpdates(before, updates, texts), size);
+            }
             if (drawing === undefined) {
                 definition = undefined;
                 return;
@@ -125,24 +185,44 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         }
         const ready = drawing;
         const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
-        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome), size)) {
+        const [range, selected] = [ranges.taken(next.options), selections.taken(next.options)];
+        const sync = syncHeld.take(next.options.sync);
+        const [undone, sketches] = [drawings.undone(next.options), drawings.taken(next.options)];
+        const draw = (list: readonly Sketch[]): boolean => place.draw(() => chartOptions(next.options, ready, handlers, chrome, range, selected, list, sync), size);
+        selections.hold();
+        if (undone !== undefined) {
+            draw(undone);
+        }
+        if (draw(sketches)) {
             definition = ready;
             generation = drawn;
         } else {
             definition = undefined;
         }
+        selections.release();
     };
     await take(init);
     return Object.freeze({
         update: (text: string) => place.queue(() => take(parsed<WireChart>(text))),
+        updateBy: (text: string) => {
+            let isTaken = false;
+            return place.queue(() => {
+                isTaken = definition !== undefined;
+                return take(parsed<WireChart>(text));
+            }).then(() => isTaken);
+        },
         download: (format: ChartFileFormat) => {
             const checked = fileFormat(format);
             return place.drawing === undefined ? Promise.resolve(false) : place.drawing.download(checked);
         },
+        raiseSelection: () => place.queue(() => {
+            place.drawing?.raiseSelection();
+            return Promise.resolve();
+        }),
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots.rendered(id, version, contents); },
         take: (held: number) => holding.take(held),
         dropRange: (refused: number) => {
-            if (rangeOn === refused) place.drawing?.dropRange();
+            if (ranges.isOn(refused)) place.drawing?.dropRange();
         },
         dispose: () => {
             send.stop();
@@ -150,13 +230,14 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
             // nothing to ask .NET of.
             slots.dispose();
             place.destroy();
+            syncHeld.release();
             holding.clear();
         },
     });
 }
 
 /** The events a surface raises, which .NET listens to when it has a handler. */
-export type SurfaceHeard = 'viewChanged' | 'sliceChanged';
+export type SurfaceHeard = 'viewChanged' | 'sliceChanged' | 'slicesChanged';
 
 /** A surface's parameters, as the Script Core's options are spelt. */
 export interface WireSurfaceOptions {
@@ -169,8 +250,13 @@ export interface WireSurfaceOptions {
     readonly view: SurfaceView | null;
     /** The slice drawn beside the surface, its value as the axis holds it; `null` for none. */
     readonly slice: SurfaceSlice | null;
+    /** The slices drawn beside it (ADR-0969), `null` for those the definition says; and the last .NET had heard of when it wrote these, by the number they were raised with, 0 for none. */
+    readonly slices: readonly SurfaceSlice[] | null;
+    readonly slicesHeard: number;
     readonly fileName: string | null;
     readonly hears: readonly SurfaceHeard[];
+    /** The slots the Consumer's Chrome fills with Razor (ADR-0410, ADR-0969), as the chart names them; `null` for none. */
+    readonly razorSlots: readonly string[] | null;
 }
 
 /** What `attachSurface` and `update` are handed: the parameters, and the definition when the Consumer handed another. */
@@ -192,7 +278,9 @@ export interface BlazorSurface {
     /** The drawing as it stands as SVG text, or `null` once the surface is stopped or while it is refused: held when it
      * is too large for a message of its own, and .NET takes it with `take`. */
     svgText(): string | WireHeld | null;
-    /** The text held as `held`, as .NET takes it. */
+    /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
+    slotRendered(id: number, version: number, contents: HTMLElement | null): void;
+    /** The text held as `held`, or the call, as .NET takes it. */
     take(held: number): Promise<Uint8Array<ArrayBuffer>>;
     /** Stops the surface and empties its element. */
     dispose(): void;
@@ -204,11 +292,15 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
     if (init.definition === undefined) throw new Error('Internal: .NET attached a surface without its definition.');
     let generation = generationOf(init);
     const holding = new HeldMessages(init.circuit);
-    const send = heard(dotnet);
-    const handlers: Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged'>> = Object.freeze({
+    const crossing = crossingCalls(dotnet, holding, heldChartCalls);
+    const send = heard(crossing);
+    const several = new Slices(send);
+    const handlers: SurfaceHandlers = Object.freeze({
         onViewChanged: (view: SurfaceView) => { send('viewChanged', view); },
         onSliceChanged: (slice: SurfaceSlice) => { send('sliceChanged', { generation, axis: slice.axis, value: slice.value }); },
+        onSlicesChanged: (slices: readonly SurfaceSlice[]) => { several.raise(slices); },
     });
+    const slots = chartRazorSlots(crossing);
     const place = new Place<SurfaceHandle, SurfaceOptions>(root, (options: SurfaceOptions) => createSurface(root, options));
     let definition: SurfaceDefinition | undefined;
     const take = async (next: WireSurfaceUpdate): Promise<void> => {
@@ -231,7 +323,9 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
             return;
         }
         const ready = drawing;
-        if (place.draw(() => surfaceOptions(next.options, ready, handlers), size)) {
+        const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
+        const slices = several.taken(next.options);
+        if (place.draw(() => surfaceOptions(next.options, ready, handlers, slices, chrome), size)) {
             definition = ready;
             generation = drawn;
         } else {
@@ -250,9 +344,12 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
             const text = place.drawing?.svgText();
             return text === undefined ? null : holding.crossing(text) ?? text;
         },
+        slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots.rendered(id, version, contents); },
         take: (held: number) => holding.take(held),
         dispose: () => {
             send.stop();
+            // The contents go back to their holders before the surface takes its slots away, as a chart's do.
+            slots.dispose();
             place.destroy();
             holding.clear();
         },
@@ -416,7 +513,150 @@ function heard(dotnet: DotNetHandle): Send {
     return Object.assign(send, { stop: () => { stopped = true; } });
 }
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick'>>;
+/**
+ * The ranges the chart raised and .NET hands back (ADR-0933). The user goes on zooming while one is on its way there and back, and one .NET wrote before it
+ * heard the last would undo what was done since: they are numbered, .NET says the last its Consumer answered, and until that is the last raised the chart
+ * keeps its own (spine rule 6).
+ */
+class Ranges {
+    readonly #send: Send;
+    readonly #generation: () => number;
+    #raised = 0;
+    #handed: ChartRange | null = null;
+    // The definition the last was narrowed on, which a refusal of it names.
+    #on: number | undefined;
+
+    constructor(send: Send, generation: () => number) {
+        this.#send = send;
+        this.#generation = generation;
+    }
+
+    /** The range the Consumer hands, as .NET wrote it once it had heard every range raised; before that, what it last had. */
+    taken({ range, rangeHeard }: WireChartOptions): ChartRange | null {
+        if (rangeHeard === this.#raised) this.#handed = range;
+        return this.#handed;
+    }
+
+    raise(range: ChartRange | null): void {
+        this.#on = this.#generation();
+        this.#raised += 1;
+        // Said with the definition it was narrowed on, which .NET holds against the one the Consumer last handed.
+        this.#send('rangeChanged', { generation: this.#on, raised: this.#raised, range });
+    }
+
+    /** Whether the last was narrowed on the definition numbered `generation`: one narrowed again since stands. */
+    isOn(generation: number): boolean {
+        return this.#on === generation;
+    }
+}
+
+/**
+ * The selections the chart raised and .NET hands back (ADR-0935). Each says the whole selection, so one .NET wrote before it heard the last would take
+ * away what was chosen since: they are numbered, .NET says the last it had heard, and until that is the last raised the chart keeps its own (spine rule 6).
+ */
+class Selections {
+    readonly #send: Send;
+    readonly #generation: () => number;
+    #raised = 0;
+    #handed: readonly SelectedPoint[] = [];
+    #holding = false;
+    #owed: readonly SelectedPoint[] | undefined;
+
+    constructor(send: Send, generation: () => number) {
+        this.#send = send;
+        this.#generation = generation;
+    }
+
+    /** What the Consumer has chosen, as .NET wrote it once it had heard every selection raised; before that, what it last had. */
+    taken({ selected, selectionHeard }: WireChartOptions): readonly SelectedPoint[] {
+        if (selectionHeard === this.#raised) this.#handed = selected === null ? [] : readSelection(selected);
+        return this.#handed;
+    }
+
+    /** One raised as the chart takes a definition is said once it is drawn, with that definition's number. */
+    hold(): void {
+        this.#holding = true;
+    }
+
+    release(): void {
+        this.#holding = false;
+        if (this.#owed !== undefined) {
+            const owed = this.#owed;
+            this.#owed = undefined;
+            this.raise(owed);
+        }
+    }
+
+    raise(selected: readonly SelectedPoint[]): void {
+        if (this.#holding) {
+            this.#owed = selected;
+            return;
+        }
+        this.#raised += 1;
+        this.#send('selectionChanged', { generation: this.#generation(), raised: this.#raised, selected: writeSelection(selected) });
+    }
+}
+
+/** The Sketches the chart raised and .NET hands back (ADR-0942), numbered as the selections are: a list .NET wrote before it heard the last would take away what was drawn since. */
+class Drawings {
+    readonly #send: Send;
+    #raised = 0;
+    #handed: readonly Sketch[] = [];
+    #unanswered: readonly Sketch[] | undefined;
+
+    constructor(send: Send) {
+        this.#send = send;
+    }
+
+    /** What the Consumer has, as .NET wrote it once it had heard every list raised; before that, what it last had. */
+    taken({ sketches, sketchesHeard }: WireChartOptions): readonly Sketch[] {
+        if (sketchesHeard === this.#raised) {
+            this.#handed = sketches;
+            this.#unanswered = undefined;
+        }
+        return this.#handed;
+    }
+
+    /**
+     * The list last raised, where the Consumer heard it and hands the one it had before: it has undone the change, or would not have it. The chart keeps what the
+     * user did when it is handed what it had, because a page that has not answered yet hands that too; handed this first, it takes the other as an answer.
+     */
+    undone({ sketches, sketchesHeard }: WireChartOptions): readonly Sketch[] | undefined {
+        return sketchesHeard === this.#raised && this.#unanswered !== undefined && JSON.stringify(sketches) === JSON.stringify(this.#handed) ? this.#unanswered : undefined;
+    }
+
+    raise(sketches: readonly Sketch[]): void {
+        this.#raised += 1;
+        this.#unanswered = sketches;
+        this.#send('sketchesChanged', { raised: this.#raised, sketches });
+    }
+}
+
+/** The slices the surface raised and .NET hands back (ADR-0969), numbered as the Sketches are: slices .NET wrote before it heard the last would take away one laid over them since. */
+class Slices {
+    readonly #send: Send;
+    #raised = 0;
+    #handed: readonly SurfaceSlice[] | null = null;
+
+    constructor(send: Send) {
+        this.#send = send;
+    }
+
+    /** What the Consumer has, as .NET wrote it once it had heard every change raised; before that, what it last had. */
+    taken({ slices, slicesHeard }: WireSurfaceOptions): readonly SurfaceSlice[] | null {
+        if (slicesHeard === this.#raised) this.#handed = slices;
+        return this.#handed;
+    }
+
+    raise(slices: readonly SurfaceSlice[]): void {
+        this.#raised += 1;
+        this.#send('slicesChanged', { raised: this.#raised, slices });
+    }
+}
+
+type SurfaceHandlers = Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged' | 'onSlicesChanged'>>;
+
+type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -424,23 +664,28 @@ function generationOf(wire: { readonly generation?: number }): number {
 }
 
 // One function per event, made once, so the chart sees the same handler on every update.
-function chartHandlers(send: Send, generation: () => number, ranged: () => void): ChartHandlers {
+function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections, drawings: Drawings): ChartHandlers {
     return Object.freeze({
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
-        // Said with the definition it was narrowed on, which .NET holds against the one the Consumer last handed.
-        onRangeChanged: (range: ChartRange | null) => {
-            ranged();
-            send('rangeChanged', { generation: generation(), range });
-        },
+        onRangeChanged: (range: ChartRange | null) => { ranges.raise(range); },
         onScaleChanged: (scale: AxisScale) => { send('scaleChanged', scale); },
         // The Row Key is the JSON value .NET sent for it, and goes back as it came.
         onPointClick: (click: ChartPointClick) => {
             send('pointClick', { generation: generation(), seriesId: click.seriesId, position: click.position, row: click.row === undefined ? null : click.row });
         },
+        onSelectionChanged: (selected: readonly SelectedPoint[]) => { selections.raise(selected); },
+        onSketchesChanged: (sketches: readonly Sketch[]) => { drawings.raise(sketches); },
+        // Names, whole: they mean the same on data the Consumer has replaced since, so none is refused (ADR-0937).
+        onOpenedChanged: (opened: readonly string[]) => { send('openedChanged', opened); },
+        // A series' identity, or null: about what is under the pointer now, and refused by nothing (ADR-0931).
+        onFollowedSeriesChanged: (series: string | null) => { send('followedSeriesChanged', series); },
     });
 }
 
-function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined): ChartOptions {
+function chartOptions(
+    wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, range: ChartRange | null,
+    selected: readonly SelectedPoint[], sketches: readonly Sketch[], sync: ChartSync | undefined,
+): ChartOptions {
     const hears = new Set(wire.hears);
     return {
         definition,
@@ -455,7 +700,8 @@ function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handl
         ...(wire.independentScales === null ? {} : { independentScales: wire.independentScales }),
         colourSlots: wire.colourSlots,
         ...(wire.hiddenSeries === null ? {} : { hiddenSeries: wire.hiddenSeries }),
-        range: wire.range,
+        range,
+        zoom: wire.zoom,
         ...(wire.scale === null ? {} : { scale: wire.scale }),
         ...(wire.yScale === null ? {} : { yScale: wire.yScale }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),
@@ -463,12 +709,24 @@ function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handl
         ...(hears.has('seriesVisibilityChanged') ? { onSeriesVisibilityChanged: handlers.onSeriesVisibilityChanged } : {}),
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),
+        selected,
+        sketches,
+        opened: wire.opened,
+        ...(sync === undefined ? {} : { sync }),
+        followsSeries: wire.followsSeries,
+        followedSeries: wire.followedSeries,
+        marksUpdates: wire.marksUpdates,
+        ...(wire.motion === null ? {} : { motion: wire.motion }),
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
+        ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
+        ...(hears.has('sketchesChanged') ? { onSketchesChanged: handlers.onSketchesChanged } : {}),
+        ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),
+        ...(hears.has('followedSeriesChanged') ? { onFollowedSeriesChanged: handlers.onFollowedSeriesChanged } : {}),
     };
 }
 
 function surfaceOptions(
-    wire: WireSurfaceOptions, definition: SurfaceDefinition, handlers: Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged'>>,
+    wire: WireSurfaceOptions, definition: SurfaceDefinition, handlers: SurfaceHandlers, slices: readonly SurfaceSlice[] | null, chrome: ChartChrome | undefined,
 ): SurfaceOptions {
     const hears = new Set(wire.hears);
     return {
@@ -481,9 +739,12 @@ function surfaceOptions(
         ...(wire.description === null ? {} : { description: wire.description }),
         view: wire.view,
         slice: wire.slice,
+        slices,
+        ...(chrome === undefined ? {} : { chrome }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),
         ...(hears.has('viewChanged') ? { onViewChanged: handlers.onViewChanged } : {}),
         ...(hears.has('sliceChanged') ? { onSliceChanged: handlers.onSliceChanged } : {}),
+        ...(hears.has('slicesChanged') ? { onSlicesChanged: handlers.onSlicesChanged } : {}),
     };
 }
 

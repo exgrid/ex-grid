@@ -50,6 +50,9 @@ internal static class Sources
 
     public const PivotParts AllParts = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance;
 
+    /// <summary>The parts a pivot alone reads (ADR-0880).</summary>
+    public const PivotParts Tallies = PivotParts.ItemTally | PivotParts.NumberTally;
+
     /// <summary>The running test's token, so a cancelled run stops the source too.</summary>
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -69,6 +72,7 @@ internal static class Sources
         new(rows: [F("Desk", PivotItemKey.Text("rates"), PivotItemKey.Blank)], values: [V("Amount", PivotParts.Sum), V("Risk", PivotParts.Variance)]),
         new(rows: [F("Tag")], columns: [F("Desk", PivotItemKey.Text(""))], values: [V("Risk", PivotParts.Product)]),
         new(),
+        new(rows: [F("Desk")], columns: [F("Live")], values: [V("Amount", Tallies), V("Risk", Tallies), V("Tag", Tallies), V("Date", Tallies)]),
         new(rows: [F("Date")], filters: [F("Book", PivotItemKey.Text("NY-2"))]),
     ];
 
@@ -123,7 +127,23 @@ internal static class Sources
                     Assert.Equal(Bits(mine.MeanAt(leaf)), Bits(theirs.MeanAt(leaf)));
                     Assert.Equal(Bits(mine.M2At(leaf)), Bits(theirs.M2At(leaf)));
                 }
+                SameTallies(mine, leaf, theirs, leaf, $"{mine.Field}, leaf {leaf}");
             }
+        }
+    }
+
+    /// <summary>Two leaves' Tallies hold the same values as often, in whatever order they were met (ADR-0880).</summary>
+    public static void SameTallies(PivotAnswerValues mine, int leaf, PivotAnswerValues theirs, int other, string where)
+    {
+        if ((mine.Parts & PivotParts.ItemTally) != 0)
+        {
+            Assert.True(mine.ItemTallyAt(leaf).ToHashSet().SetEquals(theirs.ItemTallyAt(other)), $"{where}: the Tally of Items");
+            Assert.Equal(mine.DistinctCountAt(leaf), theirs.DistinctCountAt(other));
+        }
+        if ((mine.Parts & PivotParts.NumberTally) != 0 && !mine.NonFiniteAt(leaf))
+        {
+            Assert.True(mine.NumberTallyAt(leaf).ToHashSet().SetEquals(theirs.NumberTallyAt(other)), $"{where}: the Tally of numbers");
+            Assert.Equal(mine.MedianAt(leaf), theirs.MedianAt(other));
         }
     }
 

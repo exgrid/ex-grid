@@ -107,7 +107,8 @@ The four ways in:
      a Held Culture gives the family's Culture Table's separators, signs and names, the same on every machine;
      any other culture gives the machine's, as before. Since 2026-12-08 the Script Core's reader does the same:
      a Held Culture from `@ex-grid/data`'s copy of the table, any other from the browser's `Intl`.)* It also declares the strings that count as a Blank, such as `NULL` or `-`.
-   - **For the file**, it declares the encoding, the separator (comma, tab or semicolon), and
+   - **For the file**, it declares the encoding, the separator (comma, tab or semicolon; a pipe too
+     since 2026-12-26, below), and
      whether a header row comes first. Quoting follows RFC 4180.
    - **An empty field is a Blank, in every kind** (Q55), as Excel reads it.
    - **A declared column missing from the header is refused by name.** A column the Schema does not
@@ -132,9 +133,12 @@ The four ways in:
    - a `string` is Text.
 
    A column of any other type is refused by name, unless the Consumer declares how to read it.
-4. **Columns directly**, for data the Consumer has read itself, such as Parquet or a message
-   stream. Apache Arrow comes in through `ExGrid.Data.Arrow`, which is built on this way in
-   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)).
+4. **Columns directly**, for data the Consumer has read itself, such as a message stream.
+   Apache Arrow comes in through `ExGrid.Data.Arrow`, which is built on this way in
+   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)). *(Until 2026-12-26 Parquet was named here as data the
+   Consumer reads itself. The package reads it now, [ADR-1008](./1008-a-parquet-file-is-read-into-a-snapshot-by-the-package-itself.md).)*
+   *(2026-12-26: a worksheet of an `.xlsx` comes in this way too, through `ExGrid.Data.Xlsx` and under a Schema that reads
+   as the CSV's does, [ADR-1002](./1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md).)*
 
 **The Order Key and a declared Item order belong to the Pivot Field, not to the Snapshot.** Q31
 listed them with the CSV Schema. The Snapshot has since moved into the family's package, and
@@ -179,9 +183,11 @@ they hold for every reader.**
   - Headers are matched exactly. A refusal names the near spelling it found ("the header has
     'notional'").
   - An Integer column refuses `12.0`.
-  - An empty line among records is refused.
+  - An empty line among records is refused. *(Since ADR-1001, 2026-12-26: unless the Schema skips them. One after the
+    last record is none.)*
   - A file that starts with a UTF-16 byte-order mark is refused by name. The decision lists UTF-8
-    and Shift-JIS, and a file in another encoding is better refused than misread.
+    and Shift-JIS, and a file in another encoding is better refused than misread. *(Since ADR-1001, 2026-12-26: read by that
+    mark, and in Windows-1252 as declared.)*
 - **Each date is read in its culture's own calendar**, so a Thai `2569` is the year 2026. A date
   is the clock it shows: a format with `Z` or `GMT` keeps the clock, and never converts to the
   machine's zone. A format with no year, or an offset with no date, is refused when the Schema is
@@ -216,6 +222,41 @@ they hold for every reader.**
 - **A crash this found is fixed.** A column of numbers, dates or Booleans with a Blank in its first
   256 rows, followed by enough rows to grow its array, failed with an
   `ArgumentOutOfRangeException` rather than loading.
+
+*(2026-12-26, when the Script Core's CSV read was made faster, asked for by the user.)*
+
+- **`@ex-grid/data` reads a million-row CSV of twelve columns (94 MB) in 1.2 to 1.6 s in Chromium, from 3.7 to 4.8.**
+  Both were measured on the same machine, in the same minutes. The page is blocked 122 to 129 ms at a time at most,
+  from 221.
+  - Nothing a caller sees moved: no value, no refusal's words, row or column, no member of the package. The two
+    readers gave the same answer for some 71,000 files made at random, refusals included.
+  - The cost was a string and a `bigint` made for every field. A field is now read from its bytes where they settle
+    it, and only the rest is read from its text, by the parsers that stood before:
+    - a batch of 1,024 records is cut first, then read a column at a time, as `ExGrid.Data` does;
+    - a number of up to fifteen digits, a date in a numeric format and a Boolean are read from their bytes;
+    - a text, or a date, that repeats is told by its bytes, and made into a string once;
+    - a double quote is never settled by the bytes, because a quoted field writes it twice.
+  - The bytes' reading is held to the text's in `csv-readings.test.ts`, over texts made from a seed, and whole files
+    are held to `ExGrid.Data`'s answers in the shared cases (`tests/cases/data/csv-read.json`).
+- **A Decimal column in the Script Core holds its mantissas as 64-bit integers**, until one does not fit; the column
+  then holds `bigint`s, as every one did before. Two such columns of a million rows take 29 MB, from 76. It is so
+  for every way in.
+- **The refusal named is the first record's, then the first declared column's**, as it was. Reading by columns would
+  name the first column's; so once a record is refused, the columns after it are read only up to that record.
+
+*(2026-12-26, asked for by the user: a CSV may be separated by pipes.)*
+
+- **A pipe, `|`, is a fourth separator**, in `ExGrid.Data` and in `@ex-grid/data`. The first three are what Excel
+  writes. Trading and banking systems export with pipes, because an amount or a name seldom holds one. The set stays
+  closed: a separator is one of four names, never any character the Consumer writes, so a quote, a digit or a
+  character of two bytes cannot be declared as one.
+- **In Shift-JIS a pipe is told from the second byte of a character.** That byte may be any from `@` up, so it may be
+  a pipe's, as it is in `ポ` (`83 7C`), the first character of the Japanese for a pound, a position and a portfolio.
+  Cut at every such byte, a field would end inside its character. The comma, the tab, the semicolon, the quote and
+  the line ends lie below `@`, which is why the bytes could be cut unread until now. A pipe is a separator there only
+  when the bytes before it that could begin a character pair up. UTF-8 has no such byte.
+- **A suggestion tries a pipe last**, under the rules that stood. A file every record of which splits evenly at a
+  pipe, and at no other, is suggested with it; it was suggested with a comma before, as one column.
 
 ## One package, family-wide, adopted one product at a time
 

@@ -13,7 +13,12 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(edit);
         if (Check(edit) is { } refusal) throw new SheetRefusedException(refusal);
         // However many steps the edit takes, it is one change (ADR-0180).
-        return AsOneChange(() => edit.Apply(this));
+        return AsOneChange(() =>
+        {
+            var (step, followed) = Workbook.FollowingTables(this, edit, () => edit.Apply(this));
+            return followed is null ? step : new SheetStep(step.Sheet, SheetChange.Merge([step.Change, followed.Change]),
+                _ => SheetChange.Merge([followed.Undo(), step.Undo()]), _ => SheetChange.Merge([step.Redo(), followed.Redo()]));
+        });
     }
 
     /// <summary>Whether <see cref="Do"/> would refuse <paramref name="edit"/> as the Sheet stands, and why; <see langword="null"/> when it would not.</summary>
@@ -41,7 +46,8 @@ public sealed partial class Sheet
             var existing = _cells.TryGetValue(address, out var cell);
             cell ??= new Cell(address);
             if (Equals(cell.NumberFormat, state.NumberFormat) && cell.Alignment == state.Alignment
-                && cell.Font == state.Font && cell.Fill == state.Fill && cell.Borders == state.Borders && cell.Locked == state.Locked) continue;
+                && cell.Font == state.Font && cell.Fill == state.Fill && cell.Borders == state.Borders && cell.Locked == state.Locked
+                && cell.Placement == state.Placement) continue;
             if (cell.Borders != state.Borders)
             {
                 var inherited = Inherited(address).Borders;
@@ -53,6 +59,7 @@ public sealed partial class Sheet
             cell.Fill = state.Fill;
             cell.Borders = state.Borders;
             cell.Locked = state.Locked;
+            cell.Placement = state.Placement;
             rows.Add(address.Row);
             if (!existing) _cells[address] = cell;
             else if (cell.IsEmpty && cell.Value is null) _cells.Remove(address);
@@ -74,9 +81,12 @@ public sealed partial class Sheet
         var before = Snapshot();
         var shownBefore = ShownSnapshot();
         var widthsBefore = ColumnWidthsNow();
+        var heightsBefore = RowHeights;
+        var mergedNow = MergedCells;
         var frozenNow = (FrozenRows, FrozenColumns);
         var hiddenNow = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var autoFilterNow = CurrentAutoFilterState;
+        var rulesNow = Workbook.Sheets.Select(sheet => (Sheet: sheet, Rules: sheet.Rules)).ToList();
         var recalculated = new List<CellAddress>(Restructure(edit.Inverse, formatInserted: false).Change.Recalculated);
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made
         // since is the user's later choice, and stands (ADR-0730 section 2).
@@ -90,12 +100,19 @@ public sealed partial class Sheet
         _rowFormats = new Dictionary<int, AxisFormat>(outcome.RowsBefore);
         _columnFormats = new Dictionary<int, AxisFormat>(outcome.ColumnsBefore);
         _columnWidths = new Dictionary<int, SheetColumnWidth>(outcome.WidthsBefore);
+        RowHeights = outcome.HeightsBefore;
+        recalculated.AddRange(PutMergedCells(outcome.MergedBefore).Recalculated);
         var states = new List<(CellAddress, CellState)>();
         foreach (var (address, entry) in outcome.Rewritten) states.Add((address, StateOf(address).Recorded with { Entry = entry }));
         states.AddRange(outcome.Dropped.Select(d => (d.Address, d.State.Recorded)));
         recalculated.AddRange(Restore(states).Recalculated);
         recalculated.AddRange(PutBackElsewhere(outcome.RewrittenElsewhere).Recalculated);
-        return SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
+        // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
+        foreach (var (sheet, rules) in rulesNow.Concat(outcome.RulesBefore)) Workbook.Collect(sheet, sheet.PutRules(rules));
+        recalculated.AddRange(Workbook.SetNames(this, outcome.NamesBefore).Recalculated);
+        return SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)),
+            RowHeights.Equals(heightsBefore) ? SheetChange.None : SheetChange.RowsResized,
+            MergedCells.Equals(mergedNow) ? SheetChange.None : SheetChange.CellsMerged])
             .ReformattingUnnamedRows();
     }
 }

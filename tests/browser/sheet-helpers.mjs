@@ -407,6 +407,14 @@ export function caretInField(field) {
 }
 
 /**
+ * Enters a text longer than its field in one input, as a paste does. Playwright's own insertion does not bring the
+ * caret into view in WebKit, as a key and a paste do there, so there it is typed.
+ */
+export async function enterText(page, text) {
+    await (page.context().browser().browserType().name() === 'webkit' ? page.keyboard.type(text) : page.keyboard.insertText(text));
+}
+
+/**
  * Asserts an editor field shows its caret, within a pixel either side, and that the line of its
  * coloured layer is scrolled as the field is (DC-48). `scrolled` says whether the field must be
  * scrolled past its start to show it — text wider than the field, with the caret beyond its first

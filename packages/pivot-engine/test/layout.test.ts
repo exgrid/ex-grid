@@ -7,10 +7,10 @@
 // answers.
 import { describe, expect, it } from 'vitest';
 import {
-    chooseLayout, computePivot, setLabelFilter, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
-    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField,
+    chooseLayout, clearFilters, computePivot, createPivotLayout, pivotRecordField, setDateFilter, setLabelFilter, setEmptyCells, setMultipleFilters, setShowItemsWithNoData, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
+    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, pivotSlicers, setGrouping, type PivotGrouping,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
-    type PivotLayout, type PivotLayoutChoice, type PivotOptions,
+    type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
 } from '../src/index';
 import { defined } from '../src/must';
 import { englishWordFor } from '../src/words/pivot-words';
@@ -47,11 +47,35 @@ function layoutJson(layout: PivotLayout): Json {
     return rest;
 }
 
+// What Group… is given, as a case writes it: `{"kind": "range", "width": 10, "start": 0}`, `{"kind": "date", "units": ["month"]}`.
+function groupingFrom(written: JsonObject): PivotGrouping {
+    const given = (name: string): Json | undefined => written[name];
+    const [start, end, days] = [given('start'), given('end'), given('days')];
+    if (must(written, 'kind') === 'range') {
+        return { kind: 'range', width: numberOf(must(written, 'width')), ...(start === undefined ? {} : { start: numberOf(start) }), ...(end === undefined ? {} : { end: numberOf(end) }) };
+    }
+    const units = array(must(written, 'units')).map(name => defined(pivotDateUnits.find(unit => unit === name), 'a unit of dates'));
+    return {
+        kind: 'date', units, ...(days === undefined ? {} : { days: numberOf(days) }), ...(start === undefined ? {} : { start: text(start) }), ...(end === undefined ? {} : { end: text(end) }),
+    };
+}
+
+// The same, as Group… opens with it: null for a field in no groups.
+function groupingWritten(grouping: PivotGrouping | undefined): Json {
+    if (grouping === undefined) return null;
+    const { start, end } = grouping;
+    const bounds = { ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) };
+    if (grouping.kind === 'range') return { kind: 'range', width: grouping.width, ...bounds };
+    return { kind: 'date', units: [...grouping.units], ...(grouping.days === undefined ? {} : { days: grouping.days }), ...bounds };
+}
+
 // An edit as a step writes it: its gesture's name, the field or entry it is made on, and its arguments.
 function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string, PivotFieldInfo>, data: DataSet, options: PivotOptions):
     { readonly made: PivotLayout; readonly result?: PivotEditResult } {
     const info = (field: Json): PivotFieldInfo => {
-        const found = infos.get(text(field));
+        // A group with a name of its own is placed as a field is (ADR-0783).
+        const group = pivotFieldsUnder(data.fields, layout.groups).find(f => f.name === field && f.group !== undefined);
+        const found = group === undefined ? infos.get(text(field)) : { name: group.name, caption: group.caption, type: group.type };
         if (found === undefined) throw new Error(`The data set declares no field ${JSON.stringify(field)}.`);
         return found;
     };
@@ -83,12 +107,37 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
         const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', labelFilter: written }] }).rows[0]?.labelFilter;
         return { made: setLabelFilter(layout, text(labelled), filter) };
     }
+    const dated = step['setDateFilter'];
+    if (dated !== undefined) {
+        // The filter as a layout's JSON writes one, or null to clear it (ADR-0882).
+        const written = step['filter'];
+        const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', dateFilter: written }] }).rows[0]?.dateFilter;
+        return { made: setDateFilter(layout, text(dated), filter) };
+    }
+    const cleared = step['clearFilters'];
+    if (cleared !== undefined) return { made: clearFilters(layout, text(cleared)) };
+    const emptyCells = step['setEmptyCells'];
+    if (emptyCells !== undefined) return { made: setEmptyCells(layout, text(emptyCells)) };
+    const noData = step['setShowItemsWithNoData'];
+    if (noData !== undefined) return { made: setShowItemsWithNoData(layout, text(noData), booleanOf(must(step, 'show'))) };
+    const several = step['setMultipleFilters'];
+    if (several !== undefined) return { made: setMultipleFilters(layout, booleanOf(several)) };
+    const sliced = step['setSlicer'];
+    if (sliced !== undefined) {
+        const slicer = step['slicer'];
+        return { made: setSlicer(layout, text(sliced), pivotSlicers.find(kind => kind === slicer)) };
+    }
     const valued = step['setValueFilter'];
     if (valued !== undefined) {
         // The filter as a layout's JSON writes one, or null to clear it (ADR-0641).
         const written = step['filter'];
         const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', valueFilter: written }] }).rows[0]?.valueFilter;
         return { made: setValueFilter(layout, text(valued), filter) };
+    }
+    const grouped = step['setGrouping'];
+    if (grouped !== undefined) {
+        const written = must(step, 'grouping');
+        return { made: setGrouping(layout, text(grouped), written === null ? undefined : groupingFrom(object(written)), data.fields, options) };
     }
     const sort = step['setSort'];
     if (sort !== undefined) {
@@ -139,6 +188,8 @@ function edits(file: JsonObject, entry: JsonObject): Json {
                 answer['chosen'] = pivotLayoutChoices.filter(c => isLayoutChosen(made, c));
                 answer['enabled'] = pivotLayoutChoices.filter(c => layoutChoiceChanges(made, c));
             }
+            const opens = step['opens'];
+            if (opens !== undefined) answer['grouping'] = groupingWritten(groupingOf(made, text(opens)));
             if (step['report'] !== undefined) answer['report'] = read(computePivot(data.records, data.fields, made, options), ['captions'], data);
             previous = made;
             return answer;
@@ -187,3 +238,22 @@ for (const [name, answer] of kinds) {
         });
     }
 }
+
+describe('ADR-0780: what a calculation is made in and against', () => {
+    const records = [{ region: 'East', amount: 1 }, { region: 'West', amount: 2 }];
+    const fields = [
+        pivotRecordField<(typeof records)[number]>({ name: 'Region', type: 'text', value: record => record.region }),
+        pivotRecordField<(typeof records)[number]>({ name: 'Amount', type: 'number', value: record => record.amount }),
+    ];
+    const refused: readonly (readonly [Partial<PivotValueFieldInput>, string])[] = [
+        [{ showValuesAs: 'differenceFrom', baseItem: 'next' }, "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated in a Base Field, and names none (ADR-0780)."],
+        [{ showValuesAs: 'differenceFrom', baseField: 'Region' }, "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated against a Base Item, and names none (ADR-0780)."],
+    ];
+
+    it('ADR-0780: a layout made in code names the Base Field and the Base Item its calculation takes, or is refused', () => {
+        for (const [value, saying] of refused) {
+            const layout = createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', ...value }] });
+            expect(() => computePivot(records, fields, layout)).toThrow(saying);
+        }
+    });
+});

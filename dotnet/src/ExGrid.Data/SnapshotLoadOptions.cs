@@ -20,6 +20,15 @@ public sealed class SnapshotLoadOptions
     /// too, where it gives the page a turn of its event loop to paint in before the next slice.
     /// </summary>
     public Func<ValueTask>? Yield { get; init; }
+
+    /// <summary>
+    /// The most bytes a file packed with gzip may unpack to (ADR-1001), and a Parquet file's pages and rows may take
+    /// (ADR-1008): one that holds more is refused, so that a small file cannot take a process's memory. The default is
+    /// 2 GiB.
+    /// </summary>
+    public long MaxUnpackedBytes { get; init; } = DefaultMaxUnpackedBytes;
+
+    internal const long DefaultMaxUnpackedBytes = 1L << 31;
 }
 
 /// <summary>How far a load has come.</summary>

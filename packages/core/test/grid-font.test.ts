@@ -8,8 +8,8 @@ import type { FontKey } from '../src/columns/measured-font';
 import type { GridColumn } from '../src/dom/grid-column';
 import { GridPresentationDefaults } from '../src/grid-presentation-defaults';
 import { cellTextMeasure } from '../src/dom/cell-paint';
-import { gridCellMetrics, gridHeaderRequiredPx, gridTextGeometry, onGridFontLoaded } from '../src/text-geometry';
-import type { FontProblem, GridOptions } from '../src/dom/grid-view';
+import { gridCellMetrics, gridCellTextMeasure, gridHeaderRequiredPx, gridTextGeometry, onGridCellFontLoaded, onGridFontLoaded } from '../src/text-geometry';
+import type { FontProblem, GridOptions } from '../src/dom/grid-options';
 import { mount, painted, rowsOf, unmountAll } from './grid-harness';
 
 afterEach(unmountAll);
@@ -197,8 +197,8 @@ describe('the text-geometry helpers given a font', () => {
             restore();
         }
         expect(metrics.digitWidthPx).toBe(10);
-        // Any other glyph is charged no less than a digit, though this face lays its letters out narrower.
-        expect(metrics.otherWidthPx).toBe(10);
+        // Any other glyph is charged no less than the em, which a fallback paints it on, though this face lays its letters out narrower.
+        expect(metrics.otherWidthPx).toBe(20);
         expect(metrics.fullWidthPx).toBe(20);
         const { told } = mount(options({ sizePx: 20, family: 'Arial' }));
         await painted();
@@ -296,5 +296,72 @@ describe('onGridFontLoaded', () => {
     it('#637: refuses options with no font, and a loaded that is no function', () => {
         expect(() => onGridFontLoaded(document.body, {}, () => undefined)).toThrow(/options give none.*ADR-0630/u);
         expect(() => onGridFontLoaded(document.body, { font: { sizePx: 12 } }, 'later' as unknown as () => void)).toThrow(/loaded is a function/u);
+    });
+});
+
+const none = (): undefined => undefined;
+
+// ADR-0875 section 3: the same for a cell's own font, which is charged for one weight.
+describe('onGridCellFontLoaded', () => {
+    it('ADR-0875 section 3: tells a face of a cell\'s font loaded once its weight is read again, and hears nothing where every face has loaded or no font is read', () => {
+        let wide = false;
+        const late = new Set(['Cell Face']);
+        const restore = browserLike((text, sizePx) => evenly(text, sizePx) * (wide ? 2 : 1));
+        const fonts = new EventTarget();
+        Object.defineProperty(document, 'fonts', { value: Object.assign(fonts, { check: (font: string) => ![...late].some(family => font.includes(family)) }), configurable: true });
+        const loads = (family: string): void => { fonts.dispatchEvent(Object.assign(new Event('loadingdone'), { fontfaces: [{ family }] })); };
+        try {
+            const bold = { font: { sizePx: 20, family: '"Cell Face"' }, bold: true };
+            const digit = (): number => gridCellTextMeasure({ document }, bold).digitWidthPx;
+            expect(digit()).toBe(10);
+            let told = 0;
+            const hear = () => onGridCellFontLoaded(document.body, { document }, bold, () => {
+                told++;
+                expect(digit()).toBe(20);
+            });
+            const stop = hear();
+            wide = true;
+            loads('Another Face');
+            expect(told).toBe(0);
+            late.clear();
+            loads('Cell Face');
+            expect(told).toBe(1);
+            stop?.();
+            loads('Cell Face');
+            expect(told).toBe(1);
+
+            // Nothing to wait for: its faces have loaded; the grid's own font where none was given, or Cell Metrics were.
+            expect(hear()).toBeUndefined();
+            late.add('Cell Face');
+            const grids = { font: { sizePx: 20, family: '"Cell Face"' }, document };
+            expect(onGridCellFontLoaded(document.body, { document }, {}, none)).toBeUndefined();
+            expect(onGridCellFontLoaded(document.body, { ...grids, cellMetrics: new CellTextMetrics({ digitWidthPx: 8, cellHorizontalPaddingPx: 4 }) }, {}, none)).toBeUndefined();
+            const heard = onGridCellFontLoaded(document.body, grids, {}, none);
+            expect(heard).toBeTypeOf('function');
+            heard?.();
+        } finally {
+            restore();
+        }
+    });
+
+    it('ADR-0875 section 3: waits for a face on its way that the browser\'s check passes: one that holds other signs than a space, and in Safari one it calls failed while a fallback is painted', () => {
+        const restore = browserLike(evenly);
+        const face = { family: '"Cell Face"', status: 'loading' };
+        Object.defineProperty(document, 'fonts', { value: Object.assign(new EventTarget(), { check: () => true, [Symbol.iterator]: () => [face].values() }), configurable: true });
+        const waits = (status: string, family = '"Cell Face"'): boolean => {
+            Object.assign(face, { status, family });
+            const stop = onGridCellFontLoaded(document.body, { document }, { font: { sizePx: 20, family: 'cell face, serif' } }, none);
+            stop?.();
+            return stop !== undefined;
+        };
+        try {
+            expect([waits('loading'), waits('error'), waits('loaded'), waits('unloaded'), waits('error', 'Another Face')]).toEqual([true, true, false, false, false]);
+            // Every other browser says when a face fails, and calls none failed that may still come.
+            vi.stubGlobal('FontFaceSetLoadEvent', Event);
+            expect([waits('loading'), waits('error')]).toEqual([true, false]);
+        } finally {
+            vi.unstubAllGlobals();
+            restore();
+        }
     });
 });

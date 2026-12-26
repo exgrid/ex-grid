@@ -76,6 +76,28 @@ public class SelectionBridgeTests
         Assert.Equal(10m, definition.Series[0].Points[0].Y!.Value.Value);
     }
 
+    private sealed record Tick(DateTime At, decimal Price);
+
+    [Fact] // ADR-0816: a column of times is an axis of times
+    public async Task ADR0816_a_column_of_times_is_an_axis_of_times()
+    {
+        Tick[] ticks = [new(new(2026, 6, 11, 9, 30, 0), 100), new(new(2026, 6, 11, 12, 0, 0), 101), new(new(2026, 6, 11, 16, 0, 0), 102)];
+        GridColumn<Tick>[] columns = [new("at", ColumnType.Date, t => t.At, "Time"), new("price", ColumnType.Number, t => t.Price, "Price")];
+        var declarations = new GridChartDeclarations<Tick> { RowKey = t => t.At, RowOf = k => ticks.FirstOrDefault(t => t.At == (DateTime)k), KindOf = _ => SeriesKind.Level };
+        var (chart, refusal) = await SelectionReader.ReadAsync(new GridState<Tick>(columns, [], 1, ticks, 0, null), [R(0, 0, 3, 2)], 1, declarations, null, null);
+        Assert.Null(refusal);
+        var definition = SelectionReader.Draw(columns, [], chart!, declarations);
+        Assert.Equal(AxisClock.Minute, definition.Axis.Clock);
+        Assert.Equal(ticks.Select(t => ChartAxis.PositionOf(t.At)), definition.Series[0].Points.Select(p => p.X));
+    }
+
+    [Fact] // ADR-0816: a range of times is said in dates and times
+    public void ADR0816_a_range_of_times_is_positions()
+    {
+        Assert.Equal(new ChartRange(739_777.5, 739_778), ChartRange.Times(new(2026, 6, 11, 12, 0, 0), new(2026, 6, 12)));
+        Assert.Equal(new ChartRange(null, 739_777.75), ChartRange.Times(null, new(2026, 6, 11, 18, 0, 0)));
+    }
+
     [Fact] // ADR-0251, spine rule 6: a selection taken under another Row Sequence Version is refused
     public async Task ADR0251_a_stale_selection_is_refused()
     {

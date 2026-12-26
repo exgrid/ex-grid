@@ -7,7 +7,8 @@ declares its Series Kind, and is drawn as what it is.
 
 - A tooltip lists every series of the pointer's panel at the pointer's position.
 - A click on a legend entry hides or shows its series; the application places the legend.
-- A drag across the plot narrows the range; Chart Filters type it.
+- A drag across the plot narrows the range; Chart Filters type it. Ctrl with the wheel, two fingers and the keys zoom it,
+  and the names under the plots move it along.
 - An accessible summary is generated from the definition, and "View as table" shows the data.
 
 ExChart holds no view state: it raises each thing the user changes as an event and takes it back as a

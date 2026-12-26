@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using ExGrid.Data;
 using ExGrid.Data.Xlsx;
+using ExGrid.Workbooks;
 using ExSheet.Engine;
 using ExSheet.Engine.Tests.Cases;
 using Xunit;
@@ -33,7 +35,7 @@ public class SheetXlsxCaseTests
     private static readonly string[] Kinds = ["sheetXlsx", "sheetXlsxCall"];
 
     // The steps this runner takes itself; every other step is a Sheet case's, taken by its runner.
-    private static readonly string[] Verbs = ["open", "save", "workbook", "entries", "keep", "sameAs"];
+    private static readonly string[] Verbs = ["open", "save", "workbook", "entries", "keep", "sameAs", "openCsv", "saveCsv"];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -100,6 +102,14 @@ public class SheetXlsxCaseTests
                     Known(step, "save", "parts", "file", "expect", "note");
                     (answer, saved) = await Save(step, run.Workbook, saved);
                     break;
+                case "openCsv":
+                    Known(step, "openCsv", "culture", "options", "document", "expect", "note");
+                    answer = await OpenCsv(step, run, saved, culture);
+                    break;
+                case "saveCsv":
+                    Known(step, "saveCsv", "expect", "note");
+                    (answer, saved) = await SaveCsv(step, run.Workbook, saved);
+                    break;
                 case "workbook":
                     Known(step, "workbook", "note");
                     run.Workbook = Workbook.Open(WorkbookDocument.FromJson(step["workbook"]!.ToJsonString()));
@@ -151,11 +161,13 @@ public class SheetXlsxCaseTests
             ? saved ?? throw new InvalidOperationException("The case opens what it saved before it saves.")
             : await FileOf(Must(step, "open").AsObject());
         var given = step["options"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells");
-        var options = new XlsxReadOptions
+        Known(given, "maxUncompressedBytes", "maxCells", "unreadCells", "password");
+        var options = new XlsxOpenOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            Password = given["password"] is { } password ? Text(password) : null,
+            UnreadCells = given["unreadCells"] is { } unread ? Enum.Parse<XlsxUnreadCells>((string)unread!, ignoreCase: true) : XlsxUnreadCells.Mark,
         };
         var opening = step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture;
         try
@@ -182,6 +194,17 @@ public class SheetXlsxCaseTests
                     ["functions"] = new JsonArray([.. u.Functions.Select(f => (JsonNode)f)]),
                 })]),
             };
+            if (report.UnreadCells.Count > 0)
+            {
+                answer["report"]!["unreadCells"] = new JsonArray([.. report.UnreadCells.Select(u => (JsonNode)new JsonObject
+                {
+                    ["sheet"] = u.Sheet,
+                    ["cell"] = u.Cell,
+                    ["reason"] = SheetCases.Camel(u.Reason),
+                    ["formula"] = u.Formula,
+                    ["description"] = u.Description,
+                })]);
+            }
             return answer;
         }
         catch (XlsxOpenException e)
@@ -199,6 +222,83 @@ public class SheetXlsxCaseTests
                 },
             };
         }
+    }
+
+    // ---- a CSV (ADR-1003) ---------------------------------------------------------------------------
+
+    private static async Task<JsonNode> OpenCsv(JsonObject step, Run run, byte[]? saved, CultureInfo culture)
+    {
+        var bytes = step["openCsv"] is JsonValue named && (string?)named == "saved"
+            ? saved ?? throw new InvalidOperationException("The case opens what it saved before it saves.")
+            : ExGrid.Data.Tests.Cases.CaseFile.Bytes(Must(step, "openCsv"));
+        var given = step["options"]?.AsObject() ?? [];
+        Known(given, "separator", "culture", "sheetName", "allText", "textColumns", "maxCells");
+        var options = new CsvOpenOptions
+        {
+            Separator = given["separator"] is { } separator ? Enum.Parse<CsvSeparator>((string)separator!, ignoreCase: true) : null,
+            Culture = given["culture"] is { } written ? SheetCases.Culture((string)written!) : null,
+            SheetName = given["sheetName"] is { } name ? (string)name! : "Sheet1",
+            AllText = (bool?)given["allText"] ?? false,
+            TextColumns = given["textColumns"]?.AsArray().Select(c => (int)c!).ToList() ?? [],
+            MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+        };
+        try
+        {
+            var result = await CsvWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture, options, null, Token);
+            run.Workbook = Workbook.Open(result.Document);
+            var answer = new JsonObject();
+            if ((bool?)step["document"] ?? true)
+                answer["document"] = JsonNode.Parse(result.Document.ToJson());
+            answer["keptAsText"] = new JsonArray([.. result.KeptAsText.Select(k => (JsonNode)new JsonObject
+            {
+                ["column"] = k.Column,
+                ["reason"] = SheetCases.Camel(k.Reason),
+                ["count"] = k.Count,
+                ["firstCell"] = k.FirstCell.ToString(),
+                ["firstText"] = k.FirstText,
+            })]);
+            answer["separator"] = SheetCases.Camel(result.Separator);
+            return answer;
+        }
+        catch (SnapshotException e)
+        {
+            return new JsonObject { ["refused"] = e.Message };
+        }
+        catch (ArgumentException)
+        {
+            return new JsonObject { ["refused"] = "argument" };
+        }
+    }
+
+    private static async Task<(JsonNode Answer, byte[]? Saved)> SaveCsv(JsonObject step, Workbook workbook, byte[]? before)
+    {
+        var given = Must(step, "saveCsv").AsObject();
+        Known(given, "sheet", "values", "culture", "separator", "byteOrderMark", "sanitizeFormulas");
+        using var stream = new MemoryStream();
+        try
+        {
+            await CsvWorkbookWriter.WriteAsync(workbook, stream, new CsvSaveOptions
+            {
+                Sheet = (string?)given["sheet"],
+                Values = given["values"] is { } values ? Enum.Parse<ExportCsvValues>((string)values!, ignoreCase: true) : ExportCsvValues.Value,
+                Culture = given["culture"] is { } culture ? SheetCases.Culture((string)culture!) : null,
+                Separator = given["separator"] is { } separator ? Enum.Parse<CsvSeparator>((string)separator!, ignoreCase: true) : null,
+                ByteOrderMark = (bool?)given["byteOrderMark"] ?? true,
+                SanitizeFormulas = (bool?)given["sanitizeFormulas"] ?? false,
+            }, Token);
+        }
+        catch (ExportException)
+        {
+            Assert.Equal(0, stream.Length);
+            return (new JsonObject { ["refused"] = "text" }, before);
+        }
+        catch (ArgumentException)
+        {
+            Assert.Equal(0, stream.Length);
+            return (new JsonObject { ["refused"] = "argument" }, before);
+        }
+        var bytes = stream.ToArray();
+        return (new JsonObject { ["text"] = Encoding.UTF8.GetString(bytes) }, bytes);
     }
 
     /// <summary>
@@ -222,10 +322,11 @@ public class SheetXlsxCaseTests
             foreach (var node in pages)
             {
                 var page = node!.AsObject();
-                Known(page, "name", "cells", "columns", "rows", "visibility");
+                Known(page, "name", "cells", "columns", "rows", "visibility", "tables");
                 var columns = page["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = page["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var sheet = writer.AddSheet(Text(Must(page, "name")), columns, visibility);
+                foreach (var table in page["tables"]?.AsArray() ?? []) sheet.AddTable(TableInput(table!.AsObject()));
                 var cells = (page["cells"]?.AsArray() ?? []).SelectMany(c => Cells(c!.AsObject())).ToLookup(c => c.Row);
                 var rows = (page["rows"]?.AsArray() ?? []).ToDictionary(r => (int)r![0]!, r => new XlsxRow((int)r![0]!, (int)r[1]!));
                 foreach (var row in cells.Select(g => g.Key).Union(rows.Keys).Order())
@@ -237,6 +338,35 @@ public class SheetXlsxCaseTests
             await writer.CompleteAsync(Token);
         }
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// An Excel Table of a page: <c>{"name", "at", "columns", "dataRows"}</c>, and where they are not a new table's,
+    /// <c>"headers": false</c>, <c>"autoFilter": false</c>, <c>"style"</c> (null for none, or the style's name),
+    /// <c>"totals"</c> and <c>"calculated"</c>, one for each column.
+    /// </summary>
+    private static XlsxTable TableInput(JsonObject table)
+    {
+        Known(table, "name", "at", "columns", "dataRows", "headers", "autoFilter", "style", "totals", "calculated");
+        var at = CellAddress.Parse((string)Must(table, "at")!);
+        var made = new XlsxTable((string)Must(table, "name")!, at.Row, at.Column, [.. Must(table, "columns").AsArray().Select(c => (string)c!)], (int)Must(table, "dataRows")!)
+        {
+            HasHeaders = (bool?)table["headers"] ?? true, AutoFilter = (bool?)table["autoFilter"] ?? true,
+            Calculated = table["calculated"]?.AsArray().Select(c => c is null ? null : new XlsxTableFormula((string)c!)).ToList(),
+            Totals = table["totals"]?.AsArray().Select(Total).ToList(),
+        };
+        return table.ContainsKey("style") ? made with { Style = table["style"] is { } style ? new XlsxTableStyle((string)style!, RowStripes: true) : null } : made;
+
+        static XlsxTableTotal? Total(JsonNode? node)
+        {
+            if (node is null) return null;
+            var total = node.AsObject();
+            Known(total, "label", "function", "formula");
+            if (total["label"] is { } label) return new XlsxTableTotal.Label((string)label!);
+            return total["function"] is { } function
+                ? new XlsxTableTotal.Function(Enum.Parse<XlsxTotalFunction>((string)function!, ignoreCase: true))
+                : new XlsxTableTotal.Formula((string)Must(total, "formula")!);
+        }
     }
 
     /// <summary>A cell as the .xlsx cases write one, or <c>{"run": "A3:GR3", …}</c>, the same cell in each place of a range.</summary>
@@ -306,11 +436,14 @@ public class SheetXlsxCaseTests
     private static async Task<(JsonNode Answer, byte[]? Saved)> Save(JsonObject step, Workbook workbook, byte[]? saved)
     {
         var given = step["save"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells");
+        Known(given, "maxUncompressedBytes", "maxCells", "linkedTableFormats", "unreadFormulas");
+        var formats = given["linkedTableFormats"]?.AsObject();
         var options = new XlsxSaveOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            LinkedTableFormat = (table, column) => (string?)formats?[$"{table}[{column}]"] is { } code ? NumberFormat.Parse(code) : null,
+            UnreadFormulas = given["unreadFormulas"] is { } written ? Enum.Parse<XlsxUnreadFormulas>((string)written!, ignoreCase: true) : XlsxUnreadFormulas.Refuse,
         };
         using var stream = new MemoryStream();
         try
@@ -477,7 +610,7 @@ public class SheetXlsxCaseTests
                 }
                 var sheets = given["sheets"]?.AsArray().Select(s => (string)s!).ToList();
                 var tables = given["tables"]?.AsObject();
-                var text = WrittenFormula.Write(parsed, sheets is null ? null : n => sheets.Contains(n, StringComparer.OrdinalIgnoreCase), out var problem,
+                var text = WrittenFormula.Write(parsed, sheets is null ? null : n => sheets.Contains(n, StringComparer.OrdinalIgnoreCase), out var problem, out _,
                     tables is null ? null : t => tables.FirstOrDefault(p => string.Equals(p.Key, t, StringComparison.OrdinalIgnoreCase)).Value is JsonArray columns
                         ? [.. columns.Select(c => Text(c!))]
                         : null);

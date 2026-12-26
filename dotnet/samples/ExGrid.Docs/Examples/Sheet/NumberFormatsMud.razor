@@ -1,0 +1,12 @@
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @bind-Document="_document" Chrome="MudSheetChrome.Default" ShowToolbar="true"
+             ViewportHeight="380" ViewportWidth="ViewportSize.Stretch" ShowSheetTabs="false" />
+</MudExGridPaper>
+
+@code {
+    private SheetDocument _document = FormatCodes.Document();
+}

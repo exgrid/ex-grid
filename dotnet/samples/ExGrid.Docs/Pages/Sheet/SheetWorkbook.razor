@@ -118,6 +118,118 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Defined Names">
+        <p>
+            A <b>Defined Name</b> stands for a cell, a range, a constant or a Formula in every Formula that reads it:
+            <code>=E7*(1+TaxRate)</code>. A name is letters of any script, digits, <code>_</code>, <code>.</code>,
+            <code>\</code> and <code>?</code>, as Excel's is, so <code>=SUM(金額)</code> is read too.
+        </p>
+        <ul>
+            <li>
+                <b>In the Name Box</b>: select a range, type a new name and press <kbd>Enter</kbd>, and the name stands
+                for the range. Type a name that is defined and the Sheet goes to its cells, on another Sheet too. While
+                exactly a name's cells are selected, the Name Box shows the name. Typing a Formula, completion lists the
+                names among the functions.
+            </li>
+            <li>
+                <b>From your code</b>: <code>SheetEdit.DefineName(name, refersTo, ofSheet)</code> defines or redefines a
+                name and <code>SheetEdit.DeleteName</code> takes one away, each one undo step, and
+                <code>Workbook.Names</code> lists them. ExSheet has no Name Manager dialog yet: changing what a name
+                stands for, and deleting one, are your code's.
+            </li>
+            <li>
+                <b>A name is the Workbook's, or one Sheet's own</b> (<code>ofSheet</code>). A Formula reads its own
+                Sheet's before the Workbook's, and another Sheet's own as <code>=Rates!Fee</code>.
+            </li>
+            <li>
+                <b>A name may stand for a function</b>: define <code>WithTax</code> as
+                <code>=LAMBDA(x,x*(1+TaxRate))</code> and a Formula calls it, <code>=WithTax(B2)</code>.
+            </li>
+            <li>
+                <b>Rules read names too</b>: a drop-down list whose source is <code>=Regions</code>, a
+                <a href="exsheet/formatting#conditional-formatting">Conditional Format</a> that compares with
+                <code>=Limit</code>. Both follow the name when it changes.
+            </li>
+            <li>
+                <b>What a name stands for is absolute.</b> <code>=$B$1</code> given on Rates is kept as
+                <code>=Rates!$B$1</code>. <code>=B1</code> is refused, because Excel would read another cell in each cell
+                that names it. A name that would stand for itself, however far round, is refused too.
+            </li>
+            <li>
+                <b>Names follow the Sheet</b>: rows inserted, a Sheet renamed or a column deleted change what they stand
+                for as they change a Formula. Deleting a name leaves the Formulas that read it as <code>#NAME?</code>.
+                Copying a Sheet gives the copy names of its own for the names that stand for its cells.
+            </li>
+            <li>
+                <b>Kept in a Workbook Document, and carried both ways by an <a href="exsheet/xlsx">.xlsx</a></b>, a
+                hidden name staying hidden.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DefinedNames)" Mud="typeof(DefinedNamesMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/InvoiceNames.cs"])">
+            An invoice whose Formulas read <code>TaxRate</code>, <code>Discount</code>, <code>Amounts</code> and
+            <code>Net</code>. Type <code>TaxRate</code> into the Name Box: the Sheet goes to it on Rates, and changing it
+            changes the invoice. Select B2:B4, type <code>Units</code> into the Name Box, then <code>=SUM(Un</code> in a
+            cell: completion offers it. The line above the Sheet lists the names from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Sheet Tables">
+        <p>
+            A <b>Sheet Table</b> is Excel's Table: a named range with a header, whose columns Formulas read by name.
+            <code>=SUM(Sales[Revenue])</code> adds a column, and <code>=Sales[@@Revenue]-Sales[@@Cost]</code> reads the row it
+            stands in. Its rows are the Sheet's own cells; rows your application supplies are a
+            <a href="exsheet/linked-tables">Linked Table</a>, read by the same syntax.
+        </p>
+        <ul>
+            <li>
+                <b>A table grows.</b> Type in the row right below one without a totals row, or a header right beside it, and
+                it takes the row or the column in. A new row gets each column's Formula, where every other row of the
+                column holds it, and an AutoFilter over the table takes it in too. One <kbd>Ctrl</kbd> + <kbd>Z</kbd> takes
+                all of it back.
+            </li>
+            <li>
+                <b>The header names the column.</b> Type over it and every Formula that reads the column is rewritten. A blank
+                header is named <code>Column1</code>, and a repeated one gets a number, as in Excel.
+            </li>
+            <li>
+                <b>The forms Excel has</b>: <code>Sales[[Cost]:[Net]]</code>, <code>Sales[#All]</code>,
+                <code>Sales[[#Totals],[Net]]</code>, <code>Sales[@@]</code> and the rest. Inside the table the name may be left
+                out: <code>[@@Cost]</code> is kept as <code>Sales[@@Cost]</code>. A column the table does not have is
+                <code>#REF!</code>.
+            </li>
+            <li>
+                <b>While you type</b>, completion lists the tables, and their columns after <code>[</code>, and the cells a
+                Formula reads are outlined. The Name Box goes to a table's data by its name.
+            </li>
+            <li>
+                <b>A drop-down list or a Conditional Format</b> reads a table through a Defined Name for its column, as in
+                Excel: <code>Cities</code> for <code>=Offices[City]</code>. A row the table gains is a choice at once.
+            </li>
+            <li>
+                <b>A table keeps its header and one row of data</b>: deleting only those rows is refused and said. An array
+                never spills into a table (<code>#SPILL!</code>).
+            </li>
+            <li>
+                <b>From your code</b>: <code>SheetEdit.DefineTable(name, range, hasHeaders, hasTotals)</code>,
+                <code>RenameTable</code> and <code>DeleteTable</code>, which leaves the cells, each one undo step, and
+                <code>Sheet.Tables</code> lists them. ExSheet has no Insert Table command yet, and draws no header colours
+                or banded rows of its own; a cell's formats are drawn as anywhere else.
+            </li>
+            <li>
+                <b>Kept in a Workbook Document, and carried both ways by an <a href="exsheet/xlsx">.xlsx</a></b> as an Excel
+                Table.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(SheetTables)" Mud="typeof(SheetTablesMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/SalesTable.cs"])">
+            Sales, a table of four rows, and totals that read it. Type <code>Grapes</code> in A6 and figures beside it: the
+            table takes the row in, Profit fills itself, and the totals follow. Type over the header <code>Cost</code>: the
+            Formulas are rewritten. Type <code>=SUM(Sales[</code> in an empty cell: completion offers the columns. The line above
+            the Sheet says what the table is, from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Commands name their Sheet">
         <p>
             A command from your code says which Sheet it acts on: <code>DoAsync("Claim", edit)</code> does the edit on
@@ -655,6 +767,138 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Data Validation">
+        <p>
+            A Sheet says what may be typed into its cells, as Excel's Data Validation does. A validation applies to ranges
+            of cells, and a cell has at most one. It allows a whole number, a decimal, a date, a time or a text's length
+            compared with one operand or two, one item of a list, or whatever makes a Formula of yours TRUE; an operand is
+            a constant or a Formula. The document raised records the validations, and an <code>.xlsx</code> carries them
+            both ways.
+        </p>
+        <ul>
+            <li>
+                <b>An entry is judged as the Sheet would stand with it in.</b> A rule such as
+                <code>=SUM($D$2:$D$14)&lt;=500</code> sees the total the entry makes, not the one before it. An entry that
+                breaks its rule raises the Error Alert, in Excel's three styles: <b>Stop</b> keeps the text in the
+                editor with the message under it, and <kbd>Escape</kbd> gives it up; <b>Warning</b> asks, and Yes enters
+                it, No goes back to the text and Cancel gives it up; <b>Information</b> tells of it, and OK enters it.
+                The keyboard is on the question's first choice at once, and its other keys are the first letters of its
+                buttons.
+            </li>
+            <li>
+                <b>Only typing is judged</b>, in the cell and in the Formula Bar, as in Excel. A paste, a fill, Delete,
+                Replace, undo and your own code write what they write. <b>Circle Invalid Data</b> then marks every cell
+                whose Value breaks its rule, with the alert's words as the cell's message, and follows the Values until
+                Clear Validation Circles: a cell put right loses its mark at once, where Excel's circle stays.
+            </li>
+            <li>
+                <b>A list stands under its cell.</b> The ▾ beside the selected cell, or <kbd>Alt</kbd>+<kbd>↓</kbd>, opens
+                it with the value the cell holds chosen; the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and a first
+                letter move through it, and <kbd>Enter</kbd> or a click enters the item. The list is written out in the
+                rule, up to 255 characters, matched with regard to case, or read from cells when it opens, matched
+                without: a range, a spill (<code>=H2#</code>) or a Formula that answers cells.
+            </li>
+            <li>
+                <b>The Input Message</b>, a title and a text, shows under the cell while the Focus is on it, and makes way
+                for the list.
+            </li>
+            <li>
+                <b>The user sets them in Excel's dialog.</b> The toolbar's <code>DataValidationItem</code>
+                (<code>'dataValidation'</code> on a React toolbar), which the default row does not hold, opens
+                <b>Data Validation…</b> with its three tabs, Settings, Input Message and Error Alert, and holds Circle
+                Invalid Data and Clear Validation Circles. The dialog opens on the Focus's cell's validation, and OK gives
+                it to the whole Selection, or to every cell with the same settings where that is checked. The dialog
+                is ExSheet's own under every Chrome.
+            </li>
+            <li>
+                <b>Your code sets them</b> with <code>SheetEdit.SetDataValidation</code>, which takes its cells from the
+                validation they had, <code>SheetEdit.SetDataValidations</code> for the whole list and
+                <code>SheetEdit.ClearDataValidations</code>, through <code>DoAsync</code> (<code>do</code> on a React ref).
+                Each is one step on the undo stack. Inserted rows, a copy inside the Sheet, a fill and a copied Sheet carry
+                them as they carry Conditional Formats. <code>Workbook.JudgeEntry</code> (<code>judgeEntry</code>) answers
+                the validation an entry would break, and changes nothing, so a form of your own can ask before it writes.
+            </li>
+            <li>
+                <b>What lets an entry in.</b> With Ignore blank, which is the default, a blank entry, and any entry while
+                an operand names a blank cell, breaks nothing. A rule that waits for a Linked Table's rows or a function
+                of yours breaks nothing either: a feed that is down does not stop the typing. On a Protected Sheet the
+                validations cannot be changed.
+            </li>
+            <li>
+                <b>From an <code>.xlsx</code></b> a list with an item that holds a comma, a rule whose Formula ExSheet does
+                not read, a message longer than Excel's limit and the setting that turns an input method on are not
+                carried, and the Open Report says which.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DataValidations)" Mud="typeof(DataValidationsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            The same week's orders, with a rule on each of Region, Product, Units and Price, down to row 14. Click D2 and read
+            its Input Message, then type 250 and press Enter: the editor keeps it and says why; Escape gives it up. Type 12
+            in E2: the Sheet asks, and Yes enters it. On B2 press Alt+↓ and choose a region; on C2 the products are read from
+            column H, so change one there and open the list again. Then press the first button, which writes 250 from code,
+            and choose Circle Invalid Data from the Data Validation list: D3 and E2 are marked, and D3 lets go of its mark when
+            the second button allows 500.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Notes and comments">
+        <p>
+            A cell can carry what somebody says about it, as in Excel: a <b>Note</b>, one text signed with a name, or a
+            <b>Comment Thread</b>, a question others answer and somebody resolves. A cell has one of the two at most. A
+            triangle in its corner tells which, red for a Note, purple for a thread and grey for one resolved, and a screen
+            reader is told it after the Value. No Formula reads them. The document raised records them, and an
+            <code>.xlsx</code> carries them both ways.
+        </p>
+        <ul>
+            <li>
+                <b>Read one</b> by moving the selection to its cell or resting the pointer on it: the text shows below the
+                cell, a thread's Comments in turn with who wrote each and when, in the reader's own time zone. A long one is cut
+                there, and ends with the key that opens the whole.
+            </li>
+            <li>
+                <b><kbd>Shift</kbd>+<kbd>F2</kbd> opens the cell's Note</b>, or a new one that begins with the author's name.
+                <b><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F2</kbd> opens its thread</b>, ready for a reply, or a new one. The
+                panel stands beside the cell, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> writes and <kbd>Escape</kbd> gives up. The
+                Context Menu offers the same, and so does the toolbar's <code>CommentsItem</code> (<code>'comments'</code> on a
+                React toolbar), which the default row does not hold: its list adds Delete, for every one selected, and
+                Previous and Next, which go through the Sheet.
+            </li>
+            <li>
+                <b>A thread</b> is answered, resolved and reopened in its panel, and takes no reply while it is resolved. A
+                Comment written under the reader's own name can be edited. Each change is one step on the undo stack, where
+                Excel's cannot be undone.
+            </li>
+            <li>
+                <b>You say who is writing</b> with <code>CommentAuthor</code> (<code>commentAuthor</code> in React): a name
+                and, where you have one, the account behind it. Without it what is written is signed Author. A name is not a
+                lock: whoever can change the document can change any Comment, so keep on your server what you must be
+                sure of.
+            </li>
+            <li>
+                <b>They go where the cell's content goes</b>: with inserted and deleted rows and columns, with a sort and with a
+                copy inside the Sheet. Delete, a new entry and a fill leave them where they are, and a paste of a cell with none
+                takes none away. A Protected Sheet shows them and refuses a change.
+            </li>
+            <li>
+                <b>Your code sets them</b> with <code>SheetEdit.Annotate</code> for a cell, <code>SheetEdit.SetAnnotations</code>
+                for the whole list and <code>SheetEdit.ClearAnnotations</code>, and reads them from the document's
+                <code>Annotations</code>. When another person's reply reaches the Sheet that way while the user types theirs,
+                the panel keeps what was typed, shows the thread as it now is, and posts when the user presses Post again.
+            </li>
+            <li>
+                <b>Not here</b>: a pane that lists every comment, a Note kept open over the Sheet, a look inside a Note's text and
+                naming somebody with an <code>@@</code>.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(Comments)" Mud="typeof(CommentsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/OrderBook.cs"])">
+            The week's orders back from a review. Select E4 to read the question and its answer, then press
+            <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F2</kbd>, type a reply and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>; Resolve
+            Thread turns its corner grey. On D5 press <kbd>Shift</kbd>+<kbd>F2</kbd> to change the Note. The button above
+            writes one on D9 from code, and Next in the Comments list goes to each in turn.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find and Replace">
         <p>
             <kbd>Ctrl</kbd> + <kbd>F</kbd> on a Sheet opens its find panel, and <kbd>Ctrl</kbd> + <kbd>H</kbd> opens it with
@@ -733,6 +977,12 @@ await sheet.DoAsync("Totals", SheetEdit.MoveSheet(0));</code></pre>
 
     <DocsSection Title="API">
         <ApiTable Type="typeof(global::ExSheet.SheetFindLabelIds)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.DataValidation)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.ValidationAlert)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CellNote)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CommentThread)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CellComment)" />
+        <ApiTable Type="typeof(global::ExSheet.Engine.CommentAuthor)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookDocument)" />
         <ApiTable Type="typeof(global::ExSheet.Engine.WorkbookChange)" />
         <ApiTable Type="typeof(global::ExSheet.SheetsChange)" />

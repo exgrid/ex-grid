@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 // MantinePivot (ADR-0390, ADR-0030): the pivot inside Mantine's Paper, its parts at the size its Density maps onto,
 // and a Consumer's slot beating the Wrapper's.
-import { createElement, type ReactNode } from 'react';
+import { createElement, useState, type ReactNode } from 'react';
 import { act, cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MantineProvider } from '@mantine/core';
 import { RecordPivotSource, createPivotLayout, pivotRecordField } from '@ex-grid/pivot-engine';
 import { showDetails } from '../../pivot-react/test/pivot-slot-contract';
-import { MantinePivot, type MantinePivotProps } from '../src/index';
+import { MantinePivot, MantinePivotFieldList, type MantinePivotProps } from '../src/index';
 
 interface Trade {
     readonly region: string;
@@ -44,6 +44,16 @@ async function mounted(props: Partial<MantinePivotProps> = {}): Promise<HTMLElem
 }
 
 const layoutButton = (paper: HTMLElement): HTMLElement => within(paper).getByRole('button', { name: /^Layout/ });
+
+/** A pivot whose Field List stands in the Wrapper's own paper beside it. */
+function PlacedPage(): ReactNode {
+    const [place, setPlace] = useState<HTMLElement | null>(null);
+    return createElement('div', null,
+        createElement(MantinePivotFieldList, { ref: setPlace, className: 'aside' }),
+        createElement(MantinePivot, {
+            source: new RecordPivotSource(trades, fields), layout, slicing, locale: 'en-US', viewportWidth: 600, viewportHeight: 320, fieldListPlace: place,
+        }));
+}
 
 describe('MantinePivot', () => {
     it('ADR-0390: the pivot stands in Mantine\'s Paper, which carries the grid Wrapper\'s class for the report\'s tokens and the Consumer\'s own', async () => {
@@ -82,5 +92,26 @@ describe('MantinePivot', () => {
         });
         await settled();
         expect(within(paper).queryAllByRole('tab')).toEqual([]);
+    });
+
+    it('ADR-0910 (PV-109): the Wrapper\'s Field List draws the folders, and a press opens one over its fields', async () => {
+        const paper = await mounted({ fieldFolders: [{ name: 'Trade', fields: ['Region'] }] });
+        const button = within(paper).getByRole('button', { name: /^Trade/ });
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(within(button).getByRole('img', { name: '1 of 1 fields in the report' }).textContent).toBe('1/1');
+        const inside = (): Element | null => paper.querySelector('.mantine-ex-pivot-fields > .mantine-ex-pivot-field[aria-level="2"]');
+        expect(inside()).toBeNull();
+        await act(async () => { button.click(); await Promise.resolve(); });
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(inside()?.textContent).toContain('Region');
+    });
+
+    it('ADR-0784 (PV-75): the Field List stands in the mantine paper it is given, in the Wrapper\'s own slot, and not beside the report', async () => {
+        const { container } = render(createElement(PlacedPage), { wrapper });
+        await settled();
+        const paper = container.querySelector('.mantine-ex-pivot-place');
+        expect(paper?.classList.contains('aside')).toBe(true);
+        expect(paper?.querySelector('.mantine-ex-pivot-pane')).not.toBeNull();
+        expect(container.querySelectorAll('.mantine-ex-pivot-pane')).toHaveLength(1);
     });
 });

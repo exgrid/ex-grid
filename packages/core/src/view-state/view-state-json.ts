@@ -5,8 +5,10 @@
 
 import { JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText } from '@ex-grid/data';
 import type { JsonObject, JsonValue } from '@ex-grid/data';
-import { filterOperatorsFor } from '../query/filter';
-import type { FilterClause, FilterCombinator, FilterOperator, FilterSpec, GridFilter } from '../query/filter';
+import { filterOperatorsFor, searchWords } from '../query/filter';
+import type { FilterClause, FilterCombinator, FilterOperator, FilterSpec, GridFilter, GridSearch } from '../query/filter';
+import { filterGroupDepth, isFilterGroup, type FilterCondition, type FilterGroup } from '../query/filter-group';
+import type { FilterPeriod } from '../query/filter-periods';
 import type { QueryColumn } from '../query/columns';
 import type { SortDirection, SortSpec } from '../query/sort';
 import type { GridQuery } from '../source/fetching-source';
@@ -21,8 +23,13 @@ import {
     type ColumnViewState, type ColumnViewStateWidth, type ViewStateDateTimeKind, type ViewStateIntegerType, type ViewStateOperand,
 } from './view-state';
 
-/** The version this writer writes and the only one this reader reads (ADR-0207). */
+/** The version a document is written as while it holds nothing a later version added (ADR-0207). */
 const version = 1;
+/** The version of a document whose filter holds a Search (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855),
+ * or that pins a column at the trailing edge (ADR-0857), which a release that knows only version 1 then
+ * refuses by its version rather than read without it. */
+const laterVersion = 2;
+const versionsRead = `this reader reads versions ${version} and ${laterVersion}`;
 
 /**
  * A View State's or a Query's JSON refused by the reader: text that is not JSON, a document not in the form of
@@ -61,6 +68,13 @@ const operatorNames: Readonly<Record<FilterOperator, string>> = Object.freeze({
 const directionNames: Readonly<Record<SortDirection, string>> = Object.freeze({ ascending: 'Ascending', descending: 'Descending' });
 const combinatorNames: Readonly<Record<FilterCombinator, string>> = Object.freeze({ and: 'And', or: 'Or' });
 
+const periodNames: Readonly<Record<FilterPeriod, string>> = Object.freeze({
+    today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow', thisWeek: 'ThisWeek', lastWeek: 'LastWeek', nextWeek: 'NextWeek',
+    thisMonth: 'ThisMonth', lastMonth: 'LastMonth', nextMonth: 'NextMonth', thisQuarter: 'ThisQuarter', lastQuarter: 'LastQuarter', nextQuarter: 'NextQuarter',
+    thisYear: 'ThisYear', lastYear: 'LastYear', nextYear: 'NextYear', yearToDate: 'YearToDate', last7Days: 'Last7Days', last30Days: 'Last30Days',
+    last90Days: 'Last90Days', last6Months: 'Last6Months', last12Months: 'Last12Months', last24Months: 'Last24Months',
+});
+
 /** The member of `names` whose name is `name`, or `undefined`. */
 function named<T extends string>(names: Readonly<Record<T, string>>, name: string): T | undefined {
     return (Object.keys(names) as T[]).find(key => names[key] === name); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the keys of a Record<T, string> are T's members
@@ -96,8 +110,10 @@ export function writeGridViewStateJson(viewState: GridViewState): string {
         ['column', jsonString(column.column)],
         ['width', 'px' in column.width ? roundTripText(column.width.px, 'double') : '"Auto"'],
         ['pinned', column.pinned ? 'true' : 'false'],
+        ...(column.pinnedTrailing === true ? [['pinnedTrailing', 'true'] as const] : []),
     ]));
-    return documentText([['columns', jsonArray(columns)], ['sorts', writeSorts(viewState.sorts)]], writeFilter(viewState.filter));
+    return documentText([['columns', jsonArray(columns)], ['sorts', writeSorts(viewState.sorts)]], writeFilter(viewState.filter),
+        viewState.pinnedTrailingColumnCount > 0);
 }
 
 /** A Query alone as JSON, the C# core's text byte for byte: for a Consumer's own server, or to keep the sort
@@ -114,8 +130,8 @@ export function writeGridQueryJson(query: GridQuery): string {
     return documentText([['range', written], ['sorts', writeSorts(query.sorts)]], writeFilter(query.filter));
 }
 
-function documentText(members: readonly (readonly [string, string])[], filter: string | undefined): string {
-    return jsonObject([['version', String(version)], ...members, ...(filter === undefined ? [] : [['filter', filter] as const])]);
+function documentText(members: readonly (readonly [string, string])[], filter: WrittenFilter | undefined, later = false): string {
+    return jsonObject([['version', String(later || filter?.later === true ? laterVersion : version)], ...members, ...(filter === undefined ? [] : [['filter', filter.text] as const])]);
 }
 
 function writeSorts(sorts: readonly SortSpec[]): string {
@@ -129,7 +145,13 @@ function writeSorts(sorts: readonly SortSpec[]): string {
     }));
 }
 
-function writeFilter(filter: GridFilter | null | undefined): string | undefined {
+/** A filter's text, and whether it holds what version 2 added. */
+interface WrittenFilter {
+    readonly text: string;
+    readonly later: boolean;
+}
+
+function writeFilter(filter: GridFilter | null | undefined): WrittenFilter | undefined {
     if (filter === null || filter === undefined) return undefined;
     const columns: unknown = filter.columns;
     if (typeof columns !== 'object' || columns === null) throw new TypeError("The filter's columns are a dictionary, empty for none.");
@@ -140,18 +162,83 @@ function writeFilter(filter: GridFilter | null | undefined): string | undefined 
     }
     const written = columnOrder(filter.columns).map((name): readonly [string, string] => {
         if (name === '') throw new TypeError('The filter names no column.');
-        const on = `the filter on '${name}'`;
-        const spec = filter.columns[name] as FilterSpec | null | undefined;
-        if (spec === null || spec === undefined) throw new TypeError(`${capital(on)} is null.`);
-        const clauses: unknown = spec.clauses;
-        if (!Array.isArray(clauses)) throw new TypeError(`${capital(on)} has no list of clauses; its clauses are a list, empty for none.`);
-        const combinator = combinatorOf(spec);
-        const combinatorName = nameOf(combinatorNames, combinator);
-        if (combinatorName === undefined) throw new TypeError(`${capital(on)}: ${shown(combinator)} is not a FilterCombinator this version names.`);
-        const clauseTexts = spec.clauses.map((clause: FilterClause | null | undefined, i) => writeClause(clause, `${on}, clause ${i + 1}`));
-        return [name, jsonObject([['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]])];
+        return [name, writeSpec(filter.columns[name], `the filter on '${name}'`)];
     });
-    return jsonObject([['columns', jsonObject(written)]]);
+    const { search, where } = filter;
+    const later = !isAbsent(search) || !isAbsent(where) || Object.values(filter.columns).some(spec => presentPeriod(spec) !== undefined);
+    return {
+        text: jsonObject([
+            ['columns', jsonObject(written)],
+            ...(isAbsent(search) ? [] : [['search', writeSearch(search)] as const]),
+            ...(isAbsent(where) ? [] : [['where', writeGroup(where, '', 1)] as const]),
+        ]),
+        later,
+    };
+}
+
+// `place` says where the group stands: empty for the Filter's own, "2" for the group that is its second condition.
+function writeGroup(group: FilterGroup, place: string, depth: number): string {
+    const at = groupAt(place);
+    if (depth > filterGroupDepth) throw new TypeError(`${capital(at)} stands more than ${filterGroupDepth} deep (ADR-0855).`);
+    const combinator = nameOf(combinatorNames, group.combinator);
+    if (combinator === undefined) throw new TypeError(`${capital(at)}: ${shown(group.combinator)} is not a FilterCombinator this version names.`);
+    const conditions: unknown = group.conditions;
+    if (!Array.isArray(conditions) || conditions.length === 0) throw new TypeError(`${capital(at)} holds no condition; leave it out instead (ADR-0855).`);
+    return jsonObject([['combinator', jsonString(combinator)], ['conditions', jsonArray(group.conditions.map((condition: FilterCondition | null | undefined, i) => {
+        const inner = placeIn(place, i);
+        if (condition === null || condition === undefined) throw new TypeError(`Condition ${inner} is null.`);
+        if (isFilterGroup(condition)) return writeGroup(condition, inner, depth + 1);
+        if (typeof condition.column !== 'string' || condition.column === '') throw new TypeError(`Condition ${inner} names no column.`);
+        return jsonObject([['column', jsonString(condition.column)], ['spec', writeSpec(condition.spec, conditionAt(inner, condition.column))]]);
+    }))]]);
+}
+
+function placeIn(place: string, index: number): string {
+    return place === '' ? String(index + 1) : `${place}.${index + 1}`;
+}
+
+function groupAt(place: string): string {
+    return place === '' ? "the filter's group of conditions" : `the group of conditions ${place}`;
+}
+
+function conditionAt(place: string, column: string): string {
+    return `condition ${place} on '${column}'`;
+}
+
+function writeSpec(spec: FilterSpec | null | undefined, on: string): string {
+    if (spec === null || spec === undefined) throw new TypeError(`${capital(on)} is null.`);
+    const clauses: unknown = spec.clauses;
+    if (!Array.isArray(clauses)) throw new TypeError(`${capital(on)} has no list of clauses; its clauses are a list, empty for none.`);
+    const combinator = combinatorOf(spec);
+    const combinatorName = nameOf(combinatorNames, combinator);
+    if (combinatorName === undefined) throw new TypeError(`${capital(on)}: ${shown(combinator)} is not a FilterCombinator this version names.`);
+    const clauseTexts = spec.clauses.map((clause: FilterClause | null | undefined, i) => writeClause(clause, `${on}, clause ${i + 1}`));
+    const members: [string, string][] = [['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]];
+    const period = presentPeriod(spec);
+    if (period !== undefined) {
+        const periodName = nameOf(periodNames, period);
+        if (periodName === undefined) throw new TypeError(`${capital(on)}: ${shown(period)} is not a FilterPeriod this version names.`);
+        members.push(['period', jsonString(periodName)]);
+    }
+    return jsonObject(members);
+}
+
+function isAbsent(value: unknown): value is null | undefined {
+    return value === undefined || value === null;
+}
+
+function presentPeriod(spec: FilterSpec): unknown {
+    const period: unknown = spec.period;
+    return period === null ? undefined : period;
+}
+
+function writeSearch(search: GridSearch): string {
+    const { text, columns }: { readonly text: unknown; readonly columns: unknown } = search;
+    if (typeof text !== 'string' || searchWords(text).length === 0) throw new TypeError("The filter's Search has no word to look for; leave it out instead (ADR-0852).");
+    if (!Array.isArray(columns) || columns.length === 0 || columns.some(name => typeof name !== 'string' || name === '')) {
+        throw new TypeError("The filter's Search names the columns it looks in, at least one (ADR-0852).");
+    }
+    return jsonObject([['text', jsonString(text)], ['columns', jsonArray(search.columns.map(jsonString))]]);
 }
 
 function writeClause(clause: FilterClause | null | undefined, where: string): string {
@@ -276,6 +363,12 @@ function columnOrder(columns: Readonly<Record<string, FilterSpec>>): readonly st
 // null inside a list or a dictionary is left to the reader, which refuses it by what it stands for, or takes
 // it: a Blank among In's operands.
 
+/** The document being read, as a refusal names it, and its version. */
+interface Document {
+    readonly what: string;
+    readonly version: number;
+}
+
 type Shape =
     | { readonly kind: 'object'; readonly members: readonly MemberShape[] }
     | { readonly kind: 'array'; readonly item: Shape }
@@ -298,29 +391,44 @@ const objectShape = (...members: MemberShape[]): Shape => ({ kind: 'object', mem
 
 const operandShape = objectShape(required('type', textShape), required('value', textShape), optional('kind', textShape));
 const clauseShape = objectShape(required('operator', textShape), optional('value', operandShape), optional('values', { kind: 'array', item: operandShape }));
-const filterShape = objectShape(required('columns', {
-    kind: 'dictionary',
-    entry: objectShape(required('combinator', textShape), required('clauses', { kind: 'array', item: clauseShape })),
-}));
+const specShape = [required('combinator', textShape), required('clauses', { kind: 'array', item: clauseShape })] as const;
+const filterColumns = (...later: readonly MemberShape[]): MemberShape => required('columns', { kind: 'dictionary', entry: objectShape(...specShape, ...later) });
+const searchShape = objectShape(required('text', textShape), required('columns', { kind: 'array', item: textShape }));
+// A condition's members, held together by the reader: a group's two, or a column's two (ADR-0855).
+const conditionShape: Shape = {
+    kind: 'object',
+    get members(): readonly MemberShape[] {
+        return [
+            optional('combinator', textShape), optional('conditions', { kind: 'array', item: conditionShape }),
+            optional('column', textShape), optional('spec', objectShape(...specShape, optional('period', textShape))),
+        ];
+    },
+};
+const groupShape = objectShape(required('combinator', textShape), required('conditions', { kind: 'array', item: conditionShape }));
+const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns()) : objectShape(filterColumns(optional('period', textShape)), optional('search', searchShape), optional('where', groupShape)));
 const sortsShape: Shape = { kind: 'array', item: objectShape(required('column', textShape), required('direction', textShape)) };
-const viewStateShape = objectShape(
+const columnMembers = [required('column', textShape), required('width', { kind: 'any' }), required('pinned', { kind: 'boolean' })] as const;
+const viewStateShape = (read: number): Shape => objectShape(
     required('version', { kind: 'int' }),
-    required('columns', { kind: 'array', item: objectShape(required('column', textShape), required('width', { kind: 'any' }), required('pinned', { kind: 'boolean' })) }),
+    required('columns', {
+        kind: 'array',
+        item: read === version ? objectShape(...columnMembers) : objectShape(...columnMembers, optional('pinnedTrailing', { kind: 'boolean' })),
+    }),
     required('sorts', sortsShape),
-    optional('filter', filterShape));
-const queryShape = objectShape(
+    optional('filter', filterShape(read)));
+const queryShape = (read: number): Shape => objectShape(
     required('version', { kind: 'int' }),
     required('range', objectShape(required('start', { kind: 'int' }), required('count', { kind: 'int' }))),
     required('sorts', sortsShape),
-    optional('filter', filterShape));
+    optional('filter', filterShape(read)));
 
-function checkShape(element: JsonValue, shape: Shape, path: string, label: string, what: string): void {
+function checkShape(element: JsonValue, shape: Shape, path: string, label: string, what: Document): void {
     switch (shape.kind) {
         case 'object':
             if (!isJsonObject(element)) throw misshapen(what, path, `${label} is an object, and here it is ${described(element)}`);
             for (const name of jsonMemberNames(element)) {
                 const member = shape.members.find(m => m.name === name);
-                if (member === undefined) throw misshapen(what, path, `it has no member '${name}' in version ${version}`);
+                if (member === undefined) throw misshapen(what, path, `it has no member '${name}' in version ${what.version}`);
                 checkMember(memberValue(element, name), member, `${path}.${name}`, what);
             }
             for (const member of shape.members) {
@@ -356,7 +464,7 @@ function checkShape(element: JsonValue, shape: Shape, path: string, label: strin
     }
 }
 
-function checkMember(value: JsonValue, member: MemberShape, path: string, what: string): void {
+function checkMember(value: JsonValue, member: MemberShape, path: string, what: Document): void {
     // A width is any JSON here: the reader refuses what is neither form, naming its column.
     if (member.shape.kind === 'any') return;
     if (value === null) {
@@ -387,7 +495,7 @@ function described(element: JsonValue): string {
     return isJsonArray(element) ? 'an array' : 'an object';
 }
 
-function misshapen(what: string, path: string, words: string): GridViewStateJsonError {
+function misshapen({ what }: Document, path: string, words: string): GridViewStateJsonError {
     return new GridViewStateJsonError(`${what} cannot be read at ${path}: ${words} (ADR-0207).`, path);
 }
 
@@ -397,7 +505,7 @@ function refused(message: string): GridViewStateJsonError {
 
 // ---- Reading ------------------------------------------------------------------------------------------
 
-function parse(json: string, what: string, shape: Shape): JsonObject {
+function parse(json: string, what: string, shapeOf: (read: number) => Shape): JsonObject {
     if (typeof json !== 'string') throw new TypeError(`${what} is read from JSON text.`);
     let root: JsonValue;
     try {
@@ -412,9 +520,10 @@ function parse(json: string, what: string, shape: Shape): JsonObject {
     // The version is read first and alone: a later version's members are not this version's, and would be
     // refused as unknown under a message that hides the reason (ADR-0207).
     const written = jsonMember(root, 'version');
-    if (!(written instanceof JsonNumber)) throw refused(`${what} names its version as a number; this reader reads version ${version} (ADR-0207).`);
-    if (written.int32 !== version) throw refused(`${what} of version ${written.raw} cannot be read; this reader reads version ${version} (ADR-0207).`);
-    checkShape(root, shape, '$', 'the document', what);
+    if (!(written instanceof JsonNumber)) throw refused(`${what} names its version as a number; ${versionsRead} (ADR-0207).`);
+    const read = written.int32;
+    if (read !== version && read !== laterVersion) throw refused(`${what} of version ${written.raw} cannot be read; ${versionsRead} (ADR-0207).`);
+    checkShape(root, shapeOf(read), '$', 'the document', { what, version: read });
     return root;
 }
 
@@ -482,6 +591,7 @@ export function readGridViewStateJson(json: string, columns: Iterable<string> | 
     const read: ColumnViewState[] = [];
     const seen = new Set<string>();
     let leading = true;
+    let trailing = false;
     listOf(document, 'columns').forEach((item, i) => {
         if (item === null) throw refused(`The View State's column ${i + 1} is null.`);
         const column = objectOf(item);
@@ -491,7 +601,12 @@ export function readGridViewStateJson(json: string, columns: Iterable<string> | 
         const pinned = memberValue(column, 'pinned') === true;
         if (pinned && !leading) throw refused(`Column '${name}' is pinned after a column that is not; the pinned columns are the leading ones (ADR-0004).`);
         leading &&= pinned;
-        read.push({ column: name, width: readWidth(memberValue(column, 'width'), name), pinned });
+        const pinnedTrailing = presentOf(column, 'pinnedTrailing') === true;
+        if (pinned && pinnedTrailing) throw refused(`Column '${name}' is pinned at both edges; a column stands in one place (ADR-0857).`);
+        if (trailing && !pinnedTrailing) throw refused(`Column '${name}' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857).`);
+        trailing = pinnedTrailing;
+        const width = readWidth(memberValue(column, 'width'), name);
+        read.push(pinnedTrailing ? { column: name, width, pinned, pinnedTrailing } : { column: name, width, pinned });
     });
     const sorts = readSorts(listOf(document, 'sorts'), known);
     const filter = readFilter(presentOf(document, 'filter'), known);
@@ -544,33 +659,53 @@ function checkSortsMean(sorts: readonly SortSpec[], declared: ReadonlyMap<string
 }
 
 function checkFilterMeans(filter: GridFilter, declared: ReadonlyMap<string, ViewStateColumnDeclaration>): void {
+    const unread = filter.search?.columns.find(name => declared.get(name)?.queryable === false);
+    if (unread !== undefined) throw refused(`The filter's Search looks in column '${unread}', which carries no value to look in (ADR-0020).`);
     for (const name of columnOrder(filter.columns)) {
         const column = declared.get(name);
         if (column === undefined) throw new Error(`Internal: the reader took column '${name}', which it was not told.`);
         if (column.queryable === false) throw refused(`The filter is on column '${name}', which carries no value to filter by (ADR-0020).`);
-        const offered = filterOperatorsFor(column.type);
-        const spec = filter.columns[name] as FilterSpec; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the name is one of the filter's own
-        spec.clauses.forEach((clause, j) => {
-            const at = `The filter on '${name}', clause ${j + 1}`;
-            const operator = operatorNames[clause.operator];
-            if (!offered.includes(clause.operator)) {
-                throw refused(`${at}: ${operator} is not an operator of a ${column.type} column; it offers ${listed(offered.map(o => operatorNames[o]))} (ADR-0023).`);
-            }
-            const hasValue = clause.value !== undefined && clause.value !== null;
-            const hasValues = clause.values !== undefined;
-            if (clause.operator === 'in') {
-                if (!hasValues || hasValue) throw refused(`${at}: In takes its operands in 'values', and no 'value'.`);
-            } else if (clause.operator === 'isBlank' || clause.operator === 'isNotBlank') {
-                if (hasValue || hasValues) throw refused(`${at}: ${operator} takes no operand.`);
-            } else if (!hasValue || hasValues) {
-                throw refused(`${at}: ${operator} takes its operand in 'value', and no 'values'.`);
-            }
-            if (hasValue) checkOperandType(clause.value, column, name, at);
-            clause.values?.forEach((one, k) => {
-                if (one !== null) checkOperandType(one, column, name, `${at}, value ${k + 1}`);
-            });
-        });
+        checkSpecMeans(filter.columns[name] as FilterSpec, column, name, `The filter on '${name}'`); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the name is one of the filter's own
     }
+    if (filter.where !== undefined) checkGroupMeans(filter.where, declared, '');
+}
+
+function checkGroupMeans(group: FilterGroup, declared: ReadonlyMap<string, ViewStateColumnDeclaration>, place: string): void {
+    group.conditions.forEach((condition, i) => {
+        const inner = placeIn(place, i);
+        if (isFilterGroup(condition)) {
+            checkGroupMeans(condition, declared, inner);
+            return;
+        }
+        const column = declared.get(condition.column);
+        if (column === undefined) throw new Error(`Internal: the reader took column '${condition.column}', which it was not told.`);
+        if (column.queryable === false) throw refused(`Condition ${inner} is on column '${condition.column}', which carries no value to filter by (ADR-0020).`);
+        checkSpecMeans(condition.spec, column, condition.column, capital(conditionAt(inner, condition.column)));
+    });
+}
+
+function checkSpecMeans(spec: FilterSpec, column: ViewStateColumnDeclaration, name: string, on: string): void {
+    const offered = filterOperatorsFor(column.type);
+    spec.clauses.forEach((clause, j) => {
+        const at = `${on}, clause ${j + 1}`;
+        const operator = operatorNames[clause.operator];
+        if (!offered.includes(clause.operator)) {
+            throw refused(`${at}: ${operator} is not an operator of a ${column.type} column; it offers ${listed(offered.map(o => operatorNames[o]))} (ADR-0023).`);
+        }
+        const hasValue = clause.value !== undefined && clause.value !== null;
+        const hasValues = clause.values !== undefined;
+        if (clause.operator === 'in') {
+            if (!hasValues || hasValue) throw refused(`${at}: In takes its operands in 'values', and no 'value'.`);
+        } else if (clause.operator === 'isBlank' || clause.operator === 'isNotBlank') {
+            if (hasValue || hasValues) throw refused(`${at}: ${operator} takes no operand.`);
+        } else if (!hasValue || hasValues) {
+            throw refused(`${at}: ${operator} takes its operand in 'value', and no 'values'.`);
+        }
+        if (hasValue) checkOperandType(clause.value, column, name, at);
+        clause.values?.forEach((one, k) => {
+            if (one !== null) checkOperandType(one, column, name, `${at}, value ${k + 1}`);
+        });
+    });
 }
 
 function checkOperandType(operand: unknown, column: ViewStateColumnDeclaration, name: string, at: string): void {
@@ -648,20 +783,67 @@ function readFilter(filter: JsonValue | undefined, known: ReadonlySet<string> | 
         const where = `the filter on '${column}'`;
         const entry = memberValue(columns, column);
         if (entry === null) throw refused(`${capital(where)} is null.`);
-        const spec = objectOf(entry);
-        const clauses = listOf(spec, 'clauses').map((item, i): FilterClause => {
-            const at = `${where}, clause ${i + 1}`;
-            if (item === null) throw refused(`${capital(at)} is null.`);
-            return readClause(objectOf(item), at);
-        });
-        const name = textOf(spec, 'combinator');
-        const combinator = named(combinatorNames, name);
-        if (combinator === undefined) throw refused(`${capital(where)}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
         // Defined rather than assigned: a column named __proto__ is a column like any other.
-        Object.defineProperty(read, column, { value: Object.freeze({ clauses: Object.freeze(clauses), combinator }), enumerable: true });
+        Object.defineProperty(read, column, { value: readSpec(objectOf(entry), where), enumerable: true });
     }
     readColumnOrder.set(read, order);
-    return Object.freeze({ columns: Object.freeze(read) });
+    const search = presentOf(objectOf(filter), 'search');
+    const group = presentOf(objectOf(filter), 'where');
+    return Object.freeze({
+        columns: Object.freeze(read), ...(search === undefined ? {} : { search: readSearch(objectOf(search), known) }),
+        ...(group === undefined ? {} : { where: readGroup(objectOf(group), known, '', 1) }),
+    });
+}
+
+function readGroup(group: JsonObject, known: ReadonlySet<string> | undefined, place: string, depth: number): FilterGroup {
+    const at = capital(groupAt(place));
+    if (depth > filterGroupDepth) throw refused(`${at} stands more than ${filterGroupDepth} deep (ADR-0855).`);
+    const name = textOf(group, 'combinator');
+    const combinator = named(combinatorNames, name);
+    if (combinator === undefined) throw refused(`${at}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
+    const items = listOf(group, 'conditions');
+    if (items.length === 0) throw refused(`${at} holds no condition (ADR-0855).`);
+    return Object.freeze({
+        combinator,
+        conditions: Object.freeze(items.map((item, i): FilterCondition => {
+            const inner = placeIn(place, i);
+            if (item === null) throw refused(`Condition ${inner} is null.`);
+            const condition = objectOf(item);
+            const held = (...members: readonly string[]): number => members.filter(member => presentOf(condition, member) !== undefined).length;
+            const [ofGroup, onColumn] = [held('combinator', 'conditions'), held('column', 'spec')];
+            if (ofGroup === 2 && onColumn === 0) return readGroup(condition, known, inner, depth + 1);
+            if (ofGroup !== 0 || onColumn !== 2) {
+                throw refused(`Condition ${inner} is either on a column, with 'column' and 'spec', or a group, with 'combinator' and 'conditions' (ADR-0855).`);
+            }
+            const column = knownColumn(textOf(condition, 'column'), known, `Condition ${inner}`);
+            return Object.freeze({ column, spec: readSpec(objectOf(memberValue(condition, 'spec')), conditionAt(inner, column)) });
+        })),
+    });
+}
+
+function readSpec(spec: JsonObject, where: string): FilterSpec {
+    const clauses = listOf(spec, 'clauses').map((item, i): FilterClause => {
+        const at = `${where}, clause ${i + 1}`;
+        if (item === null) throw refused(`${capital(at)} is null.`);
+        return readClause(objectOf(item), at);
+    });
+    const name = textOf(spec, 'combinator');
+    const combinator = named(combinatorNames, name);
+    if (combinator === undefined) throw refused(`${capital(where)}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
+    const periodText = presentOf(spec, 'period');
+    const period = periodText === undefined ? undefined : named(periodNames, textOf(spec, 'period'));
+    if (periodText !== undefined && period === undefined) {
+        throw refused(`${capital(where)}: '${textOf(spec, 'period')}' is not a period; a period is ${listed(Object.values(periodNames))} (ADR-0854).`);
+    }
+    return Object.freeze({ clauses: Object.freeze(clauses), combinator, ...(period === undefined ? {} : { period }) });
+}
+
+function readSearch(search: JsonObject, known: ReadonlySet<string> | undefined): GridSearch {
+    const text = textOf(search, 'text');
+    if (searchWords(text).length === 0) throw refused("The filter's Search has no word to look for (ADR-0852).");
+    const columns = listOf(search, 'columns').map(name => knownColumn(typeof name === 'string' ? name : '', known, "The filter's Search"));
+    if (columns.length === 0) throw refused("The filter's Search names the columns it looks in, at least one (ADR-0852).");
+    return Object.freeze({ text, columns: Object.freeze(columns) });
 }
 
 function readClause(clause: JsonObject, at: string): FilterClause {
@@ -749,7 +931,8 @@ function readDateTimeKind(kind: JsonValue | undefined, at: string): ViewStateDat
  * Filter operands are {@link ViewStateOperand}s, each carrying its type.
  */
 export const GridViewStateJson = Object.freeze({
-    /** The version this writer writes and the only one this reader reads (ADR-0207). */
+    /** The version a View State or a Query is written as (ADR-0207); one whose filter holds a Search is version 2 (ADR-0852).
+     * Both are read. */
     version,
     /** A whole View State as JSON: {@link writeGridViewStateJson}. */
     write: writeGridViewStateJson,

@@ -4,14 +4,18 @@
 // the text it was read from.
 
 import { formatCell, maxColumns, maxOutlineLevel, maxRows, parseCell } from './cell-reference';
-import { parseDigits } from './invariant';
+import { parseDigits } from '../../shared/src/invariant';
 import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
-    type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
-    type XlsxAutoFilterRead, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
+    type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow, type XlsxRowHeightRun,
+    type XlsxAutoFilterRead, type XlsxMergedCell, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
-import { autoFilterRead, type WholeElement } from './auto-filter-read';
+import { autoFilterRead } from './auto-filter-read';
+import type { XlsxConditionalFormatsRead } from './conditional-format';
+import { ConditionalFormatsReading, type DifferentialFormatRead } from './conditional-format-read';
+import { DataValidationsReading, type XlsxDataValidationsRead } from './data-validation';
+import { mergedCellsRead, type MergedCellsRead } from './merged-cells';
 import { strictPrefix } from './names';
 import { Package, type PartXml } from './package';
 import { readText } from './string-item';
@@ -19,6 +23,7 @@ import type { XlsxSharedStrings } from './shared-strings';
 import { low, runSteps, type StepEnd } from './steps';
 import type { XlsxStyles } from './styles';
 import { bool, double, int } from './values';
+import { readWhole, type WholeElement } from './whole-element';
 import { decodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlError } from './xml-reader';
@@ -29,6 +34,7 @@ export const batchSize = 4096;
 /** What a worksheet's reader asks of the workbook's. */
 export interface SheetOwner {
     readonly styles: XlsxStyles;
+    readonly differentialFormats: readonly DifferentialFormatRead[];
     sharedStrings(): XlsxSharedStrings;
     isDynamicArray(cellMetadata: number): boolean;
     countCell(sheet: XlsxSheetInfo, row: number, column: number): void;
@@ -60,9 +66,9 @@ export interface XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `conditionalFormatting`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes),
-     * `tableParts`, `sheetProtection`, `pageMargins`, `pageSetup`, `extLst` and the rest, each as far as `XlsxElement`
-     * keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
+     * `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` and `dataValidations` are read) and the rest, each as far as
+     * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
      */
     readonly otherElements: readonly XlsxElement[];
@@ -77,11 +83,29 @@ export interface XlsxSheetReader {
      * that touch differing in one or the other. On which side of a group its summary stands is `sheetPr`'s `outlinePr`,
      * among `otherElements`. */
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
+    /** The runs of rows whose height is set by hand (`customHeight`), read so far, in order, each with its height in points:
+     * the rows that set one, and, where the sheet gives every row a height by default (`sheetFormatPr`'s `customHeight`),
+     * every row that says none of its own. A height the file only notes, fitted to the row's text by the application that
+     * wrote it (`ht` without `customHeight`), is not one. Complete once `read` has returned false. */
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
     readonly frozenPanes: boolean;
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
      * `<autoFilter>` is not among `otherElements`. */
     readonly autoFilter: XlsxAutoFilterRead | null;
+    /** The worksheet's conditional formats, its own and its extension list's, complete once `read` has returned false. Its
+     * `<conditionalFormatting>` elements are not among `otherElements`. */
+    readonly conditionalFormats: XlsxConditionalFormatsRead;
+    /** The worksheet's data validations, its own and its extension list's, complete once `read` has returned false. Its
+     * `<dataValidations>` is not among `otherElements`. */
+    readonly dataValidations: XlsxDataValidationsRead;
+    /** The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once `read` has
+     * returned false. Two may share a cell: that is for the reader of the file to judge. `mergeCells` is not among
+     * `otherElements`. */
+    readonly mergedCells: readonly XlsxMergedCell[];
+    /** The references of `mergeCells` that name no range of the sheet's cells, as the file writes them (`''` for one it
+     * leaves out); complete once `read` has returned false. */
+    readonly mergedCellsNotRead: readonly string[];
     /** Reads the next batch of cells into `cells`; false when the worksheet has no more. Refuses the file by name
      * (`XlsxError`) on a cell it cannot read, or past the read's cells. */
     read(): Promise<boolean>;
@@ -100,6 +124,9 @@ export class SheetReader implements XlsxSheetReader {
     readonly #other: XlsxElement[] = [];
     readonly #hiddenRuns: XlsxRowRun[] = [];
     readonly #outlineRuns: XlsxOutlineRun[] = [];
+    readonly #heightRuns: XlsxRowHeightRun[] = [];
+    /** The height every row takes that says none of its own; undefined where such a row is fitted to its text. */
+    #defaultHeight: number | undefined;
     #zeroHeight = false;
     #state: State = 'start';
     #row = -1;
@@ -109,6 +136,9 @@ export class SheetReader implements XlsxSheetReader {
     #hiddenRows = false;
     #frozenPanes = false;
     #autoFilter: XlsxAutoFilterRead | null = null;
+    readonly #conditional: ConditionalFormatsReading;
+    readonly #validations = new DataValidationsReading();
+    #merged: MergedCellsRead | undefined;
     #closed = false;
 
     /** The sheet as the workbook lists it. */
@@ -120,6 +150,7 @@ export class SheetReader implements XlsxSheetReader {
         this.sheet = sheet;
         this.#part = part;
         this.#opened = opened;
+        this.#conditional = new ConditionalFormatsReading(owner.differentialFormats);
     }
 
     /** The cells of the batch the last `read` read, in the file's order. */
@@ -141,9 +172,9 @@ export class SheetReader implements XlsxSheetReader {
     /**
      * Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
      * once `read` has returned false: `dimension`, `sheetViews` (of which only `frozenPanes` is read), `sheetFormatPr`,
-     * `mergeCells`, `conditionalFormatting`, `dataValidations`, `hyperlinks`, `drawing`, `legacyDrawing` (notes),
-     * `tableParts`, `sheetProtection`, `pageMargins`, `pageSetup`, `extLst` and the rest, each as far as `XlsxElement`
-     * keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
+     * `hyperlinks`, `drawing`, `legacyDrawing` (notes), `tableParts`, `sheetProtection`,
+     * `pageMargins`, `pageSetup`, `extLst` (of which only `conditionalFormats` and `dataValidations` are read) and the rest, each as far as
+     * `XlsxElement` keeps it. None of it is judged here: whether an element holds anything that matters is for the reader of the file to
      * say.
      */
     get otherElements(): readonly XlsxElement[] {
@@ -173,10 +204,42 @@ export class SheetReader implements XlsxSheetReader {
         return this.#outlineRuns;
     }
 
+    /** The runs of rows whose height is set by hand (`customHeight`), read so far, in order, each with its height in points:
+     * the rows that set one, and, where the sheet gives every row a height by default (`sheetFormatPr`'s `customHeight`),
+     * every row that says none of its own. A height the file only notes, fitted to the row's text by the application that
+     * wrote it (`ht` without `customHeight`), is not one. Complete once `read` has returned false. */
+    get rowHeights(): readonly XlsxRowHeightRun[] {
+        return this.#heightRuns;
+    }
+
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
      * `<autoFilter>` is not among `otherElements`. */
     get autoFilter(): XlsxAutoFilterRead | null {
         return this.#autoFilter;
+    }
+
+    /** The worksheet's conditional formats, its own and its extension list's, complete once `read` has returned false. Its
+     * `<conditionalFormatting>` elements are not among `otherElements`. */
+    get conditionalFormats(): XlsxConditionalFormatsRead {
+        return this.#conditional.read;
+    }
+
+    /** The worksheet's data validations, its own and its extension list's, complete once `read` has returned false. Its
+     * `<dataValidations>` is not among `otherElements`. */
+    get dataValidations(): XlsxDataValidationsRead {
+        return this.#validations.read;
+    }
+    /** The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once `read` has
+     * returned false. Two may share a cell: that is for the reader of the file to judge. `mergeCells` is not among
+     * `otherElements`. */
+    get mergedCells(): readonly XlsxMergedCell[] {
+        return this.#merged === undefined ? [] : this.#merged.cells;
+    }
+
+    /** The references of `mergeCells` that name no range of the sheet's cells, as the file writes them (`''` for one it
+     * leaves out); complete once `read` has returned false. */
+    get mergedCellsNotRead(): readonly string[] {
+        return this.#merged === undefined ? [] : this.#merged.notRead;
     }
 
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
@@ -242,8 +305,14 @@ export class SheetReader implements XlsxSheetReader {
         const lastHidden = this.#hiddenRuns.at(-1);
         const outline = this.#outlineRuns.length;
         const lastOutline = this.#outlineRuns.at(-1);
+        const heights = this.#heightRuns.length;
+        const lastHeight = this.#heightRuns.at(-1);
+        const defaultHeight = this.#defaultHeight;
         const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
         const autoFilter = this.#autoFilter;
+        const conditional = this.#conditional.mark;
+        const validations = this.#validations.mark;
+        const merged = this.#merged;
         const cells = this.#owner.cells();
         return () => {
             this.#state = state;
@@ -257,8 +326,14 @@ export class SheetReader implements XlsxSheetReader {
             if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
             this.#outlineRuns.length = outline;
             if (lastOutline !== undefined) this.#outlineRuns[outline - 1] = lastOutline;
+            this.#heightRuns.length = heights;
+            if (lastHeight !== undefined) this.#heightRuns[heights - 1] = lastHeight;
+            this.#defaultHeight = defaultHeight;
             [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
             this.#autoFilter = autoFilter;
+            this.#conditional.rewind(conditional);
+            this.#validations.rewind(validations);
+            this.#merged = merged;
             this.#owner.rewindCells(cells);
         };
     }
@@ -326,6 +401,11 @@ export class SheetReader implements XlsxSheetReader {
                     this.#other.push(format);
                     // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
                     this.#zeroHeight = bool(format.attributes.get('zeroHeight'));
+                    // A height set on every row of the sheet: a row that says none of its own takes it.
+                    if (bool(format.attributes.get('customHeight'))) {
+                        const height = format.attributes.get('defaultRowHeight');
+                        this.#defaultHeight = height === undefined ? undefined : double(height, this.#part);
+                    }
                     break;
                 }
                 default:
@@ -367,9 +447,28 @@ export class SheetReader implements XlsxSheetReader {
         }
     }
 
-    /** Ends the rows: a sheet that hides its rows by default hides those after the last it lists. */
+    /** Gives the rows from `first` to `last` a height set by hand, joining the run before where they touch it at the same height. */
+    #heighten(first: number, last: number, height: number): void {
+        const before = this.#heightRuns.at(-1);
+        if (before !== undefined && before.last + 1 === first && before.height === height) {
+            this.#heightRuns[this.#heightRuns.length - 1] = Object.freeze({ first: before.first, last, height });
+        } else {
+            this.#heightRuns.push(Object.freeze({ first, last, height }));
+        }
+    }
+
+    /** Takes the rows after the last one listed and before `end`, which the sheet does not list: hidden, and of a height set by
+     * hand, where it says so of every row. */
+    #skipRows(end: number): void {
+        const first = this.#row + 1;
+        if (first >= end) return;
+        if (this.#zeroHeight) this.#hide(first, end - 1);
+        if (this.#defaultHeight !== undefined) this.#heighten(first, end - 1, this.#defaultHeight);
+    }
+
+    /** Ends the rows: what the sheet says of every row it says of those after the last it lists. */
     #endRows(): void {
-        if (this.#zeroHeight && this.#row < maxRows - 1) this.#hide(this.#row + 1, maxRows - 1);
+        this.#skipRows(maxRows);
     }
 
     #readColumns(): void {
@@ -411,31 +510,6 @@ export class SheetReader implements XlsxSheetReader {
             else xml.read();
         }
         xml.read();
-    }
-
-    /** The element at the reader with every element below it, their text left out; the reader is left past its end. */
-    #readWhole(): WholeElement {
-        const xml = this.#opened.xml;
-        const name = xml.localName();
-        const attributes = new Map<string, string>();
-        for (const attribute of xml.attributes()) {
-            if (attribute.namespaceUri !== 'http://www.w3.org/2000/xmlns/' && !attributes.has(attribute.localName)) {
-                attributes.set(attribute.localName, attribute.value);
-            }
-        }
-        const children: WholeElement[] = [];
-        if (xml.isEmptyElement()) {
-            xml.read();
-            return { name, attributes, children };
-        }
-        const end = xml.depth();
-        xml.read();
-        while (!xml.eof() && !(xml.nodeType() === 'endElement' && xml.depth() === end)) {
-            if (xml.nodeType() === 'element') children.push(this.#readWhole());
-            else xml.read();
-        }
-        xml.read();
-        return { name, attributes, children };
     }
 
     /** The element at the reader, kept as `XlsxElement` keeps it, `depth` levels below the worksheet's element; the reader
@@ -542,13 +616,18 @@ export class SheetReader implements XlsxSheetReader {
         let hidden = false;
         let outlineLevel: string | undefined;
         let collapsed = false;
+        let customHeight = false;
+        let height: string | undefined;
         for (const attribute of xml.attributes()) {
             switch (attribute.localName) {
                 case 'r':
                     r = int(attribute.value, where) - 1;
                     break;
                 case 'customHeight':
-                    if (bool(attribute.value)) this.#customRowHeights = true;
+                    customHeight = bool(attribute.value);
+                    break;
+                case 'ht':
+                    height = attribute.value;
                     break;
                 case 'hidden':
                     hidden = bool(attribute.value);
@@ -574,9 +653,13 @@ export class SheetReader implements XlsxSheetReader {
             throw new XlsxError('malformed', `Row ${String(r + 1)} comes after row ${String(this.#row + 1)}: a worksheet's rows are in order, each once.`, where);
         }
         // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
-        if (this.#zeroHeight && r > this.#row + 1) this.#hide(this.#row + 1, r - 1);
+        this.#skipRows(r);
         if (hidden) this.#hide(r, r);
         this.#group(r, this.#levelOf(outlineLevel, `Row ${String(r + 1)} is`), collapsed);
+        if (customHeight) this.#customRowHeights = true;
+        // A height without customHeight is one the application that wrote the file fitted to the row's text, for its own font.
+        const set = height === undefined ? this.#defaultHeight : customHeight ? double(height, this.#part) : undefined;
+        if (set !== undefined) this.#heighten(r, r, set);
         this.#row = r;
         this.#column = -1;
         if (!customFormat) return;
@@ -686,7 +769,7 @@ export class SheetReader implements XlsxSheetReader {
             case 'date':
                 break;
             default:
-                return unreachableType(cellType);
+                unreachableType(cellType);
         }
         this.#batch.push(Object.freeze({ row: r, column: c, type: cellType, value, text, formula, styleIndex, isRichText: rich }));
     }
@@ -719,8 +802,16 @@ export class SheetReader implements XlsxSheetReader {
         while (!xml.eof()) {
             if (xml.nodeType() === 'element') {
                 if (low(xml)) return 'more';
-                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
-                if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(this.#readWhole());
+                // The AutoFilter and the Merged Cells are read whole: each may list more than an XlsxElement keeps.
+                if (xml.localName() === 'autoFilter' && this.#autoFilter === null) this.#autoFilter = autoFilterRead(readWhole(xml));
+                else if (xml.localName() === 'conditionalFormatting') this.#conditional.formatting(readWhole(xml));
+                else if (xml.localName() === 'dataValidations') this.#validations.validations(readWhole(xml), false);
+                else if (xml.localName() === 'extLst') {
+                    const extensions = readWhole(xml);
+                    this.#conditional.extensions(extensions);
+                    this.#validations.extensions(extensions);
+                    this.#other.push(keptOf(extensions, 0));
+                } else if (xml.localName() === 'mergeCells' && this.#merged === undefined) this.#merged = mergedCellsRead(readWhole(xml));
                 else this.#other.push(this.#readElement(0));
             } else {
                 xml.read();
@@ -729,6 +820,15 @@ export class SheetReader implements XlsxSheetReader {
         this.#state = 'finished';
         return 'done';
     }
+}
+
+/** An element read whole, kept as `XlsxElement` keeps it, `depth` levels below the worksheet's element. */
+function keptOf(element: WholeElement, depth: number): XlsxElement {
+    const kept = depth < elementMaxDepth ? element.children.slice(0, elementMaxChildren) : [];
+    return Object.freeze({
+        name: element.name, attributes: element.attributes, children: Object.freeze(kept.map(held => keptOf(held, depth + 1))),
+        text: element.text === '' ? null : element.text.slice(0, elementMaxText), childrenCut: kept.length < element.children.length,
+    });
 }
 
 function cellTypeOf(type: string | undefined, at: () => { part: string; sheet: string; cell?: string }): XlsxCellType {

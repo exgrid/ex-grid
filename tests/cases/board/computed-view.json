@@ -1,0 +1,293 @@
+{
+  "about": "A Board whose inputs compute columns, read (ADR-0802): every view and link names one as any other column of its input, and what may not read one, or may not sum one, is refused by its path. What a declaration's `computed` holds and refuses itself is data/computed-column.json's.",
+  "kind": "boardSpec",
+  "cases": [
+    {
+      "name": "ADR-0802: every view reads a column its input computes, and a link compares one",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Against budget\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"variance\",\"header\":\"Variance\",\"format\":\"#,##0.00\",\"tone\":\"sign\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\"}],\"sorts\":[{\"column\":\"variance\",\"direction\":\"Ascending\"}],\"filter\":{\"columns\":{\"variance\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"LessThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"0\"}}]}}}}},{\"id\":\"report\",\"pivot\":{\"data\":\"trades\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"variance\",\"aggregation\":\"sum\"},{\"field\":\"margin\",\"aggregation\":\"max\"}]}}},{\"id\":\"days\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"variance\",\"name\":\"Variance\",\"kind\":\"level\",\"data\":\"trades\",\"x\":\"day\",\"y\":\"variance\"}]}},{\"id\":\"total\",\"figure\":{\"data\":\"trades\",\"column\":\"pnl\",\"aggregation\":\"sum\",\"per\":{\"column\":\"notional\"},\"format\":\"0.0%\"}},{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[variance])\"}}]}}],\"layout\":[{\"views\":[\"blotter\",\"report\",\"days\",\"total\",\"plan\"]}],\"links\":[{\"from\":\"blotter\",\"to\":[\"report\",\"days\",\"plan\"],\"on\":[\"variance\"]}],\"outputs\":{\"picked\":{\"from\":\"blotter\",\"on\":[\"desk\",\"pnl\"],\"confirm\":\"Use these rows\"}}}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "notional",
+                "type": "decimal"
+              }
+            ],
+            "computed": [
+              {
+                "name": "variance",
+                "formula": "=[@pnl]-[@budget]",
+                "type": "decimal"
+              },
+              {
+                "name": "margin",
+                "formula": "=[@pnl]/[@notional]",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "Against budget",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "Desk",
+                "format": null
+              },
+              {
+                "column": "variance",
+                "kind": "decimal",
+                "header": "Variance",
+                "format": "#,##0.00",
+                "tone": "sign",
+                "computed": "=[@pnl]-[@budget]"
+              },
+              {
+                "column": "margin",
+                "kind": "decimal",
+                "header": "Margin",
+                "format": "0.0%",
+                "computed": "=[@pnl]/[@notional]"
+              }
+            ]
+          },
+          {
+            "id": "report",
+            "kind": "pivot",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "rows": [
+              "desk"
+            ],
+            "columns": [],
+            "values": [
+              "variance",
+              "margin"
+            ]
+          },
+          {
+            "id": "days",
+            "kind": "chart",
+            "title": "",
+            "data": [
+              "trades"
+            ]
+          },
+          {
+            "id": "total",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [],
+              "per": {
+                "data": "trades",
+                "column": "notional",
+                "aggregation": "sum",
+                "where": []
+              },
+              "format": "0.0%",
+              "compare": []
+            }
+          },
+          {
+            "id": "plan",
+            "kind": "sheet",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "sheets": [
+              {
+                "name": "Plan",
+                "cells": {
+                  "A1": "=SUM(trades[variance])"
+                },
+                "dates": {},
+                "formats": [],
+                "widths": [],
+                "frozen": [
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ],
+              [
+                "report",
+                1
+              ],
+              [
+                "days",
+                1
+              ],
+              [
+                "total",
+                1
+              ],
+              [
+                "plan",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [
+          {
+            "from": "blotter",
+            "to": [
+              "report",
+              "days",
+              "plan"
+            ],
+            "on": [
+              "variance"
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "name": "picked",
+            "from": "blotter",
+            "on": [
+              "desk",
+              "pnl"
+            ],
+            "confirm": "Use these rows"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column is refused by its place in the Board",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notionl]\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"variance\",\"header\":\"Variance\",\"format\":\"#,##0.00\",\"tone\":\"sign\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}]}",
+      "refused": {
+        "path": "inputs.trades.computed[1].formula",
+        "message": "Column 'margin' reads column 'notionl', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0802: a computed column gives a format in a grid, as every decimal does",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"margin\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].format",
+        "message": "Column 'margin' is a decimal and needs a format, such as \"#,##0.00\", \"0.00%\" or \"0.00000\": its places are chosen for what it holds, never guessed from the type (ADR-0342)."
+      }
+    },
+    {
+      "name": "ADR-0802: a grid shows no column its input neither holds nor computes",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"margins\",\"format\":\"0.0%\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].column",
+        "message": "The grid shows column 'margins', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0802: an output hands on no column the Board computes",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"variance\",\"header\":\"Variance\",\"format\":\"#,##0.00\",\"tone\":\"sign\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}],\"outputs\":{\"picked\":{\"from\":\"blotter\",\"on\":[\"desk\",\"variance\"],\"confirm\":\"Use\"}}}",
+      "refused": {
+        "path": "outputs.picked.on[1]",
+        "message": "Output 'picked' hands on column 'variance', which the Board computes and the workflow's data does not have."
+      }
+    },
+    {
+      "name": "ADR-0802: a pivot sums no ratio",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"report\",\"pivot\":{\"data\":\"trades\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"variance\",\"aggregation\":\"sum\"},{\"field\":\"margin\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"report\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot sums 'margin', which divides by 'notional', and a sum of ratios is no figure; a grid grouped by the same columns shows it with \"ratioOfSums\"."
+      }
+    },
+    {
+      "name": "ADR-0802: a pivot sums no ratio, and is told every column it divides by",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"both\",\"formula\":\"=[@pnl]/[@notional]+[@pnl]/[@budget]\"}]}},\"views\":[{\"id\":\"report\",\"pivot\":{\"data\":\"trades\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"both\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"report\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot sums 'both', which divides by 'notional' and 'budget', and a sum of ratios is no figure; a grid grouped by the same columns shows it with \"ratioOfSums\"."
+      }
+    },
+    {
+      "name": "ADR-0802: a figure sums no ratio, and is told how to divide the sums",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"margin\",\"figure\":{\"data\":\"trades\",\"column\":\"margin\",\"aggregation\":\"sum\",\"format\":\"0.0%\"}}],\"layout\":[{\"views\":[\"margin\"]}]}",
+      "refused": {
+        "path": "views[0].figure.aggregation",
+        "message": "The figure sums 'margin', which divides by 'notional', and a sum of ratios is no figure; divide the sums instead, with 'per'."
+      }
+    },
+    {
+      "name": "ADR-0802: nor does what a figure is divided by",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"margin\",\"figure\":{\"data\":\"trades\",\"column\":\"pnl\",\"aggregation\":\"sum\",\"format\":\"0.0%\",\"per\":{\"column\":\"margin\"}}}],\"layout\":[{\"views\":[\"margin\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per.aggregation",
+        "message": "The figure sums 'margin', which divides by 'notional', and a sum of ratios is no figure; divide the sums instead, with 'per'."
+      }
+    },
+    {
+      "name": "ADR-0802: nor what it is compared with",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"margin\",\"figure\":{\"data\":\"trades\",\"column\":\"pnl\",\"aggregation\":\"sum\",\"format\":\"0.0%\",\"compare\":[{\"label\":\"Budget\",\"column\":\"budget\"},{\"label\":\"Margin\",\"column\":\"margin\"}]}}],\"layout\":[{\"views\":[\"margin\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare[1].aggregation",
+        "message": "The figure sums 'margin', which divides by 'notional', and a sum of ratios is no figure; divide the sums instead, with 'per'."
+      }
+    },
+    {
+      "name": "ADR-0802: a link compares a computed column only with one of its kind",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]},\"limits\":{\"columns\":[{\"name\":\"limit\",\"type\":\"double\"},{\"name\":\"used\",\"type\":\"double\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@limit]-[@used]\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"variance\",\"header\":\"Variance\",\"format\":\"#,##0.00\",\"tone\":\"sign\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\"}]}},{\"id\":\"other\",\"grid\":{\"data\":\"limits\",\"columns\":[{\"column\":\"variance\",\"format\":\"0\"}]}}],\"layout\":[{\"views\":[\"blotter\",\"other\"]}],\"links\":[{\"from\":\"blotter\",\"to\":[\"other\"],\"on\":[\"variance\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'variance', a decimal in input 'trades' and a double in input 'limits'; a value is compared only with one of its kind."
+      }
+    },
+    {
+      "name": "ADR-0802: a sheet reads no column its input neither holds nor computes",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"},{\"name\":\"notional\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"},{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@notional]\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[margins])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+      "refused": {
+        "path": "views[0].sheet.sheets[0].cells.A1",
+        "message": "The Formula =SUM(trades[margins]) reads column 'margins', which input 'trades' does not declare."
+      }
+    }
+  ]
+}

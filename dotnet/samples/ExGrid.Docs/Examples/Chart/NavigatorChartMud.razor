@@ -1,0 +1,17 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="IndexCloses.WithNavigator" Title="An index, daily close" Width="720" Height="280"
+             Range="_range" OnRangeChanged="range => _range = range" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">The page was told: @Shown.</p>
+
+@code {
+    // The fall of August 2025. The strip under the plot says where in the four years it lies, and that no other is as deep.
+    private ChartRange? _range = new(new DateOnly(2025, 7, 1).DayNumber, new DateOnly(2025, 9, 30).DayNumber);
+
+    private string Shown => _range is { From: { } from, To: { } to } ? $"{IndexCloses.Day(from)} to {IndexCloses.Day(to)}" : "all four years";
+}

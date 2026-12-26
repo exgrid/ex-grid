@@ -35,6 +35,8 @@ for (const file of caseFiles('pivotReport')) {
                     // A Label or Value Filter is judged before any question (ADR-0641): the question is the effective layout's.
                     const layout = !isFiltered(written) ? written : judgedLayout(written, data, options);
                     if (layout === undefined) continue;
+                    // Items with no data are asked for by the report source, not laid out from an answer alone (ADR-0885).
+                    if ([...layout.rows, ...layout.columns].some(placement => placement.showItemsWithNoData === true)) continue;
                     const leafQuery = queryForLayout(layout, Number.MAX_SAFE_INTEGER);
                     const leaves = await source.aggregate(leafQuery);
                     if (leaves.leafCount < 2) continue;

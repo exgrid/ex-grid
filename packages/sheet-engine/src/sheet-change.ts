@@ -63,23 +63,35 @@ export class SheetChange {
      * Cell Format then reads again what each row it paints shows.
      */
     readonly reformatsUnnamedRows: boolean;
+    /** Whether a height set by hand changed on any row (ADR-0873): set, taken away, or moved by an insertion or deletion. */
+    readonly resizesRows: boolean;
+    /** Whether the Merged Cells changed (ADR-0877): one merged, unmerged, or moved, grown or shrunk by an insertion or deletion. */
+    readonly mergesCells: boolean;
 
     /** @internal */
     constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[],
-        columns: readonly number[] = [], reformatsUnnamedRows = false) {
+        columns: readonly number[] = [], reformatsUnnamedRows = false, resizesRows = false, mergesCells = false) {
         this.valueChanges = valueChanges;
         this.recalculated = recalculated;
         this.rows = rows;
         this.columns = columns;
         this.reformatsUnnamedRows = reformatsUnnamedRows;
+        this.resizesRows = resizesRows;
+        this.mergesCells = mergesCells;
     }
 
     /** A change that changed nothing. @internal */
     static readonly none = new SheetChange([], [], []);
 
+    /** A change of nothing but heights set by hand (ADR-0873). @internal */
+    static readonly rowsResized = new SheetChange([], [], [], [], false, true);
+
+    /** A change of nothing but which cells are merged (ADR-0877). @internal */
+    static readonly cellsMerged = new SheetChange([], [], [], [], false, false, true);
+
     /** This change, also reporting that it may have reformatted rows it does not name. @internal */
     reformattingUnnamedRows(): SheetChange {
-        return this.reformatsUnnamedRows ? this : new SheetChange(this.valueChanges, this.recalculated, this.rows, this.columns, true);
+        return this.reformatsUnnamedRows ? this : new SheetChange(this.valueChanges, this.recalculated, this.rows, this.columns, true, this.resizesRows, this.mergesCells);
     }
 
     /** Several changes made as one, such as the parts of one step. @internal */
@@ -90,9 +102,11 @@ export class SheetChange {
         const rows = distinctNumbers(list.flatMap(c => c.rows));
         const columns = distinctNumbers(list.flatMap(c => c.columns));
         const reformats = list.some(c => c.reformatsUnnamedRows);
-        return valueChanges.length === 0 && recalculated.length === 0 && rows.length === 0 && columns.length === 0 && !reformats
+        const resizes = list.some(c => c.resizesRows);
+        const merges = list.some(c => c.mergesCells);
+        return valueChanges.length === 0 && recalculated.length === 0 && rows.length === 0 && columns.length === 0 && !reformats && !resizes && !merges
             ? SheetChange.none
-            : new SheetChange(valueChanges, recalculated, rows, columns, reformats);
+            : new SheetChange(valueChanges, recalculated, rows, columns, reformats, resizes, merges);
     }
 }
 
@@ -127,14 +141,28 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  *   (ADR-0100).
  * - `cellLocked`: a write that covers a Locked cell of a Protected Sheet (ADR-0650). The refusal carries the first
  *   such cell.
- * - `sheetProtected`: a Cell Format, a column's width, or rows or columns inserted or deleted, on a Protected Sheet
+ * - `sheetProtected`: a Cell Format, a column's width, a row's height, or rows or columns inserted or deleted, on a Protected Sheet
  *   (ADR-0650); a sort on a Protected Sheet (ADR-0732).
  * - `sortRangeEmpty`: a sort of a range that holds nothing below its header (ADR-0732).
  * - `sortCutsArray`: a sort of a range that holds a cell of a Spill Range (ADR-0732).
+ * - `nameCannotBeDefined`: a Defined Name no Workbook can define, or that would stand for what it cannot (ADR-0832).
+ * - `nameNotDefined`: a Defined Name deleted that is not defined (ADR-0832).
+ * - `tableCannotBeDefined`: a Sheet Table no Workbook can hold (ADR-0833).
+ * - `tableNotDefined`: a Sheet Table renamed or made a range again that is not defined (ADR-0833).
+ * - `tableKeepsRows`: rows deleted that would leave a Sheet Table without its header row or a row of data (ADR-0833).
+ * - `mergeWouldDiscard`: a merge of cells of which several hold an Entry or an Annotation, not told that the others may go, and a paste or a fill that would merge over an Annotation (ADR-0877).
+ * - `mergeCutsArray`: a merge over a cell of a Spill Range (ADR-0877).
+ * - `mergeOverTable`: a merge, or a paste or a fill that would merge, over a Sheet Table's cells (ADR-0877).
+ * - `mergedCellCovered`: an Entry written into a covered cell of a Merged Cell (ADR-0877).
+ * - `cutsMergedCell`: a merge, a paste or a fill over a part of a Merged Cell, or a sort over one (ADR-0877).
+ * - `tooManyCells`: a paste over ranges, a fill, or a text entered into ranges, that would write more cells than one whole column holds, 1,048,576 (ADR-0050).
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
-    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray';
+    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined'
+    | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows'
+    | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell'
+    | 'tooManyCells';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
 export class SheetRefusal {
@@ -144,7 +172,11 @@ export class SheetRefusal {
 /** The refusal in words, naming what caused it. */
     readonly message: string;
 
-    /** For `cellLocked`, the first Locked cell the operation covers, in reading order (ADR-0650); `undefined` for every other refusal. */
+    /**
+     * For `cellLocked`, the first Locked cell the operation covers, in reading order (ADR-0650); for `sortMovesUnread`, the first
+     * Unread Cell (ADR-0835); for `mergeWouldDiscard`, the first cell whose Entry would go, and for
+     * `mergedCellCovered`, the covered cell (ADR-0877); `undefined` for every other refusal.
+     */
     readonly cell: CellAddress | undefined;
 
     constructor(reason: SheetRefusalReason, message: string, cell?: CellAddress) {

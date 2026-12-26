@@ -10,19 +10,60 @@
             value at each point of their grid, or none. Drag to turn it as if you held it where you pressed: a
             drag to the right brings its near side to the right, a drag down tips its top toward you, and a drag
             the box's height turns it a whole turn. It turns about its upright axis and never rolls, and may be
-            tipped until it is seen from below. The arrow keys turn it as a drag would. The right button, or
+            tipped until it is seen from below. The arrow keys turn it as a drag would. As it turns, an axis value whose label would
+            lie on another's is left unlabelled, and the titles move clear of the values. The right button, or
             <kbd>Shift</kbd> with a drag or an arrow, pans, and the wheel or <kbd>+</kbd> and <kbd>-</kbd> zoom. Move over it to read
-            the grid point nearest the pointer. Click a tenor or a delta to draw that slice beside the surface,
+            the point nearest the pointer: thin lines go from it down to the floor and across to the walls, where its delta, its tenor and its
+            value stand, and the two lines of the grid through it stand out. Click a tenor or a delta to draw that slice beside the surface,
             a smile or a term structure, as an ordinary chart. A point with no value is drawn as a hole, never as
             a zero: the surface below has no quote at 25C 5Y. "Reset view" returns it to where it started, and
-            the SVG and PNG buttons save the drawing as it stands, turned and zoomed as the user left it. The
-            colour bar at the right says which value each colour is, and is saved with the drawing.
+            the SVG and PNG buttons save the drawing as it stands, turned and zoomed as the user left it.
+        </p>
+        <p>
+            "Front", "Side" and "Above" turn it squarely to you: the values over the deltas, the values over the tenors, and straight
+            down. They keep how near it is and where. <code>SeenFrom</code> on the <code>SurfaceDefinition</code> says where it is first looked at from, and "Reset
+            view" returns there.
+        </p>
+        <p>
+            <strong>On a phone</strong>, a finger that goes up or down scrolls the page, and one that goes sideways turns the surface. Two fingers
+            zoom it by how far they part, and move it. A tap reads the point it is put on, which stays read once the finger has left, and
+            slices there. The three buttons tilt it.
+        </p>
+        <p>
+            <strong>With the keys</strong>, <kbd>Enter</kbd> reads a point, and from then on the arrows go to the next one along either
+            axis, right and up being the greater however the surface is turned. <kbd>Home</kbd> and <kbd>End</kbd> go to the ends,
+            <kbd>PageUp</kbd> to the highest point and <kbd>PageDown</kbd> to the lowest. <kbd>Enter</kbd> on a point slices there,
+            and <kbd>Escape</kbd> gives the arrows back to turning. What the tooltip says is said to a screen reader too, and the summary it is told
+            first names the lowest and the highest point.
+        </p>
+        <p>
+            The colours part at round values, nine bands at most, and a line runs over the surface where two of them meet: the
+            line at 10% passes through every place that has 10%. A cell of the grid that crosses such a value is cut there. The
+            colour bar at the right shows each band as high as the values it holds, and is saved with the drawing.
+            <code>Contours</code> gives your own values in place of round ones. A quoted value with a hole beside it on every side, which no
+            face reaches, stands on a thin line down to the floor, so that its height is seen.
         </p>
         <p>
             An AI draws a surface by writing a Chart Spec whose <code>surface</code> names a table's x, y and z
-            columns, or a mesh's nodes and triangles: see <a href="exchart/spec">Charts from a Chart Spec</a>.
+            columns, or a mesh's nodes and triangles: see <a href="exchart/spec">Charts from a Chart Spec</a>, and
+            <a href="exboard#a-3d-surface-in-a-board">a 3D surface in a Board</a> for one beside a grid that says which to draw.
         </p>
         <DocsExample Builtin="typeof(Surface)" Mud="typeof(SurfaceMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Several slices at once">
+        <p>
+            Hold <kbd>Ctrl</kbd> (or <kbd>Cmd</kbd>) as you click, and the slice is added to those drawn, or taken away where it is one of
+            them: the smile at 1M beside the smile at 1Y, in one chart, each in the colour of its line on the surface. They hold one axis fixed,
+            since the chart runs along the other. On a phone the button "Compare slices", there once a slice is, does it without a key.
+        </p>
+        <p>
+            <code>Slices</code> and <code>OnSlicesChanged</code> on <code>ExSurface</code> hold them for the page, as a
+            <code>SurfaceSlices</code>. A page that takes one alone keeps <code>Slice</code> and <code>OnSliceChanged</code>, and the user is
+            then offered no second. <code>Slices</code> on the <code>SurfaceDefinition</code> says those first drawn, as below, where the surface
+            is seen from the front first.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceSmiles)" Mud="typeof(SurfaceSmilesMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Interpolated by the page">
@@ -49,12 +90,95 @@
             value to its highest, a small loss beside a large gain would take the deepest colour, as alarming
             as a large loss. Set <code>Centre</code> on the <code>SurfaceDefinition</code> and the colours diverge
             from it instead: red below, blue above, each as deep as its distance from the centre, the same
-            distance as deep on either side, and the band that holds the centre neutral. The colour bar then
+            distance as deep on either side. The colours part at the centre itself, where a heavier line runs, so that a small loss and a
+            small gain are never one colour. The colour bar then
             runs as far below the centre as above it, and always marks the centre. The colours are the Visual
             Tokens <code>--ex-chart-diverge-0</code> to <code>--ex-chart-diverge-8</code>, low to high, for a
             theme that wants green above.
         </p>
         <DocsExample Builtin="typeof(SurfaceCentre)" Mud="typeof(SurfaceCentreMud)" Files="@(["Examples/Chart/SurfaceShapes.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Coloured by another value">
+        <p>
+            The height says one value, and the colours may say a second: how much was traded at each strike and tenor, on a surface of
+            volatility. Set <code>Colour = new SurfaceColour("Volume", values)</code>, one value at each point in the shape of
+            the surface's own table. The faces and the colour bar are then that value's, the lines on the surface stay the
+            height's, and the tooltip and the table say both. A note under the surface says that the colours are not the height. A
+            point with a height and no such value leaves the faces round it grey. <code>Centre</code> on the colour makes it
+            diverge, for a change.
+        </p>
+        <p>
+            <code>FloorContours = true</code> draws the lines on the floor as well, as the first surface below does, where the delta and the
+            tenor of a line are read off the axes. <code>Wireframe = true</code>, the second, draws the grid's lines alone,
+            each in the colour of what it passes, so that what lies behind is seen through it.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceColoured)" Mud="typeof(SurfaceColouredMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Against another surface">
+        <p>
+            What moved since yesterday is two surfaces and what lies between them. Set <code>Compared = new SurfaceCompared("Yesterday", values)</code>,
+            the other surface's values at the same points, and it is laid over the first as bare lines. The tooltip then says both
+            values and their difference, a slice draws both, and "View as table" lists both.
+        </p>
+        <p>
+            The button "Difference" turns the surface into the one less the other, coloured about zero, with a note that says so, and
+            back. <code>Difference = true</code> shows it so first, and <code>SurfaceView.Difference</code> says which of the two the viewer
+            chose. Two surfaces at different points are refused rather than interpolated onto one another.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceAgainst)" Mud="typeof(SurfaceAgainstMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Quoted points and a limit">
+        <p>
+            A fitted surface looks as smooth where it misses a quote as where it hits one. <code>Quotes</code> takes the points it was made
+            from, each with its own x, y and value and a name: each is drawn where it was quoted, with a line to the surface, filled above it and hollow
+            below. Move over one to read how far off it lies. The summary a screen reader is told names the one farthest off, and a point
+            outside the surface is left out, with a note that counts it. Between its points the surface is read on the faces as they are drawn.
+        </p>
+        <p>
+            <code>Levels</code> takes the values the surface is read against, such as a limit, each a <code>SurfaceLevel</code>
+            with a name and, if it has one, a tone. Each is a heavy line wherever the surface has that value, and on the walls at its
+            height, and is seen in the contour map and on a slice as well. A level the surface does not reach is said to be out of its reach.
+        </p>
+        <p>
+            Below, the page fits a parabola to each tenor's quotes. The quote for 10P at 6M came from a stale page, and stands off.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceQuotes)" Mud="typeof(SurfaceQuotesMud)" Files="@(["Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Read from above as a contour map">
+        <p>
+            A turned surface shows its shape. Where a book begins to lose money, or which strikes stand above 12%, is a
+            question about one value, and is read from straight above: a line runs through every place that has that value,
+            with the value written on it, over bands of colour. "Contour map" in the toolbar turns any surface to it and
+            back. <code>Flat = true</code> on the <code>SurfaceDefinition</code> shows it so first, and
+            <code>SurfaceView.Flat</code> says which of the two the viewer chose, beside the turn and the zoom.
+        </p>
+        <p>
+            The lines and the bands are those of the turned surface, so a colour is one value whichever way it is seen. With a <code>Centre</code> they are counted from it, alike on both sides, and its own line
+            is heavier: below, the first surface's heavy line is where the P&amp;L is nothing. <code>Contours</code> gives your own values instead,
+            as the second surface does. Between the points a line is linear, on a mesh along your own triangles, and is
+            never smoothed; the note under the map says so, a dot marks each value the data hold, and a hole stays a hole.
+        </p>
+        <p>
+            Seen flat, a surface does not turn or zoom, so the wheel and a finger scroll the page. The keys read its points as they do in 3D. The tooltip, the slice a click
+            draws, the table and the saved files are as they are in 3D. The lines, their values, the dots and the slice take the
+            Visual Token <code>--ex-chart-contour</code>, dark on the bands in either colour scheme, and the light edge round
+            them is <code>--ex-chart-contour-edge</code>.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceContours)" Mud="typeof(SurfaceContoursMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Many points">
+        <p>
+            A surface of more than 400 faces is painted on a canvas between the axes and the labels, which look and are saved as they
+            are on a small one: an SVG file is written as a drawing. The one below is a function sampled at 101 places each way,
+            10,201 points. Its axes are marked at round numbers and not at the places it was sampled, as
+            <code>SurfaceDefinition.Sampled</code> does by itself; a table of your own that was sampled says <code>IsSampled = true</code>.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceLarge)" Mud="typeof(SurfaceLargeMud)" Files="@(["Examples/Chart/SurfaceShapes.cs"])" />
     </DocsSection>
 
     <DocsSection Title="On your own triangles">
@@ -102,9 +226,13 @@
     <DocsSection Title="How it is drawn">
         <p>
             The surface is projected and drawn by the chart's own script while it is turned, because a round
-            trip per frame cannot follow a drag. Blazor renders the toolbar, the tooltip, the slice and the table;
-            the script reports the point under the pointer only when it moves onto another. "View as table" lists
-            every value of the grid, or every node of a mesh.
+            trip per frame cannot follow a drag. The toolbar, the tooltip, the slice and the table are the script's too, and
+            Blazor hears of a view when a turn, a zoom or a pan has ended, and of a slice when one is chosen. "View as
+            table" lists every value of the grid, or every node of a mesh.
+        </p>
+        <p>
+            Its <code>Chrome</code> is the one a chart takes: under <code>MudChartChrome.Default</code> the buttons above are MudBlazor's, and
+            so are those of the slices' chart. In React the Mantine and the MUI Wrappers' chart Chromes draw them with their own.
         </p>
     </DocsSection>
 </DocsPage>

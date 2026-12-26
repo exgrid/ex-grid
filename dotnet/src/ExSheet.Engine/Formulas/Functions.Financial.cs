@@ -12,9 +12,8 @@ namespace ExSheet.Engine.Formulas;
 /// ADR-0047's exception for PMT alone (decided with the user, 2026-10-12): no evaluation searched gives every
 /// payment Excel gave. Where it answers, PMT gives the exact payment rounded once, at the end of each period
 /// and at the start (2026-10-13, decided with the user), and Excel's double differs from the engine's by 1 to
-/// 11 units in the last place where it differs (<see cref="Pmt"/>). NPV is not declared,
-/// and is <c>#NAME?</c> as IRR is: no evaluation searched gives every double Excel gave for it (ADR-0202,
-/// note of 2026-10-12).
+/// 11 units in the last place where it differs (<see cref="Pmt"/>). NPV
+/// and the rates answer the exact value (ADR-0844; <c>Functions.Loans.cs</c>).
 /// </summary>
 internal static partial class FunctionLibrary
 {

@@ -135,6 +135,10 @@ Excel preferring HTML.
 The shape rules for paste are in
 [ADR-0014](./0014-paste-shape-rules-and-selection-count.md).
 
+*(2026-12-24, found while building [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md).)* **A table's `colspan` and `rowspan` are read as the cells they
+span**: the text is the first's, and every other is an empty field. They were passed over before, so in a table copied from a sheet with merged cells each value after a merge landed one or more columns
+to the left of its heading, with nothing to say so. A span is taken up to HTML's own limits, 1000 columns and 65,534 rows, and `rowspan` ends with its table.
+
 ## A cell boundary is a tab, and is never guessed *(added later)*
 
 The clipboard's tabular convention is **TSV**. Excel, Sheets and every spreadsheet put
@@ -224,6 +228,12 @@ new JavaScript use is needed — the clipboard is already on the allowlist
 ([ADR-0021](./0021-javascript-is-allowlisted-not-minimised.md)) — and the alternative,
 synthesising a `copy` event with `document.execCommand('copy')` inside the click handler, buys
 the prompt-free property with a deprecated API this component would then depend on.
+
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 2: a copy whose HTML is long is written on an event made so, where the browser makes one, after its
+asynchronous write has begun in the gesture. That saves Chrome's second reading of the HTML, about a second per
+million cells with the page standing still. The component does not depend on it: with no event, the write already
+begun is the copy.)*
 
 **Whether a prompt actually appears is not asserted here.** This ADR's caution about prompts was
 written before [ADR-0017](./0017-target-chromium-browsers-only.md) narrowed the target, and
@@ -369,10 +379,16 @@ one mechanism, with one order, carries every product's.
 - **A separate export feature is required** — a path that generates a file server-side. That is a
   Consumer feature rather than a grid feature, but the grid must be able to hand over the current
   Query (range, Filter, Sort, column order).
+  *(2026-12-26: still the Consumer's to offer, and now one call to write, on a server or in the page: `exportCsv` and
+  `exportXlsx` over the source's whole result,
+  [ADR-1004](./1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md).)*
 - **The browser's default copy behaviour has to be suppressed.** Cells are `div`s, so left alone
   the browser's own text selection is what gets copied, which will not match the rectangular
   selection. The grid is made focusable and intercepts the keys
   ([ADR-0018](./0018-multiple-instances-must-be-independent.md) scopes that per instance).
+  *(2026-12-25: a key on the grid sets the page's text selection aside by leaving a caret in the element that holds the
+  keyboard, not by leaving no selection. Firefox aims the copy and the paste of a page without a selection at `body`, so
+  in a grid that only shows data, which has no Keyboard Field, Ctrl+C and Ctrl+V did nothing there.)*
 - **Copy follows the current column order and excludes hidden columns.** It depends on View State.
 - **Two formats go on the clipboard at once** — the **displayed format** in `text/plain`, the
   **raw value** in `text/html`. Excel prefers the HTML flavour, so Excel receives precision and

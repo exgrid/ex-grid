@@ -1,0 +1,47 @@
+@using ExPivot
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="560"
+         SavedReports="_reports" OnSaveReport="Save" OnDeleteReport="Delete" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+    private PivotLayout _layout = ByRegion;
+
+    // The list is your application's: here in memory, in yours from a server or the user's settings.
+    private readonly List<PivotSavedReport> _reports =
+    [
+        new("Revenue by region", ByRegion),
+        new("Units by category and year", new PivotLayout
+        {
+            Rows = [new PivotFieldPlacement("Category")],
+            Columns = [new PivotFieldPlacement("Year")],
+            Values = [new PivotValueField("Units", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+        }),
+        new("Top 5 countries", new PivotLayout
+        {
+            Rows = [new PivotFieldPlacement("Country") { ValueFilter = new PivotValueFilter(0, PivotValueComparison.Top, 5, basis: PivotTopBasis.Items) }],
+            Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+        }),
+    ];
+
+    private static PivotLayout ByRegion { get; } = new()
+    {
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Country")],
+        Columns = [new PivotFieldPlacement("Quarter")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    // PivotLayoutJson.Write(report.Layout) is the text to store beside the name.
+    private void Save(PivotSavedReport report)
+    {
+        var at = _reports.FindIndex(each => each.Name == report.Name);
+        if (at < 0)
+            _reports.Add(report);
+        else
+            _reports[at] = report;
+    }
+
+    private void Delete(string name) => _reports.RemoveAll(report => report.Name == name);
+}

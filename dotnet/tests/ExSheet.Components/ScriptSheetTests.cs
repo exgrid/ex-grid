@@ -356,6 +356,7 @@ public class ScriptSheetTests : BunitContext
             changes = browser.Changes,
             today = new { year = 2026, month = 10, day = 28 },
             now = new { year = 2026, month = 10, day = 28, hour = 9, minute = 30, second = 15, millisecond = 250 },
+            customResults = (string?)null,
         });
         var answers = _sheet.Setup<JsonElement>("save", _ => true);
         var cut = Sheet();
@@ -434,7 +435,7 @@ public class ScriptSheetTests : BunitContext
         var writeJson = JsonSerializer.Serialize(new object[]
         {
             id,
-            new { document = large.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null },
+            new { document = large.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null, customResults = (string?)null },
         });
         _sheet.Setup<IJSStreamReference>("take", invocation => Equals(invocation.Arguments[0], 4)).SetResult(FakeJSStream.Gzipped(writeJson));
         Assert.Equal("""{"done":true}""", await cut.InvokeAsync(() => Bridge().Value.Held("Write", Held(4, writeJson))));
@@ -551,7 +552,7 @@ public class ScriptSheetTests : BunitContext
             .SetResult(Parsed("""{"thrown":{"kind":"formulaSyntax","message":"m","formula":"=1+","position":3,"reason":"An operand is missing."}}"""));
         // A refused snapshot as the bridge writes it (writeRepeatedKey; packages/sheet-blazor/test/bridge.test.ts reads the same).
         _sheet.Setup<JsonElement>("pushLinkedTable", call => (string?)call.Arguments[0] == "Rates").SetResult(Parsed("""
-            {"thrown":{"kind":"repeatedKey","message":"m","repeatedKey":"{\"table\":\"Rates\",\"keyColumns\":[\"Code\"],\"keys\":[\"USD\"],\"firstRow\":0,\"repeats\":[\"usd\"],\"secondRow\":1,\"change\":{\"valueChanges\":[\"B2\"],\"recalculated\":[],\"rows\":[1],\"columns\":[],\"reformatsUnnamedRows\":false}}"}}
+            {"thrown":{"kind":"repeatedKey","message":"m","repeatedKey":"{\"table\":\"Rates\",\"keyColumns\":[\"Code\"],\"keys\":[\"USD\"],\"firstRow\":0,\"repeats\":[\"usd\"],\"secondRow\":1,\"change\":{\"valueChanges\":[\"B2\"],\"recalculated\":[],\"rows\":[1],\"columns\":[],\"reformatsUnnamedRows\":false,\"resizesRows\":false,\"mergesCells\":false}}"}}
             """));
         _sheet.Setup<JsonElement>("pushLinkedTable", call => (string?)call.Arguments[0] == "Nothing")
             .SetResult(Parsed("""{"thrown":{"kind":"invalidOperation","message":"No Linked Table named 'Nothing' is declared."}}"""));
@@ -582,13 +583,13 @@ public class ScriptSheetTests : BunitContext
         var cut = Sheet();
         // A Cell Format as the bridge writes it (writeCellFormat; packages/sheet-blazor/test/bridge.test.ts expects the same text).
         _sheet.Setup<JsonElement>("cellFormatAt", _ => true).SetResult(Parsed("""
-            {"done":"{\"numberFormat\":\"0.00\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true}"}
+            {"done":"{\"numberFormat\":\"0.00\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true,\"placement\":{\"verticalAlignment\":\"top\",\"wrap\":true,\"indent\":2}}"}
             """));
         _sheet.Setup<JsonElement>("linkedTables").SetResult(Parsed("""[{"name":"Rates","columns":["Code","Region","Rate"],"keyColumns":["Code","Region"],"isWaiting":false,"rowCount":2}]"""));
         _sheet.Setup<JsonElement>("setCellFormat", _ => true).SetResult(Parsed("""{"done":true}"""));
 
         var format = await cut.InvokeAsync(() => cut.Instance.CellFormatAtAsync(CellAddress.Parse("B2")));
-        Assert.Equal(new CellFormat(NumberFormat.Parse("0.00"), HorizontalAlignment.General, new CellFont(Bold: true), CellFill.None, CellBorders.None), format);
+        Assert.Equal(new CellFormat(NumberFormat.Parse("0.00"), HorizontalAlignment.General, new CellFont(Bold: true), CellFill.None, CellBorders.None) { Placement = new(VerticalAlignment.Top, Wrap: true, Indent: 2) }, format);
         Assert.Equal([null, "B2"], Assert.Single(_sheet.Invocations["cellFormatAt"]).Arguments);
 
         var table = Assert.Single(await cut.InvokeAsync(() => cut.Instance.LinkedTablesAsync()));
@@ -606,7 +607,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Sheet();
         _sheet.Setup<JsonElement>("readFocusFormat").SetResult(Parsed("""
-            {"done":{"reading":7,"format":"{\"numberFormat\":\"General\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true}"}}
+            {"done":{"reading":7,"format":"{\"numberFormat\":\"General\",\"alignment\":\"general\",\"font\":{\"colour\":\"Automatic\",\"bold\":true,\"italic\":false,\"underline\":false,\"strikethrough\":false},\"fill\":\"none\",\"borders\":{\"top\":\"none\",\"bottom\":\"none\",\"left\":\"none\",\"right\":\"none\"},\"locked\":true,\"placement\":{\"verticalAlignment\":\"top\",\"wrap\":true,\"indent\":2}}"}}
             """));
         _sheet.Setup<JsonElement>("setCellFormatFrom", _ => true).SetResult(Parsed("""{"done":true}"""));
         _sheet.SetupVoid("forgetFocusFormat", _ => true).SetVoidResult();
@@ -922,7 +923,10 @@ public class ScriptSheetTests : BunitContext
             string.Join(",", view.Fill.Rows.SelectMany(row => row).Select(swatch => $"{view.Fill.ValueOf(swatch)}={swatch.Name}{(swatch.Selected ? "*" : "")}")),
             view.Font.Palette.FirstValue,
             // The Protection tab (ADR-0650 section 9).
-            $"{view.Labels.Locked}:{view.Locked}:{view.Labels.LockedHint}"));
+            $"{view.Labels.Locked}:{view.Locked}:{view.Labels.LockedHint}",
+            $"{view.Labels.Vertical}:{string.Join(",", view.VerticalAlignments.Select(each => each.Value + (each.Selected ? "*" : "")))} {view.Labels.Indent}:{view.Indent} {view.Labels.Wrap}:{view.Wrap?.ToString() ?? "differs"} {view.Labels.Merge}:{view.Merged?.ToString() ?? "differs"}",
+            // The Font tab's two lists (ADR-0875).
+            $"{view.Labels.FontName}/{view.Labels.FontNames}:{string.Join(",", view.Font.Names)}:{view.Font.NameRefusal ?? "ok"} {view.Labels.FontSize}/{view.Labels.FontSizes}:{string.Join(",", view.Font.Sizes)}:{view.Font.SizeRefusal ?? "ok"}"));
     }
 
     [Fact] // ADR-0410, ADR-0071: an ISheetChrome draws Format Cells from the view the script sends, its choices' values as the script reads them
@@ -932,11 +936,13 @@ public class ScriptSheetTests : BunitContext
         var cut = Sheet(ps => ps.Add(p => p.Chrome, new FormatCellsChrome()));
         Assert.Equal("""["formatCells"]""", Attach().GetProperty("options").GetProperty("razorSlots").GetRawText());
 
-        await cut.InvokeAsync(() => Bridge().Value.MountSlot(1, 1, "formatCells", """{"title":"Format Cells","labels":{"tabs":"Format Cells","category":"Category","generalHint":"General cells have no specific number format.","textHint":"Text cells show what is typed, as typed.","decimalPlaces":"Decimal places","thousandsSeparator":"Use 1000 Separator (,)","negativeNumbers":"Negative numbers","type":"Type","codes":"Codes","horizontal":"Horizontal","fontStyle":"Font style","underline":"Underline","underlineNone":"None","underlineSingle":"Single","strikethrough":"Strikethrough","normalFont":"Normal font","colour":"Colour","lineStyle":"Style","presets":"Presets","border":"Border","preview":"Preview","backgroundColour":"Background Colour","automatic":"Automatic","noColour":"No Colour","moreColours":"More Colours","locked":"Locked","lockedHint":"Locked changes nothing until the Sheet is protected.","ok":"OK","cancel":"Cancel"},"tabs":[{"value":"number","label":"Number"},{"value":"alignment","label":"Alignment"},{"value":"font","label":"Font"},{"value":"border","label":"Border"},{"value":"fill","label":"Fill"},{"value":"protection","label":"Protection"}],"refusal":null,"swatches":[[{"index":0,"name":"White, Background 1","paint":"#FFFFFF"}]],"number":{"categories":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"number","label":"Number","selected":false,"enabled":true,"note":null},{"value":"accounting","label":"Accounting","selected":false,"enabled":false,"note":"Accounting pads each value with * to fill its column, which ExSheet does not read. Use Currency, or type a code under Custom."}],"hint":"General cells have no specific number format.","takesDecimalPlaces":false,"thousandsSeparator":null,"currencySymbol":null,"negativeNumbers":[],"takesCode":false,"codeRefusal":null,"typesLegend":null,"types":[]},"alignments":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"left","label":"Left","selected":false,"enabled":true,"note":null}],"font":{"styles":[{"value":"regular","label":"Regular","selected":true,"enabled":true,"note":null},{"value":"italic","label":"Italic","selected":false,"enabled":true,"note":null}],"underline":false,"strikethrough":false,"normalFont":true,"palette":{"target":"font","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"border":{"lineStyles":[[{"value":"none","label":"None","selected":false,"width":"1","dashes":null},{"value":"hair","label":"Hair","selected":false,"width":"1","dashes":"1 1"}]],"presets":[{"value":"none","label":"None","selected":false,"enabled":true,"note":null}],"edges":[{"value":"top","label":"Top","pressed":"mixed","enabled":true,"inPreview":true,"line":null},{"value":"insideHorizontal","label":"Horizontal","pressed":"false","enabled":false,"inPreview":false,"line":{"none":true,"paint":"currentColor","width":"1","dashes":null}}],"palette":{"target":"border","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"fill":{"target":"fill","legend":"Background Colour","first":"No Colour","firstSelected":false,"selected":0},"locked":false}"""));
+        await cut.InvokeAsync(() => Bridge().Value.MountSlot(1, 1, "formatCells", """{"title":"Format Cells","labels":{"tabs":"Format Cells","category":"Category","generalHint":"General cells have no specific number format.","textHint":"Text cells show what is typed, as typed.","decimalPlaces":"Decimal places","thousandsSeparator":"Use 1000 Separator (,)","negativeNumbers":"Negative numbers","type":"Type","codes":"Codes","horizontal":"Horizontal","vertical":"Vertical","indent":"Indent","wrap":"Wrap text","merge":"Merge cells","fontName":"Font","fontNames":"Fonts","fontSize":"Size","fontSizes":"Sizes","fontStyle":"Font style","underline":"Underline","underlineNone":"None","underlineSingle":"Single","strikethrough":"Strikethrough","normalFont":"Normal font","colour":"Colour","lineStyle":"Style","presets":"Presets","border":"Border","preview":"Preview","backgroundColour":"Background Colour","automatic":"Automatic","noColour":"No Colour","moreColours":"More Colours","locked":"Locked","lockedHint":"Locked changes nothing until the Sheet is protected.","ok":"OK","cancel":"Cancel"},"tabs":[{"value":"number","label":"Number"},{"value":"alignment","label":"Alignment"},{"value":"font","label":"Font"},{"value":"border","label":"Border"},{"value":"fill","label":"Fill"},{"value":"protection","label":"Protection"}],"refusal":null,"swatches":[[{"index":0,"name":"White, Background 1","paint":"#FFFFFF"}]],"number":{"categories":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"number","label":"Number","selected":false,"enabled":true,"note":null},{"value":"special","label":"Special","selected":false,"enabled":false,"note":"Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom."}],"hint":"General cells have no specific number format.","takesDecimalPlaces":false,"thousandsSeparator":null,"currencySymbol":null,"negativeNumbers":[],"takesCode":false,"codeRefusal":null,"typesLegend":null,"types":[]},"alignments":[{"value":"general","label":"General","selected":true,"enabled":true,"note":null},{"value":"left","label":"Left","selected":false,"enabled":true,"note":null}],"verticalAlignments":[{"value":"top","label":"Top","selected":false,"enabled":true,"note":null},{"value":"bottom","label":"Bottom","selected":true,"enabled":true,"note":null}],"indent":0,"wrap":null,"merged":null,"font":{"names":["Normal (Calibri)","Arial"],"nameRefusal":null,"sizes":["8","10.5"],"sizeRefusal":"A size is 1 to 409 points.","styles":[{"value":"regular","label":"Regular","selected":true,"enabled":true,"note":null},{"value":"italic","label":"Italic","selected":false,"enabled":true,"note":null}],"underline":false,"strikethrough":false,"normalFont":true,"palette":{"target":"font","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"border":{"lineStyles":[[{"value":"none","label":"None","selected":false,"width":"1","dashes":null},{"value":"hair","label":"Hair","selected":false,"width":"1","dashes":"1 1"}]],"presets":[{"value":"none","label":"None","selected":false,"enabled":true,"note":null}],"edges":[{"value":"top","label":"Top","pressed":"mixed","enabled":true,"inPreview":true,"line":null},{"value":"insideHorizontal","label":"Horizontal","pressed":"false","enabled":false,"inPreview":false,"line":{"none":true,"paint":"currentColor","width":"1","dashes":null}}],"palette":{"target":"border","legend":"Colour","first":"Automatic","firstSelected":true,"selected":null}},"fill":{"target":"fill","legend":"Background Colour","first":"No Colour","firstSelected":false,"selected":0},"locked":false}"""));
         Assert.Equal(
-            "Format Cells | OK | number,alignment,font,border,fill,protection | general*,number,accounting! | "
-            + "Accounting pads each value with * to fill its column, which ExSheet does not read. Use Currency, or type a code under Custom. | "
-            + "top:mixed:differs,insideHorizontal:false:line | fill:0=White, Background 1* | font:none | Locked:False:Locked changes nothing until the Sheet is protected.",
+            "Format Cells | OK | number,alignment,font,border,fill,protection | general*,number,special! | "
+            + "Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom. | "
+            + "top:mixed:differs,insideHorizontal:false:line | fill:0=White, Background 1* | font:none | Locked:False:Locked changes nothing until the Sheet is protected. | "
+            + "Vertical:top,bottom* Indent:0 Wrap text:differs Merge cells:differs | "
+            + "Font/Fonts:Normal (Calibri),Arial:ok Size/Sizes:8,10.5:A size is 1 to 409 points.",
             cut.Find("div[hidden] > .ex-razor-slot").TextContent);
     }
 
@@ -945,7 +951,7 @@ public class ScriptSheetTests : BunitContext
     {
         var cut = Render<ScriptSheetSupport.ScriptSheetWithToolbar>();
         Assert.Equal(
-            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]},{"label":"Data","keyTip":"A","items":["sort"]}]""",
+            """["default",{"label":"Review","keyTip":"R","items":[{"button":1,"text":"Mark reviewed","keyTip":"M","content":false},"separator","bold",{"button":2,"text":"Flag","content":true}]},{"label":"View","keyTip":"W","items":["freezePanes"]},{"label":"Data","keyTip":"A","items":["sort"]},{"label":"Format","items":["conditionalFormat","dataValidation","comments"]}]""",
             Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
         // The rows and items draw nothing of their own: the Script Core draws the toolbar.
         Assert.Empty(cut.FindAll(".ex-sheet-toolbar-row"));
@@ -953,6 +959,38 @@ public class ScriptSheetTests : BunitContext
         cut.Render(ps => ps.Add(p => p.Reason, "Nothing to review."));
         var update = Assert.Single(Updates());
         Assert.Equal("Nothing to review.", update.GetProperty("options").GetProperty("toolbar")[1].GetProperty("items")[0].GetProperty("disabledReason").GetString());
+    }
+
+    [Fact] // ADR-0776 section 5: who is writing crosses as the Script Core spells it, an account only where there is one, and one with no name is refused
+    public void ADR0776_the_comment_author_crosses_with_its_account_where_it_has_one()
+    {
+        Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Ada")));
+        Assert.Equal("""{"name":"Ada"}""", Attach().GetProperty("options").GetProperty("commentAuthor").GetRawText());
+
+        var cut = Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Ada", "ada@example.com", "AD")));
+        cut.Render(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor("Bo", "bo@example.com", "AD")));
+        Assert.Equal("""{"name":"Bo","userId":"bo@example.com","providerId":"AD"}""", Updates()[^1].GetProperty("options").GetProperty("commentAuthor").GetRawText());
+
+        Assert.Throws<ArgumentException>(() => Sheet(ps => ps.Add(p => p.CommentAuthor, new global::ExSheet.Engine.CommentAuthor(" "))));
+    }
+    [Fact] // ADR-0100, ADR-0873, ADR-0877: the items of a cell's Text Placement cross under the Script Core's names
+    public void ADR0873_the_text_placement_items_cross_by_name()
+    {
+        Render<ScriptSheetSupport.ScriptSheetWithPlacementItems>();
+        Assert.Equal(
+            """[{"label":"Alignment","items":["alignTop","alignMiddle","alignBottom","decreaseIndent","increaseIndent","wrapText","mergeCells"]}]""",
+            Attach().GetProperty("options").GetProperty("toolbar").GetRawText());
+    }
+
+    [Fact] // ADR-0100, ADR-0875: the items of a cell's font cross under the Script Core's names, and so do the typefaces a Consumer offers
+    public void ADR0875_the_font_items_and_the_offered_typefaces_cross()
+    {
+        Render<ScriptSheetSupport.ScriptSheetWithFontItems>();
+        var options = Attach().GetProperty("options");
+        Assert.Equal(
+            """[{"label":"Font","items":["fontName","fontSize","increaseFontSize","decreaseFontSize"]}]""",
+            options.GetProperty("toolbar").GetRawText());
+        Assert.Equal("""["Georgia","Arial"]""", options.GetProperty("fontNames").GetRawText());
     }
 
     [Fact] // ADR-0100: a button inside a component of the Consumer's that renders on its own reaches the browser, as it renders on its own
@@ -1020,5 +1058,70 @@ public class ScriptSheetTests : BunitContext
         Assert.Empty(_module.Invocations["attach"]);
         // The engine, which compiles the reader in and references no package, knows the same culture and refuses it too.
         Assert.Equal(refused.Message, Assert.Throws<NotSupportedException>(() => new Workbook(culture)).Message);
+    }
+
+    private static readonly SheetFunction Twice = new(
+        "DESK.TWICE", "Returns twice a number.", [new("number", CustomArgumentKind.Number), new("mode", CustomArgumentKind.Text) { Optional = true, Values = [new("\"x\"", "x - Exact")] }],
+        global::ExGrid.Data.ScriptFunction.Of("./js/desk.js", "twice"));
+
+    [Fact] // ADR-0843: the Custom Functions cross once, to the attach that loads their modules first, and stay as they were
+    public async Task ADR0843_the_functions_cross_to_the_attach_that_loads_their_modules()
+    {
+        var sheet = _module.SetupModule("attachWithFunctions", _ => true);
+        sheet.SetupVoid("update", _ => true).SetVoidResult();
+        sheet.Setup<JsonElement>("recalculateFunctions", _ => true).SetResult(Parsed("""{"done":null}"""));
+        var cut = Sheet(ps => ps.Add(p => p.Functions, [Twice]));
+
+        Assert.Empty(_module.Invocations["attach"]);
+        var attached = Parsed(Assert.Single(_module.Invocations["attachWithFunctions"]).Arguments[2]);
+        Assert.Equal(
+            """[{"name":"DESK.TWICE","description":"Returns twice a number.","arguments":[{"name":"number","takes":"number","optional":false,"takesErrors":false,"values":[]},{"name":"mode","takes":"text","optional":true,"takesErrors":false,"values":[{"value":"\"x\"","text":"x - Exact"}]}],"repeats":false,"volatile":false,"script":{"module":"./js/desk.js","export":"twice"}}]""",
+            JsonSerializer.Serialize(attached.GetProperty("functions"), new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+
+        // The same functions in a new list are the same ones.
+        cut.Render(ps => ps.Add(p => p.Functions, [Twice with { }]));
+        await cut.InvokeAsync(() => cut.Instance.RecalculateFunctionsAsync("desk.twice"));
+        Assert.Equal(new[] { "desk.twice" }, Assert.IsAssignableFrom<IEnumerable<string>>(Assert.Single(sheet.Invocations["recalculateFunctions"]).Arguments[0]));
+
+        Assert.Contains("set as it is made", Assert.Throws<InvalidOperationException>(() => cut.Render(ps => ps.Add(p => p.Functions, []))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-0843: a function no Formula could call is refused in .NET, by name
+    public void ADR0843_a_name_excel_has_is_refused_in_net()
+        => Assert.Contains("'SUM' cannot be declared", Assert.Throws<ArgumentException>(() => Sheet(ps => ps.Add(p => p.Functions, [Twice with { Name = "SUM" }]))).Message, StringComparison.Ordinal);
+
+    [Fact] // ADR-0843: what a function threw reaches the handler, and is asked for only where there is one
+    public async Task ADR0843_a_failure_is_heard()
+    {
+        SheetFunctionFailure? heard = null;
+        var cut = Sheet(ps => ps.Add(p => p.OnFunctionFailed, (SheetFunctionFailure failure) => heard = failure));
+        Assert.Contains("functionFailed", Attach().GetProperty("options").GetProperty("hears").EnumerateArray().Select(kind => kind.GetString()));
+        await cut.InvokeAsync(() => Bridge().Value.Heard("functionFailed", Parsed("""{"name":"DESK.TWICE","sheet":"Sheet1","cell":"B3","message":"no curve"}""")));
+        Assert.Equal(new SheetFunctionFailure("DESK.TWICE", "Sheet1", CellAddress.Parse("B3"), "no curve"), heard);
+    }
+
+    [Fact] // ADR-0843: a save's Workbook shows what the browser's functions answered, and what reads them
+    public async Task ADR0843_a_save_carries_the_answers_of_the_browsers_functions()
+    {
+        var typed = WorkbookOf("=DESK.TWICE(21)");
+        typed.Do("Sheet1", SheetEdit.Enter(CellAddress.Parse("A2"), "=A1+1"));
+        var answers = _sheet.Setup<JsonElement>("save", _ => true);
+        var cut = Sheet();
+        Workbook? written = null;
+        var saving = cut.InvokeAsync(() => cut.Instance.SaveAsync(workbook =>
+        {
+            written = workbook;
+            return Task.CompletedTask;
+        }));
+        cut.WaitForAssertion(() => Assert.Single(_sheet.Invocations["save"]));
+        var id = Assert.IsType<int>(_sheet.Invocations["save"][^1].Arguments[0]);
+        await Bridge().Value.Write(id, Parsed(JsonSerializer.Serialize(new
+        {
+            document = typed.ToDocument().ToJson(), tables = Array.Empty<object>(), seed = (string?)null, changes = 0, today = (object?)null, now = (object?)null,
+            customResults = """[{"sheet":"Sheet1","cell":"A1","rows":[[RESULT]]}]""".Replace("RESULT", SheetWire.WriteRows([[Value.FromNumber(42)]]).Trim('[', ']'), StringComparison.Ordinal),
+        })));
+        answers.SetResult(Parsed("""{"done":null}"""));
+        await saving;
+        Assert.Equal(43, written?.Sheets[0].GetValue(CellAddress.Parse("A2"))?.Number);
     }
 }

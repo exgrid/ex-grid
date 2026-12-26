@@ -9,7 +9,8 @@ import type { EditDiscardReason, GridEditIntent, GridOverwriteNotice } from '../
 import type { GridClearIntent } from '../src/clipboard/clear-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions, GridView } from '../src/dom/grid-view';
+import type { GridView } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import type { CellPosition } from '../src/selection/cell';
 import type { GridSelection } from '../src/selection/selection';

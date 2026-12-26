@@ -1,15 +1,15 @@
-# Publishes the family's seventeen packages, at one version, from a v* tag (ADR-0042, ADR-0205):
+# Publishes the family's eighteen packages, at one version, from a v* tag (ADR-0042, ADR-0205):
 # ExGrid, ExGrid.MudBlazor, ExSheet.Engine, ExSheet, ExSheet.MudBlazor, ExSheet.Xlsx, ExGrid.Data,
 # ExGrid.Data.Arrow, ExGrid.Data.Xlsx (ADR-0330), ExPivot.Engine, ExPivot, ExPivot.MudBlazor, ExPivot.Xlsx (ADR-0640),
-# ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283), and ExBoard (ADR-0340); and the Starter for Blazor,
+# ExPivot.Chart (ADR-0752), ExChart.Engine, ExChart and ExChart.MudBlazor (ADR-0283), and ExBoard (ADR-0340); and the Starter for Blazor,
 # ExGrid.Templates, which `dotnet new install` takes (ADR-0550).
 # From the same tag, at the same version, it publishes to npm every member of packages/ not marked private,
-# twenty-four of them (ADR-0370 sections 5 and 9), and then the Starter for React, @ex-grid/create (ADR-0550): the
-# tarballs ci.yml's script-core job packed and took as a Consumer takes them (tools/npm-package/check.mjs).
+# twenty-five of them (ADR-0370 sections 5 and 9), and then the Starter for React, @ex-grid/create (ADR-0550): the
+# tarballs ci.yml's npm-packages job packed and took as a Consumer takes them (tools/npm-package/check.mjs).
 # With them, at the same version, go the two packages that are programs, the MCP server of the documentation
 # (ADR-0540): ExGrid.Mcp to nuget.org and @ex-grid/mcp to npm, the two files ci.yml's mcp job packed, started and
-# compared (tools/mcp-package/check.mjs). They are no product's and are not among the seventeen and the
-# twenty-four; each is pushed after the libraries of its registry.
+# compared (tools/mcp-package/check.mjs). They are no product's and are not among the eighteen and the
+# twenty-five; each is pushed after the libraries of its registry.
 #
 #   git tag v0.1.0-rc.1 <a commit on main or a release/* branch> && git push origin v0.1.0-rc.1
 #
@@ -36,7 +36,8 @@
 # - A release candidate (-rc.N), so that the stable path is rehearsed before it is used
 #   (ADR-0205): besides, ADR-0208's checks before CI's twenty minutes — no Excel case uncertain or
 #   documented without a written reason it cannot be asked (an oracleSkip that says why oracle.ps1
-#   cannot ask it; not "ask by keys", which oracle.ps1 -Keys asks, nor engineDiffersByDecision), and
+#   cannot ask it; not "ask by keys", which oracle.ps1 -Keys asks, nor engineDiffersByDecision) or a
+#   decision to release it unasked (verification/released-unasked.json, 2026-12-25), and
 #   every row checked by hand holding on a record its code has not changed since, judged at the
 #   tagged commit, the record's commit fetched through its verified/* tag, named for the record's
 #   directory — and CI's long run: the soak, ST-1 at 10⁶ rows, the rows once checked by hand on CI's
@@ -163,10 +164,12 @@ jobs:
       # The soak on both browsers and both hosts, and ST-1 at 10⁶ rows, for a version without a
       # suffix and a release candidate: the tag's own proof at the commit it publishes (ADR-0205).
       long: ${{ needs.admit.outputs.long == 'true' }}
-    # ci.yml's badges job asks for contents: write. It never runs on a tag, but a called
-    # workflow may not ask for more than its caller grants.
+    # ci.yml's badges job asks for contents: write, and its changes job for actions: read and pull-requests: read.
+    # Neither uses them on a tag, but a called workflow may not ask for more than its caller grants.
     permissions:
+      actions: read
       contents: write
+      pull-requests: read
 
   publish:
     name: Publish to nuget.org
@@ -199,7 +202,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l nupkg
-          ids="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
+          ids="ExGrid ExGrid.MudBlazor ExSheet.Engine ExSheet ExSheet.MudBlazor ExSheet.Xlsx ExGrid.Data ExGrid.Data.Arrow ExGrid.Data.Xlsx ExPivot.Engine ExPivot ExPivot.MudBlazor ExPivot.Xlsx ExPivot.Chart ExChart.Engine ExChart ExChart.MudBlazor ExBoard"
           for id in $ids; do
             for ext in nupkg snupkg; do
               [ -f "nupkg/$id.$VERSION.$ext" ] || { echo "::error::nupkg/$id.$VERSION.$ext is missing"; exit 1; }
@@ -207,10 +210,10 @@ jobs:
           done
           # The Starter carries no assembly, so it has no symbol package (ADR-0550).
           [ -f "nupkg/ExGrid.Templates.$VERSION.nupkg" ] || { echo "::error::nupkg/ExGrid.Templates.$VERSION.nupkg is missing"; exit 1; }
-          [ "$(ls nupkg | wc -l)" -eq 35 ] || { echo "::error::the artifact holds more than the thirty-five expected files"; exit 1; }
+          [ "$(ls nupkg | wc -l)" -eq 37 ] || { echo "::error::the artifact holds more than the thirty-seven expected files"; exit 1; }
 
       # The MCP server (ADR-0540): the .nupkg ci.yml's mcp job packed, started and compared with npm's. A tool has
-      # no symbol package. It joins the folder the push below reads, after the check of the seventeen above.
+      # no symbol package. It joins the folder the push below reads, after the check of the eighteen above.
       - uses: actions/download-artifact@v8
         with:
           name: mcp-packages
@@ -380,7 +383,7 @@ jobs:
       # Every published member of packages/ at the tag, as one tarball at the version, in the order the packages
       # depend on one another, which publish-order.txt gives and the publish follows: a Consumer who installs in
       # the minutes between two of them never meets a package whose own dependency is not there yet.
-      - name: Exactly the packages the script-core job tested
+      - name: Exactly the packages the npm-packages job tested
         run: |
           set -euo pipefail
           ls -l npm-tarballs

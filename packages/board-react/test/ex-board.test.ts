@@ -86,8 +86,8 @@ describe('ExBoard', () => {
     });
 
     it('ADR-0390: a kind the Board has not is refused by name', () => {
-        expect(() => render(createElement(ExBoard, { board, data: data(), locale: 'invariant', chrome: { sheet: {} } as unknown as ExBoardChrome })))
-            .toThrow(/no kind 'sheet'/u);
+        expect(() => render(createElement(ExBoard, { board, data: data(), locale: 'invariant', chrome: { map: {} } as unknown as ExBoardChrome })))
+            .toThrow(/no kind 'map'/u);
     });
 
     it('ADR-0370 section 1: unmounting destroys the Board, which empties its root', () => {

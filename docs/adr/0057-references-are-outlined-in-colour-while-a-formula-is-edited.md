@@ -292,6 +292,10 @@ file.
   - **So the layer's text is one text node, and its References are coloured by the CSS Custom
     Highlight API.** ADR-0021's note of this date says what the script does. Each grid uses
     highlight names of its own (ADR-0018). DC-48's threshold is unchanged.
+    *(2026-12-25: the layer is `user-select: text`, against the root's `none`. WebKit paints no custom
+    highlight over text that cannot be selected, so in Safari the References of a React page were drawn
+    uncoloured, measured in WebKit 26.4 and 27.2. The layer still takes no pointer, so nothing selects
+    it.)*
   - The colour tokens, the pointed shade and the moments the layer shows are unchanged.
 - **Two moments leave the colours a keystroke behind, and both are accepted.**
   - Focus moved mid-edit to something that is not a text field (a button in a Consumer's cell) leaves
@@ -381,3 +385,8 @@ configurations drew the same.
     as a selected range is ([ADR-0008](./0008-selection-is-painted-by-an-overlay.md)). DC-46 said
     "one element per Reference". It now says one per layer the Reference crosses, never per cell
     *(decided with the user)*.
+
+## References are coloured on every line of a Formula *(2026-12-24)*
+
+A Formula may hold line breaks, and [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) makes the Cell Editor over one a `textarea` (ADR-0879). Its References are coloured there as in an `input`: the layer beneath the field breaks its lines where
+the field does, having its width, its pitch and its font, and scrolls with it, down as well as sideways. A Formula of one line is edited in an `input`, as before.

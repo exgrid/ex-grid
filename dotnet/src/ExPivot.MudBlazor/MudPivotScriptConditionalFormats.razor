@@ -1,0 +1,90 @@
+@* Written in each component, not in an _Imports.razor, whose class Razor makes public (ADR-0201).
+   This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
+   namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
+@using Microsoft.AspNetCore.Components
+@using global::ExPivot.Chrome
+@using global::MudBlazor
+@* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
+   public only because Razor makes every component public, is hidden from a Consumer's editor, and
+   may change in any version. *@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+@* Conditional Formatting… when the Script Core draws the pivot (ADR-0913, ADR-0410): the rules, the buttons that change the
+   list, and the selected rule's controls, a line at a time, whichever they are. Each button is a MudButton, each number a
+   MudTextField, each checkbox a MudCheckBox, each choice a native select and each colour the browser's own input in MudBlazor's
+   outline, marked for the adapter's script, which hands the change to the pivot in the browser. Every control is keyed by its
+   id, so none is made another rule's. The text fields open with the texts the script sends as each is first drawn and are never
+   written by a render after, which arrives a round trip behind the typing (SRV-7). *@
+<div class="mud-ex-pivot-panel mud-ex-pivot-formats">
+    <MudText Typo="Typo.subtitle2" Class="mud-ex-pivot-panel-title">@View.Title</MudText>
+    <div class="mud-ex-pivot-format-rules" role="group" aria-label="@View.RulesLabel">
+        @if (View.Rules.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-ex-pivot-note">@View.None</MudText>
+        }
+        @foreach (var rule in View.Rules)
+        {
+            <MudButton @key="rule.Key" Variant="@(rule.Selected ? Variant.Filled : Variant.Text)" Color="@(rule.Selected ? Color.Primary : Color.Default)" Size="Size.Small"
+                       DropShadow="false" Ripple="false" Class="mud-ex-pivot-format-rule"
+                       UserAttributes="@First(PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, rule.Key).With("aria-pressed", rule.Selected ? "true" : "false"), rule.Selected)">@rule.Label</MudButton>
+        }
+    </div>
+    <div class="mud-ex-pivot-format-commands">
+        @foreach (var command in View.Commands)
+        {
+            <MudButton @key="command.Id" Variant="Variant.Outlined" Size="Size.Small" Ripple="false" Disabled="@(!command.Enabled)"
+                       UserAttributes="@First(PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, command.Id), command.Id == "new" && View.Rules.Count == 0)">@command.Label</MudButton>
+        }
+    </div>
+    @foreach (var row in View.Rows)
+    {
+        <div @key="row.Id" class="mud-ex-pivot-format-row">
+            @if (row.Label.Length > 0)
+            {
+                <span class="mud-ex-pivot-native-label">@row.Label</span>
+            }
+            <div class="mud-ex-pivot-format-controls">
+                @foreach (var control in row.Controls)
+                {
+                    @switch (control.Kind)
+                    {
+                        case PivotFormatControlKind.Choice:
+                            <select @key="control.Id" class="mud-ex-pivot-native-select mud-ex-pivot-format-choice" aria-label="@control.Label"
+                                    @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Choice, control.Id)">
+                                @foreach (var choice in control.Choices)
+                                {
+                                    <option @key="choice.Value" value="@choice.Value" selected="@(choice.Value == control.Value)">@choice.Label</option>
+                                }
+                            </select>
+                            break;
+                        case PivotFormatControlKind.Number:
+                            <MudTextField @key="control.Id" T="string" Value="@control.Value" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-format-number"
+                                          UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, control.Id).With("aria-label", control.Label).With("inputmode", "decimal")" />
+                            break;
+                        case PivotFormatControlKind.Colour:
+                            <input @key="control.Id" type="color" class="mud-ex-pivot-format-colour" value="@control.Value" aria-label="@control.Label"
+                                   @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, control.Id)" />
+                            break;
+                        case PivotFormatControlKind.Check:
+                            <MudCheckBox @key="control.Id" T="bool" Value="control.Checked" Label="@control.Label" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                         UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Item, control.Item!.Value)" />
+                            break;
+                    }
+                }
+            </div>
+        </div>
+    }
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
+    <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
+</div>
+
+@code {
+    /// <summary>Conditional Formatting…'s view, as the Script Core hands it (ADR-0913, ADR-0410).</summary>
+    [Parameter, EditorRequired] public PivotConditionalFormatsView View { get; set; } = default!;
+
+    // The control each of the pivot's requests for the keyboard is for.
+    private static Dictionary<string, object?> First(Dictionary<string, object?> marks, bool first)
+        => first ? marks.With(PivotScriptSlotAttributes.First, "") : marks;
+}

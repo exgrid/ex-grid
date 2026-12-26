@@ -51,7 +51,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/**/*.ts" />
+    <ScriptCoreSource Include="$(ScriptCoreWorkspace)packages/shared/src/**/*;$(ScriptCoreWorkspace)packages/core/src/**/*.ts;$(ScriptCoreWorkspace)packages/data/src/**/*.ts;$(ScriptCoreWorkspace)packages/blazor/src/**/*.ts" />
     <ScriptCoreSource Include="$(ScriptCoreWorkspace)tools/scripts/build-blazor.mjs;$(ScriptCoreWorkspace)package-lock.json" />
     <Content Remove="wwwroot/ex-grid-core.min.js;wwwroot/ex-grid-core.min.js.map;wwwroot/ex-grid-script.min.js;wwwroot/ex-grid-script.min.js.map" />
   </ItemGroup>

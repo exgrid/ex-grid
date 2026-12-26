@@ -11,7 +11,9 @@ namespace ExGrid.Data;
 /// <para>
 /// The file is read as bytes, straight into the Snapshot's columns, with no string made per cell.
 /// Quoting follows RFC 4180: a field in double quotes may hold the separator, a line break, kept as
-/// written, and a quote doubled. A record ends at a line break — CR LF, LF or CR — outside quotes.
+/// written, and a quote doubled. A record ends at a line break — CR LF, LF or CR — outside quotes. Empty
+/// lines after the last record are not records, unless the file has one column, where each is a Blank. A
+/// file packed with gzip is unpacked as it is read (ADR-1001).
 /// </para>
 /// <para>
 /// A load either yields a Snapshot or fails whole (<see cref="SnapshotException"/>), naming the
@@ -32,9 +34,26 @@ public sealed record CsvSchema(IReadOnlyList<CsvColumn> Columns)
     /// default.</summary>
     public bool HasHeader { get; init; } = true;
 
-    /// <summary>The encoding of a file that does not begin with a byte-order mark: UTF-8 by default,
-    /// or <see cref="CsvEncoding.ShiftJis"/>. A file that begins with UTF-8's mark is read as UTF-8.</summary>
+    /// <summary>The encoding of a file that does not begin with a byte-order mark: UTF-8 by default. A
+    /// file that begins with UTF-8's mark or UTF-16's is read as its mark says.</summary>
     public CsvEncoding Encoding { get; init; } = CsvEncoding.Utf8;
+
+    /// <summary>The character a field is quoted with. A double quote by default.</summary>
+    public CsvQuote Quote { get; init; } = CsvQuote.Double;
+
+    /// <summary>The lines at the top of the file that are not of the table, such as a report's title: they
+    /// are skipped, whatever they hold, before the header is read. None by default.</summary>
+    public int SkipLines { get; init; }
+
+    /// <summary>
+    /// The character a line that is a comment begins with, <c>#</c> say: such a line is skipped wherever a
+    /// record would begin. It is one punctuation character of ASCII that begins no quoted field and no
+    /// number. None by default.
+    /// </summary>
+    public char? Comment { get; init; }
+
+    /// <summary>Whether an empty line between records is skipped, rather than refused. False by default.</summary>
+    public bool SkipEmptyLines { get; init; }
 
     /// <summary>
     /// The texts that are a Blank, besides the empty field, in every column that declares no
@@ -107,11 +126,15 @@ public sealed record CsvSchema(IReadOnlyList<CsvColumn> Columns)
             && Separator == other.Separator
             && HasHeader == other.HasHeader
             && ReferenceEquals(Encoding, other.Encoding)
+            && Quote == other.Quote
+            && SkipLines == other.SkipLines
+            && Comment == other.Comment
+            && SkipEmptyLines == other.SkipEmptyLines
             && RecordKey == other.RecordKey
             && CsvColumn.Same(BlankText, other.BlankText)
             && (ReferenceEquals(Columns, other.Columns)
                 || (Columns is not null && other.Columns is not null && Columns.SequenceEqual(other.Columns)));
 
     /// <summary>A hash of what <see cref="Equals(CsvSchema?)"/> compares.</summary>
-    public override int GetHashCode() => HashCode.Combine(Separator, HasHeader, Encoding, RecordKey, Columns?.Count);
+    public override int GetHashCode() => HashCode.Combine(Separator, HasHeader, Encoding, Quote, SkipLines, Comment, RecordKey, Columns?.Count);
 }

@@ -7,6 +7,7 @@ import { ticksText } from '@ex-grid/data';
 import type { SnapshotDecimal } from '@ex-grid/data';
 import type { QueryColumn } from '../query/columns';
 import type { FilterClause, GridFilter } from '../query/filter';
+import { mapFilterSpecs } from '../query/filter-group';
 import type { ViewStateOperand } from './view-state';
 import { GridViewStateJsonError } from './view-state-json';
 
@@ -89,7 +90,7 @@ export type FilteredColumn = Pick<QueryColumn<never>, 'type' | 'dateType'>;
  */
 export function engineFilterOf(filter: GridFilter | undefined, columnOf: (column: string) => FilteredColumn | undefined): GridFilter | undefined {
     if (filter === undefined) return undefined;
-    const specs = Object.entries(filter.columns).map(([name, spec]) => {
+    return mapFilterSpecs(filter, (name, spec) => {
         const path = `$.filter.columns['${name}']`;
         const column = columnOf(name);
         if (column === undefined) throw new GridViewStateJsonError(`The filter is on column '${name}', which the grid does not show.`, path);
@@ -102,9 +103,8 @@ export function engineFilterOf(filter: GridFilter | undefined, columnOf: (column
                 ...(values === undefined ? {} : { values: values.map(one => one === null ? null : operand(one, column, name, path)) }),
             };
         });
-        return [name, { ...spec, clauses }] as const;
+        return { ...spec, clauses };
     });
-    return { ...filter, columns: Object.fromEntries(specs) };
 }
 
 function operand(written: unknown, filtered: FilteredColumn, column: string, path: string): unknown {

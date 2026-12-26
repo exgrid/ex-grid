@@ -18,7 +18,9 @@
     box-sizing: border-box;
     font-family: var(--ex-font-family, system-ui, sans-serif);
     font-size: var(--ex-pivot-font-size, 14px);
-    color: var(--ex-pivot-color, CanvasText);
+    /* The report filter band, a refusal's words and the space between stand on the page's own ground, so they take its text
+       (ADR-1010); everything that paints a ground of its own says its colour with it. */
+    color: var(--ex-pivot-color, inherit);
 }
 .ex-pivot-report {
     display: flex;
@@ -27,6 +29,19 @@
     min-width: 0;
     min-height: 0;
 }
+/* The words of the pane, its popups and its bands are the pivot's own text on the pivot's own ground, whatever colour the page
+   gives its own labels, legends and lists (ADR-1010). */
+.ex-pivot-field, .ex-pivot-folder, .ex-pivot-field-label, .ex-pivot-defer-label, .ex-pivot-row, .ex-pivot-choice, .ex-pivot-item,
+.ex-pivot-fieldset > legend { color: inherit; }
+/* A button drawn on a ground of the pivot's keeps it while it is hovered, focused or pressed, letters and ground together: a
+   page's own `button:hover` outranks one class, and would lay its ground under letters the class still says. Before every state
+   of such a button's own, so that each paints over it. */
+:is(.ex-pivot-tab-button, .ex-pivot-tab-close, .ex-pivot-pane-close, .ex-pivot-folder-button, .ex-pivot-menu-item, .ex-pivot-slicer-button,
+.ex-pivot-format-rule):is(:hover, :focus, :active) { background: transparent; color: inherit; }
+:is(.ex-pivot-toolbar-button, .ex-pivot-retry, .ex-pivot-entry-button, .ex-pivot-filter-button):is(:hover, :focus, :active) { background: var(--ex-pivot-entry-background, ButtonFace); color: var(--ex-pivot-entry-color, ButtonText); }
+.ex-pivot-slicer-item:is(:hover, :focus, :active) { background: transparent; color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); }
+.ex-pivot-timeline-level:is(:hover, :focus, :active) { background: var(--ex-pivot-pane-background, Canvas); color: inherit; }
+.ex-pivot-toggle:is(:hover, :focus, :active) { background: var(--ex-pivot-toggle-background, transparent); color: var(--ex-pivot-toggle-color, CanvasText); }
 .ex-pivot-empty {
     display: flex;
     align-items: center;
@@ -34,7 +49,7 @@
     padding: 16px;
     box-sizing: border-box;
     text-align: center;
-    color: var(--ex-pivot-muted-color, GrayText);
+    color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas));
     border: 1px dashed var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
     background: var(--ex-pivot-empty-background, Canvas);
 }
@@ -71,9 +86,10 @@
     flex-direction: column;
     min-height: 0;
     background: var(--ex-pivot-details-background, Canvas);
+    color: var(--ex-pivot-color, CanvasText);
 }
 .ex-pivot-details-status, .ex-pivot-refusal-notice {
-    color: var(--ex-pivot-refusal-color, CanvasText);
+    color: var(--ex-pivot-refusal-color, inherit);
     font-weight: 600;
 }
 .ex-pivot-details-status { padding: 16px; }
@@ -103,7 +119,7 @@
     background: var(--ex-pivot-entry-background, ButtonFace);
     border: 1px solid var(--ex-pivot-entry-border-color, ButtonBorder);
 }
-.ex-pivot-toolbar-button[aria-pressed="true"] { border-color: var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-toolbar-button[aria-pressed="true"] { border-color: var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
 .ex-pivot-refusal-notice { padding: 0 0 6px; }
 
 /* The Stale Report's notice, under the Pivot Toolbar (ADR-0067): the report stays on the last
@@ -158,10 +174,11 @@
     align-items: center;
     max-width: 320px;
     background: var(--ex-pivot-tab-background, ButtonFace);
+    color: var(--ex-pivot-color, CanvasText);
     border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
     border-top: none;
 }
-.ex-pivot-tab-selected { background: var(--ex-pivot-tab-selected-background, Canvas); font-weight: 600; }
+.ex-pivot-tab-selected { background: var(--ex-pivot-tab-selected-background, Canvas); color: var(--ex-pivot-color, CanvasText); font-weight: 600; }
 .ex-pivot-tab-button, .ex-pivot-tab-close {
     font: inherit;
     padding: 2px 8px;
@@ -212,12 +229,28 @@
     border-left: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
     background: var(--ex-pivot-pane-background, Canvas);
     color: var(--ex-pivot-pane-color, CanvasText);
+    --ex-pivot-fields-basis: 0px;
 }
 .ex-pivot-field-list-scroll {
     position: absolute;
     inset: 0;
     overflow: visible;
 }
+/* At its place on the page (ADR-0784) it fills that place, which says its size: as tall as its own content where the
+   place says none, with the fields all in view. It stands outside the root, so it sets the pivot's text itself. */
+.ex-pivot-field-list.ex-pivot-field-list-placed {
+    flex: none;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-left: 0;
+    font-family: var(--ex-font-family, system-ui, sans-serif);
+    font-size: var(--ex-pivot-font-size, 14px);
+    --ex-pivot-fields-basis: auto;
+}
+.ex-pivot-field-list-placed > .ex-pivot-field-list-scroll { position: static; height: 100%; }
+/* The element Blazor's ExPivotFieldList renders for it: as tall as what it stands in, where that has a height. */
+.ex-pivot-field-list-place { height: 100%; }
 /* The pane as tall as the Field List, with the Areas always in view at its foot and the list of
    fields taking what is left, scrolling on its own — as Excel's pane does, so a field is dragged
    to an Area without either scrolling away. Where even the least of each does not fit, the Field
@@ -229,8 +262,8 @@
 .ex-pivot-pane-heading { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 8px; }
 .ex-pivot-pane-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 1.05em; }
 .ex-pivot-pane-close { flex: none; font: inherit; cursor: pointer; color: inherit; background: transparent; border: 0; padding: 0.2em 0.5em; }
-.ex-pivot-pane-close:hover { background: var(--ex-pivot-hover-background, ButtonFace); }
-.ex-pivot-pane-caption { color: var(--ex-pivot-muted-color, GrayText); font-size: 0.9em; }
+.ex-pivot-pane-close:hover { background: var(--ex-pivot-hover-background, ButtonFace); color: inherit; }
+.ex-pivot-pane-caption { color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-size: 0.9em; }
 .ex-pivot-search, .ex-pivot-text, .ex-pivot-select {
     box-sizing: border-box;
     width: 100%;
@@ -240,8 +273,10 @@
     background: var(--ex-pivot-input-background, Field);
     border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
 }
+/* A box that takes nothing now, as Number of days while Days is not ticked: its text is muted and its ground the pane's. */
+.ex-pivot-text:disabled { color: var(--ex-pivot-muted-color, GrayText); background: transparent; }
 .ex-pivot-pane-body > .ex-pivot-fields {
-    flex: 1 1 0;
+    flex: 1 1 var(--ex-pivot-fields-basis);
     list-style: none;
     margin: 0;
     padding: 2px;
@@ -253,10 +288,26 @@
 .ex-pivot-field { display: flex; align-items: center; gap: 4px; padding: 1px 2px; cursor: grab; }
 .ex-pivot-field-label { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; cursor: inherit; }
 .ex-pivot-field-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
+   so no style is written inline. */
+.ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
+.ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--ex-pivot-hover-background, ButtonFace); color: inherit; }
+.ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
+.ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
+.ex-pivot-folder-button[aria-expanded="true"] > .ex-pivot-folder-arrow { transform: rotate(90deg); }
+.ex-pivot-folder-caption { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-pivot-fields > [aria-level="2"] { padding-left: 16px; }
+.ex-pivot-fields > [aria-level="3"] { padding-left: 32px; }
+.ex-pivot-fields > [aria-level="4"] { padding-left: 48px; }
+.ex-pivot-fields > [aria-level="5"] { padding-left: 64px; }
+.ex-pivot-fields > [aria-level="6"] { padding-left: 80px; }
+.ex-pivot-folder-used .ex-pivot-folder-caption { font-weight: 600; }
 .ex-pivot-dragging { opacity: 0.5; }
 /* A field's count of Items, beside its name, where a server's source counted them (ADR-0370 section 3). */
-.ex-pivot-field-count { flex: none; color: var(--ex-pivot-muted-color, GrayText); font-size: 0.85em; font-variant-numeric: tabular-nums; }
-.ex-pivot-filtered-mark::before { content: "\25BF"; color: var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-field-count { flex: none; color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+/* In the text's own colour, as Excel's funnel is: an accent is held to 3:1 as an edge, and against the entry it stands on not
+   at all (ADR-1010). */
+.ex-pivot-filtered-mark::before { content: "\25BF"; }
 
 /* The four Areas, two by two as Excel's default pane has them, one above another when narrow. */
 .ex-pivot-areas {
@@ -270,6 +321,7 @@
     min-height: 88px;
     border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
     background: var(--ex-pivot-area-background, Canvas);
+    color: inherit;
 }
 .ex-pivot-area.ex-pivot-drop-target { outline: 2px solid var(--ex-pivot-drop-color, Highlight); outline-offset: -2px; }
 /* A target where the counts bound the layout a drop would make past the leaf cap, while a field is dragged
@@ -277,7 +329,7 @@
    cap in words; the drop is still asked. Empty, the words take no room. */
 .ex-pivot-area.ex-pivot-drop-over-cap { outline: 2px dashed var(--ex-pivot-over-cap-color, Mark); }
 .ex-pivot-area-cap:empty { display: none; }
-.ex-pivot-area-cap { padding: 2px 6px; font-size: 0.85em; color: var(--ex-pivot-refusal-color, CanvasText); }
+.ex-pivot-area-cap { padding: 2px 6px; font-size: 0.85em; color: var(--ex-pivot-refusal-color, inherit); }
 .ex-pivot-area-title {
     padding: 2px 6px;
     font-size: 0.9em;
@@ -341,6 +393,9 @@
     overflow: auto;
 }
 .ex-pivot-popup-overlay.ex-pivot-popup-end { left: auto; right: 0; }
+/* Where a header's menu hangs from (ADR-0912): at the header's foot, wide enough for the menu and of no height, so it
+   takes nothing of the report. */
+.ex-pivot-header-anchor { position: absolute; width: 360px; height: 0; }
 .ex-pivot-backdrop { position: fixed; inset: 0; z-index: 20; background: transparent; }
 .ex-pivot-menu { display: flex; flex-direction: column; }
 .ex-pivot-menu-group { display: flex; flex-direction: column; }
@@ -348,12 +403,13 @@
     padding: 4px 8px 2px;
     font-size: 0.85em;
     font-weight: 600;
-    color: var(--ex-pivot-muted-color, GrayText);
+    color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas));
 }
 .ex-pivot-menu-mark { display: inline-block; width: 1.2em; }
 .ex-pivot-menu-item {
     font: inherit;
     text-align: left;
+    justify-content: flex-start; /* MudBlazor's stylesheet makes every button on its page a centred flex box */
     padding: 3px 8px;
     color: inherit;
     background: transparent;
@@ -362,29 +418,120 @@
 }
 .ex-pivot-menu-item:hover:not(:disabled), .ex-pivot-menu-item:focus-visible {
     background: var(--ex-pivot-hover-background, rgba(128, 128, 128, 0.15));
+    color: inherit;
     outline: none;
 }
 .ex-pivot-menu-item:disabled { color: var(--ex-pivot-muted-color, GrayText); cursor: default; }
 .ex-pivot-panel { display: flex; flex-direction: column; gap: 6px; }
 .ex-pivot-panel-title { font-weight: 600; }
 .ex-pivot-row { display: flex; flex-direction: column; gap: 2px; }
-.ex-pivot-source { color: var(--ex-pivot-muted-color, GrayText); }
+.ex-pivot-source { color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); }
 .ex-pivot-fieldset { margin: 0; padding: 4px 6px; border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
 .ex-pivot-choice { display: flex; align-items: center; gap: 6px; }
+.ex-pivot-group-units { display: grid; grid-template-columns: 1fr 1fr; }
 .ex-pivot-item-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
 .ex-pivot-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.ex-pivot-note, .ex-pivot-sample, .ex-pivot-label-filter-hints { color: var(--ex-pivot-muted-color, GrayText); font-size: 0.9em; }
+.ex-pivot-note, .ex-pivot-sample, .ex-pivot-label-filter-hints { color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-size: 0.9em; }
 .ex-pivot-label-filter-operands { display: flex; flex-direction: column; gap: 4px; }
-.ex-pivot-refusal { color: var(--ex-pivot-refusal-color, CanvasText); font-weight: 600; }
+.ex-pivot-refusal { color: var(--ex-pivot-refusal-color, inherit); font-weight: 600; }
 .ex-pivot-panel-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .ex-pivot-ok, .ex-pivot-cancel { font: inherit; padding: 2px 12px; }
+
+/* Conditional Formatting…: the rules, their buttons, and the selected rule's controls, a line at a time (ADR-0913). */
+.ex-pivot-format-rules { display: flex; flex-direction: column; max-height: 132px; overflow: auto; border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-pivot-format-rules > .ex-pivot-note { padding: 4px 6px; }
+.ex-pivot-format-rule { flex: none; padding: 3px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
+.ex-pivot-format-rule[aria-pressed="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
+.ex-pivot-format-rule:focus-visible { outline: 2px solid; outline-offset: -2px; }
+.ex-pivot-format-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ex-pivot-format-command { font: inherit; padding: 2px 6px; }
+.ex-pivot-format-rows { display: flex; flex-direction: column; gap: 6px; }
+.ex-pivot-format-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ex-pivot-format-controls > .ex-pivot-select { flex: 1 1 96px; min-width: 0; }
+.ex-pivot-format-controls > .ex-pivot-text { flex: 1 1 56px; min-width: 0; width: 56px; box-sizing: border-box; }
+.ex-pivot-colour { flex: none; width: 40px; height: 24px; padding: 1px 2px; box-sizing: border-box; }
+.ex-pivot-unjudged { padding: 4px 8px; }
 
 /* The report filter band, on the Pivot Toolbar's left. */
 .ex-pivot-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .ex-pivot-filter { display: flex; align-items: center; gap: 6px; }
 .ex-pivot-filter-caption { font-weight: 600; }
 .ex-pivot-filter-anchor { position: relative; min-width: 140px; }
-.ex-pivot-filter-active { border-color: var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-filter-active { border-color: var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
+
+/* The slicers, between the Pivot Toolbar and the report (ADR-0881): a box a field, its Items' buttons
+   scrolling inside it. A button pressed is an Item the report shows. */
+.ex-pivot-slicers { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 6px; }
+.ex-pivot-slicer {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 170px;
+    min-width: 120px;
+    box-sizing: border-box;
+    color: var(--ex-pivot-pane-color, CanvasText);
+    background: var(--ex-pivot-pane-background, Canvas);
+    border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-heading {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 2px 2px 6px;
+    border-bottom: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-caption { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ex-pivot-slicer-button {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    cursor: pointer;
+    color: inherit;
+    background: transparent;
+    border: 1px solid transparent;
+}
+.ex-pivot-slicer-button:hover { background: var(--ex-pivot-hover-background, ButtonFace); color: inherit; }
+.ex-pivot-slicer-button[aria-pressed="true"] { border-color: var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
+.ex-pivot-slicer-button[aria-disabled="true"] { cursor: default; color: var(--ex-pivot-muted-color, GrayText); background: transparent; }
+.ex-pivot-slicer-icon { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.ex-pivot-slicer-items { position: relative; display: flex; flex-direction: column; gap: 2px; max-height: 8.5em; padding: 3px; overflow: auto; }
+.ex-pivot-slicer-items:empty { display: none; }
+.ex-pivot-slicer-item {
+    display: block;
+    flex: none;
+    font: inherit;
+    padding: 1px 6px;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas));
+    background: transparent;
+    border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-item[aria-pressed="true"] {
+    color: var(--ex-pivot-entry-color, ButtonText);
+    background: var(--ex-pivot-entry-background, ButtonFace);
+    border-color: var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)));
+    box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)));
+}
+.ex-pivot-slicer-button:focus-visible, .ex-pivot-slicer-item:focus-visible, .ex-pivot-timeline-level:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: -1px; }
+.ex-pivot-slicer-note { padding: 4px 6px; color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-size: 0.9em; }
+
+/* A timeline (ADR-0883): a slicer whose tiles stand side by side under their year or month, and scroll. It opens at the
+   first tile the report shows, where the browser knows how. */
+.ex-pivot-timeline { flex: 1 1 360px; min-width: 220px; }
+.ex-pivot-timeline-said { flex: 0 1 auto; margin-right: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); }
+.ex-pivot-timeline-level { flex: none; font: inherit; color: inherit; background: var(--ex-pivot-pane-background, Canvas); border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-pivot-timeline-items { flex-direction: row; align-items: end; gap: 6px; max-height: none; user-select: none; }
+.ex-pivot-timeline-group { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.ex-pivot-timeline-heading { position: sticky; left: 0; align-self: flex-start; font-size: 0.9em; color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); }
+.ex-pivot-timeline-row { display: flex; gap: 2px; }
+.ex-pivot-timeline-tile { min-width: 2.6em; padding: 3px 6px; text-align: center; }
+.ex-pivot-slicer-item.ex-pivot-timeline-tile[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
+.ex-pivot-timeline-tile[aria-pressed="mixed"] { color: var(--ex-pivot-entry-color, ButtonText); border-style: dashed; border-color: var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); }
+.ex-pivot-timeline-dragged { outline: 2px solid var(--ex-pivot-accent-color, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText))); outline-offset: -2px; }
+.ex-pivot-timeline-first { scroll-initial-target: nearest; }
 
 /* A label cell's own content (ADR-0059): the indent is written inline from C#, and the button
    takes the indent's width, so a child's label starts where its parent's did. The button carries
@@ -409,6 +556,27 @@
     border-radius: 2px;
 }
 .ex-pivot-toggle:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: 0; }
+/* An outer column Item's toggle (ADR-0781): the grid's own button on the Item's Header Group (ADR-0400), drawn as the
+   row's button above is, a boxed + or −, in place of the chevron ExGrid or a Wrapper paints there as a mask. Its label
+   stands beside it, as Excel's does and as a row's: centred over many columns, the two would stand far apart. */
+.ex-pivot .ex-pivot-sheet .ex-header-group:has(> :is(.ex-header-group-toggle, .ex-header-button)) { text-align: left; }
+.ex-pivot .ex-pivot-sheet .ex-header-group-toggle::before {
+    content: "+";
+    box-sizing: border-box;
+    width: var(--ex-pivot-indent);
+    height: var(--ex-pivot-indent);
+    font-weight: 600;
+    line-height: calc(var(--ex-pivot-indent) - 2px);
+    text-align: center;
+    color: var(--ex-pivot-toggle-color, CanvasText);
+    background: var(--ex-pivot-toggle-background, transparent);
+    border: 1px solid var(--ex-pivot-toggle-border-color, rgba(128, 128, 128, 0.6));
+    border-radius: 2px;
+    -webkit-mask: none;
+    mask: none;
+    forced-color-adjust: auto;
+}
+.ex-pivot .ex-pivot-sheet .ex-header-group-toggle[aria-expanded="true"]::before { content: "\2212"; }
 
 /* Touch (ADR-0045 Q8/Q12, ADR-0700 section 13). A field or an entry is dragged by a finger on its grip, shown
    where a pointer is coarse; the rest of the item stays a tap's and the list's native scroll's. Where the screen
@@ -427,7 +595,7 @@
         user-select: none;
         -webkit-user-select: none;
         cursor: grab;
-        color: var(--ex-pivot-muted-color, GrayText);
+        color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas));
     }
     /* The built-in pane's entry: its button and grip side by side, a menu opened on it under them. */
     .ex-pivot-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -435,7 +603,7 @@
     .ex-pivot-entry > :not(.ex-pivot-entry-button, .ex-pivot-grip) { flex: 0 0 100%; }
 }
 @media (max-width: 599px) {
-    .ex-pivot-field-list {
+    .ex-pivot-field-list:not(.ex-pivot-field-list-placed) {
         position: absolute;
         inset: 0;
         z-index: 4;

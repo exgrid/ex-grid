@@ -99,7 +99,9 @@ A scheduled task reads the night's Hunt and `main`'s CI each morning, sorts what
 cause where every spec that meets it is fixed with it and a guard stops its return, and opens a pull
 request that merges on its own green head. A red it cannot explain is recorded as such, never re-run until
 it passes ([ADR-0220](./0220-a-test-reads-once-the-grid-says-it-has-settled-and-a-red-is-never-settled-by-a-re-run.md) section 3).
-Per-push CI is not lengthened for this: the Hunt is where many passes run.
+Per-push CI is not lengthened for this: the Hunt is where many passes run. *(Since 2026-12-25 it reads every other run
+that failed and that no pull request started, the bot's among them: Dependabot's NuGet updater had failed for two weeks,
+and nothing said so but its own log, [ADR-0530](./0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md).)*
 
 ## The first widened night, 2026-11-04
 
@@ -308,6 +310,9 @@ what it never reached as skipped), says what Playwright reported outside any tes
 file took to the job's summary. A shard that outgrows its job ends red with its records kept and the file that took
 the time named, never cancelled with nothing said.
 
+*Since 2026-12-25 no tag is needed: the tests of every file that deals its tests out to the lanes one at a time go round
+the shards, the differential test's among them (ADR-0920 section 9).*
+
 ## The nights of 2026-11-12 and 2026-11-14
 
 Each night one run of one test failed, in the same job, the Hunt's Server host on Chrome, shard 1: the tenth pass of
@@ -425,6 +430,115 @@ too:
 *Option rejected: the browser asks the next question without waiting for the one called off.* It would show the next report
 a round trip sooner, and it would ask a Consumer's C# source two questions at once, which no pivot has done: a source over
 one Entity Framework `DbContext`, say, throws at the second.
+
+## The first runs in lanes, 2026-12-24
+
+A runner drives four tests at once since that day (ADR-0920), and a test meets a busier machine. The first run that
+finished had one red in layer 3, a race of the test's own:
+
+1. **`circuitQuiet` was asked before the traffic it was to refuse had begun** (`harness-reading.spec.mjs`, "circuitQuiet
+   says what kept the wire busy", Server host on Edge). The test set off a loop of requests for a stylesheet, asked in the
+   same turn, and expected the wire to be called busy. The question overtook the first request, on a wire that had been
+   still for longer than the 400 ms it asks for, so the proxy answered that it was quiet, which was true. With the wire
+   left still for 700 ms before the question, the test failed 15 times of 15; as it stood, 40 runs on a machine less busy
+   were green.
+
+   The test now has the proxy hold an answer of the host's (`holdAnswers`), sees the proxy say that it holds one, and only
+   then asks: 15 of 15 on the same still wire, and 30 of 30 without. A test that expects a refusal first sees what the
+   refusal is about.
+
+## The first hunt in lanes, 2026-12-25
+
+The hunt of `main` at cc3acff5b (run 51779326422) had nine tests red. Eight were widened: a round trip of 150 ms under
+everything and a quarter of the CPU, now with four tests at once on a runner. One cause was the product's.
+
+1. **The box of a cut text was given all of the text** (`circuit.spec.mjs`, three large pastes, Server host, Chrome and
+   Edge). The pointer, left where the paste was made, came to rest on a cell holding one word of 100,000 letters, and the
+   page stood still until the circuit was gone. ADR-0859 has the figures and what the box is given now (#879). CI had been
+   green over it for two days, those tests taking 9 to 11 s where they had taken 0.8.
+
+2. **PF-1 read its counters before the rows it had asked for came** (`virtualisation.spec.mjs`, Server host, both
+   browsers). It counts what crosses until 600 ms after a fling's last frame, and on this circuit the first answer took
+   longer. It now reads them once the wire is quiet. With a round trip of 1.5 s it was red as it stood and is green so.
+
+3. **A character raced the fling's settle** (`sheet.spec.mjs`, ST-2 as refined, Server host, Edge). The Window is asked for
+   once a fling has stood still for 150 ms, and the key came later than that: the edit, still untyped, had closed first,
+   as ADR-0007 has it. The test counted on the round trip to hold the Window back, which it has not done since the grid's
+   core moved into the browser (ADR-0350). It now keeps the scroll moving until the character is in the field; a key held
+   back by half a second was red as it stood and is green so.
+
+4. **A cell was read while the page's own typeface was still arriving** (`sheet-fonts.spec.mjs`, SH-224, Server host,
+   Chrome). A face that loads late has its glyphs measured again and the grid drawn anew (ADR-0630), and the cell in hand
+   was no longer in the document. The test now waits for `document.fonts.ready` before the grid is settled.
+
+5. **Seventy-six pages did not fit in three minutes** (`navigation.spec.mjs`, RI-3, WebAssembly, Edge): the time given to
+   the test stood still while the index grew. It now grows with the entries.
+
+6. **A class no document names stood under a root for a moment** (`presentation.spec.mjs`, UX-4, React host, Edge): the box
+   of a cut text again, `ex-full-text`, there only while the pointer rests on the cell, which one slow run gave it time to
+   do. The walk judges what its steps put on, and 114 more classes brought by the features since October had never been
+   met. ADR-0029 names them all now, and layer 1 reads the core's source for a class it does not name
+   (`packages/core/test/class-names.test.ts`): none of the features' own runs had been told.
+
+7. **A row's own edge, 25 million pixels down, was read as if it were exact** (`virtualisation.spec.mjs`, VZ-15's zoom,
+   React host, Edge, two of the ten times). An offset that far down is held to a pixel or two, so at a zoom of 2 a pixel
+   of the row above was still in view and counted as the first row. The test stops half a row further down since #877,
+   which was in `main` before this was read.
+
+## The hunt of 2026-12-25, begun at 20:39 UTC
+
+Run 51844844730, of `main` at 431ed5ee, had one test red, in the widened run on the React host, in Edge: VZ-83
+(`repeated-values.spec.mjs`), "Cannot read properties of null (reading 'x')", a cell whose box was read and that had
+none. The browser had no part in it: Chrome gives the same error below.
+
+1. **`scrollRowToTop` answered while the rows it had brought were still Placeholders.** A jump past the painted slice is a
+   fling: its rows are Placeholders until the scroll has stood still for 150 ms, and are then built again, every cell a
+   new element (ADR-0004). The helper returned at the first paint of the row asked for, which is a Placeholder's, and a
+   Pinned Column's cell stands in a Placeholder too. So the test found the cell, the row was built again, and the browser
+   was asked for the box of an element that had gone. The helper handed back a grid of twelve Placeholders in five runs of
+   five with nothing slowed; to fail, the settle has to fall between the two halves of one reading, which a slow machine
+   makes likelier. At a sixth of the CPU with four lanes on this session's machine it was the hunt's own error in 1 run of
+   25, and in none of 25 since.
+
+   The helper now ends with the Settled Mark, which a fling keeps off until its rows have come, so every test that goes
+   through it reads rows that stay. Several had met this before and waited each on their own (DC-59, DC-65, MK-6).
+   `harness-reading.spec.mjs` holds the helper to it with one reading and no retry: red in 23 runs of 25 before, green in
+   25 of 25 since.
+
+2. **The other half of the same reading: a scroll the grid had not been told of yet.** The browser tells a page of a
+   script's scroll in its next frame, and until then the grid's mark is the one from before it, so `settled` straight after
+   `scrollTop = …` waits for nothing. Six scrolls in four specs read so (`page-follow`, `pinned-rows`, `search`,
+   `trailing-columns`); none had been red. Each waits two frames first now.
+
+**The guard.** The spec lint named `scrollRowToTop` among the helpers that wait for the grid's answer, which was not true
+of it until now, and did not know a script's scroll for an input. It is one now: a single reading after it is refused
+until something waits, and so is the Settled Mark until two frames have passed.
+
+## The hunt of 2026-12-26, begun at 03:27 UTC
+
+Run 51890182451, started by hand on `main` at 430a77a8c, the charts' last items in it, before 0.7.0 was cut. Two tests were red, each in a
+widened run, and both reds were the products'.
+
+1. **A page that holds a Board was read as ready before the Board was there** (`navigation.spec.mjs`, RI-3, Server host, Edge): "2 adopted where
+   they were … 0 adopted", the stylesheets of a Sheet's grid on a page that had been left. The last page of the index is `/board-sheet`, and the
+   test left it while its Board was still loading the script for sheets. The Board was then drawn on a page already gone, and stopped as soon as
+   .NET had heard of it, a round trip later; the harness compared the document in between. Nothing stays behind: of 80 departures at 150 ms, made
+   at any moment up to 400 ms, 14 found the two stylesheets when read at once, and none once the circuit was quiet.
+
+   A grid, a Sheet and a pivot say that they are still mounting (A11Y-20's note of 2026-10-30), which is what `ready` waits for. ExBoard's element
+   said nothing. It carries both marks now, until the Board is drawn, so a test that starts on a Board's page starts on the Board, and one that leaves it
+   has .NET stop a Board it knows of before the next page is drawn: of 120 departures the moment the page said it was ready, at a quarter of the
+   CPU, none found anything. `board-sheet.spec.mjs` holds the script back and reads the page.
+
+   ExChart's and ExSurface's elements said nothing either, though no test had been red for it. They carry both marks too, so every element a script
+   of the family's draws in on Blazor says when it is there.
+
+2. **A key held on a chart was told before it was let go** (`chart-navigator.spec.mjs`, CH-73, React host, Chrome): "Told 1 times" where the key was still
+   down. ADR-0933 has a key over when it is let go, a key held down too, and the wheel, whose end no browser tells, over once it has rested for
+   200 ms. The keys went through the wheel's rest as well. The test held its key at machine speed, and only a slow runner took 200 ms between two
+   presses; a person's keyboard waits longer than that before it repeats a key at all, so everyone who held one had the page told twice, and a page that
+   asks a server asked it twice. Layer 2 held its keys with no time passing, which is why it had not seen it: it lets a second pass now. A key has no rest any more,
+   and one let go in another window, which nobody tells this page, is over as its window loses the keyboard.
 
 ## Still open
 

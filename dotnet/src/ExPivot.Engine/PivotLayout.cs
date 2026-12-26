@@ -17,6 +17,45 @@ public sealed record PivotSort(PivotSortDirection Direction = PivotSortDirection
 }
 
 /// <summary>
+/// A Date Filter (ADR-0882): the Items of a field of dates whose day does not pass are hidden as
+/// Hidden Items are.
+/// </summary>
+public sealed record PivotDateFilter
+{
+    /// <summary>A filter by <paramref name="comparison"/>: with two days for
+    /// <see cref="PivotDateComparison.Between"/> and <see cref="PivotDateComparison.NotBetween"/>, one
+    /// for the comparisons before them, and none for a period.</summary>
+    public PivotDateFilter(PivotDateComparison comparison, DateOnly? value = null, DateOnly? value2 = null)
+    {
+        if (!Enum.IsDefined(comparison))
+            throw new ArgumentOutOfRangeException(nameof(comparison), comparison, "Unknown Date Filter comparison.");
+        CheckOperands(comparison, value is not null, value2 is not null);
+        Comparison = comparison;
+        Value = value;
+        Value2 = value2;
+    }
+
+    /// <summary>How the day is read.</summary>
+    public PivotDateComparison Comparison { get; }
+
+    /// <summary>The day compared with, the first of a between; null for a period.</summary>
+    public DateOnly? Value { get; }
+
+    /// <summary>The last day of a between; null for any other comparison.</summary>
+    public DateOnly? Value2 { get; }
+
+    internal static int Operands(PivotDateComparison comparison)
+        => comparison is PivotDateComparison.Between or PivotDateComparison.NotBetween ? 2 : comparison < PivotDateComparison.Between ? 1 : 0;
+
+    internal static void CheckOperands(PivotDateComparison comparison, bool value, bool value2)
+    {
+        var operands = Operands(comparison);
+        if (operands > 0 != value || operands == 2 != value2)
+            throw new ArgumentException($"A Date Filter that is {PivotLayoutJson.Name(comparison)} names {operands switch { 0 => "no day", 1 => "one day", _ => "two days" }}.");
+    }
+}
+
+/// <summary>
 /// A Label Filter (ADR-0641): the Items of a row or column field whose label, as the report shows
 /// it, does not pass the comparison are hidden as Hidden Items are.
 /// </summary>
@@ -159,14 +198,40 @@ public sealed record PivotFieldPlacement
         init => _toggledItems = value ?? throw new ArgumentNullException(nameof(ToggledItems));
     }
 
-    /// <summary>The field's Label Filter, or null for none. A field carries it or
-    /// <see cref="HiddenItems"/>, never both, and a field in Filters carries none: a layout that says
-    /// otherwise is refused when it is computed (ADR-0641).</summary>
+    /// <summary>The field's Label Filter, or null for none. A field carries one of its filters and its
+    /// <see cref="HiddenItems"/>, or several where the layout says
+    /// <see cref="PivotLayout.MultipleFilters"/>, and a field in Filters carries no Label Filter: a
+    /// layout that says otherwise is refused when it is computed (ADR-0641, ADR-0882).</summary>
     public PivotLabelFilter? LabelFilter { get; init; }
 
-    /// <summary>The field's Value Filter, or null for none; as a <see cref="LabelFilter"/>, the one
-    /// filter the field carries (ADR-0641).</summary>
+    /// <summary>The field's Value Filter, or null for none; carried as a <see cref="LabelFilter"/> is
+    /// (ADR-0641).</summary>
     public PivotValueFilter? ValueFilter { get; init; }
+
+    /// <summary>The Date Filter of a field of dates, in Filters, Rows or Columns, or null for none
+    /// (ADR-0882).</summary>
+    public PivotDateFilter? DateFilter { get; init; }
+
+    // How many of its Hidden Items, Label Filter, Date Filter and Value Filter the field carries.
+    internal int FiltersCarried
+        => (HiddenItems.Count > 0 ? 1 : 0) + (LabelFilter is null ? 0 : 1) + (DateFilter is null ? 0 : 1) + (ValueFilter is null ? 0 : 1);
+
+    // Whether a filter the engine judges, not Hidden Items, is among them.
+    internal bool IsJudged => LabelFilter is not null || DateFilter is not null || ValueFilter is not null;
+
+    /// <summary>The field's slicer above the report, or null for none (ADR-0881): it changes how the
+    /// field's filter is shown and set, and no figure. It goes where the field goes, and leaves the
+    /// report with it.</summary>
+    public PivotSlicer? Slicer { get; init; }
+
+    /// <summary>Whether every Item of a row or column field is laid out under each of its parents, those
+    /// no record of the report carries with empty cells: Excel's "Show items with no data" (ADR-0885). A
+    /// field with a <see cref="ValueFilter"/> shows only Items with a value to judge, whatever this
+    /// says.</summary>
+    public bool ShowItemsWithNoData { get; init; }
+
+    // Whether the slicer is a timeline, which reads dates (ADR-0883).
+    internal bool IsTimeline => Slicer is not (null or PivotSlicer.Buttons);
 
     /// <summary>The Item paths the engine judged this field's Value Filter to hide, each the Items
     /// of its axis from the outermost down to this field's (ADR-0641): set only on the effective
@@ -175,6 +240,41 @@ public sealed record PivotFieldPlacement
 
     /// <summary>Whether the Item <paramref name="item"/> is collapsed.</summary>
     public bool IsCollapsed(PivotItemKey item) => Collapsed != ToggledItems.Contains(item);
+}
+
+/// <summary>
+/// The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's
+/// own, in the order the report shows them, or an Item by its key.
+/// </summary>
+public sealed record PivotBaseItem
+{
+    private readonly bool _next;
+
+    private PivotBaseItem(PivotItemKey? item, bool next)
+    {
+        Item = item;
+        _next = next;
+    }
+
+    /// <summary>The Item before the cell's own: Excel's <c>(previous)</c>.</summary>
+    public static PivotBaseItem Previous { get; } = new(null, next: false);
+
+    /// <summary>The Item after the cell's own: Excel's <c>(next)</c>.</summary>
+    public static PivotBaseItem Next { get; } = new(null, next: true);
+
+    /// <summary>One Item, whichever the cell's own is.</summary>
+    /// <param name="item">The Item's key.</param>
+    public static PivotBaseItem Of(PivotItemKey item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new(item, next: false);
+    }
+
+    /// <summary>The Item's key, or null for <see cref="Previous"/> and <see cref="Next"/>.</summary>
+    public PivotItemKey? Item { get; }
+
+    /// <summary><c>Previous</c>, <c>Next</c>, or the Item's key as text.</summary>
+    public override string ToString() => Item?.ToString() ?? (_next ? nameof(Next) : nameof(Previous));
 }
 
 /// <summary>
@@ -198,17 +298,67 @@ public sealed record PivotValueField
     /// <summary>How the records at a cell are summarised.</summary>
     public PivotAggregation Aggregation { get; init; }
 
+    /// <summary>The Custom Aggregation it shows in place of <see cref="Aggregation"/>, which is then not read
+    /// (ADR-0888), or null for the Aggregation.</summary>
+    public PivotCustomAggregation? CustomAggregation { get; init; }
+
+    /// <summary>The Aggregations it is computed from: its own, or each its Custom Aggregation reads.</summary>
+    internal IEnumerable<(string Field, PivotAggregation Aggregation)> Reads
+        => CustomAggregation?.Expression.Reads(Field) ?? [(Field, Aggregation)];
+
     /// <summary>A caption of the Value Field's own — Excel's Custom Name — or null for
-    /// <c>&lt;Aggregation&gt; of &lt;field caption&gt;</c>.</summary>
+    /// <c>&lt;Aggregation&gt; of &lt;field caption&gt;</c>; a Custom Aggregation that reads no field but
+    /// those it names is captioned with its name alone.</summary>
     public string? Caption { get; init; }
 
     /// <summary>How the aggregated values are shown.</summary>
     public PivotShowValuesAs ShowValuesAs { get; init; }
 
+    /// <summary>The Base Field: the row or column field the Show Values As is calculated in, for one
+    /// that takes one (<see cref="PivotShowValuesAsExtensions.TakesBaseField"/>, ADR-0780) — a running
+    /// total in Month — or null. One that takes none ignores it.</summary>
+    public string? BaseField { get; init; }
+
+    /// <summary>The Base Item: the Item of the <see cref="BaseField"/> a value is compared with, for a
+    /// Show Values As that takes one (<see cref="PivotShowValuesAsExtensions.TakesBaseItem"/>,
+    /// ADR-0780), or null. One that takes none ignores it.</summary>
+    public PivotBaseItem? BaseItem { get; init; }
+
     /// <summary>A .NET format string the values are shown in under the report's culture, or null
     /// for General — Excel's, at most eleven characters besides a minus sign (<c>1.414213562</c>,
     /// <c>1.23457E+11</c>) — or <c>0.00%</c> for a percentage.</summary>
     public string? NumberFormat { get; init; }
+
+    /// <summary>The looks its figures take by what they are, the first rule first: where several hold on a
+    /// cell, each part of the look comes from the first that sets it (ADR-0913).</summary>
+    public IReadOnlyList<PivotConditionalFormat> ConditionalFormats
+    {
+        get => _conditionalFormats;
+        init => _conditionalFormats = value ?? throw new ArgumentNullException(nameof(ConditionalFormats));
+    }
+
+    private readonly IReadOnlyList<PivotConditionalFormat> _conditionalFormats = [];
+
+    // The Base Field it is calculated in, or null where its Show Values As takes none: one named beside such a
+    // calculation says nothing, and stands for when another is chosen (ADR-0780).
+    internal string? TakenBaseField => ShowValuesAs.TakesBaseField() ? BaseField : null;
+
+    // The Base Item it is calculated against, or null where its Show Values As takes none.
+    internal PivotBaseItem? TakenBaseItem => ShowValuesAs.TakesBaseItem() ? BaseItem : null;
+
+    // What its Show Values As takes and it does not name, said as the refusal, or null where nothing is missing.
+    internal string? BaseProblem
+    {
+        get
+        {
+            var shown = $"The Value Field of '{Field}' is shown as {ShowValuesAs}";
+            if (ShowValuesAs.TakesBaseField() && BaseField is null)
+                return $"{shown}, which is calculated in a Base Field, and names none (ADR-0780).";
+            return ShowValuesAs.TakesBaseItem() && BaseItem is null
+                ? $"{shown}, which is calculated against a Base Item, and names none (ADR-0780)."
+                : null;
+        }
+    }
 }
 
 /// <summary>
@@ -223,6 +373,7 @@ public sealed record PivotLayout
     private readonly IReadOnlyList<PivotFieldPlacement> _rows = [];
     private readonly IReadOnlyList<PivotFieldPlacement> _columns = [];
     private readonly IReadOnlyList<PivotValueField> _values = [];
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
 
     /// <summary>No field anywhere: the report is empty and asks for fields.</summary>
     public static PivotLayout Empty { get; } = new();
@@ -255,9 +406,42 @@ public sealed record PivotLayout
         init => _values = value ?? throw new ArgumentNullException(nameof(Values));
     }
 
-    /// <summary>Where Σ Values stands when there are two or more Value Fields: innermost in
-    /// Columns (the default, as Excel's) or in Rows (ADR-0060).</summary>
+    /// <summary>The Field Groups (ADR-0783): each a field in ranges of numbers or in a unit of dates, placed by its name,
+    /// which is the field's own or another. A field in Values is always the source's own. Refuses groups that contradict
+    /// each other: two of one name, or a field grouped two ways.</summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init => _groups = value is null ? throw new ArgumentNullException(nameof(Groups)) : PivotFieldGroups.Checked(value, nameof(Groups));
+    }
+
+    /// <summary>The fields this layout can place, as the Field List shows them (ADR-0783): <paramref name="fields"/> in
+    /// their order, a grouped one in its groups, and each group with a name of its own after the field it groups.</summary>
+    /// <param name="fields">The source's fields.</param>
+    public IReadOnlyList<PivotField> FieldsOf(IReadOnlyList<PivotField> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return PivotFieldGroups.Under(fields, Groups);
+    }
+
+    /// <summary>Where Σ Values stands when there are two or more Value Fields: in Columns (the
+    /// default, as Excel's) or in Rows (ADR-0060), at <see cref="ValuesPosition"/> among their
+    /// fields.</summary>
     public PivotAxis ValuesAxis { get; init; } = PivotAxis.Columns;
+
+    /// <summary>How many fields of its axis stand before Σ Values (ADR-0782): 0 for outermost, and
+    /// null, or at least as many as there are, for innermost.</summary>
+    public int? ValuesPosition { get; init; }
+
+    // How many fields of `axis` stand before Σ Values, all of them where it is innermost; null where it does
+    // not stand on that axis, or fewer than two Value Fields leave none to stand (ADR-0782).
+    internal int? ValuesPlace(PivotAxis axis)
+    {
+        if (ValuesAxis != axis || Values.Count < 2)
+            return null;
+        var fields = (axis == PivotAxis.Rows ? Rows : Columns).Count;
+        return ValuesPosition is { } position ? Math.Min(position, fields) : fields;
+    }
 
     /// <summary>How the row labels are set out.</summary>
     public PivotReportForm Form { get; init; } = PivotReportForm.Compact;
@@ -277,6 +461,23 @@ public sealed record PivotLayout
     /// <summary>Whether every row of the Outline and Tabular forms repeats its outer Items'
     /// labels.</summary>
     public bool RepeatItemLabels { get; init; }
+
+    /// <summary>Whether a field may carry several filters at once, each on what the others leave:
+    /// Excel's "Allow multiple filters per field" (ADR-0882). False, as Excel starts, for one filter a
+    /// field.</summary>
+    public bool MultipleFilters { get; init; }
+
+    private readonly string? _emptyCells;
+
+    /// <summary>What a value cell with no value shows: Excel's "For empty cells show" (ADR-0885). Text,
+    /// a <c>0</c> included, which no total and no sort reads. Null, or empty, for an empty cell.</summary>
+    public string? EmptyCells
+    {
+        get => _emptyCells;
+        init => _emptyCells = string.IsNullOrEmpty(value) ? null
+            : value.AsSpan().IndexOfAny('\r', '\n', '\t') < 0 ? value
+            : throw new ArgumentException("What an empty cell shows is one line of text, without a tab (ADR-0885).", nameof(value));
+    }
 
     /// <summary>Whether the layout places no field at all — the report then asks for fields.</summary>
     public bool IsEmpty => Filters.Count == 0 && Rows.Count == 0 && Columns.Count == 0 && Values.Count == 0;
@@ -317,18 +518,27 @@ public sealed record PivotLayout
     /// This layout without every field not in <paramref name="fieldNames"/> — for a Saved View
     /// written when the Consumer declared a field it no longer does. ExPivot refuses a layout
     /// naming an undeclared field by name rather than dropping it quietly (ADR-0060); a Consumer
-    /// that expects old views calls this first, knowingly.
+    /// that expects old views calls this first, knowingly. A Value Field calculated in a Base Field not
+    /// among them goes with it (ADR-0780): without the calculation its figures would be others. A Field
+    /// Group stays with the field it groups, and leaves with it (ADR-0783).
     /// </summary>
     public PivotLayout KeepingOnly(IEnumerable<string> fieldNames)
     {
         ArgumentNullException.ThrowIfNull(fieldNames);
         var known = fieldNames.ToHashSet(StringComparer.Ordinal);
-        var layout = this;
+        var groups = Groups.Where(group => known.Contains(group.Field)).ToArray();
+        known.UnionWith(groups.Select(group => group.Name));
+        var layout = groups.Length == Groups.Count ? this : this with { Groups = groups };
         foreach (var name in Filters.Concat(Rows).Concat(Columns).Select(p => p.Field)
                      .Concat(Values.Select(v => v.Field)).Distinct(StringComparer.Ordinal).ToArray())
         {
             if (!known.Contains(name))
                 layout = PivotLayoutEdits.Untick(layout, name);
+        }
+        for (var i = layout.Values.Count - 1; i >= 0; i--)
+        {
+            if (layout.Values[i].TakenBaseField is { } baseField && !known.Contains(baseField))
+                layout = PivotLayoutEdits.Remove(layout, new PivotEntry(PivotArea.Values, i));
         }
         return layout;
     }

@@ -36,8 +36,8 @@ internal enum WrittenFormulaProblem
     MissingSheet,
 
     /// <summary>
-    /// A name a <c>LET</c> binds or a <c>LAMBDA</c> takes is called, and the engine declares no function of that name: the
-    /// engine reads the call as one of an unknown function (<c>#NAME?</c>), and Excel calls what the name is bound to.
+    /// A name a <c>LET</c> binds is called inside its own value, before it is bound: how Excel stores such a call has not
+    /// been seen.
     /// </summary>
     BoundCall,
 
@@ -55,7 +55,8 @@ internal enum WrittenFormulaProblem
 /// A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an <c>.xlsx</c> stores it
 /// (ADR-0330 §4), the reverse of <see cref="StoredFormula"/>: <c>_xlfn.</c> put back before each function newer than Excel
 /// 2007, <c>_xlfn._xlws.</c> before <c>FILTER</c> and <c>SORT</c>, <c>_xlpm.</c> before each name a <c>LET</c> binds or a
-/// <c>LAMBDA</c> takes, and the Spill Range reference <c>A1#</c> written <c>_xlfn.ANCHORARRAY(A1)</c>. Without its prefix,
+/// <c>LAMBDA</c> takes, <c>_xlop.</c> before a parameter written <c>[y]</c>, <c>_xleta.</c> before a function named where a
+/// <c>LAMBDA</c> is asked for (ADR-0845), and the Spill Range reference <c>A1#</c> written <c>_xlfn.ANCHORARRAY(A1)</c>. Without its prefix,
 /// Excel reads a newer function as a name it does not know, and shows <c>#NAME?</c>. Text in quotes, a Sheet's name, a
 /// Reference and a number are never touched. A structured reference to a Linked Table, which is written as an Excel Table of
 /// its name (ADR-0330 §6), is written as the engine stores it, which is Excel's own form: single brackets whatever the
@@ -80,21 +81,21 @@ internal static partial class WrittenFormula
         "BINOM.DIST.RANGE", "BINOM.INV", "BITAND", "BITLSHIFT", "BITOR", "BITRSHIFT", "BITXOR", "BYCOL", "BYROW",
         "CEILING.MATH", "CEILING.PRECISE", "CHISQ.DIST", "CHISQ.DIST.RT", "CHISQ.INV", "CHISQ.INV.RT", "CHISQ.TEST",
         "CHOOSECOLS", "CHOOSEROWS", "COMBINA", "CONCAT", "CONFIDENCE.NORM", "CONFIDENCE.T", "COPILOT", "COT", "COTH",
-        "COVARIANCE.P", "COVARIANCE.S", "CSC", "CSCH", "DAYS", "DECIMAL", "DETECTLANGUAGE", "DROP", "ECMA.CEILING",
+        "COVARIANCE.P", "COVARIANCE.S", "CSC", "CSCH", "DAYS", "DECIMAL", "DETECTLANGUAGE", "DROP",
         "ENCODEURL", "ERF.PRECISE", "ERFC.PRECISE", "EXPAND", "EXPON.DIST", "F.DIST", "F.DIST.RT", "F.INV", "F.INV.RT",
         "F.TEST", "FIELDVALUE", "FILTER", "FILTERXML", "FLOOR.MATH", "FLOOR.PRECISE", "FORECAST.ETS",
         "FORECAST.ETS.CONFINT", "FORECAST.ETS.SEASONALITY", "FORECAST.ETS.STAT", "FORECAST.LINEAR", "FORMULATEXT",
         "GAMMA", "GAMMA.DIST", "GAMMA.INV", "GAMMALN.PRECISE", "GAUSS", "GROUPBY", "HSTACK", "HYPGEOM.DIST", "IFNA", "IFS",
         "IMAGE", "IMCOSH", "IMCOT", "IMCSC", "IMCSCH", "IMSEC", "IMSECH", "IMSINH", "IMTAN", "ISFORMULA", "ISOMITTED",
         "ISOWEEKNUM", "LAMBDA", "LET", "LOGNORM.DIST", "LOGNORM.INV", "MAKEARRAY", "MAP", "MAXIFS", "MINIFS", "MODE.MULT",
-        "MODE.SNGL", "MUNIT", "NEGBINOM.DIST", "NETWORKDAYS.INTL", "NORM.DIST", "NORM.INV", "NORM.S.DIST", "NORM.S.INV",
+        "MODE.SNGL", "MUNIT", "NEGBINOM.DIST", "NORM.DIST", "NORM.INV", "NORM.S.DIST", "NORM.S.INV",
         "NUMBERVALUE", "PDURATION", "PERCENTILE.EXC", "PERCENTILE.INC", "PERCENTOF", "PERCENTRANK.EXC", "PERCENTRANK.INC",
         "PERMUTATIONA", "PHI", "PIVOTBY", "POISSON.DIST", "QUARTILE.EXC", "QUARTILE.INC", "RANDARRAY", "RANK.AVG",
         "RANK.EQ", "REDUCE", "REGEXEXTRACT", "REGEXREPLACE", "REGEXTEST", "RRI", "SCAN", "SEC", "SECH", "SEQUENCE",
-        "SHEET", "SHEETS", "SKEW.P", "SORT", "SORTBY", "STDEV.P", "STDEV.S", "STOCKHISTORY", "SWITCH", "T.DIST",
+        "SHEET", "SHEETS", "SINGLE", "SKEW.P", "SORT", "SORTBY", "STDEV.P", "STDEV.S", "STOCKHISTORY", "SWITCH", "T.DIST",
         "T.DIST.2T", "T.DIST.RT", "T.INV", "T.INV.2T", "T.TEST", "TAKE", "TEXTAFTER", "TEXTBEFORE", "TEXTJOIN",
         "TEXTSPLIT", "TOCOL", "TOROW", "TRANSLATE", "TRIMRANGE", "UNICHAR", "UNICODE", "UNIQUE", "VALUETOTEXT", "VAR.P",
-        "VAR.S", "VSTACK", "WEBSERVICE", "WEIBULL.DIST", "WORKDAY.INTL", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH",
+        "VAR.S", "VSTACK", "WEBSERVICE", "WEIBULL.DIST", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH",
         "XOR", "Z.TEST",
     };
 
@@ -107,6 +108,7 @@ internal static partial class WrittenFormula
     {
         Space,
         Text,
+        Array,
         Error,
         Reference,
         Number,
@@ -115,6 +117,7 @@ internal static partial class WrittenFormula
         Close,
         Comma,
         Operator,
+        OptionalName,
         StructuredReference,
     }
 
@@ -134,20 +137,27 @@ internal static partial class WrittenFormula
 
         /// <summary>A name a <c>LET</c> binds or a <c>LAMBDA</c> takes, or a use of one where it is bound.</summary>
         public bool Bound { get; set; }
+
+        /// <summary>A function's name that stands for the function, where a <c>LAMBDA</c> is asked for (ADR-0845).</summary>
+        public bool Function { get; set; }
     }
 
     /// <summary>The Formula's text as the file stores it, without its <c>=</c>, or the problem that refuses it.</summary>
     /// <param name="entry">A Formula Entry.</param>
     /// <param name="hasSheet">Whether the Workbook written has a Sheet of a name a Reference qualifies, without regard to case; null to take every name.</param>
     /// <param name="problem">Why it cannot be written; <see cref="WrittenFormulaProblem.None"/> when it can.</param>
+    /// <param name="namesSheet">Whether a Reference of it names a Sheet, where it can be written.</param>
     /// <param name="columnsOf">
     /// The columns of the Linked Table of a name, without regard to case, as declared, or null where none is; null to declare
     /// none, so that every structured reference is refused.
     /// </param>
-    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, Func<string, IReadOnlyList<string>?>? columnsOf = null)
+    /// <param name="sheetTableOf">The name of the Sheet Table a name names, without regard to case, as it is defined, or null for none.</param>
+    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, out bool namesSheet, Func<string, IReadOnlyList<string>?>? columnsOf = null,
+        Func<string, string?>? sheetTableOf = null)
     {
-        var formula = entry.Formula!;
-        var tokens = Split(formula, columnsOf, out problem);
+        namesSheet = false;
+        var formula = entry.FormulaInFull!;
+        var tokens = Split(formula, columnsOf, sheetTableOf, out problem);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
         if (hasSheet is not null && tokens.Any(t => (t.Sheet is { } sheet && !hasSheet(sheet)) || (t.LastSheet is { } last && !hasSheet(last))))
         {
@@ -156,12 +166,12 @@ internal static partial class WrittenFormula
         }
         problem = Bind(tokens);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
-        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Called: false, Bound: false } && columnsOf(t.Text) is not null))
+        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Sheet: null, Called: false, Bound: false, Function: false } && columnsOf(t.Text) is not null))
         {
             problem = WrittenFormulaProblem.TableName;
             return formula[1..];
         }
-        if (tokens.Any(t => t.Kind == Kind.Text && t.Text.Length - 2 - Count(t.Text, "\"\"") > MaxText))
+        if (tokens.Any(t => TextsOf(t).Any(text => text.Length - 2 - Count(text, "\"\"") > MaxText)))
         {
             problem = WrittenFormulaProblem.LongText;
             return formula[1..];
@@ -182,14 +192,25 @@ internal static partial class WrittenFormula
                 case { Kind: Kind.Name, Bound: true }:
                     text.Append("_xlpm.").Append(token.Text);
                     break;
+                case { Kind: Kind.Name, Function: true }:
+                    text.Append("_xleta.").Append(token.Text);
+                    break;
+                case { Kind: Kind.OptionalName }:
+                    text.Append("_xlop.").Append(token.Text);
+                    break;
                 case { Kind: Kind.Name, Called: true } when Newer.Contains(token.Text):
                     text.Append(WorksheetOnly.Contains(token.Text) ? "_xlfn._xlws." : "_xlfn.").Append(token.Text);
+                    break;
+                // A Sheet Table's name alone is its data, which Excel stores with empty brackets (ADR-0833).
+                case { Kind: Kind.Name, Sheet: null, Called: false } when sheetTableOf?.Invoke(token.Text) is not null:
+                    text.Append(token.Text).Append("[]");
                     break;
                 default:
                     text.Append(token.Text);
                     break;
             }
         }
+        namesSheet = tokens.Any(t => t.Sheet is not null);
         return text.ToString();
     }
 
@@ -210,7 +231,7 @@ internal static partial class WrittenFormula
     }
 
     /// <summary>The Formula's tokens after its <c>=</c>, split as the engine's lexer splits them.</summary>
-    private static List<Token> Split(string formula, Func<string, IReadOnlyList<string>?>? columnsOf, out WrittenFormulaProblem problem)
+    private static List<Token> Split(string formula, Func<string, IReadOnlyList<string>?>? columnsOf, Func<string, string?>? sheetTableOf, out WrittenFormulaProblem problem)
     {
         problem = WrittenFormulaProblem.None;
         var tokens = new List<Token>();
@@ -243,10 +264,24 @@ internal static partial class WrittenFormula
                 i += error.Length;
                 continue;
             }
+            if (c == '{')
+            {
+                if (ArrayEnd(formula, i) is not { } end) return Unreadable(out problem);
+                tokens.Add(new Token(Kind.Array, formula[i..end]));
+                i = end;
+                continue;
+            }
             if (c is '(' or ')' or ',')
             {
                 tokens.Add(new Token(c == '(' ? Kind.Open : c == ')' ? Kind.Close : Kind.Comma, c.ToString()));
                 i++;
+                continue;
+            }
+            if (c == '[' && NamePattern().Match(formula, i + 1) is { Success: true } optional
+                && i + 1 + optional.Length < formula.Length && formula[i + 1 + optional.Length] == ']')
+            {
+                tokens.Add(new Token(Kind.OptionalName, optional.Value));
+                i += optional.Length + 2;
                 continue;
             }
             if (QualifiedRefError().Match(formula, i) is { Success: true } qualifiedError)
@@ -256,7 +291,7 @@ internal static partial class WrittenFormula
                 continue;
             }
             if (SheetSpanPattern().Match(formula, i) is { Success: true } span
-                && ReferencePattern().Match(formula, i + span.Length) is { Success: true } place && !place.Groups["sheet"].Success && IsReference(place))
+                && ReferenceAt(formula, i + span.Length) is { Success: true } place && !place.Groups["sheet"].Success && IsReference(place))
             {
                 // Sheet1:Sheet3!B2#, which the engine reads as #REF!, is stored as Excel stored it: SUM(_xlfn.ANCHORARRAY(Sheet2:Sheet4!B2)) (verification/2026-10-24-windows-workbook-12/records/spill-xml.txt).
                 var spannedSpill = place.Groups["c1"].Success && !place.Groups["c2"].Success && i + span.Length + place.Length < formula.Length && formula[i + span.Length + place.Length] == '#';
@@ -269,7 +304,7 @@ internal static partial class WrittenFormula
                 i += span.Length + place.Length + (spannedSpill ? 1 : 0);
                 continue;
             }
-            if (ReferencePattern().Match(formula, i) is { Success: true } reference && IsReference(reference))
+            if (ReferenceAt(formula, i) is { Success: true } reference && IsReference(reference))
             {
                 var spilled = reference.Groups["c1"].Success && !reference.Groups["c2"].Success && i + reference.Length < formula.Length && formula[i + reference.Length] == '#';
                 tokens.Add(new Token(Kind.Reference, reference.Value) { Spilled = spilled, Sheet = SheetOf(reference) });
@@ -284,11 +319,26 @@ internal static partial class WrittenFormula
                 i += number.Length;
                 continue;
             }
+            if (QualifiedNamePattern().Match(formula, i) is { Success: true } qualified
+                // Neither a function nor a table is a Sheet's.
+                && (i + qualified.Length == formula.Length || formula[i + qualified.Length] is not ('(' or '[')))
+            {
+                tokens.Add(new Token(Kind.Name, qualified.Value) { Sheet = SheetOf(qualified) });
+                i += qualified.Length;
+                continue;
+            }
             if (NamePattern().Match(formula, i) is { Success: true } name)
             {
                 var end = i + name.Length;
                 if (end < formula.Length && formula[end] == '[')
                 {
+                    if (sheetTableOf?.Invoke(name.Value) is { } sheetTable)
+                    {
+                        if (BracketsEnd(formula, end) is not { } close) return Unreadable(out problem);
+                        tokens.Add(new Token(Kind.StructuredReference, sheetTable + SheetTableColumns(formula[end..close])));
+                        i = close;
+                        continue;
+                    }
                     if (StructuredColumn(formula, end, out var after, out var at) is not { } column)
                     {
                         if (!at) return Unreadable(out problem);
@@ -323,6 +373,54 @@ internal static partial class WrittenFormula
             return Unreadable(out problem);
         }
         return tokens;
+    }
+
+    /// <summary>Where the array constant that opens at <paramref name="open"/> ends, past its <c>}</c>; null where it does not.</summary>
+    private static int? ArrayEnd(string formula, int open)
+    {
+        var quoted = false;
+        for (var i = open + 1; i < formula.Length; i++)
+        {
+            if (formula[i] == '"') quoted = !quoted;
+            else if (formula[i] == '}' && !quoted) return i + 1;
+        }
+        return null;
+    }
+
+    /// <summary>The text constants a token holds, in their quotes: an array constant's too.</summary>
+    private static IEnumerable<string> TextsOf(Token token) => token.Kind switch
+    {
+        Kind.Text => [token.Text],
+        Kind.Array => QuotedText().Matches(token.Text).Select(m => m.Value),
+        _ => [],
+    };
+
+    [GeneratedRegex("\"(?:[^\"]|\"\")*\"")]
+    private static partial Regex QuotedText();
+
+    /// <summary>Where the brackets that open at <paramref name="open"/> end, past the <c>]</c> that closes them, <c>'</c> taking the next character as it is; null where none does.</summary>
+    private static int? BracketsEnd(string formula, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < formula.Length; i++)
+        {
+            if (formula[i] == '\'') i++;
+            else if (formula[i] == '[') depth++;
+            else if (formula[i] == ']' && --depth == 0) return i + 1;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A Sheet Table's brackets as a file holds them (ADR-0833): as the engine spells them in full, but that one column whose
+    /// name holds a space at either end, or a character Microsoft lists as needing it, stands in brackets of its own, the form
+    /// its documentation gives (Excel has not been seen to write one).
+    /// </summary>
+    private static string SheetTableColumns(string brackets)
+    {
+        var inside = brackets.AsSpan(1, brackets.Length - 2);
+        if (inside.Length == 0 || inside[0] is '[' or '#') return brackets;
+        return inside[0] == ' ' || inside[^1] == ' ' || inside.IndexOfAny(UnseenInColumns) >= 0 ? $"[{brackets}]" : brackets;
     }
 
     /// <summary>
@@ -397,7 +495,11 @@ internal static partial class WrittenFormula
         return raw[0] == '\'' ? raw[1..^1].Replace("''", "'", StringComparison.Ordinal) : raw;
     }
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    /// <summary>A Reference at a place, or a cell before a range operator whose other side is no address (ADR-0834).</summary>
+    private static Match ReferenceAt(string formula, int at) =>
+        ReferencePattern().Match(formula, at) is { Success: true } reference ? reference : RangeStartPattern().Match(formula, at);
+
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", ":"];
 
     private static List<Token> Unreadable(out WrittenFormulaProblem problem)
     {
@@ -415,12 +517,12 @@ internal static partial class WrittenFormula
 
     /// <summary>
     /// Marks every name a <c>LET</c> binds or a <c>LAMBDA</c> takes, and each use of one where it is bound; or the problem
-    /// that refuses the Formula: calls nested or argued beyond Excel's limits, or a bound name called.
+    /// that refuses the Formula: calls nested or argued beyond Excel's limits, or a name called before it is bound.
     /// </summary>
     private static WrittenFormulaProblem Bind(List<Token> tokens)
     {
-        // Each binding: the name, and the tokens it is bound over.
-        var bindings = new List<(string Name, int First, int Last)>();
+        // Each binding: the name, the tokens it is bound over, and the first from which a call of it is one of what it is bound to.
+        var bindings = new List<(string Name, int First, int Last, int Called)>();
         var frames = new Stack<Frame>();
         frames.Push(new Frame(null));
         var calls = 0;
@@ -454,30 +556,49 @@ internal static partial class WrittenFormula
         }
         for (var i = 0; i < tokens.Count; i++)
         {
-            if (tokens[i] is not { Kind: Kind.Name } name
-                || !bindings.Any(b => b.First <= i && i <= b.Last && string.Equals(b.Name, name.Text, StringComparison.OrdinalIgnoreCase)))
-                continue;
-            // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser
-            // takes it; a bound name called otherwise is a call the engine and Excel read differently.
-            if (!name.Called)
-                name.Bound = true;
-            else if (DeclaredFunction.Find(name.Text) is null)
-                return WrittenFormulaProblem.BoundCall;
+            if (tokens[i] is not { Kind: Kind.Name } name) continue;
+            var over = bindings.FindAll(b => b.First <= i && i <= b.Last && string.Equals(b.Name, name.Text, StringComparison.OrdinalIgnoreCase));
+            // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it.
+            if (over.Count == 0 || (name.Called && DeclaredFunction.Find(name.Text) is not null)) continue;
+            if (name.Called && !over.Exists(b => b.Called <= i)) return WrittenFormulaProblem.BoundCall;
+            name.Bound = true;
         }
         return WrittenFormulaProblem.None;
     }
 
-    /// <summary>What a closed <c>LET</c> or <c>LAMBDA</c> call binds: a <c>LET</c>'s names over what follows each in the call, and a <c>LAMBDA</c>'s parameters over its last argument.</summary>
-    private static void Binds(Frame frame, List<Token> tokens, int close, List<(string Name, int First, int Last)> bindings)
+    /// <summary>Where a <c>LAMBDA</c> is asked for, by function, from 0; -1 is the last argument (ADR-0845).</summary>
+    private static readonly Dictionary<string, int> LambdaPlaces = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BYROW"] = 1, ["BYCOL"] = 1, ["REDUCE"] = 2, ["SCAN"] = 2, ["MAKEARRAY"] = 2, ["GROUPBY"] = 2, ["PIVOTBY"] = 3,
+        ["MAP"] = -1,
+    };
+
+    /// <summary>The functions the engine takes by name there, as Excel does.</summary>
+    private static readonly HashSet<string> NamedFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SUM", "PERCENTOF", "AVERAGE", "MEDIAN", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "ARRAYTOTEXT", "CONCAT",
+        "STDEV.S", "STDEV.P", "VAR.S", "VAR.P", "MODE.SNGL",
+    };
+
+    /// <summary>What a closed <c>LET</c> or <c>LAMBDA</c> call binds: a <c>LET</c>'s names over what follows each in the call, and a <c>LAMBDA</c>'s parameters over its last argument. A function named where a <c>LAMBDA</c> is asked for is marked as one.</summary>
+    private static void Binds(Frame frame, List<Token> tokens, int close, List<(string Name, int First, int Last, int Called)> bindings)
     {
         if (frame.Function is not { } function) return;
         var arguments = frame.Arguments;
+        // HSTACK gives GROUPBY several (ADR-0846).
+        var asked = function.Text.Equals("HSTACK", StringComparison.OrdinalIgnoreCase) ? arguments
+            : LambdaPlaces.TryGetValue(function.Text, out var place) ? arguments.Skip(place < 0 ? arguments.Count - 1 : place).Take(1)
+            : [];
+        foreach (var argument in asked)
+        {
+            if (argument is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } named && NamedFunctions.Contains(named.Text)) named.Function = true;
+        }
         if (function.Text.Equals("LET", StringComparison.OrdinalIgnoreCase))
         {
             for (var k = 0; k + 1 < arguments.Count; k += 2)
             {
                 if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } name)
-                    bindings.Add((name.Text, at, close));
+                    bindings.Add((name.Text, at, close, arguments[k + 2] is [var next, ..] ? next : close));
             }
         }
         else if (function.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase) && arguments.Count > 0 && arguments[^1].Count > 0)
@@ -485,10 +606,10 @@ internal static partial class WrittenFormula
             var body = arguments[^1];
             for (var k = 0; k + 1 < arguments.Count; k++)
             {
-                if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } name)
+                if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name or Kind.OptionalName, Called: false } name)
                 {
-                    bindings.Add((name.Text, at, at));
-                    bindings.Add((name.Text, body[0], body[^1]));
+                    bindings.Add((name.Text, at, at, at));
+                    bindings.Add((name.Text, body[0], body[^1], body[0]));
                 }
             }
         }
@@ -496,15 +617,12 @@ internal static partial class WrittenFormula
 
     private static Token? Previous(List<Token> tokens, int i) => i > 0 ? tokens[i - 1] : null;
 
-    /// <summary>
-    /// Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written. A name of
-    /// another script is one the engine takes only where a <c>LET</c> binds it, and lists in neither.
-    /// </summary>
+    /// <summary>Whether the names left unbound here are the ones the engine found unbound: what it parsed is what is written.</summary>
     private static bool SameUnbound(List<Token> tokens, IReadOnlyList<string> engine)
     {
         var unbound = tokens
-            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false } && !IsBoolean(t.Text) && t.Text.All(char.IsAscii))
-            .Select(t => t.Text)
+            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && !IsBoolean(t.Text))
+            .Select(t => t.Sheet is null ? t.Text : t.Text[(t.Text.LastIndexOf('!') + 1)..])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return unbound.SetEquals(engine);
     }
@@ -535,10 +653,19 @@ internal static partial class WrittenFormula
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![\p{L}0-9_.(\[!:$])
+        (?![\p{L}0-9_.?\\(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
+
+    /// <summary>A cell before a range operator whose other side is no address: <c>A1</c> in <c>A1:INDEX(A:A,5)</c> (ADR-0834).</summary>
+    [GeneratedRegex(
+        """
+        \G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?
+        (?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)
+        """,
+        RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
+    private static partial Regex RangeStartPattern();
 
     [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QualifiedRefError();
@@ -552,6 +679,10 @@ internal static partial class WrittenFormula
     [GeneratedRegex(@"\G(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", RegexOptions.CultureInvariant)]
     private static partial Regex NumberPattern();
 
-    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.]*", RegexOptions.CultureInvariant)]
+    /// <summary><c>Sheet1!Rate</c>: a Defined Name read through a Sheet (ADR-0832).</summary>
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!(?<name>[\p{L}_\\][\p{L}0-9_.?\\]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex QualifiedNamePattern();
+
+    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.?\\]*", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
 }

@@ -255,13 +255,15 @@ test('a Cell State ground and the overlays paint over the stripe (UX-16) @behavi
     expect(selected, 'the selection over a stripe').not.toBe(unselected);
 });
 
-test('under forced colours no stripe is painted (UX-16) @behaviour', async ({ page }) => {
+test('under forced colours no stripe is painted (UX-16) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Safari has no forced colours: Playwright answers the media query there, and nothing discards a ground');
     await page.emulateMedia({ forcedColors: 'active' });
     // The class stays — it is the grid's statement about the row — but nothing paints it.
     expect(await isStriped(page, 9)).toBe(true);
-    // One computed layer per declared one — the rule and the stripe — each of them none.
+    // No layer, neither the rule's nor the stripe's, holds an image. Chrome 158 computes one `none` a declared
+    // layer here, and Chrome 159 one for them all.
     const layers = await rowOf(page, 9).evaluate((row) => getComputedStyle(row).backgroundImage);
-    expect(layers.split(',').map((layer) => layer.trim())).toEqual(['none', 'none']);
+    expect(new Set(layers.split(',').map((layer) => layer.trim()))).toEqual(new Set(['none']));
 
     const [pinned9, desk9, pinned10, desk10] = await groundsOf(page, [[9, 0], [9, 3], [10, 0], [10, 3]]);
     expect(pinned9).toBe(pinned10);

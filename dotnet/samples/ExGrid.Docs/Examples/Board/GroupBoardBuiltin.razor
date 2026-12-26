@@ -1,0 +1,25 @@
+@using ExBoard
+@using ExBoard.Components
+
+<textarea rows="12" style="width: 100%; font-family: monospace; font-size: 12px" @bind="_call" @bind:after="Answer"></textarea>
+<p role="status" style="font-size: 13px; white-space: pre-wrap">@_answer.Text</p>
+@* The tone colours are the page's: the Built-in Chrome sets none (ADR-0721). *@
+<div style="--ex-tone-positive-color: light-dark(#1a7f37, #4ac26b); --ex-tone-negative-color: light-dark(#cf222e, #ff7b72)">
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" Width="840" OnOutput="Raised" />
+    }
+</div>
+<pre role="log" style="font-size: 12px; white-space: pre-wrap">@_raised</pre>
+
+@code {
+    private string _call = GroupBoard.Call;
+    private BoardSpecAnswer _answer = GroupBoard.Answer(GroupBoard.Call);
+    private string? _raised;
+
+    // What the tool answers the model: the Board said in words and its key figures, or one sentence naming the path and the reason.
+    private void Answer() => _answer = GroupBoard.Answer(_call);
+
+    // The selected trades, which the workflow's next step takes: none while a group is selected without every row of it.
+    private void Raised(BoardOutput output) => _raised = output.ToJson();
+}

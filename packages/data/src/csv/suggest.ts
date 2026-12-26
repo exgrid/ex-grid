@@ -9,17 +9,18 @@ import { decimalLimit, maxDecimalScale } from '../decimal';
 import { elementAt, int64Max, int64Min } from '../must';
 import { SnapshotError, grouped } from '../snapshot-error';
 import type { SnapshotKind } from '../snapshot';
-import { foldCase } from '../text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 import { dayFirst, listSeparatorOf, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
+import { shown as shownText } from './field-readers';
 import { nonFinite, normalizeDouble, parseNumber, plainNumber, type NumberReading } from './number-text';
-import { sameIgnoringCase, separatorCode, type CsvColumn, type CsvEncoding, type CsvSchema, type CsvSeparator } from './schema';
-import { Decoding, Tokenizer, cr, doubled, lf, preamble, sourceOf, trimSpaces } from './tokenizer';
+import {
+    commentCode, encodingOf, quoteCode, sameIgnoringCase, separatorCode, skippedLinesOf, type CsvColumn, type CsvEncoding, type CsvForm, type CsvQuote,
+    type CsvSchema, type CsvSeparator,
+} from './schema';
+import { sampleOf } from './text-bytes';
+import { Decoding, Tokenizer, cr, doubled, lf, trimSpaces, type Cut } from './tokenizer';
 
-/** The bytes read first, doubling until the sample holds the rows asked for. */
-const chunk = 1 << 16;
-/** The most a sample takes, as the longest record read. */
-const maxSampleBytes = 64 << 20;
 /** The distinct values a column suggestion shows. */
 const maxExamples = 5;
 /** The values a mark names before it counts the rest. */
@@ -42,9 +43,11 @@ const maxNamed = 3;
  * - `separator`: more than one separator splits every record alike, or none does.
  * - `header`: whether the first record is a header row cannot be told.
  * - `fieldCount`: records with other than the header's number of fields, which a read under the Schema refuses.
+ * - `skippedLines`: the file's first lines hold fewer fields than the table after them, and are skipped.
+ * - `emptyLines`: empty lines stand among the records, and are skipped.
  */
 export type CsvDoubt = 'empty' | 'leadingZeros' | 'bothSeparators' | 'ambiguousSeparator' | 'mixedDateFormats' | 'dayOrMonth' | 'mixedKinds'
-    | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount';
+    | 'blankText' | 'couldBeBoolean' | 'tooLong' | 'headerName' | 'separator' | 'header' | 'fieldCount' | 'skippedLines' | 'emptyLines';
 
 /** Something a suggestion could not settle, and what it suggested instead, for the user to confirm. */
 export interface CsvMark {
@@ -69,11 +72,11 @@ export interface CsvColumnSuggestion {
 /** A Schema suggested from a file's first rows: a proposal, which reads the file only once it is handed to
  * `readCsvSnapshot`, changed or not. */
 export interface CsvSuggestion {
-    /** The Schema suggested, its separator, header row and encoding stated. */
+    /** The Schema suggested, its separator, header row and encoding stated, and the lines it skips when it skips any. */
     readonly schema: CsvSchema;
     /** What is suggested for each column, in the Schema's order. */
     readonly columns: readonly CsvColumnSuggestion[];
-    /** What is not clear about the file as a whole: its separator, its header row, its records' fields. */
+    /** What is not clear about the file as a whole: its separator, the lines skipped, its header row, its records' fields. */
     readonly marks: readonly CsvMark[];
     /** The data records the suggestion read. */
     readonly sampledRows: number;
@@ -85,8 +88,14 @@ export interface CsvSuggestion {
 export interface CsvSuggestionOptions {
     /** The data records read; 1,000 when left out. */
     readonly rows?: number;
-    /** The file's encoding, when it does not begin with UTF-8's byte-order mark; UTF-8 when left out. */
+    /** The file's encoding, when it does not begin with a byte-order mark; UTF-8 when left out. */
     readonly encoding?: CsvEncoding;
+    /** The character a field is quoted with, as `CsvSchema.quote` says it; `double` when left out. */
+    readonly quote?: CsvQuote;
+    /** The character a comment line begins with, as `CsvSchema.comment` says it; none when left out. */
+    readonly comment?: string;
+    /** The lines at the top of the file that are not of the table, when it is known; told from the sample when left out. */
+    readonly skipLines?: number;
     /** The separator, when it is known; found from the sample when left out. */
     readonly separator?: CsvSeparator;
     /** Whether the first record is a header row, when it is known; told from the sample when left out. */
@@ -148,8 +157,7 @@ const dateFormats: readonly DateFormat[] = dateTexts.map(text => {
     return format;
 });
 
-const separators: readonly CsvSeparator[] = ['comma', 'tab', 'semicolon'];
-const encodings: readonly string[] = ['utf-8', 'shift-jis'];
+const separators: readonly CsvSeparator[] = ['comma', 'tab', 'semicolon', 'pipe'];
 
 /** A non-empty field of a column, with its row among the records it was taken from, from one. */
 interface Value {
@@ -177,6 +185,9 @@ interface Settings {
     readonly rows: number;
     readonly encoding: CsvEncoding;
     readonly separator: CsvSeparator | undefined;
+    readonly quote: CsvQuote | undefined;
+    readonly comment: string | undefined;
+    readonly skipLines: number | undefined;
     readonly hasHeader: boolean | undefined;
     readonly culture: string | undefined;
 }
@@ -196,15 +207,52 @@ export async function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, op
     const { signal } = options;
     signal?.throwIfAborted();
     const records = settings.rows + 1;
-    const { bytes: sampled, eof } = await sample(file, records, signal);
-    const start = preamble(sampled, settings.encoding);
-    const encoding = start === 3 ? 'utf-8' : settings.encoding;
+    // The sample holds more line breaks than twice the records — a CR LF counts twice, and a quoted field may hold
+    // breaks — and the lines before the table beside them.
+    const known = settings.skipLines === undefined ? 0 : settings.skipLines;
+    const enoughBreaks = 2 * (records + maxLead + known) + 2;
+    let breaks = 0;
+    const { bytes: sampled, start, encoding, eof } = await sampleOf(file, settings.encoding, fresh => {
+        for (const byte of fresh) {
+            if (byte === lf || byte === cr) breaks++;
+        }
+        return breaks > enoughBreaks;
+    }, signal);
     const bytes = sampled.subarray(start);
     const { culture } = settings;
     const fileMarks: CsvMark[] = [];
 
-    const separator = settings.separator ?? detect(bytes, eof, records, culture, fileMarks);
-    const cut = recordsOf(bytes, separatorCode(separator), eof, records, encoding);
+    const formOf = (separator: CsvSeparator, skipEmptyLines: boolean): CsvForm => {
+        const code = separatorCode(separator);
+        // A character that would be both a comment's and a separator's parts no fields here.
+        return { separator: code, quote: quoteCode(settings.quote), comment: settings.comment === undefined ? -1 : commentCode(settings.comment, -1), skipEmptyLines };
+    };
+    let from = 0;
+    if (settings.skipLines !== undefined) {
+        const lines = new Tokenizer(bytes, formOf('comma', false), encoding, eof);
+        for (let i = 0; i < known && from < bytes.length; i++) from = lines.lineAfter(from);
+    }
+    const tried = settings.separator === undefined ? separators.filter(each => separatorCode(each) !== settings.comment?.charCodeAt(0)) : [settings.separator];
+    const cuttings = tried.flatMap(each => {
+        const cutting = cuttingOf(bytes, from, each, formOf(each, false), eof, records, encoding, settings.skipLines === undefined);
+        return cutting === undefined ? [] : [cutting];
+    });
+    const chosen = settings.separator === undefined ? detect(cuttings, culture, fileMarks) : cuttings[0];
+    const separator = settings.separator ?? (chosen === undefined ? 'comma' : chosen.separator);
+    const table = chosen?.table[0];
+    const lead = chosen === undefined || table === undefined || chosen.lead === 0 ? 0 : table.line;
+    if (table !== undefined && lead > 0) {
+        const line = shownText(new Decoding(encoding).lenient(bytes.subarray(0, endOfLine(bytes))));
+        fileMarks.push(mark('skippedLines', lead === 1
+            ? `The first line holds fewer fields than the table after it, so it is skipped: ${line}.`
+            : `The first ${grouped(lead)} lines hold fewer fields than the table after them, so they are skipped; the first is ${line}.`));
+    }
+    const empties = chosen === undefined ? [] : chosen.empties.map(each => each.line + 1 + known);
+    if (empties.length > 0) {
+        fileMarks.push(mark('emptyLines', `${placesNamed('Line', empties)} ${empties.length === 1 ? 'is empty, and is' : 'are empty, and are'} skipped.`));
+    }
+    const skipLines = settings.skipLines ?? lead;
+    const cut = recordsOf(bytes, table !== undefined && lead > 0 ? table.at : from, skipLines + 1, formOf(separator, empties.length > 0), eof, records, encoding);
     if (cut.length === 0) throw new SnapshotError('The file is empty, so no Schema can be suggested.');
     // What the header row's test proposed for each column below the first record, which is the data's when it
     // finds a header row: proposed once, not again.
@@ -234,9 +282,9 @@ export async function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, op
         // The sample is read at once, a column at a time; a cancel is heard between columns.
         signal?.throwIfAborted();
         const values = columnOf(data, i);
-        const known = hasHeader ? proposed.get(i) : undefined;
-        const marks: CsvMark[] = known === undefined ? [] : [...known.marks];
-        const proposal = known === undefined ? propose(values, separator, culture, marks) : known.proposal;
+        const before = hasHeader ? proposed.get(i) : undefined;
+        const marks: CsvMark[] = before === undefined ? [] : [...before.marks];
+        const proposal = before === undefined ? propose(values, separator, culture, marks) : before.proposal;
 
         let name: string;
         let position: number | undefined;
@@ -268,7 +316,16 @@ export async function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, op
         suggestions.push(Object.freeze({ column, marks: Object.freeze(marks), isUnclear: marks.length > 0, examples: Object.freeze(examples) }));
     }
 
-    const schema: CsvSchema = Object.freeze({ columns: Object.freeze(columns), separator, hasHeader, encoding });
+    const schema: CsvSchema = Object.freeze({
+        columns: Object.freeze(columns),
+        separator,
+        hasHeader,
+        encoding,
+        ...(settings.quote === undefined ? {} : { quote: settings.quote }),
+        ...(skipLines === 0 ? {} : { skipLines }),
+        ...(settings.comment === undefined ? {} : { comment: settings.comment }),
+        ...(empties.length === 0 ? {} : { skipEmptyLines: true }),
+    });
     return Object.freeze({
         schema,
         columns: Object.freeze(suggestions),
@@ -280,14 +337,15 @@ export async function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, op
 
 /** The options, checked, with what is left out filled in. */
 function check(options: CsvSuggestionOptions): Settings {
-    const { rows = 1000, encoding = 'utf-8', separator, hasHeader, culture } = options;
+    const { rows = 1000, separator, quote, comment, skipLines, hasHeader, culture } = options;
     if (!Number.isInteger(rows) || rows < 1) throw new RangeError(`The suggestion reads at least one row, not ${JSON.stringify(rows)}.`);
-    if (!encodings.includes(encoding)) {
-        throw new TypeError(`The encoding ${JSON.stringify(encoding)} is not one a CSV is read in: 'utf-8' or 'shift-jis'.`);
-    }
+    const encoding = encodingOf(options.encoding);
     if (separator !== undefined && !separators.includes(separator)) {
-        throw new TypeError(`The separator ${JSON.stringify(separator)} is not one a CSV is read with: a comma, a tab or a semicolon.`);
+        throw new TypeError(`The separator ${JSON.stringify(separator)} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.`);
     }
+    quoteCode(quote);
+    commentCode(comment, separator === undefined ? -1 : separatorCode(separator));
+    if (skipLines !== undefined) skippedLinesOf(skipLines);
     if (hasHeader !== undefined && typeof hasHeader !== 'boolean') {
         throw new TypeError(`Whether the file has a header row is true or false, not ${JSON.stringify(hasHeader)}.`);
     }
@@ -295,83 +353,72 @@ function check(options: CsvSuggestionOptions): Settings {
         const refusal = localeRefusal(culture);
         if (refusal !== undefined) throw new TypeError(`The suggestion reads in ${refusal}.`);
     }
-    return { rows, encoding, separator, hasHeader, culture };
+    return { rows, encoding, separator, quote, comment, skipLines, hasHeader, culture };
 }
 
-/**
- * The start of the file, as ExGrid.Data samples a stream: read a chunk at a time, the room doubling, until it
- * holds more line breaks than twice `records` — a CR LF counts twice, and a quoted field may hold breaks — or
- * the file ends (`eof`), or it fills the most a sample takes.
- */
-async function sample(file: Uint8Array | ArrayBuffer | Blob, records: number, signal: AbortSignal | undefined): Promise<{ readonly bytes: Uint8Array; readonly eof: boolean }> {
-    const source = sourceOf(file);
-    const size = source.kind === 'bytes' ? source.bytes.length : source.blob.size;
-    const pieces: Uint8Array[] = [];
-    let room = chunk;
-    let length = 0;
-    let breaks = 0;
-    const taken = (eof: boolean): { readonly bytes: Uint8Array; readonly eof: boolean } => ({
-        bytes: source.kind === 'bytes' ? source.bytes.subarray(0, length) : joined(pieces, length),
-        eof,
+/** The records a separator nobody declared is looked for in. */
+const separatorRecords = 1000;
+
+/** The separator that parts the first records of `bytes` best, as a suggestion finds it (ADR-1003); a comma where none
+ * parts any. The quote and the comment are the bytes they are, or -1. */
+export function separatorFound(bytes: Uint8Array, encoding: CsvEncoding, eof: boolean, quote: number, comment: number, culture: string | undefined): CsvSeparator {
+    const cuttings = separators.filter(each => separatorCode(each) !== comment).flatMap(each => {
+        const cutting = cuttingOf(bytes, 0, each, { separator: separatorCode(each), quote, comment, skipEmptyLines: false }, eof, separatorRecords, encoding, true);
+        return cutting === undefined ? [] : [cutting];
     });
-    for (;;) {
-        if (length === room) {
-            if (room >= maxSampleBytes) return taken(false);
-            room = Math.min(maxSampleBytes, room * 2);
-        }
-        const read = Math.min(size - length, room - length);
-        if (read === 0) return taken(true);
-        let fresh: Uint8Array;
-        if (source.kind === 'bytes') {
-            fresh = source.bytes.subarray(length, length + read);
-        } else {
-            fresh = new Uint8Array(await source.blob.slice(length, length + read).arrayBuffer());
-            signal?.throwIfAborted();
-            pieces.push(fresh);
-        }
-        for (const byte of fresh) {
-            if (byte === lf || byte === cr) breaks++;
-        }
-        length += read;
-        if (breaks > 2 * records + 2) return taken(false);
-    }
-}
-
-function joined(pieces: readonly Uint8Array[], length: number): Uint8Array {
-    const bytes = new Uint8Array(length);
-    let at = 0;
-    for (const piece of pieces) {
-        bytes.set(piece, at);
-        at += piece.length;
-    }
-    return bytes;
+    const chosen = detect(cuttings, culture, []);
+    return chosen === undefined ? 'comma' : chosen.separator;
 }
 
 const lenientUtf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 
+/** A record of the sample, cut but not read. */
+interface CutRecord {
+    /** Its number of fields. */
+    readonly width: number;
+    /** The line it begins on, from zero, and where. */
+    readonly line: number;
+    readonly at: number;
+    /** Whether it is a line with nothing in it. */
+    readonly empty: boolean;
+    /** The fields that read as a number, a date or a Boolean. */
+    readonly typed: number;
+}
+
+/** How the sample is cut at one separator. */
+interface Cutting {
+    readonly separator: CsvSeparator;
+    /** The records before the table's first, which hold fewer fields. */
+    readonly lead: number;
+    /** The table's records, empty lines left out. */
+    readonly table: readonly CutRecord[];
+    /** The empty lines among them. */
+    readonly empties: readonly CutRecord[];
+    /** The number of fields most of the table's records have. */
+    readonly most: number;
+    /** Whether every one of them has as many, two or more. */
+    readonly even: boolean;
+    /** The fields after the first record that read as a number, a date or a Boolean. */
+    readonly typed: number;
+}
+
+/** The most records passed over to find where a table begins. */
+const maxLead = 20;
+
 /**
  * The separator that splits every record of the sample into the same number of fields, two or more. When
  * several do, the one whose fields read best as numbers and dates is suggested, then the culture's list
- * separator, and the file is marked.
+ * separator, and the file is marked. Only where none does is a separator looked for that splits every record after
+ * the file's first lines alike, a report's title say; those lines are then skipped, and the file marked.
  */
-function detect(bytes: Uint8Array, eof: boolean, records: number, culture: string | undefined, marks: CsvMark[]): CsvSeparator {
-    const even: { readonly separator: CsvSeparator; readonly typed: number }[] = [];
-    const uneven: { readonly separator: CsvSeparator; readonly alike: number }[] = [];
-    let anySplit = false;
-    for (const candidate of separators) {
-        const widths = widthsOf(bytes, separatorCode(candidate), eof, records);
-        if (widths === undefined || widths.counts.length === 0) continue;
-        const { counts } = widths;
-        anySplit ||= counts.some(count => count > 1);
-        const most = modal(counts);
-        if (most > 1 && counts.every(count => count === most)) even.push({ separator: candidate, typed: widths.typed });
-        else if (most > 1) uneven.push({ separator: candidate, alike: counts.filter(count => count === most).length });
-    }
+function detect(cuttings: readonly Cutting[], culture: string | undefined, marks: CsvMark[]): Cutting | undefined {
+    const whole = cuttings.filter(cutting => cutting.even && cutting.lead === 0);
+    const even = whole.length > 0 ? whole : cuttings.filter(cutting => cutting.even);
     const [single] = even;
-    if (single !== undefined && even.length === 1) return single.separator;
+    if (single !== undefined && even.length === 1) return single;
     if (single !== undefined) {
         const listSeparator = listSeparatorOf(culture);
-        const isList = (each: { readonly separator: CsvSeparator }): number => Number(character(each.separator) === listSeparator);
+        const isList = (each: Cutting): number => Number(character(each.separator) === listSeparator);
         const ordered = even.toSorted((a, b) => (b.typed === a.typed ? isList(b) - isList(a) : b.typed - a.typed));
         const chosen = elementAt(ordered, 0);
         // The note says what chose it: the fields, else the culture, else only the order they are tried in.
@@ -382,49 +429,89 @@ function detect(bytes: Uint8Array, eof: boolean, records: number, culture: strin
                 : "though the fields read alike under each and the culture's list separator is none of them";
         marks.push(mark('separator', `Every record splits evenly at ${even.map(each => shown(each.separator)).join(' and at ')}; `
             + `${shown(chosen.separator)} is suggested, ${reason}.`));
-        return chosen.separator;
+        return chosen;
     }
-    const best = uneven.toSorted((a, b) => b.alike - a.alike)[0];
-    if (!anySplit || best === undefined) return 'comma';
+    const alike = (each: Cutting): number => each.table.filter(record => record.width === each.most).length;
+    const best = cuttings.filter(cutting => cutting.most > 1).toSorted((a, b) => alike(b) - alike(a))[0];
+    if (best === undefined) return undefined;
     marks.push(mark('separator', `No separator splits every record into the same number of fields; ${shown(best.separator)} is suggested, `
         + 'since it splits the most records alike.'));
-    return best.separator;
+    return best;
 }
 
-/** The number of fields of each record of the sample cut at `separator`, and how many fields after the first
- * record read as a number, a date or a Boolean; `undefined` when a record breaks RFC 4180 under it. */
-function widthsOf(bytes: Uint8Array, separator: number, eof: boolean, records: number): { readonly counts: number[]; readonly typed: number } | undefined {
-    const tokenizer = new Tokenizer(bytes, separator, eof);
-    const counts: number[] = [];
-    let typed = 0;
-    let pos = 0;
-    while (counts.length < records) {
-        const cut = tokenizer.cut(pos);
-        if (cut === 'needMore' || cut === 'end') break;
-        if (cut === 'malformed') return undefined;
-        counts.push(tokenizer.fieldCount);
-        if (counts.length > 1) {
-            for (let f = 0; f < tokenizer.fieldCount; f++) {
-                const length = tokenizer.length(f);
-                if (length === 0) continue;
-                const start = tokenizer.start(f);
-                if (isTyped(lenientUtf8.decode(bytes.subarray(start, start + length)))) typed++;
-            }
+/** The sample cut at `separator`; `undefined` when a record breaks RFC 4180 under it, or there is none. */
+function cuttingOf(bytes: Uint8Array, start: number, separator: CsvSeparator, form: CsvForm, eof: boolean, records: number, encoding: CsvEncoding,
+    leads: boolean): Cutting | undefined {
+    const tokenizer = new Tokenizer(bytes, form, encoding, eof);
+    const cuts: CutRecord[] = [];
+    let cut: Cut = 'record';
+    let pos = start;
+    let line = 0;
+    while (cuts.length < records + maxLead) {
+        pos = tokenizer.skip(pos);
+        line += tokenizer.skipped;
+        cut = tokenizer.cut(pos);
+        if (cut === 'malformed' && cuts.length < records) return undefined;
+        if (cut !== 'record') break;
+        let typed = 0;
+        for (let f = 0; f < tokenizer.fieldCount; f++) {
+            const length = tokenizer.length(f);
+            if (length === 0) continue;
+            const at = tokenizer.start(f);
+            if (isTyped(lenientUtf8.decode(bytes.subarray(at, at + length)))) typed++;
         }
+        cuts.push({ width: tokenizer.fieldCount, line, at: pos, empty: tokenizer.isEmptyLine, typed });
+        line += 1 + tokenizer.breaks;
         pos = tokenizer.next;
     }
-    return { counts, typed };
+    // Where records have more than one field an empty line is none, and those at the file's end are not even skipped.
+    if (cut === 'end' && cuts.some(each => each.width > 1)) cuts.length = cuts.findLastIndex(each => !each.empty) + 1;
+    if (cuts.length === 0) return undefined;
+    const lead = leads ? leadOf(cuts) : 0;
+    const sampled = cuts.slice(lead, lead + records);
+    const several = sampled.some(each => each.width > 1);
+    const table = sampled.filter(each => !several || !each.empty);
+    const most = modal(table.map(each => each.width));
+    return {
+        separator,
+        lead,
+        table,
+        empties: several ? sampled.filter(each => each.empty) : [],
+        most,
+        even: most > 1 && table.every(each => each.width === most),
+        typed: table.slice(1).reduce((sum, each) => sum + each.typed, 0),
+    };
 }
 
-/** The sample's records, each field decoded strictly; a record cut short by the end of the sample is left out. */
-function recordsOf(bytes: Uint8Array, separator: number, eof: boolean, records: number, encoding: CsvEncoding): string[][] {
-    const tokenizer = new Tokenizer(bytes, separator, eof);
+/** The records before the sample's table: those of fewer fields before a run of records of as many fields each, two or
+ * more, that reaches the sample's end; none when there is no such run, or it is not told from what is before it. */
+function leadOf(cuts: readonly CutRecord[]): number {
+    const records = cuts.filter(cut => !cut.empty);
+    const last = records[records.length - 1];
+    if (last === undefined || last.width < 2) return 0;
+    let from = records.length;
+    while (from > 0 && elementAt(records, from - 1).width === last.width) from--;
+    if (from === 0 || records.length - from < 2 || records.slice(0, from).some(record => record.width >= last.width)) return 0;
+    const lead = cuts.indexOf(elementAt(records, from));
+    return lead > maxLead ? 0 : lead;
+}
+
+/** The sample's records from `start`, which is on the line numbered `first`, each field decoded strictly; a record cut
+ * short by the end of the sample is left out, and so are the empty lines after the last. */
+function recordsOf(bytes: Uint8Array, start: number, first: number, form: CsvForm, eof: boolean, records: number, encoding: CsvEncoding): string[][] {
+    const tokenizer = new Tokenizer(bytes, form, encoding, eof);
     const decoding = new Decoding(encoding);
+    const quote = form.quote < 0 ? '' : String.fromCharCode(form.quote);
     const result: string[][] = [];
-    let pos = 0;
-    let line = 1;
+    let pos = start;
+    let line = first;
+    // The empty lines at the end of the records so far.
+    let empties = 0;
     while (result.length < records) {
+        pos = tokenizer.skip(pos);
+        line += tokenizer.skipped;
         const cut = tokenizer.cut(pos);
+        if (cut === 'end' && result.some(record => record.length > 1)) result.length -= empties;
         if (cut === 'needMore' || cut === 'end') break;
         if (cut === 'malformed') {
             let reason: string;
@@ -438,14 +525,15 @@ function recordsOf(bytes: Uint8Array, separator: number, eof: boolean, records: 
         }
         const fields: string[] = [];
         for (let f = 0; f < tokenizer.fieldCount; f++) {
-            const start = tokenizer.start(f);
-            const text = decoding.strict(bytes.subarray(start, start + tokenizer.length(f)));
+            const at = tokenizer.start(f);
+            const text = decoding.strict(bytes.subarray(at, at + tokenizer.length(f)));
             if (text === undefined) {
                 throw new SnapshotError(`Line ${grouped(line)}: the text is not valid ${decoding.name}; if the file is in another encoding, `
                     + "say which in the suggestion's options.");
             }
-            fields.push((tokenizer.flags(f) & doubled) === 0 ? text : text.replaceAll('""', '"'));
+            fields.push((tokenizer.flags(f) & doubled) === 0 ? text : text.replaceAll(quote + quote, quote));
         }
+        empties = tokenizer.isEmptyLine ? empties + 1 : 0;
         result.push(fields);
         line += 1 + tokenizer.breaks;
         pos = tokenizer.next;
@@ -791,6 +879,7 @@ function shown(separator: CsvSeparator): string {
         case 'comma': return 'a comma';
         case 'tab': return 'a tab';
         case 'semicolon': return 'a semicolon';
+        case 'pipe': return 'a pipe';
         default: return separator satisfies never;
     }
 }
@@ -835,7 +924,18 @@ function named(values: readonly Value[]): string {
 }
 
 function rowsNamed(rows: readonly number[]): string {
-    const shownRows = rows.slice(0, maxNamed).map(String);
-    if (rows.length > maxNamed) shownRows.push(`${grouped(rows.length - maxNamed)} more`);
-    return (rows.length === 1 ? 'Row ' : 'Rows ') + joinedAnd(shownRows);
+    return placesNamed('Row', rows);
+}
+
+function placesNamed(what: 'Row' | 'Line', places: readonly number[]): string {
+    const shownPlaces = places.slice(0, maxNamed).map(String);
+    if (places.length > maxNamed) shownPlaces.push(`${grouped(places.length - maxNamed)} more`);
+    return `${what}${places.length === 1 ? '' : 's'} ${joinedAnd(shownPlaces)}`;
+}
+
+/** Where the first line of `bytes` ends, its line break left out. */
+function endOfLine(bytes: Uint8Array): number {
+    let at = 0;
+    while (at < bytes.length && bytes[at] !== cr && bytes[at] !== lf) at++;
+    return at;
 }

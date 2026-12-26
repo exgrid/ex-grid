@@ -1,0 +1,450 @@
+{
+  "about": "A Chart Spec whose rows at a position are the values of one box (ADR-0907): the figures it computes, what its whiskers reach, a split, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "daily": {
+      "desk": ["Rates", "Rates", "Rates", "Rates", "Rates", "Rates", "Credit", "Credit", "Rates", "Rates", "Credit", "FX"],
+      "year": ["2025", "2025", "2025", "2025", "2025", "2025", "2025", "2025", "2026", "2026", "2026", "2026"],
+      "book": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2],
+      "usd": [3, 1, null, 2, 100, 2, 5, 7, 4, 6, 8, null],
+      "day": [
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-01-31"},
+        {"date": "2026-02-28"},
+        {"date": "2026-02-28"},
+        {"date": "2026-02-28"},
+        {"date": "2026-02-28"}
+      ],
+      "note": ["n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n", "n"]
+    },
+    "limit": {"desk": ["Rates", "Credit", "FX"], "limit": [50, 20, 10]},
+    "none": {"desk": [], "usd": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0907: every row at a position is a value of its box",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX"]},
+        {"at": "definition.series.0.distribution.boxes", "map": "x", "is": [0, 1, 2]},
+        {"at": "definition.series.0.distribution.boxes", "map": "median", "is": [3, 7, null]},
+        {"at": "definition.series.0.distribution.boxes", "map": "lowerQuartile", "is": [2, 6, null]},
+        {"at": "definition.series.0.distribution.boxes", "map": "upperQuartile", "is": [5, 7.5, null]},
+        {"at": "definition.series.0.distribution.boxes", "map": "low", "is": [1, 5, null]},
+        {"at": "definition.series.0.distribution.boxes", "map": "high", "is": [6, 8, null]},
+        {"at": "definition.series.0.distribution.boxes.0.beyond", "is": [100]},
+        {"at": "definition.series.0.distribution.boxes", "map": "count", "is": [7, 3, null]},
+        {"at": "definition.series.0.distribution.missing", "is": 2},
+        {"at": "definition.series.0.distribution.whiskers", "is": "the last value within 1.5 times the box's length"},
+        {"at": "definition.series.0.kind", "is": "distribution"}
+      ]
+    },
+    {
+      "name": "ADR-0907: the whiskers reach the extremes where it says so",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": "extremes"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.distribution.whiskers", "is": "the lowest and the highest value"},
+        {"at": "definition.series.0.distribution.boxes", "map": "high", "is": [100, 8, null]},
+        {"at": "definition.series.0.distribution.boxes.0.beyond", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0907: or two percentiles",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": [5, 95]}]
+      },
+      "expect": [
+        {"at": "definition.series.0.distribution.whiskers", "is": "percentiles 5 and 95"},
+        {"at": "definition.series.0.distribution.boxes.1.low", "is": 5.2},
+        {"at": "definition.series.0.distribution.boxes.1.beyond", "is": [5, 8]}
+      ]
+    },
+    {
+      "name": "ADR-0907: percentiles may have places, and be the ends",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": [0, 97.5]}]
+      },
+      "expect": [
+        {"at": "definition.series.0.distribution.whiskers", "is": "percentiles 0 and 97.5"},
+        {"at": "definition.series.0.distribution.boxes.1.low", "is": 5}
+      ]
+    },
+    {
+      "name": "ADR-0907: a split makes a series of each value, a colour each",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "split": "year"}]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["2025", "2026"]},
+        {"at": "definition.series.0.distribution.boxes", "map": "x", "is": [0, 1]},
+        {"at": "definition.series.0.distribution.boxes", "map": "median", "is": [2, 6]},
+        {"at": "definition.series.1.distribution.boxes", "map": "x", "is": [0, 1, 2]},
+        {"at": "definition.series.1.distribution.boxes", "map": "median", "is": [5, 8, null]},
+        {"at": "definition.series.0.distribution.missing", "is": 1},
+        {"at": "definition.series.1.distribution.missing", "is": 1},
+        {"at": "definition.series.1.keys.colour", "isNot": null}
+      ]
+    },
+    {
+      "name": "ADR-0907: the positions may be dates",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "day", "y": "usd"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.distribution.boxes", "count": true, "is": 2},
+        {"at": "definition.series.0.distribution.boxes", "map": "count", "is": [7, 3]}
+      ]
+    },
+    {
+      "name": "ADR-0907: or numbers",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "numbers"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "book", "y": "usd"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.distribution.boxes", "map": "x", "is": [1, 2]},
+        {"at": "definition.series.0.distribution.boxes", "map": "median", "is": [3, 6]}
+      ]
+    },
+    {
+      "name": "ADR-0907: a limit is a line over the boxes",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd"},
+          {"id": "l", "name": "Limit", "kind": "level", "data": "limit", "x": "desk", "y": "limit"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "kind", "is": ["distribution", "level"]},
+        {"at": "definition.series.1.points", "map": "y", "is": [50, 20, 10]}
+      ]
+    },
+    {
+      "name": "ADR-0907: a down axis lays the boxes",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "down": true},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd"}]
+      },
+      "expect": [
+        {"at": "definition.axis.down", "is": true},
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX"]},
+        {"at": "definition.series.0.distribution.boxes", "map": "median", "is": [3, 7, null]}
+      ]
+    },
+    {
+      "name": "ADR-0907: no rows are no boxes",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "none", "x": "desk", "y": "usd"}]
+      },
+      "expect": [{"at": "definition.series.0.distribution.boxes", "empty": true}]
+    },
+    {
+      "name": "ADR-0907: whiskers of another kind are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "l", "name": "Limit", "kind": "level", "data": "limit", "x": "desk", "y": "limit", "whiskers": "extremes"}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers belongs to a distribution, whose boxes have them; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0907: a rule it does not know is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": "fences"}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length."
+      }
+    },
+    {
+      "name": "ADR-0907: one percentile is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": [5]}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length."
+      }
+    },
+    {
+      "name": "ADR-0907: percentiles inside the box are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": [30, 95]}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length."
+      }
+    },
+    {
+      "name": "ADR-0907: percentiles in the other order are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": [95, 5]}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length."
+      }
+    },
+    {
+      "name": "ADR-0907: percentiles in words are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "whiskers": ["5", "95"]}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length."
+      }
+    },
+    {
+      "name": "ADR-0907: a name a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "label": "note"}]
+      },
+      "refused": {"path": "series[0].label", "message": "series[0].label names one row, and a box stands for every row at its position."}
+    },
+    {
+      "name": "ADR-0907: a key a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "key": "note"}]
+      },
+      "refused": {"path": "series[0].key", "message": "series[0].key names one row, and a box stands for every row at its position."}
+    },
+    {
+      "name": "ADR-0907: a colour a row is refused, saying what to write instead",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "colour": {"column": "year"}}]
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour is read a row at a time, and a box stands for every row at its position: name the column in split, and each of its values has boxes of its own."
+      }
+    },
+    {
+      "name": "ADR-0907: a size a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "size": {"column": "usd"}}]
+      },
+      "refused": {"path": "series[0].size", "message": "series[0].size is read a row at a time, and a box stands for every row at its position."}
+    },
+    {
+      "name": "ADR-0907: a tooltip a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "tooltip": ["note"]}]
+      },
+      "refused": {
+        "path": "series[0].tooltip",
+        "message": "series[0].tooltip is read a row at a time, and a box stands for every row at its position: its tooltip gives its five figures."
+      }
+    },
+    {
+      "name": "ADR-0907: Point Labels are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "data": "daily",
+            "x": "desk",
+            "y": "usd",
+            "pointLabels": {"at": ["last"]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].pointLabels", "message": "series[0].pointLabels writes one value beside a point, and a box has five."}
+    },
+    {
+      "name": "ADR-0907: a line's pattern is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "line": "dashed"}]
+      },
+      "refused": {"path": "series[0].line", "message": "series[0].line is a line's pattern, and a distribution draws none."}
+    },
+    {
+      "name": "ADR-0907: a marker is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "marker": "square"}]
+      },
+      "refused": {"path": "series[0].marker", "message": "series[0].marker is a point's shape, and a distribution draws boxes."}
+    },
+    {
+      "name": "ADR-0907: a forecast is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "data": "daily",
+            "x": "desk",
+            "y": "usd",
+            "forecast": {"column": "year", "values": ["2026"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind \"distribution\" is none of these."
+      }
+    },
+    {
+      "name": "ADR-0907: a stack is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd", "stack": "Desks"}]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack belongs to an amount or a level: a distribution added to another is no quantity."
+      }
+    },
+    {
+      "name": "ADR-0907: text in the values is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "note"}]
+      },
+      "refused": {"path": "series[0].y", "message": "series[0].y: row 1 of \"daily\" holds \"n\", which is not a number."}
+    },
+    {
+      "name": "ADR-0907: no y is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk"}]
+      },
+      "refused": {"path": "series[0].y", "message": "series[0].y is missing: the column it is read from."}
+    },
+    {
+      "name": "ADR-0907: an order by value is refused, for a box is not one",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "order": {}},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd"}]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order arranges the names of amounts, levels and spans, which have one value at each to go by, and series[0] is of kind \"distribution\"."
+      }
+    },
+    {
+      "name": "ADR-0907: a heat map is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "desk", "y": "usd"}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"distribution\" is no value a cell: the rows of a heat map are of kind amount or level."
+      }
+    },
+    {
+      "name": "ADR-0907: bins are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "numbers", "bins": {"width": 5}},
+        "series": [{"id": "p", "name": "Daily P&L", "kind": "distribution", "data": "daily", "x": "usd", "y": "usd"}]
+      },
+      "refused": {
+        "path": "axis.bins",
+        "message": "axis.bins counts the rows of an amount in each bin, and the chart has none: a histogram is a series of kind amount that names data and x, and no y."
+      }
+    }
+  ]
+}

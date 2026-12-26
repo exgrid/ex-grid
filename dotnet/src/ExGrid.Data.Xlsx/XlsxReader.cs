@@ -28,7 +28,7 @@ public sealed class XlsxReader : IDisposable
         this.package = package;
         Options = options;
         pacer = new Pacer(options, cancellationToken);
-        var workbookPart = WorkbookPart(package);
+        (var workbookPart, HasMacros) = WorkbookPart(package);
         var rels = Relationships(package, workbookPart);
         var (sheets, active, date1904, names) = ReadWorkbook(package, workbookPart, rels);
         Sheets = sheets;
@@ -38,7 +38,7 @@ public sealed class XlsxReader : IDisposable
         WorkbookPartName = workbookPart;
         string? Target(string type) => rels.Values.FirstOrDefault(r => r.Type == type).Target;
         sharedStringsPart = Target(Names.SharedStringsType);
-        Styles = Target(Names.StylesType) is { } styles ? StylesReader.Read(package, styles) : XlsxStyles.Default;
+        (Styles, DifferentialFormats) = Target(Names.StylesType) is { } styles ? StylesReader.Read(package, styles) : (XlsxStyles.Default, []);
         var themePart = Target(Names.ThemeType);
         Theme = themePart is null ? XlsxTheme.Office : ReadTheme(package, themePart);
         HasTheme = themePart is not null;
@@ -49,8 +49,8 @@ public sealed class XlsxReader : IDisposable
     /// <summary>
     /// Opens the workbook in <paramref name="stream"/>, reading its workbook part, shared strings, styles and theme, or
     /// refuses it by name (<see cref="XlsxException"/>). A stream that cannot seek — a browser's file, a request body — is
-    /// copied into memory first, as far as <see cref="XlsxReadOptions.MaxUncompressedBytes"/> allows. The reader owns the
-    /// stream from here, and disposes it.
+    /// copied into memory first, as far as <see cref="XlsxReadOptions.MaxUncompressedBytes"/> allows, and so is a file protected
+    /// with a password (<see cref="XlsxReadOptions.Password"/>), decrypted. The reader owns the stream from here, and disposes it.
     /// </summary>
     /// <param name="stream">The file, from its current position.</param>
     /// <param name="options">The limits, progress and pacing; null for the defaults.</param>
@@ -68,17 +68,26 @@ public sealed class XlsxReader : IDisposable
             var got = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
             if (Sniff.IsOle(head.AsSpan(0, got)))
             {
-                // Only the compound file's header, the FAT sectors its directory's chain passes through and the directory
-                // are read: a stream that seeks is read where they lie, and one that cannot is read only as far as the
-                // last of them, never past the size limit.
+                // Told apart by the compound file's header, the FAT sectors its directory's chain passes through and the
+                // directory: a stream that seeks is read where they lie, and one that cannot is read only as far as the last of
+                // them, never past the size limit. A protected workbook is then read whole, to be decrypted.
                 var file = stream.CanSeek ? OleFile.Seeking(stream, start) : OleFile.Forward(stream, head.AsMemory(0, got), options.MaxUncompressedBytes);
-                throw await Sniff.ClassifyOleAsync(file, cancellationToken).ConfigureAwait(false);
+                var compound = await CompoundFile.OpenAsync(file, cancellationToken).ConfigureAwait(false);
+                if (compound is null or { EncryptionInfo: null, EncryptedPackage: null })
+                {
+                    throw new XlsxException(XlsxRefusal.Legacy,
+                        "The file is an Excel 97–2003 workbook (.xls), or another Office binary file, not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).");
+                }
+                seekable = await EncryptedWorkbook.DecryptAsync(compound, options, cancellationToken).ConfigureAwait(false);
+                await stream.DisposeAsync().ConfigureAwait(false);
+                got = await seekable.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                start = 0;
             }
             if (!Sniff.IsZip(head.AsSpan(0, got)))
                 throw new XlsxException(XlsxRefusal.NotAZip, got == 0 ? "The file is empty." : "The file is not a zip package, so it is not an .xlsx.");
-            if (stream.CanSeek)
+            if (seekable.CanSeek)
             {
-                stream.Position = start;
+                seekable.Position = start;
             }
             else
             {
@@ -129,11 +138,20 @@ public sealed class XlsxReader : IDisposable
     /// <summary>The styles, as far as ADR-0330 §4 carries them; <see cref="XlsxStyles.Default"/> when the package has no styles part.</summary>
     public XlsxStyles Styles { get; }
 
+    /// <summary>The styles' differential formats, in their order, which a worksheet's conditional formats name by index.</summary>
+    internal IReadOnlyList<DifferentialFormatRead> DifferentialFormats { get; }
+
     /// <summary>The theme's colours; <see cref="XlsxTheme.Office"/> when the package has no theme part (<see cref="HasTheme"/>).</summary>
     public XlsxTheme Theme { get; }
 
     /// <summary>Whether the package has a theme part of its own.</summary>
     public bool HasTheme { get; }
+
+    /// <summary>
+    /// Whether the file holds macros: a VBA project, as an <c>.xlsm</c> does. It is never opened, run or handed on; the
+    /// workbook is read as it would be saved without it (ADR-1005).
+    /// </summary>
+    public bool HasMacros { get; }
 
     /// <summary>Every part the package holds, by name, as <c>xl/comments1.xml</c>: what else it holds than what is read.</summary>
     public IEnumerable<string> Parts => package.PartNames;
@@ -162,6 +180,38 @@ public sealed class XlsxReader : IDisposable
     }
 
     /// <summary>
+    /// The Excel Tables on the worksheet at <paramref name="index"/>, in the order its relationships list them; none for a
+    /// sheet that is not a worksheet. Read apart from its cells, and at any time.
+    /// </summary>
+    /// <param name="index">The sheet's index into <see cref="Sheets"/>.</param>
+    public IReadOnlyList<XlsxTableRead> ReadTables(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Sheets.Count);
+        var sheet = Sheets[index];
+        if (sheet.Part is null)
+            return [];
+        var tables = new List<XlsxTableRead>();
+        foreach (var (type, target) in Relationships(package, sheet.Part).Values)
+        {
+            if (type != Names.TableType)
+                continue;
+            using var xml = package.OpenXml(target)
+                ?? throw new XlsxException(XlsxRefusal.Malformed, "The worksheet names a table part the package does not hold.", target, sheet.Name);
+            try
+            {
+                xml.MoveToContent();
+                tables.Add(TableRead.Of(WholeElement.Read(xml), target, sheet.Name));
+            }
+            catch (XmlException e)
+            {
+                throw package.Refuse(e, target);
+            }
+        }
+        return tables;
+    }
+
+    /// <summary>
     /// Reads the worksheet at <paramref name="index"/> whole: its columns, its cells and what else it holds. For a sheet
     /// that is small, or a test; a large one is read a batch at a time through <see cref="OpenSheet"/>.
     /// </summary>
@@ -181,7 +231,24 @@ public sealed class XlsxReader : IDisposable
         {
             HiddenRowRuns = [.. reader.HiddenRowRuns],
             RowOutlineRuns = [.. reader.RowOutlineRuns],
+            RowHeights = [.. reader.RowHeights],
         };
+    }
+
+    /// <summary>
+    /// Reads what the worksheet at <paramref name="index"/> says about its cells beside their values: its Notes and its threaded comments,
+    /// which stand in parts of their own. None of it refuses the file: a part of them that is not well-formed, and a comment on no cell,
+    /// is named in what is given and left out. A part past a limit refuses, as every part does.
+    /// </summary>
+    /// <param name="index">The sheet's index into <see cref="Sheets"/>.</param>
+    public XlsxCommentsRead ReadComments(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Sheets.Count);
+        var sheet = Sheets[index];
+        if (sheet.Part is null)
+            throw new InvalidOperationException($"The sheet '{sheet.Name}' is not a worksheet and holds no cells.");
+        return CommentsRead.Of(package, sheet.Part, WorkbookPartName);
     }
 
     /// <summary>Disposes the package and its stream.</summary>
@@ -223,23 +290,26 @@ public sealed class XlsxReader : IDisposable
             if (n == 0)
                 break;
             if (memory.Length + n > limit)
-            {
-                throw new XlsxException(XlsxRefusal.TooLarge, string.Create(CultureInfo.InvariantCulture,
-                    $"The file is larger than the {limit:N0} uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."));
-            }
+                throw LargerThan(limit);
             memory.Write(buffer, 0, n);
         }
         memory.Position = 0;
         return memory;
     }
 
-    private readonly record struct Relationship(string Type, string Target);
+    internal static XlsxException LargerThan(long limit)
+        => new(XlsxRefusal.TooLarge, string.Create(CultureInfo.InvariantCulture,
+            $"The file is larger than the {limit:N0} uncompressed bytes a read is allowed (XlsxReadOptions.MaxUncompressedBytes)."));
 
-    /// <summary>The workbook part, from the content types and the package's relationships; refused by name when the
-    /// package is not a plain transitional workbook.</summary>
-    private static string WorkbookPart(Package package)
+    internal readonly record struct Relationship(string Type, string Target);
+
+    /// <summary>The workbook part, from the content types and the package's relationships, and whether the package holds
+    /// macros beside it; refused by name when the package is not a transitional workbook.</summary>
+    private static (string Part, bool HasMacros) WorkbookPart(Package package)
     {
         var (defaults, overrides) = ReadContentTypes(package);
+        string ContentTypeOf(string name) => overrides.TryGetValue(name, out var o) ? o
+            : defaults.TryGetValue(Path.GetExtension(name).TrimStart('.'), out var d) ? d : "";
         var root = Relationships(package, "");
         var office = root.Values.FirstOrDefault(r => r.Type.EndsWith("/officeDocument", StringComparison.Ordinal));
         if (office.Type is null)
@@ -251,20 +321,18 @@ public sealed class XlsxReader : IDisposable
         if (office.Type.StartsWith(Names.StrictPrefix, StringComparison.Ordinal))
             throw Strict();
         var part = office.Target;
-        var contentType = overrides.TryGetValue(part, out var o) ? o
-            : defaults.TryGetValue(Path.GetExtension(part).TrimStart('.'), out var d) ? d : "";
+        var contentType = ContentTypeOf(part);
         if (contentType == Names.BinaryContent || part.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
         {
             throw new XlsxException(XlsxRefusal.Binary,
                 "The file is an Excel Binary Workbook (.xlsb), not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).", part);
         }
-        if (contentType.Contains("macroEnabled", StringComparison.OrdinalIgnoreCase)
-            || overrides.Values.Concat(defaults.Values).Any(t => t == Names.VbaProjectContent))
+        if (contentType == Names.AddInContent)
         {
             throw new XlsxException(XlsxRefusal.MacroEnabled,
-                "The file is a workbook with macros (.xlsm), which is not read. Save it from Excel as an Excel Workbook (.xlsx), which leaves the macros out.", part);
+                "The file is an Excel add-in (.xlam), which holds macros for other workbooks to use, and is not read.", part);
         }
-        if (contentType is not (Names.WorkbookContent or Names.TemplateContent))
+        if (contentType is not (Names.WorkbookContent or Names.TemplateContent or Names.MacroWorkbookContent or Names.MacroTemplateContent))
         {
             throw new XlsxException(XlsxRefusal.NotAWorkbook, string.IsNullOrEmpty(contentType)
                 ? "The package's document has no content type, so it is not an .xlsx."
@@ -272,7 +340,8 @@ public sealed class XlsxReader : IDisposable
         }
         if (!package.Has(part))
             throw new XlsxException(XlsxRefusal.Malformed, "The package names a workbook part it does not hold.", part);
-        return part;
+        // Only that the VBA project is there is looked at: the part itself is never opened (ADR-1005).
+        return (part, package.PartNames.Any(name => ContentTypeOf(name) == Names.VbaProjectContent));
     }
 
     private static XlsxException Strict()
@@ -307,7 +376,7 @@ public sealed class XlsxReader : IDisposable
 
     /// <summary>The relationships of <paramref name="source"/> (the package itself when empty), by id, each target
     /// resolved to a part name.</summary>
-    private static Dictionary<string, Relationship> Relationships(Package package, string source)
+    internal static Dictionary<string, Relationship> Relationships(Package package, string source)
     {
         var dir = source.Length == 0 ? "" : Path.GetDirectoryName(source)!.Replace('\\', '/');
         var part = (dir.Length == 0 ? "" : dir + "/") + "_rels/" + Path.GetFileName(source) + ".rels";
@@ -672,4 +741,10 @@ public sealed record XlsxWorksheet(
 
     /// <summary>The rows in a group, or that mark one collapsed, as runs in order, as <see cref="XlsxSheetReader.RowOutlineRuns"/> gives them; empty for none.</summary>
     public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns { get; init; } = [];
+
+    /// <summary>
+    /// The runs of rows whose height is set by hand, in order, as <see cref="XlsxSheetReader.RowHeights"/> gives them: those
+    /// that set one, and, where the sheet gives every row a height by default, those that say none of their own.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun> RowHeights { get; init; } = [];
 }

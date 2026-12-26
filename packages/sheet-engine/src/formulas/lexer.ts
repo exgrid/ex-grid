@@ -2,14 +2,17 @@
 // decimal separator in every culture (ADR-0047).
 import { columnCount, rowCount, CellAddress } from '../cell-address';
 import { parseFormulaNumber } from '../constant-parser';
-import { isAscii, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase } from '../dotnet';
+import { equalsIgnoreCase, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase } from '../dotnet';
 import { FormulaSyntaxError } from '../formula-syntax-error';
-import { errorValues, type ErrorValue } from '../value';
+import { elementAt } from '../must';
+import { errorValues, Value, type ErrorValue } from '../value';
 import { Reference } from './reference';
+import { readStructured, type StructuredReference } from './structured-reference';
+import { ValueArray } from './value-array';
 
 /** What a token is. */
 export type TokenKind =
-    | 'number' | 'text' | 'error' | 'reference' | 'name' | 'structuredReference' | 'operator'
+    | 'number' | 'text' | 'error' | 'reference' | 'name' | 'optionalName' | 'structuredReference' | 'array' | 'operator'
     | 'leftParenthesis' | 'rightParenthesis' | 'comma' | 'end';
 
 /** One token of a Formula. */
@@ -23,15 +26,17 @@ export interface Token {
     readonly number: number;
     readonly reference: Reference | undefined;
     readonly error: ErrorValue | undefined;
-    /** For a structured reference: the table's name; `text` is the column's. */
-    readonly tableName: string | undefined;
-    /** For `#REF!` written after a Sheet qualifier (`Sheet1!#REF!`): the Sheet's name, unquoted. */
+    /** For an array constant: its Values (ADR-0834). */
+    readonly array: ValueArray | undefined;
+    /** For a structured reference: what it names (ADR-0049, ADR-0833). */
+    readonly structured: StructuredReference | undefined;
+    /** For `#REF!` written after a Sheet qualifier (`Sheet1!#REF!`), and for a name after one (`Sheet1!Rate`): the Sheet's name, unquoted. */
     readonly sheetName: string | undefined;
 }
 
 function token(kind: TokenKind, position: number, text: string, afterSpace: boolean, parts: Partial<Token> = {}): Token {
     return {
-        kind, position, text, afterSpace, length: 0, number: 0, reference: undefined, error: undefined, tableName: undefined, sheetName: undefined,
+        kind, position, text, afterSpace, length: 0, number: 0, reference: undefined, error: undefined, structured: undefined, array: undefined, sheetName: undefined,
         ...parts,
     };
 }
@@ -43,10 +48,14 @@ const bare = String.raw`(?=[\0-\uFFFF])[\p{L}_](?:(?=[\0-\uFFFF])[\p{L}0-9_.])*`
 /** A Sheet's name before its `!`: quoted, or bare where it is letters of any script, digits, `_` and `.` (ADR-0831). */
 export const sheetPart = String.raw`'(?:[^']|'')+'|${bare}`;
 const placePart = String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
-    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`;
+    + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))`;
+const afterPlace = String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.?\\(\[!:$])`;
 
 /** A Reference: an optional Sheet qualifier, then a cell, a rectangle, whole columns or whole rows. */
-const referencePattern = new RegExp(`(?:(?<sheet>${sheetPart})!)?${placePart}`, 'ydu');
+const referencePattern = new RegExp(`(?:(?<sheet>${sheetPart})!)?${placePart}${afterPlace}`, 'ydu');
+
+/** A cell before a range operator whose other side is no address: `A1` in `A1:INDEX(A:A,5)` (ADR-0834). */
+const rangeStartPattern = new RegExp(String.raw`(?:(?<sheet>${sheetPart})!)?(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)`, 'ydu');
 
 /**
  * A 3D Reference's span before its `!` (ADR-0331 §7): `Sheet1:Sheet3!`, or quoted whole, `'Q1 Sales:Sheet3'!`,
@@ -57,11 +66,12 @@ const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+)
 /** `Sheet1!#REF!`: a qualified Reference whose cells were deleted, as Excel writes it. */
 const qualifiedRefErrorPattern = new RegExp(`(?<sheet>${sheetPart})!#REF!`, 'iyu');
 
+/** `Sheet1!Rate`: a Sheet's own Defined Name, or the Workbook's read through a Sheet (ADR-0832). */
+const qualifiedNamePattern = new RegExp(String.raw`(?<sheet>${sheetPart})!(?=(?=[\0-\uFFFF])[\p{L}_\\])`, 'yu');
+
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
-const namePattern = /[A-Za-z_\\][A-Za-z0-9_.]*/y;
-
-const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
+const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', ':', '@'];
 
 /** The largest number constant a Formula may hold: 9.99999999999999E+307, as Microsoft documents Excel's. */
 const largestConstant = 9.99999999999999e307;
@@ -71,6 +81,11 @@ function stickyMatch(pattern: RegExp, text: string, at: number): RegExpExecArray
     return pattern.exec(text);
 }
 
+/** The Reference's match at `at`: whole, or the start of a range the range operator computes. */
+function matchAt(formula: string, at: number): RegExpExecArray | null {
+    return stickyMatch(referencePattern, formula, at) ?? stickyMatch(rangeStartPattern, formula, at);
+}
+
 function groupsOf(match: RegExpExecArray): Record<string, string | undefined> {
     if (match.groups === undefined) throw new Error('Internal: a pattern with named groups matched without them.');
     return match.groups;
@@ -78,7 +93,7 @@ function groupsOf(match: RegExpExecArray): Record<string, string | undefined> {
 
 /**
  * A name, which may hold a letter of any script (`名前`, `é`; ADR-0181, ADR-0831), read as .NET's
- * `[\p{L}_\\][\p{L}0-9_.]*` reads it: a letter judged per UTF-16 unit. Its length, or 0 where none starts.
+ * `[\p{L}_\\][\p{L}0-9_.?\\]*` reads it: a letter judged per UTF-16 unit. Its length, or 0 where none starts.
  */
 function wideNameLength(formula: string, at: number): number {
     const first = formula.charCodeAt(at);
@@ -86,18 +101,10 @@ function wideNameLength(formula: string, at: number): number {
     let i = at + 1;
     while (i < formula.length) {
         const c = formula.charCodeAt(i);
-        if (!(isLetter(c) || isAsciiDigit(c) || c === 0x5f || c === 0x2e)) break;
+        if (!(isLetter(c) || isAsciiDigit(c) || c === 0x5f || c === 0x2e || c === 0x3f || c === 0x5c)) break;
         i++;
     }
     return i - at;
-}
-
-/** Where the first character outside ASCII stands in `text`, or −1. */
-function firstWide(text: string): number {
-    for (let i = 0; i < text.length; i++) {
-        if (!isAscii(text.charCodeAt(i))) return i;
-    }
-    return -1;
 }
 
 /**
@@ -108,9 +115,18 @@ export function isFormulaWhitespace(c: string): boolean {
     return c === ' ' || c === '\n' || c === '\r';
 }
 
+/** What stands after the name of a `LAMBDA`'s parameter in brackets: what the function computes comes last, so a comma does. */
+const optionalEndPattern = /\][ \n\r]*,/y;
+
+function isLambda(before: Token | undefined): boolean {
+    return before?.kind === 'name' && before.sheetName === undefined && equalsIgnoreCase(before.text, 'LAMBDA');
+}
+
 /** The Formula's tokens from `start`, ending with an `end` token; a Formula that cannot be read is a `FormulaSyntaxError`. */
 export function tokenize(formula: string, start: number): Token[] {
     const tokens: Token[] = [];
+    // For each parenthesis open here, whether a LAMBDA's arguments stand in it.
+    const lambdas: boolean[] = [];
     let i = start;
     for (;;) {
         let afterSpace = false;
@@ -157,9 +173,27 @@ export function tokenize(formula: string, start: number): Token[] {
             continue;
         }
 
+        if (c === '{') {
+            const { array, after } = readArray(formula, i);
+            tokens.push(token('array', i, formula.slice(i, after), afterSpace, { array, length: after - i }));
+            i = after;
+            continue;
+        }
+
         if (c === '(' || c === ')' || c === ',') {
+            if (c === '(') lambdas.push(!afterSpace && isLambda(tokens.at(-1)));
+            else if (c === ')') lambdas.pop();
             tokens.push(token(c === '(' ? 'leftParenthesis' : c === ')' ? 'rightParenthesis' : 'comma', i, c, afterSpace, { length: 1 }));
             i++;
+            continue;
+        }
+
+        // [y]: a LAMBDA's parameter a call may leave out (ADR-0845), which more arguments follow. Its text is the name. Anywhere
+        // else it is a column of the table the Formula stands in (ADR-0833).
+        const optional = c === '[' && lambdas.at(-1) === true ? wideNameLength(formula, i + 1) : 0;
+        if (optional > 0 && stickyMatch(optionalEndPattern, formula, i + 1 + optional) !== null) {
+            tokens.push(token('optionalName', i, formula.slice(i + 1, i + 1 + optional), afterSpace, { length: optional + 2 }));
+            i += optional + 2;
             continue;
         }
 
@@ -186,7 +220,7 @@ export function tokenize(formula: string, start: number): Token[] {
             continue;
         }
 
-        const referenceMatch = stickyMatch(referencePattern, formula, i);
+        const referenceMatch = matchAt(formula, i);
         const parsed = referenceMatch === null ? undefined : referenceOf(referenceMatch);
         if (referenceMatch !== null && parsed !== undefined) {
             // A1#: the Spill Range of the Formula in A1, written after one cell only (ADR-0125).
@@ -212,22 +246,35 @@ export function tokenize(formula: string, start: number): Token[] {
             continue;
         }
 
+        const qualifier = stickyMatch(qualifiedNamePattern, formula, i);
+        if (qualifier !== null) {
+            const at = i + qualifier[0].length;
+            const end = at + wideNameLength(formula, at);
+            // Neither a function nor a table is a Sheet's.
+            const after = formula.charAt(end);
+            if (after !== '(' && after !== '[') {
+                tokens.push(token('name', i, formula.slice(at, end), afterSpace, { sheetName: unquoteSheet(groupText(groupsOf(qualifier), 'sheet')), length: end - i }));
+                i = end;
+                continue;
+            }
+        }
+
         const nameLength = wideNameLength(formula, i);
         if (nameLength > 0) {
             const name = formula.slice(i, i + nameLength);
             const end = i + nameLength;
             if (end < formula.length && formula.charAt(end) === '[') {
-                // A Linked Table's name is ASCII (ADR-0049): a wider one is no structured reference.
-                const wide = firstWide(name);
-                if (wide >= 0) throw new FormulaSyntaxError(formula, i + wide, `'${formula.charAt(i + wide)}' is not part of the formula syntax ExSheet reads.`);
-                const column = structuredColumn(formula, end);
-                if (column.refusal !== undefined) throw new FormulaSyntaxError(formula, column.refusal.position, column.refusal.reason);
-                tokens.push(token('structuredReference', i, column.column, afterSpace, { tableName: name, length: column.after - i }));
-                i = column.after;
+                i = structuredToken(formula, i, end, afterSpace, tokens);
                 continue;
             }
             tokens.push(token('name', i, name, afterSpace, { length: nameLength }));
             i = end;
+            continue;
+        }
+
+        // The table a Formula stands in, unnamed: [@Revenue] (ADR-0833).
+        if (c === '[') {
+            i = structuredToken(formula, i, i, afterSpace, tokens);
             continue;
         }
 
@@ -242,38 +289,83 @@ export function tokenize(formula: string, start: number): Token[] {
     }
 }
 
-/** A structured reference's column read, or where and why it cannot be. */
-type StructuredColumn =
-    | { readonly column: string; readonly after: number; readonly refusal?: undefined }
-    | { readonly column?: undefined; readonly after?: undefined; readonly refusal: { readonly position: number; readonly reason: string } };
-
 /**
- * Reads `[Column]` or `[[Column]]`, with `'` escaping the next character, as Excel's structured references do.
- * Other structured forms (`#All`, `@`, column ranges) are not read.
+ * Reads the array constant that opens at `at` (ADR-0834): numbers, text, booleans and Error Values, `,` between columns and
+ * `;` between rows, every row as long as the first. Excel takes nothing else in one: no Reference, name, sum or `%`.
  */
-function structuredColumn(formula: string, open: number): StructuredColumn {
-    const doubled = open + 1 < formula.length && formula.charAt(open + 1) === '[';
-    let i = open + (doubled ? 2 : 1);
-    let column = '';
+function readArray(formula: string, at: number): { readonly array: ValueArray; readonly after: number } {
+    const rows: Value[][] = [[]];
+    let i = at + 1;
+    const refuse = (reason: string): FormulaSyntaxError => new FormulaSyntaxError(formula, i, reason);
+    const skip = (): void => {
+        while (i < formula.length && isFormulaWhitespace(formula.charAt(i))) i++;
+    };
     for (;;) {
-        if (i >= formula.length) return { refusal: { position: open, reason: 'the structured reference has no closing bracket.' } };
+        skip();
+        elementAt(rows, rows.length - 1).push(element());
+        skip();
         const c = formula.charAt(i);
-        if (c === "'" && i + 1 < formula.length) {
-            column += formula.charAt(i + 1);
-            i += 2;
+        if (c !== ',' && c !== ';' && c !== '}') throw refuse(i >= formula.length ? 'the array constant has no closing brace.' : `'${c}' is not expected in an array constant.`);
+        i++;
+        if (c === ',') continue;
+        const width = elementAt(rows, 0).length;
+        if (elementAt(rows, rows.length - 1).length !== width) throw refuse('every row of an array constant holds as many values.');
+        if (c === ';') {
+            rows.push([]);
             continue;
         }
-        if (c === '[' || c === '#' || c === '@') return { refusal: { position: i, reason: 'only a Table[Column] structured reference is read.' } };
-        if (c === ']') break;
-        column += c;
+        if (rows.length > rowCount || width > columnCount) throw refuse('the array constant is larger than a Sheet.');
+        const array = new ValueArray(rows.length, width);
+        rows.forEach((row, r) => { row.forEach((value, column) => { array.set(r, column, value); }); });
+        return { array, after: i };
+    }
+
+    function element(): Value {
+        const c = formula.charAt(i);
+        if (c === '"') {
+            const close = closingQuote(formula, i);
+            if (close === undefined) throw refuse('the text has no closing quotation mark.');
+            const text = formula.slice(i + 1, close).replaceAll('""', '"');
+            i = close + 1;
+            return Value.fromText(text);
+        }
+        const error = c === '#' ? errorValues.slice(0, 7).find(e => startsWithAtIgnoreCase(formula, i, e)) : undefined;
+        if (error !== undefined) {
+            i += error.length;
+            return Value.fromError(error);
+        }
+        for (const truth of [true, false]) {
+            const word = truth ? 'TRUE' : 'FALSE';
+            if (!startsWithAtIgnoreCase(formula, i, word) || wideNameLength(formula, i) !== word.length) continue;
+            i += word.length;
+            return Value.fromBoolean(truth);
+        }
+        const negative = c === '-';
+        const number = stickyMatch(numberPattern, formula, negative ? i + 1 : i);
+        if (number === null) throw refuse('an array constant holds only numbers, text, TRUE, FALSE and Error Values.');
+        const value = parseFormulaNumber(number[0]);
+        if (!Number.isFinite(value) || value > largestConstant) throw refuse('the number is too large.');
+        i += number[0].length + Number(negative);
+        return Value.fromNumber(negative ? -value : value);
+    }
+}
+
+/** Where the text that opens at `at` closes, a doubled quotation mark being one of its characters; `undefined` where it does not. */
+function closingQuote(formula: string, at: number): number | undefined {
+    for (let i = at + 1; i < formula.length; i++) {
+        if (formula.charAt(i) !== '"') continue;
+        if (formula.charAt(i + 1) !== '"') return i;
         i++;
     }
-    if (doubled) {
-        if (i + 1 >= formula.length || formula.charAt(i + 1) !== ']') return { refusal: { position: i, reason: 'only a Table[Column] structured reference is read.' } };
-        i++;
-    }
-    if (column.length === 0) return { refusal: { position: open, reason: 'the structured reference names no column.' } };
-    return { column, after: i + 1 };
+    return undefined;
+}
+
+/** Reads the structured reference that starts at `at`, its brackets opening at `open`, into `tokens`; where it ends. */
+function structuredToken(formula: string, at: number, open: number, afterSpace: boolean, tokens: Token[]): number {
+    const read = readStructured(formula, open, formula.slice(at, open));
+    if (read.refusal !== undefined) throw new FormulaSyntaxError(formula, read.refusal.position, read.refusal.reason);
+    tokens.push(token('structuredReference', at, formula.slice(at, read.after), afterSpace, { structured: read.reference, length: read.after - at }));
+    return read.after;
 }
 
 /** One part of a matched Reference: its text, and where it stands in the text it was found in. */
@@ -298,7 +390,7 @@ export interface ReferenceMatch {
  * `cc2` for whole columns and `rr1`, `rr2` for whole rows. Nothing that `tokenize` would not read as a Reference.
  */
 export function matchReference(formula: string, at: number): ReferenceMatch | undefined {
-    const match = stickyMatch(referencePattern, formula, at);
+    const match = matchAt(formula, at);
     if (match === null || referenceOf(match) === undefined) return undefined;
     const indices = match.indices?.groups;
     if (indices === undefined) throw new Error('Internal: the Reference pattern is matched with its indices.');
@@ -318,17 +410,14 @@ export function readReference(formula: string, at: number): { reference: Referen
 }
 
 /**
- * The structured reference written at `at` — `Table[Column]` or `Table[[Column]]` — as `tokenize` reads one
- * there: the table's name as written, the column's with its `'` escapes read, and how many characters it
- * spans. `undefined` where it reads none, or reads a form it refuses (`#All`, `@`).
+ * The structured reference written at `at` as `tokenize` reads one there, and how many characters it spans; `undefined`
+ * where it reads none. One that names no table is read where its `[` stands.
  */
-export function readStructuredReference(formula: string, at: number): { table: string; column: string; length: number } | undefined {
-    const name = stickyMatch(namePattern, formula, at);
-    if (name === null) return undefined;
-    const open = at + name[0].length;
+export function readStructuredReference(formula: string, at: number): { reference: StructuredReference; length: number } | undefined {
+    const open = at + wideNameLength(formula, at);
     if (open >= formula.length || formula.charAt(open) !== '[') return undefined;
-    const column = structuredColumn(formula, open);
-    return column.refusal === undefined ? { table: name[0], column: column.column, length: column.after - at } : undefined;
+    const read = readStructured(formula, open, formula.slice(at, open));
+    return read.refusal === undefined ? { reference: read.reference, length: read.after - at } : undefined;
 }
 
 /**
@@ -338,7 +427,7 @@ export function readStructuredReference(formula: string, at: number): { table: s
 function readThreeD(formula: string, at: number): { reference: Reference; length: number } | undefined {
     const span = stickyMatch(sheetSpanPattern, formula, at);
     if (span === null) return undefined;
-    const place = stickyMatch(referencePattern, formula, at + span[0].length);
+    const place = matchAt(formula, at + span[0].length);
     if (place === null || groupsOf(place)['sheet'] !== undefined) return undefined;
     const reference = referenceOf(place);
     if (reference === undefined) return undefined;

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using ExSheet.Engine;
 
 namespace ExSheet.Xlsx;
@@ -13,18 +14,23 @@ namespace ExSheet.Xlsx;
 /// currency is a code of the file's own that spells the Workbook culture's currency, so that it means the same amount under
 /// every locale Excel opens it in. A format of the file's own is read as written (<see cref="NumberFormat.TryParseAsWritten(string, out NumberFormat?, out string?)"/>).
 /// A code the engine does not read, or a built-in id whose code follows the computer's locale and that the file does not
-/// spell out, cannot cross, and the file is refused by name: a cell shown in General instead would show a date as
-/// <c>45000</c>, or drop a currency symbol, and look plausible.
+/// spell out, cannot cross, and is kept unread: its cells are marked, because a cell shown in General instead shows a date as
+/// <c>45000</c>, or drops a currency symbol, and looks plausible (ADR-0835). An application may have the file refused by name
+/// instead.
 /// </summary>
 internal static class XlsxNumberFormats
 {
     /// <summary>The first id a styles part gives a format of its own.</summary>
     public const int FirstCustomId = 164;
 
+    /// <summary>What names a built-in format, before its id, whose code the file does not spell out.</summary>
+    private const string UnspelledId = "Number Format ";
+
     /// <summary>
     /// The built-ins whose meaning is fixed, by id, in the engine's invariant codes. 14 and 22 are the engine's built-in short
     /// dates (ECMA-376 spells them <c>mm-dd-yy</c> and <c>m/d/yy h:mm</c>, and Excel shows both in the computer's short-date
-    /// pattern). The currencies 5 to 8 are not here: Excel shows them in the computer's currency.
+    /// pattern). The currencies 5 to 8, 42 and 44 are not here: Excel shows them in the computer's currency. 47 is
+    /// <c>mm:ss.0</c>, as Excel lists and shows it; ECMA-376 prints it with the colon missing.
     /// </summary>
     private static readonly Dictionary<int, string> BuiltIns = new()
     {
@@ -53,9 +59,19 @@ internal static class XlsxNumberFormats
         [40] = "#,##0.00;[Red](#,##0.00)",
         [45] = "mm:ss",
         [46] = "[h]:mm:ss",
-        [47] = "mmss.0",
+        [47] = "mm:ss.0",
         [48] = "##0.0E+0",
         [49] = "@",
+    };
+
+    /// <summary>
+    /// The two built-in accounting formats without a currency, for a file that spells neither: Excel writes the padding about
+    /// them as the computer's locale has it, and the amounts are the same in every locale, so a file's own spelling is read first.
+    /// </summary>
+    private static readonly Dictionary<int, string> Accounting = new()
+    {
+        [41] = "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)",
+        [43] = "_(* #,##0.00_);_(* (#,##0.00);_(* \"-\"??_);_(@_)",
     };
 
     /// <summary>The built-ins the engine shows in the culture's own form; a code of the engine's that spells one, in any case, is it.</summary>
@@ -72,8 +88,13 @@ internal static class XlsxNumberFormats
     public static string WrittenCode(NumberFormat format, System.Globalization.CultureInfo culture) =>
         BuiltInCurrencies.Any(c => string.Equals(c, format.Code, StringComparison.OrdinalIgnoreCase)) ? format.LocalCode(culture) : format.Code;
 
-    /// <summary>The fixed code of the built-in <paramref name="id"/> in the engine's invariant codes, or null for an id whose code follows the computer's locale.</summary>
-    public static string? BuiltInCode(int id) => BuiltIns.GetValueOrDefault(id);
+    /// <summary>
+    /// The code a differential format writes for <paramref name="format"/> (ADR-0770 section 6), which names no built-in by its
+    /// id: a built-in the engine shows in the culture's own form spelled in that form, and any other as a cell format's own code
+    /// (<see cref="WrittenCode"/>).
+    /// </summary>
+    public static string DifferentialCode(NumberFormat format, System.Globalization.CultureInfo culture) =>
+        BuiltInId(format) is { } id && Localised.Contains(id) ? format.LocalCode(culture) : WrittenCode(format, culture);
 
     /// <summary>
     /// The format a cell format's <paramref name="id"/> names, with the <paramref name="code"/> the styles part writes for it,
@@ -88,7 +109,7 @@ internal static class XlsxNumberFormats
     public static bool TryRead(int id, string? code, [NotNullWhen(true)] out NumberFormat? format, [NotNullWhen(false)] out string? reason, [NotNullWhen(false)] out string? held)
     {
         format = null;
-        if (BuiltIns.TryGetValue(id, out var builtIn))
+        if (BuiltIns.TryGetValue(id, out var builtIn) || (code is null && Accounting.TryGetValue(id, out builtIn)))
         {
             held = builtIn;
             if (NumberFormat.TryParse(builtIn, out format, out var why))
@@ -126,6 +147,13 @@ internal static class XlsxNumberFormats
     /// </summary>
     public static int? BuiltInId(NumberFormat format)
     {
+        if (format.IsUnread)
+        {
+            if (!format.Code.StartsWith(UnspelledId, StringComparison.Ordinal)
+                || !int.TryParse(format.Code.AsSpan(UnspelledId.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var unspelled)) return null;
+            // One the file it came from did not hold either says nothing.
+            return unspelled < FirstCustomId ? unspelled : 0;
+        }
         foreach (var (id, code) in BuiltIns)
         {
             var same = Localised.Contains(id)

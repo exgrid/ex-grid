@@ -4,14 +4,14 @@ import { CellAddress, columnCount, rowCount } from '../../cell-address';
 import { equalsIgnoreCase, tryParseInvariantDouble } from '../../dotnet';
 import { errorValues, Value } from '../../value';
 import type { Culture } from '../../culture';
-import { compareValues, isMulti } from '../evaluator';
+import { compareValues } from '../evaluator';
 import type { FunctionCall } from '../function-definition';
 import { literalReference } from '../nodes';
 import { areDifferentMoments, couldSpellNumber, holdsAsciiDigit } from '../number-spelling';
 import { Operand } from '../operand';
 import { Area } from '../reference';
 import { isAsciiText, wholeTextMatcher, widestForm } from '../text-search';
-import { numberResult, unlifted } from './shared';
+import { isArray, numberResult, unlifted } from './shared';
 
 export function sumIf(call: FunctionCall): Operand { return conditionalAggregate(call, 'sum', true); }
 export function sumIfs(call: FunctionCall): Operand { return conditionalAggregate(call, 'sum', false); }
@@ -53,7 +53,7 @@ function conditionalAggregate(call: FunctionCall, aggregate: CriteriaAggregate, 
         const range = CriteriaRange.from(operand);
         if (range === undefined) return Operand.ofError('#VALUE!');
         const criterionOperand = call.operand(i + 1);
-        if (isMulti(criterionOperand)) return unlifted(call);
+        if (isArray(criterionOperand)) return unlifted(call);
         const criterion = Criterion.parse(call.evaluator.scalarOf(criterionOperand), call.evaluator.culture);
         // A criterion outside the domain the runs settled is refused (ADR-0047): the Formula's.
         if (criterion === undefined) return call.evaluator.refuse();
@@ -161,7 +161,10 @@ class CriteriaRange {
             case 'missing':
             case 'array':
             case 'threeD':
+            case 'union':
                 return undefined;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }
@@ -227,7 +230,7 @@ function shortNumericText(text: string): boolean {
 }
 
 /** A criterion as `COUNTIF` and its kin read one: an operator and the Value it compares with, or a test for absent cells alone. */
-class Criterion {
+export class Criterion {
     readonly operator: CriterionOperator;
     readonly wanted: Value | undefined;
     readonly onlyAbsent: boolean;

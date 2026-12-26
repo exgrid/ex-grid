@@ -23,6 +23,12 @@ internal enum OperandKind
     /// Read as one Value it is an Error Value (<see cref="Evaluator.ScalarOf"/>).
     /// </summary>
     ThreeD,
+
+    /// <summary>A union (ADR-0834): several rectangles read as one range by the functions Excel documents one for (<see cref="ThreeDArgument.Range"/>).</summary>
+    Union,
+
+    /// <summary>A function a <c>LAMBDA</c> wrote, to be called (ADR-0845).</summary>
+    Lambda,
 }
 
 /// <summary>
@@ -32,18 +38,22 @@ internal enum OperandKind
 /// </summary>
 internal readonly struct Operand
 {
-    private Operand(OperandKind kind, Value? scalar, Area area, IReadOnlyList<Value?>? column = null, ValueArray? array = null, bool isSpillRange = false, bool keptBlank = false, ICellReader? cells = null, IReadOnlyList<ICellReader>? sheets = null, bool handedOn = false)
+    /// <summary>
+    /// What the operand holds beside its Value and its rectangle, of the one type its <see cref="Kind"/> has: one field, not one
+    /// for each kind, because the evaluator's recursion keeps several operands in each frame (ADR-0047: 1 MB of stack holds the
+    /// deepest Formula the parser reads).
+    /// </summary>
+    private readonly object? _held;
+
+    private Operand(OperandKind kind, Value? scalar, Area area, object? held = null, bool isSpillRange = false, bool keptBlank = false, bool handedOn = false)
     {
         Kind = kind;
-        Sheets = sheets;
-        HandedOn = handedOn;
-        Cells = cells;
         Scalar = scalar;
         Area = area;
-        Column = column;
-        Array = array;
+        _held = held;
         IsSpillRange = isSpillRange;
         KeptBlank = keptBlank;
+        HandedOn = handedOn;
     }
 
     public OperandKind Kind { get; }
@@ -57,10 +67,10 @@ internal readonly struct Operand
     /// For <see cref="OperandKind.Area"/>: the Sheet its cells are on, as the recalculation reads it
     /// (ADR-0331). A rectangle derived from one (<c>INDEX</c>, <c>OFFSET</c>) is on the same Sheet.
     /// </summary>
-    public ICellReader? Cells { get; }
+    public ICellReader? Cells => Kind == OperandKind.Area ? (ICellReader?)_held : null;
 
     /// <summary>For <see cref="OperandKind.ThreeD"/>: the Sheets of the span, in tab order, as the recalculation reads them (ADR-0331 §7).</summary>
-    public IReadOnlyList<ICellReader>? Sheets { get; }
+    public IReadOnlyList<ICellReader>? Sheets => Kind == OperandKind.ThreeD ? (IReadOnlyList<ICellReader>?)_held : null;
 
     /// <summary>
     /// For <see cref="OperandKind.ThreeD"/>: whether a function handed it on (<c>IF</c>, <c>CHOOSE</c>, a
@@ -69,11 +79,17 @@ internal readonly struct Operand
     /// </summary>
     public bool HandedOn { get; }
 
+    /// <summary>For <see cref="OperandKind.Union"/>: its rectangles, in the text's order, cells two of them hold given twice, as Excel reads them.</summary>
+    public IReadOnlyList<Operand>? Parts => Kind == OperandKind.Union ? (IReadOnlyList<Operand>?)_held : null;
+
     /// <summary>For <see cref="OperandKind.Column"/>: the column's Values top to bottom, blank as <see langword="null"/>.</summary>
-    public IReadOnlyList<Value?>? Column { get; }
+    public IReadOnlyList<Value?>? Column => Kind == OperandKind.Column ? (IReadOnlyList<Value?>?)_held : null;
+
+    /// <summary>For <see cref="OperandKind.Lambda"/>: the function (ADR-0845).</summary>
+    public Lambda? Lambda => Kind == OperandKind.Lambda ? (Lambda?)_held : null;
 
     /// <summary>For <see cref="OperandKind.Array"/>: the computed Values.</summary>
-    public ValueArray? Array { get; }
+    public ValueArray? Array => Kind == OperandKind.Array ? (ValueArray?)_held : null;
 
     /// <summary>
     /// For <see cref="OperandKind.Array"/>: whether the Values are a Spill Range's, read through
@@ -110,7 +126,7 @@ internal readonly struct Operand
     public bool IsReference => Kind == OperandKind.Area || IsSpillRange;
 
     /// <summary>Whether this is a range a function reads cell by cell: a rectangle of cells, or a Linked Table's column.</summary>
-    public bool IsRange => Kind is OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD;
+    public bool IsRange => Kind is OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union;
 
     public static Operand Missing { get; } = new(OperandKind.Missing, null, default);
 
@@ -121,13 +137,22 @@ internal readonly struct Operand
     public static Operand Of(ErrorValue error) => new(OperandKind.Scalar, Value.FromError(error), default);
 
     /// <summary>A rectangle of the Sheet <paramref name="cells"/> reads (ADR-0331).</summary>
-    public static Operand Of(Area area, ICellReader cells) => new(OperandKind.Area, null, area, cells: cells);
+    public static Operand Of(Area area, ICellReader cells) => new(OperandKind.Area, null, area, cells);
+
+    /// <summary>A <c>LAMBDA</c>'s function (ADR-0845).</summary>
+    public static Operand Of(Lambda lambda) => new(OperandKind.Lambda, null, default, lambda);
 
     /// <summary>A 3D Reference's rectangle on each Sheet of its span, <paramref name="sheets"/> in tab order (ADR-0331 §7).</summary>
-    public static Operand Of(Area area, IReadOnlyList<ICellReader> sheets) => new(OperandKind.ThreeD, null, area, sheets: sheets);
+    public static Operand Of(Area area, IReadOnlyList<ICellReader> sheets) => new(OperandKind.ThreeD, null, area, sheets);
+
+    /// <summary>A union of rectangles (ADR-0834).</summary>
+    public static Operand OfUnion(IReadOnlyList<Operand> parts) => new(OperandKind.Union, null, default, parts);
+
+    /// <summary>An array constant (ADR-0834), one of a single Value too: a function reads its text and booleans as an array's, not as typed ones.</summary>
+    public static Operand OfConstant(ValueArray array) => new(OperandKind.Array, null, default, array);
 
     /// <summary>This operand as a function hands it on (<see cref="HandedOn"/>): a 3D Reference marked so, anything else as it is.</summary>
-    public Operand HandOn() => Kind == OperandKind.ThreeD ? new(OperandKind.ThreeD, null, Area, sheets: Sheets, handedOn: true) : this;
+    public Operand HandOn() => Kind == OperandKind.ThreeD ? new(OperandKind.ThreeD, null, Area, _held, handedOn: true) : this;
 
     /// <summary>Another rectangle of the same Sheet as this one, which must be a rectangle.</summary>
     public Operand SameSheet(Area area) => Kind == OperandKind.Area ? Of(area, Cells!) : throw new InvalidOperationException("Not a rectangle of cells.");
@@ -135,16 +160,16 @@ internal readonly struct Operand
     public static Operand Of(IReadOnlyList<Value?> column) => new(OperandKind.Column, null, default, column);
 
     /// <summary>A computed array; one of a single Value is that Value.</summary>
-    public static Operand Of(ValueArray array) => array.IsSingle ? new(OperandKind.Scalar, array[0, 0], default) : new(OperandKind.Array, null, default, null, array);
+    public static Operand Of(ValueArray array) => array.IsSingle ? new(OperandKind.Scalar, array[0, 0], default) : new(OperandKind.Array, null, default, array);
 
     /// <summary>A Spill Range's Values, read through <c>A1#</c>: an array that is a Reference (<see cref="IsSpillRange"/>).</summary>
-    public static Operand OfSpillRange(ValueArray array) => new(OperandKind.Array, null, default, null, array, isSpillRange: true);
+    public static Operand OfSpillRange(ValueArray array) => new(OperandKind.Array, null, default, array, isSpillRange: true);
 
     /// <summary>
     /// One Value as an array of one, for a function that takes an array and is given what a
     /// computation reduced to one Value: <c>(T[K]="a")</c> over a table of one row (ADR-0125).
     /// </summary>
-    public static Operand AsArray(Value? value) => new(OperandKind.Array, null, default, null, ValueArray.Single(value));
+    public static Operand AsArray(Value? value) => new(OperandKind.Array, null, default, ValueArray.Single(value));
 
     public bool IsError => Kind == OperandKind.Scalar && Scalar is { IsError: true };
 
@@ -160,5 +185,5 @@ internal readonly struct Operand
     /// This operand marked as holding a kept blank (<see cref="KeptBlank"/>), when it holds a blank at
     /// all; as it is otherwise.
     /// </summary>
-    public Operand WithKeptBlank() => HoldsBlank ? new(Kind, Scalar, Area, Column, Array, IsSpillRange, keptBlank: true, Cells) : this;
+    public Operand WithKeptBlank() => HoldsBlank ? new(Kind, Scalar, Area, _held, IsSpillRange, keptBlank: true) : this;
 }

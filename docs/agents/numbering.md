@@ -3,13 +3,20 @@
 Several branches are written at once, each by its own session. An ADR, a ticket, a Windows run or a
 Sheet Document version takes a number. Two branches that take the same number never conflict in git,
 because their files have different names. The collision only shows after both have merged, as two
-ADR-0063s. So **a branch takes numbers only from a block reserved for it here.** It reserves the
-block on `main` before it uses the first number.
+ADR-0063s. So **a branch takes numbers only from a block reserved for it here.**
 
-- **To reserve:** add a row below, commit with `[skip ci]` in the message, and push to `main`. Take
-  the next free block. Don't take a number between blocks. *(Until 2026-10-05 the reservations were
-  pushed to `claude/exsheet-start-8cx3v1`, which is no longer worked on.)*
-- **When a branch merges,** its row stays. Its unused numbers stay unused.
+- **To reserve:** write a file of your own in [`numbering/`](numbering), in your own pull request:
+  `adr-0920.md` for the ADRs from 0920, `sheet-document-16.md`, `exsheet-ticket-300.md`, `windows-run-19.md`. It
+  says the numbers, the branch and what they are for, as a row below does. Take a block of ten ADRs, the next no
+  file and no row has. Where a project's coordinator gives out the blocks, take the one it gives: it knows the
+  blocks of the branches that have not merged. Don't take a number between blocks. *(Since 2026-12-24,
+  [ADR-0920](../adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md) section 6. Until
+  then a reservation was a row in the tables below, and every branch wrote its row at the same place: of the
+  eleven stacks of pull requests open that day, ten changed the last line of the first table, so each one that
+  merged made the others conflict. **The tables stay as they are and take no new row.** Until 2026-10-05 the
+  reservations were pushed to `claude/exsheet-start-8cx3v1`, which is no longer worked on, and then to `main`,
+  which a session cannot push to.)*
+- **When a branch merges,** its file or its row stays. Its unused numbers stay unused.
 - **A number already used on two branches** is settled by moving the later branch's into its own
   block. The ADR says what it was numbered before.
 
@@ -87,9 +94,11 @@ block on `main` before it uses the first number.
 | 0720–0729 | `claude/project-thread-hpqv1f` | An AI hands the family its data and its instructions as JSON, by value or by name, and changes what it drew (ADR-0720, asked for by the user 2026-12-22; ADR-0721, a grid column toned by its sign; ADR-0722, a Board sent again keeps what the user changed unless it changed it too; ADR-0723, draw_board's definition teaches a chart and a pivot in full). Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0730–0739 | `claude/project-thread-rzf89q` | ExSheet's remaining Later rows, one pull request each: a Sheet's Frozen Panes first (ADR-0730). Given by the project's coordinator on 2026-12-22, with 0710–0729 and 0740–0749 to other threads of the same project, which write their own rows. Reserved in the branch's own pull request: a session cannot push to `main` |
 | 0740–0749 | other threads of the same project | Reserved by the project's coordinator on 2026-12-22 (.NET 11); that branch writes its own row |
-| 0750–0819 | other threads of the same project | Reserved by the project's coordinator on 2026-12-24, one block of ten each; each branch writes its own row |
-| 0820–0829 | `claude/project-thread-r1er08` | 0.7.0: an `.xlsx` file's groups of rows and columns carried (ADR-0820, asked for by the user 2026-12-24). Given by the project's coordinator. Reserved in the branch's own pull request: a session cannot push to `main` |
-| 0830– | free | reserve a block of ten |
+| 0750–0759 | `claude/project-thread-cop3fu` | ExChart's bars (ADR-0750, asked for by the user 2026-12-24), the same bars lying across (ADR-0753), its waterfall (ADR-0751), the names of every labels axis (ADR-0754), ExPivot's pivot chart (ADR-0752) and the groups those names stand in (ADR-0755), one pull request each. Given by the project's coordinator on 2026-12-24, with 0760–0819 to other threads of the same project, which write their own rows. Reserved in the branch's own pull request: a session cannot push to `main` |
+| 0760–0819 | other threads of the same project | Reserved by the project's coordinator on 2026-12-24, a block of ten each (key figures and a figure view, a Sheet's conditional formats, ExPivot's Later rows, undo in ExGrid, an AI's charts and sheets, ExChart's features); each branch writes its own row |
+| 0820–0859 | other threads of the same project | Given by the project's coordinator on 2026-12-24; each branch writes its own row |
+| 0860–0869 | `claude/project-thread-4hpy5s` | ExGrid's tree: a row says how deep it stands (ADR-0860), the bundled source shows rows as a tree by their parents' keys (ADR-0861), and the Group Panel above the header (ADR-0862). Reserved in the branch's own pull request: a session cannot push to `main` |
+| 0870– | free | reserve a block of ten |
 
 ## ExSheet tickets (`docs/specs/exsheet/issues/`)
 
@@ -139,6 +148,4 @@ reserved here.
 | 12 | `claude/project-thread-rzf89q` | a Sheet's hidden rows and columns (ADR-0731) |
 | 13 | `claude/project-thread-rzf89q` | a Sheet's AutoFilter (ADR-0733) |
 | 14 | `claude/project-thread-rzf89q` | a Sheet's tab colour and whether it is hidden (ADR-0735) |
-| 15 | `claude/project-thread-r1er08` | the groups of a Sheet's rows and columns (ADR-0820) |
-| 16 | `claude/project-thread-xijj7t` | a Sheet's conditional formats, as that thread was told on 2026-12-24; its own branch writes what it added |
-| 17– | free | reserve one at a time |
+| 15– | free | reserve one at a time |

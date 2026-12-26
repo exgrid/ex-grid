@@ -5,6 +5,7 @@ using ExChart.Engine;
 using ExChart.Components;
 using ExGrid.Components.Tests.Support;
 using ExGrid.Testing;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Xunit;
 using ScriptChart = ExChart.Components.ExChart;
@@ -34,6 +35,7 @@ public class ScriptChartTests : BunitContext
         _chart.SetupVoid("update", _ => true).SetVoidResult();
         _chart.SetupVoid("dispose", _ => true).SetVoidResult();
         _chart.SetupVoid("dropRange", _ => true).SetVoidResult();
+        _chart.SetupVoid("raiseSelection", _ => true).SetVoidResult();
         _surface = _module.SetupModule("attachSurface", _ => true);
         _surface.SetupVoid("update", _ => true).SetVoidResult();
         _surface.SetupVoid("dispose", _ => true).SetVoidResult();
@@ -161,17 +163,214 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"from":1}""", Attached(_module, "attachChart").GetProperty("options").GetProperty("range").GetRawText());
 
         var bridge = Bridge("attachChart").Value;
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":{"from":2,"to":4}}"""));
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":null}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":1,"range":{"from":2,"to":4}}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":2,"range":null}"""));
         Assert.Equal([new ChartRange(2, 4), null], ranges);
 
         // ADR-0272, spine rule 6: narrowed on data the Consumer replaced before the release reached .NET, the range is
         // refused, and the browser is told to return the range of that definition to the whole.
         cut.Render(ps => ps.Add(c => c.Definition, Bonds(P(0, 3), P(5, 4))));
-        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"range":{"from":2,"to":4}}"""));
+        await bridge.Heard("rangeChanged", Parsed("""{"generation":1,"raised":3,"range":{"from":2,"to":4}}"""));
         Assert.Equal(2, ranges.Count);
         Assert.Equal(1, Assert.Single(_chart.Invocations["dropRange"]).Arguments[0]);
     }
+
+    [Fact] // ADR-0933, spine rule 6: what the page made of a range crosses once it has answered, under that range's number, so that one written before undoes nothing done since; and what zooms the chart crosses
+    public async Task ADR0933_a_range_is_handed_back_under_the_number_it_was_raised_with()
+    {
+        IRenderedComponent<ScriptChart>? cut = null;
+        cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1), P(5, 2)))
+            .Add(c => c.Zoom, ChartZoom.Wheel)
+            .Add(c => c.OnRangeChanged, (ChartRange? r) => cut!.Render(again => again.Add(c => c.Range, r))));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal((0, "wheel"), (options.GetProperty("rangeHeard").GetInt32(), options.GetProperty("zoom").GetString()));
+
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":1,"raised":1,"range":{"from":0,"to":5}}"""));
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("rangeHeard").GetInt32()));
+        Assert.Equal((1, """{"from":0,"to":5}"""), (sent[^1].GetProperty("rangeHeard").GetInt32(), sent[^1].GetProperty("range").GetRawText()));
+
+        cut.Render(ps => ps.Add(c => c.Zoom, ChartZoom.None));
+        Assert.Equal("none", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("zoom").GetString());
+        cut.Render(ps => ps.Add(c => c.Zoom, ChartZoom.WithCtrl));
+        Assert.Equal("withCtrl", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("zoom").GetString());
+    }
+
+    [Fact] // ADR-0937: the page holds the names gone into; the whole new list is raised, and what the page answers goes back with the definition of what is there
+    public async Task ADR0937_what_was_opened_is_raised_whole_and_handed_back()
+    {
+        static ChartDefinition Bars(IReadOnlyList<int> opens, params string[] names) =>
+            new(ChartAxis.Categories(names) with { Opens = opens.ToEquatableList() }, [ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [.. names.Select((_, i) => P(i, i + 1))])]);
+        IReadOnlyList<string>? raised = null;
+        var cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bars([0], "Americas", "Asia"))
+            .Add(c => c.OnOpenedChanged, (IReadOnlyList<string> opened) => raised = opened));
+        var first = Attached(_module, "attachChart");
+        Assert.Equal("""["openedChanged"]""", first.GetProperty("options").GetProperty("hears").GetRawText());
+        Assert.Equal("[]", first.GetProperty("options").GetProperty("opened").GetRawText());
+        Assert.Equal("[0]", first.GetProperty("definition").GetProperty("axis").GetProperty("opens").GetRawText());
+
+        await Bridge("attachChart").Value.Heard("openedChanged", Parsed("""["Americas"]"""));
+        Assert.Equal(["Americas"], raised);
+        cut.Render(ps => ps.Add(c => c.Definition, Bars([], "Rates", "Credit")).Add(c => c.Opened, raised));
+        var sent = Parsed(_chart.Invocations["update"][^1].Arguments[0]);
+        Assert.Equal("""["Americas"]""", sent.GetProperty("options").GetProperty("opened").GetRawText());
+        Assert.Equal("[]", sent.GetProperty("definition").GetProperty("axis").GetProperty("opens").GetRawText());
+
+        // Named on data the page has replaced since, the names mean what they did.
+        cut.Render(ps => ps.Add(c => c.Definition, Bars([], "Rates", "Credit", "FX")));
+        await Bridge("attachChart").Value.Heard("openedChanged", Parsed("[]"));
+        Assert.Empty(raised!);
+    }
+
+    [Fact] // ADR-0931: the series the user follows is raised, and null when it is let go; the page's and whether any is followed cross
+    public async Task ADR0931_the_followed_series_is_raised_and_the_pages_crosses()
+    {
+        var raised = new List<string?>();
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1), P(1, 2))).Add(c => c.OnFollowedSeriesChanged, (string? series) => raised.Add(series)));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal("""["followedSeriesChanged"]""", options.GetProperty("hears").GetRawText());
+        Assert.True(options.GetProperty("followsSeries").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, options.GetProperty("followedSeries").ValueKind);
+
+        await Bridge("attachChart").Value.Heard("followedSeriesChanged", Parsed("\"bonds\""));
+        await Bridge("attachChart").Value.Heard("followedSeriesChanged", Parsed("null"));
+        Assert.Equal(["bonds", null], raised);
+
+        cut.Render(ps => ps.Add(c => c.FollowsSeries, false).Add(c => c.FollowedSeries, "bonds"));
+        options = Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options");
+        Assert.False(options.GetProperty("followsSeries").GetBoolean());
+        Assert.Equal("bonds", options.GetProperty("followedSeries").GetString());
+    }
+
+    [Fact] // ADR-0932: charts handed one Chart Sync are told one name, which no other has, and one handed none is told none
+    public void ADR0932_charts_handed_one_sync_are_told_one_name()
+    {
+        var (sync, other) = (new ChartSync(), new ChartSync());
+        string? Told(ChartSync? handed)
+        {
+            Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 3), P(5, 4))).Add(c => c.Sync, handed));
+            return Parsed(_module.Invocations["attachChart"][^1].Arguments[2]).GetProperty("options").GetProperty("sync").GetString();
+        }
+        var name = Told(sync);
+        Assert.False(string.IsNullOrEmpty(name));
+        Assert.Equal(name, Told(sync));
+        Assert.NotEqual(name, Told(other));
+        Assert.Null(Told(null));
+    }
+
+    [Fact] // ADR-0935: the points the user selected are raised whole with the Row Keys the points were handed in with, and what the page holds goes back by series
+    public async Task ADR0935_the_selection_is_raised_and_handed_back()
+    {
+        var (first, second) = (new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2));
+        var selections = new List<ChartSelection>();
+        IRenderedComponent<ScriptChart>? cut = null;
+        cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1, row: first), P(5, 2, row: second)))
+            .Add(c => c.Selected, new ChartSelection(new[] { new SelectedPoint("bonds", 5, second), new SelectedPoint("curve", 1) }.ToEquatableList()))
+            .Add(c => c.OnSelectionChanged, (ChartSelection s) =>
+            {
+                selections.Add(s);
+                // As a page takes it: its render hands the selection back while the handler still runs.
+                cut!.Render(again => again.Add(c => c.Selected, s));
+            }));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal("selectionChanged", options.GetProperty("hears")[0].GetString());
+        Assert.Equal("[{\"id\":\"bonds\",\"positions\":[5],\"rows\":[\"10/02/2026\"]},{\"id\":\"curve\",\"positions\":[1],\"rows\":null}]", options.GetProperty("selected").GetRawText());
+        Assert.Equal(0, options.GetProperty("selectionHeard").GetInt32());
+
+        var bridge = Bridge("attachChart").Value;
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[0,5],"rows":["10/01/2026","10/02/2026"]}]}"""));
+        var both = new ChartSelection(new[] { new SelectedPoint("bonds", 0, first), new SelectedPoint("bonds", 5, second) }.ToEquatableList());
+        Assert.Equal([both], selections);
+        // Spine rule 6: what the page made of it crosses once it has answered, under the number of the selection it answers; before that, none.
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal((0, JsonValueKind.Null), (o.GetProperty("selectionHeard").GetInt32(), o.GetProperty("selected").ValueKind)));
+        Assert.Equal(1, sent[^1].GetProperty("selectionHeard").GetInt32());
+        Assert.Equal("[0,5]", sent[^1].GetProperty("selected")[0].GetProperty("positions").GetRawText());
+
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":2,"selected":[]}"""));
+        Assert.Equal(ChartSelection.None, selections[^1]);
+    }
+
+    // One of every member, and one of each kind with the fewest.
+    private static readonly ChartSketches Drawn = new(new Sketch[]
+    {
+        new("1", SketchKind.Line, new() { At = 739_852.5, Value = 98 }) { To = new() { At = 739_855, Value = 1e-9 }, Text = "Trend “介入”", Tone = ReferenceTone.Negative, Panel = "Rates", Axis = AxisSide.Right },
+        new("2", SketchKind.Level, new() { Value = 100 }),
+        new("3", SketchKind.Upright, new() { At = 2, Name = "FX" }),
+        new("4", SketchKind.Note, new() { At = 2, Name = "FX", Value = -1.5 }) { Text = "Ask Sato" },
+    }.ToEquatableList());
+
+    [Fact] // ADR-0942, CH-83: what is drawn is the same JSON a React page keeps, there and back
+    public void ADR0942_the_list_is_the_json_the_script_core_writes()
+    {
+        var json = Drawn.ToJson();
+        Assert.Equal(Drawn, ChartSketches.FromJson(json));
+        Assert.Equal("""{"id":"2","kind":"level","from":{"value":100}}""", Parsed(json)[1].GetRawText());
+        Assert.Equal("""{"id":"3","kind":"upright","from":{"at":2,"name":"FX"}}""", Parsed(json)[2].GetRawText());
+        Assert.Equal(["id", "kind", "panel", "axis", "from", "to", "text", "tone"], Parsed(json)[0].EnumerateObject().Select(m => m.Name));
+        Assert.Equal(ChartSketches.None, ChartSketches.FromJson("[]"));
+        Assert.Throws<ArgumentException>(() => new ChartSketches(new[] { new Sketch("1", SketchKind.Level, new() { Value = double.NaN }) }.ToEquatableList()).ToJson());
+    }
+
+    [Theory] // ADR-0942, spine rule 1: a list kept by something else is refused by the place of what is wrong with it, and nothing of it is dropped or guessed
+    [InlineData("{}", "array")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1}},{"kind":"level","from":{"value":1}}]""", "[1] has no id")]
+    [InlineData("""[{"id":"1","kind":"Level","from":{"value":1}}]""", "[0].kind is 'Level', which is none of line, arrow, level")]
+    [InlineData("""[{"id":"1","kind":"level"}]""", "[0] has no from")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":"1"}}]""", "[0].from.value is no number")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1},"width":2}]""", "[0] has a member 'width'")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1},"tone":null}]""", "[0].tone is no text")]
+    public void ADR0942_what_is_no_list_of_sketches_is_refused_by_name(string json, string why)
+        => Assert.Contains(why, Assert.Throws<JsonException>(() => ChartSketches.FromJson(json)).Message, StringComparison.Ordinal);
+
+    [Fact] // ADR-0942, CH-83, spine rule 6: what the user drew is raised whole and goes back under its number, and one drawn on a definition since replaced is raised all the same
+    public async Task ADR0942_the_sketches_are_raised_and_handed_back()
+    {
+        var heard = new List<ChartSketches>();
+        IRenderedComponent<ExChart>? cut = null;
+        cut = Render<ExChart>(p => p.Add(c => c.Definition, Bonds(P(0, 1), P(5, 2))).Add(c => c.Sketches, Drawn)
+            .Add(c => c.OnSketchesChanged, (ChartSketches s) =>
+            {
+                heard.Add(s);
+                cut!.Render(again => again.Add(c => c.Sketches, s));
+            }));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal((Drawn.ToJson(), 0, "sketchesChanged"),
+            (options.GetProperty("sketches").GetRawText(), options.GetProperty("sketchesHeard").GetInt32(), options.GetProperty("hears")[0].GetString()));
+
+        cut.Render(p => p.Add(c => c.Definition, Bonds(P(0, 3))));
+        var left = new ChartSketches(Drawn.Items.Skip(1).ToEquatableList());
+        await Bridge("attachChart").Value.Heard("sketchesChanged", Parsed($$"""{"raised":1,"sketches":{{left.ToJson()}}}"""));
+        Assert.Equal([left], heard);
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("sketchesHeard").GetInt32()));
+        Assert.Equal((left.ToJson(), 1), (sent[^1].GetProperty("sketches").GetRawText(), sent[^1].GetProperty("sketchesHeard").GetInt32()));
+    }
+
+    [Fact] // ADR-0935, spine rule 6: a selection made on data the page replaced before it learned of it is not raised with the old rows' keys; the browser is asked for it again
+    public async Task ADR0935_a_selection_made_on_replaced_data_is_asked_for_again()
+    {
+        var selections = new List<ChartSelection>();
+        var cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1, row: "a"), P(5, 2, row: "b")))
+            .Add(c => c.OnSelectionChanged, (ChartSelection s) => selections.Add(s)));
+        cut.Render(ps => ps.Add(c => c.Definition, Bonds(P(0, 1, row: "a"))));
+        var bridge = Bridge("attachChart").Value;
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[5],"rows":["b"]}]}"""));
+        Assert.Empty(selections);
+        Assert.Single(_chart.Invocations["raiseSelection"]);
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":2,"raised":2,"selected":[{"id":"bonds","positions":[0],"rows":["a"]}]}"""));
+        Assert.Equal([new SelectedPoint("bonds", 0, "a")], Assert.Single(selections).Points);
+    }
+
+    [Fact] // ADR-0935, spine rule 1: a point that stands nowhere is refused by name, never handed on as a text the browser would compare with nothing
+    public void ADR0935_a_selected_point_at_no_position_is_refused() =>
+        Assert.Contains("'bonds' stands at NaN", Assert.Throws<ArgumentException>(() => Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1)))
+            .Add(c => c.Selected, new ChartSelection(new[] { new SelectedPoint("bonds", double.NaN) }.ToEquatableList())))).Message, StringComparison.Ordinal);
 
     [Fact] // ADR-0123: a module of another version is refused, and the root says so in the built-in words
     public void A_module_of_another_version_is_refused()
@@ -180,6 +379,45 @@ public class ScriptChartTests : BunitContext
         var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1))));
         cut.WaitForAssertion(() => Assert.Equal("alert", cut.Find(".ex-chart-script-notice").GetAttribute("role")));
         Assert.Empty(_module.Invocations["attachChart"]);
+    }
+
+    [Theory] // A11Y-20's note of 2026-12-26: the element a chart and a surface are drawn in is Busy and says it is mounting until the script has attached, and a refused script's says neither
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A11Y20_the_mount_is_busy_until_the_script_attaches_and_a_refused_one_is_not(bool isSurface, bool isRefused)
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        IRenderedComponent<IComponent> cut = isSurface
+            ? Render<ScriptSurface>(ps => ps.Add(c => c.Definition, Vol()))
+            : Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1))));
+
+        var mount = cut.Find("[data-ex-mounting='chart']");
+        Assert.Equal("true", mount.GetAttribute("aria-busy"));
+
+        stamp.SetResult(isRefused ? new string('0', 64) : ScriptCoreAsset.Stamp);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-ex-mounting]")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Equal(isRefused ? 1 : 0, cut.FindAll(".ex-chart-script-notice").Count);
+        Assert.Equal(isRefused ? 0 : 1, _module.Invocations[isSurface ? "attachSurface" : "attachChart"].Count);
+    }
+
+    [Fact] // A11Y-20's note of 2026-12-26, ADR-0344: a chart that reads a source is mounting no longer once the script has attached, and Busy still until the answer
+    public void A11Y20_a_chart_that_reads_a_source_stays_busy_once_it_has_attached()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var source = new Gated(Ticks());
+        var cut = FromSpec(source);
+        Assert.Equal("true", cut.Find("[data-ex-mounting='chart']").GetAttribute("aria-busy"));
+
+        stamp.SetResult(ScriptCoreAsset.Stamp);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-ex-mounting]")));
+        Assert.Equal("true", cut.Find("div").GetAttribute("aria-busy"));
+
+        source.Answer(0);
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("div").GetAttribute("aria-busy")));
     }
 
     [Fact] // ADR-0370 s1: a circuit that is closing calls off the dispose it was sent, and the component lets go quietly
@@ -214,6 +452,93 @@ public class ScriptChartTests : BunitContext
         [[10.5, 9.2, 9.9], [10.9, 9.6, 10.2]],
         "Volatility");
 
+    [Fact] // ADR-0948: the contour map crosses with the definition and with the view, and the viewer's turn to it comes back
+    public async Task A_contour_map_crosses_with_the_definition_and_the_view()
+    {
+        var views = new List<SurfaceView>();
+        var cut = Render<ScriptSurface>(ps => ps
+            .Add(c => c.Definition, Vol() with { Flat = true, Contours = [9.5, 10] })
+            .Add(c => c.View, SurfaceView.Default with { Flat = false })
+            .Add(c => c.OnViewChanged, (SurfaceView v) => views.Add(v)));
+        var attach = Attached(_module, "attachSurface");
+        Assert.True(attach.GetProperty("definition").GetProperty("flat").GetBoolean());
+        Assert.Equal("[9.5,10]", attach.GetProperty("definition").GetProperty("contours").GetRawText());
+        Assert.False(attach.GetProperty("options").GetProperty("view").GetProperty("flat").GetBoolean());
+
+        var bridge = Bridge("attachSurface").Value;
+        await bridge.Heard("viewChanged", Parsed("""{"generation":1,"yaw":-35,"pitch":28,"zoom":1,"panX":0,"panY":0,"flat":true}"""));
+        await bridge.Heard("viewChanged", Parsed("""{"generation":1,"yaw":-30,"pitch":28,"zoom":1,"panX":0,"panY":0}"""));
+        Assert.Equal([SurfaceView.Default with { Flat = true }, SurfaceView.Default with { Yaw = -30 }], views);
+
+        // A view that says nothing of it, and a definition that asks for none, cross as such.
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.False(plain.GetProperty("flat").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("contours").ValueKind);
+        cut.Render(ps => ps.Add(c => c.View, SurfaceView.Default));
+        var update = Parsed(_surface.Invocations["update"][^1].Arguments[0]);
+        Assert.False(update.GetProperty("options").GetProperty("view").TryGetProperty("flat", out _));
+    }
+
+    [Fact] // ADR-0967: what a surface is coloured by crosses in its shape with its writing and its centre, and so do its lines alone, its floor's contours and its sampling
+    public void What_a_surface_is_coloured_by_and_how_it_is_drawn_cross_with_the_definition()
+    {
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("colour").ValueKind);
+        Assert.Equal([false, false, false], new[] { "wireframe", "floorContours", "sampled" }.Select(k => plain.GetProperty(k).GetBoolean()));
+
+        var vol = Vol();
+        var volumes = vol.Table((x, y) => Equals(y, "1M") && Equals(x, 0.50m) ? null : ChartValue.Of(1000m * (decimal)x));
+        var read = Parsed(ChartWire.Surface(vol with
+        {
+            Colour = new SurfaceColour("Volume", volumes) { Format = v => ((decimal)v).ToString("#,##0", CultureInfo.InvariantCulture), Centre = 1500 },
+            Wireframe = true,
+            FloorContours = true,
+        }).Json);
+        var colour = read.GetProperty("colour");
+        Assert.Equal("Volume", colour.GetProperty("title").GetString());
+        Assert.Equal("[[null,1250,2000],[500,1250,2000]]", colour.GetProperty("values").GetRawText());
+        Assert.Equal("""[[1250,"1,250"],[2000,"2,000"]]""", colour.GetProperty("texts").GetRawText());
+        Assert.Equal(1500, colour.GetProperty("centre").GetDouble());
+        Assert.Equal([true, true], new[] { "wireframe", "floorContours" }.Select(k => read.GetProperty(k).GetBoolean()));
+
+        var coded = Parsed(ChartWire.Surface(vol with { Colour = new SurfaceColour("Volume", volumes) { FormatCode = "#,##0" } }).Json).GetProperty("colour");
+        Assert.Equal(("#,##0", JsonValueKind.Null), (coded.GetProperty("formatCode").GetString(), coded.GetProperty("texts").ValueKind));
+
+        // A function's axes hold where it was sampled: they cross as sampled, writing plainly at their ticks.
+        var sampled = Parsed(ChartWire.Surface(SurfaceDefinition.Sampled("f", 0, 1, 0, 1, (x, y) => ChartValue.Of(x + y), "x", "y")).Json);
+        Assert.True(sampled.GetProperty("sampled").GetBoolean());
+        Assert.Equal("plain", sampled.GetProperty("x").GetProperty("writing").GetString());
+    }
+
+    [Fact] // ADR-0968: what stands beside a surface crosses with it, each point where the browser's axis holds it
+    public void What_stands_beside_a_surface_crosses_with_it()
+    {
+        var vol = Vol() with { ZScale = AxisScale.Proportional };
+        var plain = Parsed(ChartWire.Surface(vol).Json);
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("compared").ValueKind);
+        Assert.Equal((false, 0, 0), (plain.GetProperty("difference").GetBoolean(), plain.GetProperty("quotes").GetArrayLength(), plain.GetProperty("levels").GetArrayLength()));
+
+        var coded = new SurfaceDefinition(vol.X, vol.Y, vol.Z, vol.ZTitle) { ZFormatCode = "0.0" };
+        var read = Parsed(ChartWire.Surface(coded with
+        {
+            Compared = new SurfaceCompared("Yesterday", coded.Table((x, y) => Equals(y, "1M") && Equals(x, 0.50m) ? null : 9m)),
+            Difference = true,
+            Quotes = [new SurfaceQuote(0.50m, "1M", 9.5m, "A"), new SurfaceQuote(1, "1M", 9.25m)],
+            Levels = [new SurfaceLevel(10, "Limit", ReferenceTone.Negative)],
+        }).Json);
+        Assert.Equal("Yesterday", read.GetProperty("compared").GetProperty("title").GetString());
+        Assert.Equal("[[null,9,9],[9,9,9]]", read.GetProperty("compared").GetProperty("values").GetRawText());
+        Assert.True(read.GetProperty("difference").GetBoolean());
+        Assert.Equal("""[{"x":0.5,"y":"1M","z":9.5,"name":"A"},{"x":1,"y":"1M","z":9.25,"name":null}]""", read.GetProperty("quotes").GetRawText());
+        Assert.Equal("""[{"value":10,"name":"Limit","tone":"negative"}]""", read.GetProperty("levels").GetRawText());
+
+        // How far the surface lies from them is reckoned in the browser, which cannot call a .NET Format for it.
+        var formatted = new SurfaceDefinition(vol.X, vol.Y, vol.Z, vol.ZTitle, v => $"{v}%");
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Surface(formatted with { Quotes = [new SurfaceQuote(0.50m, "1M", 9.5m)] }));
+        Assert.Contains("how far the surface lies from its quoted points", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("ZFormatCode", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact] // ADR-0274 / ADR-0370 s1: a slice crosses as the value the browser holds, and comes back as the axis' own
     public async Task A_slice_crosses_as_the_browsers_value_and_comes_back_as_the_axis_own()
     {
@@ -233,6 +558,57 @@ public class ScriptChartTests : BunitContext
         Assert.Equal([SurfaceSlice.AtX(2m), SurfaceSlice.AtY("1Y")], slices);
         Assert.IsType<decimal>(slices[0].Value);
         _ = cut;
+    }
+
+    [Fact] // ADR-0969, spine rule 6: several slices cross and come back whole, as the axis' own values, under the number of the change the page has answered
+    public async Task ADR0969_several_slices_are_raised_and_handed_back()
+    {
+        var heard = new List<SurfaceSlices>();
+        IRenderedComponent<ScriptSurface>? cut = null;
+        cut = Render<ScriptSurface>(ps => ps.Add(c => c.Definition, Vol()).Add(c => c.Slices, SurfaceSlices.AtX(1.25m))
+            .Add(c => c.OnSlicesChanged, (SurfaceSlices s) =>
+            {
+                heard.Add(s);
+                cut!.Render(again => again.Add(c => c.Slices, s));
+            }));
+        var options = Attached(_module, "attachSurface").GetProperty("options");
+        Assert.Equal(("""[{"axis":"x","value":1.25}]""", 0, """["slicesChanged"]"""),
+            (options.GetProperty("slices").GetRawText(), options.GetProperty("slicesHeard").GetInt32(), options.GetProperty("hears").GetRawText()));
+        Assert.Equal(JsonValueKind.Null, options.GetProperty("slice").ValueKind);
+
+        var bridge = Bridge("attachSurface").Value;
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":1,"slices":[{"axis":"x","value":1.25},{"axis":"x","value":2}]}"""));
+        Assert.Equal([SurfaceSlices.AtX(1.25m, 2m)], heard);
+        var sent = _surface.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        // What is written while the page is still answering says that it has not: the browser keeps its own.
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("slicesHeard").GetInt32()));
+        Assert.Equal(("""[{"axis":"x","value":1.25},{"axis":"x","value":2}]""", 1), (sent[^1].GetProperty("slices").GetRawText(), sent[^1].GetProperty("slicesHeard").GetInt32()));
+
+        // On a surface the page has replaced since, one it no longer holds is left out, and the rest are raised.
+        cut.Render(ps => ps.Add(c => c.Definition, new SurfaceDefinition(SurfaceAxis.Of("Strike", new[] { 1.25m, 3m }), SurfaceAxis.Of("Tenor", new[] { "1M", "1Y" }), [[1.0, 2.0], [3.0, 4.0]])));
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":2,"slices":[{"axis":"x","value":0.5},{"axis":"x","value":1.25}]}"""));
+        Assert.Equal(SurfaceSlices.AtX(1.25m), heard[^1]);
+        await bridge.Heard("slicesChanged", Parsed("""{"raised":3,"slices":[]}"""));
+        Assert.Equal(SurfaceSlices.None, heard[^1]);
+    }
+
+    [Fact] // ADR-0969: a surface takes one slice or several, never both; and several hold one axis
+    public void ADR0969_one_slice_and_several_are_refused_together()
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => Render<ScriptSurface>(ps => ps
+            .Add(c => c.Definition, Vol()).Add(c => c.Slices, SurfaceSlices.None).Add(c => c.OnSliceChanged, (SurfaceSlice _) => { })));
+        Assert.Contains("never both (ADR-0969)", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(SurfaceSlices.AtY("1M", "1Y"), new SurfaceSlices([SurfaceSlice.AtY("1M"), SurfaceSlice.AtY("1Y"), SurfaceSlice.AtY("1M")]));
+        Assert.Contains("hold one axis fixed", Assert.Throws<ChartRefusedException>(() => new SurfaceSlices([SurfaceSlice.AtX(1m), SurfaceSlice.AtY("1M")])).Message, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-0969: where a surface is first seen from and the slices first beside it cross with its definition
+    public void ADR0969_the_first_side_and_slices_cross_with_the_definition()
+    {
+        var read = Parsed(ChartWire.Surface(Vol() with { SeenFrom = SurfaceSide.Above, Slices = SurfaceSlices.AtY("1Y") }).Json);
+        Assert.Equal(("above", """[{"axis":"y","value":"1Y"}]"""), (read.GetProperty("seenFrom").GetString(), read.GetProperty("slices").GetRawText()));
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.Equal((JsonValueKind.Null, "[]"), (plain.GetProperty("seenFrom").ValueKind, plain.GetProperty("slices").GetRawText()));
     }
 
     [Fact] // ADR-0370 s1, spine rule 1: a Format on an axis placed by value would be asked to write its ticks, and is refused by name
@@ -303,6 +679,417 @@ public class ScriptChartTests : BunitContext
         var candles = ChartSeries.Candles("ix", "Index", [new PriceBar(20000, 3.30m, 3.50m, 3.10m, 3.30m, 100m), new PriceBar(20001, 3.30m, 6.70m, 3.30m, 6.60m, 120m)]);
         var (json, _) = ChartWire.Definition(new ChartDefinition(ChartAxis.Dates(), [candles]));
         Assert.Equal(JsonValueKind.Null, Parsed(json).GetProperty("series")[0].GetProperty("texts").ValueKind);
+    }
+
+    [Fact] // ADR-0750 / ADR-0420, spine rule 1: a stack crosses by its name; a Format on one of its series would be asked to write the total, a value the browser computes, and is refused by name
+    public void A_stack_crosses_by_name_and_a_Format_on_its_series_is_refused()
+    {
+        var carry = ChartSeries.Of("carry", "Carry", SeriesKind.Amount, [P(0, 1)]) with { Stack = "P&L" };
+        var trading = ChartSeries.Of("trading", "Trading", SeriesKind.Amount, [P(0, 2)]) with { Stack = "P&L" };
+        var axis = ChartAxis.Categories(["Rates"]);
+        var limit = ChartSeries.Of("limit", "Limit", SeriesKind.Level, [P(0, 9)]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry, trading, limit])).Json).GetProperty("series");
+        Assert.Equal("amount", series[0].GetProperty("kind").GetString());
+        Assert.Equal("P&L", series[1].GetProperty("stack").GetString());
+        Assert.Equal(JsonValueKind.Null, series[2].GetProperty("stack").ValueKind);
+        // ADR-0901: whether it is drawn as its share crosses with it.
+        var shares = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry with { Share = true }, trading with { Share = true }, limit with { Axis = AxisSide.Right }])).Json).GetProperty("series");
+        Assert.Equal([true, true, false], shares.EnumerateArray().Select(s => s.GetProperty("share").GetBoolean()));
+        Assert.All(series.EnumerateArray(), s => Assert.False(s.GetProperty("share").GetBoolean()));
+        // ADR-0955: and so does whether its bars run the other way, its values as they are.
+        var sides = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry with { Stack = null }, trading with { Stack = null, Mirrored = true }])).Json).GetProperty("series");
+        Assert.Equal([false, true], sides.EnumerateArray().Select(s => s.GetProperty("mirrored").GetBoolean()));
+        Assert.Equal(series[1].GetProperty("y").ToString(), sides[1].GetProperty("y").ToString());
+
+        var formatted = trading with { Format = v => $"{v} USD" };
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [carry, formatted]))).Message;
+        Assert.Contains("'Trading' has a Format", refused, StringComparison.Ordinal);
+        Assert.Contains("the total of the stack 'P&L'", refused, StringComparison.Ordinal);
+
+        // ADR-0900: a Stack of Levels has a total as well.
+        var levels = new[] { carry with { Kind = SeriesKind.Level }, formatted with { Kind = SeriesKind.Level } };
+        Assert.Contains("the total of the stack 'P&L'", Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, levels))).Message, StringComparison.Ordinal);
+        // Alone, it has no total, and its own values cross as the texts the Format writes.
+        var alone = ChartWire.Definition(new ChartDefinition(axis, [formatted])).Json;
+        Assert.Equal("[[2,\"2 USD\"]]", Parsed(alone).GetProperty("series")[0].GetProperty("texts").GetRawText());
+    }
+
+    [Fact] // ADR-0753: whether the axis runs down crosses with it
+    public void An_axis_that_runs_down_crosses_as_one()
+    {
+        var amounts = ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [P(0, 1), P(1, -2)]);
+        var across = ChartAxis.Categories(["Rates", "Credit"], "Desk");
+        bool Down(ChartAxis axis) => Parsed(ChartWire.Definition(new ChartDefinition(axis, [amounts])).Json).GetProperty("axis").GetProperty("down").GetBoolean();
+        Assert.True(Down(across with { Down = true }));
+        Assert.False(Down(across));
+    }
+
+    [Fact] // ADR-0755: the groups each label stands in cross with it, and none as none
+    public void The_groups_of_an_axis_cross_with_its_labels()
+    {
+        var amounts = ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [P(0, 1), P(1, -2)]);
+        var axis = ChartAxis.Categories(["Credit", "Asia"], "Region / Desk");
+        string Groups(ChartAxis of) => Parsed(ChartWire.Definition(new ChartDefinition(of, [amounts])).Json).GetProperty("axis").GetProperty("groups").GetRawText();
+        Assert.Equal("""[["Americas","New York"],[]]""", Groups(axis with { Groups = [["Americas", "New York"], []] }));
+        Assert.Equal("[]", Groups(axis));
+    }
+
+    [Fact] // ADR-0751 / ADR-0420, spine rule 1: a walk crosses with what each point is; its Format would be asked to write where it stands, a value the browser computes, and is refused by name
+    public void A_walk_crosses_with_its_totals_and_its_Format_is_refused()
+    {
+        var npv = ChartSeries.Of("npv", "NPV", SeriesKind.Change,
+            [P(0, 100) with { Part = WalkPart.Total }, P(1, 5), new ChartPoint(2, null) { Part = WalkPart.Sum }]);
+        var flows = ChartSeries.Of("flows", "Flows", SeriesKind.Change, [P(0, 1), P(1, 2)]);
+        var axis = ChartAxis.Categories(["Opening", "Delta", "Closing"]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(axis, [npv, flows])).Json).GetProperty("series");
+        Assert.Equal("change", series[0].GetProperty("kind").GetString());
+        Assert.Equal("[\"total\",\"change\",\"sum\"]", series[0].GetProperty("parts").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series[1].GetProperty("parts").ValueKind);
+
+        var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [npv with { Format = v => $"{v} USD" }]))).Message;
+        Assert.Contains("'NPV' has a Format", refused, StringComparison.Ordinal);
+        Assert.Contains("where the walk stands", refused, StringComparison.Ordinal);
+    }
+
+    [Fact] // ADR-0812: a Forecast Part crosses with its meaning, and one with no end as the number JSON cannot hold
+    public void A_forecast_part_crosses_with_its_meaning()
+    {
+        var plan = ChartSeries.Of("a", "A", SeriesKind.Level, [P(0, 1), P(1, 2), P(2, 3)]) with
+        {
+            Forecasts = [new ForecastPart(0, "Estimate") { To = 0 }, new ForecastPart(2, "Forecast")],
+        };
+        var forecasts = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [plan])).Json).GetProperty("series")[0].GetProperty("forecasts");
+        Assert.Equal("""[{"from":0,"to":0,"meaning":"Estimate"},{"from":2,"to":"Infinity","meaning":"Forecast"}]""", forecasts.GetRawText());
+    }
+
+    [Fact] // ADR-0813: the labels beside a series' points cross as the words a Chart Spec names them by
+    public void Point_labels_cross_as_their_words()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var series = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(),
+            [line with { PointLabels = new([LabelAt.Last, LabelAt.Highest]) { Text = [LabelText.Series, LabelText.Value] } }, line with { Id = "w" }])).Json).GetProperty("series");
+        Assert.Equal("""{"at":["last","highest"],"text":["series","value"]}""", series[0].GetProperty("pointLabels").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series[1].GetProperty("pointLabels").ValueKind);
+    }
+
+    [Fact] // ADR-0817: the browser half is told what each Stack writes past its end, and that a chart writes nothing there
+    public void What_a_chart_asks_of_its_Stacks_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Cash", SeriesKind.Amount, [P(0, 1), P(1, 2)]) with { Stack = "P&L" }]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("stackLabels").ValueKind);
+        Assert.Equal("""{"at":["all"],"text":["value"]}""", Parsed(ChartWire.Definition(chart with { StackLabels = new([LabelAt.All]) }).Json).GetProperty("stackLabels").GetRawText());
+    }
+
+    [Fact] // ADR-0941: the browser half is told how high each panel stands, and nothing of a chart that says none
+    public void How_high_the_panels_stand_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Rate", SeriesKind.Level, [P(0, 1), P(1, 2)]) with { Panel = "Rate" }]);
+        Assert.Equal("{}", Parsed(ChartWire.Definition(chart).Json).GetProperty("panelHeights").GetRawText());
+        var said = chart with { PanelHeights = new Dictionary<string, double> { ["Rate"] = 0.5 } };
+        Assert.Equal("""{"Rate":0.5}""", Parsed(ChartWire.Definition(said).Json).GetProperty("panelHeights").GetRawText());
+    }
+
+    [Fact] // ADR-0964: the browser half is told how the chart itself places its values, and nothing of a chart that does not say
+    public void The_declared_scale_of_its_values_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Price", SeriesKind.Level, [P(0, 1), P(1, 200)])]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("yScale").ValueKind);
+        var said = chart with { YScale = AxisScale.Logarithmic };
+        Assert.Equal("logarithmic", Parsed(ChartWire.Definition(said).Json).GetProperty("yScale").GetString());
+        Assert.Equal("{}", Parsed(ChartWire.Definition(said).Json).GetProperty("panelScales").GetRawText());
+        var apart = said with { PanelScales = new Dictionary<string, AxisScale> { [""] = AxisScale.Proportional } };
+        Assert.Equal("""{"":"proportional"}""", Parsed(ChartWire.Definition(apart).Json).GetProperty("panelScales").GetRawText());
+    }
+
+    [Fact] // ADR-0945: the browser half is told what an axis leaves out, its ends to the digit, or that the chart finds them
+    public void What_an_axis_leaves_out_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Rate", SeriesKind.Level, [P(0, 1), P(1, 2)]) with { Panel = "Rate" }]);
+        string Breaks(params AxisBreak[] breaks) => Parsed(ChartWire.Definition(chart with { AxisBreaks = breaks }).Json).GetProperty("axisBreaks").GetRawText();
+        Assert.Equal("[]", Breaks());
+        Assert.Equal("""[{"axis":"left","panel":"Rate","from":null,"to":null}]""", Breaks(new AxisBreak { Panel = "Rate" }));
+        Assert.Equal("""[{"axis":"left","panel":"Rate","from":0.1,"to":60}]""", Breaks(new AxisBreak { Panel = "Rate", From = 0.1m, To = 60 }));
+    }
+
+    [Fact] // ADR-0903: the browser half is told how wide the axis' bins are, and that any other axis has none
+    public void The_width_of_the_bins_reaches_the_browser_half()
+    {
+        var bins = Bins.Of(new ChartValue?[] { -2.5m, 0.1m, 0.4m, 1.1m }, width: 0.5);
+        JsonElement Width(ChartAxis axis) => Parsed(ChartWire.Definition(new ChartDefinition(axis,
+            [ChartSeries.Of("a", "Days", SeriesKind.Amount, bins.Count([-2.5m, 0.1m, 0.4m, 1.1m]))])).Json).GetProperty("axis").GetProperty("binWidth");
+        Assert.Equal(0.5, Width(ChartAxis.Numbers("P&L") with { BinWidth = bins.Width }).GetDouble());
+        Assert.Equal(JsonValueKind.Null, Width(ChartAxis.Numbers("P&L")).ValueKind);
+    }
+
+    [Fact] // ADR-0902: the browser half is told that a chart is drawn round, and that any other is not
+    public void The_circle_a_chart_is_drawn_as_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Q1", "Q2"]), [ChartSeries.Of("a", "Swaps", SeriesKind.Amount, [P(0, 1), P(1, 2)]) with { Stack = "Exposure", Share = true }]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("round").ValueKind);
+        Assert.Equal("donut", Parsed(ChartWire.Definition(chart with { Round = RoundShape.Donut }).Json).GetProperty("round").GetString());
+    }
+
+    [Fact] // ADR-0906: the browser half is told that a chart is read by colour, what its colours part at and what they are, and that any other is read by height
+    public void How_a_chart_is_read_by_colour_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers("Day"), [ChartSeries.Of("a", "Rates", SeriesKind.Amount, [P(0, 1), P(1, -2)])]);
+        JsonElement Sent(HeatMap? heat) => Parsed(ChartWire.Definition(chart with { HeatMap = heat }).Json).GetProperty("heatMap");
+        Assert.Equal(JsonValueKind.Null, Sent(null).ValueKind);
+        Assert.Equal("""{"centre":0,"title":"P&L"}""", Sent(new HeatMap { Centre = 0, Title = "P&L" }).GetRawText().Replace("\\u0026", "&", StringComparison.Ordinal));
+        Assert.Equal("""{"centre":null,"title":null}""", Sent(new HeatMap()).GetRawText());
+    }
+
+    [Fact] // ADR-0909: what a bar is read against crosses by position, and with it how a .NET format writes it and how far the bar is from it
+    public void What_a_bar_is_read_against_reaches_the_browser_half()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]), [s])).Json).GetProperty("series")[0];
+        var bar = ChartSeries.Of("e", "Exposure", SeriesKind.Amount, [new ChartPoint(0, 5.4m), new ChartPoint(1, 2m)]);
+        var read = Sent(bar with { Target = new SeriesTarget("Limit", [new TargetValue(1, null), new TargetValue(0, 5m)]), Format = v => $"{v} m" });
+        Assert.Equal("""{"name":"Limit","values":[[1,null],[0,5]]}""", read.GetProperty("target").GetRawText());
+        string?[] texts = [.. read.GetProperty("texts").EnumerateArray().Select(t => t[1].GetString())];
+        Assert.Contains("5 m", texts);
+        Assert.Contains("0.4 m", texts);
+        Assert.Equal(JsonValueKind.Null, Sent(bar).GetProperty("target").ValueKind);
+    }
+
+    [Fact] // ADR-0944: a Level crosses with until when its values hold
+    public void A_held_level_reaches_the_browser_half_as_one()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [s])).Json).GetProperty("series")[0];
+        var rate = new ChartSeries { Id = "r", Name = "Rate", Kind = SeriesKind.Level, Points = [new(0, 4.5m), new(5, 4.25m)] };
+        Assert.Equal("preceding", Sent(rate with { Held = StepSide.Preceding }).GetProperty("held").GetString());
+        Assert.Equal(JsonValueKind.Null, Sent(rate).GetProperty("held").ValueKind);
+    }
+
+    [Fact] // ADR-0943: a Price Range in boxes crosses as its runs and the size of a box
+    public void Prices_in_boxes_reach_the_browser_half_as_runs_of_them()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Dates() with { Packed = true }, [s])).Json).GetProperty("series")[0];
+        var day = ChartAxis.PositionOf(new DateOnly(2026, 10, 1));
+        var prices = ChartSeries.Candles("i", "Index", [new PriceBar(day, 1m, 1.3m, 0.9m, 1.2m), new PriceBar(day + 1, 1.2m, 1.5m, 1.1m, 1.5m)]);
+        var bricks = Sent(PriceForm.Renko(prices, 0.1m).Series);
+        Assert.Equal("""{"size":0.1,"as":"bricks"}""", bricks.GetProperty("inBoxes").GetRawText());
+        Assert.Equal($"[[{day + 1},1.2,1.5,1.2,1.5,null]]", bricks.GetProperty("bars").GetRawText());
+        Assert.Equal(JsonValueKind.Null, Sent(prices).GetProperty("inBoxes").ValueKind);
+    }
+
+    [Fact] // ADR-0908: Spans cross as their two values and their ends' names, and with them how a .NET format writes each and how far it is between them
+    public void Spans_reach_the_browser_half_as_their_two_values()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]), [s])).Json).GetProperty("series")[0];
+        var pair = Sent(ChartSeries.Between("e", "Exposure", [new ChartSpan(0, 5.1m, 3.2m), new ChartSpan(1, null, 2m)], new SpanEnds("2025", "2026")) with { Format = v => $"{v} m" });
+        Assert.Equal("span", pair.GetProperty("kind").GetString());
+        Assert.Equal("[[0,5.1,3.2],[1,null,2]]", pair.GetProperty("spans").GetRawText());
+        Assert.Equal("""["2025","2026"]""", pair.GetProperty("ends").GetRawText());
+        Assert.Equal(0, pair.GetProperty("x").GetArrayLength());
+        Assert.Contains(pair.GetProperty("texts").EnumerateArray(), t => t[1].GetString() == "-1.9 m");
+        var range = Sent(ChartSeries.Between("d", "Day range", [new ChartSpan(0, 1m, 2m)]));
+        Assert.Equal(JsonValueKind.Null, range.GetProperty("ends").ValueKind);
+        var bar = Sent(ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)]));
+        Assert.Equal(JsonValueKind.Null, bar.GetProperty("spans").ValueKind);
+    }
+
+    [Fact] // ADR-0949: Profiles cross as their values, a name and a Row Key, and with what is said of the columns they stand on
+    public void Profiles_reach_the_browser_half_as_their_rows_and_their_columns()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["delta", "rating"]), [ChartSeries.Rows("t", "Trades", [new([120.5m, 0m], "Swap", "t1"), new([null, 1m])])])
+        {
+            Profiles = new ProfileDrawing { As = ProfileShape.Matrix, Columns = [new() { FormatCode = "0.0" }, new() { Names = ["A", "BBB"], Reversed = true }] },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("profile", series.GetProperty("kind").GetString());
+        Assert.Equal("""[[[120.5,0],"Swap","t1"],[[null,1],null,null]]""", series.GetProperty("profiles").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"matrix","columns":[{"formatCode":"0.0","names":null,"reversed":false},{"formatCode":null,"names":["A","BBB"],"reversed":true}]}""", sent.GetProperty("profiles").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("profiles").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("profiles").ValueKind);
+    }
+
+    [Fact] // ADR-0951: Flows cross as the names they run between, a value and a Row Key, and with what their values are
+    public void Flows_reach_the_browser_half_as_the_names_they_run_between()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Fees", "Revenue", "Costs"]), [ChartSeries.Between("f", "Income", [new("Fees", "Revenue", 60.5m, "t1"), new("Revenue", "Costs", null)])])
+        {
+            Flows = new FlowDrawing { Title = "USD m" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("flow", series.GetProperty("kind").GetString());
+        Assert.Equal("""[["Fees","Revenue",60.5,"t1"],["Revenue","Costs",null,null]]""", series.GetProperty("flows").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"sankey","title":"USD m"}""", sent.GetProperty("flows").GetRawText());
+        // ADR-0953: and the form, which says that a loop is meant
+        var ring = new ChartDefinition(ChartAxis.Categories(["A", "B"]), [ChartSeries.Between("f", "Lent", [new("A", "B", 1), new("B", "A", 2)])]) { Flows = new FlowDrawing { As = FlowShape.Chord } };
+        Assert.Equal("""{"as":"chord","title":"Value"}""", Parsed(ChartWire.Definition(ring).Json).GetProperty("flows").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("flows").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);
+    }
+
+    [Fact] // ADR-0960: names around a middle cross as whether their shapes are filled and the ends their scale is given
+    public void A_polar_chart_reaches_the_browser_half_as_its_fill_and_the_ends_of_its_scale()
+    {
+        static string Polar(SeriesKind kind, PolarDrawing? drawing) =>
+            Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Return", "Risk"]), [ChartSeries.Of("g", "Global", kind, [P(0, 4.5), P(1, 2.5)])]) { Polar = drawing }).Json).GetProperty("polar").GetRawText();
+
+        Assert.Equal("""{"fill":true,"from":1,"to":5}""", Polar(SeriesKind.Level, new PolarDrawing { Fill = true, From = 1, To = 5 }));
+        Assert.Equal("""{"fill":false,"from":null,"to":null}""", Polar(SeriesKind.Amount, new PolarDrawing()));
+        Assert.Equal("null", Polar(SeriesKind.Amount, null));
+    }
+
+    [Fact] // ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given
+    public void A_gauge_reaches_the_browser_half_as_its_form_and_the_ends_of_its_scale()
+    {
+        static string Gauge(ChartSeries series, GaugeDrawing? drawing) =>
+            Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["VIX"]), [series]) { Gauge = drawing }).Json).GetProperty("gauge").GetRawText();
+
+        Assert.Equal("""{"as":"rings","from":10,"to":40}""", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Level, [P(0, 22.4)]), new GaugeDrawing { As = GaugeShape.Rings, From = 10, To = 40 }));
+        Assert.Equal("""{"as":"dials","from":null,"to":null}""", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Amount, [P(0, 22.4)]), new GaugeDrawing()));
+        Assert.Equal("null", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Amount, [P(0, 22.4)]), null));
+    }
+
+    [Fact] // ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are
+    public void Stages_reach_the_browser_half_as_their_points_and_their_form()
+    {
+        var chart = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = ["Asked", "Traded"], Down = true }, [ChartSeries.Through("r", "RFQs", [P(0, 12), P(1, 5)])])
+        {
+            Stages = new StageDrawing { As = StageShape.Pyramid, Title = "Requests" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("stage", series.GetProperty("kind").GetString());
+        Assert.Equal("[0,1]", series.GetProperty("x").GetRawText());
+        Assert.Equal("[12,5]", series.GetProperty("y").GetRawText());
+        Assert.Equal("""{"as":"pyramid","title":"Requests"}""", sent.GetProperty("stages").GetRawText());
+        // A chart that has stages and says nothing of them draws a funnel.
+        Assert.Equal("""{"as":"funnel","title":"Value"}""", Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Through("r", "RFQs", [P(0, 1)])])).Json).GetProperty("stages").GetRawText());
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("stages").ValueKind);
+    }
+
+    [Fact] // ADR-0962: tasks cross as a row, from when to when, and what is said of them, and with what waits for what
+    public void Tasks_reach_the_browser_half_with_what_waits_for_what()
+    {
+        var axis = new ChartAxis { Values = AxisValues.Dates };
+        var first = ChartAxis.PositionOf(new DateOnly(2026, 10, 5));
+        var chart = new ChartDefinition(axis, [ChartSeries.Planned("p", "Plan",
+        [
+            new("Design", first, first + 4) { Done = 0.5, Label = "Mori", Group = "Prepare", Row = 1 }, new("Sign-off", first + 5, null) { Milestone = true, Done = 1, Row = 2 },
+            new("Build", first + 6, null),
+        ])]) { Tasks = new TaskDrawing { Links = [new(1, 2), new(2, "Build")], Among = ["p"] } };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("task", series.GetProperty("kind").GetString());
+        Assert.Equal($"""[["Design",{first},{first + 4},false,0.5,"Mori","Prepare",1],["Sign-off",{first + 5},null,true,1,null,null,2],["Build",{first + 6},null,false,null,null,null,null]]""", series.GetProperty("tasks").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"links":[[1,2],[2,"Build"]],"among":["p"]}""", sent.GetProperty("tasks").GetRawText());
+        // One that says nothing of what waits for what has no links, and they are of every series.
+        Assert.Equal("""{"links":[],"among":null}""", Parsed(ChartWire.Definition(new ChartDefinition(axis, [ChartSeries.Planned("p", "Plan", [new("Design", first, first)])])).Json).GetProperty("tasks").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("tasks").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("tasks").ValueKind);
+    }
+
+    [Fact] // ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them
+    public void Nodes_reach_the_browser_half_with_the_edges_that_join_them()
+    {
+        var chart = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = [] }, [ChartSeries.Joined("s", "Staff", [new("Mori", "Head", 120.5m, 1), new("Sato", null, null, 2)])])
+        {
+            Nodes = new NodeDrawing { Title = "Limit", Edges = [new(1, 2, "60%")], Across = true },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("node", series.GetProperty("kind").GetString());
+        Assert.Equal("""[["Mori","Head",120.5,1],["Sato",null,null,2]]""", series.GetProperty("nodes").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"tree","title":"Limit","edges":[[1,2,"60%"]],"directed":false,"across":true}""", sent.GetProperty("nodes").GetRawText());
+        // A Node that has no Row Key is joined by its name, and which way a tree runs is the browser half's to choose.
+        var net = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = [] }, [ChartSeries.Joined("s", "Banks", [new("A"), new("B")])]) { Nodes = new NodeDrawing { As = NodeShape.Network, Directed = true, Edges = [new("A", "B")] } };
+        Assert.Equal("""{"as":"network","title":"Value","edges":[["A","B",null]],"directed":true,"across":null}""", Parsed(ChartWire.Definition(net).Json).GetProperty("nodes").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("nodes").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("nodes").ValueKind);
+    }
+
+    [Fact] // ADR-0950: Parts cross as their names under the series, a value and a Row Key, in a member of their own beside a Change's parts, and with how they are drawn
+    public void Parts_reach_the_browser_half_as_their_names_and_their_values()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Desk", "Product"]), [ChartSeries.Branch("r", "Rates", [new(["Swap"], 120.5m, "t1"), new(["Bond"], null)])])
+        {
+            Parts = new PartDrawing { As = PartShape.Sunburst, Title = "Exposure" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("part", series.GetProperty("kind").GetString());
+        Assert.Equal("""[[["Swap"],120.5,"t1"],[["Bond"],null,null]]""", series.GetProperty("tree").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series.GetProperty("parts").ValueKind);
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"sunburst","title":"Exposure"}""", sent.GetProperty("parts").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("parts").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("tree").ValueKind);
+    }
+
+    [Fact] // ADR-0907: a Distribution crosses as its boxes and what they say, its medians made again in the browser half, and its figures' writing with it
+    public void A_distribution_reaches_the_browser_half_as_its_boxes()
+    {
+        var pnl = Distribution.Of([new DistributionGroup(0, [1m, 2m, 3m, 4m, 40m, null]), new DistributionGroup(1, [null])]);
+        var sent = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]),
+            [ChartSeries.Boxes("p", "P&L", pnl) with { Format = v => $"{v} m" }])).Json).GetProperty("series")[0];
+        Assert.Equal("distribution", sent.GetProperty("kind").GetString());
+        Assert.Equal("""{"whiskers":"the last value within 1.5 times the box's length","quartiles":"QUARTILE.INC","missing":2,"density":"","widths":"each","boxes":[[0,1,2,3,4,4,10,5,[40],[],[]],[1,null,null,null,null,null,null,null,[],[],[]]]}""",
+            sent.GetProperty("distribution").GetRawText().Replace("\\u0027", "'", StringComparison.Ordinal));
+        Assert.Equal(0, sent.GetProperty("x").GetArrayLength());
+        Assert.Contains(sent.GetProperty("texts").EnumerateArray(), t => t[1].GetString() == "40 m");
+        var bar = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("series")[0];
+        Assert.Equal(JsonValueKind.Null, bar.GetProperty("distribution").ValueKind);
+    }
+
+    [Fact] // ADR-0947: a box's outline and its values cross with it, and how the outline was estimated
+    public void An_outline_and_the_values_of_a_box_reach_the_browser_half()
+    {
+        var pnl = new Distribution("the lowest and the highest value",
+            [new(0, 1, 2, 3, 4, 5) { Outline = [new(1, 0.1), new(5, 0.2)], Values = [3, 1m, 5] }]) { Density = "a Gaussian kernel of bandwidth 1", Widths = OutlineWidths.Shared };
+        var sent = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates"]), [ChartSeries.Boxes("p", "P&L", pnl)])).Json).GetProperty("series")[0].GetProperty("distribution");
+        Assert.Equal("""{"whiskers":"the lowest and the highest value","quartiles":"","missing":0,"density":"a Gaussian kernel of bandwidth 1","widths":"shared","boxes":[[0,1,2,3,4,5,null,null,[],[[1,0.1],[5,0.2]],[3,1,5]]]}""",
+            sent.GetRawText());
+    }
+
+    [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
+    public void Event_marks_cross_member_for_member()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var marks = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [line])
+        {
+            EventMarks = [new(1, "Rate cut") { Text = "By 25 basis points.", Series = "v", Tone = ReferenceTone.Positive }, new(0.5, "Audit") { Text = " " }],
+        }).Json).GetProperty("eventMarks");
+        Assert.Equal(
+            """
+            [{"at":1,"name":"Rate cut","text":"By 25 basis points.","series":"v","tone":"positive"},
+            {"at":0.5,"name":"Audit","text":null,"series":null,"tone":null}]
+            """.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal), marks.GetRawText());
+    }
+
+    [Fact] // ADR-0814: a Reference Line crosses member for member, each end it does not give as null
+    public void Reference_lines_cross_member_for_member()
+    {
+        var line = ChartSeries.Of("v", "VaR", SeriesKind.Level, [P(0, 1), P(1, 2)]);
+        var lines = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [line])
+        {
+            ReferenceLines =
+            [
+                new("Limit") { At = 3.30m, Tone = ReferenceTone.Negative, Reach = false },
+                ReferenceLine.Mean(line),
+                new("Holiday") { From = 0, Axis = ReferenceAxis.Positions },
+            ],
+        }).Json).GetProperty("referenceLines");
+        Assert.Equal(
+            """
+            [{"name":"Limit","at":3.3,"from":null,"to":null,"axis":"left","panel":null,"tone":"negative","reach":false,"method":null},
+            {"name":"Average","at":1.5,"from":null,"to":null,"axis":"left","panel":"","tone":null,"reach":true,"method":"the mean of the 2 values of VaR"},
+            {"name":"Holiday","at":null,"from":0,"to":null,"axis":"positions","panel":null,"tone":null,"reach":true,"method":null}]
+            """.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal), lines.GetRawText());
     }
 
     [Fact] // ADR-0420: a format code crosses as itself, for the Script Core's reader to write every value by, so a candle's change is written by it too
@@ -394,7 +1181,17 @@ public class ScriptChartTests : BunitContext
         {
             var answer = new TaskCompletionSource<ChartSourceAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             Asks.Add((query, answer));
+            Interlocked.Exchange(ref _asked, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
             return new ValueTask<ChartSourceAnswer>(answer.Task);
+        }
+
+        private TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Waits until it has been asked <paramref name="count"/> times: an ask that follows an answer renders nothing.</summary>
+        public async Task Asked(int count)
+        {
+            for (var next = Volatile.Read(ref _asked).Task; Asks.Count < count; next = Volatile.Read(ref _asked).Task)
+                await next.WaitAsync(Xunit.TestContext.Current.CancellationToken);
         }
 
         public void Answer(int ask, long version = 1) => Asks[ask].Answer.SetResult(ChartSource.Thin(data, Asks[ask].Query, version));
@@ -443,7 +1240,7 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(updates, _chart.Invocations["update"].Count);
         // Handled without waiting on the source: the ask it makes is not awaited, so no later event waits on it. Narrowed
         // on the definition read from the first answer, the second the chart held after the one it opened on.
-        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"range":{"from":3000,"to":4000}}"""));
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":1,"range":{"from":3000,"to":4000}}"""));
         Assert.Equal(3, source.Asks.Count);
         Assert.Equal((3000.0, 4000.0), (source.Asks[2].Query.From!.Value, source.Asks[2].Query.To!.Value));
         Assert.Single(DefinitionsSent());
@@ -453,6 +1250,116 @@ public class ScriptChartTests : BunitContext
         source.Answer(1);
         Assert.Equal(2, DefinitionsSent().Count);
         Assert.Null(cut.Find("div").GetAttribute("aria-busy"));
+    }
+
+    [Fact] // ADR-0933: a range zoomed on to while the last one was being read is asked for, being of the same chart, and one narrowed on another spec is refused
+    public async Task ADR0933_a_range_zoomed_on_while_the_last_was_read_is_asked_for()
+    {
+        var source = new Gated(Ticks());
+        var cut = FromSpec(source);
+        source.Answer(0);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":1,"range":{"from":3000,"to":4000}}"""));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        // Raised before the third definition had reached the browser.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":2,"raised":2,"range":{"from":3200,"to":3800}}"""));
+        Assert.Empty(_chart.Invocations["dropRange"]);
+        Assert.Equal((3200.0, 3800.0), (source.Asks[2].Query.From!.Value, source.Asks[2].Query.To!.Value));
+
+        cut.Render(ps => ps.Add(c => c.Spec, TicksSpec.Replace("\"p\"", "\"q\"", StringComparison.Ordinal)));
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":3,"raised":3,"range":{"from":3300,"to":3700}}"""));
+        Assert.Single(_chart.Invocations["dropRange"]);
+    }
+
+    // The days of 2026, one value each, and a spec that opens at its last three months.
+    private static ChartData Year() => ChartData.Of(
+        ("day", Enumerable.Range(0, 365).Select(i => (object?)new DateOnly(2026, 1, 1).AddDays(i)).ToArray()),
+        ("nav", Enumerable.Range(0, 365).Select(i => (object?)(double)i).ToArray()));
+
+    private const string YearSpec = """
+        { "version": 1, "axis": { "values": "dates", "periods": ["1 month", "3 months", "all"], "shows": "3 months" },
+          "series": [ { "id": "p", "name": "NAV", "kind": "level", "data": "days", "x": "day", "y": "nav" } ] }
+        """;
+
+    private static double At(int month, int day) => new DateOnly(2026, month, day).DayNumber;
+
+    private JsonElement OptionsSent() => Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options");
+
+    [Fact] // ADR-0934: a spec whose axis has a Navigator is read whole beside its range, and both cross
+    public async Task ADR0934_a_spec_with_a_navigator_is_read_whole_beside_its_range()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec.Replace("\"values\": \"dates\"", "\"values\": \"dates\", \"navigator\": true", StringComparison.Ordinal))
+            .Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600));
+        source.Answer(0);
+        await source.Asked(2);
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        // What it opens at was counted in the whole, which is not asked for again.
+        var opened = DefinitionsSent()[0].GetProperty("definition");
+        Assert.True(opened.GetProperty("axis").GetProperty("navigator").GetBoolean());
+        Assert.Equal((92, 365), (Points(opened), Points(opened.GetProperty("whole"))));
+
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed($$"""{"range":{"from":{{At(3, 1)}},"to":{{At(3, 31)}}},"generation":2,"raised":1}"""));
+        Assert.Equal((4, At(3, 1), null), (source.Asks.Count, source.Asks[2].Query.From, source.Asks[3].Query.From));
+        source.Answer(2);
+        source.Answer(3);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        var narrowed = DefinitionsSent()[1].GetProperty("definition");
+        Assert.Equal((31, 365), (Points(narrowed), Points(narrowed.GetProperty("whole"))));
+
+        static int Points(JsonElement definition) => definition.GetProperty("series")[0].GetProperty("x").GetArrayLength();
+    }
+
+    [Fact] // ADR-0939: a spec opens at the period its axis shows, read whole and then from where the period begins, and stands there until the user or the Consumer says a range
+    public async Task ADR0939_a_spec_opens_at_the_period_its_axis_shows()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec).Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600));
+        source.Answer(0);
+        await source.Asked(2);
+        // Nothing is drawn of the whole on the way.
+        Assert.Empty(DefinitionsSent());
+        Assert.Equal((null, At(10, 1)), (source.Asks[0].Query.From, source.Asks[1].Query.From));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        Assert.Equal("""{"period":"3 months"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // A period the chart counted is asked for from there, once; and the range it opened at still crosses as it did, so the browser keeps the user's.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed($$"""{"range":{"from":{{At(12, 1)}},"period":"1 month"},"generation":2,"raised":1}"""));
+        Assert.Equal((3, At(12, 1)), (source.Asks.Count, source.Asks[2].Query.From));
+        source.Answer(2);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        Assert.Equal("""{"period":"3 months"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // Returned to the whole it is not opened again, and a wider chart asks for the whole at its new pixels.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":3,"raised":2,"range":null}"""));
+        source.Answer(3);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 3);
+        cut.Render(ps => ps.Add(c => c.Width, 900));
+        Assert.Equal((5, null, null), (source.Asks.Count, source.Asks[3].Query.From, source.Asks[4].Query.From));
+    }
+
+    [Fact] // ADR-0939: a range the Consumer hands stands over the period the spec opens at, and a period it hands is counted by the source's own data
+    public async Task ADR0939_a_range_handed_stands_over_the_period_a_spec_opens_at()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec).Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600)
+            .Add(c => c.Range, ChartRange.Last(ChartPeriod.Months(1))));
+        source.Answer(0);
+        await source.Asked(2);
+        Assert.Equal((null, At(12, 1)), (source.Asks[0].Query.From, source.Asks[1].Query.From));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        Assert.Equal("""{"period":"1 month"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // Handed null after a range, the chart is of the whole.
+        cut.Render(ps => ps.Add(c => c.Range, (ChartRange?)null));
+        Assert.Equal((3, null), (source.Asks.Count, source.Asks[2].Query.From));
+        source.Answer(2);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        Assert.Equal(JsonValueKind.Null, OptionsSent().GetProperty("range").ValueKind);
     }
 
     [Fact] // ADR-0322, spine rule 1: an answer from data older than the chart drew is said in its place, and the drawing is hidden under it

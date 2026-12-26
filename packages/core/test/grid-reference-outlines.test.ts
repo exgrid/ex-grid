@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GridEditorReference, ReferenceKeyColour } from '../src/cells/reference-colouring';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { selectionRange } from '../src/selection/range';
 import { mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 
@@ -70,7 +70,7 @@ async function edit(root: HTMLElement, text: string): Promise<HTMLInputElement> 
     return field;
 }
 
-function retype(field: HTMLInputElement, text: string): void {
+function retype(field: HTMLInputElement | HTMLTextAreaElement, text: string): void {
     field.value = text;
     field.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -169,7 +169,7 @@ describe('Reference Outlines (ADR-0057)', () => {
 });
 
 // The layer beneath a field, and what it carries.
-function layerOf(field: HTMLInputElement): { readonly text: string | null; readonly colours: string | null } {
+function layerOf(field: Element): { readonly text: string | null; readonly colours: string | null } {
     const layer = field.previousElementSibling;
     if (layer === null || !layer.classList.contains('ex-reference-text')) throw new Error('No coloured text stands before the field.');
     return { text: layer.getAttribute('data-ex-text'), colours: layer.getAttribute('data-ex-colours') };
@@ -196,6 +196,27 @@ describe('The coloured text (ADR-0057)', () => {
         await painted();
         expect(root.querySelector('.ex-reference-text-cell')).toBeNull();
         expect(layerOf(bar)).toEqual({ text: '', colours: '' });
+    });
+
+    it('ADR-0873: stands beneath an editor of lines too, in its box, and beneath the bar\'s text area', async () => {
+        const root = grid({ referencesIn, showFormulaBar: true, cellLayout: () => ({ wrap: true, verticalAlign: 'bottom' }) });
+        await painted();
+        if (!mouse(root, 'mousedown', 10, 5).defaultPrevented) q(root, '.ex-scroller').focus();
+        mouse(root, 'mouseup', 10, 5);
+        await painted();
+        key('F2');
+        await painted();
+        const field = q(root, 'textarea.ex-editor');
+        retype(field as HTMLTextAreaElement, '=B3+\n[Price]');
+        await painted();
+        const p = prefix(root);
+        const carried = { text: '=B3+\n[Price]', colours: `1,2,${p}reference-1 5,7,${p}reference-2` };
+        expect(layerOf(field)).toEqual(carried);
+        expect(field.classList.contains('ex-reference-text-shown')).toBe(true);
+        const layer = field.previousElementSibling;
+        expect([layer?.classList.contains('ex-reference-text-lines'), layer?.getAttribute('style')]).toEqual([true, field.getAttribute('style')]);
+        const bar = q(root, 'textarea.ex-formula-bar-text');
+        expect([layerOf(bar), bar.previousElementSibling?.classList.contains('ex-reference-text-lines')]).toEqual([carried, true]);
     });
 
     it('is not shown while an IME composes in the field, and comes back as the composition ends', async () => {

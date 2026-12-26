@@ -2,21 +2,749 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Series and axes"
-          Lead="Each series declares its Series Kind and is drawn as what it is. A line between two points claims the quantity passed through every value between them, which is true of a level and false of an amount per period.">
+          Lead="Each series declares its Series Kind and is drawn as what it is. A line between two points claims the quantity passed through every value between them, which is true of a level and false of an amount.">
 
     <DocsSection Title="Series Kinds">
         <ul>
-            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot.</li>
+            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot. Levels that add up may stand on one another: see <a href="exchart/series#stacked-areas">Stacked areas</a> below. One that stays as it is until it changes, as a policy rate, is drawn as stairs: see <a href="exchart/series#levels-that-hold-until-they-change">Levels that hold until they change</a>.</li>
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
-            <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year.</li>
+            <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
+            <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
+            <li><strong>Distribution</strong>: many values at one position, as a desk's days. A box from its lower to its upper quartile, with its median and its whiskers. See <a href="exchart/series#box-plots">Box plots</a> below.</li>
+            <li><strong>Span</strong>: two values at one position and what lies between them, as a day's low and high, or a desk's risk last year and this. A bar from the lower to the higher, or two circles and a line where the two have names. See <a href="exchart/series#ranges-and-dumbbells">Ranges and dumbbells</a> below.</li>
+            <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
+            <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
+            <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below, and <a href="exchart/series#chord-diagrams">chord diagrams</a> for flows both ways.</li>
+            <li><strong>Stage</strong>: how much of something got as far as its position, as requests that were quoted, traded and settled. A bar in the middle of its lane, as wide as its value. See <a href="exchart/series#funnels-and-pyramids">Funnels and pyramids</a> below.</li>
+            <li><strong>Node</strong>: one thing by its name, as a person, a company or a counterparty, joined to others by Edges. A box in a tree or a dot in a network, where the chart places it. See <a href="exchart/series#organization-charts">Organization charts</a> and <a href="exchart/series#networks">Networks</a> below.</li>
+            <li><strong>Task</strong>: something that runs from one moment to another, as a step of a project or a job in the night. A bar in the row of its name, as long as it takes. See <a href="exchart/series#gantt-charts-and-timelines">Gantt charts and timelines</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Amounts as bars">
+        <p>
+            A series declared <code>SeriesKind.Amount</code> (<code>kind: 'amount'</code> in TypeScript and in a Chart
+            Spec) is drawn as bars, on labels, dates or numbers: upright, or
+            <a href="exchart/series#horizontal-bars">lying across</a>. Every bar stands on zero, so its height is its
+            value: <code>FromZero = false</code> is refused, and a vertical axis asked to be logarithmic stays
+            proportional and says why. The Amounts of one panel stand side by side at each position, in the order they
+            were handed in, whichever axis they read on, and a hidden series gives its place to the others. All the bars
+            of a chart have one width, which says nothing about time: an amount over a period, whose length matters, is
+            an Amount per period.
+        </p>
+        <p>
+            Amounts that name the same <code>Stack</code> stand on top of one another, the positive ones up from zero and
+            the negative ones down from it, and the tooltip and the chart's summary give the stack's exact total. Where a stack holds both
+            signs its height is not its total, so a line across it marks the total, as Credit's below. Levels
+            stack as <a href="exchart/series#stacked-areas">areas</a>, never with bars, and either may be read in
+            <a href="exchart/series#shares-of-a-stack">shares of the stack</a>, or drawn as a
+            <a href="exchart/series#pies-and-donuts">pie or a donut</a> of them. A rate added to another is no quantity,
+            and is refused by name, as are a stack across the
+            two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
+            series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
+            never handed. A click on a bar, stacked or not, raises <code>OnPointClick</code> with that bar's series and
+            position. Two quantities to compare by their shapes, as puts and calls, may stand <a href="exchart/series#bars-back-to-back">back to back</a>.
+        </p>
+        <p>
+            A missing value draws no bar, where a value of zero draws a line on the axis, and the tooltip says
+            "missing". A stack that lacks a value has no total: the tooltip names what is missing instead of giving
+            the sum of the rest, and a note under the chart counts such stacks. Two amounts of one series at one
+            position are refused, never added up.
+        </p>
+        <p>
+            Every name under the bars is shown, at a slant where they do not fit side by side
+            (<a href="exchart/series#axes">Axes</a>). Where one Amount has more bars than the plot has pixels, each pixel
+            shows its lowest to its highest value, as for any thinned series; where several stand side by side, none is
+            drawn and a note says to narrow the range.
+        </p>
+        <DocsExample Builtin="typeof(Amounts)" Mud="typeof(AmountsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Bars against a target">
+        <p>
+            Each desk has a limit of its own, and each month a budget. A limit that is one value for the whole chart is a
+            <a href="exchart/series#limits--targets-and-averages">Reference Line</a>; one that differs from bar to bar is the Amount's
+            <code>Target</code> (ADR-0909): <code>Target = new("Limit", [new(0, 5.0m), …])</code>, a value a position, and in TypeScript
+            <code>target: { name: 'Limit', values: [{ x: 0, value: 5 }] }</code>. A heavy line stands across each bar at its value, wider than the bar, so
+            that it is told apart inside a long bar and past the end of a short one, in print and without colour. With
+            <a href="exchart/series#limits--targets-and-averages">bands</a> behind the bars for what is poor and what is good, as in the last chart
+            below, it is what is called a bullet chart.
+        </p>
+        <p>
+            <strong>The name is required</strong>, and the Notes say it: "Exposure: the line across a bar is its Limit; 1 bar has none." The tooltip
+            says how much of it a bar reaches, "98% of Limit 5.0", and never "100%" of one that is a hair short or past it; where either figure is zero or below, it gives the target alone.
+            "View as table" has a column for it, and the chart's summary, which an AI reads, says at how many positions the bars are above it and at how many below, with the largest difference each way.
+        </p>
+        <p>
+            <strong>What is missing is said.</strong> A bar with no target has no line and its tooltip says "no Limit", as Repo's below. A target whose bar is missing has its line all
+            the same, as Structured credit's: the limit is known and the exposure is not. A target at a position the series has no point at is
+            refused and named. <strong>No bar changes its colour</strong> for being past its target: to pass a limit is bad and to pass a budget is good, and the chart is not told which it has.
+        </p>
+        <p>
+            Series stand side by side with a line each, on names, dates or numbers, upright or
+            <a href="exchart/series#horizontal-bars">lying</a>, and the vertical axis reaches every target. Where the bars are narrower than three pixels
+            the lines are left out, and the Notes say so. A target belongs to an Amount that stands alone: on another kind, in a stack or on bins it is
+            refused by name.
+        </p>
+        <DocsExample Builtin="typeof(Targets)" Mud="typeof(TargetsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Gauges">
+        <p>
+            How much of the limit is used? <code>Gauge = new GaugeDrawing()</code> on the definition (ADR-0959), and <code>gauge: {}</code> in TypeScript, reads the one series of a chart
+            <strong>on dials, one for each name</strong>, and with <code>As = GaugeShape.Rings</code> on rings of one dial, the first name the outermost. It is a way to draw a series and not a kind of one, so the table, the
+            files, the click and the tooltip are those of <a href="exchart/series#bars-against-a-target">the bars</a>, and taking the line away gives the bars back.
+        </p>
+        <p>
+            An <strong>Amount</strong> is an arc from zero as long as its value. With a <code>Target</code> it is as long as <strong>its share of the target</strong>, and the line across every dial is 100%, so that desks with
+            different limits compare. A <strong>Level</strong> has a place and no length: it is a needle, and since its scale need not hold zero, <code>From</code> and <code>To</code> are required of it.
+        </p>
+        <p>
+            <strong>Every dial has the same scale, its ends are written, and no value is cut off at one.</strong> The scale ends at a round number past the largest value; <code>To</code> asks for another end, and where a value lies
+            past it the scale goes on and a note under the chart says for whom. A name without a value says "no value" and one without a limit "no Limit", as Structured credit and Repo do here; neither is drawn as zero.
+        </p>
+        <p>
+            <a href="exchart/series#limits--targets-and-averages">Reference Lines</a> stand on the scale: a band beside the arc, a line across it, and beside a target both are shares, so 0.8 is 80% of each desk's limit. The notes say
+            each one's name and value. <strong>The arc keeps its series' colour</strong> and never turns red by itself: past a limit is bad and past a budget is good, and the chart is not told which it has.
+        </p>
+        <p>
+            A dial takes the room of a dozen bars and is read less exactly, so use it for one figure or a few. For more than about eight, or to see which of two is larger, draw
+            <a href="exchart/series#bars-against-a-target">bars against a target</a>.
+        </p>
+        <DocsExample Builtin="typeof(LimitDials)" Mud="typeof(LimitDialsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Radar charts and bars around a middle">
+        <p>
+            Which fund is strong where? <code>Polar = new PolarDrawing()</code> on the definition (ADR-0960), and <code>polar: {}</code> in TypeScript, stands the names of a chart <strong>around a middle</strong>, clockwise from the
+            top, and reads their values outward. It is a way to draw series and not a kind of one, so the table, the files and the click are those of the same series along an axis, and taking the line away gives that chart back.
+            <strong>Levels are shapes</strong>, one a series: a radar chart. <strong>Amounts are bars</strong>, beside or on top of one another as <a href="exchart/series#amounts-as-bars">along an axis</a>, for names that go round,
+            such as the hours of a day or the months. A bar is as wide at its end as at its foot, so that twice the value is twice the ink.
+        </p>
+        <p>
+            <strong>Every name has the same scale, and its rings say it.</strong> The middle is zero, and the scale ends at a round number past the largest value; <code>To</code> asks for another end, as 5 for ratings out of five,
+            without which a chart of threes would look like full marks. For Levels <code>From</code> says what the middle is, and a note under the chart then says so. A value past either end makes the scale longer, and the note
+            says whose it is. Columns of different units have no scale in common: draw them <a href="exchart/scatter#rows-read-on-many-columns">as rows on many columns</a>.
+        </p>
+        <p>
+            <strong>A missing value is no value at the middle.</strong> The shape is open on both sides of it, as Nordic Credit's is here, and a note names it. <code>Fill</code> fills the shapes faintly, which helps where they
+            cross; it is off by default, because the area of a shape is no figure and changes when the names change places.
+        </p>
+        <p>
+            Point near a spoke to read every series at its name; on a line or a bar, its series stands out. <a href="exchart/series#limits--targets-and-averages">Reference Lines</a> of values are rings, and bands lie between two;
+            the notes say each one's name and value. For values to be compared exactly, or more than a handful of series, draw them along an axis.
+        </p>
+        <DocsExample Builtin="typeof(RatingsAround)" Mud="typeof(RatingsAroundMud)" Files="@(["Examples/Chart/FundRatings.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Maps">
+        <p>
+            Where is the book, and how does each part of it do? <code>Map = new MapDrawing { Outlines = … }</code> on the definition (ADR-0961), and <code>map: { outlines }</code> in TypeScript, stands the names of a chart
+            <strong>on a map</strong>, each where the outline of exactly that name is. It is a way to draw series and not a kind of one, so the table, the files and the click are those of the same series along an axis.
+            <strong>A Level is a colour</strong>: its region is filled on one scale of nine bands, as a <a href="exchart/series#heat-maps">heat map's</a> cells are, about a <code>Centre</code> where the sign is what matters.
+            <strong>An Amount is a disc</strong> whose area is its value. A rate or a price is as true of a small country as of a large one; a sum painted over a country would look as large as the country is.
+        </p>
+        <p>
+            <strong>The borders are yours.</strong> The packages ship none: whose a border is, is not for a chart to say. <code>MapOutlines.FromGeoJson</code>, and <code>mapOutlines</code> in TypeScript, read a GeoJSON file of
+            Polygons and MultiPolygons in degrees and take each region's name from the property you say. Keep what they answer and hand the same one to every chart: it is checked once, and a Blazor chart sends it to the browser
+            once. The file here is <a href="https://www.naturalearthdata.com/">Natural Earth's</a>, which is in the public domain and draws borders as they are controlled. A map of a country's states or of a town's quarters works the same way.
+        </p>
+        <p>
+            <strong><code>Places</code> are points</strong>, each a name with its longitude and latitude, for what has no borders: an office, a port, an exchange. The second map has them. The map is as large as what the chart names, and
+            the rest is drawn pale as ground; <code>Extent</code> says otherwise. Areas are true wherever you look: a square pixel is as much ground in Norway as in Greece, which it is not on the maps used for streets.
+        </p>
+        <p>
+            <strong>What is missing is told.</strong> A country without a value is hatched, as Norway's change is here. A name the map does not have is named in a note under the chart, and nothing is matched by likeness: "UK" is not
+            "United Kingdom", and a guess would be a figure on the wrong country. A region too small to see has a dot of its colour, a name is written where it fits whole, and the pointer reads them all. Point at a country, or go from
+            one to the next with the arrow keys.
+        </p>
+        <DocsExample Builtin="typeof(HoldingsMap)" Mud="typeof(HoldingsMapMud)" Files="@(["Examples/Chart/CountryExposures.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Gantt charts and timelines">
+        <p>
+            What happens when, for how long, and what waits for what? <code>ChartSeries.Planned(id, name, tasks)</code> (ADR-0962), and <code>kind: 'task'</code> with <code>tasks</code> in TypeScript, draws
+            <strong>a row for each name</strong> and a bar in it from where each <code>ChartTask</code> begins to where it ends, along dates, times of the day or numbers. Tasks of one name share a row, one under the other
+            where they run at one time. <code>Group</code> puts rows under a heading, with a bracket from the first beginning under it to the last end.
+        </p>
+        <p>
+            <strong>On an axis of days the last day counts.</strong> A task from the 5th to the 9th is five days long and five days wide, and the tooltip says so. By the clock it ends at its end. A task whose <code>To</code> is null
+            <strong>has no end yet</strong>: it is drawn to the edge with a point, and a note names it, as "Clean old books" here. Nothing makes one up: a chart that should stop at today is given today. A <code>Milestone</code> is a
+            moment, drawn as a diamond.
+        </p>
+        <p>
+            <strong>How far it is</strong> is <code>Done</code>, from 0 to 1: that share of the bar is full, and the rest pale. A task that does not say, among others that do, has a broken outline, since it may be anywhere.
+            <code>Label</code> is written on the bar where it fits whole, or beside it where nothing else stands.
+        </p>
+        <p>
+            <strong>What waits for what</strong> is <code>Tasks = new TaskDrawing { Links = … }</code> on the definition: each <code>TaskLink</code> says that the second begins when the first has ended, by their Row Keys, or by
+            their names where they have none. <strong>One that does not hold is red</strong>, and named under the chart and in both tooltips: here the parallel run begins before the curves are rebuilt, and its differences are being explained before it ends. One that waits for a task
+            without an end is dotted, since nobody knows. The chart moves nothing and works out no critical path; the dates are yours.
+        </p>
+        <p>
+            What was planned is a series beside what stands. <code>Among</code> says which series' tasks the links are of, so both may have the same keys. Today is an <a href="exchart/series#what-happened--and-when">Event Mark</a>. Drag along the bars to
+            look at fewer days, on a bar or beside it; the wheel, the <a href="exchart/tooltip#periods">periods</a> and a shared range work as over prices. A click chooses a task, and one on a bracket all that is under it.
+        </p>
+        <DocsExample Builtin="typeof(SystemMovePlan)" Mud="typeof(SystemMovePlanMud)" Files="@(["Examples/Chart/SystemMove.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Stacked areas">
+        <p>
+            What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same
+            <code>Stack</code> (ADR-0900), and each is an area on top of the ones before it, in the order they were handed in. One Level
+            alone in a stack is a filled area from zero. Naming the stack is your claim that the values add up, as balances and exposures
+            do: a zero rate and a spread are Levels too, and nothing in their numbers says that their sum means nothing.
+        </p>
+        <p>
+            An edge is as high as everything under it, so its height is no series' value. The tooltip gives each series its own value
+            and the stack's exact total under them, a click names the series whose area it falls in, and
+            <code>PointLabels</code> writes a value inside its area, or at the plot's right for the last one, where the series' name
+            beside it makes the legend unnecessary. <code>StackLabels</code> writes the total over the top edge.
+        </p>
+        <p>
+            Positive values stand up from zero and negative ones down from it. A series that changes sign ends on one side where its line
+            passes zero and goes on from the other there, and a line across the stack marks the total, which none of the edges is any more:
+            the net position below is that line.
+        </p>
+        <p>
+            <strong>Where one series has no value, the stack is not drawn</strong>, and a note says at how many positions. Tokyo has no figure for
+            June below. Drawn without it, the total would seem to fall that month, by an amount nobody handed in. A series with no row at a position is the same as one
+            with no value there, so hand in the zeros of a table that leaves them out.
+        </p>
+        <p>
+            What a stack of bars is held to holds here: one axis, one format code, always from zero. An interval, a sampled function and an
+            <code>Interpolated</code> curve are refused in a stack, a <a href="exchart/series#forecast-values">forecast</a> is paler with its
+            edge in the forecast's pattern, and an axis asked to be logarithmic stays proportional and says why.
+        </p>
+        <DocsExample Builtin="typeof(StackedAreas)" Mud="typeof(StackedAreasMud)" Files="@(["Examples/Chart/StackedBalances.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Levels that hold until they change">
+        <p>
+            A policy rate, a credit limit or an inventory changes on a day and stays as it is until the next change. A line joined straight from one value to the
+            next passes through rates that never were. <code>Held = StepSide.Following</code> (<code>held: 'following'</code> in TypeScript, ADR-0944) says that each value holds until the
+            next point, and <code>Preceding</code> that it holds since the one before. The Level is then drawn as stairs, what other libraries call a step line.
+        </p>
+        <p>
+            <strong>It is said of the data, and everything reads it so.</strong> At a date only the yield has a point for, the tooltip gives the rate that stood then and since when, "3.50%, held since
+            2025-10-30"; an <a href="exchart/series#what-happened--and-when">event</a> stands on the tread; a click names the point whose value held there; and a narrowed
+            range with no point in it still shows the value. The yield below is only looked at once a month, so its points are joined and it has no value between them.
+        </p>
+        <p>
+            <strong>Nothing is held past the last point.</strong> That a rate still stands today is likely, and the chart cannot know it. Where your page does, write a point for
+            today, as the rate below has for the end of September. A missing value ends the tread before it, and the stairs go on from the next point that has one.
+        </p>
+        <p>
+            <strong>Held Levels add up though they change on different days</strong>, since each has a value in between. The credit lines below share one
+            <code>Stack</code>, and its total is what they came to at every moment. All Levels of a stack hold one way, or none does.
+        </p>
+        <p>
+            Held on an axis of names, an interpolated curve, a sampled function and a Level with an interval are refused by name: between two of their points there is nothing to hold, or
+            another value. A Rate over an interval says with <code>Step</code> which interval it is of, and has no uprights.
+        </p>
+        <DocsExample Builtin="typeof(HeldLevels)" Mud="typeof(HeldLevelsMud)" Files="@(["Examples/Chart/StandingRates.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Shares of a stack">
+        <p>
+            Whether the book leans more on one region than it did a year ago is a question about the mix, and a stack that grew hides the
+            answer. Set <code>Share = true</code> on every series of a <code>Stack</code> (ADR-0901) and each is drawn as its share of what the
+            stack comes to at that position, bars and areas alike, on an axis that always runs from 0% to 100%.
+        </p>
+        <p>
+            <strong>A share is of the whole stack, the hidden series included.</strong> Take one out by its legend entry and no other share
+            changes: what is left ends below 100%, and the note under the chart says that hidden series are included.
+        </p>
+        <p>
+            The size is what such a chart leaves out, so it is said beside it. The tooltip gives each series' own value with its share, and the
+            stack's total. <code>PointLabels</code> writes the shares, which are the heights you see, and <code>StackLabels</code> the total's
+            value over each bar. A share has one decimal at most, and one that would round to nothing or to the whole is written
+            <code>&lt;0.1%</code> or <code>&gt;99.9%</code>. View as table and the CSV hold the values as they were handed in.
+        </p>
+        <p>
+            <strong>Where there is no whole there are no shares.</strong> A series with no value leaves the total unknown, 45 and &minus;12 are
+            not parts of 33, and nothing is a share of zero. The stack is not drawn at such a position, and a note counts them and says why,
+            as for the second and the last quarter of the third chart. Costs handed in as negative numbers have shares as any others do.
+        </p>
+        <p>
+            The axis is the shares' alone: a series read in its own values stands on the other axis, or in a panel of its own, and is refused by
+            name on this one. A <a href="exchart/series#limits--targets-and-averages">limit</a> on it is a share as well, so 0.4 is 40%, and
+            40 is refused.
+        </p>
+        <DocsExample Builtin="typeof(StackShares)" Mud="typeof(StackSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs", "Examples/Chart/StackedBalances.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Pies and donuts">
+        <p>
+            For the few parts of one whole, <code>Round = RoundShape.Pie</code> or <code>RoundShape.Donut</code> on the definition
+            (<code>round: 'pie'</code> in TypeScript, ADR-0902) draws the same <a href="exchart/series#shares-of-a-stack">stack of shares</a>
+            as circles. Every series is a slice, clockwise from the top in the order you handed them in, and
+            <strong>every position of the axis is a circle of its own</strong>: name one and it is the pie everybody means, name five quarters
+            and they are five small ones, each of its own whole. One word turns a chart from bars to a pie and back, since the figures, the
+            legend, the table and the CSV are the same.
+        </p>
+        <p>
+            Bars compare better than angles do. Reach for a circle when the question is what most of it is, with a handful of parts, and for
+            the stretched bars above when it is how the mix moved.
+        </p>
+        <p>
+            <strong>A circle here never draws a whole that is not there.</strong> Take a slice out by its legend entry and its place stays
+            empty, the others keeping their size and their share. A position with a missing value, with values of both signs or with a total of
+            zero is an empty ring, as two quarters of the third chart are: point at one and the tooltip says why. A slice too thin to see is
+            counted in a note.
+        </p>
+        <p>
+            <code>PointLabels</code> writes each share inside its slice where all of it fits, and beside the circle with a line to the slice
+            otherwise. The circle gives way for that, by no more than half its size; where there is still no room, the largest shares keep
+            their labels and a note counts the rest. <code>StackLabels</code> writes the total in a donut's hole, or under the circle's name.
+            The slice under the pointer is outlined, its tooltip gives the value, the share and the total, and a click raises
+            <code>OnPointClick</code> with the slice's series and the circle's position.
+        </p>
+        <p>
+            A circle has no axes, so what stands on one is refused by name: a limit, an event, a second panel, a down axis, a series that is no
+            share, and an axis of dates or numbers, whose distances circles cannot show. Name the positions with
+            <code>ChartAxis.Categories</code>. The chart sorts no slices and adds none up as "Other", because that would be a figure you did not
+            hand in; and there is no 3D pie, whose nearer slices look larger than they are.
+        </p>
+        <DocsExample Builtin="typeof(RoundShares)" Mud="typeof(RoundSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Treemaps and sunbursts">
+        <p>
+            A pie shows one level of a few parts. What a book is made of has more: an asset class, the markets in it, the holdings in those. A
+            <strong>Part</strong> series (ADR-0950) draws every level at once, in one of two forms:
+        </p>
+        <ul>
+            <li><strong>As a treemap</strong>, the default: rectangles within rectangles, each as large as its value. It holds hundreds of parts, and with a second value read by colour it is the map of a market.</li>
+            <li><strong>As a sunburst</strong>, <code>As = PartShape.Sunburst</code>: a ring for each level round the total. It shows the levels better and holds fewer parts.</li>
+        </ul>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with the levels' names, outermost first. A series is a branch of the first level, so an asset class has
+            its colour and its legend entry, and <code>ChartSeries.Branch</code> takes a <code>ChartPart</code> for each holding: its names at the levels under that, its value and its Row Key. A part may
+            end early, as Cash does here, which is in no market. <code>Parts</code> on the definition says the form and what the values are.
+        </p>
+        <p>
+            <strong>Two holdings of one value have one area, wherever they stand.</strong> The strip with a branch's name is room beside its parts and none of theirs.
+            The largest stands first, whatever order you handed them in; a sunburst keeps your order. A name is written where the whole of it fits, never cut,
+            and the note counts those left out for the pointer to read.
+        </p>
+        <p>
+            Point at a holding and the tooltip gives its share of the whole and of each branch it is in; point at a branch's name for what it comes to. A click chooses a holding, and on a branch
+            every holding in it, so your page can add them up, as here, or show them in a grid. <kbd>Ctrl</kbd> with a click adds to them. The arrow keys go from part to part.
+        </p>
+        <p>
+            <code>ColourBy</code> colours each part by one value more, the day's move here, about a centre if it has one. A branch is then grey: a move in per cent does not add up, and the chart
+            takes no mean you did not ask for.
+        </p>
+        <p>
+            <strong>There is a whole, or nothing is drawn.</strong> Values of both signs are no parts of one, and the chart says so instead of drawing them by their size: hand in a magnitude, and
+            colour by the value with its sign. A part without a value is counted in a note, and no branch it is in has a total or a share. Take an asset class out by its legend entry and its place stays empty, the others keeping
+            their size. For a Value at Risk, which does not add up, use <a href="exchart/series#amounts-as-bars">bars</a>.
+        </p>
+        <DocsExample Builtin="typeof(PartsOfABook)" Mud="typeof(PartsOfABookMud)" Files="@(["Examples/Chart/BookTree.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Sankey diagrams">
+        <p>
+            Where does it come from, and where does it go? What a bank earns joins into revenue, which costs and tax take from until something is kept; a month's deals come from
+            regions, in products, to desks. A <strong>Flow</strong> series (ADR-0951) draws each amount as a band from one name to another, <strong>as wide as its value from end to end</strong>.
+        </p>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with every name there is. <code>ChartSeries.Between</code> takes a <code>ChartFlow</code> for each amount: the name it comes from,
+            the one it goes to, its value and its Row Key. A series is what its flows are of, income, costs and profit here, and has the colour and the legend entry. <code>Flows</code> on the definition says what the
+            values are.
+        </p>
+        <p>
+            <strong>The columns follow from the flows</strong>: a name stands one column after the last of those that flow into it. Give the axis <code>Groups</code> and they are the columns instead, with
+            their names on top, as Region, Product and Desk are in the second chart here. A name may then stand in two of them, and a flow says which: <code>"Region / Japan"</code>. Where a name stands in its column is the chart's
+            to choose, so that few bands cross.
+        </p>
+        <p>
+            Point at a band for its value and its share of what leaves the one name and enters the other, and at a bar for what comes in and what goes out. A click chooses a band, and one on a bar
+            every band that meets it, so your page can show the deals behind them, as here. <kbd>→</kbd> and <kbd>←</kbd> go from band to band, <kbd>↓</kbd> and <kbd>↑</kbd> to the bar a band
+            reaches and the one it leaves.
+        </p>
+        <p>
+            <strong>What does not add up is said.</strong> Where less goes out of a name than comes in, no one total is written beside it, a note counts such names, and the bar reads both.
+            A flow without a value, or below zero, is not drawn and is counted; hand in one below zero the other way round. Flows that run in a loop have no first column, and are refused with the way round
+            them: <code>Fund A → Fund B → Fund A</code>. A <a href="exchart/series#chord-diagrams">chord diagram</a> draws those. A name that has no room is left out whole, and the note says how many.
+        </p>
+        <DocsExample Builtin="typeof(WhereItGoes)" Mud="typeof(WhereItGoesMud)" Files="@(["Examples/Chart/MoneyFlows.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Chord diagrams">
+        <p>
+            Who lends to whom, and how much comes back? Between the branches of a bank, counterparties or currencies, flows run <strong>both ways</strong>, so there is no first column and no last. Say
+            <code>As = FlowShape.Chord</code> in the definition's <code>Flows</code> (<code>as: 'chord'</code> in TypeScript), and the same <code>Flow</code> series are drawn around a ring
+            (ADR-0953): each name an arc as long as all that leaves it and all that comes to it, and each flow a ribbon across.
+        </p>
+        <p>
+            <strong>Two flows of opposite ways are two ribbons</strong>, side by side, each as wide where it meets the ring as its own value. <strong>The arrow says which way</strong> a ribbon runs, so no colour has to:
+            here a series is a lender, and its colour is what that branch has lent. A flow from a name to itself is a loop on its arc, such as a loan between two books of one branch.
+        </p>
+        <p>
+            The names stand clockwise from the top <strong>in the axis' own order</strong>, and hiding a series leaves its place empty, so a name is where it was in the last chart. Order the axis as your readers know the names.
+            One that has no room beside the ring is left out whole, and a note says how many. Beyond some twenty names, a heat map of lender by borrower is easier to read.
+        </p>
+        <p>
+            Point at a ribbon for its value and its share of what leaves the one name and enters the other, and at an arc for all that goes out and all that comes in. A click chooses a ribbon, or everything that meets the arc.
+            <kbd>→</kbd> and <kbd>←</kbd> go from ribbon to ribbon around the ring, <kbd>↑</kbd> and <kbd>↓</kbd> to the name a ribbon leaves and the one it reaches.
+        </p>
+        <DocsExample Builtin="typeof(WhoLendsToWhom)" Mud="typeof(WhoLendsToWhomMud)" Files="@(["Examples/Chart/BranchLending.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Funnels and pyramids">
+        <p>
+            How many got through, and where were the rest lost? Requests for quotes come in; some are quoted, fewer are traded, and nearly all of those settle. A <strong>Stage</strong> series
+            (ADR-0952) draws how many got as far as each step as a bar <strong>as wide as its value along its whole height</strong>. The pale shape between two bars is what was lost, and the per cent
+            written on it is the share of the step before that got through, as a note under the chart says.
+        </p>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with the steps in the order they are taken, and <code>ChartSeries.Through</code> takes a <code>ChartPoint</code> for each. Say
+            <code>Down = true</code> on the axis for steps that run down the page. Several series, a client segment each here, stand side by side <strong>on one scale</strong>, so a small one looks small; hide one by
+            its legend entry and the others take its room. <code>Stages</code> on the definition says what the values are, and <code>As = StageShape.Pyramid</code> puts the first step at the foot, with everything else
+            as it was.
+        </p>
+        <p>
+            Point at a bar for its value, its share of the step before and its share of the first. A click chooses it, so your page can show what stopped there, as here.
+        </p>
+        <p>
+            <strong>A step larger than the one before it</strong> is drawn as large as it is, with a share above 100%, and named in a note: it was taken out of order, or counted another way. A step without a value has no bar,
+            and the share after it is not known. The steps are never sorted by size, and never added up: a trade is counted at every step up to its own. For what a whole is made of, use
+            <a href="exchart/series#pies-and-donuts">a pie</a> or <a href="exchart/series#treemaps-and-sunbursts">a treemap</a>.
+        </p>
+        <DocsExample Builtin="typeof(HowFarTheyGot)" Mud="typeof(HowFarTheyGotMud)" Files="@(["Examples/Chart/QuotePipeline.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Organization charts">
+        <p>
+            Who reports to whom, and who owns whom? Such a table has names and, for each, the one above it. No column says where to draw them, so <strong>the chart finds the places</strong> (ADR-0954).
+            <code>ChartSeries.Joined</code> takes a <code>ChartNode</code> for each: its name, and if you have them a second line such as a role, a value and its Row Key. The chart's axis is
+            <code>new ChartAxis { Values = AxisValues.Labels }</code>, and <code>Nodes</code> on the definition lists the <strong>Edges</strong>, each from the one above to the one under it, by their Row Keys, or by their names where
+            they have none. Two people may share a name, but not a key.
+        </p>
+        <p>
+            A series is some of the names, an office's here, and gives them its colour and a legend entry; its people may report to those of another. An Edge may say something, such as the share that is owned, and it is
+            written beside its line: tick <strong>Who owns whom</strong>.
+        </p>
+        <p>
+            <strong>Every word is written whole, in the size of the page's text.</strong> The tree runs down the page if all its boxes fit there. If they do not, those who have nobody under them stand in a list under the one above,
+            and if that is too wide as well, the tree runs from left to right. Say <code>Across</code> to choose the way yourself. Where no form has room, the boxes give the names alone, and in the end each name is a dot, with its name beside it
+            where there is room; a note under the chart says so, and pointing at one still reads all of it.
+        </p>
+        <p>
+            Point at a box for who is above it and how many are under it. The arrow keys go where the eye does: to the one above, to the first of those under, and to the next on the same level. Hiding a series leaves
+            its places empty, so nobody moves. <strong>A name under two others is no tree</strong>, nor is a loop, and both are refused with the names; a network draws them.
+        </p>
+        <DocsExample Builtin="typeof(WhoReportsToWhom)" Mud="typeof(WhoReportsToWhomMud)" Files="@(["Examples/Chart/TradingFloor.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Networks">
+        <p>
+            Who deals with whom? Say <code>As = NodeShape.Network</code>, and any name may be joined to any other. The chart puts each where <strong>its distance from another comes nearest to the number of Edges on the
+            shortest way between them</strong> (ADR-0954), so those that deal with one another stand near one another, and names that nothing joins to the rest stand beside it.
+        </p>
+        <p>
+            <strong>The same data is the same picture</strong>, on every load and in a saved file: nothing is drawn by chance, and nothing moves while it is read. The place itself says nothing more. There is no left or right, no
+            axis, and what matters is who is near whom.
+        </p>
+        <p>
+            Where the names have values, a dot's <strong>area</strong> is its value, with a key beside the chart, and a name without one is a ring. Names are written beside their dots where there is room, those with the most
+            Edges first, and a note counts the rest. Hiding a series moves nothing, and may leave room for a name that had none. An Edge has no value: a quantity that runs from one name to another is a <a href="exchart/series#sankey-diagrams">flow</a>.
+        </p>
+        <p>
+            <strong>You say whether an Edge has a direction.</strong> With <code>Directed = true</code> it ends in an arrow and is read as "Aldgate → Kingsway"; without, it is a line, "Aldgate – Kingsway". Point at a dot for whom it is joined to, and at
+            a line for the two it joins and what it says, the notional here. A click chooses a name, and one on a line the two it joins, so your page can show the deals between them, as here. <kbd>→</kbd> and <kbd>←</kbd> go from
+            Edge to Edge, <kbd>↑</kbd> and <kbd>↓</kbd> from name to name.
+        </p>
+        <p>
+            A network is drawn for <strong>a thousand names at the most</strong>, which takes about a sixth of a second; a note says so where there are more. Beyond a few hundred there is room for few of the names, and a table or a heat map
+            of seller by buyer is easier to read.
+        </p>
+        <DocsExample Builtin="typeof(WhoDealsWithWhom)" Mud="typeof(WhoDealsWithWhomMud)" Files="@(["Examples/Chart/SwapMarket.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Histograms">
+        <p>
+            How a year of daily P&amp;L is spread, or how large the trades are: a histogram counts how many values lie in each stretch of an
+            axis. <code>BinWidth = 5000</code> on an axis of numbers (<code>binWidth: 5000</code> in TypeScript, ADR-0903) divides it into
+            <strong>bins</strong> of that width, and an <a href="exchart/series#amounts-as-bars">Amount</a> on it is a bar as wide as its bin,
+            touching its neighbours. A position stands in the middle of its bin and is said by its edges, <code>0 – 5,000</code>, in the
+            tooltip, the table and the CSV.
+        </p>
+        <p>
+            <strong>The chart counts nothing itself</strong>, as it <a href="exchart/scatter#a-fitted-line-is-the-page-s">fits nothing</a>.
+            <code>Bins.Of(values)</code> from <code>ExChart.Engine</code> (<code>binsOf</code> in TypeScript) saves writing the arithmetic, and
+            says how it was done: give the axis its <code>Width</code>, hand in <code>Count(values)</code> as the Amount's points, and put its
+            <code>Note</code> under the chart. With <code>width: 5000</code> you choose the width, with <code>count: 20</code> about how many
+            bins there are, and with neither the values do, by the narrower of the Sturges and the Freedman–Diaconis rule, rounded up to a round
+            width. Try the three widths below: the same days look calm or ragged, which is why the note names the width.
+        </p>
+        <p>
+            Bins start at multiples of their width, so zero is always an edge and never inside a bin, and
+            <strong>a bin holds its lower edge and not its upper one</strong>: a day of exactly 0 is counted from 0 up. A value that no bin holds
+            is refused rather than left out, and missing ones are counted in the note. A bin that holds nothing has no bar at all, so one day far
+            out is not mistaken for an empty bin.
+        </p>
+        <p>
+            Several Amounts share the bins, side by side or as a <code>Stack</code>, once each is counted in the same <code>Bins</code>, as the
+            products below are. A Level may be drawn over the bars, with its points in the bins' middles, for a distribution to compare with, and
+            a <a href="exchart/series#limits--targets-and-averages">limit</a> across them, as the Value at Risk below. A drag narrows to whole
+            bins, and a click's position is the middle of its bin. All the bins of a chart are equally wide: heights over unequal ones would be
+            read as counts and be none. A logarithmic axis has no bins, for the same reason.
+        </p>
+        <DocsExample Builtin="typeof(Histogram)" Mud="typeof(HistogramMud)" Files="@(["Examples/Chart/PnlSpread.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Ranked bars and Pareto charts">
+        <p>
+            Which few causes make up most of the failed settlements, which counterparties most of the exposure. The chart sorts nothing: its names
+            stand where you put them. <code>Ranking.Of(names, values)</code> from <code>ExChart.Engine</code> (<code>rankingOf</code> in
+            TypeScript, ADR-0904) puts them in the order of their values for you. Its <code>Names</code> are the axis' labels, its
+            <code>Points</code> the <a href="exchart/series#amounts-as-bars">Amount</a>'s, and its <code>Order</code> says which of your rows
+            stands at each position, for a click and for a second series beside the first. The largest value stands first, or the smallest with
+            <code>smallestFirst: true</code>: by the value and not its size, so the worst losses are the smallest. Equal values keep the order
+            they came in, and a name with no value stands last.
+        </p>
+        <p>
+            <strong>Its <code>Note</code> says what was left out.</strong> <code>most: 5</code> keeps the first five names, and the note under the
+            chart reads "The 5 largest of 12 names; the other 7 come to 13.8% of the whole." No bar stands for the rest: it would be a figure over
+            names the reader cannot see, and often the longest bar of all.
+        </p>
+        <p>
+            A <strong>Pareto chart</strong> adds a line of how much of the whole the bars come to so far. The ranking has it ready as
+            <code>Cumulative</code>, a Level for the right axis, and a <a href="exchart/series#limits--targets-and-averages">target</a> at 80%
+            shows where the vital few end. The whole is <strong>every value</strong>, those left out included, so with five of twelve causes the
+            line ends where they really end and not at 100%. The sums are exact, and the note says what 100% is. Where a value is missing, or
+            values lie on both sides of zero, there is no whole: the line has no value, and the note says why.
+        </p>
+        <p>
+            <code>Cumulative.Of(points)</code> (<code>cumulativeOf</code>) makes the same line without the ranking, over the months of a year or the
+            <a href="exchart/series#histograms">bins of a histogram</a>. To rank a <code>Stack</code>, rank the names by what each comes to and put
+            every series' own values in that <code>Order</code>, as the exposures below do, on
+            <a href="exchart/series#horizontal-bars">horizontal bars</a>.
+        </p>
+        <DocsExample Builtin="typeof(Pareto)" Mud="typeof(ParetoMud)" Files="@(["Examples/Chart/SettlementFails.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Heat maps">
+        <p>
+            Which desk earned when, what moves with what, at which hour the fills come: twenty series over a year are twenty lines nobody can follow,
+            and a table of figures nobody sees a pattern in. <code>HeatMap = new HeatMap()</code> on the definition (<code>heatMap: {}</code> in
+            TypeScript, ADR-0906) reads the same Levels or <a href="exchart/series#amounts-as-bars">Amounts</a> by colour and not by height:
+            <strong>each series is a row</strong>, the first at the top, and each of its values a cell at its position. The colour bar at the right
+            says which colour is which value, and <code>Title</code> what they are.
+        </p>
+        <p>
+            Without a <code>Centre</code> the colours are one hue, the deeper the higher, mixed from the theme's own colour and background. With one, as
+            <code>Centre = 0</code> for a P&amp;L or a correlation, they part there, red below and blue above and as deep on either side, so a small
+            loss is never as alarming as a large one. They are nine bands and no smooth gradient: a shade nobody can tell from the next one cannot be read
+            back to a figure. The Visual Tokens are <code>--ex-chart-ramp-0</code> to <code>--ex-chart-ramp-8</code> and
+            <code>--ex-chart-diverge-0</code> to <code>--ex-chart-diverge-8</code>.
+        </p>
+        <p>
+            <strong>No colour ever changes its value.</strong> The scale is made of every value of every series, those hidden and those out of range included, so
+            hiding a desk or narrowing to a quarter leaves every other cell as it was. And <strong>a cell with no value has no colour</strong>: it shows the
+            background with a thin line across, as the Digital assets desk does below before it opened, the Notes count such cells, and the tooltip says that the value
+            is missing. Two months a day or two longer or shorter than one another meet in the middle; a gap of days, such as a weekend, stays a gap.
+        </p>
+        <p>
+            <a href="exchart/series#values-written-on-the-chart">Point Labels</a> write the values in the cells they fit in, dark or light by the colour under them.
+            The pointer outlines one cell and says it, a click names its row and position, a drag narrows the columns, and Chart Filters hide and
+            show rows. Where there are more positions than pixels, a column of pixels shows the highest of the values it holds, or the one farthest from
+            the centre, never one painted over by its neighbour: the Notes say so, the tooltip says how many there are, and a click narrows to them.
+            What needs a height is refused by name: a limit, an event, a stack, a forecast, an interval, a logarithmic axis.
+        </p>
+        <DocsExample Builtin="typeof(HeatMaps)" Mud="typeof(HeatMapsMud)" Files="@(["Examples/Chart/DeskHeat.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Box plots">
+        <p>
+            How the days of six desks are spread, beside one another: a <a href="exchart/series#histograms">histogram</a> shows one desk well and six
+            badly. A series declared <code>SeriesKind.Distribution</code> (<code>kind: 'distribution'</code> in TypeScript and in a Chart Spec, ADR-0907)
+            has a <strong>box</strong> at each position: half of the values lie in it, the heavy line across is the median, the cross the mean, and
+            a circle is one value beyond the whiskers.
+        </p>
+        <p>
+            <strong>The Notes say what the whiskers reach</strong>, on every chart, because box plots do not agree on it: the last value within one and a
+            half times the box, the lowest and the highest, the 5th and the 95th percentile are all in use, and the same days look different in each. The
+            same goes for the quartiles, which are computed one of nine ways. So boxes that do not say it are refused. Where a box stands for
+            fewer than five values, the Notes count it: it is drawn from fewer figures than it shows.
+        </p>
+        <p>
+            <strong>The chart computes nothing itself.</strong> <code>Distribution.Of(groups)</code> from <code>ExChart.Engine</code>
+            (<code>distributionOf</code> in TypeScript) takes the values at each position and says what it did: the quartiles are Excel's
+            <code>QUARTILE.INC</code>, and the whiskers reach the last value within one and a half times the box. A <code>DistributionRule</code> has them
+            reach the lowest and the highest value (<code>Whiskers = WhiskerRule.Extremes</code>), or two percentiles (<code>Percentiles = (5, 95)</code>),
+            as in the second chart below. None of the values past them is dropped, and missing ones are counted. Boxes a database computed are handed in as they are, with your own words for how: the third chart's come from
+            a query with <code>PERCENTILE_CONT</code>. A box whose figures disagree, such as a median outside its quartiles, is refused and named.
+        </p>
+        <p>
+            Several series stand side by side, beside Amounts too, on names, dates or numbers, and lie on
+            <a href="exchart/series#horizontal-bars">an axis that runs down</a>. The vertical axis does not start at zero unless
+            <code>FromZero = true</code> asks for it, for a box is read by its place and not by its length. The tooltip gives every figure and how many values
+            they stand for, "View as table" a column each. Boxes narrower than three pixels are not drawn, and the Notes count them: the median of two
+            boxes cannot be made from them, so nothing is merged. Narrow the range, or draw the quartiles as a Level's
+            <a href="exchart/candles#intervals">Interval</a>. A stack, a forecast and Point Labels are refused by name.
+        </p>
+        <DocsExample Builtin="typeof(BoxPlots)" Mud="typeof(BoxPlotsMud)" Files="@(["Examples/Chart/DeskSpread.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Violins and every value">
+        <p>
+            A box says where the middle half of the values lies, and nothing of how they lie in it. The first two desks below have nearly one box; the one has
+            ordinary days in the middle of it, and the other hardly a day there. Two things may stand about a
+            <a href="exchart/series#box-plots">Distribution's</a> boxes (ADR-0947), and both are asked for:
+            <code>Distribution.Of(groups, new DistributionRule { Outline = new OutlineRule(), Dots = true })</code>
+            (<code>distributionOf(groups, { outline: true, dots: true })</code> in TypeScript).
+        </p>
+        <ul>
+            <li>
+                <strong>The outline</strong>, a violin's, is wider where the values lie closer together. It ends at the lowest and at the highest value, since past them there is
+                none, and a position of fewer than ten values has none: there the shape would be the method's more than the data's.
+            </li>
+            <li>
+                <strong>The dots</strong> are the values, each at its own height, and aside from the middle only where it would touch another. Nothing is scattered at random, so the
+                same values are the same picture on every paint. One beyond the whiskers is open. Where there are more than fit beside one another they stand closer, all alike,
+                and the Notes say so. No value is left out.
+            </li>
+        </ul>
+        <p>
+            Alone, the outline goes to both sides of a narrow box, and the dots lie over a box of the usual width. Together they share the place, as in the first chart: the
+            outline above the box and the dots below it, or to its left and its right where the boxes stand.
+        </p>
+        <p>
+            <strong>An outline is an estimate, and the Notes say how it was made.</strong> How smooth it is lies with the bandwidth, how far a value counts to either side of
+            itself: a wide one hides a second peak, and a narrow one makes a peak of three values. By default each box has Silverman's rule of thumb, as R and Plotly
+            have it; <code>new OutlineRule { Bandwidth = 0.5 }</code> gives all of them one, in the values' own units. A database's own outlines are handed in as
+            <code>Outline</code> on each box, with <code>Density</code> to say how they came about; without it they are refused.
+        </p>
+        <p>
+            Each outline is as wide at its densest as there is room, so widths compare within one and not between two. With <code>Widths = OutlineWidths.Shared</code>, as
+            in the second chart, one width is one density in all of them, and a widely spread one is narrow. A logarithmic value axis, on which a density has no one unit, stays
+            proportional and says why; it takes dots. Boxes with less than twelve pixels are drawn alone, and the Notes say so.
+        </p>
+        <DocsExample Builtin="typeof(BoxShapes)" Mud="typeof(BoxShapesMud)" Files="@(["Examples/Chart/DeskShapes.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Ranges and dumbbells">
+        <p>
+            How far each desk's risk moved in a year, and from where to where a price ran on each day: two values at a position. A series declared
+            <code>SeriesKind.Span</code> (<code>kind: 'span'</code> in TypeScript and in a Chart Spec, ADR-0908) holds both, <code>From</code> and
+            <code>To</code>, and draws what lies between them. <code>ChartSeries.Between</code> makes one.
+        </p>
+        <p>
+            <strong>Whether the ends have names decides the drawing.</strong> Without <code>Ends</code> it is a range: a pale bar from the lower value to
+            the higher with a heavy line at each end, so that nobody reads its height as an amount from zero. A range whose lower value is above
+            its higher one is refused and named. With <code>Ends</code>, such as "end of 2025" and "end of 2026", it is a pair, a dumbbell: an open circle at the
+            first, a filled one at the second, and either may be the larger. The Notes say which circle is which, so the chart reads in print and
+            without its colours. Up and down are not green and red: whether more risk is good is not the chart's to say.
+        </p>
+        <p>
+            <strong>A pair that has only one of its values shows that one</strong>, a circle without a line, and the tooltip says which is missing: in the first
+            chart below Structured credit closed in 2026 and Repo opened. A range that lacks an end is not drawn, and the tooltip says "missing".
+            The tooltip of a pair gives the exact difference, "View as table" a column for each end, and the chart's summary, which an AI reads, at how many positions the
+            second value is above the first and the largest move each way.
+        </p>
+        <p>
+            Several series stand side by side, beside Amounts and boxes too, on names, dates or numbers, upright or on
+            <a href="exchart/series#horizontal-bars">an axis that runs down</a>. The vertical axis does not start at zero unless
+            <code>FromZero = true</code> asks for it. Spans narrower than three pixels are not drawn, and the Notes count them; for many positions draw a Level's
+            <a href="exchart/candles#intervals">Interval</a>, a band. To show how sure a value is, use an Interval too: a Span says only that there are
+            two values. A stack, a forecast and Point Labels are refused by name.
+        </p>
+        <DocsExample Builtin="typeof(Spans)" Mud="typeof(SpansMud)" Files="@(["Examples/Chart/DeskRisk.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Horizontal bars">
+        <p>
+            Where the names are long, or many, run the positions down the chart's side: <code>Down = true</code> on the axis
+            (<code>down: true</code> in TypeScript, <code>"down": true</code> in a Chart Spec). Nothing else in the definition
+            changes. The bars lie from zero, positive to the right, and each name stands beside its bars, never turned.
+            Names and dates read down from the first; numbers, such as strikes, rise as on any vertical axis.
+        </p>
+        <p>
+            The left axis lies along the plot's foot and the right one along its head. Panels stand side by side, because the
+            names at the left are what they share, so several figures of one desk are read along one row. The guide runs along
+            the row too, a drag narrows to the rows it covers, and the tooltip opens under the row's bars, or above them near
+            the foot.
+        </p>
+        <p>
+            The chart's height is yours to give: allow about 20 pixels a name, and more where several bars stand at each. In a
+            chart too low for a line of text a name, some names are left out and a note counts them; the tooltip has every one.
+            A name longer than two fifths of the chart's width is cut with "…". An axis that runs down takes Amounts and
+            Levels, and refuses every other Series Kind by name: time and intervals run across. A
+            <a href="exchart/series#limits--targets-and-averages">limit</a> stands upright there, through the rows.
+        </p>
+        <DocsExample Builtin="typeof(AmountsDown)" Mud="typeof(AmountsDownMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Bars back to back">
+        <p>
+            Puts and calls at every strike, bids and offers at every price, men and women by age: two quantities, each with a shape of its own. Side by side the shapes are lost. Say
+            <code>Mirrored = true</code> on one of the two Amounts (<code>mirrored: true</code> in TypeScript, ADR-0955) and its bars run <strong>the other way from zero</strong>.
+        </p>
+        <p>
+            <strong>The values stay as they are.</strong> You hand in 41,500 puts, never −41,500, and that is what the labels, the tooltip, the table, the files and the answer an AI reads say. Only the bars turn
+            round. Both sides are read on <strong>one scale</strong>, so the axis writes how long a bar is on either side of zero, and a bar on the left may be compared with one on the right.
+        </p>
+        <p>
+            Several series may stand on a side, beside one another or in a <code>Stack</code>, as with "Stacked by expiry" here; a stack runs one way. The chart works out nothing between the two sides: where the net is what matters,
+            hand in values with a sign in <a href="exchart/series#amounts-as-bars">one stack</a>, whose total is drawn. <strong>A value below zero is not drawn</strong> back to back, since it would lie among the other side's bars;
+            a note counts such values, and the tooltip and the table have them. It works on names, dates, numbers and <a href="exchart/series#histograms">bins</a>, upright or
+            <a href="exchart/series#horizontal-bars">lying across</a>. A target, a limit and an axis break do not say which side they are on, and are refused by name.
+        </p>
+        <p>
+            <strong>A tornado chart</strong>, how far each input moves one result, is not two quantities but one, from its low to its high. Draw it as a <a href="exchart/series#ranges-and-dumbbells">Span</a> with today's value as a
+            reference line, and hand the inputs in widest first, as in the second chart. Its ends have names, so it also says which way each input moves the value.
+        </p>
+        <DocsExample Builtin="typeof(PutsAndCalls)" Mud="typeof(PutsAndCallsMud)" Files="@(["Examples/Chart/OpenInterest.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Waterfall">
+        <p>
+            What moved a value from one day to the next, or which desks make up the firm's P&amp;L, is a series declared
+            <code>SeriesKind.Change</code> (<code>kind: 'change'</code> in TypeScript and in a Chart Spec). Each bar starts
+            where the one before it ended, and a thin line joins the two.
+        </p>
+        <p>
+            Read it from the first bar on. A <strong>hollow</strong> bar adds: it goes up from where the last bar ended, by as
+            much as it is tall. A <strong>half filled</strong> bar takes away, and goes down from there. A <strong>solid</strong>
+            bar is a total and stands on zero: it is what the value is there, not what was added. The legend says it, with
+            Increase, Decrease and Total beside the series. The three differ by how full they are, so they are told apart
+            without colour; once your theme sets the colours of a rising and a falling candle, a rise and a fall take them.
+            In React, a <code>label</code> writes the three words in your reader's language, and
+            <code>japaneseChartWords</code> has them in Japanese.
+        </p>
+        <p>
+            A point says what it is with its <code>Part</code> (<code>part</code>). A <code>WalkPart.Total</code> is a value
+            you hand in: an opening, a subtotal, a closing. A <code>WalkPart.Sum</code> has no value, and the chart adds up,
+            exactly, what came before it. Every other point is a change. The tooltip says the change, and under it where the
+            series stands so far.
+        </p>
+        <p>
+            A total is drawn as you handed it in. Where the changes before it do not come to it, the chart says both figures,
+            in a note, in the tooltip and in its summary: the first chart's steps leave 1.5 unexplained. After a missing
+            change nobody knows where the series stands, so the changes after it are not drawn until the next total, and a
+            note says from where to where.
+        </p>
+        <p>
+            The totals keep zero on the axis. Where the changes are small beside them, <code>FromZero = false</code> lets the
+            axis start higher: the changes are still drawn to scale, and a note says that the totals' bars are not. Changes
+            stand side by side with a panel's other bars and lie across on an axis that runs
+            <a href="exchart/series#horizontal-bars">down</a>; they are never in a <code>Stack</code>. In Blazor, write them
+            with a <code>FormatCode</code>, not a <code>Format</code>: where the series stands is a value your function was
+            never handed.
+        </p>
+        <DocsExample Builtin="typeof(Changes)" Mud="typeof(ChangesMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Gaps">
         <p>
             A missing value is a gap, never a zero: the 3Y quote above has no value, and the line is not drawn
-            across it. The tooltip says "(no value)" there. A line joins only neighbours in the data.
+            across it. The tooltip says "(no value)" there. A line joins only neighbours in the data, so a value with a gap on
+            either side, or the only one in the range shown, has a marker of its own.
         </p>
     </DocsSection>
 
@@ -34,13 +762,223 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Forecast values">
+        <p>
+            A column often holds what was measured up to last month and what is expected after it. ExChart forecasts
+            nothing, but a series may say which of its values are a forecast, with
+            <code>Forecasts = [new ForecastPart(from, "Forecast")]</code> (ADR-0812): the part runs from that position to the
+            series' last point, or to <code>To</code> where it ends sooner, and says what its values are, such as "Forecast",
+            "Estimate" or "Budget". The line stays one line. Each join that touches a forecast value is drawn in another
+            pattern, dashed unless the series itself or another of its colour in the panel is dashed, and a level's markers there
+            are outlines. A step is drawn so over the periods whose own value is a forecast, as the costs below, which are amounts
+            a month drawn at their height a year.
+        </p>
+        <p>
+            The Notes under the chart say where the forecast starts and how it is drawn, the tooltip says "Forecast" beside such
+            a value, the chart's summary says it of a maximum, the long CSV carries it in <code>Kind</code> and
+            <code>Method</code>, and the table and the wide CSV give those values a column of their own. In TypeScript a
+            series takes <code>forecasts: [{ from, to, meaning }]</code>. An observation, a price range and an interpolated
+            curve take none: a curve's Segments say which of its values are extrapolated.
+        </p>
+        <p>
+            <a href="exchart/series#amounts-as-bars">Bars</a> take it too. An amount's bar that is a forecast is paler, with an outline
+            in the pattern its line would have. A step of a <a href="exchart/series#waterfall">waterfall</a> keeps its fill, which says a
+            rise from a fall, and has the outline alone. What the chart adds up is a forecast wherever a value in it is: the last bar of the
+            third chart, and a stack's total in the tooltip, so an expected year end never stands as solid as a measured one.
+        </p>
+        <DocsExample Builtin="typeof(ForecastParts)" Mud="typeof(ForecastPartsMud)" Files="@(["Examples/Chart/Outlook.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Values written on the chart">
+        <p>
+            A chart in a report is read without a pointer. A series writes its values on the chart, beside the points it
+            names (ADR-0813): <code>PointLabels = new PointLabels([LabelAt.Last, LabelAt.Highest])</code> for its last value
+            and its peak, <code>LabelAt.All</code> for a series of a dozen points, and nothing unless it asks. A label says
+            the value, written as the tooltip writes it by the series' <code>FormatCode</code>, and with <code>Text</code>
+            the series' name and the point's own before it, so a line named at its end needs no legend. The points are taken
+            among those drawn: narrow the chart to a quarter and the highest is the quarter's.
+        </p>
+        <p>
+            No label lies over another, or over another point's mark. The last values stand at the plot's right, level with
+            their lines' ends; where two end closer than a line of text they are moved apart in their order, and one moved
+            well away is joined to its line's end by a thin line. A label that finds no place is left out and the Notes under the chart count it, and where fewer
+            than half of a series' <code>All</code> would fit none of them is drawn and the Notes say so.
+        </p>
+        <p>
+            An amount per period's label is the amount, while its height is the amount a year, and the Notes say that too. A
+            price range labels its highest high, its lowest low, and its first and last close. What cannot be named is
+            refused: an observation has no first or last point, a candle has four prices and so takes no <code>All</code>, and
+            a sampled curve has no points of its own. In TypeScript a series takes
+            <code>pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] }</code>.
+        </p>
+        <DocsExample Builtin="typeof(PointLabelsOnChart)" Mud="typeof(PointLabelsOnChartMud)" Files="@(["Examples/Chart/LabelledLines.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Values and totals on the bars">
+        <p>
+            Bars take the same <code>PointLabels</code> (ADR-0817). A bar's value stands past its end: above a positive bar and
+            below a negative one, or to the right and to the left where the bars lie. One wider than its bar never stands over
+            a longer bar beside it, where it would be read as that one's: it moves inside its own bar, on a small tag, where the bar
+            holds the whole of it, and is left out and counted in the Notes where it does not. In a
+            <a href="exchart/series#amounts-as-bars">stack</a> a part's value stands in the middle of the part, since its end is
+            the next one's beginning; a part too thin for its value goes without, and the Notes count it.
+        </p>
+        <p>
+            What a stack comes to is asked of the chart, not of a series: <code>StackLabels = new PointLabels([LabelAt.All])</code>
+            on the <code>ChartDefinition</code>, <code>stackLabels: { at: ['all'] }</code> in TypeScript. The total is the exact sum of
+            the parts shown, so hiding one in the legend changes it. It stands past the stack's end, on the side of zero the total is
+            on; in a stack that holds both signs that end is not the total, and the line across the stack marks where it is. A
+            stack that lacks a value has no total and says none. With <code>Text</code> the stack's name is written too, which
+            tells two stacks at one position apart.
+        </p>
+        <p>
+            Each step of a <a href="exchart/series#waterfall">waterfall</a> writes what it adds, not where the series stands.
+            Its highest and lowest are its largest rise and its deepest fall, never a total; its first and last are its first and last bars.
+        </p>
+        <DocsExample Builtin="typeof(ValuesOnBars)" Mud="typeof(ValuesOnBarsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Limits, targets and averages">
+        <p>
+            "Is it over the limit?" is asked of a chart more often than anything else. A limit is a Reference Line of the definition,
+            not a series of equal points (ADR-0814): <code>ReferenceLines = [new("Limit") { At = 15 }]</code> on the
+            <code>ChartDefinition</code>. The name is required, and the chart writes the value after it with every digit it has, so
+            <code>Limit: 5.25M</code> stands on an axis written <code>5.0M</code> and stays true when the limit moves. A band gives
+            <code>From</code> and <code>To</code>, or one of them for everything above or below it. A line stands on the left axis
+            unless it names the right, in the panel it names, or with <code>ReferenceAxis.Positions</code> across: at a date, a
+            number or a category, through every panel. Where each bar has a limit of its own, it is the series'
+            <a href="exchart/series#bars-against-a-target">target</a> instead.
+        </p>
+        <p>
+            It is never missing in silence. The axis reaches it, however far above the values it lies; with
+            <code>Reach = false</code> it stays where the series put it. A line outside the range drawn is said in the Notes with its value, as when
+            the chart is narrowed to a week. A label lies over no other label and no point's mark, and no
+            other line of its axis runs through it or as near it as its own; one that finds no place is said in the Notes too. It is in no legend, no tooltip
+            and no file, and the chart's summary says it, so a screen reader hears it.
+        </p>
+        <p>
+            <code>Tone</code> says what a line means, <code>Negative</code> for a limit not to pass and <code>Positive</code> for a
+            target, and the theme says what each looks like. <code>ReferenceLine.Mean(series)</code> and
+            <code>ReferenceLine.Median(series)</code> make the line at an average, and the Notes say how: "the mean of the 260
+            values of VaR". It is of every value the series holds and does not move as the chart is narrowed. A rate, an amount per
+            period, a candle, a sampled curve, a change or an amount in a stack has no such average, and is refused, as is a line on
+            an axis no series reads on or on an amount per period's, whose heights are amounts a year. Over bars a line is drawn in
+            front, where they would hide it, and a band behind. In TypeScript the definition takes
+            <code>referenceLines: [{ name: 'Limit', at: 15, tone: 'negative' }]</code>, and <code>meanLine</code> and
+            <code>medianLine</code> are the helpers.
+        </p>
+        <DocsExample Builtin="typeof(ReferenceLinesOnChart)" Mud="typeof(ReferenceLinesOnChartMud)" Files="@(["Examples/Chart/LimitedRisk.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="What happened, and when">
+        <p>
+            "Why did it fall in March?" is answered by a date and a few words. An Event Mark puts them on the chart (ADR-0815):
+            <code>EventMarks = [new(day, "Rate cut") { Text = "By 25 basis points." }]</code> on the
+            <code>ChartDefinition</code>, with the position in the axis' terms, a short name, and a <code>Text</code> that says
+            more. The names stand in a strip above the plots, never over the data: a dot each, its name beside it or on a line above, and a
+            hairline down through every panel. With <code>Series</code> it is a note on one point of that series, which gets a ring around it, or on
+            one of its bars, which gets a frame: the bar of that series, in a group or in a stack, as in the third chart.
+            <code>Tone</code> colours a mark <code>Negative</code> or <code>Positive</code> by the theme.
+        </p>
+        <p>
+            Point at a dot, or at its name, and the tooltip says every event there with its date and its text. Over the plot it says them after the
+            values. Events closer together than a dot is wide share one, <code>CPI +2</code>. A name that finds no room is left out and its dot stays; the Notes
+            say which, or how many of how many, as in the second chart, where a year of auctions shows as dots with a few names. An event
+            outside the range drawn is said in the Notes too. "View as table" and the CSV hold every event of the range in a column named
+            <code>Events</code>, and the chart's summary reads up to ten of them aloud.
+        </p>
+        <p>
+            On packed dates an event on a day nobody traded stands at the next session and keeps its own date in every text. One about a series
+            with no value at that position is drawn without the ring or the frame, and the Notes say so. An event with no name, or about an
+            Observation, is refused, and so is one on a chart whose positions run down. In TypeScript the definition takes
+            <code>eventMarks: [{ at: day, name: 'Rate cut', text: 'By 25 basis points.' }]</code>.
+        </p>
+        <DocsExample Builtin="typeof(EventsOnChart)" Mud="typeof(EventsOnChartMud)" Files="@(["Examples/Chart/EventfulYear.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Axes">
         <p>
             <code>ChartAxis.Dates</code>, <code>ChartAxis.Numbers</code> and <code>ChartAxis.Categories</code>
             make the three axes. A numbers axis may name its positions, as the tenors above
             (<code>Named</code>), and <code>AxisStyle</code> chooses where the ticks stand and how a date is
-            written. The axis switch draws a tenor axis proportionally or as evenly spaced categories.
+            written. The axis switch draws a tenor axis proportionally or as evenly spaced categories. A numbers axis that
+            names no position takes each position its series have as a category, written as on the proportional axis.
         </p>
+        <p>
+            Every name of a Categories axis is shown, under bars and under lines alike: a desk left out cannot be read off
+            its neighbours. Where the names do not fit side by side they are written at a slant, and then upright. A very
+            long one is cut with "…" and is whole in the tooltip, and if even upright names do not fit, a note says how many
+            are left out. On a dates or a numbers axis a label that would touch the one before it is left out, and its tick
+            stays. For names that are to stand level, whatever their length, run the axis
+            <a href="exchart/series#horizontal-bars">down</a>.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Times of the day">
+        <p>
+            A Dates axis holds the time as well as the day (ADR-0816). A position is made by
+            <code>ChartAxis.PositionOf(new DateTime(2026, 6, 11, 9, 30, 0))</code>, and in TypeScript by
+            <code>datePosition('2026-06-11 09:30')</code>, or of a Temporal value. Nothing else is said: a chart whose points have
+            times has ticks on a clock's own steps, from twelve hours down to the seconds and milliseconds its points are told
+            apart by, and each day stands once under its times. Where no point has a time, the chart is drawn and written as a chart of days.
+        </p>
+        <p>
+            Every position said alone is said in full: the tooltip, the summary, View as table and the CSV write
+            <code>2026-06-11 09:30</code>. Chart Filters take the same, or a day alone, which as the end of a range is the whole of
+            that day. There is no time zone: a position is what a clock read, so choose whose clock before the chart is handed the
+            data, and hand in UTC where an hour that the clock runs twice in autumn matters.
+        </p>
+        <p>
+            Below, the lines at 22:10 and 02:35 stand at their minute. On a chart of days, an Event Mark or a line with a time stands at
+            its day, where the day's point is, and is said with its time. The second chart is of quarter hours,
+            <a href="exchart/candles#calendar-time--or-packed-sessions">packed</a>: the nights and the weekend are left out, and
+            Monday stands beside Friday.
+        </p>
+        <DocsExample Builtin="typeof(TimesOnChart)" Mud="typeof(TimesOnChartMud)" Files="@(["Examples/Chart/TimesOfDay.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Dates in groups">
+        <p>
+            A Dates axis writes each tick in full, <code>2026-01</code>, so a long stretch of months has few of them named. Set
+            <code>Grouped</code> on it (<code>grouped: true</code> in TypeScript, and in a Chart Spec) and each tick says its own part: a
+            month its name over the year it is in, and a day its number over its month and year. What stands under the ticks is said once,
+            under a line as long as the part of it that is shown (ADR-0946).
+        </p>
+        <p>
+            The step follows the range: as the first chart below is zoomed, by its buttons or by the frame under it, the ticks go from
+            quarters over years to days over months. A step is taken only where what stands under it has room for its name, so no tick is
+            left without its year. A year or a month cut short by the range's end may have no room for its own: it keeps its line, and the one
+            beside it is named. Times stand over their day <a href="exchart/series#times-of-the-day">without being asked</a>.
+        </p>
+        <p>
+            <strong>Under bars and candles a tick is of the bar it stands under</strong>, whether the dates are in groups or in full: the second
+            chart's bars are dated at each month's last day, and that of 30 September says September. Bars a month or more apart are said by their
+            month, and bars a year apart by their year; the tooltip says the day. A chart of one date writes that date whole.
+        </p>
+        <p>
+            Wherever a date is said alone it is said whole: the tooltip, the summary, View as table and the files. An axis' own
+            <code>FormatCode</code> writes it there, and the ticks stay the parts. A chart whose dates run down the side has no place under
+            them, and is refused; so is one of names, whose groups are <a href="exchart/series#names-in-groups">their own</a>.
+        </p>
+        <DocsExample Builtin="typeof(DatesInGroups)" Mud="typeof(DatesInGroupsMud)" Files="@(["Examples/Chart/FeesByMonth.cs", "Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Names in groups">
+        <p>
+            Months stand in quarters and quarters in years, books in desks, countries in regions. Say so with
+            <code>Groups</code> (<code>groups</code> in TypeScript): for each label, the names of the groups it stands in,
+            outermost first. Neighbours that share a name have it said once, under a line as long as they are, or beside them
+            on an axis that runs down. The names under the bars stay short, so fewer need a slant and none is cut for its
+            group's sake.
+        </p>
+        <p>
+            Wherever a position is named alone, it is named whole: the tooltip, View as table, the CSV and Chart Filters say
+            <code>2026 / Q4 / Oct</code>, so October of one year is never taken for the other's. The order is yours: a group
+            whose positions you place apart is written where each part stands. A label may stand in fewer groups than its
+            neighbours, or in none. A group's name wider than its positions is cut with "…", and one with no room at all is
+            counted in the note under the chart. An <a href="expivot/chart">ExPivot chart</a> groups its names by itself.
+        </p>
+        <DocsExample Builtin="typeof(GroupedNames)" Mud="typeof(GroupedNamesMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Format codes">
@@ -49,8 +987,8 @@
             spelling a grid built from a source's shape reads: <code>#,##0.00</code>, <code>0.0%</code>,
             <code>0.00"x"</code>, <code>#,##0,"K"</code>, <code>0.0,,"M"</code>, <code>yyyy-mm-dd</code>, <code>mmm yy</code>. The code
             writes every value the chart shows, held or computed: an axis' ticks, the position under the pointer
-            and a range's ends; a series' values in the tooltip and the chart's summary, a candle's change and a
-            merged candle's volume. View as table and the CSV keep each value as data, written invariantly, as
+            and a range's ends; a series' values on its vertical axis, in the tooltip and in the chart's summary, a
+            candle's change and a merged candle's volume. View as table and the CSV keep each value as data, written invariantly, as
             they do under a <code>Format</code>. A code the reader does not take (a condition in brackets, a
             colour, a fraction) is refused as the definition is checked, and so is a date code on a series of
             numbers, a number code on a Dates axis, a code on a Categories axis, whose labels are written as
@@ -58,10 +996,61 @@
             same code as <code>formatCode</code> on an axis' and a series' options, read by the same reader.
         </p>
         <p>
+            A code that leaves something out never makes two positions look like one. <code>hh:mm</code> is taken where the positions have
+            times, with the days under it, and refused on a chart of days. Over daily figures <code>mmm yyyy</code> writes the
+            ticks, and the tooltip still says <code>2026-06-11</code>, since "Jun 2026" is every day of June; over monthly
+            figures it says "Jun 2026". A code that writes no tick in the range shown, as <code>yyyy</code> over an afternoon,
+            leaves the ticks to the axis.
+        </p>
+        <p>
             A <code>Format</code>, a .NET function, still writes what no code says, and keeps a decimal's digits
             as it was handed in. It cannot run where a chart is drawn in the browser, so a chart meant for
             <code>ExChart.Components.ExChart</code> writes its axis and its candles by a code.
         </p>
         <DocsExample Builtin="typeof(FormatCodes)" Files="@(["Examples/Chart/IndexSessions.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Numbers on a vertical axis">
+        <p>
+            A vertical axis is written by the format code of the series that read on it, each panel's left and right
+            axis by its own (ADR-0810). Below, a limit's use reads in percent on the left and its exposure in millions
+            on the right. A series that declares no code has no say, and one hidden from the legend still has its own,
+            so the axis reads the same either way. Where two series of one axis declare different codes, neither
+            writes it and it reads as plain numbers: the chart does not guess that one stands for the other. A
+            <code>Format</code>, a function written for the values, does not write an axis' ticks, and the axis under a
+            price range that counts its volume stays plain numbers.
+        </p>
+        <p>
+            No two ticks read alike. A tick has up to four decimals, or as many as the axis' step needs where that is
+            more, so the basis below, ticked every 0.00005, says 0.00005 and 0.0001 and not 0.0001 twice. A code is
+            given the decimals it lacks for the same reason: <code>0%</code> on an axis ticked every half percent
+            writes <code>0.5%</code>. The values themselves are always written by the code as it was declared. An axis
+            across, a colour bar and a size's key follow the same rule, and the room beside the plot grows where a
+            label such as <code>12,500,000</code> needs it.
+        </p>
+        <DocsExample Builtin="typeof(AxisCodes)" Mud="typeof(AxisCodesMud)" Files="@(["Examples/Chart/LimitUse.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="One value far from the others">
+        <p>
+            Ten counterparties between 20 and 50 and a clearing house at 9,000: on one axis the ten are a line along its foot. <code>AxisBreaks = [new AxisBreak()]</code>
+            has the axis leave out <strong>the widest stretch nothing on the chart stands in</strong>, and the ten can be read again (ADR-0945). The chart chooses it afresh whenever what it shows
+            changes, as when a series is hidden from the legend, takes two at most, and leaves nothing out where that would not at least double the height of the rest.
+        </p>
+        <p>
+            Where you know the ends, write them: <code>new AxisBreak { From = 0.0455m, To = 0.092m }</code>, as on the repo rate below. <strong>A value inside is never hidden</strong>:
+            if one comes to stand there the axis is drawn whole, and a note says which value it was. <code>Axis</code> and <code>Panel</code> name another axis than the left one.
+        </p>
+        <p>
+            An axis with a piece left out can mislead, so the chart draws none it was not asked for, and one that it draws is hard to miss. A band with torn edges cuts through every bar and line,
+            the axis writes both ends of the break, and a note, which stands under a saved file as well, says that heights across it do not compare. On either side a step
+            is equally high, so two bars that both pass through still compare with each other. Inside the band the crosshair reads nothing, and a rectangle drawn over it
+            narrows the axis as anywhere else.
+        </p>
+        <p>
+            A panel whose series read on both axes is refused, since the band would cut the series of the other axis too, and so are shares of a stack, pies and heat maps. On a logarithmic axis, which
+            shows values far apart by itself, breaks do not apply.
+        </p>
+        <DocsExample Builtin="typeof(BrokenAxes)" Mud="typeof(BrokenAxesMud)" Files="@(["Examples/Chart/FarValues.cs"])" CodeOpen="true" />
     </DocsSection>
 </DocsPage>

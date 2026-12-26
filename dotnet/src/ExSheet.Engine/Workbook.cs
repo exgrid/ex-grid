@@ -22,7 +22,7 @@ public sealed partial class Workbook
 
     /// <summary>
     /// How many Sheets the Workbook has made since it was created or opened, which numbers a new Sheet
-    /// (<see cref="NextSheetName"/>), as Excel's count does: an opened one has made none, as Excel's opened
+    /// (<see cref="NextSheetNumber"/>), as Excel's count does: an opened one has made none, as Excel's opened
     /// workbook has not (a document records no count, as an <c>.xlsx</c> records none). A new one has made the
     /// Sheets it starts with, as Excel's new workbook has made its Sheet1; that a Workbook created with other
     /// names has made those is ExSheet's reading, which no run has asked.
@@ -82,9 +82,12 @@ public sealed partial class Workbook
     {
         ArgumentNullException.ThrowIfNull(document);
         var workbook = new Workbook(SheetDocument.ResolveCulture(document.Culture), document.Sheets.Select(s => s.Name));
+        workbook.NormalFont = document.NormalFont;
         // Declared before any Formula is computed: a reader shows #GETTING_DATA, never #NAME? (ADR-0049).
         foreach (var table in document.LinkedTables) workbook._sheets[0].Declare(table.Name, table.Columns, table.KeyColumns);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenFormats(document.Sheets[i]);
+        workbook.OpenNames(document.Names);
+        for (var i = 0; i < document.Sheets.Count; i++) workbook.OpenTables(workbook._sheets[i], document.Sheets[i]);
         for (var i = 0; i < document.Sheets.Count; i++) workbook._sheets[i].OpenEntries(document.Sheets[i]);
         workbook._shown = workbook.Find(document.Shown)!;
         workbook.Opened();
@@ -115,7 +118,7 @@ public sealed partial class Workbook
     /// Value, nor a table's rows (ADR-0331).
     /// </summary>
     public WorkbookDocument ToDocument() =>
-        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))]);
+        new(Culture.Name, _shown.Name, _sheets[0].TableDeclarations, [.. _sheets.Select(s => s.ToDocument([]))], Names) { NormalFont = NormalFont };
 
     private Sheet _shown;
 
@@ -137,6 +140,12 @@ public sealed partial class Workbook
 
     /// <summary>The Workbook's declared culture, which every one of its Sheets reads and shows under (ADR-0048, ADR-0331).</summary>
     public CultureInfo Culture { get; }
+
+    /// <summary>
+    /// The typeface and the size of text whose Font names neither (<c>CONTEXT.md</c>, Normal Font; ADR-0875): Calibri 11, unless
+    /// the document the Workbook was opened from says otherwise.
+    /// </summary>
+    public NormalFont NormalFont { get; internal set; } = NormalFont.Default;
 
     /// <summary>
     /// The Sheets, in the order their tabs stand. Change one through <see cref="Do(string, SheetEdit)"/>: a change made on
@@ -170,12 +179,12 @@ public sealed partial class Workbook
     public IReadOnlyList<IReadOnlyList<Value?>>? LinkedTableColumns(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (!Tables.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
+        if (!LinkedStates.TryGetValue(name, out var table)) throw new InvalidOperationException($"No Linked Table named '{name}' is declared.");
         return table.Data is { } data ? Array.AsReadOnly(data) : null;
     }
 
     /// <summary>The Linked Tables' state, which every Sheet of the Workbook reads (ADR-0331).</summary>
-    internal Dictionary<string, Sheet.TableState> Tables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Dictionary<string, Sheet.TableState> LinkedStates { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Does <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as one operation, and
@@ -196,8 +205,25 @@ public sealed partial class Workbook
             SheetEdit.WorkbookEdit.Done? done = null;
             var change = Collecting(() =>
             {
-                done = sheetsEdit.Apply(this, target);
-                return (done.Sheet, done.Change);
+                var (result, followed) = FollowingTables(target, edit, () => sheetsEdit.Apply(this, target));
+                done = result;
+                if (followed is null) return (result.Sheet, result.Change);
+                done = result with
+                {
+                    Undo = () => AsOneChange(() =>
+                    {
+                        Collect(target, followed.Undo());
+                        return result.Undo();
+                    }),
+                    Redo = () => AsOneChange(() =>
+                    {
+                        var again = result.Redo();
+                        Collect(target, followed.Redo());
+                        return again;
+                    }),
+                };
+                Collect(target, followed.Change);
+                return (result.Sheet, result.Change);
             });
             return new WorkbookStep(done!.Sheet, change, () => Collecting(done.Sheet, done.Undo), () => Collecting(done.Sheet, done.Redo), []);
         }
@@ -428,10 +454,9 @@ public sealed partial class Workbook
         {
             throw new ArgumentOutOfRangeException(nameof(count), count, $"Every one of the Sheet's {name} would be hidden; a Sheet shows at least one (ADR-0731).");
         }
-        var shown = _shown;
-        if (!target.SetHidden(axis, after) || !rows) return Collecting(shown, () => SheetChange.None);
+        if (!target.SetHidden(axis, after) || !rows) return Collecting(_shown, () => SheetChange.None);
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>
@@ -511,16 +536,51 @@ public sealed partial class Workbook
 
     private WorkbookChange Filter(Sheet target, AutoFilterState state)
     {
-        var shown = _shown;
         var before = target.FilteredRows;
-        if (!target.SetAutoFilterState(state) || before.Equals(state.Filtered)) return Collecting(shown, () => SheetChange.None);
+        if (!target.SetAutoFilterState(state) || before.Equals(state.Filtered)) return Collecting(_shown, () => SheetChange.None);
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(each => each.SubtotalReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>Whether <see cref="Do(string, SheetEdit)"/> would refuse <paramref name="edit"/> on the Sheet named <paramref name="sheet"/> as it stands, and why; <see langword="null"/> when it would not.</summary>
     /// <exception cref="ArgumentException">No Sheet of the Workbook is named <paramref name="sheet"/>.</exception>
     public SheetRefusal? Check(string sheet, SheetEdit edit) => Named(sheet).Check(edit);
+
+    /// <summary>
+    /// The Data Validation (ADR-0773) that <paramref name="typed"/>, entered in the cell, would break, or
+    /// <see langword="null"/> where it would break none, whether or not that validation raises its alert. The rule is judged
+    /// with the entry in and everything that reads it computed; then the Workbook is as it was, and nothing is reported. An
+    /// entry the Sheet would refuse breaks none: <see cref="Do(string, SheetEdit)"/> says why.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="FormulaSyntaxException">A typed Formula cannot be read.</exception>
+    public DataValidation? JudgeEntry(string sheet, CellAddress address, string typed)
+    {
+        var target = Named(sheet);
+        if (target.DataValidationAt(address) is not { Rule: not AnyValueRule } validation) return null;
+        var edit = SheetEdit.Enter(address, typed);
+        if (target.Check(edit) is not null) return null;
+        var changes = Changes;
+        _trying = true;
+        try
+        {
+            var step = Do(sheet, edit);
+            try
+            {
+                return target.BreaksValidation(address) ? validation : null;
+            }
+            finally
+            {
+                step.Undo();
+                // The same Entries, seed and count draw the same, so every draw is what it was (ADR-0180).
+                if (Changes != changes) SetSeed(Seed, changes);
+            }
+        }
+        finally
+        {
+            _trying = false;
+        }
+    }
 
     /// <summary>
     /// Declares a Linked Table by name and columns (ADR-0049), before any of its rows arrive.
@@ -615,10 +675,12 @@ public sealed partial class Workbook
     /// </summary>
     internal WorkbookChange Collecting(Func<(Sheet Sheet, SheetChange Change)> operation)
     {
+        if (_runningCustom) throw new InvalidOperationException("A Custom Function changes the Workbook while a Formula calls it, which its answer may not depend on (ADR-0843).");
         var outer = _collected;
         var outerReshaped = _reshaped;
         var collected = _collected = [];
         _reshaped = false;
+        if (outer is null) _looksMoved = false;
         Sheet sheet;
         bool reshaped;
         try
@@ -639,6 +701,15 @@ public sealed partial class Workbook
             {
                 if (!outer.TryGetValue(other, out var list)) outer[other] = list = [];
                 list.AddRange(changes);
+            }
+        }
+        // A rule that reads beyond a cell's row may show another look on rows the change does not name (ADR-0770 section 3).
+        if (outer is null && _looksMoved)
+        {
+            foreach (var each in _sheets.Where(each => each.LooksReachOtherRows))
+            {
+                if (!collected.TryGetValue(each, out var list)) collected[each] = list = [];
+                list.Add(SheetChange.None.ReformattingUnnamedRows());
             }
         }
         return new WorkbookChange(_sheets

@@ -1,0 +1,289 @@
+{
+  "about": "The Crosshair (ADR-0818): the axis that asks for one, and where it is refused. What it writes is the Script Core's own (packages/chart/test/crosshair.test.ts).",
+  "kind": "chart",
+  "tables": {
+    "nav": {
+      "day": [
+        {
+          "date": "2026-06-30"
+        },
+        {
+          "date": "2026-07-31"
+        },
+        {
+          "date": "2026-08-31"
+        },
+        {
+          "date": "2026-09-30"
+        },
+        {
+          "date": "2026-10-30"
+        },
+        {
+          "date": "2026-11-30"
+        },
+        {
+          "date": "2026-12-24"
+        }
+      ],
+      "value": [
+        100,
+        101,
+        103,
+        102,
+        104,
+        105,
+        107
+      ]
+    },
+    "desks": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX"
+      ],
+      "pnl": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0818: the Crosshair asked for is the axis', and said to whoever wrote the spec",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "crosshair": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.crosshair",
+          "is": true
+        },
+        {
+          "at": "answer.text",
+          "has": "Its axes say the value and the position under the pointer."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0818: a chart that asks for none has none",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.crosshair",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0818: a Crosshair is there or not",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "crosshair": "snap"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.crosshair",
+        "message": "axis.crosshair is true or false."
+      }
+    },
+    {
+      "name": "ADR-0818: names take one, for the level",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "labels",
+          "crosshair": true
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.crosshair",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0818: circles have no axis to read against",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "crosshair": true
+        },
+        "round": "pie",
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "split": "desk",
+            "stack": "s",
+            "share": true,
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.crosshair",
+        "message": "axis.crosshair: A Crosshair is read against axes, and circles have none."
+      }
+    },
+    {
+      "name": "ADR-0818: nor has a heat map one of values",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "crosshair": true
+        },
+        "heatMap": {},
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.crosshair",
+        "message": "axis.crosshair: A Crosshair is read against an axis of values, and the values of a heat map are colours."
+      }
+    },
+    {
+      "name": "ADR-0818: a definition of circles takes no Crosshair",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit"
+          ],
+          "crosshair": true
+        },
+        "round": "donut",
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "s",
+            "share": true,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "circles have none"
+      ]
+    },
+    {
+      "name": "ADR-0818: nor does one of a heat map",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit"
+          ],
+          "crosshair": true
+        },
+        "heatMap": {},
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "values of a heat map are colours"
+      ]
+    }
+  ]
+}

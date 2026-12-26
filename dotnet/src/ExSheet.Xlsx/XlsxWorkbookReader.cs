@@ -5,17 +5,38 @@ using ExSheet.Engine;
 namespace ExSheet.Xlsx;
 
 /// <summary>
+/// What <see cref="XlsxWorkbookReader.ReadAsync"/> may be told beside the file layer's limits, progress and pacing: the
+/// application's own functions, and what becomes of a cell ExSheet does not read.
+/// </summary>
+public sealed class XlsxOpenOptions : XlsxReadOptions
+{
+    /// <summary>
+    /// The names of the Custom Functions the application declares to the Sheet it opens the document in (ADR-0843), without
+    /// regard to case: a Formula that calls one of them is not listed in the Open Report as calling a function ExSheet does
+    /// not support. The document records no function, so opening it elsewhere still needs them declared there.
+    /// </summary>
+    public IReadOnlyCollection<string> CustomFunctions { get; init; } = [];
+
+    /// <summary>
+    /// What becomes of a cell whose Formula ExSheet does not compute, or whose Number Format it does not read (ADR-0835): it
+    /// is marked, by default, or the whole file is refused by name.
+    /// </summary>
+    public XlsxUnreadCells UnreadCells { get; init; }
+}
+
+/// <summary>
 /// Reads an <c>.xlsx</c> workbook into a Workbook Document and its Open Report (ADR-0330 §3, §4, §5, §7). Every worksheet
 /// becomes a Sheet, in the file's order, and the worksheet shown is the Sheet shown. Constants — numbers, text, booleans,
 /// Error Values — and Formulas are carried, never a Value the file stored: opening the document computes every Value
-/// again. Anything that would change a Value is refused by name, naming the Sheet, the cell and what it held, and nothing
-/// opens. What changes only how a Sheet looks, or what else the file held, is listed in the Open Report.
+/// again. A cell whose Formula or Number Format ExSheet does not read opens marked, an Unread Cell showing the Value the file
+/// saved (ADR-0835), or, where the application asks, refuses the file by name, naming the Sheet, the cell and what it held.
+/// What changes only how a Sheet looks, or what else the file held, is listed in the Open Report.
 /// </summary>
 /// <remarks>
 /// Cell Formats cross at the levels the file records them — cell, row and column — with the column widths, in Excel's own
 /// unit: the Number Format, horizontal alignment, the Font's colour and emphasis, a solid Fill and the four sides' borders
 /// (ADR-0071). A colour that names the theme is the RGB the file's theme gives it (ADR-0330 §8). A Number Format the engine
-/// does not read refuses the file by name, as a Formula does.
+/// does not read is kept as the file spells it, and its cells are marked.
 /// </remarks>
 public static class XlsxWorkbookReader
 {
@@ -30,7 +51,9 @@ public static class XlsxWorkbookReader
     /// The Workbook's culture, declared by the application as a CSV's encoding is (ADR-0330 §7): how typing is read and
     /// Values are shown from here on. No Value read from the file depends on it, and nothing in the file is taken for it.
     /// </param>
-    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults.</param>
+    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults. An
+    /// <see cref="XlsxOpenOptions"/> says too which functions are the application's own, and what becomes of a cell ExSheet does
+    /// not read.</param>
     /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
     /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
     /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
@@ -62,7 +85,9 @@ public static class XlsxWorkbookReader
         {
             try
             {
-                return await new Mapping(reader, culture, cancellationToken).ReadAsync().ConfigureAwait(false);
+                var tables = new FileTables(reader, Enumerable.Range(0, reader.Sheets.Count).Where(i => Mapping.IsWorksheet(reader.Sheets[i])));
+                var open = options as XlsxOpenOptions ?? new XlsxOpenOptions();
+                return await new Mapping(reader, tables, culture, new HashSet<string>(open.CustomFunctions, StringComparer.OrdinalIgnoreCase), open.UnreadCells == XlsxUnreadCells.Refuse, cancellationToken).ReadAsync().ConfigureAwait(false);
             }
             catch (XlsxException e)
             {
@@ -72,18 +97,18 @@ public static class XlsxWorkbookReader
     }
 
     /// <summary>One workbook's mapping, Sheet by Sheet.</summary>
-    private sealed class Mapping(XlsxReader reader, CultureInfo culture, CancellationToken cancellationToken)
+    private sealed class Mapping(XlsxReader reader, FileTables fileTables, CultureInfo culture, HashSet<string> customFunctions, bool refusesUnread, CancellationToken cancellationToken)
     {
-        /// <summary>How many days the 1904 date system's serials lie below 1900's for the same day.</summary>
-        private const int Days1904 = 1462;
-
         private readonly List<NotCarried> notCarried = [];
         private readonly List<UnsupportedFunctionCell> unsupported = [];
-        private readonly HashSet<string> definedNames = new(reader.DefinedNames.Select(n => n.Name), StringComparer.OrdinalIgnoreCase);
-        private readonly bool hasExcelTables = reader.Parts.Any(p => p.StartsWith("xl/tables/", StringComparison.OrdinalIgnoreCase));
+        private readonly List<UnreadCellRead> unreadCells = [];
         private readonly Dictionary<int, bool> dateStyles = [];
         private readonly StyleReading styles = new(reader.Styles, reader.Theme);
+        private readonly FileNames fileNames = new(reader.DefinedNames, reader.Sheets, IsWorksheet, fileTables);
         private bool namesTheme;
+
+        /// <summary>The index of the sheet being read.</summary>
+        private int sheetAt = -1;
 
         public async ValueTask<XlsxOpenResult> ReadAsync()
         {
@@ -92,7 +117,7 @@ public static class XlsxWorkbookReader
             for (var i = 0; i < reader.Sheets.Count; i++)
             {
                 var info = reader.Sheets[i];
-                if (info.Kind != XlsxSheetKind.Worksheet || info.Part is null)
+                if (!IsWorksheet(info))
                 {
                     notCarried.Add(new(NotCarriedKind.ChartSheet, info.Name, null, $"The sheet '{info.Name}' is not a worksheet (a chart sheet, or another that holds no cells), and is not opened."));
                     continue;
@@ -111,13 +136,15 @@ public static class XlsxWorkbookReader
                 throw new XlsxOpenException(XlsxOpenRefusal.Sheets, "The workbook holds no worksheet, so it holds no cells to open.");
 
             WorkbookParts();
-            foreach (var name in reader.DefinedNames)
+            for (var i = 0; i < reader.DefinedNames.Count; i++)
             {
+                var name = reader.DefinedNames[i];
+                if (fileNames.WhyNotCarried(i) is not { } whyNot) continue;
                 // A name local to a worksheet is said with that Sheet's entries; one of the workbook's, or of a chart sheet, here.
                 if (name.LocalSheet is { } local && worksheets.Contains(local)) continue;
                 if (BuiltInName(name) is not { } shown) continue;
                 var sheet = name.LocalSheet is { } other && other >= 0 && other < reader.Sheets.Count ? reader.Sheets[other].Name : null;
-                notCarried.Add(new(NotCarriedKind.DefinedName, sheet, shown, DescribeName(name, shown, sheet)));
+                notCarried.Add(new(NotCarriedKind.DefinedName, sheet, shown, DescribeName(name, shown, sheet, whyNot)));
             }
             var workbookEntries = notCarried.Count;
             // The Sheet shown is the file's active one where it is a worksheet not hidden, else the first such; a Workbook shows
@@ -142,24 +169,35 @@ public static class XlsxWorkbookReader
                         $"The Sheet '{info.Name}' is very hidden in the file, which Excel's Unhide does not offer; it opens hidden, and Unhide offers it."));
                 }
                 var printNames = false;
-                foreach (var name in reader.DefinedNames.Where(n => n.LocalSheet == index))
+                for (var i = 0; i < reader.DefinedNames.Count; i++)
                 {
+                    var name = reader.DefinedNames[i];
+                    if (name.LocalSheet != index || fileNames.WhyNotCarried(i) is not { } whyNot) continue;
                     if (name.Name.Equals(PrintArea, StringComparison.OrdinalIgnoreCase) || name.Name.Equals(PrintTitles, StringComparison.OrdinalIgnoreCase))
                         printNames = true;
                     else if (BuiltInName(name) is { } shown)
-                        notCarried.Add(new(NotCarriedKind.DefinedName, info.Name, shown, DescribeName(name, shown, info.Name)));
+                        notCarried.Add(new(NotCarriedKind.DefinedName, info.Name, shown, DescribeName(name, shown, info.Name, whyNot)));
                 }
                 sheets.Add(await ReadSheetAsync(index, printNames, hidden).ConfigureAwait(false));
             }
+            // A table a Formula read before its header was, and that its header then left out.
+            if (fileTables.ReadAndLeftOut is { } gone) throw TableRefused(gone.Table, gone.Place);
             if (namesTheme)
             {
                 // Said of the whole workbook, with what else it holds, before each Sheet's entries.
                 notCarried.Insert(workbookEntries, new(NotCarriedKind.ThemeColours, null, null,
                     "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."));
             }
-            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets);
-            return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported));
+            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets) { Names = fileNames.Carried, NormalFont = styles.NormalFont };
+            return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported, unreadCells));
         }
+
+        /// <summary>The refusal of a Formula that reads an Excel Table left out.</summary>
+        private static XlsxOpenException TableRefused(TableLeftOut table, FormulaPlace at) =>
+            new(XlsxOpenRefusal.ExcelTable, $"The Formula reads the Excel Table '{table.Name}', which is not carried: {table.WhyNot}.", at.Sheet, at.Cell, at.Held);
+
+        /// <summary>Whether a sheet of the file is a worksheet, whose cells are opened.</summary>
+        public static bool IsWorksheet(XlsxSheetInfo info) => info.Kind == XlsxSheetKind.Worksheet && info.Part is not null;
 
         private const string FilterDatabase = "_xlnm._FilterDatabase";
         private const string PrintArea = "_xlnm.Print_Area";
@@ -171,19 +209,21 @@ public static class XlsxWorkbookReader
         /// </summary>
         private static string? BuiltInName(XlsxDefinedName name) => name.Name.Equals(FilterDatabase, StringComparison.OrdinalIgnoreCase) ? null : name.Name;
 
-        private static string DescribeName(XlsxDefinedName name, string shown, string? sheet) => sheet is null
-            ? $"The defined name '{shown}' ({name.Text}) is not carried; no Formula carried reads it."
-            : $"The defined name '{shown}' of the sheet '{sheet}' ({name.Text}) is not carried; no Formula carried reads it.";
+        private static string DescribeName(XlsxDefinedName name, string shown, string? sheet, string whyNot) => sheet is null
+            ? $"The defined name '{shown}' ({name.Text}) is not carried: {whyNot}. No Formula carried reads it."
+            : $"The defined name '{shown}' of the sheet '{sheet}' ({name.Text}) is not carried: {whyNot}. No Formula carried reads it.";
 
         /// <summary>What the workbook as a whole holds, beside its sheets, as its parts say.</summary>
         private void WorkbookParts()
         {
             var parts = reader.Parts.ToList();
             bool Has(string folder) => parts.Any(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
+            if (reader.HasMacros)
+                notCarried.Add(new(NotCarriedKind.Macros, null, null, "The workbook holds macros (VBA). They are not carried: none runs here, and saving writes none."));
             if (Has("xl/pivotTables/"))
                 notCarried.Add(new(NotCarriedKind.PivotTables, null, null, "The workbook holds PivotTables: the cells they show are carried as constants, the PivotTables are not."));
             if (Has("xl/externalLinks/"))
-                notCarried.Add(new(NotCarriedKind.ExternalLinks, null, null, "The workbook holds links to other workbooks, which no Formula carried reads; they are not carried."));
+                notCarried.Add(new(NotCarriedKind.ExternalLinks, null, null, "The workbook holds links to other workbooks, which are not carried."));
             if (Has("xl/connections.xml") || Has("xl/queryTables/"))
                 notCarried.Add(new(NotCarriedKind.DataConnections, null, null, "The workbook holds connections to outside data, which are not carried; the cells they filled are carried as constants."));
             if (Has("xl/slicers/") || Has("xl/slicerCaches/") || Has("xl/timelines/") || Has("xl/timelineCaches/"))
@@ -192,11 +232,14 @@ public static class XlsxWorkbookReader
 
         private async ValueTask<SheetDocument> ReadSheetAsync(int index, bool printNames, bool isHidden)
         {
+            sheetAt = index;
             using var sheet = reader.OpenSheet(index);
             var name = sheet.Sheet.Name;
             var cells = new List<SheetDocumentCell>();
             var shared = new Dictionary<int, SharedMaster>();
-            var spills = new List<CellRange>();
+            // The ranges not yet behind the reader, pruned as each row begins: their cells hold the Values Excel stored, not constants.
+            var spills = new List<Spill>();
+            var unread = new List<(int At, Func<Entry> Entry)>();
             var spillRow = -1;
             var richCells = 0;
             string? firstRich = null;
@@ -231,20 +274,44 @@ public static class XlsxWorkbookReader
                     {
                         // Cells come row by row: a Spill Range whose last row lies above this one is behind the reader for good.
                         spillRow = cell.Row;
-                        if (spills.Count > 0) spills.RemoveAll(s => s.Last.Row < spillRow);
+                        if (spills.Count > 0) spills.RemoveAll(s => s.Range.Last.Row < spillRow);
                     }
-                    var entry = cell.Formula is { } formula
-                        ? FormulaEntry(name, cell, formula, shared, spills)
-                        : InsideSpill(spills, new CellAddress(cell.Row, cell.Column)) ? null : Constant(name, cell);
+                    Entry? entry;
+                    if (cell.Formula is { } formula)
+                    {
+                        (entry, var whole) = FormulaEntry(name, cell, formula, shared, spills);
+                        // An Unread Cell over several cells is made once those cells are read; until then its own Value stands for it.
+                        if (whole is not null) unread.Add((cells.Count, whole));
+                    }
+                    else if (spills.Find(s => s.Range.Contains(new CellAddress(cell.Row, cell.Column))) is { } inside)
+                    {
+                        entry = null;
+                        if (inside.Saved is { } saved) saved[cell.Row - inside.Range.First.Row][cell.Column - inside.Range.First.Column] = SavedValue(name, cell);
+                    }
+                    else
+                    {
+                        entry = Constant(name, cell);
+                    }
                     var own = ReadCell(name, cell, columns, rowLevels.TryGetValue(cell.Row, out var rowLevel) ? rowLevel : default, formats);
                     if (entry is not null || !own.IsEmpty)
-                        cells.Add(new SheetDocumentCell(new CellAddress(cell.Row, cell.Column), entry, own.NumberFormat, own.Alignment, own.Font, own.Fill, own.Borders) { Locked = own.Locked });
+                        cells.Add(new SheetDocumentCell(new CellAddress(cell.Row, cell.Column), entry, own.NumberFormat, own.Alignment, own.Font, own.Fill, own.Borders) { Locked = own.Locked, Placement = own.Placement });
                 }
             }
+            foreach (var (at, entry) in unread) cells[at] = cells[at] with { Entry = entry() };
             columns ??= ReadColumns(name, sheet.Columns, formats);
-            var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
-            var autoFilter = AutoFilterFile.FromFile(sheet.AutoFilter, culture);
-            SheetElements(name, sheet, hidden, autoFilter, richCells, firstRich, printNames, formats);
+            var heights = HeightsOf(sheet.RowHeights);
+            var hidden = HiddenOf([.. sheet.HiddenRowRuns, .. heights.Without], sheet.Columns);
+            fileTables.JudgeHeaders(index, cells);
+            var tables = fileTables.On(index);
+            var carriedTables = tables.Where(t => t.WhyNot is null).ToList();
+            var autoFilter = AutoFilterFile.FromFile(FileTables.ChosenFilter(sheet.AutoFilter, carriedTables, out var unfiltered), culture);
+            var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, entry => Reads(entry, name));
+            namesTheme |= conditional.NamesTheme;
+            var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, entry => Reads(entry, name));
+            var annotations = AnnotationFile.FromFile(reader.ReadComments(index));
+            var merged = MergedCellsFile.FromFile(sheet.MergedCells, sheet.MergedCellsNotRead, cells, annotations.Annotations, carriedTables.Select(t => t.Table.Range));
+            SheetElements(name, sheet, hidden, heights, autoFilter, conditional, validations, annotations, merged.NotCarried, richCells, firstRich, printNames, formats);
+            TablesNotCarried(name, tables, unfiltered);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
             var summaries = global::ExSheet.Xlsx.SheetElements.SummariesOf(sheet.OtherElements);
@@ -254,7 +321,33 @@ public static class XlsxWorkbookReader
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
                 RowOutline = OutlineFile.OfRows(sheet.RowOutlineRuns, summaries.Above), ColumnOutline = OutlineFile.OfColumns(sheet.Columns, summaries.Left),
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
+                ConditionalFormats = conditional.Formats, DataValidations = validations.Validations, Annotations = annotations.Annotations,
+                Tables = [.. carriedTables.Select(t => t.Table)],
+                RowHeights = heights.Set, MergedCells = merged.Merged,
             };
+        }
+
+        /// <summary>What of a worksheet's Excel Tables is not carried (ADR-0833): a table, an AutoFilter beside the one a Sheet has, and their look.</summary>
+        private void TablesNotCarried(string sheet, IReadOnlyList<FileTable> tables, IReadOnlyList<FileTable> unfiltered)
+        {
+            foreach (var judged in tables)
+            {
+                if (judged.WhyNot is { } whyNot)
+                {
+                    notCarried.Add(new(NotCarriedKind.ExcelTable, sheet, judged.Table.Name,
+                        $"'{sheet}' has an Excel Table, '{judged.Table.Name}', that is not carried: {whyNot}. Its cells are carried."));
+                }
+            }
+            foreach (var judged in unfiltered)
+            {
+                notCarried.Add(new(NotCarriedKind.AutoFilter, sheet, judged.Table.Name,
+                    $"The Excel Table '{judged.Table.Name}' of '{sheet}' has an AutoFilter of its own, and a Sheet has one; it is not carried, and the rows it hides open hidden."));
+            }
+            if (tables.Any(t => t is { WhyNot: null, Table.Style.Name: not null }))
+            {
+                notCarried.Add(new(NotCarriedKind.TableStyles, sheet, null,
+                    $"The Excel Tables of '{sheet}' have a style (header colours, banded rows), which is kept and not drawn."));
+            }
         }
 
         /// <summary>The colour of the Sheet's tab (ADR-0735 §1), or null for none; one the file names but ExSheet cannot show is said.</summary>
@@ -277,12 +370,15 @@ public static class XlsxWorkbookReader
         /// </summary>
         private sealed record ColumnLevels(Dictionary<int, FormatParts> ByColumn, List<SheetDocumentAxisFormat> Runs, FormatParts Recorded);
 
-        /// <summary>The cell format at <paramref name="style"/>, refusing the file where a level records a Number Format that cannot cross.</summary>
+        /// <summary>The cell format at <paramref name="style"/>; a Number Format the engine does not read is kept unread and said, or refuses the file (ADR-0835).</summary>
         private ReadFormat Format(string sheet, int style, string place, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var format = styles[style];
-            if (format.Refusal is { } refusal)
-                throw new XlsxOpenException(XlsxOpenRefusal.NumberFormat, refusal, sheet, place, format.Held);
+            if (format is { Refusal: { } refusal, Held: { } code })
+            {
+                if (refusesUnread) throw new XlsxOpenException(XlsxOpenRefusal.NumberFormat, refusal, sheet, place, code);
+                if (!formats.Any(f => f.Kind == NotCarriedKind.NumberFormat && f.Detail == code)) formats.Add((NotCarriedKind.NumberFormat, code));
+            }
             namesTheme |= format.NamesTheme;
             foreach (var kind in format.NotCarried)
             {
@@ -305,7 +401,7 @@ public static class XlsxWorkbookReader
                 if (runs.Count > 0 && runs[^1] is var last && last.Last == range.First - 1 && Parts(last) == level)
                     runs[^1] = last with { Last = range.Last };
                 else
-                    runs.Add(new SheetDocumentAxisFormat(range.First, range.Last, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked });
+                    runs.Add(new SheetDocumentAxisFormat(range.First, range.Last, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked, Placement = level.Placement });
             }
             var recorded = new FormatParts(
                 runs.Any(r => r.NumberFormat is not null) ? NumberFormat.General : null,
@@ -313,7 +409,8 @@ public static class XlsxWorkbookReader
                 runs.Any(r => r.Font is not null) ? CellFont.Default : null,
                 runs.Any(r => r.Fill is not null) ? CellFill.None : null,
                 runs.Any(r => r.Borders is not null) ? CellBorders.None : null,
-                runs.Any(r => r.Locked is not null) ? true : null);
+                runs.Any(r => r.Locked is not null) ? true : null,
+                runs.Any(r => r.Placement is not null) ? TextPlacement.Default : null);
             return new ColumnLevels(byColumn, runs, recorded);
         }
 
@@ -333,7 +430,8 @@ public static class XlsxWorkbookReader
                 differing.Font ?? (recorded.Font is null ? null : format.Font),
                 differing.Fill ?? (recorded.Fill is null ? null : format.Fill),
                 differing.Borders ?? (recorded.Borders is null ? null : format.Borders),
-                differing.Locked ?? (recorded.Locked is null ? null : format.Locked));
+                differing.Locked ?? (recorded.Locked is null ? null : format.Locked),
+                differing.Placement ?? (recorded.Placement is null ? null : format.Placement));
         }
 
         /// <summary>A cell's own level: the parts of its format that differ from what its row and column give it. In the file a cell's format stands alone.</summary>
@@ -344,7 +442,7 @@ public static class XlsxWorkbookReader
             return FormatParts.Differing(format, row.Over(column.Over(CellFormat.Default)));
         }
 
-        private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked);
+        private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked, run.Placement);
 
         /// <summary>Adds a formatted row to the runs, joining the run before it when it is the next row, formatted alike.</summary>
         private static void AddRun(List<SheetDocumentAxisFormat> runs, int row, FormatParts level)
@@ -353,10 +451,25 @@ public static class XlsxWorkbookReader
             if (runs.Count > 0 && runs[^1] is var last && last.Last == row - 1 && Parts(last) == level)
                 runs[^1] = last with { Last = row };
             else
-                runs.Add(new SheetDocumentAxisFormat(row, row, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked });
+                runs.Add(new SheetDocumentAxisFormat(row, row, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked, Placement = level.Placement });
         }
 
-        /// <summary>The columns' widths in the engine's unit (<see cref="ColumnWidthUnit"/>), a run wherever adjacent columns share one; a width fitted to an entry (<c>bestFit</c>) is one an entry widened.</summary>
+        /// <summary>The heights set by hand on a worksheet's rows (ADR-0873 §6), as a Sheet Document takes them.</summary>
+        /// <param name="Set">The heights carried.</param>
+        /// <param name="Without">The rows given no height, which Excel hides.</param>
+        /// <param name="Outside">The first row given a height no row can have, as <c>5:5</c>, or null for none.</param>
+        private sealed record FileRowHeights(SheetRowHeights Set, IReadOnlyList<XlsxRowRun> Without, string? Outside);
+
+        /// <summary>
+        /// The heights set by hand as the file layer reads them. A row of no height is a hidden one, as a column of no width is
+        /// (ADR-0731 §1). One taller than a row can be is given the most, and one that is no height at all leaves its row to its text.
+        /// </summary>
+        private static FileRowHeights HeightsOf(IReadOnlyList<XlsxRowHeightRun> runs) => new(
+            SheetRowHeights.Of(runs.Where(run => run.Height > 0).Select(run => new SheetRowHeightRun(run.First, run.Last, Math.Min(run.Height, SheetRowHeights.MaxHeight)))),
+            [.. runs.Where(run => run.Height == 0).Select(run => new XlsxRowRun(run.First, run.Last))],
+            runs.FirstOrDefault(run => !(run.Height >= 0 && run.Height <= SheetRowHeights.MaxHeight)) is { } outside
+                ? string.Create(CultureInfo.InvariantCulture, $"{outside.First + 1}:{outside.First + 1}") : null);
+
         /// <summary>The rows and columns a worksheet hides, as a Sheet Document takes them, and whether it hid every one of either.</summary>
         private sealed record FileHidden(HiddenPositions Rows, HiddenPositions Columns, bool EveryRow, bool EveryColumn);
 
@@ -374,6 +487,7 @@ public static class XlsxWorkbookReader
             return new FileHidden(everyRow ? HiddenPositions.None : rows, everyColumn ? HiddenPositions.None : hiddenColumns, everyRow, everyColumn);
         }
 
+        /// <summary>The columns' widths in the engine's unit (<see cref="ColumnWidthUnit"/>), a run wherever adjacent columns share one; a width fitted to an entry (<c>bestFit</c>) is one an entry widened.</summary>
         private static List<SheetDocumentColumnWidth> Widths(IReadOnlyList<XlsxColumn> columns)
         {
             var runs = new List<SheetDocumentColumnWidth>();
@@ -389,10 +503,94 @@ public static class XlsxWorkbookReader
             return runs;
         }
 
-        /// <summary>A shared formula's master: its Entry where it stands, and what it names.</summary>
-        private sealed record SharedMaster(Entry Entry, int Row, int Column, IReadOnlyList<string> Unsupported);
+        /// <summary>A shared formula's master: its Entry where it stands, what it names, and for an Unread Cell's why it is not computed, as a sentence.</summary>
+        private sealed record SharedMaster(Entry Entry, int Row, int Column, IReadOnlyList<string> Unsupported, string Why = "");
 
-        private Entry FormulaEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<CellRange> spills)
+        /// <summary>The cells an array formula fills, and for an Unread Cell's the Values the file saved in them, as the cells are read.</summary>
+        private sealed record Spill(CellRange Range, Value?[][]? Saved);
+
+        /// <summary>The most cells of an array formula whose saved Values are kept: as many as one column of a worksheet.</summary>
+        private const long MostSavedValues = 1_048_576;
+
+        /// <summary>The reason an Unread Cell keeps for a refusal of its Formula, or null for a refusal it does not take the place of.</summary>
+        private static UnreadReason? ReasonOf(XlsxOpenRefusal refusal) => refusal switch
+        {
+            XlsxOpenRefusal.UnreadableFormula => UnreadReason.Formula,
+            XlsxOpenRefusal.DefinedName => UnreadReason.DefinedName,
+            XlsxOpenRefusal.OtherWorkbook => UnreadReason.OtherWorkbook,
+            XlsxOpenRefusal.ExcelTable => UnreadReason.ExcelTable,
+            XlsxOpenRefusal.LegacyArrayFormula => UnreadReason.ArrayFormula,
+            _ => null,
+        };
+
+        /// <summary>
+        /// A Formula's Entry, or where ExSheet does not compute it an Unread Cell's (ADR-0835): <c>Whole</c> makes that one once
+        /// the cells an array formula fills are read, and <c>Entry</c> holds its place meanwhile.
+        /// </summary>
+        private (Entry Entry, Func<Entry>? Whole) FormulaEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<Spill> spills)
+        {
+            var at = cell.Reference;
+            if (formula is { Kind: XlsxFormulaKind.Shared, Text.Length: 0, SharedIndex: { } index } && shared.TryGetValue(index, out var master) && master.Entry.Unread is { } first)
+            {
+                // The master's text is moved as Excel moves a shared Formula; what the file saved here is this cell's own.
+                var moved = master.Entry.MovedBy(cell.Row - master.Row, cell.Column - master.Column);
+                return (UnreadEntry(sheet, at, moved.Formula!, first.Reason, master.Why, SavedValue(sheet, cell), UnreadEntered.Cell), null);
+            }
+            try
+            {
+                return (ComputedEntry(sheet, cell, formula, shared, spills), null);
+            }
+            catch (XlsxOpenException e) when (!refusesUnread && ReasonOf(e.Reason) is not null && !IsPastSaving(formula))
+            {
+                var reason = ReasonOf(e.Reason)!.Value;
+                var isTable = formula.Kind == XlsxFormulaKind.DataTable;
+                var text = isTable ? "=TABLE()" : "=" + formula.Text;
+                var own = SavedValue(sheet, cell);
+                if (Filled(formula) is not { } range || range.First != new CellAddress(cell.Row, cell.Column))
+                {
+                    var entry = UnreadEntry(sheet, at, text, reason, e.Why, own, UnreadEntered.Cell);
+                    if (formula is { Kind: XlsxFormulaKind.Shared, SharedIndex: { } si }) shared[si] = new SharedMaster(entry, cell.Row, cell.Column, [], e.Why);
+                    return (entry, null);
+                }
+                var saved = new Value?[range.RowCount][];
+                for (var r = 0; r < saved.Length; r++) saved[r] = new Value?[range.ColumnCount];
+                saved[0][0] = own;
+                spills.Add(new Spill(range, saved));
+                var why = isTable ? UnreadReason.DataTable : reason;
+                var entered = formula.IsDynamicArray ? UnreadEntered.DynamicArray : UnreadEntered.Array;
+                return (UnreadEntry(sheet, at, text, why, e.Why, own, entered), () => Entry.FromUnread(text, new UnreadFormula(why, saved, entered)));
+            }
+        }
+
+        /// <summary>The cells an array formula or a What-If data table fills, or null for a Formula of its cell alone.</summary>
+        private static CellRange? Filled(XlsxFormula formula) =>
+            formula is { Kind: XlsxFormulaKind.Array or XlsxFormulaKind.DataTable, Reference: { } reference } ? Range(reference) : null;
+
+        /// <summary>Whether a Formula fills more cells than an Unread Cell keeps the Values of.</summary>
+        private static bool IsPastSaving(XlsxFormula formula) => Filled(formula) is { } range && (long)range.RowCount * range.ColumnCount > MostSavedValues;
+
+        /// <summary>An Unread Cell's Entry, said in the Open Report.</summary>
+        private Entry UnreadEntry(string sheet, string cell, string formula, UnreadReason reason, string why, Value? value, UnreadEntered entered)
+        {
+            unreadCells.Add(new(sheet, cell, reason, formula, $"{cell} of '{sheet}' shows the Value the file saved, and does not follow a change. {why}"));
+            return Entry.FromUnread(formula, new UnreadFormula(reason, [[value]], entered));
+        }
+
+        /// <summary>The Value the file saved in a cell whose Formula is not computed; null where it saved none, or one no cell of ExSheet holds.</summary>
+        private Value? SavedValue(string sheet, XlsxCell cell)
+        {
+            try
+            {
+                return Constant(sheet, cell)?.Constant;
+            }
+            catch (XlsxOpenException)
+            {
+                // A Value no cell holds is none ExSheet can show: the cell is refused, and marked (ADR-0835).
+                return null;
+            }
+        }
+
+        private Entry ComputedEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<Spill> spills)
         {
             var at = cell.Reference;
             switch (formula.Kind)
@@ -400,10 +598,6 @@ public static class XlsxWorkbookReader
                 case XlsxFormulaKind.DataTable:
                     throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula,
                         "The cell is part of a What-If data table, which the engine does not compute.", sheet, at, Held(formula.Text));
-                case XlsxFormulaKind.Array when !formula.IsDynamicArray:
-                    throw new XlsxOpenException(XlsxOpenRefusal.LegacyArrayFormula,
-                        "The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-                        sheet, at, "{" + Held(formula.Text) + "}");
                 case XlsxFormulaKind.Shared when formula.Text.Length == 0:
                     if (formula.SharedIndex is not { } si || !shared.TryGetValue(si, out var master))
                     {
@@ -414,27 +608,36 @@ public static class XlsxWorkbookReader
                     Report(sheet, at, master.Unsupported);
                     return moved;
             }
-            var (entry, names) = Read(sheet, at, formula.Text);
+            var (read, names) = Read(sheet, at, formula.Text, cell);
+            var entry = Answering(sheet, at, read, formula);
             Report(sheet, at, names);
             if (formula.Kind == XlsxFormulaKind.Shared && formula.SharedIndex is { } index)
                 shared[index] = new SharedMaster(entry, cell.Row, cell.Column, names);
             if (formula.Kind == XlsxFormulaKind.Array && formula.Reference is { } range && Range(range) is { } spill)
-                spills.Add(spill);
+                spills.Add(new Spill(spill, null));
             return entry;
         }
 
+        /// <summary>The Entry that answers in ExSheet, where every Formula spills, what the file's answers in Excel (ADR-0834).</summary>
+        private Entry Answering(string sheet, string at, Entry entry, XlsxFormula formula)
+        {
+            if (formula.IsDynamicArray) return entry;
+            Entry? NameOf(string name, string? sheetName) => fileNames.StandsFor(name, sheetName, sheet);
+            if (formula.Kind != XlsxFormulaKind.Array) return entry.WithImplicitIntersection(NameOf);
+            return (formula.Reference is { } reference && Range(reference) is { } over ? entry.AsEnteredOver(over.RowCount, over.ColumnCount, NameOf) : null)
+                ?? throw new XlsxOpenException(XlsxOpenRefusal.LegacyArrayFormula,
+                    "The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others.",
+                    sheet, at, "{" + Held(formula.Text) + "}");
+        }
+
         /// <summary>Reads a Formula's stored text into its Entry, refusing what would read wrongly, with the functions it names that ExSheet does not support.</summary>
-        private (Entry Entry, IReadOnlyList<string> Unsupported) Read(string sheet, string at, string stored)
+        private (Entry Entry, IReadOnlyList<string> Unsupported) Read(string sheet, string at, string stored, XlsxCell cell)
         {
             var text = StoredFormula.Read(stored, out var problem);
             switch (problem)
             {
                 case StoredFormulaProblem.OtherWorkbook:
                     throw new XlsxOpenException(XlsxOpenRefusal.OtherWorkbook, "The Formula reads another workbook, which ExSheet cannot reach.", sheet, at, text);
-                case StoredFormulaProblem.ExcelTable:
-                    throw new XlsxOpenException(XlsxOpenRefusal.ExcelTable, "The Formula reads an Excel Table, which ExSheet does not read.", sheet, at, text);
-                case StoredFormulaProblem.ImplicitIntersection:
-                    throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, "The Formula uses the implicit intersection operator (@), which the engine does not read.", sheet, at, text);
                 case StoredFormulaProblem.SpillRange:
                     throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, "The Formula reads a Spill Range in a form the engine does not read.", sheet, at, text);
             }
@@ -447,25 +650,28 @@ public static class XlsxWorkbookReader
             {
                 throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, $"The engine cannot read the Formula: {e.Message}", sheet, at, text, e);
             }
-            foreach (var name in entry.UnboundNames)
+            // One that names no table reads the table its cell stands in, which the Workbook Document names (ADR-0833).
+            var own = fileTables.At(sheetAt, new CellAddress(cell.Row, cell.Column));
+            if (own is null && entry.TableReferences.Any(r => r.Table.Length == 0))
             {
-                if (definedNames.Contains(name))
-                    throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula reads the defined name '{name}', which ExSheet does not define.", sheet, at, text);
-                if (hasExcelTables)
-                {
-                    throw new XlsxOpenException(XlsxOpenRefusal.ExcelTable,
-                        $"The Formula reads the name '{name}', which the workbook does not define; it holds Excel Tables, which a name can read, and ExSheet does not read them.",
-                        sheet, at, text);
-                }
+                throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula,
+                    "The Formula reads the Excel Table its cell stands in, and it stands in none.", sheet, at, text);
             }
-            var functions = entry.UndeclaredFunctions;
-            if (functions.FirstOrDefault(definedNames.Contains) is { } lambda)
-                throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula calls the defined name '{lambda}', which ExSheet does not define.", sheet, at, text);
+            entry = entry.WithTable(own?.Table.Name);
+            var place = new FormulaPlace(sheet, at, text);
+            if (fileTables.RefusedIn(entry, place) is { } table) throw TableRefused(table, place);
+            if (fileNames.Refused(entry, sheet, out var functions) is { } refused)
+                throw new XlsxOpenException(XlsxOpenRefusal.DefinedName, $"The Formula reads the defined name '{refused.File.Name}', which is not carried: {refused.WhyNot}.", sheet, at, text);
             return (entry, functions);
         }
 
-        private void Report(string sheet, string at, IReadOnlyList<string> functions)
+        /// <summary>Whether a Formula of a Conditional Format or a Data Validation of <paramref name="sheet"/> names nothing ExSheet does not have: no defined name left out (ADR-0832), no table, which a rule reads only through a defined name (ADR-0833), no function that neither it nor the application declares (ADR-0843).</summary>
+        private bool Reads(Entry entry, string sheet) => fileNames.Refused(entry, sheet, out var functions) is null
+            && entry.TableReferences.Count == 0 && entry.UnboundNames.All(fileNames.Defines) && functions.All(customFunctions.Contains);
+
+        private void Report(string sheet, string at, IReadOnlyList<string> named)
         {
+            IReadOnlyList<string> functions = [.. named.Where(name => !customFunctions.Contains(name))];
             if (functions.Count > 0) unsupported.Add(new UnsupportedFunctionCell(sheet, at, functions));
         }
 
@@ -485,7 +691,7 @@ public static class XlsxWorkbookReader
                     if (cell.Value is null) return null;
                     if (!double.TryParse(cell.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
                         throw new XlsxOpenException(XlsxOpenRefusal.UnreadableConstant, "The cell's number cannot be read.", sheet, at, cell.Value);
-                    if (reader.Date1904 && ShowsDate(cell.StyleIndex)) number += Days1904;
+                    if (reader.Date1904 && ShowsDate(cell.StyleIndex)) number += DateFormats.Days1904;
                     return Entry.FromValue(Value.FromNumber(number));
                 case XlsxCellType.Boolean:
                     return cell.Value switch
@@ -522,19 +728,6 @@ public static class XlsxWorkbookReader
             return shows;
         }
 
-        /// <summary>
-        /// Whether a cell lies in a dynamic array's Spill Range, whose cells hold the Values Excel stored, not constants. The
-        /// list holds only the ranges not yet behind the reader, pruned as each row begins.
-        /// </summary>
-        private static bool InsideSpill(List<CellRange> spills, CellAddress cell)
-        {
-            foreach (var spill in spills)
-            {
-                if (spill.Contains(cell)) return true;
-            }
-            return false;
-        }
-
         /// <summary>A range written <c>A1:B3</c> or <c>A1</c>, or null when it is not one.</summary>
         private static CellRange? Range(string text)
         {
@@ -546,14 +739,15 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, FileRowHeights heights, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, IReadOnlyList<string> mergesNotCarried, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
             {
                 if (!kinds.Any(k => k.Kind == kind && k.Detail == detail)) kinds.Add((kind, detail));
             }
-            if (read.CustomRowHeights) Add(NotCarriedKind.RowHeights);
+            // Row heights are carried (ADR-0873 §6); one no row of Excel's can have is not as it was.
+            if (heights.Outside is { } outside) Add(NotCarriedKind.RowHeights, outside);
             // Hidden rows and columns are carried (ADR-0731 §1); a file that hides every one of them opens with them shown.
             if (hidden.EveryRow) Add(NotCarriedKind.HiddenRows);
             if (hidden.EveryColumn) Add(NotCarriedKind.HiddenColumns);
@@ -565,6 +759,11 @@ public static class XlsxWorkbookReader
             }
             // The AutoFilter is carried (ADR-0733 §1); what is said is what of it is not.
             foreach (var (kind, detail) in autoFilter.NotCarried) Add(kind, detail);
+            foreach (var detail in conditional.NotCarried) Add(NotCarriedKind.ConditionalFormatting, detail);
+            foreach (var detail in validations.NotCarried) Add(NotCarriedKind.DataValidation, detail);
+            foreach (var detail in annotations.NotCarried) Add(NotCarriedKind.NotesAndComments, detail);
+            // Merged Cells are carried (ADR-0877 section 7); what is said is why one was not.
+            foreach (var detail in mergesNotCarried) Add(NotCarriedKind.MergedCells, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -587,19 +786,57 @@ public static class XlsxWorkbookReader
             _ => "conditions of a kind ExSheet does not have",
         };
 
+        /// <summary>What of a worksheet's conditional formatting is not carried (ADR-0770 section 6); its other rules are.</summary>
+        private static string DescribeConditional(string sheet, string? detail) => detail switch
+        {
+            "dataBar" => $"'{sheet}' has data bars ExSheet has no place for, which are not carried.",
+            "iconSet" => $"'{sheet}' has icon sets ExSheet has no place for, which are not carried.",
+            "stdDev" => $"Conditional formatting of '{sheet}' marks cells by standard deviations from the average, which is not carried.",
+            "formula" => $"Conditional formatting of '{sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.",
+            "look" => $"Conditional formatting of '{sheet}' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it.",
+            "rule" => $"'{sheet}' has conditional formatting of a kind ExSheet has no place for, which is not carried.",
+            _ => throw new InvalidOperationException("Internal: what of the conditional formatting is not carried is always named."),
+        };
+
+        /// <summary>What of a worksheet's data validation is not carried (ADR-0773 section 8); its other rules are.</summary>
+        private static string DescribeValidation(string sheet, string? detail) => detail switch
+        {
+            "formula" => $"Data validation of '{sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.",
+            "rule" => $"'{sheet}' has data validation of a kind ExSheet has no place for, which is not carried.",
+            "message" => $"Data validation of '{sheet}' has a message longer than Excel allows, which is not carried; its rules are carried without it.",
+            "imeMode" => $"Data validation of '{sheet}' turns an input method on or off for its cells, which is not carried; its rules are carried without it.",
+            _ => throw new InvalidOperationException("Internal: what of the data validation is not carried is always named."),
+        };
+
+        /// <summary>What of a worksheet's notes and comments is not carried (ADR-0776 section 6); the others are.</summary>
+        private static string DescribeAnnotations(string sheet, string? detail) => detail switch
+        {
+            "look" => $"Notes of '{sheet}' have text with a look of its own (a colour, bold, a slant or the like), which is not carried; they open as plain text.",
+            "shown" => $"Notes of '{sheet}' are kept open over it in the file, which is not carried; each opens shown when its cell is rested on.",
+            "mention" => $"Comments of '{sheet}' name people by an @; the names stay in the text, and who they were is not carried.",
+            "author" => $"Comments of '{sheet}' are by people the file does not name; they open as written by \"Author\".",
+            "unread" => $"'{sheet}' has notes or comments that could not be read (on no cell, a second on one cell, a reply to nothing, with no date, longer than a cell's text may be, or in a part of the file that is damaged), which are not carried.",
+            _ => throw new InvalidOperationException("Internal: what of the notes and comments is not carried is always named."),
+        };
+
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
-            NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
+            // Row heights are carried (ADR-0873 §6); what is said is those that cannot be.
+            NotCarriedKind.RowHeights => string.Create(CultureInfo.InvariantCulture,
+                $"Rows of '{sheet}', the first {detail}, have a height no row can have (more than 0 and at most {SheetRowHeights.MaxHeight} points); they open as tall as a row can be, or fitted to their text."),
             // Hidden rows and columns are carried (ADR-0731 §1); what is said is that every one was hidden.
             NotCarriedKind.HiddenRows => $"Every row of '{sheet}' is hidden in the file; a Sheet shows at least one, so its rows open shown.",
             NotCarriedKind.HiddenColumns => $"Every column of '{sheet}' is hidden in the file; a Sheet shows at least one, so its columns open shown.",
             // Frozen panes are carried (ADR-0730 §5); what is said is how they were not.
             NotCarriedKind.FrozenPanes when detail == "split" => $"'{sheet}' has its window split into panes, which are not carried; it opens unsplit.",
             NotCarriedKind.FrozenPanes => $"The frozen panes of '{sheet}' begin below its first row or right of its first column; the rows and columns before them open frozen too.",
-            NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
-            NotCarriedKind.ConditionalFormatting => $"'{sheet}' has conditional formatting, which is not carried.",
-            NotCarriedKind.DataValidation => $"'{sheet}' has data validation, which is not carried.",
-            NotCarriedKind.NotesAndComments => $"'{sheet}' has notes or comments, which are not carried.",
+            // Merged Cells are carried (ADR-0877 section 7); these are the ones that are not.
+            NotCarriedKind.MergedCells when detail == "shared" => $"'{sheet}' has merged cells that share a cell, which Excel repairs a file for; it opens with none of its cells merged.",
+            NotCarriedKind.MergedCells when detail == "unread" => $"'{sheet}' names merged cells by a reference that is no range of its cells; they open unmerged.",
+            NotCarriedKind.MergedCells => $"Merged cells of '{sheet}', the first {detail}, hold values or notes under the one shown, which a formula would count and no reader see, or lie over a table; they open unmerged, each in its own cell.",
+            NotCarriedKind.ConditionalFormatting => DescribeConditional(sheet, detail),
+            NotCarriedKind.DataValidation => DescribeValidation(sheet, detail),
+            NotCarriedKind.NotesAndComments => DescribeAnnotations(sheet, detail),
             NotCarriedKind.Hyperlinks => $"'{sheet}' has hyperlinks; their cells' text is carried, the links are not.",
             NotCarriedKind.PicturesAndCharts => $"'{sheet}' has pictures, charts, shapes or controls, which are not carried.",
             // The protection itself is carried; these are the parts of it ExSheet's has no place for (ADR-0650).
@@ -623,18 +860,19 @@ public static class XlsxWorkbookReader
             },
             NotCarriedKind.AutoFilterCriterion =>
                 $"A column of the AutoFilter of '{sheet}' filters by {CriterionName(detail)}, which is not carried; the column opens with no criterion.",
-            NotCarriedKind.ExcelTable => $"'{sheet}' has Excel Tables; their cells are carried, the Tables are not.",
             NotCarriedKind.Slicers => $"'{sheet}' has slicers or timelines, which are not carried.",
             NotCarriedKind.RichText => string.Create(CultureInfo.InvariantCulture,
                 $"{richCells} cell(s) of '{sheet}', the first {detail}, hold rich text: the text is carried, the runs' own formatting is not."),
             NotCarriedKind.DefaultColumnWidth => $"'{sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.",
-            NotCarriedKind.FontNamesAndSizes => $"Cells of '{sheet}', the first at {detail}, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font.",
-            NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned vertically, which is not carried.",
-            NotCarriedKind.TextLayout => $"Cells of '{sheet}', the first at {detail}, wrap, indent, rotate or shrink their text, which is not carried.",
-            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General.",
+            NotCarriedKind.FontNamesAndSizes => $"Cells of '{sheet}', the first at {detail}, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font.",
+            NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.",
+            NotCarriedKind.TextLayout => string.Create(CultureInfo.InvariantCulture,
+                $"Cells of '{sheet}', the first at {detail}, rotate or shrink their text, or indent it by more than {TextPlacement.MaxIndent} steps, which is not carried."),
+            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify or distribute, which is not carried; they open aligned as General, wrapped where they were justified or distributed.",
             NotCarriedKind.Underline => $"Cells of '{sheet}', the first at {detail}, are underlined twice or for accounting; they open with a single underline.",
             NotCarriedKind.PatternFills => $"Cells of '{sheet}', the first at {detail}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.",
             NotCarriedKind.DiagonalBorders => $"Cells of '{sheet}', the first at {detail}, have diagonal borders, which are not carried; their four sides are.",
+            NotCarriedKind.NumberFormat => $"'{sheet}' has cells in the Number Format '{detail}', which ExSheet does not read; they open in General, marked.",
             _ => $"'{sheet}' holds <{detail}>, which is not carried.",
         };
     }

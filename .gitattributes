@@ -1,0 +1,3 @@
+# A list of the public members, one a line, in any order: two branches that each add some keep both (ADR-0920
+# section 6). A line kept by mistake or twice fails the build (RS0017, RS0025).
+dotnet/src/*/PublicAPI.Unshipped.txt merge=union

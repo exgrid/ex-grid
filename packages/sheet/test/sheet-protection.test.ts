@@ -5,7 +5,8 @@
 // tab's menu and the handle switch protection, and that Format Cells sets Locked and stays shut on a Protected Sheet.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellFormatChange, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 
 const mounted: SheetHandle[] = [];
 
@@ -83,7 +84,7 @@ function command(element: HTMLElement, text: string): void {
 }
 
 const lockedA1 = 'Nothing was changed: A1 is locked, and Sheet1 is protected.';
-const protectedWords = 'Nothing was changed: Sheet1 is protected, so its formats, its column widths and its rows and columns stay as they are.';
+const protectedWords = 'Nothing was changed: Sheet1 is protected, so its formats and rules, its notes and comments, its column widths, its row heights and its rows and columns stay as they are.';
 
 describe('the Cell Editor on a Protected Sheet (ADR-0650 section 6)', () => {
     it('SH-78: a key and F2 open nothing on a Locked cell, the Keyboard Field is read-only there, and the notice names the cell and the Sheet', async () => {

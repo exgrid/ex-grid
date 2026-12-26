@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Charts from a Chart Spec"
-          Lead="An AI draws a chart by writing a Chart Spec: JSON that names the tables a capability already made and their columns, and never holds a number. The tool answers with the chart said in words, or refuses with the path and the reason, so the model can check what it drew or correct what it wrote.">
+          Lead="An AI draws a chart by writing a Chart Spec: JSON that names the tables a capability already made and their columns, and holds none of their values. The tool answers with the chart said in words, or refuses with the path and the reason, so the model can check what it drew or correct what it wrote.">
 
     <DocsSection Title="Data first, then the spec">
         <p>
@@ -26,7 +26,440 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskShapes.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs", "Examples/Chart/FortyYears.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Percentages and dates">
+        <p>
+            A series says how its numbers are read with <code>format</code>, an Excel number format code
+            (ADR-0810): <code>"format": "0.0%"</code> writes a share held as 0.847 as 84.7%, on its vertical axis, in the
+            tooltip and in the answer the model checks. The axis across takes a <code>format</code> too, a date code
+            across dates such as <code>mmm yyyy</code> or a number code across numbers, and a surface takes
+            <code>xFormat</code>, <code>yFormat</code> and <code>zFormat</code>. A code says how a number is written and
+            never what it is, so a spec still holds none. One the reader does not take, or one of the other kind, is
+            refused at its path, as <code>series[0].format</code>. The "A limit in percent" button above loads one;
+            the <a href="exchart/series#numbers-on-a-vertical-axis">series page</a> says how an axis is written.
+        </p>
+        <p>
+            A column of dates may have times (ADR-0816): the axis then has a clock's steps with each day once under them, and the
+            spec says nothing about it. "A morning's fills" above is one. Where the spec writes a position, for an event, a line or a
+            filter, it writes <code>"2026-06-11"</code> or <code>"2026-06-11 09:30"</code>. A zone or an offset is refused, since
+            the data's own clock has none, and <code>"format": "hh:mm"</code> is refused over days alone. A column finer than a millisecond is placed at the
+            millisecond, which the Notes say.
+        </p>
+        <p>
+            For a long stretch of months or days <code>"grouped": true</code> in the axis says each month over its year, or each day over its month, the
+            year or the month <a href="exchart/series#dates-in-groups">once under them</a> (ADR-0946). "Months over their year" above loads one, a bar for each
+            month's last day.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Hourly candles">
+        <p>
+            A <code>priceRange</code> names its <code>open</code>, <code>high</code>, <code>low</code> and <code>close</code> columns, and
+            <code>volume</code> where there is one. It draws a candle a row, or the finest of the market's periods that fits the width. Where the
+            question names a period, the spec does too: <code>"mergeTo": "hour"</code>, or <code>minute</code>,
+            <code>fiveMinutes</code>, <code>fifteenMinutes</code>, <code>halfHour</code>, <code>fourHours</code>, <code>day</code>,
+            <code>week</code>, <code>month</code>, <code>quarter</code>, <code>year</code>. The chart does the merging, so the AI works out no highs or
+            lows, and <a href="exchart/candles#candles-within-the-day">the candles page</a> says where an hour starts.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Indicators">
+        <p>
+            Asked how a price stands against its 50-day average, or whether it is overbought, a model names the
+            <a href="exchart/candles#indicators">indicator</a> and computes nothing (ADR-0940):
+            <code>"indicators": [{"kind": "simpleAverage", "periods": 50}, {"kind": "rsi"}]</code> on the series, as the "Prices with indicators"
+            button below shows. There are fourteen kinds. An average and a band are drawn over the series, an RSI and a MACD in a panel of their own, and
+            <strong>the notes, which the answer repeats, say how each was computed</strong>, so a model that is asked "which RSI?" can say.
+        </p>
+        <p>
+            They go on a <code>level</code>, an <code>amount</code> or a <code>priceRange</code>; those that read highs, lows or volumes want a
+            <code>priceRange</code> that names them. With a <code>split</code> each value of the column has its own, and "AAPL · SMA 50" says whose. One
+            asked for twice, a period that is no whole number, and an indicator of a ranking or of shares are refused by their path. The indicator
+            is computed over every row the table holds, so the table begins before the first day the chart is to show.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Other forms of a price">
+        <p>
+            Asked for a Renko chart, a model names it and works out no brick (ADR-0943): <code>"form": {"kind": "renko", "box": 500}</code> on a
+            <code>priceRange</code>, or on a <code>level</code> of closes, as the "Prices as bricks" button below shows. The other two are <code>heikinAshi</code> and
+            <code>pointAndFigure</code>, which takes a <code>reversal</code> and what it <code>read</code>s.
+            <a href="exchart/candles#heikin-ashi--renko-and-point-and-figure">The candles page</a> says what each draws.
+        </p>
+        <p>
+            Without a <code>box</code> one is chosen from the data, and <strong>the answer says which</strong>, so the model can tell its reader. Bricks and columns pack
+            the axis by themselves. Indicators beside them are refused, since a brick has no place for a value a day; beside averaged candles they are computed of
+            the prices themselves, and the notes say that too.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Prices read by their ratios">
+        <p>
+            Asked how an index grew over forty years, a model writes <code>"yScale": "logarithmic"</code> at the top of the spec (ADR-0964), and equal heights are
+            <a href="exchart/panels#prices-on-a-logarithmic-axis">equal ratios</a>. Each panel takes it that can: what was traded, which is drawn from zero, stays proportional, and so does the panel of an
+            indicator. <strong>The answer says which axes are logarithmic</strong>, and names the value that kept one from being so, since the model has not seen it. Where no panel could take the
+            scale, whatever the values are, the spec is refused by the series that is drawn from zero.
+        </p>
+        <p>
+            <code>"panelScales": {"Spread": "proportional"}</code> says it of one panel, and <code>"panelHeights": {"Traded": 0.4}</code> how high one stands against the others. The panel of the series that name
+            none is <code>""</code>. The "Forty years by their ratios" button above loads both.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Values that hold, and an order book">
+        <p>
+            A <code>level</code> takes <code>"held": "following"</code> where each value holds until the next row, as a policy rate or a limit does, and is drawn as
+            <a href="exchart/series#levels-that-hold-until-they-change">stairs</a> (ADR-0944).
+        </p>
+        <p>
+            Asked for the depth of an order book, a model adds up nothing: <code>"depth": {"of": "bids"}</code> on an axis of numbers has the reader do it from the best price, as the "An order book" button below shows.
+            Where one table holds both sides, <code>where</code> says which rows are this one's, and <code>within</code> leaves out what lies too far from the market.
+            Bids and asks in one panel get the line in the middle, and <strong>the answer says the best prices, the spread and how many prices are not drawn</strong>, so the model can tell its reader.
+            <a href="exchart/candles#market-depth">The candles page</a> says more.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="One value far from the others">
+        <p>
+            A model has not seen the values, so it cannot know that one of them flattens the rest. <code>"axisBreaks": [{"axis": "left"}]</code> asks for an
+            <a href="exchart/series#one-value-far-from-the-others">axis break</a> and <strong>the chart finds where, if anywhere</strong> (ADR-0945): on values of much the same size nothing is left out.
+            The answer says what was, so the model can tell its reader. <code>from</code> and <code>to</code> write the ends where the user has named them, and the answer says it when a value stands
+            between them and the axis was drawn whole. The "One value far from the others" button below shows it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A line a desk from one long table">
+        <p>
+            A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column
+            that tells the lines apart, <code>"split": "desk"</code>, and each of its values is a series of its own
+            (ADR-0811), in the order the data first shows them. A series is named by its value, or
+            <code>P&amp;L · Rates</code> where the spec has more series than one, and a value keeps its colour in every
+            panel and every split. A second split in the same panel is dashed, so a desk's plan stands beside its P&amp;L in
+            the desk's own colour, as the "A line a desk" button above shows. A row with no value there is drawn as
+            <code>(blank)</code>, and a desk with no row at a position has no gap there. Any Series Kind may be split: an
+            <code>"amount"</code> gives a bar a desk, side by side or in the <code>"stack"</code> it names, whose second split takes
+            colours of its own since a bar has no pattern, and an observation's values take a marker each beside their colour. At most 50 values are drawn: a column of trade ids
+            is refused, saying how many it holds.
+        </p>
+        <p>
+            A <code>"stack"</code> on a level draws the lines as <a href="exchart/series#stacked-areas">areas on one another</a> (ADR-0900),
+            an area a desk, for what a total is made of over time, as the "Stacked areas" button above shows. There a desk with no row at a
+            position does leave a gap, in the whole stack, for nobody knows what it came to. The answer says at how many positions, so a
+            model learns that its table lacks some. <code>"share": true</code> beside it draws each as its
+            <a href="exchart/series#shares-of-a-stack">share of the stack</a> (ADR-0901), as the "Shares" button does, and the answer then
+            gives each one's highest and lowest share.
+        </p>
+        <p>
+            <code>"round": "pie"</code> or <code>"donut"</code> at the top of the spec draws such shares as
+            <a href="exchart/series#pies-and-donuts">circles</a> (ADR-0902). A table with a row a slice needs no <code>x</code>: it is one circle,
+            named by its stack, as the "A pie" button shows. With an <code>x</code> each of its values is a circle of its own, as
+            "A donut a currency" does. A pie of a series that is no share, or with a limit on it, is refused in words that say what to write.
+        </p>
+        <p>
+            <code>"kind": "part"</code> (ADR-0950) draws what a whole is made of on several levels, as a <a href="exchart/series#treemaps-and-sunbursts">treemap or a sunburst</a>:
+            <code>"levels": ["asset_class", "market", "holding"]</code> names the columns that hold what a value is in, outermost first, in place of <code>x</code>, and <code>y</code> the value. The first level's
+            names are the chart's series. <code>"parts": "sunburst"</code> at the top of the spec draws rings; without it, or with <code>"treemap"</code>, rectangles.
+            Rows that share every name are added up into one part and the answer says how many were, so the "A treemap" button's book is shown by market without its holdings. A <code>colour</code>
+            then says <code>"adds": true</code> where its column adds up as well, as a P&amp;L does; without it the spec is refused, since a return in per cent has no sum.
+        </p>
+        <p>
+            <code>"kind": "flow"</code> (ADR-0951) draws where something comes from and where it goes, as a <a href="exchart/series#sankey-diagrams">Sankey diagram</a>. A table with a row a flow
+            names the two columns, <code>"from"</code> and <code>"to"</code>, in place of <code>x</code>, and <code>split</code> the column its colours follow. A table with a row a deal and a column for each step names
+            them in <code>"levels": ["region", "product", "desk"]</code>, as the "A Sankey diagram" button does: every deal runs through all of them, the levels are the columns, and the colours are the first
+            one's names. Rows between the same two names are added up, and the answer says how many were, what comes in at the beginning, what arrives at each end, and the largest flow.
+        </p>
+        <p>
+            Flows that run <strong>both ways</strong>, such as who lends to whom, are drawn around a ring by <code>"flows": "chord"</code> at the top of the spec (ADR-0953), a <a href="exchart/series#chord-diagrams">chord diagram</a>, from a table with a row a flow and its
+            <code>from</code> and <code>to</code>. Name the column in <code>from</code> as the <code>split</code> as well, as the "A chord diagram" button does, and each colour is what one name sends. The names stand in the order the rows first name them, a row may run from a
+            name to itself, and <code>levels</code> are refused. The answer says what goes out of each name and what comes in. A Sankey diagram of flows that come back is refused, and the refusal says that a chord diagram draws them, so a model that began with the one goes on to the other.
+        </p>
+        <p>
+            <code>"kind": "stage"</code> (ADR-0952) draws how many got through each step, as a <a href="exchart/series#funnels-and-pyramids">funnel</a>, from a table with a row a step: <code>x</code> names the step and
+            <code>y</code> how many got that far. The steps stand in the order the rows first name them, and with a <code>split</code> each of its values is a funnel of its own beside the others, as the "A funnel" button
+            shows. <code>"stages": "pyramid"</code> at the top of the spec puts the first step at the foot, and <code>"down": false</code> on the axis runs the steps across the page. Two rows at one step of one series are refused rather than added up. The answer
+            says how much got to the last step, its share of the first, and the step that lets the least through.
+        </p>
+        <p>
+            <code>"kind": "node"</code> (ADR-0954) draws names and what joins them, which the chart places, so the model computes no position. <code>x</code> is the name, <code>detail</code> a second line such as a role,
+            <code>y</code> a value and <code>key</code> what tells two of one name apart. What joins them is said in one of three ways. <code>"under": "manager"</code> names the column with the key of the one above, blank at the
+            top, and makes an <a href="exchart/series#organization-charts">organization chart</a>, as the button of that name does. <code>"edges"</code> names a second table, such as the deals in the "A network" button's spec, and makes a
+            <a href="exchart/series#networks">network</a>. And a table that has only a row a deal needs no other: with <code>from</code> and <code>to</code> in place of <code>x</code>, <strong>a row is an Edge and the names in it are the
+            nodes</strong>. <code>text</code> is the column with what is written beside an Edge.
+        </p>
+        <p>
+            At the top of the spec <code>"nodes"</code> takes <code>"tree"</code> or <code>"network"</code> where the way they are joined does not say it, <code>"directed": true</code> ends a network's Edges in arrows, and
+            <code>"across": true</code> runs a tree from left to right. Rows that join the same two names are one Edge, and the answer says how many there were; a name that no row has, one under itself, and in a tree one under two
+            others or in a loop, are refused by their row or their names. The answer says how many levels a tree has and who has the most under them, or which names of a network have the most Edges and in how many pieces it falls apart.
+        </p>
+        <p>
+            <code>"gauge"</code> at the top of the spec (ADR-0959) reads its one <code>amount</code> or <code>level</code> on <a href="exchart/series#gauges">dials</a>: <code>"dials"</code>, one for each name in <code>x</code>, or
+            <code>"rings"</code>, as the "A dial a desk" button shows. Beside a <code>target</code> each is the share of it. An object says where the scale ends too, as <code>{ "from": 0.8, "to": 1.6 }</code>, which a
+            <code>level</code> needs. <code>x</code> may be left out for a table of one row, whose dial then has the series' name. The answer gives the scale and every name's value with what it is of; past eight names, the highest and
+            the lowest.
+        </p>
+        <p>
+            <code>"polar"</code> at the top of the spec (ADR-0960) stands the names of an axis of <code>labels</code> <a href="exchart/series#radar-charts-and-bars-around-a-middle">around a middle</a>, as the "A radar chart" button
+            shows: series of the kind <code>level</code> are the shapes of a radar chart, one for each name of a <code>split</code>, and those of the kind <code>amount</code> bars. <code>{}</code> is enough; <code>fill</code> fills the
+            shapes, and <code>from</code> and <code>to</code> say what the middle and the outermost ring are, as <code>{ "to": 5 }</code> for ratings out of five. The answer gives the scale and every series' values by name; past eight
+            names, the highest and the lowest.
+        </p>
+        <p>
+            <code>"map"</code> at the top of the spec (ADR-0961) stands the names <a href="exchart/series#maps">on a map</a>, as the "A map" button shows. The outlines are a table you hand in, a row a region:
+            <code>{ "data", "name", "shape" }</code> names it, its column of names and its column of GeoJSON geometries. <code>"places": { "data", "name", "longitude", "latitude" }</code> reads places from columns, often of the
+            series' own rows. So a model joins the borders by name and writes none, and <code>describe_data</code> shows it only the first letters of one. The answer says which names are not on the map and what the map calls others,
+            so that "UK" is put right in the next call.
+        </p>
+        <p>
+            <code>"kind": "task"</code> (ADR-0962) draws <a href="exchart/series#gantt-charts-and-timelines">a Gantt chart or a timeline</a>, as the "A plan of work" button shows: each row of the table is a task, whose
+            <code>"task"</code>, <code>"from"</code> and <code>"to"</code> columns take the place of <code>x</code> and <code>y</code>. A blank <code>to</code> is one without an end yet. <code>"done"</code> is a column of shares, or
+            <code>{ "column", "of": 100 }</code> for one that counts in percent; <code>"milestone"</code> is a column of yes and no. <code>"after"</code> is the column of the keys each task waits for, several parted by commas as
+            project tools write them, and <code>"links": { "data", "from", "to" }</code> reads them from a table of their own. The answer says from when to when, the longest, how many have no end yet, and each link that does not
+            hold, so a model can tell what is late without working out a date.
+        </p>
+        <p>
+            <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
+            <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
+            has it. A value no row holds mirrors nothing, and the answer names those there are.
+        </p>
+        <p>
+            <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
+            <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
+            nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or
+            <code>{ "width": 5000 }</code> or <code>{ "count": 20 }</code> where the question names one, and the answer tells it the width and
+            the rule. With a <code>split</code> each value of the column is counted in the same bins, as the "A histogram" button shows.
+        </p>
+        <p>
+            <code>"order"</code> on an axis of labels <a href="exchart/series#ranked-bars-and-pareto-charts">ranks the names</a> by a series' value
+            (ADR-0904): <code>{}</code> for the largest first, <code>"first": "smallest"</code> for the worst, <code>"most": 10</code> for ten of
+            them, and <code>"by"</code> with a series' id where there are several. <code>"cumulative": "Cumulative share"</code> on an
+            <code>"amount"</code> adds the line of how much of the whole is reached, on the other vertical axis: the two together are a Pareto
+            chart, as the "A Pareto chart" button shows, and the line alone reads as well over months or bins. The model sorts nothing and adds
+            nothing up, and the answer tells it how many names were left out, what they come to and what 100% is.
+        </p>
+        <p>
+            <strong>A part that has no row is missing, unless the spec says it is a zero.</strong> A query that groups trades by counterparty and
+            product answers with no row where there was no trade, and a <a href="exchart/series#amounts-as-bars">stack that lacks a part has no
+            total</a>, no order and no shares. With <code>"noRow": "zero"</code> on the series (ADR-0905) each part of its stack, or of its split,
+            is 0 wherever another part has a row and it has none, as the "No row means zero" button shows: Birch Capital has no options and stands
+            third, and without the word it is not among the eight at all. The answer and the chart's notes say how many values were read so, because the table cannot tell a desk that did nothing from one
+            whose feed failed. A row that is there with an empty value stays missing.
+        </p>
+        <p>
+            Twenty desks are twenty lines nobody can follow. <code>"heatMap": {}</code> at the top of the spec reads the same split by colour, as a
+            <a href="exchart/series#heat-maps">heat map</a> (ADR-0906): a row a desk and a cell a month, as the "A heat map" button shows. With
+            <code>"centre": 0</code> the colours part at zero, as a P&amp;L or a correlation asks for, and a <code>title</code> says what they are where
+            the series' own name does not. A cell with no row has no colour and is counted in the answer, unless
+            <code>"noRow": "zero"</code> says it is a zero. A limit, an event, a stack or a forecast, which a colour cannot show, is refused in words
+            that say so.
+        </p>
+        <p>
+            Three thousand rows of daily P&amp;L are twelve boxes. A series of <code>"kind": "distribution"</code> (ADR-0907) takes every row at a
+            position as a value of its <a href="exchart/series#box-plots">box</a>, and a <code>split</code> puts a box for each value of the column
+            side by side, as the "A box plot" button shows. <code>"whiskers"</code> is <code>"extremes"</code> or two percentiles, as
+            <code>[5, 95]</code>; left out, they reach the last value within one and a half times the box. The answer says which, with the highest and the lowest
+            median. A Chart Source, which leaves rows out, does not take one: its boxes would be made from the rows that were left.
+        </p>
+        <p>
+            <code>"outline": true</code> makes a <a href="exchart/series#violins-and-every-value">violin</a> of each box, and <code>"dots": true</code> draws every row as a dot
+            (ADR-0947); the "A violin plot" button shows both. The outline is computed from the rows and the answer says how:
+            <code>"outline": { "bandwidth": 5, "widths": "shared" }</code> asks for another bandwidth, in the values' own units, and for one scale of widths.
+        </p>
+        <p>
+            <code>"kind": "profile"</code> (ADR-0949) reads each row on <a href="exchart/scatter#rows-read-on-many-columns">many columns at once</a>. It names
+            <code>"columns"</code> in place of <code>x</code> and <code>y</code>, each by name or as <code>{ "column": "gamma", "title": "Gamma", "format": "0.0" }</code>, with
+            <code>"reversed": true</code> for a scale that runs the other way. A column of text stands in the order its rows first hold it, or in the one <code>"names"</code> gives. Each row is a line, as the
+            "A row on many columns" button shows; <code>"matrix": true</code> at the top of the spec draws a scatter of every two columns in their place. The answer gives each column's
+            range, and says how many lines stand for several rows, so an AI does not take a line for a count.
+        </p>
+        <p>
+            A series of <code>"kind": "span"</code> (ADR-0908) draws the two values a position lies between, as
+            <a href="exchart/series#ranges-and-dumbbells">a range or a dumbbell</a>. Where they are two columns of a row, name them:
+            <code>"from": "low", "to": "high"</code>, with <code>"ends": ["2025", "2026"]</code> where the two are one quantity twice. Where one column holds both, a row each, as a query grouped by
+            desk and year gives them, <code>"ends": { "column": "year", "values": ["2025", "2026"] }</code> says which rows are which end, as the "A dumbbell chart" button
+            shows; the answer counts the rows that are neither, and the positions that have only one.
+        </p>
+        <p>
+            <code>"target"</code> on an <code>"amount"</code> (ADR-0909) reads <a href="exchart/series#bars-against-a-target">each bar against a figure of its own</a>.
+            Limits usually stand in a table of their own: <code>{ "name": "Limit", "data": "desk-limits", "column": "limit" }</code> finds each by its
+            position, whatever order they are in, as the "Each desk against its limit" button shows, and <code>"x"</code> names that table's column of the
+            positions where it is not called what the series' is. Without <code>"data"</code> the column is one of the series' own rows. Where the user said the figures and no table holds them,
+            <code>"values": [{ "at": "Rates", "value": 5 }]</code> writes them, and the chart's notes and the answer say that they were written and not read. The answer
+            counts the bars above and below, and names a limit that has no bar, as that of Metals, a desk that has closed.
+        </p>
+        <p>
+            Without a split, two rows of a line at one position are refused, naming the rows, the position and
+            <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
+            <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a
+            Chart Source does not take one, whose values only the whole table knows.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A dashed plan, a shape, another series' colour">
+        <p>
+            A series says its <code>line</code> (<code>solid</code>, <code>dashed</code>, <code>dotted</code> or
+            <code>dashDotted</code>), its <code>marker</code> (<code>circle</code>, <code>square</code>,
+            <code>diamond</code> or <code>triangle</code>), and with <code>colourAs</code> the id of another series whose colour
+            it takes. A colour itself is never said: it is the theme's, and <code>"colourAs": "red"</code> is refused
+            rather than drawn in some other colour. A <code>line</code> or a <code>marker</code> on a series that draws none, such
+            as a price range or a bar, is refused too.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Which rows are a forecast">
+        <p>
+            A plan's table says in one of its columns which rows were measured and which are expected. A series names that
+            column and its values, <code>"forecast": {"column": "scenario", "values": ["Forecast"]}</code>, and its line changes
+            its pattern over those rows, or its bars are paler there (ADR-0812), as the "A forecast" button above shows; the
+            <a href="exchart/series#forecast-values">series page</a> says what is drawn and said. The part is called by the
+            column's own text, by "Forecast" where the column holds true and false (<code>"values": [true]</code>), or by the
+            <code>meaning</code> the spec gives. With <code>split</code>, each value's line has its own.
+        </p>
+        <p>
+            A value no row holds is not refused, since a chart kept for months is one day drawn over rows that hold no forecast
+            any more. The Notes and the answer the model reads say it, with the values the column does hold, so a misspelt
+            <code>Forcast</code> does not pass for a chart with nothing expected in it.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Values written on the chart">
+        <p>
+            An answer in a chat is read without a pointer, so a series may write its values on the chart (ADR-0813):
+            <code>"pointLabels": {"at": ["last", "highest"], "text": ["series", "value"]}</code>. <code>at</code> names the points,
+            of <code>first</code>, <code>last</code>, <code>highest</code>, <code>lowest</code> and <code>all</code>, and
+            <code>text</code> what each says, the value by default; <code>name</code> is the text of the series'
+            <code>label</code> column, or the position where it has none. With <code>split</code> each value's line has its own, as
+            the "Values on the lines" button above shows. A word that is none of these, a last point of an observation or
+            all of a price range's candles is refused at its path, with the words it takes. The
+            <a href="exchart/series#values-written-on-the-chart">series page</a> says where a label stands and when one is
+            left out.
+        </p>
+        <p>
+            Bars take the same words, <code>"pointLabels": {"at": ["all"]}</code> for a dozen of them, and beside
+            <code>series</code> the spec asks each stack for <a href="exchart/series#values-and-totals-on-the-bars">what it comes
+            to</a> with <code>"stackLabels": {"at": ["all"]}</code> (ADR-0817), as the "Stacks and their totals" button above
+            shows. A chart none of whose series names a <code>stack</code> is refused there.
+        </p>
+        <p>
+            Where the reader has a pointer and compares levels, as of prices, rates and spreads, <code>"crosshair": true</code> in the axis writes the value and the
+            date under the pointer on the axes (ADR-0818), as <a href="exchart/tooltip#reading-a-level-off-the-axes">the tooltip page</a> shows.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Names in groups, from columns">
+        <p>
+            Countries stand in regions, and months in years. The axis names the columns that say so, outermost first:
+            <code>"groups": ["region"]</code> beside an <code>x</code> of <code>country</code> writes each
+            <a href="exchart/series#names-in-groups">region's name once</a> under its countries (ADR-0755), as the "Countries in their
+            regions" button above shows. A region's countries stand together wherever their rows are, so a table ranked by size needs
+            no other order: the regions, and the countries within each, come in the order the rows first show them. A
+            <code>change</code>'s rows keep their own order, which is the walk they add up in.
+        </p>
+        <p>
+            <code>Other</code> of Europe and <code>Other</code> of Asia are two positions. A line or an event names one whole,
+            <code>Asia / Other</code>; <code>Japan</code> alone is enough while one region has it. A name that says two positions
+            marks neither, and the answer says how to name one. Every series' table holds the groups' columns, and one that does not
+            is refused at <code>axis.groups[0]</code>. A row with an empty region stands in no group.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Bars that open into what is under them">
+        <p>
+            <code>"drill": ["desk", "trader"]</code> on an axis of labels names the columns a bar
+            <a href="exchart/tooltip#bars-that-open">opens into</a> (ADR-0937). The chart starts on the series' <code>x</code>, a region; a click on
+            Americas shows its desks, and one on Rates its traders, as the "Regions that open" button above does. One table with a
+            row a trader is all it takes: <strong>each bar is the exact sum of the rows under it</strong>, and the answer says how many rows were
+            added up into how many bars, so a model that took a year of days for one day reads it there.
+        </p>
+        <p>
+            Only an <code>amount</code> adds up, so a rate, a price or a VaR beside a <code>drill</code> is refused. A row whose
+            value is empty leaves its bar without one, counted in the notes, since the sum of the others would look whole. A
+            <code>split</code>, a <code>stack</code>, a <code>share</code> and an <code>order</code> are worked out anew at each
+            level: the ten largest desks of Americas, then the ten largest traders of Rates. A limit, a target or an event is of
+            the first level alone and is refused beside it.
+        </p>
+        <p>
+            The host reads the chart that stands there with the names gone into, <code>ChartSpec.Read(json, tables, opened)</code> or
+            <code>readChartSpec(json, tables, { opened })</code>, on each <code>OnOpenedChanged</code>. A
+            <a href="exboard#bars-that-open">Board</a> does it by itself.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="The period a chart opens at">
+        <p>
+            Asked for "the last three months, and let me go further back", a model writes both in the axis:
+            <code>"axis": {"values": "dates", "periods": ["1 month", "3 months", "1 year", "all"], "shows": "3 months"}</code>
+            (ADR-0939). <code>periods</code> are the <a href="exchart/tooltip#periods">buttons</a>, and <code>shows</code> is where the chart opens.
+            A text such as <code>3M</code>, a minute to some and a month to others, is refused by its path, saying how one is written.
+        </p>
+        <p>
+            <strong>The answer is of all the data</strong>, and then says the period with its two dates, the buttons, and which of them
+            the data are too short for, so a model that offered five years over two of them can say so. <code>ExChart</code> given the
+            <code>Spec</code> opens there, and so does a <a href="exboard#charts-read-together">Board</a>. A host that reads the spec itself finds it as
+            the reading's <code>Shows</code> and hands it on as the range, with <code>ChartRange.Last</code>.
+        </p>
+        <p>
+            <code>"navigator": true</code> beside them puts the <a href="exchart/tooltip#navigator">Navigator</a> under the plots, the whole drawn small with
+            a frame round what is shown (ADR-0934), and the answer says that it is there.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A limit from the data, or from the conversation">
+        <p>
+            A limit, a target or a quarter is one of the spec's <code>referenceLines</code> (ADR-0814), each with its
+            <code>name</code> and where it stands: <code>at</code> for a line, <code>from</code> and <code>to</code> for a band. A
+            value is read from the table that holds it, <code>{"data": "targets", "column": "target", "where": {"column": "year",
+            "equals": "2026"}}</code>, whose rows must hold one value: a column of several is refused, saying how many, never drawn at
+            the first. An average is <code>{"mean": "pnl"}</code> or <code>{"median": "pnl"}</code>, the id of a series, on that
+            series' axis. On <code>"axis": "positions"</code> a line stands at a date, <code>"2026-06-30"</code>, or at a category's name.
+        </p>
+        <p>
+            A limit said in a conversation is in no table, so a spec may write one, <code>"at": 2500000</code>: the one value of
+            a chart's it takes. The Notes under the chart and the answer the model reads say that it was written and not read, as
+            the "A target and a floor" button above shows, so a reader who knows the limit sees a wrong one at once. A value the
+            data does not hold any more, or a category no point stands at, leaves its line out and is said in the same place, and
+            the chart is drawn. The <a href="exchart/series#limits--targets-and-averages">series page</a> says how a line is drawn
+            and labelled.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Drawn on the chart">
+        <p>
+            What a reader should look at, a model draws: <code>sketches</code> (ADR-0966) is a list of the marks a user
+            <a href="exchart/tooltip#drawing-on-the-chart">draws by hand</a>, each with its <code>kind</code>, <code>line</code>,
+            <code>arrow</code>, <code>level</code>, <code>upright</code>, <code>area</code>, <code>measure</code>, <code>retracement</code>
+            or <code>note</code>, and where it stands, <code>from</code> and, for those that have two ends, <code>to</code>.
+        </p>
+        <p>
+            The model has not seen the values, so <strong>an end names the series and the chart finds the value</strong>:
+            <code>{"at": "2025-07-30", "series": "index", "price": "low"}</code> is the low of that day. A value the user said is
+            written, <code>{"value": 53000}</code>. The answer says where each came to stand, and a date with no row leaves its mark
+            out and is said in the Notes, never put at the nearest one. The "What to look at" button above draws a retracement, a stop and a note.
+        </p>
+        <p>
+            <code>ChartSpecReading.Sketches</code> is the list for the chart's <code>Sketches</code>. Hear
+            <code>OnSketchesChanged</code> as well and the user changes them; in a
+            <a href="exboard#the-draw-board-tool">Board</a> that is done for you, and the model is told what the user drew. Prefer a
+            <a href="exchart/spec#a-limit-from-the-data--or-from-the-conversation">reference line</a> for a limit that belongs to the
+            chart: it is in the legend's terms and nobody moves it by hand.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Events from a table, or from the conversation">
+        <p>
+            What happened, and when, is one of the spec's <code>eventMarks</code> (ADR-0815). An entry reads the rows of a table, a
+            mark a row: <code>{"data": "news", "x": "date", "label": "headline", "text": "detail", "where": {"column": "kind",
+            "equals": "Rates"}}</code>, where <code>label</code> is the column of the names and <code>where</code> keeps the rows meant. Or
+            it writes one: <code>{"at": "2026-07-31", "name": "Desk moved to London"}</code>. Either takes a <code>tone</code>, and a
+            <code>series</code> whose points the events are about. "What happened that year" above shows both.
+        </p>
+        <p>
+            An event the spec wrote is a claim no table holds, so the Notes and the answer the model reads say that it was
+            written and not read. A row with no name is left out and counted, and one with no date is refused. A
+            <code>where</code> that no row matches is said, and the chart is drawn. The
+            <a href="exchart/series#what-happened--and-when">series page</a> says where the names stand and what happens to one that finds no room.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Colour, size and edges from columns">
@@ -45,8 +478,8 @@
             carry it too. In C#, <code>Details = [new PointDetail(title, values)]</code>.
         </p>
         <p>
-            Edges join an Observation's nodes, each named by its key column, as the branches of a lattice or the
-            links of a network (ADR-0321). An edge has no look of its own and reads only as a line between its nodes;
+            Edges join an Observation's nodes, each named by its key column, as the branches of a lattice (ADR-0321),
+            where a node's place is read from its own columns; where no column says it, the kind <code>node</code> above places them. An edge has no look of its own and reads only as a line between its nodes;
             an edge to a key no node carries is refused, never dropped. With the pointer near an edge and no node
             in reach, the tooltip says the edge's two keys. In C#, the same are
             <code>ColourBy = new PointColour(title, values) { Centre = 0 }</code>,
@@ -63,17 +496,30 @@
             shows them, as a tenor axis needs; numbers and dates are placed in order. Rows that form no grid are
             refused, never interpolated onto one. With <code>key</code> and a <code>triangles</code> table naming
             three nodes a row, it is drawn on the Consumer's own triangles instead (ADR-0311). It takes the
-            colours' <code>centre</code> (ADR-0310), each axis' scale (ADR-0312), and the <code>method</code> a
+            colours' <code>centre</code> (ADR-0310), <code>"flat": true</code> to be seen as a
+            <a href="exchart/surface#read-from-above-as-a-contour-map">contour map</a> first, with <code>"contours"</code> for the values its
+            lines are drawn at (ADR-0948), <code>"colour": {"column": "volume"}</code> to colour it by another column than its height,
+            <code>"wireframe"</code> and <code>"floorContours"</code> (ADR-0967), <code>"compared"</code> for another surface laid over it, a column of the
+            same rows or of another table whose rows stand at the same places, <code>"difference": true</code> to be seen as what changed first,
+            <code>"quotes"</code> for the points it was made from and <code>"levels"</code> for a limit (ADR-0968),
+            <code>"slices": {"axis": "y", "values": ["1M", "1Y"]}</code> to open those beside it and <code>"seenFrom"</code> for the side it is first looked at from (ADR-0969), each axis' scale (ADR-0312), and the <code>method</code> a
             capability interpolated with, which the surface says. <code>ChartSpecReading.Surface</code> holds it, for
             <code>ExSurface</code> to draw; its <code>Definition</code> throws, since there is no chart of series. The
-            "A 3D surface" button above loads one. A Board does not yet take a surface as a view, and says so by its
-            path.
+            "A 3D surface", "A contour map" and "A surface against yesterday's" buttons above load one each. The answer says where the surface is lowest and highest. A
+            <a href="exboard#a-3d-surface-in-a-board">Board</a> draws one beside other views, narrowed by what is selected in them.
         </p>
         <p>
             A level's or an observation's vertical interval is read from two columns,
             <code>"interval": {"lower": "lo", "upper": "hi", "meaning": "95% CI"}</code>, drawn as whiskers or, for a
             level, as a <code>"band"</code>; an observation's horizontal one is <code>xInterval</code>, its bounds in
             the units across (ADR-0303, ADR-0304). The meaning is required, and is said in the legend and the tooltip.
+        </p>
+        <p>
+            Bars are an <code>"amount"</code>, stacked where the series name the same <code>"stack"</code> (ADR-0750), and a
+            <a href="exchart/series#waterfall">waterfall</a> is a <code>"change"</code> (ADR-0751). Its
+            <code>"total"</code> names a column of true and false that says which rows are totals, and its
+            <code>"sum"</code> names a bar the chart adds after the last row for what the changes come to, as
+            <code>"sum": "Firm"</code>, so a model never adds up a figure itself.
         </p>
     </DocsSection>
 
@@ -91,7 +537,8 @@
         <p>
             A Snapshot never changes in place; its next version is a new one. A chart drawn from a spec follows its
             handle by being read again against the Snapshot the host now holds, and <code>SnapshotChartData.Version</code>
-            names the one it was read from (ADR-0322). 
+            names the one it was read from (ADR-0322). The definition it is read into is another chart each time, so nothing is marked as
+            <a href="exchart/tooltip#a-stream-of-values">a stream's values</a> are.
         </p>
         <p>
             A table too large to send is read through a Chart Source (<code>IChartSource</code>), which thins it where
@@ -102,13 +549,19 @@
             as, and <code>ChartSource.Over</code> thins a table held in the process. The tooltip counts every row under a
             pixel, not the points sent. Two series answered at different versions are refused, and so is anything a
             thinned point cannot stand for: an observation's points, a price range's candles, a label, colour, size,
-            key or edge per point, and a labels axis, each by its path.
+            key or edge per point, and a labels axis, each by its path. <code>pointLabels</code> are taken, since the thinned
+            points keep the highest, the lowest, the first and the last; <code>all</code> of them are not drawn where rows
+            were thinned. A Reference Line's value read from a column, and an average, are refused, since a source answers no single
+            row; one the spec writes is taken. So is an event the spec writes, unless it is about a series, whose point the source may
+            have left out; a table of events is refused.
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and
             <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width when
-            it is first drawn, and again each time the range changes, by a drag, under Chart Filters or through
-            <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
+            it is first drawn, and again each time the range changes, by a drag, by a
+            <a href="exchart/tooltip#zooming-and-moving">zoom</a> once it is over, under Chart Filters or through <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
+            A <a href="exchart/tooltip#periods">period</a> that no one has yet said the beginning of is asked for in two steps: the whole, which says where the data end, and then the period.
+            A chart with a <a href="exchart/tooltip#navigator">Navigator</a>, as this one, asks for the whole beside each range, since its strip draws it.
             Until the newest ask is answered it keeps what it shows and is Busy; an answer to an ask a later one
             replaced is dropped, and one read from an older version of the data than the chart shows is said in its
             place, never drawn. It saves no CSV and shows no table, since it holds only the points drawn. Below, two
@@ -124,12 +577,13 @@
             (ADR-0370), built in this repository and published with 0.2.0. <code>readChartSpec(text, tables)</code> reads a
             spec against a lookup from a Data Handle to a table (<code>chartDataOf</code> builds one from columns), and
             <code>answerChartSpec(text, tables, metrics)</code> answers as the tool does: the refusal with its path, or the
-            chart said in words with its thinned pixels and its gaps. Both refuse and say what <code>ChartSpec.Read</code>
+            chart said in words with its thinned pixels and its gaps, laid out at the size in <code>metrics</code> or at 800 by 400
+            pixels, which it says. Both refuse and say what <code>ChartSpec.Read</code>
             and <code>ChartSpec.Answer</code> do, in the same words, since both engines run the same cases, under
             <code>tests/cases/chart/</code>.
         </p>
         <p>
-            <code>readChartSpecThrough(text, sources, pixels, {from, to, signal})</code> reads a spec through Chart
+            <code>readChartSpecThrough(text, sources, pixels, {from, to, period, signal})</code> reads a spec through Chart
             Sources, as <code>ChartSpec.ReadAsync</code> does: each series asks its Data Handle's
             <code>ChartSource</code> for its column at that many pixels, all at once, and the reading carries what each
             thinned pixel held, with the version each Data Handle answered. It refuses what a thinned point cannot stand

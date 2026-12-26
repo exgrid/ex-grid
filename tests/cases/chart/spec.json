@@ -636,6 +636,39 @@
         -0.9968,
         -0.4716
       ]
+    },
+    "sessions": {
+      "date": [
+        {
+          "date": "2026-01-02"
+        },
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-06"
+        }
+      ],
+      "open": [
+        10,
+        11,
+        12
+      ],
+      "high": [
+        12,
+        13,
+        14
+      ],
+      "low": [
+        9,
+        10,
+        11
+      ],
+      "close": [
+        11,
+        12,
+        13
+      ]
     }
   },
   "cases": [
@@ -711,7 +744,11 @@
               "keys": null,
               "fromZero": false,
               "interpolated": false,
+              "share": false,
+              "mirrored": false,
+              "backToBack": false,
               "segments": [],
+              "forecasts": [],
               "points": [
                 {
                   "x": {
@@ -741,6 +778,7 @@
               "interval": null,
               "xInterval": null,
               "thinned": [],
+              "pointLabels": null,
               "sampler": null,
               "format": null,
               "effectiveKeys": {
@@ -791,7 +829,7 @@
         },
         {
           "at": "answer.text",
-          "has": "No pixel holds more than one point."
+          "has": "Laid out at 800 by 400 pixels, where no pixel holds more than one point."
         }
       ]
     },
@@ -824,7 +862,7 @@
         },
         {
           "at": "answer.text",
-          "has": "1 pixel holds more than one point, and says its range."
+          "has": "pixels, where 1 pixel holds more than one point, and says its range."
         },
         {
           "at": "answer.text",
@@ -865,7 +903,7 @@
       "expect": [
         {
           "at": "answer.text",
-          "has": "2 pixels each hold more than one point, and say their range."
+          "has": "pixels, where 2 pixels each hold more than one point, and say their range."
         }
       ]
     },
@@ -988,7 +1026,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, observation, priceRange; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage, node, task; there is no default."
       }
     },
     {
@@ -1017,7 +1055,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, observation, priceRange; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage, node, task; there is no default."
       }
     },
     {
@@ -1046,7 +1084,7 @@
       },
       "refused": {
         "path": "series[0].color",
-        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels, mirrored, under, detail, text, task, done, milestone, group, after, links."
       }
     },
     {
@@ -1078,11 +1116,11 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels, mirrored, under, detail, text, task, done, milestone, group, after, links."
       }
     },
     {
-      "name": "ADR-0320: a spec holds no numbers; values written beside the columns are refused before anything is read",
+      "name": "ADR-0320: a spec holds no values of the data; values written beside the columns are refused before anything is read",
       "spec": {
         "version": 1,
         "title": "Policy rate",
@@ -1112,7 +1150,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no numbers, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, label, panel, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels, mirrored, under, detail, text, task, done, milestone, group, after, links."
       }
     },
     {
@@ -1142,7 +1180,37 @@
       },
       "refused": {
         "path": "colour",
-        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, surface, notes."
+        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, sketches, surface, notes."
+      }
+    },
+    {
+      "name": "ADR-0963: a spec does not ask for motion, which is the page's to give",
+      "spec": {
+        "version": 1,
+        "title": "Policy rate",
+        "axis": {
+          "values": "dates",
+          "title": "Date"
+        },
+        "series": [
+          {
+            "id": "rate",
+            "name": "Rate",
+            "kind": "level",
+            "data": "rates",
+            "x": "date",
+            "y": "rate",
+            "fromZero": false
+          }
+        ],
+        "notes": [
+          "Source: the central bank."
+        ],
+        "motion": {}
+      },
+      "refused": {
+        "path": "motion",
+        "message": "motion is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, sketches, surface, notes."
       }
     },
     {
@@ -1253,7 +1321,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, observation, priceRange."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage, node, task."
       }
     },
     {
@@ -1829,7 +1897,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, observation, priceRange."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage, node, task."
       }
     },
     {
@@ -2172,55 +2240,6 @@
       "refused": {
         "path": "series[0].x",
         "message": "series[0].x: row 1 of \"d\" holds \"01/02/2026\", which is not a number."
-      }
-    },
-    {
-      "name": "ADR-0251: a dates axis places days, so a time of day is refused",
-      "spec": {
-        "version": 1,
-        "title": "Policy rate",
-        "axis": {
-          "values": "dates",
-          "title": "Date"
-        },
-        "series": [
-          {
-            "id": "rate",
-            "name": "Rate",
-            "kind": "level",
-            "data": "rates",
-            "x": "date",
-            "y": "rate",
-            "fromZero": false
-          }
-        ],
-        "notes": [
-          "Source: the central bank."
-        ]
-      },
-      "tables": {
-        "rates": {
-          "date": [
-            {
-              "dateTime": "2026-01-02T00:00:00"
-            },
-            {
-              "dateTime": "2026-01-03T12:30:00"
-            }
-          ],
-          "rate": [
-            {
-              "decimal": "1"
-            },
-            {
-              "decimal": "2"
-            }
-          ]
-        }
-      },
-      "refused": {
-        "path": "series[0].x",
-        "message": "series[0].x: row 2 of \"rates\" holds 01/03/2026 12:30:00, a time of day; a dates axis places days."
       }
     },
     {
@@ -2876,6 +2895,95 @@
       "refused": {
         "path": "series[0]",
         "message": "series[0]: A packed axis takes its sessions from a Price Range, and the chart has none."
+      }
+    },
+    {
+      "name": "ADR-0301: a level beside the candles of a packed axis takes its sessions from them, whichever stands first",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "packed": true
+        },
+        "series": [
+          {
+            "id": "close",
+            "name": "Close",
+            "kind": "level",
+            "data": "sessions",
+            "x": "date",
+            "y": "close"
+          },
+          {
+            "id": "px",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "sessions",
+            "x": "date",
+            "open": "open",
+            "high": "high",
+            "low": "low",
+            "close": "close"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.packed",
+          "is": true
+        },
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "close",
+            "px"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            11,
+            12,
+            13
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0301: a level with a point where no candle stands is refused at its own path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "packed": true
+        },
+        "series": [
+          {
+            "id": "px",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "sessions",
+            "x": "date",
+            "open": "open",
+            "high": "high",
+            "low": "low",
+            "close": "close"
+          },
+          {
+            "id": "spread",
+            "name": "Spread",
+            "kind": "level",
+            "data": "rates",
+            "x": "date",
+            "y": "spread"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1]: 'Spread' has a point at 2026-01-03, where no candle stands: a packed axis has nowhere true to put it."
       }
     },
     {

@@ -104,8 +104,8 @@
             formula to Excel. If your users copy or export data that people you do not trust have written, and open
             it in a spreadsheet, such a cell could run there. Unless you ask, no package rewrites it: the grid copies and the chart
             exports your data as it is, because a value changed on its way out, a negative number given a
-            quote in front, is a figure no longer the one shown. An <code>.xlsx</code> file ExSheet saves writes text as text,
-            which Excel does not evaluate.
+            quote in front, is a figure no longer the one shown. An <code>.xlsx</code> file the family writes holds text as
+            text, which Excel does not evaluate.
         </p>
         <p>
             Where your data can carry such text, neutralise it where you know which values to trust:
@@ -119,18 +119,64 @@
                 answer returns.
             </li>
             <li>
-                <strong>In your own export</strong>, when your application writes the file.
-                <MudLink Href="exgrid/export#formulas-in-text-people-typed">Export to CSV and Excel</MudLink> shows a
-                grid's rows written both ways: a CSV with the columns people type into neutralised, and an
-                <code>.xlsx</code>, where text is text and needs nothing.
+                <strong>In your own file</strong>, when your application writes one itself.
             </li>
         </ul>
         <p>
-            A chart's CSV, the one file the packages write as CSV, can do it for you, as AG Grid's CSV export can: set
-            <code>SanitizeFormulas</code> (<code>sanitizeFormulas</code> in React, and on <code>ExBoard</code>), and a
-            field a spreadsheet would read as a formula is written after a single quote. It is off unless set, for the
-            reason above. <MudLink Href="exchart/export">Reading and export</MudLink> shows it. The copy has no such
+            The files the packages write as CSV, a grid's rows, a Sheet, a chart's data and a pivot report, can do it for you, as AG
+            Grid's CSV export can: set <code>SanitizeFormulas</code> (<code>sanitizeFormulas</code> in React, and on <code>ExBoard</code>),
+            and a field a spreadsheet would read as a formula is written after a single quote. It is off unless set, for the
+            reason above. In an <code>.xlsx</code> text is text and needs nothing.
+            <MudLink Href="exgrid/export#formulas-in-text-people-typed">Export to CSV and Excel</MudLink>,
+            <MudLink Href="exsheet/csv#saving">Open and save CSV</MudLink>,
+            <MudLink Href="exchart/export">Reading and export</MudLink> and
+            <MudLink Href="expivot/export">Print, PDF, CSV and pictures</MudLink> show it. The copy has no such
             option, as AG Grid's has none: answer the copy yourself.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Excel files from outside">
+        <p>
+            An <code>.xlsx</code> or <code>.xlsm</code> file your users open may come from anyone, whether ExSheet opens it or a
+            worksheet of it is <a href="data#from-an--xlsx-worksheet--under-a-schema">read as data</a> for a pivot or a Board. The
+            packages read it themselves, and nothing in it runs:
+        </p>
+        <ul>
+            <li><strong>A macro is never run, read or kept.</strong> The reader sees that the file holds a VBA project and does not
+                open it. The Open Report says so, and a file saved from the Workbook holds none
+                (<MudLink Href="exsheet/xlsx#workbooks-with-macros">Workbooks with macros</MudLink>).</li>
+            <li><strong>Nothing outside the file is fetched</strong>: a link to another workbook, a query or an address in it is
+                not followed.</li>
+            <li><strong>A small file cannot grow without end.</strong> What a file may expand to, and how many cells it may
+                hold, is bounded, and a file past a bound is refused by name. So is one whose parts nest deeper than any workbook
+                does, before the reading of it can exhaust a server's stack
+                (<MudLink Href="exsheet/xlsx">Open and save .xlsx</MudLink>).</li>
+            <li><strong>No Formula of a file is computed when a worksheet is read as data.</strong> The Value the file saved is
+                taken, so the figures are the file's own claim. Where it matters that they follow from its Formulas, open the workbook in
+                ExSheet, which computes them again.</li>
+            <li><strong>A password stays with your page.</strong> A protected workbook is decrypted where it is read, in the
+                browser or in your server's process. The password is not kept, logged or put into a message, and a file saved
+                from the Workbook has none
+                (<MudLink Href="exsheet/xlsx#workbooks-with-a-password">Workbooks with a password</MudLink>).</li>
+            <li><strong>A protected file decides how much work its password takes</strong>, up to the format's own limit of
+                10,000,000 hashes, a hundred times what Excel writes. The work is done in slices and can be cancelled. A server
+                that opens files from outside passes a cancellation token with a time limit.</li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Data files from outside">
+        <p>
+            An Arrow, Parquet, CSV or JSON file a user opens is read by code of this library's own, in the page: nothing in it is run, and nothing is
+            fetched for it. A file that is damaged, cut short or not what it says is refused whole, with its reason. In a CSV that
+            <a href="exsheet/csv">ExSheet opens</a>, a field that begins with <code>=</code> is text, never a Formula.
+        </p>
+        <p>
+            A packed file can be small and hold much. A buffer that claims more than its bytes can hold is refused before it
+            is given memory (<code>@@ex-grid/data</code>), but one that truly unpacks to very much is unpacked, up to 2 GB.
+            A CSV or a JSON file packed with gzip, and a Parquet file by its rows and by what its pages unpack to, is refused past
+            the limit you set (<code>MaxUnpackedBytes</code>), which is 2 GiB when you set none.
+            Set a limit on the size of the files your application takes, above all on a server, where one request that runs
+            out of memory harms the others. <a href="data/files">File formats</a> lists what is read.
         </p>
     </DocsSection>
 

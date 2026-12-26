@@ -14,29 +14,39 @@
 // Without a key it is the source it always was.
 
 import { entryFor, textFor, textOf } from '../cells/display-text';
+import { frozenList } from '../frozen-list';
 import { defined, itemAt } from '../must';
 import type { QueryColumn } from '../query/columns';
 import { dateIdentity } from '../query/dates';
 import type { GridFilter } from '../query/filter';
 import { applyQuery, queryPositions } from '../query/query-engine';
 import { sortsEqual, type SortSpec } from '../query/sort';
+import { RowHeights } from '../viewport/row-heights';
 import { rowRange, type RowRange } from '../viewport/row-range';
-import type { GridChangeBatch } from './change-batch';
+import type { GridChangeBatch, GridChangeBy, GridChangeOptions } from './change-batch';
 import { ChangeGatherer } from './change-gatherer';
 import { filtersEqual, filterWithout, snapshotFilter } from './filters';
 import { systemClock, type GridClock } from './grid-clock';
 import type { DistinctValues, GridSource, GridSourceState, GroupSpans } from './grid-source';
 import { CellChangeTimes, defaultChangeTimesKeptFor, type CellChangedAt, type ChangedPair } from './cell-change-times';
 import { InMemoryRowMarks } from './in-memory-row-marks';
+import { orderPutBack, refuseUntrackable, UnsavedChanges, type RebaseRow } from './unsaved-changes';
 import { findStep, type GridFindRequest, type GridFindResult } from '../finding/find';
 import { FindAllMatches, type GridFindAllPage, type GridFindAllRequest } from '../finding/find-all';
 import { planReplace, replacedCells, type EditableDeclaration, type GridReplaceAnswer, type GridReplacedRow, type GridReplaceRequest, type GridReplaceWrite } from '../finding/replace';
 import { KeyedRows } from './keyed-rows';
 import { summaryOf, type GridSummaryRequest, type GridSummaryResult } from '../summary/grid-summary';
 import { liveRequery, type LiveRequeryOutcome, type RowChange } from './live-requery';
+import type { GridRowFit } from './row-fit';
 import { checkedKey, quoted, type RowKey, type RowKeyOf } from './row-key';
 import { RowGroupArranger, type GridRowGrouping, type RowGroups } from './row-groups';
+import { RowTreeArranger, type GridRowTree, type RowTree } from './row-tree';
+import { RowPanelKeeper, type GridRowPanels, type RowPanels } from './row-panels';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from './distinct-rows';
+import type { GridStepDirection, GridStepRefusal } from '../history/grid-history';
+import { restoredProperties, type GridRestored } from '../history/restored';
+import { planStep, RowsPart, runsOf, type RowRun, type RowsWrite, type StepPlan, type StepRows } from '../history/rows-step';
+import { GridUndoStack } from '../history/undo-stack';
 
 /** Past this many distinct values the answer is too many (ADR-0009), and the panel offers a condition,
  * Excel's own shape for a large domain. */
@@ -70,6 +80,52 @@ export interface InMemorySourceOptions<Row> {
      * trailing ones are, under the same rules. Tell the grid their roles with `rowKind`.
      */
     readonly grouping?: GridRowGrouping<Row>;
+    /**
+     * Shows the rows as a tree (ADR-0861): each names the row it stands under by Row Key, so a `rowKey` is required, and the
+     * source's `tree` says which are open. The rows under a closed row are not in the Window or in `totalCount`, so a copy, a
+     * Find and a Replace All do not reach them; the figures of `parentRow`, and `trailingRows`, still count them. Not
+     * together with `grouping`: rows gathered by a value and rows under their parents are two arrangements.
+     */
+    readonly tree?: GridRowTree<Row>;
+    /**
+     * Keeps what the user has changed and not saved (ADR-0858): every `replaceRow`, `replace`, `insertRows` and `deleteRows`,
+     * in the source's `unsaved`, so the changes can be saved together, marked in the grid and put back. Needs a Row Key.
+     * Live changes are the server's: they are not unsaved, and where one reaches a row the user has changed, what the user
+     * changed stays on top of it, property by property. Rows that are not plain objects need a `rebase` of your own for that.
+     */
+    readonly trackUnsaved?: boolean | { readonly rebase: RebaseRow<Row> };
+    /**
+     * The undo stack this source records the user's writes in (ADR-0790): what `replaceRow`, `replaceRows`, `replace`,
+     * `insertRows`, `deleteRows` and the Unsaved Changes' `discard` write. Give the grid the same one. Live data, `apply` and `replaceAll`, is never recorded. An application whose
+     * store owns the rows and has a history of its own gives none here.
+     */
+    readonly history?: GridUndoStack;
+    /**
+     * Puts back a row that a live change has replaced since the step (ADR-0790 section 6): answers `now` with what
+     * differs between `from` and `to` as `to` has it, or `undefined` where that cannot be done, and the step is refused.
+     * Unless given, a row that is a plain object is put back property by property, each only where `now` still holds
+     * what `from` does; a step over any other row is refused once a live change has replaced it. One of your own makes
+     * that check itself: answer `undefined` where `now` no longer holds what the step wrote, or the undo takes back
+     * somebody else's change unseen.
+     */
+    readonly restoreRow?: (now: Row, from: Row, to: Row) => Row | undefined;
+    /** Hears each step of `history` that was undone or redone in this source, once the stack has moved, with the rows as
+     * they stood and stand: where an application that saves each edit saves its undo (ADR-0790 section 7). */
+    readonly onRestored?: (restored: GridRestored<Row>) => void;
+    /**
+     * The height of a row that is not the grid's row height, in CSS pixels, and `undefined` for one that is (ADR-0870),
+     * which where a column wraps is the height its text takes (ADR-0872).
+     * Asked of every row of the result each time the result changes, the group, subtotal and trailing rows among them, so
+     * the grid knows where each row stands without painting it: answer from the row, and do no measuring here. Heights
+     * kept beside the rows, one the user dragged, say, are asked again by `rowHeightsChanged`.
+     */
+    readonly rowHeightOf?: (row: Row) => number | undefined;
+    /**
+     * Room that opens under a row for the content the grid's `rowPanel` paints (ADR-0876): how tall it is for each row, and
+     * the source's `rowPanels` says which are open. It is no row: the count, the Selection, a copy and a Find know nothing of
+     * it. Needs a `rowKey`, which is what keeps one open through a Sort, a Filter and live data.
+     */
+    readonly rowPanels?: GridRowPanels<Row>;
 }
 
 /** The version of a row the result was last computed from, if one was held then. */
@@ -99,14 +155,27 @@ interface Query<Row> {
     readonly sorts: readonly SortSpec[];
 }
 
-/** A grouping, and the groups it hands the Consumer. */
-interface Grouped<Row> {
-    readonly arranger: RowGroupArranger<Row>;
-    readonly groups: RowGroups<Row>;
+/** What puts the rows of a result under one another: a grouping, or a tree, and what it hands the Consumer. */
+interface Arranging<Row> {
+    /** The rows to show for a result; the rows as last arranged again where `base`, every row held, is not given. */
+    readonly arrange: (result: readonly Row[], base: readonly Row[] | undefined, columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]) => {
+        readonly rows: readonly Row[];
+        readonly madeFor: readonly (string | undefined)[];
+        readonly spans: GroupSpans<Row> | undefined;
+        /** The rows `trailingRows` is handed. */
+        readonly left: readonly Row[];
+        /** What the grid paints of each row that its object does not say, where that can change under the same objects: a
+         * closed row whose last child is removed is the same row without its toggle. */
+        readonly signs?: readonly number[];
+    };
+    readonly groups: RowGroups<Row> | undefined;
+    readonly tree: { readonly arranger: RowTreeArranger<Row>; readonly handed: RowTree<Row> } | undefined;
     /** Beside each row of a Window shown, what names a row the grouping made. */
     readonly madeFor: WeakMap<readonly Row[], readonly (string | undefined)[]>;
     /** Beside each such Window, how far its open groups reach (ADR-0711). */
     readonly spans: WeakMap<readonly Row[], GroupSpans<Row> | undefined>;
+    /** Beside each such Window, its rows' signs. */
+    readonly signs: WeakMap<readonly Row[], readonly number[] | undefined>;
 }
 
 /** What a live source holds besides the state: its rows by key, its gathering, and the changes gathered. */
@@ -124,10 +193,36 @@ interface Live<Row> {
     reordered: boolean;
 }
 
+/** Where the user's own rows are inserted (ADR-0858), in the source's own order: beside a row it holds, or at the end where
+ * neither is given. */
+export interface GridRowPlace<Row> {
+    /** The row they come before. */
+    readonly before?: Row | undefined;
+    /** The row they come after. Not beside `before`. */
+    readonly after?: Row | undefined;
+}
+
+/** An in-memory source made with `trackUnsaved` (ADR-0858): one whose `unsaved` is there. */
+export interface TrackedGridSource<Row> extends InMemoryGridSource<Row> {
+    /** What the user has changed in this source and not saved. */
+    readonly unsaved: UnsavedChanges<Row>;
+}
+
 /** An in-memory source made with a grouping (ADR-0710): one whose `groups` are there. */
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     /** The groups of this source's rows, and which are open. */
     readonly groups: RowGroups<Row>;
+}
+
+/** An in-memory source made with a tree (ADR-0861): one whose `tree` is there. */
+export interface TreeGridSource<Row> extends InMemoryGridSource<Row> {
+    /** The tree of this source's rows, and which are open. */
+    readonly tree: RowTree<Row>;
+}
+/** An in-memory source made with Row Panels (ADR-0876): one whose `rowPanels` are there. */
+export interface RowPanelsGridSource<Row> extends InMemoryGridSource<Row> {
+    /** Which panels are open. */
+    readonly rowPanels: RowPanels<Row>;
 }
 
 /** A Grid Source over rows held in memory: the counterpart of C#'s `InMemoryGridSource`. */
@@ -143,16 +238,41 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     // are compared with. The Window is this and the trailing rows.
     #result: readonly Row[];
     readonly #trailingRows: ((result: readonly Row[]) => readonly Row[]) | undefined;
-    readonly #grouped: Grouped<Row> | undefined;
+    readonly #arranging: Arranging<Row> | undefined;
+    // The trailing rows of the Windows made under a grouping, which stand under no group (ADR-0860). Weak, as what a
+    // group row stands for is: one the grid still paints is known until it is painted again.
+    readonly #trailed = new WeakSet<object>();
+    readonly #unsaved: UnsavedChanges<Row> | undefined;
+    readonly #rowHeightOf: ((row: Row) => number | undefined) | undefined;
+    readonly #panels: RowPanelKeeper<Row> | undefined;
+    // The fit the grid asks for, and what it answered for each row (ADR-0872): a row's text is broken over lines once, not
+    // again for every Sort, Filter and change of another row.
+    #rowFit: { readonly fit: GridRowFit<Row>; readonly heights: WeakMap<object, number | undefined> } | undefined;
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
+    readonly #history: GridUndoStack | undefined;
+    readonly #restoreRow: (now: Row, from: Row, to: Row) => Row | undefined;
+    readonly #onRestored: ((restored: GridRestored<Row>) => void) | undefined;
+    // What the last undo or redo put back: in every state shown from then on.
+    #restored: GridRestored<Row> | undefined;
     #findAll: { readonly key: string; readonly window: readonly Row[]; readonly columns: readonly QueryColumn<Row>[]; readonly matches: FindAllMatches<Row> } | undefined;
 
-    private constructor(rows: readonly Row[], { rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping }: InMemorySourceOptions<Row>) {
+    private constructor(rows: readonly Row[], {
+        rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping, tree, trackUnsaved = false,
+        history, restoreRow = restoredProperties, onRestored, rowHeightOf, rowPanels,
+    }: InMemorySourceOptions<Row>) {
+        if (history !== undefined && !(history instanceof GridUndoStack)) {
+            throw new TypeError('A source records in a GridUndoStack. A history of your own, a store\'s, is the grid\'s to be given, and the '
+                + 'source is told of its steps by `replaceAll(rows, { by: \'undo\' })` (ADR-0790).');
+        }
+        this.#history = history;
+        this.#restoreRow = restoreRow;
+        this.#onRestored = onRestored;
         this.#rowKey = rowKey;
-        this.#grouped = grouping === undefined ? undefined : this.#grouping(grouping);
+        this.#arranging = this.#arrangingOf(grouping, tree);
         this.#trailingRows = trailingRows;
+        this.#rowHeightOf = rowHeightOf;
         this.#findAllRowLabel = findAllRowLabel;
         let window: readonly Row[];
         if (rowKey === undefined) {
@@ -161,7 +281,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             // row, or one object handed twice, is refused here, and no Window this source hands over holds a row
             // twice (ADR-0003, ADR-0141).
             refuseRepeatedRows(rows, 0, undefined);
-            this.#rows = Object.freeze([...rows]);
+            this.#rows = frozenList([...rows]);
             this.#live = undefined;
             window = this.#rows;
         } else {
@@ -174,21 +294,25 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
                 gatherer: new ChangeGatherer(clock, () => { this.#gatherDue(); }),
                 times: new CellChangeTimes(rowKey, clock),
                 pending: new Map(),
-                ordinals: Object.freeze(held.ordinals),
+                ordinals: frozenList(held.ordinals),
                 reordered: false,
             };
-            window = Object.freeze(held.rows);
+            window = frozenList(held.rows);
         }
+        this.#unsaved = trackUnsaved === false ? undefined : this.#tracking(trackUnsaved === true ? undefined : trackUnsaved.rebase);
+        this.#panels = rowPanels === undefined ? undefined : this.#panelKeeper(rowPanels);
         this.#marks = new InMemoryRowMarks({
             current: () => this.#state,
             shown: key => this.#shownUnder(key),
             heldRows: () => this.#baseRows(),
         }, rows, rowKey);
         this.#result = window;
-        const shown = this.#windowOver(window, noColumns, []);
+        const shown = this.#windowOver(window, this.#baseRows(), noColumns, []);
         this.#state = Object.freeze({
             window: shown,
             ...this.#spansOf(shown),
+            ...this.#heightsOf(shown, undefined),
+            ...this.#panelsOf(shown, undefined),
             windowStart: 0,
             totalCount: shown.length,
             loading: false,
@@ -228,13 +352,29 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
 
     set gatherInterval(milliseconds: number) {
         this.#requireLive('gatherInterval').gatherer.interval = milliseconds;
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /** The groups of this source's rows, and which are open (ADR-0710); `undefined` for a source made without a
      * `grouping`. */
     get groups(): RowGroups<Row> | undefined {
-        return this.#grouped?.groups;
+        return this.#arranging?.groups;
+    }
+
+    /** The tree of this source's rows, and which are open (ADR-0861); `undefined` for a source made without a `tree`. */
+    get tree(): RowTree<Row> | undefined {
+        return this.#arranging?.tree?.handed;
+    }
+
+    /** What the user has changed in this source and not saved (ADR-0858); `undefined` for a source made without
+     * `trackUnsaved`. */
+    get unsaved(): UnsavedChanges<Row> | undefined {
+        return this.#unsaved;
+    }
+
+    /** Which Row Panels of this source are open (ADR-0876); `undefined` for a source made without `rowPanels`. */
+    get rowPanels(): RowPanels<Row> | undefined {
+        return this.#panels?.panels;
     }
 
     /** The Row Marks of this source (ADR-0043): kept per row it holds, by identity, or under a Row Key by
@@ -321,6 +461,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         }
         if (this.#live !== undefined) {
             this.#replaceKeyedRow(this.#live, row, replacement);
+            this.#record({ kind: 'replaced', pairs: [{ before: row, after: replacement }] });
             return;
         }
         const index = this.#rows.indexOf(row);
@@ -339,10 +480,196 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const moved = next.length !== window.length
             || next.some((each, at) => each !== window[at] && !(each === replacement && window[at] === row));
         const arranged = this.#arranged(next, columns, this.#state.sorts);
-        this.#rows = Object.freeze(rows);
+        this.#rows = frozenList(rows);
         this.#marks.replaced(index, row, replacement);
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor: new Map([[replacement, row]]) });
         this.#notify();
+        this.#record({ kind: 'replaced', pairs: [{ before: row, after: replacement }] });
+    }
+
+    /**
+     * Several rows replaced as one change, each as `replaceRow` replaces one (ADR-0790): one requery, one move of the Row
+     * Sequence Version at most, and one step of the undo stack. A paste, a fill or a Delete writes its rows so. Every row
+     * is checked before any is taken in, and one that is refused, or named twice, leaves them all as they were.
+     */
+    replaceRows(changes: readonly GridReplacedRow<Row>[]): void {
+        const named = new Set<Row>();
+        for (const { before, after } of changes) {
+            if (before === after) {
+                throw new TypeError('A replacement is the row itself. A change made in place does not reach the screen: '
+                    + 'hand over a new object, since identity is what says a row changed (ADR-0003, ADR-0007).');
+            }
+            if (named.has(before)) throw new TypeError('A row is replaced twice in one change: hand over the last replacement alone (ADR-0790).');
+            named.add(before);
+        }
+        if (changes.length === 0) return;
+        if (!this.#replaceRows(changes)) {
+            throw new TypeError('A row changed since this version of it was taken: a live change replaced it, or it is not in this source. '
+                + 'A replacement built from it would quietly undo that change, so nothing was written (ADR-0141, ADR-0142); build the '
+                + 'edits on the rows as the source holds them now.');
+        }
+        this.#record({ kind: 'replaced', pairs: changes });
+    }
+
+    /**
+     * Adds the user's own rows (ADR-0858): in their order, before the row given, after it, or at the end where neither is.
+     * It is one change: one requery, one move of the Row Sequence Version at most. A Sort in force places them by their
+     * values, and a Filter that leaves them out does not show them; the place given is the source's own order. Under a Row
+     * Key they reach the grid at once, with the live changes gathered so far, and the Change Highlight marks nothing of
+     * them. A row or a key the source already holds, and a neighbour it does not hold, are refused by name, and nothing is
+     * added.
+     */
+    insertRows(rows: readonly Row[], place: GridRowPlace<Row> = {}): void {
+        if (place.before !== undefined && place.after !== undefined) {
+            throw new TypeError('Rows are inserted before a row or after one, and this names both (ADR-0858).');
+        }
+        if (rows.length === 0) return;
+        const beside = place.before ?? place.after;
+        const step = place.before === undefined ? 1 : 0;
+        const live = this.#live;
+        if (live !== undefined) {
+            const { keyed } = live;
+            const plan = this.#planOf(keyed, { added: rows });
+            const named = beside === undefined ? undefined : this.#heldKey(keyed, beside);
+            // At the end is where a row added goes already; elsewhere the keys say the order.
+            const added = new Map(plan.added);
+            const recorded = this.#records;
+            const keys = named === undefined && !recorded ? undefined : [...orderedKeys(keyed)];
+            keys?.splice(named === undefined ? keys.length : keys.indexOf(named) + step, 0, ...added.keys());
+            const runs = keys === undefined || !recorded ? undefined
+                : runsOf(keys, new Set(added.keys()), key => added.get(key as RowKey) ?? this.#heldUnder(keyed, key as RowKey)); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the names are the keys just listed
+            this.#takeOwn(live, { ...plan, order: named === undefined ? undefined : keys });
+            if (runs !== undefined) this.#record({ kind: 'added', runs });
+            return;
+        }
+        const at = beside === undefined ? this.#rows.length : this.#indexOf(beside) + step;
+        this.#takeOwnRows(this.#rows.toSpliced(at, 0, ...rows));
+        this.#record({ kind: 'added', runs: runsOf(this.#rows, new Set(rows), row => row as Row) }); // oxlint-disable-line typescript/no-unsafe-type-assertion -- without a Row Key a row is its own name
+    }
+
+    /**
+     * Takes the user's own rows out (ADR-0858), each the object the grid painted, as one change. One that is not in this
+     * source, an earlier version of a row a live change has replaced, or one named twice, is refused by name and nothing is
+     * taken out: the user pressed Delete over what they saw, and it is no longer that.
+     */
+    deleteRows(rows: readonly Row[]): void {
+        if (rows.length === 0) return;
+        const gone = new Set(rows);
+        if (gone.size !== rows.length) throw new TypeError('A row is deleted twice in one change (ADR-0858).');
+        const live = this.#live;
+        if (live !== undefined) {
+            const removed = rows.map(row => this.#heldKey(live.keyed, row));
+            const names = new Set(removed);
+            if (names.size !== rows.length) throw new TypeError('A row is deleted twice in one change (ADR-0858).');
+            const runs = this.#records ? this.#runsHeld(live.keyed, names) : undefined;
+            this.#takeOwn(live, { added: [], changed: [], removed, order: undefined });
+            if (runs !== undefined) this.#record({ kind: 'deleted', runs });
+            return;
+        }
+        for (const row of rows) this.#indexOf(row);
+        const runs = runsOf(this.#rows, gone, row => row as Row); // oxlint-disable-line typescript/no-unsafe-type-assertion -- without a Row Key a row is its own name
+        this.#takeOwnRows(this.#rows.filter(row => !gone.has(row)));
+        this.#record({ kind: 'deleted', runs });
+    }
+
+    /**
+     * This source's own rows at these positions of the result, each once and from top to bottom: what a Delete Rows
+     * Intent names (ADR-0858). A group row, a subtotal row and a trailing row are not its own, and are left out. The
+     * positions are read under `rowSequenceVersion`, and refused where the order has moved since.
+     */
+    ownRowsAt(ranges: readonly RowRange[], rowSequenceVersion: number): readonly Row[] {
+        const { window, rowSequenceVersion: version } = this.#state;
+        if (version !== rowSequenceVersion) {
+            throw new RangeError(`The positions were read under the Row Sequence Version ${rowSequenceVersion.toString()} and this source is at `
+                + `${version.toString()}: they name other rows now (ADR-0011, ADR-0858).`);
+        }
+        const madeFor = this.#arranging?.madeFor.get(window);
+        const own = madeFor === undefined ? this.#result.length : madeFor.length;
+        const named = new Set<number>();
+        for (const range of ranges) {
+            const { start, count } = checked(range);
+            for (let at = start; at < Math.min(start + count, own); at++) if (madeFor?.[at] === undefined) named.add(at);
+        }
+        return Object.freeze([...named].toSorted((a, b) => a - b).map(at => this.ownRowOf(itemAt(window, at))));
+    }
+
+    /** The row of this source a painted row stands for: what a tree's `parentRow` made stands for the row it was made of
+     * (ADR-0861), and any other row for itself.
+     * @internal */
+    ownRowOf(row: Row): Row {
+        const made = this.#arranging?.tree?.arranger.madeOf(row);
+        return made === undefined ? row : made;
+    }
+
+    #tracking(rebase: RebaseRow<Row> | undefined): UnsavedChanges<Row> {
+        const live = this.#live;
+        if (live === undefined) refuseUntrackable();
+        const { keyed } = live;
+        return new UnsavedChanges<Row>({
+            keyOf: row => keyed.keyOf(row, 'The row'),
+            ownOf: row => this.ownRowOf(row),
+            putBack: ({ changed, removed, restored }, taken) => {
+                const rows = restored.map(({ row, after }) => ({ row, key: keyed.keyOf(row, 'The row'), after }));
+                const gone = new Set(removed);
+                const order = rows.length === 0 ? undefined : orderPutBack(orderedKeys(keyed).filter(key => !gone.has(key)), rows);
+                const plan: ChangePlan<Row> = { added: rows.map(({ key, row }) => [key, row]), changed: changed.map(row => [keyed.keyOf(row, 'The row'), row]), removed, order };
+                // Putting everything back is the user's own change too, and one step of their history (ADR-0790).
+                const out: RowsWrite<Row> = { kind: 'deleted', runs: this.#records && removed.length > 0 ? this.#runsHeld(keyed, gone) : [] };
+                const pairs = plan.changed.map(([key, after]) => ({ before: this.#heldUnder(keyed, key), after }));
+                this.#fold(live, plan, true);
+                const back: RowsWrite<Row> = { kind: 'added', runs: this.#records && rows.length > 0 ? this.#runsHeld(keyed, new Set(rows.map(({ key }) => key))) : [] };
+                taken();
+                this.#publishOwn();
+                this.#record(out, { kind: 'replaced', pairs }, back);
+            },
+        }, rebase);
+    }
+
+    #heldUnder(keyed: KeyedRows<Row>, key: RowKey): Row {
+        return defined(keyed.get(key), `the row held under ${quoted(key)}`).row;
+    }
+
+    /** The runs the rows under `keys` make among the rows held. */
+    #runsHeld(keyed: KeyedRows<Row>, keys: ReadonlySet<unknown>): readonly RowRun<Row>[] {
+        return runsOf(orderedKeys(keyed), keys, key => this.#heldUnder(keyed, key as RowKey)); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the names are the keys just listed
+    }
+
+    /** The key of a row this source holds, in this version of it. */
+    #heldKey(keyed: KeyedRows<Row>, row: Row): RowKey {
+        const own = this.ownRowOf(row);
+        const key = keyed.keyOf(own, 'The row');
+        if (keyed.get(key)?.row === own) return key;
+        throw new TypeError(`The row under the Row Key ${quoted(key)} is not this version of it in this source: a live change replaced it, or took it `
+            + 'out. Nothing was written (ADR-0141, ADR-0858).');
+    }
+
+    /** Where a row stands in the source's order, without a Row Key. */
+    #indexOf(row: Row): number {
+        const index = this.#rows.indexOf(row);
+        if (index < 0) throw new TypeError('The row is not in this source, or is an earlier version of one that is. Nothing was written (ADR-0858).');
+        return index;
+    }
+
+    /** Without a Row Key, the rows as the user's own insertion or deletion leaves them, or a step that takes one back, with
+     * the rows it changed beside, requeried once. */
+    #takeOwnRows(rows: readonly Row[], changes: readonly GridReplacedRow<Row>[] = [], restored?: GridRestored<Row>): void {
+        refuseRepeatedRows(rows, 0, undefined);
+        const columns = this.#queryColumns();
+        const next = applyQuery(rows, columns, this.#state.filter, this.#state.sorts);
+        const arranged = this.#arranged(next, columns, this.#state.sorts);
+        const stoodFor = new Map(changes.map(({ before, after }) => [after, before]));
+        const moved = !sameRows(next.map(row => stoodFor.get(row) ?? row), this.#result);
+        if (changes.length > 0) {
+            const at = new Map(this.#rows.map((row, index) => [row, index]));
+            for (const { before, after } of changes) this.#marks.replaced(defined(at.get(before), 'the place of a row held'), before, after);
+        }
+        this.#rows = frozenList([...rows]);
+        this.#marks.rearranged(rows);
+        if (restored !== undefined) this.#restored = this.#whereFrom(restored);
+        // Rows none of which the Query shows change no figure the grid reads, and nobody is told.
+        const shown = moved || changes.length > 0;
+        if (shown) this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor });
+        if (this.#saysRestored() || shown) this.#notify();
     }
 
     /**
@@ -352,14 +679,27 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * the source does not hold, a key that names no row, a changed row that is the object already held, or
      * a row whose values the Query in force refuses, refuses the whole batch by name, and nothing of it is
      * applied. It is gathered: the first change after a quiet interval reaches the grid at once, and the
-     * changes after it within the interval reach it as one at its end (LV-6).
+     * changes after it within the interval reach it as one at its end (LV-6). A change the user made, handed over by the
+     * application's own store, says so with `by`, and is not (ADR-0790).
      */
-    apply(batch: GridChangeBatch<Row>): void {
+    apply(batch: GridChangeBatch<Row>, options: GridChangeOptions = {}): void {
         const live = this.#requireLive('apply');
-        const plan = this.#planOf(live.keyed, batch);
-        if (isEmpty(plan)) return;
+        const by = checkedBy(options);
+        if (by !== undefined) {
+            this.#takeIn(live, this.#planOf(live.keyed, batch), by);
+            return;
+        }
+        const rebased = this.#unsaved?.rebasedBatch(batch);
+        const plan = this.#planOf(live.keyed, rebased === undefined ? batch : rebased.taken);
+        if (isEmpty(plan)) {
+            rebased?.commit();
+            this.#unsaved?.tell();
+            return;
+        }
+        // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
         this.#fold(live, plan);
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        rebased?.commit();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /**
@@ -371,13 +711,59 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * The source's own order follows the list (D7): a reload whose rows come back in a new order is shown in
      * that order, and under a Sort their ties fall in it. The Row Sequence Version moves when the result's
      * sequence of keys moved, and only then. It is gathered like a batch.
+     *
+     * An application whose store owns the rows hands each new list over here, and says with `by` whose the change is: the
+     * user's own write, or the undo or redo of one (ADR-0790 section 4).
      */
-    replaceAll(rows: readonly Row[]): void {
+    replaceAll(rows: readonly Row[], options: GridChangeOptions = {}): void {
         const live = this.#requireLive('replaceAll');
-        const plan = this.#pairWithHeld(live.keyed, rows);
-        if (isEmpty(plan)) return;
+        const by = checkedBy(options);
+        if (by !== undefined) {
+            this.#takeIn(live, this.#pairWithHeld(live.keyed, rows), by);
+            return;
+        }
+        const rebased = this.#unsaved?.rebasedList(rows, orderedKeys(live.keyed));
+        const plan = this.#pairWithHeld(live.keyed, rebased === undefined ? rows : rebased.taken);
+        if (isEmpty(plan)) {
+            rebased?.commit();
+            this.#unsaved?.tell();
+            return;
+        }
+        // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
         this.#fold(live, plan);
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        rebased?.commit();
+        if (this.#shouldPublish()) this.#publishNow();
+    }
+
+    /** Takes in what the user did through the application's own store: at once, with whatever was gathered. */
+    #takeIn(live: Live<Row>, plan: ChangePlan<Row>, by: GridChangeBy): void {
+        if (isEmpty(plan)) return;
+        const held = (key: RowKey): Row => defined(live.keyed.get(key), `the row held under ${quoted(key)}`).row;
+        this.#takeOwn(live, plan, by === 'user' ? undefined : Object.freeze({
+            direction: by,
+            rows: Object.freeze([
+                ...plan.changed.map(([key, after]) => ({ before: held(key), after })),
+                ...plan.added.map(([, after]) => ({ after })),
+                ...plan.removed.map(key => ({ before: held(key) })),
+            ]),
+        }));
+    }
+
+    /** Takes in a checked change of the user's own, at once and with whatever was gathered (ADR-0141), and tells the Unsaved
+     * Changes of it (ADR-0858). `restored` is what it puts back, where it is an undo or a redo. */
+    #takeOwn(live: Live<Row>, plan: ChangePlan<Row>, restored?: GridRestored<Row>): void {
+        const { keyed } = live;
+        const unsaved = this.#unsaved;
+        const edited = unsaved === undefined ? [] : plan.changed.map(([key, after]) => ({ key, before: this.#heldUnder(keyed, key), after }));
+        const removed = new Set(plan.removed);
+        // In the source's order, so rows deleted together come back in it.
+        const deleted = unsaved === undefined || removed.size === 0 ? []
+            : [...keyBefore(orderedKeys(keyed), key => unsaved.isAdded(key))].flatMap(([key, after]) => removed.has(key) ? [{ key, row: this.#heldUnder(keyed, key), after }] : []);
+        this.#fold(live, plan, true);
+        for (const { key, row, after } of deleted) unsaved?.deleted(key, row, after);
+        for (const { key, before, after } of edited) unsaved?.edited(key, before, after);
+        for (const [key, row] of plan.added) unsaved?.inserted(key, row);
+        this.#publishOwn(restored);
     }
 
     /**
@@ -388,7 +774,33 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * out, and never when it did not. Nothing gathered, or no Row Key, and it does nothing.
      */
     publishGathered(): void {
-        if (this.#live !== undefined && this.#publishPending()) this.#notify();
+        if (this.#live !== undefined) this.#publishNow();
+    }
+
+    /** Asks `rowHeightOf` again for every row of the result (ADR-0870): call it when a height kept beside the rows changed.
+     * The grid keeps the row at its top edge where it is. The rows, their order and the Selection stand. Refused on a
+     * source made without `rowHeightOf`. */
+    rowHeightsChanged(): void {
+        if (this.#rowHeightOf === undefined) {
+            throw new Error('This source was given no rowHeightOf, so no row of it has a height of its own to ask again (ADR-0870).');
+        }
+        const before = this.#state;
+        const heights = this.#heightsOf(before.window, before.rowHeights);
+        if (heights.rowHeights === before.rowHeights) return;
+        this.#state = Object.freeze({ ...before, ...heights });
+        this.#notify();
+    }
+
+    /** Every row is in hand, so each is as tall as its wrapped cells' text takes (ADR-0872), unless `rowHeightOf` names a
+     * height of its own for it. A row's text is counted once, and again when the row, a wrapped column or its width changes. */
+    setRowFit(fit: GridRowFit<Row> | undefined): void {
+        if (fit === this.#rowFit?.fit) return;
+        this.#rowFit = fit === undefined ? undefined : { fit, heights: new WeakMap() };
+        const { rowHeights: before, ...state } = this.#state;
+        const heights = this.#heightsOf(state.window, before);
+        if (heights.rowHeights === before) return;
+        this.#state = Object.freeze({ ...state, ...heights });
+        this.#notify();
     }
 
     /** Everything is in hand, so the Pinned Rows are in the Window wherever the Viewport stands, and nothing is
@@ -413,7 +825,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     async rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]> {
         checked(range);
         signal.throwIfAborted();
-        return Object.freeze(this.#state.window.slice(range.start, range.start + range.count));
+        return frozenList(this.#state.window.slice(range.start, range.start + range.count));
     }
 
     /** The reference semantics of the value list (ADR-0009): the column's distinct values under every
@@ -494,8 +906,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      * one move of the Row Sequence Version at most, and under a Row Key the user's own write, as
      * `replaceRow` is. When any match cannot be written, nothing is applied and the answer names every such
      * cell. A request read under another version than this source's plans nothing, and the grid refuses
-     * the answer as the order having moved. Keep the answer's `changes` as one step of your undo stack, and
-     * hand the grid its `result`.
+     * the answer as the order having moved. It is one step of the undo stack this source records in (ADR-0790); with a
+     * history of your own, keep the answer's `changes` as one step of it. Hand the grid its `result`.
      *
      * `write` is your write of one cell: the row as written so far, the column's name and the replaced
      * entry, answered with a new row holding it or a refusal in your words. It must only plan; this source
@@ -519,13 +931,25 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // grouping, over the rows shown, whose positions the request and its answer name: a row the grouping made has
         // no entry, which nothing matches, and a closed group's rows are not there to be found (ADR-0710).
         const { window, rowSequenceVersion } = this.#state;
-        const madeFor = this.#grouped?.madeFor.get(window);
+        const madeFor = this.#arranging?.madeFor.get(window);
         const made = new Set<Row>(madeFor === undefined ? [] : window.filter((_, at) => madeFor[at] !== undefined));
-        const answer = planReplace(madeFor === undefined ? this.#result : window.slice(0, madeFor.length), rowSequenceVersion, request, name => {
+        // A parent of a tree is planned on as the row held, under what `parentRow` shows of it: a cell that shows another
+        // value than the row's own is a figure of the rows under it, which no write reaches (ADR-0861).
+        const arranger = this.#arranging?.tree?.arranger;
+        const shownFor = new Map<Row, Row>();
+        const planned = madeFor === undefined ? this.#result : window.slice(0, madeFor.length).map(row => {
+            const own = arranger?.madeOf(row);
+            if (own === undefined) return row;
+            shownFor.set(own, row);
+            return own;
+        });
+        const answer = planReplace(planned, rowSequenceVersion, request, name => {
             const entry = textsOf(columns, name, entryFor);
-            if (entry === undefined || (entryOf === undefined && made.size === 0)) return entry;
+            if (entry === undefined || (entryOf === undefined && made.size === 0 && shownFor.size === 0)) return entry;
             return (row: Row) => {
                 if (made.has(row)) return '';
+                const shown = shownFor.get(row);
+                if (shown !== undefined && entry(shown) !== entry(row)) return '';
                 return entryOf?.(row, name) ?? entry(row);
             };
         }, write, editableColumns === undefined ? undefined : (row, name) => {
@@ -542,13 +966,15 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         if (answer.changes.length > 0 && !this.#replaceRows(answer.changes)) {
             return Object.freeze({ result: replacedCells(0, -1 - request.rowSequenceVersion), changes: Object.freeze([]) });
         }
+        this.#record({ kind: 'replaced', pairs: answer.changes });
         return answer;
     }
 
-    /** Applies a Replace All's rewritten rows as one change (ADR-0332 §3): each by identity, as
-     * `replaceRow` places one, every one checked before any is taken in, and the result requeried once.
-     * False, with nothing applied, when a row under a Row Key is no longer the version planned on. */
-    #replaceRows(changes: readonly GridReplacedRow<Row>[]): boolean {
+    /** Applies rewritten rows, a Replace All's, a paste's or a step's, as one change (ADR-0332 §3, ADR-0790): each by
+     * identity, as `replaceRow` places one, every one checked before any is taken in, and the result requeried once.
+     * False, with nothing applied, when a row under a Row Key is no longer the version planned on. `restored` is what
+     * the change puts back, where it is an undo or a redo. */
+    #replaceRows(changes: readonly GridReplacedRow<Row>[], restored?: GridRestored<Row>): boolean {
         const columns = this.#requireColumns();
         const live = this.#live;
         if (live !== undefined) {
@@ -565,8 +991,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
                 changed.push([key, after]);
             }
             this.#checkValues(changes.map(change => change.after));
-            this.#fold(live, { added: [], changed, removed: [], order: undefined }, true);
-            if (this.#publishPending()) this.#notify();
+            this.#takeOwn(live, { added: [], changed, removed: [], order: undefined }, restored);
             return true;
         }
         const at = new Map<Row, number>();
@@ -574,7 +999,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const places = changes.map(({ before }) => {
             const index = at.get(before);
             if (index === undefined) {
-                throw new TypeError('A rewritten row is not in this source: a Replace All is planned on the rows this source holds (ADR-0332).');
+                throw new TypeError('A rewritten row is not in this source, or is an earlier version of one that is: the rows of one change are '
+                    + 'rewritten from those this source holds (ADR-0332, ADR-0790).');
             }
             return index;
         });
@@ -596,10 +1022,124 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             const was = stoodFor.get(row);
             return (was === undefined ? row : was) !== window[i];
         });
-        this.#rows = Object.freeze(rows);
+        this.#rows = frozenList(rows);
+        if (restored !== undefined) this.#restored = this.#whereFrom(restored);
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor });
+        this.#saysRestored();
         this.#notify();
         return true;
+    }
+
+    // The state says what the last step put back, where showing the rows did not already: rows that a Filter hides change
+    // nothing the grid paints, and the user is still told (ADR-0790 section 3). True where the state is another for it.
+    #saysRestored(): boolean {
+        if (this.#restored === undefined || this.#state.restored === this.#restored) return false;
+        this.#state = Object.freeze({ ...this.#state, restored: this.#restored });
+        return true;
+    }
+
+    get #records(): boolean {
+        return this.#history?.records === true;
+    }
+
+    // The user's own write, recorded as a step, or as part of the one being made: this source's rows are one part of a step
+    // however many writes made it, so a paste written row by row is undone in one requery (ADR-0790 section 5).
+    #record(...writes: readonly RowsWrite<Row>[]): void {
+        const history = this.#history;
+        const made = writes.filter(write => (write.kind === 'replaced' ? write.pairs : write.runs).length > 0);
+        if (history === undefined || !history.records || made.length === 0) return;
+        const open = history.openParts.find((part): part is RowsPart<Row> => part instanceof RowsPart && part.owner === this);
+        const part = open ?? new RowsPart<Row>(this, {
+            plan: (each, direction) => this.#planStep(each, direction),
+            take: (plan, puttingBack) => { this.#takeStep(plan, puttingBack ? undefined : plan.restored); },
+            told: restored => { this.#onRestored?.(restored); },
+        });
+        for (const write of made) part.add(write);
+        if (open === undefined) history.recordPart(part);
+    }
+
+    // What undoing or redoing the rows of a step would write, or why it cannot be done (ADR-0790 section 6).
+    #planStep(writes: readonly RowsWrite<Row>[], direction: GridStepDirection): StepPlan<Row> | GridStepRefusal {
+        const plan = planStep(this.#stepRows(), writes, direction);
+        const arranger = this.#arranging?.tree?.arranger;
+        if ('kind' in plan || arranger === undefined
+            || plan.rows.every(({ before, after }) => before !== undefined && after !== undefined && arranger.parentOf(before) === arranger.parentOf(after))) return plan;
+        // In a tree a row goes with what stands under it, and comes back under its parent (ADR-0861): a live change may have
+        // put a row under one that would go, or taken away the one a row would come back to.
+        const { keyed } = this.#requireLive('A step in a tree');
+        const now = new Map(plan.rows.map(({ name, after }) => [name, after]));
+        const names = plan.names === undefined ? orderedKeys(keyed) : plan.names;
+        const alone = arranger.withoutParent(names.map(name => now.get(name) ?? this.#heldUnder(keyed, name as RowKey))); // oxlint-disable-line typescript/no-unsafe-type-assertion -- under a Row Key the names are the keys
+        if (alone === undefined) return plan;
+        const held = keyed.get(keyed.keyOf(alone, 'The row'))?.row;
+        return Object.freeze({ kind: 'refused', ...(held === undefined ? {} : { row: held }) });
+    }
+
+    #stepRows(): StepRows<Row> {
+        const live = this.#live;
+        const columns = this.#queryColumns();
+        const putBack = (now: Row, from: Row, to: Row): Row | undefined => this.#putBack(now, from, to);
+        if (live !== undefined) {
+            const { keyed } = live;
+            return {
+                columns, keyed: true, putBack,
+                nameOf: row => keyed.keyOf(row, 'The row'),
+                heldUnder: name => keyed.get(name as RowKey)?.row, // oxlint-disable-line typescript/no-unsafe-type-assertion -- the names are the keys nameOf answers
+                names: () => orderedKeys(keyed),
+                broughtBack: row => this.#unsaved === undefined ? row : this.#unsaved.broughtBack(keyed.keyOf(row, 'The row'), row),
+            };
+        }
+        const held = new Set<unknown>(this.#rows);
+        return {
+            columns, keyed: false, putBack,
+            nameOf: row => row,
+            heldUnder: name => held.has(name) ? name as Row : undefined, // oxlint-disable-line typescript/no-unsafe-type-assertion -- without a Row Key a row is its own name
+            names: () => this.#rows,
+            broughtBack: row => row,
+        };
+    }
+
+    // Writes a step as it was planned just before, as one change.
+    #takeStep({ rows, names, placed }: StepPlan<Row>, restored: GridRestored<Row> | undefined): void {
+        const changes = rows.flatMap(({ before, after }) => before === undefined || after === undefined ? [] : [{ before, after }]);
+        const live = this.#live;
+        if (live === undefined && names !== undefined) {
+            const now = new Map(rows.map(({ name, after }) => [name, after]));
+            this.#takeOwnRows(names.map(name => now.get(name) ?? name as Row), changes, restored); // oxlint-disable-line typescript/no-unsafe-type-assertion -- without a Row Key a row is its own name
+            return;
+        }
+        if (live === undefined) {
+            if (!this.#replaceRows(changes, restored)) throw new Error('Internal: a step was planned on rows this source no longer holds.');
+            return;
+        }
+        const { keyed } = live;
+        const under = (row: Row): readonly [RowKey, Row] => [keyed.keyOf(row, 'The row'), row];
+        this.#checkValues(rows.flatMap(({ after }) => after === undefined ? [] : [after]));
+        this.#takeOwn(live, {
+            added: rows.flatMap(({ before, after }) => before === undefined && after !== undefined ? [under(after)] : []),
+            changed: changes.map(({ after }) => under(after)),
+            removed: rows.flatMap(({ before, after }) => before !== undefined && after === undefined ? [under(before)[0]] : []),
+            order: placed ? names as readonly RowKey[] | undefined : undefined, // oxlint-disable-line typescript/no-unsafe-type-assertion -- under a Row Key the names are the keys
+        }, restored);
+    }
+
+    // What a step put back, with where the rows it took out stood where there is nothing else of it to show: the grid takes
+    // the Focus there, as after a deletion (ADR-0858). Asked while the Window is still the one they stand in.
+    #whereFrom(restored: GridRestored<Row>): GridRestored<Row> {
+        if (restored.rows.some(({ after }) => after !== undefined)) return restored;
+        const nameOf = (row: Row): unknown => this.#rowKey === undefined ? row : this.#rowKey(row);
+        const went = new Set(restored.rows.flatMap(({ before }) => before === undefined ? [] : [nameOf(before)]));
+        const at = this.#state.window.findIndex(row => went.has(nameOf(row)));
+        return at < 0 ? restored : Object.freeze({ ...restored, wentFrom: at });
+    }
+
+    #putBack(now: Row, from: Row, to: Row): Row | undefined {
+        const put = this.#restoreRow(now, from, to);
+        if (put === now) {
+            throw new TypeError('restoreRow answered the row it was given. A row put back is a new object, since identity is what says a row '
+                + 'changed (ADR-0003, ADR-0790); answer undefined where it cannot be put back.');
+        }
+        return put;
     }
 
     /** The rows held, in the source's order. */
@@ -653,7 +1193,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const moved = next.length !== window.length || next.some((row, at) => row !== window[at]);
         this.#columns = query.columns;
         // Under a grouping, columns read otherwise can order the groups otherwise over a result that did not move.
-        if (this.#grouped !== undefined) return this.#show(next, this.#state.rowSequenceVersion, { query, arranged });
+        if (this.#arranging !== undefined) return this.#show(next, this.#state.rowSequenceVersion, { query, arranged });
         if (!moved && query.filter === this.#state.filter && query.sorts === this.#state.sorts) return false;
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { query });
         return moved;
@@ -672,7 +1212,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const { rows, ordinals } = live.keyed.snapshot();
         const positions = queryPositions(rows, pushed.columns, pushed.filter, pushed.sorts);
         const next = positions.map(at => itemAt(rows, at));
-        const arranged = this.#arranged(next, pushed.columns, pushed.sorts);
+        const made = this.#arranged(next, pushed.columns, pushed.sorts);
         const query = kept();
         // What was gathered is in the rows requeried here, so it reaches the grid with this commit. Under the
         // Change Highlight it is published first, under the Query it was gathered under, which is what its
@@ -681,11 +1221,13 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const removed = live.times.wanted ? [] : this.#removedUnshown(live);
         if (live.times.wanted) this.#publishPending();
         else this.#dropPending(live);
-        live.ordinals = Object.freeze(positions.map(at => itemAt(ordinals, at)));
+        // A tree answers for the arrangement made last, which a publication just before this one is.
+        const arranged = live.times.wanted && this.#arranging?.tree !== undefined ? this.#arranged(next, pushed.columns, pushed.sorts) : made;
+        live.ordinals = frozenList(positions.map(at => itemAt(ordinals, at)));
         this.#columns = query.columns;
         const sequenceMoved = !this.#sameKeys(result, next);
         const windowChanged = !sameRows(result, next);
-        if (this.#grouped !== undefined) {
+        if (this.#arranging !== undefined) {
             const changed = this.#show(windowChanged ? next : result, before.rowSequenceVersion, { query, before, arranged });
             this.#marks.published(removed);
             return changed;
@@ -804,9 +1346,28 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         }
     }
 
+    /** Refuses a plan whose rows would be no tree, before anything is taken in (ADR-0861): a removed parent leaves with its
+     * children or not at all. Rows whose places do not move are not read again, so a tick of figures costs what it did. */
+    #checkTree(keyed: KeyedRows<Row>, { added, changed, removed }: ChangePlan<Row>): void {
+        const arranger = this.#arranging?.tree?.arranger;
+        if (arranger === undefined) return;
+        const moved = changed.some(([key, row]) => arranger.parentOf(row) !== arranger.parentOf(defined(keyed.get(key), `the row held under ${quoted(key)}`).row));
+        if (added.length === 0 && removed.length === 0 && !moved) return;
+        const gone = new Set(removed);
+        const now = new Map(changed);
+        const rows = keyed.snapshot().rows.flatMap(row => {
+            const key = keyed.keyOf(row, 'A row held');
+            if (gone.has(key)) return [];
+            const newer = now.get(key);
+            return [newer === undefined ? row : newer];
+        });
+        arranger.check([...rows, ...added.map(([, row]) => row)]);
+    }
+
     /** Takes a checked plan in: the rows move to the newest version, and each key it touches remembers the
      * version the Window was computed from. */
     #fold(live: Live<Row>, plan: ChangePlan<Row>, byUser = false): void {
+        this.#checkTree(live.keyed, plan);
         const { keyed, pending } = live;
         const remember = (key: RowKey): Pending<Row> => {
             let gathered = pending.get(key);
@@ -826,7 +1387,9 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             keyed.change(key, row);
         }
         for (const [key, row] of plan.added) {
-            remember(key);
+            const gathered = remember(key);
+            // The user's own row comes in unmarked, as an edit of theirs does (ADR-0067).
+            if (byUser) gathered.userEdit = { before: row };
             keyed.add(key, row);
         }
         if (plan.order !== undefined) {
@@ -844,10 +1407,25 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         return live.gatherer.shouldAskNow();
     }
 
+    /** Puts out what is gathered, and tells who listens; the Unsaved Changes' listeners after the grid's, and where the grid
+     * has nothing new to paint as well: a row changed out of sight is unsaved all the same. */
+    #publishNow(): void {
+        if (this.#publishPending()) this.#notify();
+        this.#unsaved?.tell();
+    }
+
+    /** The same for a change of the user's own. Where every row a step put back is hidden, the grid is told all the same. */
+    #publishOwn(restored?: GridRestored<Row>): void {
+        if (restored !== undefined) this.#restored = this.#whereFrom(restored);
+        const shown = this.#publishPending();
+        if (this.#saysRestored() || shown) this.#notify();
+        this.#unsaved?.tell();
+    }
+
     /** The gathering timer fired. */
     #gatherDue(): void {
         this.#live?.gatherer.fired();
-        if (this.#shouldPublish() && this.#publishPending()) this.#notify();
+        if (this.#shouldPublish()) this.#publishNow();
     }
 
     /**
@@ -880,9 +1458,14 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         if (outcome !== undefined) this.#recordChanges(live.times, changes, gathered, outcome);
         this.#dropPending(live);
         if (outcome === undefined) return false;
-        live.ordinals = Object.freeze(outcome.ordinals);
-        const shown = outcome.result !== window || outcome.moved;
-        if (shown) this.#show(outcome.result, this.#state.rowSequenceVersion + (outcome.moved ? 1 : 0), { arranged });
+        live.ordinals = frozenList(outcome.ordinals);
+        // A row a tree shows over one that matched is not in the result, so what changed is only known once it is arranged.
+        const tree = this.#arranging?.tree;
+        let shown = tree !== undefined || outcome.result !== window || outcome.moved;
+        if (shown) {
+            const painted = this.#show(outcome.result, this.#state.rowSequenceVersion + (outcome.moved ? 1 : 0), { arranged });
+            if (tree !== undefined) shown = painted;
+        }
         // A removed row's mark goes when its removal is shown, here, once the Window is the new one. A key
         // removed and added again within one gathering is a changed row, and keeps its mark.
         this.#marks.published(changes.flatMap(change => change.new === undefined ? [change.key] : []));
@@ -950,6 +1533,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const { keyed } = live;
         const key = keyed.keyOf(row, 'The row');
         const held = keyed.get(key);
+        if (this.#arranging?.tree?.arranger.madeOf(row) !== undefined) {
+            throw new TypeError(`The row under the Row Key ${quoted(key)} is what the tree's parentRow made, with figures from the rows under it. An edit built on `
+                + 'it would write them into the data as the row\'s own: build it on the row held, tree.nodeOf(row).row (ADR-0861).');
+        }
         if (held === undefined) {
             throw new TypeError(`The row is not in this source: it holds no row under the Row Key ${quoted(key)}. An Edit Intent `
                 + 'carries the object the grid painted (ADR-0007, ADR-0141).');
@@ -967,8 +1554,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         }
         this.#requireColumns();
         this.#checkValues([replacement]);
-        this.#fold(live, { added: [], changed: [[key, replacement]], removed: [], order: undefined }, true);
-        if (this.#publishPending()) this.#notify();
+        this.#takeOwn(live, { added: [], changed: [[key, replacement]], removed: [], order: undefined });
     }
 
     #sameKeys(a: readonly Row[], b: readonly Row[]): boolean {
@@ -986,50 +1572,65 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #show(result: readonly Row[], version: number, { query = this.#state, before = this.#state, arranged, stoodFor }: ShowOptions<Row> = {}): boolean {
         const { window: was } = this.#state;
         const trailed = was.length - this.#result.length;
-        this.#result = Object.isFrozen(result) ? result : Object.freeze([...result]);
-        if (this.#grouped !== undefined) {
+        this.#result = frozenList(result);
+        if (this.#arranging !== undefined) {
             const window = defined(arranged, 'the groups of the result shown');
             const same = sameRows(window, before.window);
-            if (same && query.filter === before.filter && query.sorts === before.sorts) {
+            const { signs } = this.#arranging;
+            const painted = !same || !sameNumbers(signs.get(window), signs.get(before.window));
+            if (!painted && query.filter === before.filter && query.sorts === before.sorts) {
                 // Nothing the grid reads changed, so the snapshot is the one it had.
                 this.#state = before;
                 return false;
             }
-            const moved = !same && this.#windowMoved(this.#grouped, before.window, window, stoodFor);
-            const shown = same ? before.window : window;
+            const moved = !same && this.#windowMoved(this.#arranging, before.window, window, stoodFor);
+            const shown = painted ? window : before.window;
+            const heights = this.#heightsOf(shown, before.rowHeights);
             this.#state = Object.freeze({
                 window: shown,
                 ...this.#spansOf(shown),
+                ...heights,
+                ...this.#panelsOf(shown, before.rowPanelHeights),
                 windowStart: 0,
                 totalCount: window.length,
                 loading: false,
                 rowSequenceVersion: before.rowSequenceVersion + (moved ? 1 : 0),
                 sorts: query.sorts,
                 filter: query.filter,
+                ...this.#restoredNow(),
             });
-            return !same;
+            return painted;
         }
         const window = this.#withTrailing(this.#result);
         // Under a Row Key the trailing rows are named by their keys, and the sequence moves when those move; without
         // one, a trailing row asked for again is the row at its place changed, and only their count moves it.
         const trailingMoved = window.length - this.#result.length !== trailed
             || (this.#rowKey !== undefined && !this.#sameKeys(was.slice(was.length - trailed), window.slice(this.#result.length)));
+        const heights = this.#heightsOf(window, this.#state.rowHeights);
         this.#state = Object.freeze({
             window,
+            ...heights,
+            ...this.#panelsOf(window, this.#state.rowPanelHeights),
             windowStart: 0,
             totalCount: window.length,
             loading: false,
             rowSequenceVersion: trailingMoved && version === this.#state.rowSequenceVersion ? version + 1 : version,
             sorts: query.sorts,
             filter: query.filter,
+            ...this.#restoredNow(),
         });
         return true;
+    }
+
+    // What the last step put back, which every state says until the next (ADR-0790).
+    #restoredNow(): Pick<GridSourceState<Row>, 'restored'> {
+        return this.#restored === undefined ? {} : { restored: this.#restored };
     }
 
     /** Whether two Windows of a grouped source differ in more than their rows' versions. A row the grouping made is the
      * same row while it stands for the same group; a row of the data by its Row Key, or without one by its identity,
      * an edit's replacement standing for the row it replaced; and a trailing row as `#show` says. */
-    #windowMoved({ madeFor }: Grouped<Row>, before: readonly Row[], now: readonly Row[], stoodFor: ReadonlyMap<Row, Row> | undefined): boolean {
+    #windowMoved({ madeFor }: Arranging<Row>, before: readonly Row[], now: readonly Row[], stoodFor: ReadonlyMap<Row, Row> | undefined): boolean {
         const wasMade = defined(madeFor.get(before), 'the groups of the Window before');
         const isMade = defined(madeFor.get(now), 'the groups of the Window made');
         if (before.length !== now.length || wasMade.length !== isMade.length) return true;
@@ -1042,56 +1643,133 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         });
     }
 
-    #grouping(grouping: GridRowGrouping<Row>): Grouped<Row> {
-        const arranger = new RowGroupArranger(grouping);
-        // The result as it was last shown, arranged again: nothing gathered is put out by opening a group.
-        // A Consumer's function that throws leaves what was open as it was.
-        const change = (making: () => void): void => {
-            const undo = arranger.held();
-            let shown: boolean;
-            try {
-                making();
-                const { sorts, rowSequenceVersion } = this.#state;
-                shown = this.#show(this.#result, rowSequenceVersion, { arranged: this.#arranged(this.#result, this.#queryColumns(), sorts) });
-            } catch (error) {
-                undo();
-                throw error;
-            }
-            if (shown) this.#notify();
+    #arrangingOf(grouping: GridRowGrouping<Row> | undefined, tree: GridRowTree<Row> | undefined): Arranging<Row> | undefined {
+        if (tree === undefined) return grouping === undefined ? undefined : this.#grouping(grouping);
+        if (grouping !== undefined) throw new TypeError('A source groups its rows or shows them as a tree, not both: grouping gathers them by a value, a tree by their parents (ADR-0861).');
+        if (this.#rowKey === undefined) throw new TypeError('A tree needs a Row Key: a row names the row it stands under by it, GridSource.from(rows, { rowKey, tree }) (ADR-0861).');
+        return this.#treeing(tree, this.#rowKey);
+    }
+
+    // The result as it was last shown, arranged again: nothing gathered is put out by opening a row.
+    // A Consumer's function that throws leaves what was open as it was.
+    #rearrange({ held }: { readonly held: () => () => void }, making: () => void): void {
+        const undo = held();
+        let shown: boolean;
+        try {
+            making();
+            const { sorts, rowSequenceVersion } = this.#state;
+            shown = this.#show(this.#result, rowSequenceVersion, { arranged: this.#windowOver(this.#result, undefined, this.#queryColumns(), sorts) });
+        } catch (error) {
+            undo();
+            throw error;
+        }
+        if (shown) this.#notify();
+    }
+
+    #treeing(options: GridRowTree<Row>, rowKey: RowKeyOf<Row>): Arranging<Row> {
+        const arranger = new RowTreeArranger(options, rowKey);
+        const change = (making: () => void): void => { this.#rearrange({ held: () => arranger.held() }, making); };
+        const handed: RowTree<Row> = Object.freeze({
+            isOpen: (row: Row) => arranger.isOpen(row),
+            depthOf: (row: Row) => arranger.depthOf(row),
+            nodeOf: (row: Row) => arranger.nodeOf(row),
+            setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
+            openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
+            openTo: (key: RowKey) => { change(() => { arranger.openTo(key); }); },
+        });
+        return {
+            arrange: (result, base, columns, sorts) => {
+                const arranged = arranger.arrange(result, base, columns, sorts);
+                // Every row is one of the data, named by its Row Key, what `parentRow` made among them.
+                return { ...arranged, madeFor: arranged.rows.map(() => undefined) };
+            },
+            groups: undefined, tree: { arranger, handed }, madeFor: new WeakMap(), spans: new WeakMap(), signs: new WeakMap(),
         };
+    }
+
+    #grouping(grouping: GridRowGrouping<Row>): Arranging<Row> {
+        const arranger = new RowGroupArranger(grouping);
+        const change = (making: () => void): void => { this.#rearrange({ held: () => arranger.held() }, making); };
         const groups: RowGroups<Row> = Object.freeze({
             get by() { return arranger.by; },
             setBy: (by: readonly QueryColumn<Row>[]) => { change(() => { arranger.setBy(by); }); },
             groupOf: (row: Row) => arranger.groupOf(row),
             isOpen: (row: Row) => arranger.isOpen(row),
+            depthOf: (row: Row) => (typeof row === 'object' && row !== null && this.#trailed.has(row) ? 0 : arranger.depthOf(row)),
             setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
             openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
+            get toggled() { return arranger.toggled; },
+            setToggled: (paths: Iterable<readonly unknown[]>) => { change(() => { arranger.setToggled(paths); }); },
         });
-        return { arranger, groups, madeFor: new WeakMap(), spans: new WeakMap() };
+        return {
+            arrange: (result, _, columns, sorts) => ({ ...arranger.arrange(result, columns, sorts), left: result }),
+            groups, tree: undefined, madeFor: new WeakMap(), spans: new WeakMap(), signs: new WeakMap(),
+        };
     }
 
     /** Under a grouping, the Window over a result about to be shown, made before anything of the change is taken in: the
      * Consumer's functions run here, and one that throws, or a Sort their rows refuse, leaves the source as it was. */
     #arranged(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] | undefined {
-        return this.#grouped === undefined ? undefined : this.#windowOver(result, columns, sorts);
+        return this.#arranging === undefined ? undefined : this.#windowOver(result, this.#baseRows(), columns, sorts);
     }
 
-    /** The Window over `result`: grouped where the source groups, then the trailing rows. */
-    #windowOver(result: readonly Row[], columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] {
-        if (this.#grouped === undefined) return this.#withTrailing(result);
-        const { rows, madeFor, spans } = this.#grouped.arranger.arrange(result, columns, sorts);
-        const trailing = this.#trailingOf(result);
-        const window = Object.freeze([...rows, ...trailing]);
+    /** The Window over `result`: arranged where the source groups or shows a tree, then the trailing rows. */
+    #windowOver(result: readonly Row[], base: readonly Row[] | undefined, columns: readonly QueryColumn<Row>[], sorts: readonly SortSpec[]): readonly Row[] {
+        if (this.#arranging === undefined) return this.#withTrailing(result);
+        const { rows, madeFor, spans, left, signs } = this.#arranging.arrange(result, base, columns, sorts);
+        const trailing = this.#trailingOf(left);
+        const window = frozenList([...rows, ...trailing]);
         refuseRepeatedRows(window, 0, this.#rowKey);
-        this.#grouped.madeFor.set(window, madeFor);
-        this.#grouped.spans.set(window, spans);
+        for (const row of trailing) if (typeof row === 'object' && row !== null) this.#trailed.add(row);
+        this.#arranging.madeFor.set(window, madeFor);
+        this.#arranging.spans.set(window, spans);
+        this.#arranging.signs.set(window, signs);
         return window;
     }
 
     // How far the open groups of a Window reach, where the grid is to hold their rows (ADR-0711).
     #spansOf(window: readonly Row[]): Pick<GridSourceState<Row>, 'groupSpans'> {
-        const spans = this.#grouped?.spans.get(window);
+        const spans = this.#arranging?.spans.get(window);
         return spans === undefined ? {} : { groupSpans: spans };
+    }
+
+    // The heights of a Window's rows (ADR-0870), the ones held before where none of them changed.
+    #heightsOf(window: readonly Row[], before: RowHeights | undefined): Pick<GridSourceState<Row>, 'rowHeights'> {
+        const own = this.#rowHeightOf;
+        const fitted = this.#rowFit;
+        if (own === undefined && fitted === undefined) return {};
+        const heights = RowHeights.ofRows(window.length, at => {
+            const row = itemAt(window, at);
+            return own?.(row) ?? (fitted === undefined ? undefined : fittedHeight(fitted, row));
+        });
+        return { rowHeights: before?.equals(heights) === true ? before : heights };
+    }
+
+    // The heights of the panels open under a Window's rows (ADR-0876), the ones held before where none of them changed.
+    #panelsOf(window: readonly Row[], before: RowHeights | undefined): Pick<GridSourceState<Row>, 'rowPanelHeights'> {
+        const heights = this.#panels?.heightsOver(window);
+        return heights === undefined ? {} : { rowPanelHeights: before?.equals(heights) === true ? before : heights };
+    }
+
+    #panelKeeper(rowPanels: GridRowPanels<Row>): RowPanelKeeper<Row> {
+        const { rowKey } = this;
+        if (rowKey === undefined) {
+            throw new TypeError('A source with rowPanels has a rowKey: what is open is kept by it, and without one a row\'s next version is another row, whose panel is closed (ADR-0876, ADR-0140).');
+        }
+        return new RowPanelKeeper(rowPanels, {
+            rowKey,
+            holds: key => this.#requireLive('rowPanels').keyed.holds(key),
+            rows: () => this.#baseRows(),
+            // Nothing gathered is put out by opening a panel, and no row moves (ADR-0141, ADR-0011).
+            show: () => {
+                const { rowPanelHeights: before, ...state } = this.#state;
+                const panels = this.#panelsOf(state.window, before);
+                if (panels.rowPanelHeights === before) return false;
+                this.#state = Object.freeze({ ...state, ...panels });
+                return true;
+            },
+            notify: () => { this.#notify(); },
+        });
     }
 
     // The Window over `result`: the result, then the rows `trailingRows` puts after it, each checked to be a row of its
@@ -1099,7 +1777,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #withTrailing(result: readonly Row[]): readonly Row[] {
         const after = this.#trailingOf(result);
         if (after.length === 0) return result;
-        const window = Object.freeze([...result, ...after]);
+        const window = frozenList([...result, ...after]);
         refuseRepeatedRows(window, 0, this.#rowKey);
         return window;
     }
@@ -1119,6 +1797,25 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // A copy, so a listener that subscribes another meanwhile is heard from the next change on.
         for (const listener of Array.from(this.#listeners)) listener();
     }
+}
+
+/** Whose a change is, refused where it names nobody: only an untyped caller can. */
+function checkedBy({ by }: GridChangeOptions): GridChangeBy | undefined {
+    const given: unknown = by;
+    if (by !== undefined && given !== 'user' && given !== 'undo' && given !== 'redo') {
+        throw new TypeError(`A change is by 'user', 'undo' or 'redo', or left out for live data, not ${String(given)} (ADR-0790).`);
+    }
+    return by;
+}
+
+// What the fit answers for a row, asked once: a row changed is another object (ADR-0003).
+function fittedHeight<Row>({ fit, heights }: { readonly fit: GridRowFit<Row>; readonly heights: WeakMap<object, number | undefined> }, row: Row): number | undefined {
+    if (typeof row !== 'object' || row === null) return fit.heightOf(row);
+    const known = heights.get(row);
+    if (known !== undefined || heights.has(row)) return known;
+    const height = fit.heightOf(row);
+    heights.set(row, height);
+    return height;
 }
 
 /** What `#show` is told beside the result. */
@@ -1165,6 +1862,10 @@ function sameRows<Row>(a: readonly Row[], b: readonly Row[]): boolean {
     return a.length === b.length && a.every((row, at) => row === b[at]);
 }
 
+function sameNumbers(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
+    return a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((each, at) => each === b[at]));
+}
+
 /** Two column lists are the same columns when each says the same: a grid that keeps its column objects
  * pushes the same ones, and one that rebuilds them from the same declaration pushes equal ones. */
 function columnsEqual<Row>(a: readonly QueryColumn<Row>[], b: readonly QueryColumn<Row>[]): boolean {
@@ -1174,4 +1875,20 @@ function columnsEqual<Row>(a: readonly QueryColumn<Row>[], b: readonly QueryColu
             && column.value === other.value && column.queryable === other.queryable && column.dateType === other.dateType
             && column.format === other.format));
     });
+}
+
+/** The keys held, in the source's order. */
+function orderedKeys<Row>(keyed: KeyedRows<Row>): readonly RowKey[] {
+    return keyed.snapshot().rows.map(row => keyed.keyOf(row, 'The row'));
+}
+
+/** Each key with the one before it that `passed` does not pass over, `undefined` where there is none. */
+function keyBefore(keys: readonly RowKey[], passed: (key: RowKey) => boolean): ReadonlyMap<RowKey, RowKey | undefined> {
+    const before = new Map<RowKey, RowKey | undefined>();
+    let last: RowKey | undefined;
+    for (const key of keys) {
+        before.set(key, last);
+        if (!passed(key)) last = key;
+    }
+    return before;
 }

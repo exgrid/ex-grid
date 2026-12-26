@@ -1,4 +1,4 @@
-import { test, expect, settled } from './fixtures.mjs';
+import { test, expect, settled, twoFrames } from './fixtures.mjs';
 
 // Pinned Rows (ADR-0600) against /pinned-rows: two thousand trades with a totals line the source puts after them,
 // the first two rows held under the header and the totals line held at the bottom edge. What layers 1 and 2 cannot
@@ -24,6 +24,8 @@ async function scrollTo(page, top) {
     await grid(page).locator(':scope > .ex-scroller').evaluate((scroller, to) => {
         scroller.scrollTop = to === 'end' ? scroller.scrollHeight : to;
     }, top);
+    // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+    await twoFrames(page);
     await settled(grid(page));
 }
 

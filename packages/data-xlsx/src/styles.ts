@@ -47,7 +47,8 @@ export interface XlsxFont {
 
 /** A fill of the styles part. */
 export interface XlsxFill {
-    /** The pattern, as ECMA-376 `ST_PatternType` names it: `none`, `solid`, `gray125`, …; null for a gradient fill. */
+    /** The pattern, as ECMA-376 `ST_PatternType` names it: `none`, `solid`, `gray125`, …; null for a gradient fill, and for a
+     * differential format's that names none, which Excel paints as a solid one. */
     readonly pattern: string | null;
     /** The pattern's foreground colour — a solid fill's colour — or null. */
     readonly foreground: XlsxColor | null;
@@ -136,8 +137,8 @@ export interface XlsxCellFormat {
 
 /**
  * The styles part as far as ADR-0330 §4 carries it: the custom Number Formats, the fonts, fills and borders, and the cell
- * formats that cells point at. What else the part holds (named cell styles, differential formats, table styles) is not
- * read.
+ * formats that cells point at. The differential formats are read with the conditional formats that paint with them
+ * (`XlsxConditionalFormat.format`). What else the part holds (named cell styles, table styles) is not read.
  */
 export interface XlsxStyles {
     /** The custom Number Formats by id (164 and above, or a built-in id written over), each its format code. */

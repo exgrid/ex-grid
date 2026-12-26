@@ -123,20 +123,43 @@ public class QueryCaseTests
     {
         var columns = new Dictionary<string, FilterSpec>(StringComparer.Ordinal);
         foreach (var column in filter.GetProperty("columns").EnumerateObject())
+            columns[column.Name] = SpecOf(column.Value);
+        return new GridFilter(columns, filter.TryGetProperty("opaque", out var opaque) ? Value(opaque) : null)
         {
-            var written = column.Value.GetProperty("clauses");
-            // Clauses written as null are absent, as a Query that came through JSON writes them.
-            var clauses = written.ValueKind == JsonValueKind.Null ? null! : written.EnumerateArray().Select(clause => new FilterClause(
-                Member<FilterOperator>(clause.GetProperty("operator")),
-                clause.TryGetProperty("value", out var value) ? Value(value) : null,
-                clause.TryGetProperty("values", out var values) && values.ValueKind != JsonValueKind.Null
-                    ? values.EnumerateArray().Select(Value).ToArray()
-                    : null)).ToArray();
-            // A combinator written as null is absent, as a Query that came through JSON writes it.
-            columns[column.Name] = column.Value.TryGetProperty("combinator", out var combinator) && combinator.ValueKind != JsonValueKind.Null
-                ? new FilterSpec(clauses, Member<FilterCombinator>(combinator))
-                : new FilterSpec(clauses);
-        }
-        return new GridFilter(columns, filter.TryGetProperty("opaque", out var opaque) ? Value(opaque) : null);
+            Search = SearchOf(filter),
+            Where = filter.TryGetProperty("where", out var where) ? GroupOf(where, SpecOf, Member<FilterCombinator>) : null,
+        };
+    }
+
+    /// <summary>A group of conditions as a case writes it, each column's spec read by <paramref name="spec"/>.</summary>
+    internal static FilterGroup GroupOf(JsonElement group, Func<JsonElement, FilterSpec> spec, Func<JsonElement, FilterCombinator> combinator) => new(
+        combinator(group.GetProperty("combinator")),
+        [.. group.GetProperty("conditions").EnumerateArray().Select<JsonElement, FilterCondition>(condition => condition.ValueKind == JsonValueKind.Null
+            ? null!
+            : condition.TryGetProperty("conditions", out _)
+                ? GroupOf(condition, spec, combinator)
+                : new ColumnCondition(condition.GetProperty("column").GetString()!, spec(condition.GetProperty("spec"))))]);
+
+    private static FilterSpec SpecOf(JsonElement spec)
+    {
+        var written = spec.GetProperty("clauses");
+        // Clauses written as null are absent, as a Query that came through JSON writes them.
+        var clauses = written.ValueKind == JsonValueKind.Null ? null! : written.EnumerateArray().Select(clause => new FilterClause(
+            Member<FilterOperator>(clause.GetProperty("operator")),
+            clause.TryGetProperty("value", out var value) ? Value(value) : null,
+            clause.TryGetProperty("values", out var values) && values.ValueKind != JsonValueKind.Null
+                ? values.EnumerateArray().Select(Value).ToArray()
+                : null)).ToArray();
+        // A combinator written as null is absent, as a Query that came through JSON writes it.
+        return spec.TryGetProperty("combinator", out var combinator) && combinator.ValueKind != JsonValueKind.Null
+            ? new FilterSpec(clauses, Member<FilterCombinator>(combinator))
+            : new FilterSpec(clauses);
+    }
+
+    internal static GridSearch? SearchOf(JsonElement filter)
+    {
+        if (!filter.TryGetProperty("search", out var search))
+            return null;
+        return new GridSearch(search.GetProperty("text").GetString()!, [.. search.GetProperty("columns").EnumerateArray().Select(name => name.GetString()!)]);
     }
 }

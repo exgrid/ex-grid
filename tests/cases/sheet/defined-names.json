@@ -1,0 +1,353 @@
+{
+  "about": "Defined Names (ADR-0832): a name that stands for a Formula, of the Workbook or of one Sheet, read, defined, deleted, moved with the cells it stands for, recorded in a document. What Excel does is documented by Microsoft (Define and use names in formulas); a name computed once where a Formula reads it twice is ExSheet's own.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0832 §1 (SH-134): a Formula reads a name as what it stands for, and follows the cells behind it",
+      "steps": [
+        {"do": {"enter": {"B1": "0.1", "E7": "200"}}},
+        {"do": {"defineName": {"name": "TaxRate", "refersTo": "=$B$1"}}, "expect": {"names": [{"name": "TaxRate", "refersTo": "=Sheet1!$B$1"}]}},
+        {"do": {"enter": {"A1": "=E7*(1+TaxRate)"}}, "expect": {"values": {"A1": 220.00000000000003}}},
+        {"do": {"enter": {"B1": "0.2"}}, "expect": {"values": {"A1": 240}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name defined after a Formula that reads it is read then, and deleted it is #NAME? again; both undo",
+      "steps": [
+        {"do": {"enter": {"A1": "=Rate*2"}}, "expect": {"values": {"A1": {"error": "#NAME?"}}}},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=5"}}, "expect": {"values": {"A1": 10}}},
+        {"undo": 1, "expect": {"values": {"A1": {"error": "#NAME?"}}, "names": []}},
+        {"redo": 1, "expect": {"values": {"A1": 10}}},
+        {"do": {"deleteName": {"name": "RATE"}}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "names": []}},
+        {"undo": 2, "expect": {"values": {"A1": 10}, "names": [{"name": "Rate", "refersTo": "=5"}]}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a typed name is stored in the case it is defined in",
+      "steps": [
+        {"do": {"defineName": {"name": "TaxRate", "refersTo": "=0.1"}}},
+        {"do": {"enter": {"A1": "=taxrate+TAXRATE"}}, "expect": {"values": {"A1": 0.2}, "formulas": {"A1": "=TaxRate+TaxRate"}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name in the letters of any script, and one that stands for a range",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "2", "A3": "4"}}},
+        {"do": {"defineName": {"name": "売上", "refersTo": "=$A$1:$A$3"}}},
+        {"do": {"enter": {"B1": "=SUM(売上)", "B2": "=INDEX(売上,3)", "B3": "=ROWS(売上)", "B4": "=SUMIF(売上,\">1\")"}}, "expect": {"values": {"B1": 7, "B2": 4, "B3": 3, "B4": 6}}},
+        {"do": {"enter": {"A2": "20"}}, "expect": {"values": {"B1": 25}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name that stands for a range spills where it is read alone",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "2"}}},
+        {"do": {"defineName": {"name": "Two", "refersTo": "=$A$1:$A$2"}}},
+        {"do": {"enter": {"C1": "=Two*10"}}, "expect": {"values": {"C1": 10, "C2": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §2 (SH-134): a Sheet's own name is read before the Workbook's, there and qualified; another Sheet reads the Workbook's",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=2", "ofSheet": true}}, "on": "Two"},
+        {"do": {"enter": {"A1": "=Rate"}}, "on": "One", "expect": {"values": {"A1": 1}}},
+        {"do": {"enter": {"A1": "=Rate"}}, "on": "Two", "expect": {"values": {"A1": 2}}},
+        {"do": {"enter": {"A2": "=Two!rate", "A3": "=One!Rate"}}, "on": "One", "expect": {"values": {"A2": 2, "A3": 1}, "formulas": {"A2": "=Two!Rate", "A3": "=One!Rate"}}},
+        {"read": true, "on": "One", "expect": {"names": [{"name": "Rate", "refersTo": "=1"}, {"name": "Rate", "sheet": "Two", "refersTo": "=2"}]}},
+        {"do": {"deleteName": {"name": "Rate", "ofSheet": true}}, "on": "Two", "expect": {"values": {"A1": 1}}},
+        {"read": true, "on": "One", "expect": {"values": {"A2": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §2 (SH-134): a name of the Workbook reads only the Workbook's names, a Sheet's own its Sheet's first",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "Base", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Twice", "refersTo": "=Base*2"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Base", "refersTo": "=10", "ofSheet": true}}, "on": "Two"},
+        {"do": {"defineName": {"name": "Thrice", "refersTo": "=Base*3", "ofSheet": true}}, "on": "Two"},
+        {"do": {"enter": {"A1": "=Twice", "A2": "=Thrice"}}, "on": "Two", "expect": {"values": {"A1": 2, "A2": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name a LET binds is the LET's, and the names around it are the Workbook's",
+      "steps": [
+        {"do": {"defineName": {"name": "x", "refersTo": "=100"}}},
+        {"do": {"enter": {"A1": "=LET(x,1,x+1)+x", "A2": "=LET(y,x,y+1)"}}, "expect": {"values": {"A1": 102, "A2": 101}, "formulas": {"A1": "=LET(x,1,x+1)+x"}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name the Formula reads twice is computed once, and a name nothing reads is not computed",
+      "steps": [
+        {"setSeed": 7},
+        {"do": {"defineName": {"name": "Draw", "refersTo": "=RAND()"}}},
+        {"do": {"enter": {"A1": "=Draw-Draw", "A2": "=IF(TRUE,1,Draw)"}}, "expect": {"values": {"A1": 0, "A2": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §3 (SH-135): a name Excel lets no workbook define is refused",
+      "steps": [
+        {"do": {"defineName": {"name": "A1", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "XFD1048576", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "R1C1", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "r", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "C", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "R2", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "_xlnm.Print_Area", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "TRUE", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "1st", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "my name", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "a-b", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": ".x", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "?a", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "refersTo": "=1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "refersTo": "=1"}}},
+        {"do": {"defineName": {"name": "_x", "refersTo": "=1"}}},
+        {"do": {"defineName": {"name": "\\p", "refersTo": "=1"}}},
+        {"do": {"defineName": {"name": "a.b?c", "refersTo": "=2"}}},
+        {"do": {"defineName": {"name": "ABCD1", "refersTo": "=4"}}},
+        {"do": {"defineName": {"name": "Q1売上", "refersTo": "=3"}}},
+        {"do": {"enter": {"A1": "=_x+\\p+a.b?c+Q1売上+ABCD1"}}, "expect": {"values": {"A1": 11}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §3 (SH-135): a relative Reference is refused, for it would name other cells in each cell that reads it",
+      "steps": [
+        {"do": {"defineName": {"name": "Left", "refersTo": "=A1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Part", "refersTo": "=$A1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Rows", "refersTo": "=1:1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Columns", "refersTo": "=$A:B"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "All", "refersTo": "=$A:$A"}}},
+        {"do": {"defineName": {"name": "Row", "refersTo": "=$1:$1"}}},
+        {"do": {"defineName": {"name": "Off", "refersTo": "=SUM(Sheet1!$B$2:$B$3)"}}},
+        {"read": true, "expect": {"names": [{"name": "All", "refersTo": "=Sheet1!$A:$A"}, {"name": "Off", "refersTo": "=SUM(Sheet1!$B$2:$B$3)"}, {"name": "Row", "refersTo": "=Sheet1!$1:$1"}]}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §3 (SH-135): a name that would stand for itself, however far round, is refused",
+      "steps": [
+        {"do": {"defineName": {"name": "Me", "refersTo": "=Me+1"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Aa", "refersTo": "=Bb"}}},
+        {"do": {"defineName": {"name": "Bb", "refersTo": "=Cc"}}},
+        {"do": {"defineName": {"name": "Cc", "refersTo": "=Aa"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"defineName": {"name": "Cc", "refersTo": "=3"}}},
+        {"do": {"enter": {"A1": "=Aa"}}, "expect": {"values": {"A1": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §3 (SH-135): a Sheet's own name whose deletion would leave the Workbook's standing for itself is not deleted",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=1", "ofSheet": true}}, "on": "One"},
+        {"do": {"defineName": {"name": "Up", "refersTo": "=One!Rate"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=Up"}}, "on": "Two"},
+        {"do": {"deleteName": {"name": "Rate", "ofSheet": true}}, "on": "One", "expect": {"throws": {"refusal": "refused", "reason": "nameCannotBeDefined"}}},
+        {"do": {"enter": {"A1": "=Rate"}}, "on": "Two", "expect": {"values": {"A1": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §3 (SH-135): deleting a name that is not defined is refused",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"deleteName": {"name": "Nope"}}, "expect": {"throws": {"refusal": "refused", "reason": "nameNotDefined"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"deleteName": {"name": "Rate", "ofSheet": true}}, "on": "Two", "expect": {"throws": {"refusal": "refused", "reason": "nameNotDefined"}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §4 (SH-136): inserting and deleting rows moves what a name stands for, and undoing puts it back",
+      "steps": [
+        {"do": {"enter": {"A1": "1", "A2": "2", "A3": "4", "C9": "=SUM(Data)"}}},
+        {"do": {"defineName": {"name": "Data", "refersTo": "=$A$1:$A$3"}}, "expect": {"values": {"C9": 7}}},
+        {"do": {"insertRows": [1, 2]}},
+        {"read": true, "expect": {"names": [{"name": "Data", "refersTo": "=Sheet1!$A$1:$A$5"}], "values": {"C11": 7}}},
+        {"do": {"enter": {"A2": "10"}}, "expect": {"values": {"C11": 17}}},
+        {"undo": 3},
+        {"undo": 2, "expect": {"names": [{"name": "Data", "refersTo": "=Sheet1!$A$1:$A$3"}], "values": {"C9": 7}}},
+        {"redo": 2, "expect": {"names": [{"name": "Data", "refersTo": "=Sheet1!$A$1:$A$5"}], "values": {"C11": 7}}},
+        {"do": {"enter": {"A3": "5"}}, "expect": {"values": {"C11": 12}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §4 (SH-136): deleting every cell a name stands for leaves it #REF!, and undoing brings it back",
+      "steps": [
+        {"do": {"enter": {"B2": "3", "D5": "=Cell"}}},
+        {"do": {"defineName": {"name": "Cell", "refersTo": "=$B$2"}}, "expect": {"values": {"D5": 3}}},
+        {"do": {"deleteColumns": [1, 1]}, "expect": {"names": [{"name": "Cell", "refersTo": "=Sheet1!#REF!"}], "values": {"C5": {"error": "#REF!"}}}},
+        {"undo": 2, "expect": {"names": [{"name": "Cell", "refersTo": "=Sheet1!$B$2"}], "values": {"D5": 3}}},
+        {"do": {"enter": {"B2": "4"}}, "expect": {"values": {"D5": 4}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §4 (SH-136): renaming a Sheet is followed in what names stand for and in a name written of it",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"B1": "3"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=$B$1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Own", "refersTo": "=7", "ofSheet": true}}, "on": "One"},
+        {"do": {"enter": {"A1": "=Rate+One!Own"}}, "on": "Two", "expect": {"values": {"A1": 10}}},
+        {"do": {"rename": "First Sheet"}, "on": "One", "expect": {"names": [{"name": "Own", "sheet": "First Sheet", "refersTo": "=7"}, {"name": "Rate", "refersTo": "='First Sheet'!$B$1"}]}},
+        {"read": true, "on": "Two", "expect": {"formulas": {"A1": "=Rate+'First Sheet'!Own"}, "values": {"A1": 10}}},
+        {"undo": 4, "expect": {"names": [{"name": "Own", "sheet": "One", "refersTo": "=7"}, {"name": "Rate", "refersTo": "=One!$B$1"}]}},
+        {"read": true, "on": "Two", "expect": {"formulas": {"A1": "=Rate+One!Own"}, "values": {"A1": 10}}},
+        {"do": {"enter": {"B1": "4"}}, "on": "One"},
+        {"read": true, "on": "Two", "expect": {"values": {"A1": 11}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §4 (SH-136): deleting a Sheet takes its own names with it and leaves the Workbook's that named it #REF!, and undoing brings all back",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"enter": {"B1": "3"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=$B$1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Own", "refersTo": "=7", "ofSheet": true}}, "on": "One"},
+        {"do": {"enter": {"A1": "=Rate", "A2": "=One!Own"}}, "on": "Two", "expect": {"values": {"A1": 3, "A2": 7}}},
+        {"do": {"deleteSheet": {}}, "on": "One"},
+        {"read": true, "on": "Two", "expect": {"names": [{"name": "Rate", "refersTo": "=#REF!"}], "values": {"A1": {"error": "#REF!"}, "A2": {"error": "#REF!"}}}},
+        {"undo": 4},
+        {"read": true, "on": "Two", "expect": {"names": [{"name": "Own", "sheet": "One", "refersTo": "=7"}, {"name": "Rate", "refersTo": "=One!$B$1"}], "values": {"A1": 3, "A2": 7}}},
+        {"redo": 4},
+        {"read": true, "on": "Two", "expect": {"values": {"A1": {"error": "#REF!"}, "A2": {"error": "#REF!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §4 (SH-136): a copy of a Sheet has its own of each name of the Sheet, and of each of the Workbook's that names its cells",
+      "sheets": ["One"],
+      "steps": [
+        {"do": {"enter": {"B1": "3", "A1": "=Rate+Own+Flat"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=$B$1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Own", "refersTo": "=$B$1*2", "ofSheet": true}}, "on": "One"},
+        {"do": {"defineName": {"name": "Flat", "refersTo": "=100"}}, "on": "One"},
+        {"do": {"copySheet": {}}, "on": "One", "expect": {"stepSheet": "One (2)", "names": [{"name": "Flat", "refersTo": "=100"}, {"name": "Own", "sheet": "One", "refersTo": "=One!$B$1*2"}, {"name": "Own", "sheet": "One (2)", "refersTo": "='One (2)'!$B$1*2"}, {"name": "Rate", "refersTo": "=One!$B$1"}, {"name": "Rate", "sheet": "One (2)", "refersTo": "='One (2)'!$B$1"}], "values": {"A1": 109}}},
+        {"do": {"enter": {"B1": "5"}}, "on": "One (2)", "expect": {"values": {"A1": 115}}},
+        {"read": true, "on": "One", "expect": {"values": {"A1": 109}}},
+        {"undo": 5},
+        {"undo": 4, "expect": {"names": [{"name": "Flat", "refersTo": "=100"}, {"name": "Own", "sheet": "One", "refersTo": "=One!$B$1*2"}, {"name": "Rate", "refersTo": "=One!$B$1"}]}},
+        {"redo": 4, "expect": {"values": {"A1": 109}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §5 (SH-137): a Sheet Document of version 19 records the names its Formulas read, and opens with them",
+      "steps": [
+        {"do": {"enter": {"B1": "3", "A1": "=Rate*2"}}},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=$B$1"}}},
+        {"read": true, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=Sheet1!$B$1\"}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate*2\"},{\"at\":\"B1\",\"number\":3}]}"}},
+        {"reopen": "json", "expect": {"values": {"A1": 6}, "names": [{"name": "Rate", "refersTo": "=Sheet1!$B$1"}]}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §5 (SH-137): a document whose names no Workbook can define is refused, and one of version 14 that holds any",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"A1\",\"refersTo\":\"=1\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=1\"},{\"name\":\"RATE\",\"refersTo\":\"=2\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=B1\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=Sheet1!B1\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=1+\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"5\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"sheet\":\"Other\",\"refersTo\":\"=1\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Aa\",\"refersTo\":\"=Bb\"},{\"name\":\"Bb\",\"refersTo\":\"=Aa\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=1\",\"more\":\"x\"}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":{},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\": 18, \"culture\": \"en-US\", \"name\": \"Sheet1\", \"names\": [{\"name\": \"Rate\", \"refersTo\": \"=1\"}], \"cells\": []}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\": 19, \"culture\": \"en-US\", \"name\": \"Sheet1\", \"names\": [{\"name\": \"Rate\", \"refersTo\": \"=1\"}, {\"name\": \"rate\", \"sheet\": \"Sheet1\", \"refersTo\": \"=2\"}], \"cells\": [{\"at\": \"A1\", \"formula\": \"=Rate\"}]}"}, "expect": {"values": {"A1": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §5 (SH-137): a Workbook Document records the names once, of the Workbook and of its Sheets",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=2", "ofSheet": true}}, "on": "Two"},
+        {"do": {"enter": {"A1": "=Rate"}}, "on": "Two"},
+        {"reopen": "json", "on": "Two"},
+        {"read": true, "on": "Two", "expect": {"names": [{"name": "Rate", "refersTo": "=1"}, {"name": "Rate", "sheet": "Two", "refersTo": "=2"}], "values": {"A1": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §5 (SH-137): a hidden name is read as any other, kept hidden, and defined again shown",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}, "expect": {"values": {"A1": 3}, "names": [{"name": "Rate", "refersTo": "=3", "hidden": true}], "documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}},
+        {"do": {"defineName": {"name": "Rate", "refersTo": "=4"}}, "expect": {"values": {"A1": 4}, "names": [{"name": "Rate", "refersTo": "=4"}]}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §6 (SH-138): the place a name stands for, as a Sheet reads it",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "Data", "refersTo": "=$A$1:$B$3"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Flat", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "Data", "refersTo": "=$C$3", "ofSheet": true}}, "on": "Two"},
+        {"do": {"defineName": {"name": "Column", "refersTo": "=$C:$C"}}, "on": "One"},
+        {"read": true, "on": "One", "expect": {"nameRanges": {"data": "One!A1:B3", "Two!Data": "Two!C3", "Flat": null, "Nope": null, "A1": null, "1+1": null, "": null, "Column": "One!C1:C1048576"}}},
+        {"read": true, "on": "Two", "expect": {"nameRanges": {"Data": "Two!C3", "One!Data": "One!A1:B3"}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-134): a name defined and deleted, as .NET sends each edit",
+      "steps": [
+        {"doWire": "{\"defineName\":{\"name\":\"Rate\",\"refersTo\":\"=$B$1\"}}"},
+        {"doWire": "{\"defineName\":{\"name\":\"Rate\",\"refersTo\":\"=2\",\"ofSheet\":true}}", "expect": {"names": [{"name": "Rate", "refersTo": "=Sheet1!$B$1"}, {"name": "Rate", "sheet": "Sheet1", "refersTo": "=2"}]}},
+        {"doWire": "{\"deleteName\":{\"name\":\"Rate\",\"ofSheet\":true}}"},
+        {"doWire": "{\"deleteName\":{\"name\":\"Rate\"}}", "expect": {"names": []}}
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-141): completion offers the Defined Names a Formula on the Sheet reads unqualified, among the functions, whatever script they are in, and never another Sheet's own",
+      "sheets": ["One", "Two"],
+      "steps": [
+        {"do": {"defineName": {"name": "SumOfAll", "refersTo": "=1"}}, "on": "One"},
+        {"do": {"defineName": {"name": "SumTwo", "refersTo": "=3", "ofSheet": true}}, "on": "Two"},
+        {"do": {"defineName": {"name": "金額", "refersTo": "=$A$1:$A$3"}}, "on": "One"},
+        {"read": true, "on": "One", "expect": {"completions": {"=金|": {"start": 1, "length": 1, "candidates": [{"name": "金額", "kind": "definedName", "insertText": "金額", "description": null}]}, "=1+sumo|": {"start": 3, "length": 4, "candidates": [{"name": "SumOfAll", "kind": "definedName", "insertText": "SumOfAll", "description": null}]}, "=sumt|": null}}},
+        {"read": true, "on": "Two", "expect": {"completions": {"=sumt|": {"start": 1, "length": 4, "candidates": [{"name": "SumTwo", "kind": "definedName", "insertText": "SumTwo", "description": null}]}}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-141): completion never offers a hidden name, which a Formula reads",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Zebra\",\"refersTo\":\"=2\"},{\"name\":\"Zed\",\"refersTo\":\"=2\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Zed\"}]}"}, "expect": {"values": {"A1": 2}, "completions": {"=ze|": {"start": 1, "length": 2, "candidates": [{"name": "Zebra", "kind": "definedName", "insertText": "Zebra", "description": null}]}}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §2 (SH-245): a list reads its values from a name, and follows the name to other cells and out of being",
+      "steps": [
+        {"do": {"enter": {"D1": "Tokyo", "D2": "London", "E1": "Paris"}}},
+        {"do": {"defineName": {"name": "Cities", "refersTo": "=$D$1:$D$3"}}},
+        {"do": {"setDataValidation": {"ranges": ["A1:A3"], "allow": {"kind": "listFrom", "source": "=Cities"}}}, "expect": {"entryBreaks": {"A2": {"tokyo": false, "Paris": true}}, "choices": {"A3": [["Tokyo", "Tokyo", "General"], ["London", "London", "General"]]}}},
+        {"do": {"enter": {"D3": "Oslo"}}, "expect": {"entryBreaks": {"A2": {"Oslo": false}}}},
+        {"do": {"defineName": {"name": "Cities", "refersTo": "=$E$1"}}, "expect": {"entryBreaks": {"A2": {"tokyo": true, "Paris": false}}, "choices": {"A3": [["Paris", "Paris", "General"]]}}},
+        {"undo": "last", "expect": {"entryBreaks": {"A2": {"tokyo": false, "Paris": true}}}},
+        {"do": {"deleteName": {"name": "Cities"}}, "expect": {"entryBreaks": {"A2": {"tokyo": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §2 (SH-245): a Conditional Format reads a name, as a number compared with and in a Formula, and is judged again when the name changes",
+      "steps": [
+        {"do": {"enter": {"A1": "5", "A2": "15", "A3": "25", "C1": "10"}}},
+        {"do": {"defineName": {"name": "Limit", "refersTo": "=$C$1"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A3"], "when": {"kind": "cell", "operator": "greaterThan", "first": "=Limit"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A3": ["A2", "A3"]}}},
+        {"do": {"enter": {"C1": "20"}}, "expect": {"looked": {"A1:A3": ["A3"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A3"], "when": {"kind": "formula", "formula": "=A1<Limit*Share"}, "look": {"fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A3": []}}},
+        {"do": {"defineName": {"name": "Share", "refersTo": "=0.5"}}, "expect": {"looked": {"A1:A3": ["A1"]}}},
+        {"do": {"defineName": {"name": "Share", "refersTo": "=1"}}, "expect": {"looked": {"A1:A3": ["A1", "A2"]}}},
+        {"undo": "last", "expect": {"looked": {"A1:A3": ["A1"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0832 §1 (SH-134): a name that stands for a LAMBDA is called as a function, reads the cells it names, and is stored in the case it is defined in",
+      "steps": [
+        {"do": {"enter": {"C1": "0.1", "A1": "200"}}},
+        {"do": {"defineName": {"name": "WithTax", "refersTo": "=LAMBDA(x,x*(1+$C$1))"}}},
+        {"do": {"enter": {"B1": "=withtax(A1)", "B2": "=SUM(MAP(A1:A1,WithTax))", "B3": "=WithTax(1,2)", "B4": "=WithTax"}}, "expect": {"values": {"B1": 220.00000000000003, "B2": 220.00000000000003, "B3": {"error": "#VALUE!"}, "B4": {"error": "#CALC!"}}, "formulas": {"B1": "=WithTax(A1)"}}},
+        {"do": {"enter": {"C1": "0.2"}}, "expect": {"values": {"B1": 240}}},
+        {"do": {"deleteName": {"name": "WithTax"}}, "expect": {"values": {"B1": {"error": "#NAME?"}}}},
+        {"undo": "last", "expect": {"values": {"B1": 240}}}
+      ]
+    }
+  ]
+}

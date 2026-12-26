@@ -452,7 +452,7 @@ public class ExcelCaseTests
 
     private static readonly string[] Read =
     [
-        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "ceiling-math", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "csc", "csch", "date", "datedif", "dates", "day", "days", "degrees", "edate", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "int", "isblank", "iserror", "isna", "isnumber", "istext", "large", "left", "len", "let", "linked-tables", "ln", "log", "log10", "lower", "match", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "references", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "sequence", "sheet-names", "sign", "sin", "sinh", "small", "sort", "sortby", "sqrt", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
+        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "bonds", "calendar", "ceiling-math", "characters", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "coupons", "csc", "csch", "database", "date", "datedif", "dates", "day", "days", "degrees", "delimiters", "depreciation", "distributions", "edate", "engineering", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "grouping", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "information", "int", "integers", "inverses", "irr", "isblank", "iserror", "isna", "isnumber", "istext", "lambda", "large", "left", "len", "let", "linked-tables", "ln", "loans", "log", "log10", "lookup", "lower", "mapping", "match", "matrices", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "patterns", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "rate", "references", "regression", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "securities", "sequence", "sheet-names", "sign", "significance", "sin", "sinh", "small", "sort", "sortby", "splitting", "sqrt", "stacking", "statistics", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "taking", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trimming", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "wrapping", "xirr", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
     ];
 
     [Fact] // ADR-0047: a corpus file no theory reads would be a set of cases that silently never runs
@@ -489,4 +489,97 @@ public class ExcelCaseTests
         Assert.Equal(Enumerable.Range(1, 35), rows.Select(c => c.GetProperty("ticket19Row").GetInt32()).Distinct().Order());
         Assert.All(rows, c => Assert.NotEqual("documented", c.GetProperty("source").GetString()));
     }
+
+    [Theory, MemberData(nameof(Ids), "statistics")] // ADR-0840
+    public void Statistics(string id) => Run("statistics", id);
+
+    [Theory, MemberData(nameof(Ids), "lookup")] // ADR-0840
+    public void Lookup_and_address_answer_as_excel(string id) => Run("lookup", id);
+
+    [Theory, MemberData(nameof(Ids), "information")] // ADR-0840
+    public void The_information_functions_answer_as_excel(string id) => Run("information", id);
+
+    [Theory, MemberData(nameof(Ids), "calendar")] // ADR-0840
+    public void The_calendar_functions_answer_as_excel(string id) => Run("calendar", id);
+
+    [Theory, MemberData(nameof(Ids), "integers")] // ADR-0840
+    public void The_functions_of_whole_numbers_answer_as_excel(string id) => Run("integers", id);
+
+    [Theory, MemberData(nameof(Ids), "engineering")] // ADR-0840
+    public void The_engineering_functions_answer_as_excel(string id) => Run("engineering", id);
+
+    [Theory, MemberData(nameof(Ids), "matrices")] // ADR-0840
+    public void The_matrix_functions_answer_as_excel(string id) => Run("matrices", id);
+
+    [Theory, MemberData(nameof(Ids), "characters")] // ADR-0840
+    public void The_text_functions_answer_as_excel(string id) => Run("characters", id);
+
+    [Theory, MemberData(nameof(Ids), "database")] // ADR-0840
+    public void The_database_functions_answer_as_excel(string id) => Run("database", id);
+
+    [Theory, MemberData(nameof(Ids), "regression")] // ADR-0840
+    public void The_regressions_answer_as_excel(string id) => Run("regression", id);
+
+    [Theory, MemberData(nameof(Ids), "distributions")] // ADR-0841
+    public void The_distributions_answer_as_Excel(string id) => Run("distributions", id);
+
+    [Theory, MemberData(nameof(Ids), "inverses")] // ADR-0841
+    public void The_inverses_of_the_distributions_answer_as_Excel(string id) => Run("inverses", id);
+
+    [Theory, MemberData(nameof(Ids), "significance")] // ADR-0841
+    public void The_tests_of_significance_answer_as_Excel(string id) => Run("significance", id);
+
+    [Theory, MemberData(nameof(Ids), "stacking")] // ADR-0840
+    public void Stacking(string id) => Run("stacking", id);
+
+    [Theory, MemberData(nameof(Ids), "taking")] // ADR-0840
+    public void Taking(string id) => Run("taking", id);
+
+    [Theory, MemberData(nameof(Ids), "wrapping")] // ADR-0840
+    public void Wrapping(string id) => Run("wrapping", id);
+
+    [Theory, MemberData(nameof(Ids), "trimming")] // ADR-0840
+    public void Trimming(string id) => Run("trimming", id);
+
+    [Theory, MemberData(nameof(Ids), "delimiters")] // ADR-0842
+    public void Delimiters(string id) => Run("delimiters", id);
+
+    [Theory, MemberData(nameof(Ids), "splitting")] // ADR-0842
+    public void Splitting(string id) => Run("splitting", id);
+
+    [Theory, MemberData(nameof(Ids), "patterns")] // ADR-0842
+    public void Patterns(string id) => Run("patterns", id);
+
+    [Theory, MemberData(nameof(Ids), "irr")] // ADR-0844
+    public void Irr(string id) => Run("irr", id);
+
+    [Theory, MemberData(nameof(Ids), "xirr")] // ADR-0844
+    public void Xirr(string id) => Run("xirr", id);
+
+    [Theory, MemberData(nameof(Ids), "rate")] // ADR-0844
+    public void Rate(string id) => Run("rate", id);
+
+    [Theory, MemberData(nameof(Ids), "loans")] // ADR-0844
+    public void Loans(string id) => Run("loans", id);
+
+    [Theory, MemberData(nameof(Ids), "depreciation")] // ADR-0844
+    public void Depreciation(string id) => Run("depreciation", id);
+
+    [Theory, MemberData(nameof(Ids), "coupons")] // ADR-0844
+    public void Coupons(string id) => Run("coupons", id);
+
+    [Theory, MemberData(nameof(Ids), "bonds")] // ADR-0844
+    public void Bonds(string id) => Run("bonds", id);
+
+    [Theory, MemberData(nameof(Ids), "securities")] // ADR-0844
+    public void Securities(string id) => Run("securities", id);
+
+    [Theory, MemberData(nameof(Ids), "lambda")] // ADR-0845
+    public void Lambda(string id) => Run("lambda", id);
+
+    [Theory, MemberData(nameof(Ids), "mapping")] // ADR-0845
+    public void Mapping(string id) => Run("mapping", id);
+
+    [Theory, MemberData(nameof(Ids), "grouping")] // ADR-0846
+    public void Grouping(string id) => Run("grouping", id);
 }

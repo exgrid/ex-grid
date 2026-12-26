@@ -43,6 +43,9 @@ public static class PivotCommandIds
     /// <summary>Open Value Field Settings….</summary>
     public const string ValueFieldSettings = "value-field-settings";
 
+    /// <summary>Open Conditional Formatting… (ADR-0913).</summary>
+    public const string ConditionalFormats = "conditional-formats";
+
     /// <summary>Order the field's Items A to Z.</summary>
     public const string SortAscending = "sort-ascending";
 
@@ -55,14 +58,60 @@ public static class PivotCommandIds
     /// <summary>Open Label Filters… (ADR-0641).</summary>
     public const string LabelFilters = "label-filters";
 
+    /// <summary>Open Date Filters…, for a field of dates (ADR-0882).</summary>
+    public const string DateFilters = "date-filters";
+
     /// <summary>Open Value Filters… (ADR-0641).</summary>
     public const string ValueFilters = "value-filters";
 
     /// <summary>Open Top 10… (ADR-0641).</summary>
     public const string Top10 = "top-10";
 
-    /// <summary>Take the field's Hidden Items, Label Filter or Value Filter away (ADR-0641).</summary>
+    /// <summary>Take the field's Hidden Items, Label Filter, Date Filter and Value Filter away (ADR-0641).</summary>
     public const string ClearFilter = "clear-filter";
+
+    /// <summary>The Layout menu's Allow One Filter per Field (ADR-0882).</summary>
+    public const string OneFilterPerField = "one-filter-per-field";
+
+    /// <summary>The Layout menu's Allow Multiple Filters per Field (ADR-0882).</summary>
+    public const string MultipleFiltersPerField = "multiple-filters-per-field";
+
+    /// <summary>Show the field's slicer above the report (ADR-0881).</summary>
+    public const string AddSlicer = "add-slicer";
+
+    /// <summary>Take the field's slicer away; its filter stays (ADR-0881).</summary>
+    public const string RemoveSlicer = "remove-slicer";
+
+    /// <summary>Show a timeline of a field of dates above the report (ADR-0883).</summary>
+    public const string AddTimeline = "add-timeline";
+
+    /// <summary>Take the field's timeline away; its filter stays (ADR-0883).</summary>
+    public const string RemoveTimeline = "remove-timeline";
+
+    /// <summary>Show Items with No Data (ADR-0885), offered while the field shows only Items with data.</summary>
+    public const string ShowItemsWithNoData = "show-items-with-no-data";
+
+    /// <summary>Hide Items with No Data (ADR-0885), offered while the field shows them.</summary>
+    public const string HideItemsWithNoData = "hide-items-with-no-data";
+
+    /// <summary>Empty Cells… (ADR-0885), in the Layout menu.</summary>
+    public const string EmptyCells = "empty-cells";
+
+    /// <summary>Reports ▾ (ADR-0887), on the Pivot Toolbar.</summary>
+    public const string SavedReports = "saved-reports";
+
+    /// <summary>Save Report As… (ADR-0887), in the menu of Saved Reports.</summary>
+    public const string SaveReportAs = "save-report-as";
+
+    /// <summary>Delete of the Saved Report on screen (ADR-0887), in the menu of Saved Reports.</summary>
+    public const string DeleteReport = "delete-report";
+
+    /// <summary>Open Group…: a field's numbers in ranges, or its dates by years, quarters, months, days, hours, minutes
+    /// and seconds (ADR-0783).</summary>
+    public const string Group = "group";
+
+    /// <summary>Take the field's groups away (ADR-0783).</summary>
+    public const string Ungroup = "ungroup";
 
     /// <summary>Expand every Item of the field.</summary>
     public const string ExpandField = "expand-field";

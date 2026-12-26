@@ -5,6 +5,49 @@
 <p>
     <button @onclick="() => Load(LatticeTables.LatticeSpec)">The lattice</button>
     <button @onclick="() => Load(LatticeTables.SurfaceSpec)">A 3D surface</button>
+    <button @onclick="() => Load(LatticeTables.ContourSpec)">A contour map</button>
+    <button @onclick="() => Load(LatticeTables.ComparedSpec)">A surface against yesterday's</button>
+    <button @onclick="() => Load(LatticeTables.LimitSpec)">A limit in percent</button>
+    <button @onclick="() => Load(LatticeTables.DesksSpec)">A line a desk</button>
+    <button @onclick="() => Load(LatticeTables.ForecastSpec)">A forecast</button>
+    <button @onclick="() => Load(LatticeTables.LabelsSpec)">Values on the lines</button>
+    <button @onclick="() => Load(LatticeTables.StackSpec)">Stacks and their totals</button>
+    <button @onclick="() => Load(LatticeTables.AreasSpec)">Stacked areas</button>
+    <button @onclick="() => Load(LatticeTables.SharesSpec)">Shares</button>
+    <button @onclick="() => Load(LatticeTables.PieSpec)">A pie</button>
+    <button @onclick="() => Load(LatticeTables.DonutsSpec)">A donut a currency</button>
+    <button @onclick="() => Load(LatticeTables.TreemapSpec)">A treemap</button>
+    <button @onclick="() => Load(LatticeTables.SankeySpec)">A Sankey diagram</button>
+    <button @onclick="() => Load(LatticeTables.ChordSpec)">A chord diagram</button>
+    <button @onclick="() => Load(LatticeTables.FunnelSpec)">A funnel</button>
+    <button @onclick="() => Load(LatticeTables.OrganizationSpec)">An organization chart</button>
+    <button @onclick="() => Load(LatticeTables.NetworkSpec)">A network</button>
+    <button @onclick="() => Load(LatticeTables.SidesSpec)">Puts and calls</button>
+    <button @onclick="() => Load(LatticeTables.BinsSpec)">A histogram</button>
+    <button @onclick="() => Load(LatticeTables.ParetoSpec)">A Pareto chart</button>
+    <button @onclick="() => Load(LatticeTables.NoRowSpec)">No row means zero</button>
+    <button @onclick="() => Load(LatticeTables.HeatSpec)">A heat map</button>
+    <button @onclick="() => Load(LatticeTables.BoxSpec)">A box plot</button>
+    <button @onclick="() => Load(LatticeTables.ViolinSpec)">A violin plot</button>
+    <button @onclick="() => Load(LatticeTables.BookSpec)">A row on many columns</button>
+    <button @onclick="() => Load(LatticeTables.PairsSpec)">A dumbbell chart</button>
+    <button @onclick="() => Load(LatticeTables.BulletSpec)">Each desk against its limit</button>
+    <button @onclick="() => Load(LatticeTables.GaugeSpec)">A dial a desk</button>
+    <button @onclick="() => Load(LatticeTables.RadarSpec)">A radar chart</button>
+    <button @onclick="() => Load(LatticeTables.MapSpec)">A map</button>
+    <button @onclick="() => Load(LatticeTables.TaskSpec)">A plan of work</button>
+    <button @onclick="() => Load(LatticeTables.RegionsSpec)">Countries in their regions</button>
+    <button @onclick="() => Load(LatticeTables.DrillSpec)">Regions that open</button>
+    <button @onclick="() => Load(LatticeTables.TargetSpec)">A target and a floor</button>
+    <button @onclick="() => Load(LatticeTables.EventsSpec)">What happened that year</button>
+    <button @onclick="() => Load(LatticeTables.MorningSpec)">A morning's fills</button>
+    <button @onclick="() => Load(LatticeTables.IndicatorsSpec)">Prices with indicators</button>
+    <button @onclick="() => Load(LatticeTables.BricksSpec)">Prices as bricks</button>
+    <button @onclick="() => Load(LatticeTables.DepthSpec)">An order book</button>
+    <button @onclick="() => Load(LatticeTables.FarSpec)">One value far from the others</button>
+    <button @onclick="() => Load(LatticeTables.MonthsSpec)">Months over their year</button>
+    <button @onclick="() => Load(LatticeTables.RatiosSpec)">Forty years by their ratios</button>
+    <button @onclick="() => Load(LatticeTables.MarkedSpec)">What to look at</button>
     <button @onclick="() => Load(LatticeTables.NumbersSpec)">A spec with numbers in it</button>
 </p>
 <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
@@ -17,15 +60,28 @@
     {
         <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" />
     }
-    else if (_answer.Reading is { } reading)
+    else if (Shown is { } reading)
     {
-        <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380" />
+        <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380"
+                     Opened="_opened" OnOpenedChanged="Open" Range="_range" OnRangeChanged="Narrow" Sketches="reading.Sketches" />
     }
 </div>
 
 @code {
     private string _spec = LatticeTables.LatticeSpec;
     private ChartSpecAnswer _answer = ChartSpec.Answer(LatticeTables.LatticeSpec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+
+    private IReadOnlyList<string> _opened = [];
+    // Where the chart stands: the period its spec opens it at, if it names one, until the user narrows it (ADR-0939).
+    private ChartRange? _range;
+
+    // The chart that stands where the user has gone into a bar, of a spec whose axis names a drill (ADR-0937).
+    private ChartSpecReading? Shown =>
+        _opened.Count == 0 ? _answer.Reading : ChartSpec.Read(_spec, LatticeTables.Lookup, _opened);
+
+    private void Open(IReadOnlyList<string> opened) => _opened = opened;
+
+    private void Narrow(ChartRange? range) => _range = range;
 
     private void Load(string spec)
     {
@@ -34,5 +90,10 @@
     }
 
     // What the tool answers the AI: the refusal, or the chart said in words. A refused spec leaves no chart.
-    private void Draw() => _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+    private void Draw()
+    {
+        _opened = [];
+        _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+        _range = _answer.Reading?.Shows is { } period ? ChartRange.Last(period) : null;
+    }
 }

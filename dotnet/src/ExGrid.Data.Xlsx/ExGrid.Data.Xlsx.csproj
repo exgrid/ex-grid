@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- Single-target net10.0; newer runtimes load it as-is (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <Description>The cells of an .xlsx workbook read and written as a stream, with no dependency: the workbook's sheets, shared strings, cells with their Formulas, the styles a sheet carries and the theme's colours, read part by part with every file it cannot read faithfully refused by name. Ships at the same version as ExGrid.Data and depends on exactly that version.</Description>
+    <Description>The cells of an .xlsx workbook read and written as a stream, with no dependency: the workbook's sheets, shared strings, cells with their Formulas, the styles a sheet carries and the theme's colours, read part by part with every file it cannot read faithfully refused by name. A table, such as an ExGrid grid's whole result, is written as a workbook in one call. A worksheet is read into a Snapshot, for ExPivot and ExBoard, under a declared Schema. Ships at the same version as ExGrid.Data and depends on exactly that version.</Description>
     <PackageTags>snapshot;xlsx;excel;spreadsheet;openxml;workbook</PackageTags>
     <!-- Trimmable, as ExGrid.Data is (ADR-0064): an application that only reads publishes without
          the writer. It also turns the trim analysers on. -->
@@ -15,9 +15,21 @@
 
   <ItemGroup>
     <!-- The one direction there is (ADR-0330 §2): this package sits beside ExGrid.Data.Arrow and
-         references ExGrid.Data, whose Snapshot a worksheet will be read into (an ADR of its own);
+         references ExGrid.Data, whose Snapshot a worksheet is read into (ADR-1002);
          nothing in ExGrid.Data knows it exists. -->
     <ProjectReference Include="..\ExGrid.Data\ExGrid.Data.csproj" />
+  </ItemGroup>
+
+  <!-- What a row's value is in a file (ADR-1004): compiled into each package that writes one. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Exports\*.cs" LinkBase="Exports" />
+    <Using Include="ExGrid.Exports" />
+    <!-- The family's own reading of a decimal and a date, the same on every .NET (ADR-0560), and which number formats show a
+         date: what a worksheet is read into a Snapshot by (ADR-1002). -->
+    <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
+    <Using Include="ExGrid.Readings" />
+    <Compile Include="..\Shared\Workbooks\*.cs" LinkBase="Workbooks" />
+    <Using Include="ExGrid.Workbooks" />
   </ItemGroup>
 
   <ItemGroup>

@@ -7,7 +7,7 @@ import { drawnVersionAttribute } from '@ex-grid/blazor-shared';
 import { pivotItemKeyId, textItemKey } from '@ex-grid/pivot-engine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotItemFilterView, PivotMenuSlotContext, PivotMenuView, PivotPartRef, PivotReportFiltersSlotContext,
-    PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
+    PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
 } from '@ex-grid/pivot';
 import type { DotNetHandle } from '../src/dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type PivotRazorSlotName } from '../src/razor-pivot-slots';
@@ -22,7 +22,7 @@ class FakeDotNet implements DotNetHandle {
 }
 
 // No grid stands: nothing is held or ordered, as over an empty report.
-const noGrids: PivotGrids = { gridAround: () => undefined, holdSettled: () => () => undefined };
+const noGrids: PivotGrids = { gridAround: () => undefined, holdSettled: () => () => undefined, returnKeyboard: () => undefined };
 
 function rendered(markup: string, version: number): HTMLElement {
     const holder = document.createElement('div');
@@ -56,7 +56,7 @@ function toolbarOf(pressed: string[], handed: Map<string, HTMLElement | null>): 
     const ref = (name: string): PivotPartRef => element => { handed.set(name, element); };
     return {
         view: () => view, subscribe: () => () => undefined, label: id => id,
-        toggleLayoutMenu: () => { pressed.push('layout'); }, refresh: () => { pressed.push('refresh'); },
+        toggleReportsMenu: () => { pressed.push('reports'); }, toggleLayoutMenu: () => { pressed.push('layout'); }, refresh: () => { pressed.push('refresh'); },
         toggleFieldList: () => { pressed.push('field-list'); },
         control: name => ref(`control:${name}`), anchor: name => ref(`anchor:${name}`),
     };
@@ -83,6 +83,20 @@ function entryOf(area: 'rows' | 'values', index: number, caption: string, menuOp
         menuOpen, dragging: false, dropBefore: false, dropIndex: index,
     };
 }
+
+function choice(value: string, label: string): { readonly value: string; readonly label: string; readonly enabled: boolean } {
+    return { value, label, enabled: true };
+}
+
+const formatsView = (operand: string): PivotConditionalFormatsView => ({
+    title: 'Conditional Formatting: Sum', rulesLabel: 'Rules', rules: [{ key: 'rule-1', label: 'is greater than', selected: true }], none: 'No rules yet.',
+    commands: [{ id: 'new', label: 'New Rule', enabled: true }],
+    rows: [{ id: 'rule-1-condition', label: 'Condition', controls: [
+        { id: 'rule-1-comparison', label: 'Condition', kind: 'choice', value: 'greaterThan', choices: [{ value: 'greaterThan', label: 'is greater than' }, { value: 'equals', label: 'equals' }] },
+        { id: 'rule-1-operand', label: 'Number', kind: 'number', value: operand }, { id: 'rule-1-fill', label: 'Fill color', kind: 'colour', value: '#FFC7CE' },
+        { id: 'rule-1-bold', label: 'Bold', kind: 'check', value: true },
+    ] }],
+});
 
 describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2: the toolbar\'s presses run its callbacks, and its controls and anchors are handed in by name and back as it goes', () => {
@@ -114,7 +128,7 @@ describe('ExPivot\'s Razor slots', () => {
         const slots = new RazorPivotSlots(new FakeDotNet(), { pivot: ['toolbar'], grid: [] }, noGrids);
         mountOf(slots, 'toolbar')(slotted(), toolbarOf([], new Map()));
         expect(() => { slots.rendered(1, 1, rendered('<button data-ex-pivot-control="export">Export</button>', 1)); })
-            .toThrow('The toolbar\'s Razor names \'export\', which is none of layout, refresh, field-list.');
+            .toThrow('The toolbar\'s Razor names \'export\', which is none of reports, layout, refresh, field-list.');
         slots.dispose();
     });
 
@@ -237,7 +251,8 @@ describe('ExPivot\'s Razor slots', () => {
             label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => undefined, cancel: () => undefined, innerPopupChanged: () => undefined,
             setCaption: text => { change({ caption: text }); },
             setAggregation: aggregation => { change({ aggregation, caption: aggregation === 'count' ? 'Count of Amount' : 'Sum of Amount' }); },
-            setShowValuesAs: () => undefined, setNumberFormat: text => { change({ numberFormat: text }); },
+            setShowValuesAs: () => undefined, setBaseField: field => { change({ baseField: field, baseItem: 'previous' }); }, setBaseItem: item => { change({ baseItem: item }); },
+            setNumberFormat: text => { change({ numberFormat: text }); },
         };
         mountOf(slots, 'valueFieldSettings')(slotted(), panel);
         const contents = rendered(
@@ -258,6 +273,190 @@ describe('ExPivot\'s Razor slots', () => {
         const sent = dotnet.calls.filter(call => call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args[2])) as { caption: string });
         expect(sent.length).toBeGreaterThan(0);
         expect(sent.every(each => each.caption === 'Sum of Amount')).toBe(true);
+        slots.dispose();
+    });
+
+    it('ADR-0780: Value Field Settings… hands the Base Field and the Base Item over where the calculation takes them, and each is chosen in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['valueFieldSettings'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const plain: PivotValueFieldSettingsView = {
+            sourceCaption: 'Amount', caption: 'Sum of Amount', aggregation: 'sum', aggregations: [], showValuesAs: 'noCalculation', showValuesAsChoices: [],
+            numberFormat: '', numberFormatPlaceholder: 'General', sample: '1234.5',
+        };
+        let view = plain;
+        const change = (next: PivotValueFieldSettingsView): void => {
+            view = next;
+            for (const listener of listeners) listener();
+        };
+        const heard: string[] = [];
+        const panel: PivotValueFieldSettingsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => undefined, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setCaption: () => undefined, setAggregation: () => undefined, setShowValuesAs: () => undefined, setNumberFormat: () => undefined,
+            setBaseField: field => { heard.push(`field ${field}`); }, setBaseItem: item => { heard.push(`item ${item}`); },
+        };
+        mountOf(slots, 'valueFieldSettings')(slotted(), panel);
+        change({
+            ...plain, showValuesAs: 'differenceFrom', baseField: 'Desk', baseFields: [choice('Region', 'Region'), choice('Desk', 'Desk')],
+            baseItem: 'text:FX', baseItems: [choice('previous', '(previous)'), choice('text:FX', 'FX')], baseItemNote: 'Loading…',
+        });
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => String(call.args.at(-1)));
+        expect(sent.some(json => json.includes('"baseField":null,"baseItem":null'))).toBe(true);
+        expect(sent.at(-1)).toContain('"baseField":{"label":"base-field","chosen":"Desk","choices":[{"value":"Region","label":"Region","enabled":true,"reason":null},{"value":"Desk","label":"Desk","enabled":true,"reason":null}],"note":null}');
+        expect(sent.at(-1)).toContain('"baseItem":{"label":"base-item","chosen":"text:FX","choices":[{"value":"previous","label":"(previous)","enabled":true,"reason":null},{"value":"text:FX","label":"FX","enabled":true,"reason":null}],"note":"Loading…"}');
+        const contents = rendered(
+            '<input data-ex-pivot-text="caption"><input data-ex-pivot-text="number-format">'
+            + '<select data-ex-pivot-choice="base-field"><option value="Region">Region</option></select><select data-ex-pivot-choice="base-item"><option value="previous">(previous)</option></select>', 1);
+        slots.rendered(1, 1, contents);
+        for (const select of contents.querySelectorAll('select')) select.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(heard).toEqual(['field Region', 'item previous']);
+        slots.dispose();
+    });
+
+    it('ADR-0783: Group… crosses as its draft with the boxes as they opened, and what the pivot fills in once it knows it is written in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['group'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotGroupView = {
+            title: 'Grouping (Date)', dates: true, boundType: 'date', startLabel: 'Starting at', start: '', endLabel: 'Ending at', end: '', byLabel: 'By', width: '',
+            units: [{ label: 'Days', chosen: false }, { label: 'Months', chosen: true }], daysLabel: 'Number of days', days: '1', daysEnabled: false, note: 'Loading…',
+        };
+        const change = (next: PivotGroupView): void => {
+            view = next;
+            for (const listener of listeners) listener();
+        };
+        const panel: PivotGroupSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setStart: text => { heard.push(`start ${text}`); }, setEnd: text => { heard.push(`end ${text}`); }, setWidth: text => { heard.push(`width ${text}`); },
+            setUnit: (index, chosen) => { heard.push(`unit ${String(index)} ${String(chosen)}`); }, setDays: text => { heard.push(`days ${text}`); },
+        };
+        mountOf(slots, 'group')(slotted(), panel);
+        const contents = rendered(
+            '<input type="date" data-ex-pivot-first data-ex-pivot-text="start"><input type="date" data-ex-pivot-text="end">'
+            + '<label data-ex-pivot-item="0"><input type="checkbox"></label><label data-ex-pivot-item="1"><input type="checkbox" checked></label>'
+            + '<input data-ex-pivot-text="days" value="1"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = (name: string): HTMLInputElement => {
+            const found = contents.querySelector<HTMLInputElement>(`[data-ex-pivot-text="${name}"]`);
+            if (found === null) throw new Error(`No box '${name}'.`);
+            return found;
+        };
+        const { note, ...known } = view;
+        expect(note).toBe('Loading…');
+        change({ ...known, start: '2026-01-05', end: '2026-12-24' });
+        expect([box('start').value, box('end').value]).toEqual(['2026-01-05', '2026-12-24']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['start'], each['note']])).toEqual([['', 'Loading…'], ['', null]]);
+        expect(sent.at(-1)).toMatchObject({ units: [{ label: 'Days', chosen: false }, { label: 'Months', chosen: true }], daysEnabled: false, refusal: null, words: { label: 'group', ok: 'ok', cancel: 'cancel' } });
+
+        box('end').value = '2026-06-30';
+        box('end').dispatchEvent(new Event('input', { bubbles: true }));
+        for (const unit of contents.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) unit.click();
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['end 2026-06-30', 'unit 0 true', 'unit 1 false', 'apply']);
+        slots.dispose();
+    });
+
+    it('ADR-0885 (PV-90): Empty Cells… crosses with the text it opened with, its refusal with each draw, and what is typed goes to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['emptyCells'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotEmptyCellsView = { title: 'Empty Cells', textLabel: 'For empty cells show', text: '-' };
+        const panel: PivotEmptyCellsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setText: text => {
+                heard.push(text);
+                view = { ...view, text, refusal: 'One line.' };
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'emptyCells')(slotted(), panel);
+        const contents = rendered('<input data-ex-pivot-first data-ex-pivot-text="text" value="-"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = contents.querySelector('input');
+        if (box === null) throw new Error('No box.');
+        box.value = '0';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['0', 'apply']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['text'], each['refusal']])).toEqual([['-', null], ['-', 'One line.']]);
+        expect(sent[0]).toMatchObject({ title: 'Empty Cells', textLabel: 'For empty cells show', words: { label: 'empty-cells', ok: 'ok', cancel: 'cancel' } });
+        slots.dispose();
+    });
+
+    it('ADR-0913 (PV-117): Conditional Formatting… crosses as its rules and controls, and a press, a number, a choice and a tick go to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['conditionalFormats'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: unknown[] = [];
+        let view = formatsView('');
+        const panel: PivotConditionalFormatsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            select: key => { heard.push(key); }, press: command => { heard.push(command); },
+            set: (id, value) => {
+                heard.push([id, value]);
+                if (id !== 'rule-1-operand') return;
+                view = formatsView(String(value));
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'conditionalFormats')(slotted(), panel);
+        const contents = rendered('<button data-ex-pivot-press="rule-1" data-ex-pivot-first>r</button><button data-ex-pivot-press="new">n</button>'
+            + '<select data-ex-pivot-choice="rule-1-comparison"><option value="greaterThan"></option><option value="equals"></option></select>'
+            + '<input data-ex-pivot-text="rule-1-operand"><input type="color" data-ex-pivot-text="rule-1-fill"><input type="checkbox" data-ex-pivot-item="0" checked>', 1);
+        slots.rendered(1, 1, contents);
+        for (const button of contents.querySelectorAll('button')) button.click();
+        const select = contents.querySelector('select');
+        const [operand, fill, bold] = contents.querySelectorAll('input');
+        if (select === null || operand === undefined || fill === undefined || bold === undefined) throw new Error('The controls stand.');
+        expect(fill.value).toBe('#ffc7ce');
+        select.value = 'equals';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        operand.value = '5';
+        operand.dispatchEvent(new Event('input', { bubbles: true }));
+        bold.click();
+        expect(heard).toEqual(['rule-1', 'new', ['rule-1-comparison', 'equals'], ['rule-1-operand', '5'], ['rule-1-bold', false]]);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent[0]).toMatchObject({
+            title: 'Conditional Formatting: Sum', words: { label: 'conditional-formats' }, refusal: null,
+            rows: [{ controls: [{ kind: 'choice', value: 'greaterThan', item: null }, { kind: 'number', value: '', choices: [] }, { kind: 'colour', value: '#ffc7ce' }, { kind: 'check', value: null, item: 0, checked: true }] }],
+        });
+        slots.dispose();
+    });
+
+    it('ADR-0887 (PV-98): Save Report As… crosses with the name it opened with and what the name would replace, and what is typed goes to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['saveReport'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotSaveReportView = { title: 'Save Report', nameLabel: 'Report name', name: 'By desk', note: '“By desk” will be replaced.' };
+        const panel: PivotSaveReportSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setName: name => {
+                heard.push(name);
+                view = { title: 'Save Report', nameLabel: 'Report name', name };
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'saveReport')(slotted(), panel);
+        const contents = rendered('<input data-ex-pivot-first data-ex-pivot-text="name" value="By desk"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = contents.querySelector('input');
+        if (box === null) throw new Error('No box.');
+        box.value = 'Mine';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['Mine', 'apply']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['name'], each['note'], each['refusal']])).toEqual([['By desk', '“By desk” will be replaced.', null], ['By desk', null, null]]);
         slots.dispose();
     });
 
@@ -302,9 +501,11 @@ describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2, ADR-0061: the Field List\'s search, ticks, presses and drags reach the pane in the browser, against the entries drawn', () => {
         const heard: string[] = [];
         const listeners = new Set<() => void>();
+        const regionField = { name: 'Region', key: 'field:Region', caption: 'Region', placed: true, filtered: false, dragging: false };
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [{ name: 'Region', key: 'field:Region', caption: 'Region', placed: true, filtered: false, dragging: false }],
+            fields: [regionField],
+            rows: [{ level: 1, folder: { key: 'folder:["Where"]', name: 'Where', open: true, toggles: true, inUse: true, used: '1/1', usedLabel: '1 of 1 fields in the report' } }, { level: 2, field: regionField }],
             dragCaption: 'Drag',
             areas: [
                 { area: 'rows', title: 'Rows', entries: [entryOf('rows', 0, 'Region'), entryOf('rows', 1, 'Desk', true)], end: 2, dropTarget: false },
@@ -316,7 +517,7 @@ describe('ExPivot\'s Razor slots', () => {
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
             setSearch: text => { heard.push(`search ${text}`); view = { ...view, search: text }; },
-            toggle: field => { heard.push(`toggle ${field}`); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            toggle: field => { heard.push(`toggle ${field}`); }, toggleFolder: key => { heard.push(`toggle ${key}`); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => { heard.push('close'); }, update: () => { heard.push('update'); },
             startDrag: (_event, subject) => { heard.push(`start ${JSON.stringify(subject)}`); }, dragOver: () => { heard.push('over'); },
             dragEnter: (area, index) => { heard.push(`enter ${area} ${String(index)}`); }, drop: (_event, area, index) => { heard.push(`drop ${area} ${String(index)}`); },
@@ -328,7 +529,7 @@ describe('ExPivot\'s Razor slots', () => {
         mountOf(slots, 'fieldList')(slotted(), list);
         const contents = rendered(
             '<button data-ex-pivot-press="close">Hide</button><div data-ex-pivot-text="search" data-ex-pivot-control="search"><input></div>'
-            + '<div data-ex-pivot-fields=""><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" checked data-ex-pivot-control="field:Region"></div></div>'
+            + '<div data-ex-pivot-fields=""><button data-ex-pivot-press=\'folder:["Where"]\' class="folder">Where</button><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" checked data-ex-pivot-control="field:Region"></div></div>'
             + '<div data-ex-pivot-area="rows">'
             + '<div data-ex-pivot-entry="entry:rows:0" draggable="true"><button data-ex-pivot-press="entry:rows:0" data-ex-pivot-control="entry:rows:0">Region</button><span data-ex-pivot-anchor="entry:rows:0"></span></div>'
             + '<div data-ex-pivot-entry="entry:rows:1" draggable="true"><button data-ex-pivot-press="entry:rows:1" data-ex-pivot-control="entry:rows:1">Desk</button><span data-ex-pivot-anchor="entry:rows:1"><input type="checkbox" class="placed"></span></div>'
@@ -359,6 +560,7 @@ describe('ExPivot\'s Razor slots', () => {
         at('[data-ex-pivot-defer] input').click();
         at('[data-ex-pivot-press="entry:rows:0"]').click();
         at('[data-ex-pivot-press="close"]').click();
+        at('.folder').click();
         // A tick in what the pivot placed in an entry's anchor is that part's, not the pane's.
         at('.placed').click();
         at('[data-ex-pivot-entry="entry:values:0"]').dispatchEvent(new DragEvent('dragstart', { bubbles: true }));
@@ -367,7 +569,7 @@ describe('ExPivot\'s Razor slots', () => {
         at('[data-ex-pivot-area="rows"]').dispatchEvent(new DragEvent('drop', { bubbles: true }));
         at('[data-ex-pivot-fields]').dispatchEvent(new DragEvent('drop', { bubbles: true }));
         expect(heard).toEqual([
-            'search Re', 'toggle Region', 'defer true', 'menu rows 0', 'close',
+            'search Re', 'toggle Region', 'defer true', 'menu rows 0', 'close', 'toggle folder:["Where"]',
             'start {"entry":{"area":"values","index":0}}', 'enter rows 0', 'over', 'drop rows 2', 'drop on list',
         ]);
 
@@ -411,13 +613,13 @@ describe('ExPivot\'s Razor slots', () => {
         const listeners = new Set<() => void>();
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [], dragCaption: 'Drag',
+            fields: [], rows: [], dragCaption: 'Drag',
             areas: [{ area: 'values', title: 'Values', entries: [], end: 0, dropTarget: false }],
             dropRemoves: false, defer: { label: 'Defer', ticked: false }, update: { label: 'Update', enabled: false },
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,
@@ -448,13 +650,13 @@ describe('ExPivot\'s Razor slots', () => {
         const listeners = new Set<() => void>();
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [], dragCaption: 'Drag',
+            fields: [], rows: [], dragCaption: 'Drag',
             areas: [{ area: 'values', title: 'Values', entries: [], end: 0, dropTarget: false }],
             dropRemoves: false, defer: { label: 'Defer', ticked: false }, update: { label: 'Update', enabled: false },
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,

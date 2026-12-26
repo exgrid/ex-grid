@@ -7,6 +7,8 @@ import { ticksOf } from '@ex-grid/data';
 import { PivotFormatError } from '../errors';
 import { itemKeyOfValue, readRecordValue } from '../items/record-value';
 import { keyIdOf } from '../items/item-key';
+import type { FieldGrouping } from '../groups/grouping';
+import type { PivotFieldGroup } from '../layout/field-group';
 import type { PivotDatePart, PivotFieldType } from '../layout/pivot-enums';
 import { formatDate } from '../text/date-text';
 import { invariantDates, invariantNumbers } from '../text/invariant';
@@ -43,6 +45,9 @@ export interface PivotField {
     readonly datePart?: PivotDatePart;
     /** The field's Order Key. */
     readonly orderKey?: PivotOrderKey;
+    /** The Field Group the field is in a layout (ADR-0783): set by ExPivot on the field a group makes, and by no
+     * declaration. */
+    readonly group?: PivotFieldGroup;
 }
 
 /** A Pivot Field over records in memory: a field and how it is read from one record. */
@@ -206,6 +211,10 @@ export interface FieldMeta {
     readonly field: PivotField;
     /** The declared order, by the Item's {@link keyIdOf}: the first place a value takes. */
     readonly declaredOrder: ReadonlyMap<string, number>;
+    /** The groups its Items are, where the layout groups it (ADR-0783). */
+    readonly grouping?: FieldGrouping;
+    /** Whether the source found every number of a grouped field whole: its ranges are then `0-9` and not `0-10`. */
+    readonly wholeNumbers?: boolean;
 }
 
 /** A field's meta. */

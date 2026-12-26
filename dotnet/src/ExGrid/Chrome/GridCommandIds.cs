@@ -23,7 +23,10 @@ public static class GridCommandIds
     /// <summary>Pins the columns up to this one.</summary>
     public const string Pin = "pin";
 
-    /// <summary>Unpins all columns.</summary>
+    /// <summary>Pins this column and those after it at the right edge (ADR-0857).</summary>
+    public const string PinTrailing = "pin-trailing";
+
+    /// <summary>Unpins all columns, at both edges.</summary>
     public const string Unpin = "unpin";
 
     /// <summary>Sizes the column to fit what the Window holds (ADR-0016).</summary>
@@ -40,6 +43,29 @@ public static class GridCommandIds
     /// <summary>Opens the Column width form, where a width is typed rather than dragged (ADR-0581); enabled only
     /// where a width change is heard. Its words are <see cref="ColumnWidthLabelIds"/>.</summary>
     public const string ColumnWidth = "column-width";
+
+    /// <summary>Groups the rows by the column, inside those they are grouped by already; shown on a grid that hears a
+    /// grouping (ADR-0862).</summary>
+    public const string GroupBy = "group-by";
+
+    /// <summary>Takes the column out of those the rows are grouped by; shown in place of <see cref="GroupBy"/> on one of them
+    /// (ADR-0862).</summary>
+    public const string Ungroup = "ungroup";
+
+    /// <summary>Opens the form of a new Computed Column, after this one (ADR-0894); shown where its answer is heard. The
+    /// form's words are <see cref="ComputedColumnLabelIds"/>.</summary>
+    public const string AddComputedColumn = "add-computed-column";
+
+    /// <summary>Opens the form of this Computed Column (ADR-0894); shown on one, where a change is heard.</summary>
+    public const string EditComputedColumn = "edit-computed-column";
+
+    /// <summary>Asks for this Computed Column to be taken away (ADR-0894); shown on one, where a change is heard, and
+    /// disabled while another Computed Column of the grid reads it.</summary>
+    public const string RemoveComputedColumn = "remove-computed-column";
+
+    /// <summary>Opens the Column Panel, which shows, hides and orders every column in one place; shown where the grid is
+    /// given <c>ColumnChoices</c> (ADR-0856). Its words are <see cref="ColumnPanelLabelIds"/>.</summary>
+    public const string Columns = "columns";
 
     /// <summary>Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click
     /// (ADR-0700 section 10).</summary>
@@ -75,4 +101,21 @@ public static class GridCommandIds
     /// <summary>Clears the Selection's contents, as Delete does (ADR-0054, ADR-0700 section 14). Shown while touch is the
     /// input, on a grid that hears a clear.</summary>
     public const string Clear = "clear";
+
+    /// <summary>Adds rows above the ones selected, on a grid that takes them (ADR-0858).</summary>
+    public const string InsertRowsAbove = "insert-rows-above";
+
+    /// <summary>Adds rows below the ones selected.</summary>
+    public const string InsertRowsBelow = "insert-rows-below";
+
+    /// <summary>Deletes the rows selected, on a grid that takes it.</summary>
+    public const string DeleteRows = "delete-rows";
+
+    /// <summary>Opens the Row height form, where a height is typed (ADR-0871); shown on a grid that hears a row's height.
+    /// Its words are <see cref="RowHeightLabelIds"/>.</summary>
+    public const string RowHeight = "row-height";
+
+    /// <summary>Gives the row back the height it needs, as a double click on its heading's edge does (ADR-0871); shown on
+    /// a grid that hears a row's height.</summary>
+    public const string FitRowHeight = "fit-row-height";
 }

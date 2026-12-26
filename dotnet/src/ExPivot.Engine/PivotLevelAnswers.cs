@@ -184,6 +184,9 @@ internal static class PivotLevelAnswers
     {
         var pass = new AggregationPass(snapshot, bindings, query, keepRows: false, rowsRead, levels: true);
         await slicer.PassAsync(pass.RowCount, pass.Step).ConfigureAwait(false);
+        // It has no cap to pass, and is refused only for a value a grouped field's groups take none of (ADR-0783).
+        if (pass.Refusal is { } refusal)
+            return PivotAnswer.Refused(refusal);
         await pass.CompleteAsync(slicer).ConfigureAwait(false);
         var leaves = await pass.AnswerAsync(sourceVersion, slicer).ConfigureAwait(false);
         return await FromLeavesAsync(query, leaves, slicer).ConfigureAwait(false);
@@ -461,9 +464,9 @@ internal static class PivotLevelAnswers
                 var item = merged.Paths[cell].ItemAt(level);
                 itemOfCell[cell] = item < 0 ? -1 : renumbered[item];
             }
-            axes[level] = new PivotAnswerAxis(axis.Field, [.. items], itemOfCell, count, levels: true);
+            axes[level] = new PivotAnswerAxis(axis.Field, [.. items], itemOfCell, count, levels: true, axis.WholeNumbers);
         }
-        var answerValues = leaves.ValueColumns.Select((v, i) => new PivotAnswerValues(v.Field, merged.Values[i], count)).ToArray();
+        var answerValues = leaves.ValueColumns.Select((v, i) => new PivotAnswerValues(v.Field, merged.Values[i].WithFigures(count), count)).ToArray();
         if (planned.Count == 0)
             return new PivotAnswer(leaves.SourceVersion, axes[..rows.Length], axes[rows.Length..], count, merged.Records, answerValues, levels: true);
         // Each window's parent's cell at the grand total, which places it.

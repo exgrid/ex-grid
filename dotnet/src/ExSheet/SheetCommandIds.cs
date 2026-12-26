@@ -20,6 +20,13 @@ public static class SheetCommandIds
     /// <summary>Deletes the columns the Selection spans (ADR-0046).</summary>
     public const string DeleteColumns = "exsheet.delete-columns";
 
+    /// <summary>Merges each range of the Selection into one Merged Cell (ADR-0877), as <see cref="MergeCellsItem"/>'s Merge Cells
+    /// does. It stands where the Selection holds more than one cell to merge.</summary>
+    public const string MergeCells = "exsheet.merge-cells";
+
+    /// <summary>Unmerges every Merged Cell the Selection reaches (ADR-0877). It stands where there is one.</summary>
+    public const string UnmergeCells = "exsheet.unmerge-cells";
+
     /// <summary>Hides the rows of a Selection of whole rows (ADR-0731), as <c>ExSheet.HideRowsAsync</c> does.</summary>
     public const string HideRows = "exsheet.hide-rows";
 
@@ -40,6 +47,24 @@ public static class SheetCommandIds
 
     /// <summary>Opens the Sort dialog over the Selection's range, or the current region round one cell (ADR-0732).</summary>
     public const string CustomSort = "exsheet.custom-sort";
+
+    /// <summary>Begins a Comment Thread on the Focus's cell, offered where the cell has neither a Note nor a thread (ADR-0776).</summary>
+    public const string NewComment = "exsheet.new-comment";
+
+    /// <summary>Writes a Note on the Focus's cell, offered where the cell has neither a Note nor a thread (ADR-0776).</summary>
+    public const string NewNote = "exsheet.new-note";
+
+    /// <summary>Opens the Comment Thread of the Focus's cell for a reply (ADR-0776).</summary>
+    public const string ReplyToComment = "exsheet.reply-to-comment";
+
+    /// <summary>Takes the Comment Thread of the Focus's cell away, its replies with it (ADR-0776).</summary>
+    public const string DeleteComment = "exsheet.delete-comment";
+
+    /// <summary>Opens the Note of the Focus's cell (ADR-0776).</summary>
+    public const string EditNote = "exsheet.edit-note";
+
+    /// <summary>Takes the Note of the Focus's cell away (ADR-0776).</summary>
+    public const string DeleteNote = "exsheet.delete-note";
 
     /// <summary>Opens Format Cells over the Selection (ADR-0071), as <c>ExSheet.OpenFormatCellsAsync</c> does.</summary>
     public const string FormatCells = "exsheet.format-cells";
@@ -75,9 +100,17 @@ public static class SheetCommandIds
         UnhideRows => "Unhide rows",
         HideColumns => "Hide columns",
         UnhideColumns => "Unhide columns",
+        MergeCells => "Merge cells",
+        UnmergeCells => "Unmerge cells",
         SortAscending => "Sort A to Z",
         SortDescending => "Sort Z to A",
         CustomSort => "Custom Sort…",
+        NewComment => "New Comment",
+        NewNote => "New Note",
+        ReplyToComment => "Reply to Comment",
+        DeleteComment => "Delete Comment",
+        EditNote => "Edit Note",
+        DeleteNote => "Delete Note",
         FormatCells => "Format Cells…",
         SummaryRefused => SheetWords.SummaryRefusedEnglish,
         _ => SheetFindLabelIds.EnglishFor(id) ?? SheetWords.RefusalWords(id),

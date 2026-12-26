@@ -156,7 +156,7 @@
                                aria-invalid="@(number.CodeRefusal is null ? "false" : "true")" />
                         @if (number.CodeRefusal is { } refusal)
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Error">@refusal</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-ex-sheet-refusal">@refusal</MudText>
                         }
                     </label>
                 }
@@ -170,7 +170,20 @@
 
     // ---- Alignment ----
 
-    private RenderFragment AlignmentTab => Select("alignment", View.Labels.Horizontal, View.Alignments);
+    // The horizontal alignment, the cell's Text Placement (ADR-0873), and whether its cells are merged (ADR-0877).
+    private RenderFragment AlignmentTab => __builder =>
+    {
+        <div class="mud-ex-sheet-format-cells-options">
+            @Select("alignment", View.Labels.Horizontal, View.Alignments)
+            @Select("verticalAlignment", View.Labels.Vertical, View.VerticalAlignments)
+            <label class="mud-ex-sheet-script-field">
+                <MudText Typo="Typo.caption">@View.Labels.Indent</MudText>
+                <input type="number" min="0" max="@(global::ExSheet.Engine.TextPlacement.MaxIndent)" required class="mud-ex-sheet-script-input mud-ex-sheet-format-cells-indent" data-ex-format-set="indent" />
+            </label>
+            @Checkbox("wrap", View.Labels.Wrap)
+            @Checkbox("merged", View.Labels.Merge)
+        </div>
+    };
 
     // ---- Font ----
 
@@ -178,17 +191,41 @@
     {
         var font = View.Font;
         <div class="mud-ex-sheet-format-cells-columns">
+            @Listed("fontName", View.Labels.FontName, View.Labels.FontNames, font.Names, font.NameRefusal)
             @Radios("fontStyle", View.Labels.FontStyle, font.Styles, "mud-ex-sheet-format-cells-list")
-            <div class="mud-ex-sheet-format-cells-options">
-                @Select("underline", View.Labels.Underline,
-                    [new("none", View.Labels.UnderlineNone, !font.Underline, true, null), new("single", View.Labels.UnderlineSingle, font.Underline, true, null)])
-                @Checkbox("strikethrough", View.Labels.Strikethrough)
-                @* Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default,
-                   and it shows checked while they are; the script checks it again on an uncheck. *@
-                @Checkbox("normalFont", View.Labels.NormalFont)
-            </div>
+            @Listed("fontSize", View.Labels.FontSize, View.Labels.FontSizes, font.Sizes, font.SizeRefusal)
+        </div>
+        <div class="mud-ex-sheet-script-font-options">
+            @Select("underline", View.Labels.Underline,
+                [new("none", View.Labels.UnderlineNone, !font.Underline, true, null), new("single", View.Labels.UnderlineSingle, font.Underline, true, null)])
+            @Checkbox("strikethrough", View.Labels.Strikethrough)
+            @* Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default,
+               and it shows checked while they are; the script checks it again on an uncheck. *@
+            @Checkbox("normalFont", View.Labels.NormalFont)
         </div>
         @Palette(font.Palette)
+    };
+
+    // A field over the list of what it usually holds, as Excel's Font and Size boxes are (ADR-0875 section 5): both set the one
+    // choice, and the script writes each from the draft.
+    private static RenderFragment Listed(string set, string label, string listLabel, IReadOnlyList<string> offered, string? refusal) => __builder =>
+    {
+        <div class="@($"mud-ex-sheet-script-listed mud-ex-sheet-script-{set}")">
+            <label class="mud-ex-sheet-script-field">
+                <MudText Typo="Typo.caption">@label</MudText>
+                <input type="text" spellcheck="false" class="mud-ex-sheet-script-input" data-ex-format-set="@set" aria-invalid="@(refusal is null ? "false" : "true")" />
+            </label>
+            <select size="5" class="mud-ex-sheet-script-select" data-ex-format-set="@set" aria-label="@listLabel">
+                @foreach (var one in offered)
+                {
+                    <option value="@one">@one</option>
+                }
+            </select>
+            @if (refusal is not null)
+            {
+                <MudText Typo="Typo.caption" Class="mud-ex-sheet-refusal">@refusal</MudText>
+            }
+        </div>
     };
 
     // ---- Protection (ADR-0650 section 9) ----

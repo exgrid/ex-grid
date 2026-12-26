@@ -62,6 +62,6 @@ if (failed) {
 // packages, the React Starter's command and their tooling (coverage's among it): the hosts, layer 3 and the other tools
 // at the root are not linted here. Nor are the Starter's templates, which are an application's files with no project
 // of their own until one is generated: tools/starters/check-react.mjs type-checks and builds each where it is written.
-const result = spawnSync(oxlint, [...flags, '--ignore-pattern', 'tools/lint/fixtures/**', 'packages', 'starters/create/src', 'starters/create/test', 'tools/lint', 'tools/scripts', 'tools/coverage', 'tools/starters'], { cwd: workspace, stdio: 'inherit', shell: process.platform === 'win32' });
+const result = spawnSync(oxlint, [...flags, '--ignore-pattern', 'tools/lint/fixtures/**', 'packages', 'starters/create/src', 'starters/create/test', 'tools/lint', 'tools/scripts', 'tools/coverage', 'tools/test', 'tools/starters'], { cwd: workspace, stdio: 'inherit', shell: process.platform === 'win32' });
 // A run that ended on a signal has no status, and has not passed.
 process.exit(result.status === 0 ? 0 : 1);

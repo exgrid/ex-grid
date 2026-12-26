@@ -26,6 +26,9 @@ import {
 // window: a pointer below the window's edge reaches nothing, and the edge band sits there.
 test.use({ viewport: { width: 1280, height: 1000 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 /**
  * Presses the positions grid's FX cell: the keyboard is that grid's once its root has it. The
  * positions grid is in the Sheet's Pointing Scope (ADR-0058): while the Sheet points, a press on it

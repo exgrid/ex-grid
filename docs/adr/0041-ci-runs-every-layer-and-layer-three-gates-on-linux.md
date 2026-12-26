@@ -71,6 +71,11 @@ before, so nothing reaches `main` or a tag without layer 3 having run on it.)*
   Development, so what changed is how they are built. It was not done for time: on runs
   37244202854 (Debug) and 37244249352 (Release) the suite took 143.5 and 149.2 runner minutes
   and the slowest shard 12.9 and 12.7, the suite's time being the browser's and not the app's.)*
+  *(Since 2026-12-24, [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md):
+  a runner drives four tests at once, each in a lane of its own, and takes a host and a browser whole, or half of
+  the Server host's. The verdict on every job of the run is one job, under the name the React host's had, and a run
+  on a git tree an earlier run judged green judges nothing. A pull request, the queue and `main`'s push are judged in
+  Chrome; Edge runs every test in the daily hunt, the weekly run, a dispatch and a release, its section 7.)*
   - The **observational** specs still only record: each asserts that it measured something and
     never gates on the number (ADR-0026, "performance never gates").
   - The records a run writes — `console.json`, `metrics.json` — and any failure's trace are
@@ -106,10 +111,13 @@ before, so nothing reaches `main` or a tag without layer 3 having run on it.)*
   `tools/coverage/summary.mjs` reports it per product by an explicit list of each product's
   packages, and stops on a package the list does not name. CI runs it in a job of its own,
   beside the `npm test` that stays the gate, and puts the table into the run's summary;
-  coverage slows the CPU-bound property tests, so that run gives each test 30 seconds. The
+  coverage slows the CPU-bound property tests, so that run gives each test 30 seconds *(both do
+  since 2026-12-25, and are one configuration, ADR-0920 section 9)*. The
   README now shows two badges, the Script Core's total and the .NET packages' total, and the table they link to gives every product
   one column pair per platform; the per-product endpoint files stay on the `badges` branch for
   links that point at them. The history gained the Script Core's pairs at its end.)*
+  *(Since 2026-12-24, ADR-0920: measured on `main`, on the weekly run and on a dispatch, no longer on a pull
+  request or in the merge queue, where it cost six runner minutes a run and gated nothing.)*
 
 ## What CI does not replace
 

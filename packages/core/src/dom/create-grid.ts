@@ -1,8 +1,10 @@
 import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import { browserReports } from './browser-reports';
-import type { GridPopoverContext } from './consumer-popover';
-import { GridView, type GridOptions, type GridTurn, type GridViewRead, type ViewPlace } from './grid-view';
+import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
+import { GridView } from './grid-view';
+import type { GridTurn } from './pending-commit';
+import type { GridOptions, GridViewRead, ViewPlace } from './grid-options';
 
 /** A grid drawn into an element, handed back by {@link createGrid}. */
 export interface GridHandle<Row> {
@@ -54,6 +56,17 @@ export interface GridHandle<Row> {
     /** The open edit's text as the grid holds it, or undefined while no edit is open: what a Consumer's own key is
      * pressed over (ADR-0331 §5). */
     readEditText(): string | undefined;
+    /** Searches the rows for `text` (ADR-0852), as the Search Box does, for a box of the Consumer's own: every word of it
+     * must be in some column the grid shows, as it is displayed. The source is handed its Filter with the Search beside
+     * the columns' own conditions; a text of no word takes the Search away. Throws where no column can be searched. */
+    search(text: string): void;
+    /** Commits the open edit, as Enter would without moving the Focus, for a press of the Consumer's own outside the grid
+     * that reads the rows: a Save (ADR-0858 section 5). The answer comes once the commit has landed, behind every input
+     * made before it: false where a refusal or a Reject keeps the editor open, and true with no edit open. */
+    commitEdit(): Promise<boolean>;
+    /** Opens the Column Panel (ADR-0856), as the column menu's `Columns…` does, for a button of the Consumer's own. An open edit is
+     * committed first: false, and nothing opened, where it could not be. Throws where no `columnChoices` are declared. */
+    openColumnPanel(): boolean;
     /** Hands the keyboard to the grid: to the field an open edit is typed in, else to where the grid takes keys
      * (ADR-0080). A Consumer's control beside the grid, such as a Sheet's tabs, gives it back with this. */
     focus(): void;
@@ -91,9 +104,11 @@ export interface GridHandle<Row> {
      * box; its first control takes the keyboard, Tab wraps inside it, and Escape, a press elsewhere in the grid and
      * the box shrinking below a row close it, the keyboard back on the grid. False while an edit is open. `closed`
      * hears it close, however it closes, before its contents leave the page: where a Chrome's contents are taken
-     * away (ADR-0390).
+     * away (ADR-0390). `place` 'besideFocus' stands it beside the Focus's cell instead, or under or over it where
+     * neither side has the width, so the cell stays in view, and as 'grid', the default, does where that cell is out of view or has
+     * no room around it (ADR-0776).
      */
-    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean;
+    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     /** Closes the Consumer's popover where one stands; the keyboard returns to the grid. */
     closePopover(): void;
     /**
@@ -172,6 +187,10 @@ export interface GridHandle<Row> {
  * Draws a grid into `element`, which becomes its instance root (ADR-0350 section 16): the grid owns
  * everything inside it, and the element's own attributes it writes. A Framework Adapter renders the element
  * and hands the grid its props; nothing here assumes React's lifecycle or Blazor's.
+ *
+ * The element's `class` and inline `style` are among those: the grid writes both whole as it draws, so what stood in them
+ * before is gone, and `destroy` takes them away and does not put it back. Hand the grid an element of its own, and put a
+ * margin, a width or a class of yours on one around it.
  */
 export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>): GridHandle<Row> {
     const view = new GridView(element, options, browserReports);
@@ -188,12 +207,15 @@ export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>)
             view.showNewView(rowSequenceVersion, place);
         },
         readEditText: () => view.readEditText(),
+        search: (text: string) => { view.search(text); },
+        commitEdit: () => view.commitEdit(),
+        openColumnPanel: () => view.openColumnPanel(),
         focus: () => { view.focus(); },
         returnKeyboard: (from?: Element) => { view.returnKeyboard(from); },
         announce: (sentence: string) => { view.announce(sentence); },
         handKeyboardTo: (control: HTMLElement, how?: { readonly preventScroll?: boolean }) => { view.handKeyboardTo(control, how); },
         keyName: (event: KeyboardEvent) => view.keyName(event),
-        openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void) => view.openPopover(content, label, closed),
+        openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace) => view.openPopover(content, label, closed, place),
         closePopover: () => { view.closePopover(); },
         holdSettled: () => view.holdSettled(),
         get canSummarize() {

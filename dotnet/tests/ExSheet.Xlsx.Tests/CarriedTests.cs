@@ -37,6 +37,18 @@ public class CarriedTests
             await XlsxWorkbookReader.ReadAsync(new MemoryStream(file), EnUs, null, cancelled.Token));
     }
 
+    [Fact] // ADR-0843: a Formula that calls a function the application names is not reported
+    public async Task ADR0843_a_function_the_application_names_is_not_reported()
+    {
+        var file = await WriteAsync(new Page("Sheet1", [Formula("A1", "DESK.TWICE(21)", "42"), Formula("A2", "DESK.OTHER(DESK.TWICE(1))", "0")]));
+
+        var read = await ReadAsync(file);
+        var named = await ReadAsync(file, options: new XlsxOpenOptions { CustomFunctions = ["Desk.Twice"] });
+
+        Assert.Equal(["DESK.TWICE", "DESK.OTHER,DESK.TWICE"], read.Report.UnsupportedFunctions.Select(u => string.Join(",", u.Functions)));
+        Assert.Equal(["DESK.OTHER"], named.Report.UnsupportedFunctions.Select(u => string.Join(",", u.Functions)));
+    }
+
     private sealed class Synchronous(Action<XlsxProgress> report) : IProgress<XlsxProgress>
     {
         public void Report(XlsxProgress value) => report(value);

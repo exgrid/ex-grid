@@ -12,7 +12,7 @@
 
 import type { GridChrome } from '@ex-grid/core';
 import type { PivotAggregation, PivotArea, PivotEntry, PivotItemKey, PivotShowValuesAs } from '@ex-grid/pivot-engine';
-import { keyboardIsThePivots } from './parts';
+import { keyboardIsThePivots, pivotAround } from './parts';
 
 /**
  * A Chrome slot's mount function (ADR-0350 section 9): it draws the part into `slot`, the element the pivot made for
@@ -116,17 +116,23 @@ export interface PivotFieldSettingsSlotContext extends PivotPanelSlotContext {
     readonly setSort: (index: number) => void;
 }
 
-/** What Label Filters… shows now (ADR-0641): a new object at each change, and the same one otherwise. */
+/** What Label Filters… (ADR-0641) or Date Filters… (ADR-0882) shows now, which one part draws: a new object at each change, and the same one otherwise. */
 export interface PivotLabelFilterView {
-    /** The panel's title: "Label Filter (Region)". */
+    /** The panel's title: "Label Filter (Region)", or "Date Filter (Placed)". */
     readonly title: string;
     /** The words before the comparison: "Show items for which the label". */
     readonly show: string;
-    /** The comparisons there are, each by its words, in the engine's order (`pivotLabelComparisons`). */
+    /** The comparisons there are, each by its words, in the engine's order (`pivotLabelComparisons`, or
+     * `pivotDateComparisons`). */
     readonly comparisons: readonly string[];
     /** The draft's comparison, by its index in `comparisons`. */
     readonly comparison: number;
-    /** The draft's operand, as typed. */
+    /** What an operand is typed in: text, or a day in the browser's own date input, whose value is written
+     * `yyyy-MM-dd` and is empty while no whole date stands in it. */
+    readonly operandType: 'text' | 'date';
+    /** Whether the comparison takes an operand: every one does but a period of Date Filters…, such as last month. */
+    readonly operand: boolean;
+    /** The draft's operand, as typed; shown only while `operand` says so. */
     readonly value: string;
     /** The draft's second operand, as typed; shown, after `and`, only while `between` says so. */
     readonly value2: string;
@@ -135,11 +141,13 @@ export interface PivotLabelFilterView {
     /** The word between the two operands. */
     readonly and: string;
     /** The two lines under the operands on the wildcards, as Excel's dialog has them; empty for an ordering comparison,
-     * which reads them as plain characters. */
+     * which reads them as plain characters, and for a date. */
     readonly hints: readonly string[];
+    /** Why the last OK did nothing, until the draft changes: a day that is not entered, or an end before its start. */
+    readonly refusal?: string;
 }
 
-/** What Label Filters…' contents are handed (ADR-0641): a row or column field's comparison and its operands. A request
+/** What Label Filters…' and Date Filters…' contents are handed (ADR-0641, ADR-0882): a field's comparison and its operands. A request
  * for the keyboard is for the first control, the comparison's choice. */
 export interface PivotLabelFilterSlotContext extends PivotPanelSlotContext {
     /** What the panel shows now. */
@@ -205,6 +213,212 @@ export interface PivotValueFilterSlotContext extends PivotPanelSlotContext {
     readonly setBasis: (index: number) => void;
 }
 
+/** A unit of dates Group… offers, and whether the draft groups by it. */
+export interface PivotGroupUnitView {
+    /** What it is called: "Months". */
+    readonly label: string;
+    /** Whether the draft groups by it. */
+    readonly chosen: boolean;
+}
+
+/** What Group… shows now (ADR-0783): a new object at each change, and the same one otherwise. One panel draws both kinds,
+ * as Excel's Grouping dialog does: ranges of numbers show `width`, dates show `units` and `days`. */
+export interface PivotGroupView {
+    /** The panel's title: "Grouping (Age)". */
+    readonly title: string;
+    /** Whether the field holds dates: grouped by `units`, and not by a `width`. */
+    readonly dates: boolean;
+    /** The type of the inputs the start and the end are typed in: `text` for numbers, and the browser's `date` for dates,
+     * or `datetime-local` where a layout made in code gives one a time. */
+    readonly boundType: 'text' | 'date' | 'datetime-local';
+    /** The words before the start. */
+    readonly startLabel: string;
+    /** The draft's start as typed: a number in the pivot's locale, or a date as its input writes one, `2026-01-31`. Empty
+     * for no start. */
+    readonly start: string;
+    /** The words before the end. */
+    readonly endLabel: string;
+    /** The draft's end, as `start` is. Empty for no end. */
+    readonly end: string;
+    /** The words before the width, and before the units. */
+    readonly byLabel: string;
+    /** The draft's width as typed, a number in the pivot's locale; empty for dates. */
+    readonly width: string;
+    /** The units, the smallest first, any number of them chosen; empty for numbers. */
+    readonly units: readonly PivotGroupUnitView[];
+    /** The words before the number of days. */
+    readonly daysLabel: string;
+    /** The draft's number of days as typed; empty for numbers. */
+    readonly days: string;
+    /** Whether the number of days may be set: Days is the one unit chosen, as in Excel. */
+    readonly daysEnabled: boolean;
+    /** What is said of the start and the end while the smallest and the largest value are asked for, and why they could
+     * not be told; absent otherwise. */
+    readonly note?: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Group…'s contents are handed (ADR-0783): a row or column field's ranges, or its units of dates. A request for the
+ * keyboard is for the first control, the start. OK pressed while the smallest and the largest value are on their way
+ * groups once they are known. */
+export interface PivotGroupSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotGroupView;
+    /** Sets the draft's start as it is typed; empty for none. */
+    readonly setStart: (text: string) => void;
+    /** Sets the draft's end as it is typed; empty for none. */
+    readonly setEnd: (text: string) => void;
+    /** Sets the draft's width as it is typed. */
+    readonly setWidth: (text: string) => void;
+    /** Chooses a unit of dates or leaves it, by its index in the view's `units`. */
+    readonly setUnit: (index: number, chosen: boolean) => void;
+    /** Sets the draft's number of days as it is typed. */
+    readonly setDays: (text: string) => void;
+}
+
+/** What Empty Cells… shows now (ADR-0885): a new object at each change, and the same one otherwise. */
+export interface PivotEmptyCellsView {
+    /** The panel's title: "Empty Cells". */
+    readonly title: string;
+    /** The words before the text: "For empty cells show". */
+    readonly textLabel: string;
+    /** The draft's text; empty for cells left empty. */
+    readonly text: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Empty Cells…'s contents are handed (ADR-0885): what a value cell with no value shows. A request for the keyboard
+ * is for the first control, the text. */
+export interface PivotEmptyCellsSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotEmptyCellsView;
+    /** Sets the draft's text as it is typed; empty for cells left empty. */
+    readonly setText: (text: string) => void;
+}
+
+/** What Save Report As… shows now (ADR-0887): a new object at each change, and the same one otherwise. */
+export interface PivotSaveReportView {
+    /** The panel's title: "Save Report". */
+    readonly title: string;
+    /** The words before the name: "Report name". */
+    readonly nameLabel: string;
+    /** The draft's name. */
+    readonly name: string;
+    /** That the name is a Saved Report's, which OK replaces, in words, said politely (`role="status"`); absent otherwise. */
+    readonly note?: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Save Report As…'s contents are handed (ADR-0887): the name the report on screen is saved under. A request for the
+ * keyboard is for the first control, the name. */
+export interface PivotSaveReportSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotSaveReportView;
+    /** Sets the draft's name as it is typed. */
+    readonly setName: (name: string) => void;
+}
+
+/** A control of a rule's in Conditional Formatting… (ADR-0913): what it is, what it is called and what it holds. */
+export type PivotFormatControl = {
+    /** The control, by a name no other rule's has: `set` is handed it. */
+    readonly id: string;
+    /** What it is called. */
+    readonly label: string;
+} & ({
+    /** One of several choices. */
+    readonly kind: 'choice';
+    /** The chosen one's value. */
+    readonly value: string;
+    /** The choices, in order. */
+    readonly choices: readonly PivotFormatChoice[];
+} | {
+    /** A number as typed, or a colour written `#RRGGBB`, as a browser's colour input holds one. */
+    readonly kind: 'number' | 'colour';
+    /** Its text. */
+    readonly value: string;
+} | {
+    /** On or off. */
+    readonly kind: 'check';
+    /** Whether it is on. */
+    readonly value: boolean;
+});
+
+/** A choice of a {@link PivotFormatControl}. */
+export interface PivotFormatChoice {
+    /** What `set` is handed. */
+    readonly value: string;
+    /** What it is called. */
+    readonly label: string;
+}
+
+/** A line of a rule's controls (ADR-0913). */
+export interface PivotFormatRow {
+    /** The line, by a name no other rule's has. */
+    readonly id: string;
+    /** What stands before the controls; empty where they say it themselves. */
+    readonly label: string;
+    /** The controls, in order. */
+    readonly controls: readonly PivotFormatControl[];
+}
+
+/** A rule in Conditional Formatting…'s list (ADR-0913). */
+export interface PivotFormatRule {
+    /** The rule while the panel stands, wherever it is moved. */
+    readonly key: string;
+    /** What it says: "is greater than 1000 (Light Red Fill)". */
+    readonly label: string;
+    /** Whether its controls are the ones shown. */
+    readonly selected: boolean;
+}
+
+/** What a press of Conditional Formatting…'s buttons does: a new rule, or the selected one deleted or moved. */
+export type PivotFormatCommandId = 'new' | 'delete' | 'up' | 'down';
+
+/** A button of Conditional Formatting…. */
+export interface PivotFormatCommand {
+    /** What it does. */
+    readonly id: PivotFormatCommandId;
+    /** What it is called. */
+    readonly label: string;
+    /** Whether it can be pressed. */
+    readonly enabled: boolean;
+}
+
+/** What Conditional Formatting… shows now (ADR-0913): a new object at each change, and the same one otherwise. */
+export interface PivotConditionalFormatsView {
+    /** The panel's title: "Conditional Formatting: Sum of Revenue". */
+    readonly title: string;
+    /** The list's name: "Rules". */
+    readonly rulesLabel: string;
+    /** The rules, the first to set a part of a look first. */
+    readonly rules: readonly PivotFormatRule[];
+    /** What stands in place of an empty list. */
+    readonly none: string;
+    /** The buttons under the list, in order. */
+    readonly commands: readonly PivotFormatCommand[];
+    /** The selected rule's controls, a line at a time; none without a rule. */
+    readonly rows: readonly PivotFormatRow[];
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Conditional Formatting…'s contents are handed (ADR-0913): a Value Field's rules as data, each control of the selected
+ * one's named, so a Chrome draws whatever the rule has. A request for the keyboard is for the selected rule in the list, or New
+ * Rule where there is none. */
+export interface PivotConditionalFormatsSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotConditionalFormatsView;
+    /** Selects a rule, by its key. */
+    readonly select: (key: string) => void;
+    /** Presses a button under the list. */
+    readonly press: (command: PivotFormatCommandId) => void;
+    /** Sets a control, by its id: a choice's value, a text or a colour as typed, or whether a check is on. */
+    readonly set: (id: string, value: string | boolean) => void;
+}
+
 /** A choice a panel offers: its value, its words, and whether it may be chosen. */
 export interface PivotChoice<T> {
     /** The choice. */
@@ -218,20 +432,37 @@ export interface PivotChoice<T> {
     readonly reason?: string;
 }
 
+/** A choice of "Summarize value field by": an Aggregation by its name, a Custom Aggregation the Consumer offers as
+ * `custom:` and its name, or `held`, the one the Value Field carries that the Consumer no longer offers (ADR-0888). */
+export type PivotAggregationChoice = PivotAggregation | `custom:${string}` | 'held';
+
 /** What Value Field Settings… shows now (ADR-0061): a new object at each change, and the same one otherwise. */
 export interface PivotValueFieldSettingsView {
     /** The Pivot Field's caption, the Source Name. */
     readonly sourceCaption: string;
     /** The draft's caption, as its field shows it: one the user has not written follows the Aggregation. */
     readonly caption: string;
-    /** The draft's Aggregation. */
-    readonly aggregation: PivotAggregation;
-    /** Every Aggregation, with its name and whether the source answers it. */
-    readonly aggregations: readonly PivotChoice<PivotAggregation>[];
+    /** The draft's Aggregation, as its choice's value. */
+    readonly aggregation: PivotAggregationChoice;
+    /** Every Aggregation, then the Custom Aggregations offered on the field (ADR-0888), each with its name and whether the
+     * source answers it. */
+    readonly aggregations: readonly PivotChoice<PivotAggregationChoice>[];
     /** The draft's Show Values As. */
     readonly showValuesAs: PivotShowValuesAs;
     /** Every Show Values As, with its name. */
     readonly showValuesAsChoices: readonly PivotChoice<PivotShowValuesAs>[];
+    /** The draft's Base Field, by its name; absent where Show Values As takes none (ADR-0780). */
+    readonly baseField?: string;
+    /** Every Pivot Field a Base Field is chosen from; absent where Show Values As takes none. */
+    readonly baseFields?: readonly PivotChoice<string>[];
+    /** The draft's Base Item, as its choice's value; absent where Show Values As takes none (ADR-0780). */
+    readonly baseItem?: string;
+    /** (previous), (next) and the Base Field's Items; absent where Show Values As takes no Base Item. The same list
+     * while it has not changed. */
+    readonly baseItems?: readonly PivotChoice<string>[];
+    /** What to say under the Base Item: that the Items are on their way, that there are more than are listed, or why
+     * they cannot be; absent otherwise. */
+    readonly baseItemNote?: string;
     /** The draft's number format, as typed; empty for General. */
     readonly numberFormat: string;
     /** What an empty number format means, the field's placeholder: General. */
@@ -249,10 +480,14 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
     readonly view: () => PivotValueFieldSettingsView;
     /** The caption as typed. */
     readonly setCaption: (text: string) => void;
-    /** Sets the draft's Aggregation: one the source does not answer is never chosen. */
-    readonly setAggregation: (aggregation: PivotAggregation) => void;
+    /** Sets the draft's Aggregation, by a choice's value: one the source does not answer is never chosen. */
+    readonly setAggregation: (aggregation: PivotAggregationChoice) => void;
     /** Sets the draft's Show Values As. */
     readonly setShowValuesAs: (showValuesAs: PivotShowValuesAs) => void;
+    /** Sets the draft's Base Field, by a choice's value (ADR-0780). */
+    readonly setBaseField: (field: string) => void;
+    /** Sets the draft's Base Item, by a choice's value: one the list no longer holds changes nothing. */
+    readonly setBaseItem: (item: string) => void;
     /** The number format as typed. */
     readonly setNumberFormat: (text: string) => void;
 }
@@ -328,6 +563,9 @@ export interface PivotStandingSlotContext<View> {
 
 /** What the Pivot Toolbar shows now (ADR-0061). */
 export interface PivotToolbarView {
+    /** Reports ▾, first on the right (ADR-0887): its words, and whether its menu is open; absent while the Consumer hands
+     * no Saved Reports, and then there is no button. */
+    readonly reports?: { readonly label: string; readonly open: boolean };
     /** Layout ▾: its words, and whether its menu is open. */
     readonly layoutMenu: { readonly label: string; readonly open: boolean };
     /** Refresh, while the source can be refreshed (ADR-0066); absent otherwise, and then there is no button. */
@@ -345,20 +583,22 @@ export interface PivotToolbarView {
 
 /**
  * What the Pivot Toolbar's contents are handed (ADR-0061): the report filter band on its left, and on its right, in
- * this order, Layout ▾, Refresh where the source can be refreshed, and the Field List's toggle. The Layout menu opens
+ * this order, Reports ▾ where the Consumer hands Saved Reports, Layout ▾, Refresh where the source can be refreshed, and the Field List's toggle. The Layout menu opens
  * in the anchor around Layout ▾, over the report, with a backdrop that closes it.
  */
 export interface PivotToolbarSlotContext extends PivotStandingSlotContext<PivotToolbarView> {
+    /** Reports ▾ pressed: opens the menu of the Saved Reports, or closes it when it is open (ADR-0887). */
+    readonly toggleReportsMenu: () => void;
     /** Layout ▾ pressed: opens the Layout menu, or closes it when it is open. */
     readonly toggleLayoutMenu: () => void;
     /** Refresh pressed: asks the source again. */
     readonly refresh: () => void;
     /** The Field List's toggle pressed: shows the list, or hides it. */
     readonly toggleFieldList: () => void;
-    /** Hands in a button: `layout`, `refresh` or `field-list`. */
-    readonly control: (name: 'layout' | 'refresh' | 'field-list') => PivotPartRef;
-    /** Hands in an anchor: `layout`, around Layout ▾, and `report-filters`, where the band stands. */
-    readonly anchor: (name: 'layout' | 'report-filters') => PivotPartRef;
+    /** Hands in a button: `reports`, `layout`, `refresh` or `field-list`. */
+    readonly control: (name: 'reports' | 'layout' | 'refresh' | 'field-list') => PivotPartRef;
+    /** Hands in an anchor: `reports`, around Reports ▾, `layout`, around Layout ▾, and `report-filters`, where the band stands. */
+    readonly anchor: (name: 'reports' | 'layout' | 'report-filters') => PivotPartRef;
 }
 
 /** One report filter (ADR-0061). */
@@ -437,6 +677,30 @@ export interface PivotFieldListFieldView {
     readonly dragging: boolean;
 }
 
+/** A folder in the Field List (ADR-0910). */
+export interface PivotFieldListFolderView {
+    /** What `toggleFolder` takes. */
+    readonly key: string;
+    /** What it is called. */
+    readonly name: string;
+    /** Whether what it holds is listed under it. */
+    readonly open: boolean;
+    /** Whether a press opens or closes it: not while a search stands, which opens every folder it leaves. */
+    readonly toggles: boolean;
+    /** Whether the report has any field of it, or of its folders. */
+    readonly inUse: boolean;
+    /** How many of its fields the report has: "2/14". */
+    readonly used: string;
+    /** The same as said: "2 of 14 fields in the report". */
+    readonly usedLabel: string;
+}
+
+/** A row of the Field List's list: a field, or a folder (ADR-0910). */
+export type PivotFieldListRowView = {
+    /** Its level, from 1, for `aria-level` and the indent; absent where the list has no folders. */
+    readonly level?: number;
+} & ({ readonly field: PivotFieldListFieldView; readonly folder?: undefined } | { readonly folder: PivotFieldListFolderView; readonly field?: undefined });
+
 /** A placed entry of an Area (ADR-0061). */
 export interface PivotFieldListEntryView {
     /** Which entry it is: its Area and index there, −1 for Σ Values. */
@@ -458,8 +722,8 @@ export interface PivotFieldListEntryView {
     readonly dragging: boolean;
     /** Whether a drop now would land before it. */
     readonly dropBefore: boolean;
-    /** The index a `dragenter` on it hands `dragEnter`, and a `drop` on it hands `drop`: its own, or for Σ Values,
-     * which always stands last, its Area's `end`. */
+    /** The index a `dragenter` on it hands `dragEnter`, and a `drop` on it hands `drop`: its place among its Area's
+     * entries, Σ Values one of them (ADR-0782). */
     readonly dropIndex: number;
 }
 
@@ -469,7 +733,7 @@ export interface PivotFieldListAreaView {
     readonly area: PivotArea;
     /** Its name: Filters, Columns, Rows, Values. */
     readonly title: string;
-    /** What stands in it, Σ Values last where it stands. */
+    /** What stands in it, in order, Σ Values where it stands. */
     readonly entries: readonly PivotFieldListEntryView[];
     /** The index a `dragenter` or a `drop` on the Area's box itself hands on: past its last entry. */
     readonly end: number;
@@ -492,8 +756,11 @@ export interface PivotFieldListView {
     readonly searchLabel: string;
     /** The search as typed. */
     readonly search: string;
-    /** The declared fields the search leaves, in declaration order. */
+    /** The declared fields the search leaves, in declaration order, whatever folder they stand in. */
     readonly fields: readonly PivotFieldListFieldView[];
+    /** The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the list has
+     * no folders, a row for each of `fields`. */
+    readonly rows: readonly PivotFieldListRowView[];
     /** The caption above the Areas: "Drag fields between areas below:". */
     readonly dragCaption: string;
     /** The four Areas, in Excel's order: Filters, Columns, Rows, Values. */
@@ -524,6 +791,8 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setSearch: (text: string) => void;
     /** A field's tick box pressed: ticks it into the layout, or takes it out. */
     readonly toggle: (field: string) => void;
+    /** A folder pressed, by its `key`: opens it, or closes it; nothing while a search stands (ADR-0910). */
+    readonly toggleFolder: (key: string) => void;
     /** An entry's button pressed: opens its menu, or closes the one standing under it. */
     readonly openMenu: (entry: PivotEntry) => void;
     /** The heading's close button pressed: hides the Field List, keeping the layout and any pending one. */
@@ -642,6 +911,14 @@ export interface PivotChrome {
     readonly labelFilter?: PivotChromeSlot<PivotLabelFilterSlotContext>;
     /** Value Filters… and Top 10… of a row or column field. */
     readonly valueFilter?: PivotChromeSlot<PivotValueFilterSlotContext>;
+    /** Group… of a row or column field. */
+    readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
+    /** Empty Cells… of the Layout menu. */
+    readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
+    /** Conditional Formatting… of a Value Field. */
+    readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
+    /** Save Report As… of the Reports menu. */
+    readonly saveReport?: PivotChromeSlot<PivotSaveReportSlotContext>;
     /** The Pivot Toolbar above the report. */
     readonly toolbar?: PivotChromeSlot<PivotToolbarSlotContext>;
     /** The report filter band, on the Pivot Toolbar's left. */
@@ -657,8 +934,8 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'toolbar', 'reportFilters', 'staleReport', 'fieldList',
-    'detailsTabs', 'detailsDialog'];
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
+    'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose
  * `grid` is an object the report grid checks. */
@@ -809,8 +1086,8 @@ export class SlotMount<Context> {
         if (!this.#live || !control.isConnected) return;
         const owed = this.#owed;
         this.#owed = false;
-        const pivot = this.element.closest('.ex-pivot');
-        if (owed || (pivot !== null && keyboardIsThePivots(pivot))) control.focus();
+        const pivot = pivotAround(this.element);
+        if (owed || (pivot !== undefined && keyboardIsThePivots(pivot))) control.focus();
     };
 
     // Contents that cannot be drawn close the part, rather than leave it standing empty.

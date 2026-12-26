@@ -68,10 +68,21 @@ public class IncrementalOracleTests
         {
             // Every Aggregation and every Show Values As, cycled across the layouts drawn.
             var aggregation = (PivotAggregation)((ordinal * 3 + v) % Enum.GetValues<PivotAggregation>().Length);
-            var show = (PivotShowValuesAs)((ordinal + v) % Enum.GetValues<PivotShowValuesAs>().Length);
+            var show = (PivotShowValuesAs)((ordinal * 4 + v) % Enum.GetValues<PivotShowValuesAs>().Length);
+            // Mostly a Base Field the layout places, and a Base Item it may not have (ADR-0780).
+            string[] places = [.. rows, .. columns, .. rows, .. columns, "Qty"];
+            var baseField = places[random.Next(places.Length)];
+            var baseItem = random.Next(3) switch
+            {
+                0 => PivotBaseItem.Previous,
+                1 => PivotBaseItem.Next,
+                _ => PivotBaseItem.Of(ItemOf(baseField, random)),
+            };
             return new PivotValueField(ValueFields[random.Next(ValueFields.Length)], aggregation)
             {
                 ShowValuesAs = show,
+                BaseField = show.TakesBaseField() ? baseField : null,
+                BaseItem = show.TakesBaseItem() ? baseItem : null,
                 NumberFormat = Formats[random.Next(Formats.Length)],
             };
         }).ToArray();
@@ -105,6 +116,8 @@ public class IncrementalOracleTests
             GrandTotalColumn = random.Next(4) != 0,
             RepeatItemLabels = random.Next(3) == 0,
             ValuesAxis = random.Next(2) == 0 ? PivotAxis.Rows : PivotAxis.Columns,
+            // Σ Values innermost, or at any place among the fields, so that a node stands once in each block (ADR-0782).
+            ValuesPosition = random.Next(2) == 0 ? null : random.Next(3),
         };
         if (random.Next(2) == 0)
         {
@@ -132,13 +145,27 @@ public class IncrementalOracleTests
 
     [Theory] // ADR-0153 (LV-24/LV-29/LV-30): over random layouts and Change Batches, the incremental Window equals a fresh computation, keeps the instance of every row it did not change, and moves the Row Sequence Version exactly when the order moves
     [MemberData(nameof(Seeds))]
-    public async Task Incremental_windows_equal_fresh_reports(int seed)
+    public Task Incremental_windows_equal_fresh_reports(int seed) => IncrementalEqualsFreshAsync(seed, noData: false);
+
+    [Theory] // ADR-0885 (PV-91): the same of layouts whose fields show Items with no data
+    [InlineData(885)]
+    [InlineData(20261224)]
+    [InlineData(48)]
+    public Task Incremental_windows_with_no_data_items_equal_fresh_reports(int seed) => IncrementalEqualsFreshAsync(seed, noData: true);
+
+    private static async Task IncrementalEqualsFreshAsync(int seed, bool noData)
     {
         var random = new Random(seed);
         for (var drawn = 0; drawn < 6; drawn++)
         {
             var ordinal = (seed % 1000) + drawn;
             var layout = DrawLayout(random, ordinal);
+            if (noData)
+            {
+                IReadOnlyList<PivotFieldPlacement> Showing(IReadOnlyList<PivotFieldPlacement> placements)
+                    => [.. placements.Select(p => p with { ShowItemsWithNoData = random.Next(10) < 7 })];
+                layout = layout with { Rows = Showing(layout.Rows), Columns = Showing(layout.Columns) };
+            }
             var records = Enumerable.Range(0, 120).Select(i => MakeRow(i, random)).ToDictionary(r => r.Id);
             var nextId = 1_000L;
             var data = PivotSource.From([.. records.Values], Fields);
@@ -208,6 +235,24 @@ public class IncrementalOracleTests
     {
         var fresh = PivotSource.From(data.Snapshot, Fields.Fields);
         var query = PivotQuery.For(layout);
+        if (layout.Rows.Concat(layout.Columns).Any(p => p.ShowItemsWithNoData))
+        {
+            // Items with no data are asked of the source (ADR-0885): an answer's cube has none, so another report source's
+            // first answer is what a fresh computation gives.
+            await using var other = PivotReportSource.From(fresh, timeProvider: new StillClock());
+            var first = new PivotReportClient(other);
+            Assert.True(await first.ReadAsync(layout, PivotReportSettings.From(Options), new PivotReportWindow(0, 100_000), cancellationToken: Ct), where + ": " + first.Refusal?.Message);
+            var anew = first.Current!;
+            Assert.Equal(anew.Metadata.ValueColumns.Select(c => (c.Name, c.Header)), shown.Metadata.ValueColumns.Select(c => (c.Name, c.Header)));
+            Assert.Equal(anew.Metadata.HeaderSpans, shown.Metadata.HeaderSpans);
+            Assert.True(anew.Rows.Select(row => row.Key).SequenceEqual(shown.Rows.Select(row => row.Key)), $"{where}: the rows' order differs");
+            for (var r = 0; r < anew.Rows.Count; r++)
+            {
+                Assert.True(anew.Rows[r].Labels.SequenceEqual(shown.Rows[r].Labels), $"{where}: row {r} {anew.Rows[r].Key} has other labels");
+                Assert.True(anew.Rows[r].Values.SequenceEqual(shown.Rows[r].Values), $"{where}: row {r} {anew.Rows[r].Key} has other values");
+            }
+            return;
+        }
         var expected = PivotEngine.Report(PivotEngine.Cube(query, await fresh.AggregateAsync(query, Ct), fresh.Fields), layout, Options);
         Assert.True(expected.Rows.Count == shown.Metadata.RowCount, $"{where}: {shown.Metadata.RowCount} rows, a fresh report has {expected.Rows.Count}");
         Assert.True(expected.Rows.Select(row => row.Key).SequenceEqual(shown.Rows.Select(row => row.Key)), $"{where}: the rows' order differs");

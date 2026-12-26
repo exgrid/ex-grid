@@ -147,7 +147,8 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   `nix develop .#browser -c bash -c 'npm ci && npm run minify -w tools/assets'` and commit what
   it writes. A minified file older than its source fails `ShippedAssetTests`
 - **The Script Core is the npm workspace's `packages/`** (ADR-0350), run from the repository's root:
-  `nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run build && npm test'`.
+  `nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run compat && npm run build && npm test'`.
+  `compat` refuses what Safari 26, the oldest supported (ADR-0017), does not have, in a script or a stylesheet that ships.
   How its TypeScript is written, and what the lint refuses, is `packages/CONVENTIONS.md`. A package's public surface is its `etc/<name>.api.md`, which API Extractor holds the build to, as
   RS0016 holds a NuGet package to `PublicAPI.Unshipped.txt`: `npm run api` writes it, and you read
   the diff. Layer 1's cases are JSON under `tests/cases/`, run by Vitest there and by xUnit against
@@ -159,7 +160,8 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   too, which checks the commit, makes the tag and starts `release.yml` on it; ADR-0670), which publishes a prerelease, and refuses a version without a
   suffix unless its Release Notes name a sign-off, made against a release candidate, that the
   workflow can check (ADR-0042, ADR-0205). It refuses that version, and a release candidate
-  (`-rc.N`), while a question to Excel is open or a row checked by hand does not hold on its record
+  (`-rc.N`), while a question to Excel is open (save one the user decided to release unasked, in
+  `verification/released-unasked.json`) or a row checked by hand does not hold on its record
   (ADR-0208). Every public member of a shipped project needs an XML doc comment — a missing one
   fails the build
 - **Every public member of a shipped project is declared in its `PublicAPI.Unshipped.txt`**
@@ -288,9 +290,9 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
   - **A test the change adds or rewrites runs locally before the push that opens or updates the
     pull request** — that test alone, picked with `--grep` (or `file:line`), never the whole file,
     on one host it runs on, `--project=chrome`, `--repeat-each=3`. Its first run is never CI's.
-    The rest of its file, the other host and Edge are CI's: `browser-repeat` runs every spec file
-    the push changed three times, on each host its tests' tags name, in both browsers, and the full
-    run takes the rest.
+    The rest of its file, the other host and Edge are CI's: `browser-repeat` runs every spec file the pull
+    request changes three times, on each host its tests' tags name, in both browsers, until it has passed that
+    as it stands, and the full run takes the rest, in Chrome.
     *(Decided with the user, 2026-10-06: the first CI run of #64 failed seventeen specs that had
     never run anywhere, on causes one local run shows at once — a page that threw on render, a
     click on a cell that does not take presses. Narrowed with the user, 2026-10-17: running whole
@@ -301,11 +303,13 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     worktree, another pair in the next; `hosting.mjs` derives the rest — because a runner reuses a
     host already on its port, and would test the other checkout's code and pass. Run headless on a
     Mac (`EXGRID_HEADLESS=1`).
-  - **The full run, every host and both browsers, is CI's.** A test runs on the hosts its title's
+  - **The full run, every host, is CI's**: in Chrome for a pull request, the queue and `main`, and in Edge
+    too in the daily hunt, the weekly run and a release (ADR-0920 section 7). A test runs on the hosts its title's
     tag names: `@behaviour` on the React host, `@blazor` on both Blazor hosts (ADR-0370 section 11,
-    `tests/browser/README.md`), and a new test names one. CI runs it sharded on Linux in
-    about twenty minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
-    rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
+    `tests/browser/README.md`), and a new test names one. CI runs it on Linux, four tests at once on
+    each runner ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)),
+    in about seven minutes once it has its runners. One host on a Mac takes about twenty-five, and the worktree
+    cannot be rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
   - **CI is also the judge of a failure seen only locally.** A Mac has failures of its own, so a
     local failure in a spec the change does not touch is left to CI, not settled by a full run
     of the base.
@@ -314,10 +318,18 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     ([ADR-0690](docs/adr/0690-ready-pull-requests-merge-together-on-a-train-that-ci-judges-once.md)'s
     rewrite of 2026-12-18): **Merge when ready** queues it, the queue judges it with what was queued
     beside it, and one taken out of the queue by a conflict merges `main` in, goes green and is queued
-    again. A release cut is still queued alone. A session queues a pull request, only on the user's word,
-    by adding the label `merge-queue` (`.github/workflows/queue.yml`); a pull request green on its head may
+    again. The queue waits for the whole run, and judges nothing where the tree it built is one a run has
+    already judged green, which is what a stack based on `main` as it stands meets (ADR-0920). A release
+    cut is still queued alone. A session queues a pull request, only on the user's word, with the form of
+    `.github/workflows/queue.yml` (REST's `actions/workflows/queue.yml/dispatches`), and a whole stack with
+    `PUT pulls/<its top>/merge-async`, `merge_action` `merge_queue`; a pull request green on its head may
     also be merged directly, squashed, through the bypass the ruleset gives a Repository admin for pull
-    requests, which is for one ready alone.
+    requests, which is for one ready alone, with nothing standing on it.
+  - **A stack is judged once, at its top**, on its branches and in the queue (ADR-0920 section 8). A pull request
+    that another stands on judges nothing: its required check is skipped, which GitHub counts as passed, and its
+    run's summary says which run to read. Push all of the stack's branches in one `git push --atomic`, because one
+    pushed alone is judged by itself, and open the new pull requests right after it, from the bottom up. Then read
+    the top's run: a red there is the stack's, and the fix goes into the pull request it belongs to.
   - **A background agent's brief carries the same scope.** An agent that writes or rewrites a spec
     runs it as above before it reports, under the one-at-a-time rule of "Working in parallel"; when
     agents work at once, the orchestrator runs their specs in turn before the push.
@@ -375,8 +387,8 @@ author first, and the reviewer after, see that the screen is right.
 ## Tests
 
 **Three layers, and all three gate in CI (`.github/workflows/ci.yml`, ADR-0041): layers 1 and
-2 on every push and pull request, layer 3 on Linux with the installed Chrome and Edge, headed
-under xvfb. Performance never gates, and neither does coverage — it is reported.**
+2 on every push and pull request, layer 3 on Linux with the installed Chrome, headed
+under xvfb, and with Edge every day and before a release. Performance never gates, and neither does coverage, which is measured on `main` and reported.**
 
 | Layer | Where | Tool | Covers |
 |---|---|---|---|
@@ -474,8 +486,8 @@ site quietly wrong about the product, the spine's first rule turned on ourselves
   every Example.
 - **Every product it reaches.** A change in ExGrid that ExSheet or ExPivot shows is said on their
   pages too.
-- **The Showcases and the README's GIFs** are re-recorded (`tools/readme-media/`) when a change
-  alters what they show; a GIF is never edited.
+- **The Showcases and the README's animations** are re-recorded (`tools/readme-media/`) when a change
+  alters what they show; an animation is never edited.
 - **Verified as the code is**: the site builds in `dotnet/ExGrid.slnx`, so an Example that no longer
   compiles fails the build. Run the site and use the new Example once before calling it done —
   `nix develop -c bash -c 'cd dotnet && dotnet run --project samples/ExGrid.Docs'` — and say in the report that it was
@@ -511,13 +523,15 @@ rules that make this safe:
   out afterwards — the ADR is the contract that makes parallel work possible.
 - **Only one agent at a time runs layer 3.** The DemoHost sits on a fixed port and an
   already-running host is reused, so a second runner would be testing the *other*
-  worktree's code and passing. The suite is also single-worker: the OS clipboard is one
-  per display, the records are read-modify-written, and on the Server host the latency
-  proxy and the host log belong to the whole process (ADR-0056).
+  worktree's code and passing. Tests run at once only in lanes, on Linux, where
+  `tests/browser/lanes.sh` gives each worker a display, a host and a demo API of its own (ADR-0920): the
+  OS clipboard is one per display, and on the Server host the latency proxy and the host log belong to
+  the whole process (ADR-0056).
 - **Numbers come from a reserved block.** An ADR, an ExSheet ticket, a Windows run and a Sheet
   Document version each take a number that another branch may be taking at the same time, and git
-  will not notice. Take them only from your branch's block in `docs/agents/numbering.md`, and
-  reserve a block there first.
+  will not notice. Take them only from your branch's block, and reserve it first, in a file of its
+  own in `docs/agents/numbering/`: a row in a table every branch writes to is a conflict for every
+  other branch each time one merges (`docs/agents/numbering.md`, ADR-0920).
 - **Remove a worktree when its agent is done.** `git worktree list` shows the leftovers; a
   stale one starts the next agent from an old tip.
 

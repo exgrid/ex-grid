@@ -1,0 +1,111 @@
+@page "/search"
+@using System.Globalization
+
+<DemoNav />
+
+<h1>Search</h1>
+
+<p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
+
+<ExGrid TRow="SearchedTrade" Source="_source" Columns="_columns" ShowSearchBox="true" ShowFilterRow="true"
+        ShowFilterBuilder="Conditions is not null" RowHeight="28" ViewportHeight="360" ViewportWidth="@(Edges is null ? 560 : 360)"
+        ColumnChoices="_choices" OnColumnsChosen="_chosen" PinnedColumnCount="_pinned"
+        PinnedTrailingColumnCount="_trailing" OnPinnedTrailingCountChanged="_trailingChanged"
+        OnEdit="_edited" OnInsertRows="_inserted" OnDeleteRows="_deleted" ShowEmptyMessage="Cut is not null" />
+
+@code {
+    // `/search?conditions=1` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
+    [SupplyParameterFromQuery] private string? Conditions { get; set; }
+
+    // `/search?choices=1` names every column to the Column Panel, Trader hidden (ADR-0856).
+    [SupplyParameterFromQuery] private string? Choices { get; set; }
+
+    // `/search?edges=1` pins Id at the left and Notional at the right in a box too narrow for the four (ADR-0857).
+    [SupplyParameterFromQuery] private string? Edges { get; set; }
+
+    // `/search?edits=1` takes rows added and deleted, and a Book typed (ADR-0858).
+    [SupplyParameterFromQuery] private string? Edits { get; set; }
+
+    // `/search?cut=1` leaves Notional too narrow for its header and its figures, and says when no row is left (ADR-0859).
+    [SupplyParameterFromQuery] private string? Cut { get; set; }
+
+    private EventCallback<GridEditIntent<SearchedTrade>> _edited;
+    private EventCallback<GridInsertRowsIntent<SearchedTrade>> _inserted;
+    private EventCallback<GridDeleteRowsIntent> _deleted;
+    private int _next = 1201;
+
+    // Answered a moment later, as over a connection.
+    private async Task Insert(GridInsertRowsIntent<SearchedTrade> intent)
+    {
+        await Task.Delay(100);
+        SearchedTrade[] added = [.. Enumerable.Range(0, intent.Count).Select(_ => new SearchedTrade(_next++, "New", "", 0))];
+        if (intent.Side == RowSide.Above)
+            _source.InsertRowsBefore(added, intent.Beside);
+        else
+            _source.InsertRowsAfter(added, intent.Beside);
+        intent.Added(added);
+    }
+
+    private void Delete(GridDeleteRowsIntent intent)
+    {
+        _source.DeleteRows(_source.OwnRowsAt(intent.Ranges, intent.RowSequenceVersion));
+        intent.Deleted();
+    }
+
+    private int _trailing;
+    private EventCallback<int> _trailingChanged;
+
+    private IReadOnlyList<GridColumn<SearchedTrade>> _columns = Columns;
+    private IReadOnlyList<ColumnChoice>? _choices;
+    private EventCallback<ColumnsChosen> _chosen;
+    private int _pinned;
+
+    protected override void OnInitialized()
+    {
+        if (Edits is not null)
+        {
+            _columns = [.. Columns.Select(c => c.Name == "Book" ? new("Book", ColumnType.Text, t => t.Book, width: Fixed(130), editable: true) : c)];
+            _edited = EventCallback.Factory.Create<GridEditIntent<SearchedTrade>>(this, edit => _source.ReplaceRow(edit.Row, edit.Row with { Book = edit.Value }));
+            _inserted = EventCallback.Factory.Create<GridInsertRowsIntent<SearchedTrade>>(this, Insert);
+            _deleted = EventCallback.Factory.Create<GridDeleteRowsIntent>(this, Delete);
+        }
+        if (Cut is not null)
+            _columns = [.. Columns.Select(c => c.Name == "Notional" ? new("Notional", ColumnType.Number, t => t.Notional, header: "Notional in euros", width: Fixed(44), format: v => ((decimal)v).ToString("N0", CultureInfo.InvariantCulture)) : c)];
+        if (Edges is not null)
+        {
+            (_pinned, _trailing) = (1, 1);
+            _trailingChanged = EventCallback.Factory.Create<int>(this, count => _trailing = count);
+        }
+        if (Choices is null)
+            return;
+        _chosen = EventCallback.Factory.Create<ColumnsChosen>(this, Show);
+        Show(new(["Id", "Book", "Notional"], [.. Columns.Select(c => c.Name)], 1));
+    }
+
+    private void Show(ColumnsChosen chosen)
+    {
+        _columns = [.. chosen.Columns.Select(name => Columns.Single(c => c.Name == name))];
+        _choices = [.. chosen.Order.Select(name => new ColumnChoice(name) { Required = name == "Id" })];
+        _pinned = chosen.PinnedCount;
+    }
+
+    /// <summary>A trade looked for by any of its columns.</summary>
+    public sealed record SearchedTrade(int Id, string Book, string Trader, decimal Notional);
+
+    private static readonly string[] Books = ["Rates", "Credit", "FX", "Equities"];
+    private static readonly string[] Traders = ["Novak", "Osei", "Laurent"];
+
+    private static readonly GridColumn<SearchedTrade>[] Columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id, width: Fixed(80)),
+        new("Book", ColumnType.Text, t => t.Book, width: Fixed(130)),
+        new("Trader", ColumnType.Text, t => t.Trader, width: Fixed(130)),
+        new("Notional", ColumnType.Number, t => t.Notional, width: Fixed(130), format: v => ((decimal)v).ToString("N0", CultureInfo.InvariantCulture)),
+    ];
+
+    // The trades search.tsx makes.
+    private readonly InMemoryGridSource<SearchedTrade> _source = GridSource.From<SearchedTrade>(
+        [.. Enumerable.Range(0, 1200).Select(i => new SearchedTrade(i + 1, Books[i % 4], Traders[i % 3], (i + 1) * 1000m))]);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

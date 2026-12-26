@@ -166,57 +166,57 @@
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(IRR,1,IRR) beside =LET(SUM,1,SUM)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(RTD,1,RTD) beside =LET(SUM,1,SUM)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(SUM,1,SUM)", "ZZ1001": "=LET(IRR,1,IRR)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(SUM,1,SUM)", "ZZ1001": "=LET(RTD,1,RTD)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,IRR,3,x) beside =1+LET(x,2,SUM,3,x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,RTD,3,x) beside =1+LET(x,2,SUM,3,x)",
       "steps": [
-        {"enter": {"ZZ1000": "=1+LET(x,2,SUM,3,x)", "ZZ1001": "=1+LET(x,2,IRR,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
+        {"enter": {"ZZ1000": "=1+LET(x,2,SUM,3,x)", "ZZ1001": "=1+LET(x,2,RTD,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(IRR,1,IRR),x) beside =LET(x,LET(SUM,1,SUM),x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(RTD,1,RTD),x) beside =LET(x,LET(SUM,1,SUM),x)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(x,LET(SUM,1,SUM),x)", "ZZ1001": "=LET(x,LET(IRR,1,IRR),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(x,LET(SUM,1,SUM),x)", "ZZ1001": "=LET(x,LET(RTD,1,RTD),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(NPER,1,NPER) beside =LET(RAND,1,RAND)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(CUBESET,1,CUBESET) beside =LET(RAND,1,RAND)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(RAND,1,RAND)", "ZZ1001": "=LET(NPER,1,NPER)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(RAND,1,RAND)", "ZZ1001": "=LET(CUBESET,1,CUBESET)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,NPER,3,x) beside =1+LET(x,2,RAND,3,x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,CUBESET,3,x) beside =1+LET(x,2,RAND,3,x)",
       "steps": [
-        {"enter": {"ZZ1000": "=1+LET(x,2,RAND,3,x)", "ZZ1001": "=1+LET(x,2,NPER,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
+        {"enter": {"ZZ1000": "=1+LET(x,2,RAND,3,x)", "ZZ1001": "=1+LET(x,2,CUBESET,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(NPER,1,NPER),x) beside =LET(x,LET(RAND,1,RAND),x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(CUBESET,1,CUBESET),x) beside =LET(x,LET(RAND,1,RAND),x)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(x,LET(RAND,1,RAND),x)", "ZZ1001": "=LET(x,LET(NPER,1,NPER),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(x,LET(RAND,1,RAND),x)", "ZZ1001": "=LET(x,LET(CUBESET,1,CUBESET),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(xirr,1,xirr) beside =LET(rows,1,rows)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(rtd,1,rtd) beside =LET(rows,1,rows)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(rows,1,rows)", "ZZ1001": "=LET(xirr,1,xirr)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(rows,1,rows)", "ZZ1001": "=LET(rtd,1,rtd)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,xirr,3,x) beside =1+LET(x,2,rows,3,x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =1+LET(x,2,rtd,3,x) beside =1+LET(x,2,rows,3,x)",
       "steps": [
-        {"enter": {"ZZ1000": "=1+LET(x,2,rows,3,x)", "ZZ1001": "=1+LET(x,2,xirr,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
+        {"enter": {"ZZ1000": "=1+LET(x,2,rows,3,x)", "ZZ1001": "=1+LET(x,2,rtd,3,x)"}, "expect": {"values": {"ZZ1000": 3, "ZZ1001": 3}}}
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(xirr,1,xirr),x) beside =LET(x,LET(rows,1,rows),x)",
+      "name": "ADR-0181 (run 17), SH-67: the name of an Excel function the engine does not declare is bound exactly as a declared one's is (LET-111 beside LET-101): =LET(x,LET(rtd,1,rtd),x) beside =LET(x,LET(rows,1,rows),x)",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(x,LET(rows,1,rows),x)", "ZZ1001": "=LET(x,LET(xirr,1,xirr),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
+        {"enter": {"ZZ1000": "=LET(x,LET(rows,1,rows),x)", "ZZ1001": "=LET(x,LET(rtd,1,rtd),x)"}, "expect": {"values": {"ZZ1000": 1, "ZZ1001": 1}}}
       ]
     },
     {
@@ -256,9 +256,9 @@
       ]
     },
     {
-      "name": "ADR-0181 (run 17), SH-67: a function's name followed by ( is still the function's call, whatever a LET binds; an undeclared one's call is still #NAME?: =LET(IRR,1,IRR(IRR))",
+      "name": "ADR-0181 (run 17), SH-67: a function's name followed by ( is still the function's call, whatever a LET binds; an undeclared one's call is still #NAME?: =LET(RTD,1,RTD(RTD))",
       "steps": [
-        {"enter": {"ZZ1000": "=LET(IRR,1,IRR(IRR))"}, "expect": {"values": {"ZZ1000": {"error": "#NAME?", "refused": true}}}}
+        {"enter": {"ZZ1000": "=LET(RTD,1,RTD(RTD))"}, "expect": {"values": {"ZZ1000": {"error": "#NAME?", "refused": true}}}}
       ]
     },
     {
@@ -559,9 +559,9 @@
       ]
     },
     {
-      "name": "ADR-0181: two bound ranges with a space between them would be Excel's intersection, which the engine does not implement: refused by name",
+      "name": "ADR-0181: two bound ranges with a space between them are the cells both hold (ADR-0834)",
       "steps": [
-        {"enter": {"A1": "=LET(x,B1:C2,y,C1:D2,x y)"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "the intersection operator (a space between two References) is not implemented."}}}
+        {"enter": {"C1": "1", "C2": "2", "A1": "=SUM(LET(x,B1:C2,y,C1:D2,x y))"}, "expect": {"values": {"A1": 3}}}
       ]
     },
     {

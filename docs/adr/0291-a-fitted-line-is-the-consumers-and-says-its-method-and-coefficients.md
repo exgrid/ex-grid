@@ -31,6 +31,8 @@ writing the arithmetic.
 - **Its Note is one line**: "OLS: y = 41.2x + 88.5, R² = 0.63, n = 212". A line handed in from a fit
   puts that line in the chart's Notes (ADR-0257), on screen and in the SVG and PNG.
 
+*(2026-12-25: moving averages, bands and oscillators follow the same rule, [ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md).)*
+
 ## Drawn over the data's range only
 
 **A fitted line is drawn between the smallest and the largest x it was fitted on.** Drawing it to the

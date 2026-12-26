@@ -4,23 +4,33 @@
 // edits, changes and Values in (tests/cases/sheet), so an edit means the same on both sides; the shared cases read
 // their edits through this reader.
 import { CellAddress } from './cell-address';
-import { borderLineStyles, BorderLine, CellBorders, CellColour, CellFill, CellFont, type BorderLineStyle, type CellFormat, type HorizontalAlignment } from './cell-format';
+import {
+    borderLineStyles, BorderLine, horizontalAlignments, CellBorders, CellColour, CellFill, CellFont, TextPlacement, type BorderLineStyle, type CellFormat, type VerticalAlignment,
+} from './cell-format';
 import { BorderChange, CellFormatChange, CellState } from './cell-format-change';
 import { CellRange } from './cell-range';
+import type { ConditionalFormat } from './conditional-format';
+import { readConditionalFormat, readConditionalFormats } from './conditional-format-json';
+import { Annotations } from './annotation';
+import { readAnnotatedCell, readAnnotations } from './annotation-json';
+import { readDataValidation, readDataValidations } from './data-validation-json';
 import { Entry } from './entry';
 import { FormatError } from './format-error';
 import { JsonSyntaxError, parseJson, type JsonElement } from './json-element';
 import { NumberFormat } from './number-format';
 import { SheetBlock, type EntryOfCell, type FillDirection, type TypedCell } from './sheet';
 import type { RepeatedKeyError, SheetChange } from './sheet-change';
+import { SheetDocumentError } from './sheet-document-parts';
 import { SheetEdit } from './sheet-edit';
+import { unreadEntered, UnreadFormula, unreadReasons } from './unread-formula';
 import { parseWrittenError, Value } from './value';
+import type { Workbook } from './workbook';
 
 type JsonObject = JsonElement & { kind: 'object' };
 
-const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
+const verticalAlignments: readonly VerticalAlignment[] = ['top', 'center', 'bottom'];
 const directions: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fontName', 'fontSize', 'fontSizeBy', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 /**
@@ -50,15 +60,26 @@ export function writeLinkedRows(rows: Iterable<readonly (Value | undefined)[]>):
     return JSON.stringify([...rows].map(row => row.map(value => value === undefined ? null : rowValueJson(value))));
 }
 
-/** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders and whether it is Locked. */
+/**
+ * What each Formula that calls a Custom Function shows (ADR-0843), as JSON: its Sheet, its cell and its Values, rows of them,
+ * more than one where it spills. The application's code runs in this engine alone, so a copy of the Workbook in the
+ * other is told its answers (.NET's `Workbook.TakeCustomFunctionResults`). A cell in a cycle is left out: the copy finds it.
+ */
+export function writeCustomFunctionResults(workbook: Workbook): string {
+    return JSON.stringify(workbook.sheets.flatMap(sheet => sheet.customResults()
+        .map(({ cell, rows }) => ({ sheet: sheet.name, cell: cell.toString(), rows: rows.map(row => row.map(rowValueJson)) }))));
+}
+
+/** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders, whether it is Locked and its Text Placement. */
 export function writeCellFormat(format: CellFormat): string {
     return JSON.stringify({
-        numberFormat: format.numberFormat.code,
+        numberFormat: format.numberFormat.isUnread ? { unread: format.numberFormat.code } : format.numberFormat.code,
         alignment: format.alignment,
         font: fontJson(format.font),
         fill: fillText(format.fill),
         borders: bordersJson(format.borders),
         locked: format.locked,
+        placement: { verticalAlignment: format.placement.verticalAlignment, wrap: format.placement.wrap, indent: format.placement.indent },
     });
 }
 
@@ -102,7 +123,7 @@ function editOf(element: JsonElement): SheetEdit {
         case 'setNumberFormat': {
             const args = object(argument, name);
             const code = member(args, 'format');
-            const format = code.kind === 'null' ? undefined : NumberFormat.parse(text(code, 'format'));
+            const format = code.kind === 'null' ? undefined : numberFormatOf(code, 'format');
             const at = member(args, 'at');
             return at.kind === 'array'
                 ? SheetEdit.setNumberFormatOf(at.items.map(addressOf), format)
@@ -110,7 +131,7 @@ function editOf(element: JsonElement): SheetEdit {
         }
         case 'setAlignment': {
             const args = object(argument, name);
-            const alignment = oneOf(alignments, text(member(args, 'alignment'), 'alignment'), 'an alignment');
+            const alignment = oneOf(horizontalAlignments, text(member(args, 'alignment'), 'alignment'), 'an alignment');
             const at = member(args, 'at');
             return at.kind === 'array'
                 ? SheetEdit.setAlignmentOf(at.items.map(addressOf), alignment)
@@ -137,6 +158,23 @@ function editOf(element: JsonElement): SheetEdit {
             const args = object(argument, name);
             return SheetEdit.setAutomaticColumnWidth(rangeOf(member(args, 'columns')), number(member(args, 'width'), 'width'));
         }
+        case 'setRowHeight': {
+            const args = object(argument, name);
+            const height = member(args, 'height');
+            return SheetEdit.setRowHeights(items(member(args, 'rows'), 'rows').map(rangeOf), height.kind === 'null' ? undefined : number(height, 'height'));
+        }
+        case 'mergeCells': {
+            // {"mergeCells": {"ranges": ["A1:C1"], "across": false, "center": true, "discardOthers": false}} (ADR-0877)
+            const args = object(argument, name);
+            const chosen = (key: string): boolean => {
+                const given = optional(args, key);
+                return given !== undefined && flag(given, key);
+            };
+            return SheetEdit.mergeCells(items(member(args, 'ranges'), 'ranges').map(rangeOf),
+                { across: chosen('across'), center: chosen('center'), discardOthers: chosen('discardOthers') });
+        }
+        case 'unmergeCells':
+            return SheetEdit.unmergeCells(items(argument, 'unmergeCells').map(rangeOf));
         case 'fill':
         case 'fillCopy': {
             const args = object(argument, name);
@@ -186,6 +224,29 @@ function editOf(element: JsonElement): SheetEdit {
             const args = object(argument, name);
             return SheetEdit.enterInto(items(member(args, 'targets'), 'targets').map(rangeOf), addressOf(member(args, 'at')), text(member(args, 'typed'), 'typed'));
         }
+        case 'setConditionalFormats':
+            return SheetEdit.setConditionalFormats(rulesOf(argument));
+        case 'addConditionalFormat':
+            return SheetEdit.addConditionalFormat(asRules(() => readConditionalFormat(argument)));
+        case 'clearConditionalFormats':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearConditionalFormats(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
+        case 'setDataValidations':
+            return SheetEdit.setDataValidations(asRules(() => readDataValidations(argument)));
+        case 'setDataValidation':
+            return SheetEdit.setDataValidation(asRules(() => readDataValidation(argument)));
+        case 'clearDataValidations':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearDataValidations(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
+        case 'annotate': {
+            const { address, annotation } = asRules(() => readAnnotatedCell(argument));
+            return SheetEdit.annotate(address, annotation);
+        }
+        case 'setAnnotations':
+            return SheetEdit.setAnnotations(asRules(() => readAnnotations(argument)));
+        case 'clearAnnotations':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearAnnotations(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
         case 'rename':
             return SheetEdit.rename(text(argument, 'rename'));
         case 'insertSheet': {
@@ -195,6 +256,30 @@ function editOf(element: JsonElement): SheetEdit {
             return SheetEdit.insertSheet(sheetName === undefined || sheetName.kind === 'null' ? undefined : text(sheetName, 'name'),
                 before === undefined ? false : flag(before, 'before'));
         }
+        case 'defineName': {
+            const args = object(argument, name);
+            const ofSheet = optional(args, 'ofSheet');
+            return SheetEdit.defineName(text(member(args, 'name'), 'name'), text(member(args, 'refersTo'), 'refersTo'), ofSheet !== undefined && flag(ofSheet, 'ofSheet'));
+        }
+        case 'deleteName': {
+            const args = object(argument, name);
+            const ofSheet = optional(args, 'ofSheet');
+            return SheetEdit.deleteName(text(member(args, 'name'), 'name'), ofSheet !== undefined && flag(ofSheet, 'ofSheet'));
+        }
+        case 'defineTable': {
+            const args = object(argument, name);
+            const headers = optional(args, 'hasHeaders');
+            const totals = optional(args, 'hasTotals');
+            return SheetEdit.defineTable(text(member(args, 'name'), 'name'), rangeOf(member(args, 'range')), {
+                ...(headers === undefined ? {} : { hasHeaders: flag(headers, 'hasHeaders') }), ...(totals === undefined ? {} : { hasTotals: flag(totals, 'hasTotals') }),
+            });
+        }
+        case 'renameTable': {
+            const args = object(argument, name);
+            return SheetEdit.renameTable(text(member(args, 'name'), 'name'), text(member(args, 'newName'), 'newName'));
+        }
+        case 'deleteTable':
+            return SheetEdit.deleteTable(text(argument, name));
         case 'deleteSheet':
             return SheetEdit.deleteSheet();
         case 'moveSheet':
@@ -215,23 +300,36 @@ function changeOf(element: JsonElement): CellFormatChange {
     const numberFormat = part('numberFormat');
     const alignment = part('alignment');
     const fontColour = part('fontColour');
+    const fontName = part('fontName');
+    const fontSize = part('fontSize');
+    const fontSizeBy = part('fontSizeBy');
     const fill = part('fill');
     const borders = part('borders');
+    const vertical = part('verticalAlignment');
+    const indent = part('indent');
+    const indentBy = part('indentBy');
     const emphasis = (key: string): boolean | undefined => {
         const given = part(key);
         return given === undefined ? undefined : flag(given, key);
     };
     return new CellFormatChange({
-        numberFormat: numberFormat === undefined ? undefined : NumberFormat.parse(text(numberFormat, 'numberFormat')),
-        alignment: alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
+        numberFormat: numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
+        alignment: alignment === undefined ? undefined : oneOf(horizontalAlignments, text(alignment, 'alignment'), 'an alignment'),
         fontColour: fontColour === undefined ? undefined : colourOf(fontColour),
         bold: emphasis('bold'),
         italic: emphasis('italic'),
         underline: emphasis('underline'),
         strikethrough: emphasis('strikethrough'),
+        fontName: fontName === undefined ? undefined : text(fontName, 'fontName'),
+        fontSize: fontSize === undefined ? undefined : number(fontSize, 'fontSize'),
+        fontSizeBy: fontSizeBy === undefined ? undefined : whole(fontSizeBy, 'fontSizeBy'),
         fill: fill === undefined ? undefined : fillOf(fill),
         borders: borders === undefined ? undefined : borderChangeOf(borders),
         locked: emphasis('locked'),
+        verticalAlignment: vertical === undefined ? undefined : oneOf(verticalAlignments, text(vertical, 'verticalAlignment'), 'a vertical alignment'),
+        wrap: emphasis('wrap'),
+        indent: indent === undefined ? undefined : whole(indent, 'indent'),
+        indentBy: indentBy === undefined ? undefined : whole(indentBy, 'indentBy'),
     });
 }
 
@@ -255,8 +353,9 @@ function borderChangeOf(element: JsonElement): BorderChange {
     });
 }
 
-// A block copied inside ExSheet: the range it came from, and each cell as copied, rows of columns, each part of its Cell
-// Format written only where the cell records it (ADR-0048, ADR-0071).
+// A block copied inside ExSheet: the range it came from, each cell as copied, rows of columns, each part of its Cell
+// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats, Data Validations and
+// Annotations of its cells (ADR-0770, ADR-0773, ADR-0776).
 function blockOf(element: JsonElement): SheetBlock {
     const block = object(element, 'a block');
     const source = rangeOf(member(block, 'source'));
@@ -267,13 +366,35 @@ function blockOf(element: JsonElement): SheetBlock {
         if (columns.length !== source.columnCount) throw new FormatError(`A row of a block copied from ${source.toString()} holds ${String(source.columnCount)} cell(s), not ${String(columns.length)}.`);
         return columns.map(stateOf);
     });
-    return new SheetBlock(source, cells);
+    const formats = optional(block, 'conditionalFormats');
+    const validations = optional(block, 'dataValidations');
+    const annotations = optional(block, 'annotations');
+    const merged = optional(block, 'mergedCells');
+    return new SheetBlock(source, cells, {
+        formats: formats === undefined ? [] : rulesOf(formats),
+        validations: validations === undefined ? [] : asRules(() => readDataValidations(validations)),
+        annotations: annotations === undefined ? Annotations.none : Annotations.of(asRules(() => readAnnotations(annotations))),
+    }, merged === undefined ? [] : items(merged, 'mergedCells').map(rangeOf));
+}
+
+function rulesOf(element: JsonElement): ConditionalFormat[] {
+    return asRules(() => readConditionalFormats(element));
+}
+
+// The form is the document's, and what is not a rule so written is refused as this reader refuses anything else.
+function asRules<T>(read: () => T): T {
+    try {
+        return read();
+    } catch (error) {
+        if (error instanceof SheetDocumentError) throw new FormatError(error.message);
+        throw error;
+    }
 }
 
 function stateOf(element: JsonElement): CellState {
     const cell = object(element, 'a cell of a block');
     for (const [key] of cell.properties) {
-        if (!['entry', 'numberFormat', 'alignment', 'font', 'fill', 'borders', 'locked'].includes(key)) throw new FormatError(`'${key}' is no part of a copied cell.`);
+        if (!['entry', 'numberFormat', 'alignment', 'font', 'fill', 'borders', 'locked', 'placement'].includes(key)) throw new FormatError(`'${key}' is no part of a copied cell.`);
     }
     const entry = optional(cell, 'entry');
     const numberFormat = optional(cell, 'numberFormat');
@@ -282,25 +403,45 @@ function stateOf(element: JsonElement): CellState {
     const fill = optional(cell, 'fill');
     const borders = optional(cell, 'borders');
     const locked = optional(cell, 'locked');
+    const placement = optional(cell, 'placement');
     return new CellState(
         entry === undefined ? undefined : entryOf(entry),
         undefined,
-        numberFormat === undefined ? undefined : NumberFormat.parse(text(numberFormat, 'numberFormat')),
-        alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
+        numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
+        alignment === undefined ? undefined : oneOf(horizontalAlignments, text(alignment, 'alignment'), 'an alignment'),
         font === undefined ? undefined : fontOf(font),
         fill === undefined ? undefined : fillOf(fill),
         borders === undefined ? undefined : bordersOf(borders),
-        locked === undefined ? undefined : flag(locked, 'locked'));
+        locked === undefined ? undefined : flag(locked, 'locked'),
+        placement === undefined ? undefined : placementOf(placement));
+}
+
+function placementOf(element: JsonElement): TextPlacement {
+    const placement = object(element, 'a Text Placement');
+    return new TextPlacement({
+        verticalAlignment: oneOf(verticalAlignments, text(member(placement, 'verticalAlignment'), 'verticalAlignment'), 'a vertical alignment'),
+        wrap: flag(member(placement, 'wrap'), 'wrap'),
+        indent: whole(member(placement, 'indent'), 'indent'),
+    });
+}
+
+/** A Number Format: its code, or `{"unread": code}` for one the engine does not read (ADR-0835). */
+function numberFormatOf(element: JsonElement, name: string): NumberFormat {
+    return element.kind === 'object' ? NumberFormat.unread(text(member(element, 'unread'), 'unread')) : NumberFormat.parse(text(element, name));
 }
 
 function fontOf(element: JsonElement): CellFont {
     const font = object(element, 'a Font');
+    const name = optional(font, 'name');
+    const size = optional(font, 'size');
     return new CellFont({
         colour: colourOf(member(font, 'colour')),
         bold: flag(member(font, 'bold'), 'bold'),
         italic: flag(member(font, 'italic'), 'italic'),
         underline: flag(member(font, 'underline'), 'underline'),
         strikethrough: flag(member(font, 'strikethrough'), 'strikethrough'),
+        name: name === undefined ? undefined : text(name, 'name'),
+        size: size === undefined ? undefined : number(size, 'size'),
     });
 }
 
@@ -347,6 +488,8 @@ function entryOf(element: JsonElement): Entry {
     const entry = object(element, 'an Entry');
     const formula = optional(entry, 'formula');
     if (formula !== undefined && entry.properties.length === 1) return Entry.fromFormula(text(formula, 'formula'));
+    const unread = optional(entry, 'unread');
+    if (formula !== undefined && unread !== undefined && entry.properties.length === 2) return unreadOf(text(formula, 'formula'), unread);
     const constant = optional(entry, 'constant');
     if (constant !== undefined && entry.properties.length === 1) {
         const value = valueOf(constant);
@@ -354,6 +497,15 @@ function entryOf(element: JsonElement): Entry {
         return Entry.fromValue(value);
     }
     throw new FormatError(`${entry.raw} is no Entry: {"formula": text} or {"constant": value}.`);
+}
+
+/** An Unread Cell's Entry: why, how the file enters it, and the Values it saved, `null` where it saved none (ADR-0835). */
+function unreadOf(formula: string, element: JsonElement): Entry {
+    const unread = object(element, 'an Unread Cell');
+    return Entry.fromUnread(formula, new UnreadFormula(
+        oneOf(unreadReasons, text(member(unread, 'reason'), 'reason'), 'a reason'),
+        items(member(unread, 'values'), 'the values').map(row => items(row, 'a row of values').map(valueOf)),
+        oneOf(unreadEntered, text(member(unread, 'entered'), 'entered'), 'a way to enter a Formula')));
 }
 
 function valueOf(element: JsonElement): Value | undefined {
@@ -415,11 +567,15 @@ function changeJson(change: SheetChange): unknown {
         rows: change.rows,
         columns: change.columns,
         reformatsUnnamedRows: change.reformatsUnnamedRows,
+        resizesRows: change.resizesRows,
+        mergesCells: change.mergesCells,
     };
 }
 
+/** A Font whole, its name and its size each only where it names one (ADR-0875). */
 function fontJson(font: CellFont): unknown {
-    return { colour: font.colour.toString(), bold: font.bold, italic: font.italic, underline: font.underline, strikethrough: font.strikethrough };
+    return { colour: font.colour.toString(), bold: font.bold, italic: font.italic, underline: font.underline, strikethrough: font.strikethrough,
+        ...(font.name === undefined ? {} : { name: font.name }), ...(font.size === undefined ? {} : { size: font.size }) };
 }
 
 function fillText(fill: CellFill): string {

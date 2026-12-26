@@ -38,6 +38,14 @@ the Consumer declares positions per column (tenor years), the Consumer chooses t
 user may switch it under Chart Filters: market screens draw a rate curve proportional to time and a
 volatility term structure or smile on categories, from the same tenor columns.
 
+*(2026-12-24: a numbers axis that names no position takes each position a series has as its category when the user switches
+it, written as the axis writes it. It wrote them as tenors in years, so the years 2025 to 2027 read `2025Y` to `2027Y`.)*
+
+*(2026-12-24, [ADR-0753](./0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md): the axis of positions may
+run down the chart's side instead, which the Consumer declares and no switch offers. What this ADR and ADR-0254 say of the
+horizontal axis then holds of the one down the side, and what they say of the vertical ones of the axes that lie at the
+plot's foot and head.)*
+
 ## Two vertical axes put zero at the same height
 
 *Grilled 2026-10-19 (Q7).* When a panel has a right-hand axis, its zero and the left axis' zero are
@@ -51,6 +59,13 @@ other axis half the panel.
 *(2026-12-24: where one axis' values all lie below zero and the other has any above it, zero stands in the middle of the panel.
 The rule as built gave the first the whole height, so the values above zero of the other lay outside the plot and were not
 drawn, and nothing said so.)*
+
+*(2026-12-25: a line is cut where it leaves its axis, and an axis ends at its last tick. A value may stand past that tick by a
+rounding error of its own computation, and a line or a step lying there was left out whole while its markers were drawn. What
+stands within a billionth of the axis' length past its end is on it, for a line as for a marker.)*
+
+*(2026-12-25: an axis may leave a stretch out where the Consumer asks for it, one scale running on past it and the chart saying which
+([ADR-0945](./0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)). Not in a panel with a right-hand axis: its band would cut the series of both.)*
 
 ## The selection bridge
 

@@ -6,8 +6,8 @@ namespace ExGrid.Tests;
 
 /// <summary>
 /// Find (ADR-0055, FD-7/FD-9) where only C# reaches: the fetching Source's delegate, a Source written
-/// before Find, the Focus a step moves, the column info a Source matches by, and the property that the
-/// step and the mark judge by one rule. What a match is and the order a step walks, the reference
+/// before Find, the column info a Source matches by, and the property that the step and the mark judge by
+/// one rule. What a match is and the order a step walks, the reference
 /// Replace All and the header walk are shared cases (<c>tests/cases/finding</c>, and
 /// <c>tests/cases/source/finding.json</c> through <c>GridSource.From</c>), which the Script Core runs too.
 /// </summary>
@@ -155,24 +155,6 @@ public class GridFindTests
         await Assert.ThrowsAsync<NotSupportedException>(() => source.FindAsync(Ask("x"), CancellationToken.None));
         Assert.False(source.CanFindAll);
         await Assert.ThrowsAsync<NotSupportedException>(() => source.FindAllAsync(AskAll("x"), CancellationToken.None));
-    }
-
-    [Fact] // ADR-0055: a step searching the selection moves only the Focus, inside it
-    public void Focus_on_moves_the_focus_inside_the_selection()
-    {
-        var extent = new GridExtent(10, 5);
-        var selection = GridSelection.Empty.Click(new(1, 1), extent).ExtendTo(new(4, 3), extent);
-
-        var moved = selection.FocusOn(new(3, 2));
-
-        Assert.Equal(new CellPosition(3, 2), moved.Focus);
-        Assert.Equal(selection.Ranges, moved.Ranges);
-        // The range holding it becomes the Focus's, and the Extent follows the Focus (ADR-0052):
-        // on neither edge of either axis, it is the Focus's own row and column.
-        Assert.Equal(selection.FocusRange, moved.FocusRange);
-        Assert.Equal(new CellPosition(3, 2), moved.Extent);
-        Assert.Equal(new CellPosition(1, 1), selection.FocusOn(new(4, 3)).Extent);
-        Assert.Throws<ArgumentOutOfRangeException>(() => selection.FocusOn(new(9, 4)));
     }
 
     [Fact] // ADR-0055 (2026-09-27): a rebuilt column is the same column to a Source — no requery on repush

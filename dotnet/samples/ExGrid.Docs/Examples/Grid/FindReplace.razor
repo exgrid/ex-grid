@@ -1,20 +1,23 @@
 @using System.Globalization
 @using ExGrid.Cells
 @using ExGrid.Finding
+@using ExGrid.Undo
 @using ExGrid.Docs.Examples.Data
 
 <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px">
-    <button type="button" disabled="@(_undo.Count == 0)" @onclick="Undo">Undo</button>
+    <button type="button" disabled="@(!_history.CanUndo)" @onclick="_history.UndoAsync">Undo</button>
     <span>@_message</span>
 </div>
 
 <ExGrid TRow="Trade" Source="_source" Columns="_columns"
-        OnEdit="OnEdit" OnReplace="OnReplace" OnUndo="Undo"
+        OnEdit="OnEdit" OnReplace="OnReplace" History="_history"
         ViewportHeight="320" ViewportWidth="ViewportSize.Stretch" />
 
 @code {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+    // The source records in it what it writes: an edit, or a whole Replace All, is one step, so one Ctrl+Z undoes it.
+    private readonly GridUndoStack _history = new();
     private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(2_000));
 
     // Trader and Price are Editable: Replace writes there, and a match anywhere else refuses Replace All.
@@ -27,30 +30,33 @@
         new("Price", ColumnType.Number, t => t.Price, editable: true),
     ];
 
-    // One step per gesture — an edit, or a whole Replace All — so one Ctrl+Z undoes it.
-    private readonly Stack<IReadOnlyList<GridReplacedRow<Trade>>> _undo = new();
     private string _message = "Press Ctrl+H in the grid: replace Novak with Rossi, one at a time or all at once.";
+
+    protected override void OnInitialized()
+    {
+        _source.History = _history;
+        _source.RowsRestored += restored =>
+        {
+            _message = $"{(restored.Direction == GridStepDirection.Undo ? "Undone" : "Redone")}: {restored.Rows.Count} rows.";
+            StateHasChanged();
+        };
+        // The keys reach the stack through the grid, so this page hears from it whether the button has a step to undo.
+        _history.Changed += StateHasChanged;
+    }
 
     // Replace (one) is an ordinary edit of the current match.
     private void OnEdit(GridEditIntent<Trade> edit)
     {
         if (Write(edit.Row, edit.Column, edit.Value) is { Row: { } replacement })
-        {
             _source.ReplaceRow(edit.Row, replacement);
-            _undo.Push([new(edit.Row, replacement)]);
-        }
         else
-        {
             edit.Refuse($"'{edit.Value}' is not a price");
-        }
     }
 
     // Replace All: GridSource.From finds every match and writes them all, or none, through your write.
     private Task<GridReplaceResult> OnReplace(GridReplaceRequest request)
     {
         var answer = _source.Replace(request, Write);
-        if (answer.Changes.Count > 0)
-            _undo.Push(answer.Changes);
         _message = answer.Result.RowSequenceVersion != request.RowSequenceVersion
             ? "Nothing replaced: the rows moved while it was asked."
             : answer.Result.IsReplaced
@@ -67,13 +73,4 @@
         "Price" when decimal.TryParse(text, NumberStyles.Number, Invariant, out var price) => GridReplaceWrite<Trade>.To(row with { Price = price }),
         _ => GridReplaceWrite<Trade>.Refuse($"'{text}' is not a price"),
     };
-
-    private void Undo()
-    {
-        if (!_undo.TryPop(out var step))
-            return;
-        for (var i = step.Count - 1; i >= 0; i--)
-            _source.ReplaceRow(step[i].After, step[i].Before);
-        _message = $"Undone: {step.Count} rows.";
-    }
 }

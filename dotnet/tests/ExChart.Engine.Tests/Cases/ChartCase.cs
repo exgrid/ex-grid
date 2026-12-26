@@ -18,8 +18,8 @@ namespace ExChart.Engine.Tests.Cases;
 internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
-        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin"];
+        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "contours", "slice", "slices", "slicePath",
+         "difference", "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -126,7 +126,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             case "reading":
             {
-                // The tooltip of the scene the case lays out, at a position, over a mark or over an edge.
+                // The tooltip of the scene the case lays out, at a position, over a mark, over an edge or over a dot of the strip.
                 Allow(args, "reading", [.. SceneKeys, "at"]);
                 var d = Definition(op.GetProperty("definition"));
                 // A reading names the view its scene is laid out with, as the tooltip is always read of one.
@@ -138,10 +138,67 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "mark");
                     return ChartReadings.OfMark(d, scene, mark.GetInt32());
                 }
+                if (at.TryGetProperty("part", out var part))
+                {
+                    Allow(at, "at", "part");
+                    return ChartReadings.OfPart(d, scene, part.GetInt32());
+                }
+                if (at.TryGetProperty("flow", out var flow))
+                {
+                    Allow(at, "at", "flow");
+                    return ChartReadings.OfFlow(d, scene, flow.GetInt32());
+                }
+                if (at.TryGetProperty("stage", out var stage))
+                {
+                    Allow(at, "at", "stage");
+                    return ChartReadings.OfStage(d, scene, stage.GetInt32());
+                }
+                if (at.TryGetProperty("dial", out var dial))
+                {
+                    Allow(at, "at", "dial");
+                    return ChartReadings.OfGauge(d, scene, dial.GetInt32());
+                }
+                // What every series is at the first name, and then at the next (ADR-0960).
+                if (at.TryGetProperty("spoke", out var spoke))
+                {
+                    Allow(at, "at", "spoke");
+                    return ChartReadings.OfPolar(d, scene, Metrics(args.GetProperty("metrics")), spoke.GetInt32());
+                }
+                // A name by its place among those that stand on the map (ADR-0961).
+                if (at.TryGetProperty("mapName", out var mapName))
+                {
+                    Allow(at, "at", "mapName");
+                    return ChartReadings.OfMap(d, scene, mapName.GetInt32());
+                }
+                if (at.TryGetProperty("task", out var task))
+                {
+                    Allow(at, "at", "task");
+                    return ChartReadings.OfTask(d, scene, task.GetInt32());
+                }
+                if (at.TryGetProperty("node", out var node))
+                {
+                    Allow(at, "at", "node");
+                    return ChartReadings.OfNode(d, scene, node.GetInt32());
+                }
                 if (at.TryGetProperty("edge", out var edge))
                 {
                     Allow(at, "at", "edge");
                     return ChartReadings.OfEdge(d, scene, edge.GetInt32());
+                }
+                if (at.TryGetProperty("event", out var dot))
+                {
+                    Allow(at, "at", "event");
+                    return ChartReadings.OfEvents(d, scene, Metrics(args.GetProperty("metrics")), dot.GetInt32());
+                }
+                if (at.TryGetProperty("slice", out var slice))
+                {
+                    Allow(at, "at", "slice");
+                    return ChartReadings.OfSlice(d, scene, slice.GetInt32());
+                }
+                if (at.TryGetProperty("cell", out var cell))
+                {
+                    Allow(at, "at", "cell");
+                    return ChartReadings.OfCell(d, scene, cell.GetInt32());
                 }
                 Allow(at, "at", "position", "panel", "pointerY");
                 return ChartReadings.At(d, scene, Metrics(args.GetProperty("metrics")), view, Position(at.GetProperty("position")),
@@ -152,6 +209,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 Allow(args, "summary", [.. SceneKeys, "title", "description"]);
                 var d = Definition(op.GetProperty("definition"));
                 return ChartSummary.Of(d, Scene(d, args), View(args.GetProperty("view")), Text(args, "title"), Text(args, "description"));
+            }
+            case "figures":
+            {
+                Allow(args, "figures", SceneKeys);
+                var d = Definition(op.GetProperty("definition"));
+                return ChartSummary.Figures(d, Scene(d, args));
             }
             case "csv":
             {
@@ -173,6 +236,63 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 // A fit a Consumer calls (ADR-0291): the curve, or its values at the positions `at` names.
                 var curve = Fitted(args, "at");
                 return args.TryGetProperty("at", out var at) ? at.EnumerateArray().Select(x => curve.ValueAt(Position(x))).ToList() : curve;
+            }
+            case "bins":
+            {
+                // The bins a Consumer asks for (ADR-0903), and what each holds of their own values, or of those `counted` names.
+                Allow(args, "bins", "values", "width", "count", "counted");
+                IEnumerable<ChartValue?> Values(string key) => args.GetProperty(key).EnumerateArray().Select(Value);
+                var made = Bins.Of(Values("values"), args.TryGetProperty("width", out var width) ? Number(width) : null, args.TryGetProperty("count", out var count) ? count.GetInt32() : null);
+                return new { Bins = made, Counts = made.Count(Values(args.TryGetProperty("counted", out _) ? "counted" : "values")) };
+            }
+            case "periodStart":
+            {
+                // Where a period of data that end at `last` begins (ADR-0939), written as the axis writes it.
+                Allow(args, "periodStart", "period", "last", "clock");
+                var clock = args.TryGetProperty("clock", out var on) ? Enum<AxisClock>(on) : AxisClock.Day;
+                return Moments.Text(ChartPeriod.Parse(args.GetProperty("period").GetString()!).StartOf(Position(args.GetProperty("last")), clock), clock);
+            }
+            case "distribution":
+                return Boxes(args);
+            case "ranking":
+            {
+                // The names a Consumer ranks by their values (ADR-0904).
+                Allow(args, "ranking", "names", "values", "first", "most");
+                return Ranking.Of(args.GetProperty("names").EnumerateArray().Select(n => n.GetString()!), args.GetProperty("values").EnumerateArray().Select(Value),
+                    args.TryGetProperty("most", out var most) ? most.GetInt32() : null, args.TryGetProperty("first", out var first) && first.GetString() == "smallest");
+            }
+            case "indicator":
+            {
+                // An indicator a Consumer asks for of one of its series (ADR-0940).
+                Allow(args, "indicator", "of", "kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts");
+                return IndicatorOf(Series(args.GetProperty("of")), args);
+            }
+            case "priceForm":
+            {
+                // Another form a Consumer asks for of one of its prices (ADR-0943).
+                Allow(args, "priceForm", "of", "kind", "box", "reversal", "read");
+                var of = Series(args.GetProperty("of"));
+                var box = args.TryGetProperty("box", out var size) ? Value(size) : null;
+                return args.GetProperty("kind").GetString() switch
+                {
+                    "heikinAshi" => PriceForm.HeikinAshi(of),
+                    "renko" => PriceForm.Renko(of, box),
+                    "pointAndFigure" => PriceForm.PointAndFigure(of, box, args.TryGetProperty("reversal", out var turn) ? turn.GetInt32() : 3, args.TryGetProperty("read", out var read) ? Enum<FigureReading>(read) : null),
+                    var kind => throw new InvalidOperationException($"'{kind}' is no form of a price."),
+                };
+            }
+            case "marketDepth":
+            {
+                Allow(args, "marketDepth", "id", "name", "bids", "asks", "within", "formatCode");
+                List<DepthRow> Rows(string side) => [.. args.GetProperty(side).EnumerateArray().Select(r => new DepthRow(Value(r[0])!.Value, Value(r[1])))];
+                return MarketDepth.Of(args.GetProperty("id").GetString()!, args.GetProperty("name").GetString()!, Rows("bids"), Rows("asks"),
+                    args.TryGetProperty("within", out var within) ? Number(within) : null, args.TryGetProperty("formatCode", out var code) ? code.GetString() : null);
+            }
+            case "cumulative":
+            {
+                // How much of the whole is reached along a Consumer's points (ADR-0904).
+                Allow(args, "cumulative", "points");
+                return Cumulative.Of(args.GetProperty("points").EnumerateArray().Select(p => new ChartPoint(p[0].GetDouble(), Value(p[1]))));
             }
             case "interpolate":
             {
@@ -223,9 +343,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Number(args.GetProperty("lineHeight")), Number(args.GetProperty("gap")));
             case "horizontal":
                 Allow(args, "horizontal", "axis", "style", "from", "to", "points", "map", "textWidth", "lineHeight");
-                return TickLayout.Horizontal(Axis(args.GetProperty("axis")), Style(args.GetProperty("style")), Position(args.GetProperty("from")),
-                    Position(args.GetProperty("to")), args.GetProperty("points").EnumerateArray().Select(Position).ToList(), Linear(args.GetProperty("map")),
-                    TextWidth(args.GetProperty("textWidth")), Number(args.GetProperty("lineHeight")));
+            {
+                var xs = args.GetProperty("points").EnumerateArray().Select(Position).ToList();
+                // The axis of a chart whose one series stands at the points, so that its Clock is theirs (ADR-0816).
+                var own = new ChartDefinition(Axis(args.GetProperty("axis")),
+                    [ChartSeries.Of("p", "p", SeriesKind.Observation, xs.Select(x => new ChartPoint(x, ChartValue.Of(0m))))]).Axis;
+                return TickLayout.Horizontal(own, Style(args.GetProperty("style")), Position(args.GetProperty("from")),
+                    Position(args.GetProperty("to")), xs, Linear(args.GetProperty("map")), TextWidth(args.GetProperty("textWidth")), Number(args.GetProperty("lineHeight")));
+            }
             case "candles":
             {
                 Allow(args, "candles", "series", "from", "to", "period");
@@ -242,8 +367,26 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             case "mesh":
                 Allow(args, "mesh");
                 return SurfaceMesh.Of(Surface(op.GetProperty("surface")));
+            case "contours":
+            {
+                // What it is read by when it is flat, and what it says of it (ADR-0948).
+                Allow(args, "contours");
+                var flat = Surface(op.GetProperty("surface"));
+                var levels = ContourMap.Of(flat);
+                return new { levels.Lines, levels.Bands, levels.Ticks, levels.Centre, levels.Shared, Notes = ContourMap.Notes(flat) };
+            }
             case "slice":
                 return Surface(op.GetProperty("surface")).SliceChart(Slice(args));
+            case "slices":
+                // Several slices in one chart (ADR-0969).
+                return Surface(op.GetProperty("surface")).SliceChart(new SurfaceSlices(args.EnumerateArray().Select(Slice)));
+            case "difference":
+            {
+                // The surface less the one it is compared with, and how its values are written (ADR-0968).
+                Allow(args, "difference");
+                return Surface(op.GetProperty("surface")).DifferenceSurface() is not { } less ? null
+                    : new { less.ZTitle, less.Centre, less.Z, Texts = less.Z.Select(row => row.Select(v => v is { } z ? less.WriteZ(z) : null).ToList()).ToList(), Notes = less.AllNotes };
+            }
             case "slicePath":
                 return SurfaceMesh.SlicePath(Surface(op.GetProperty("surface")), Slice(args));
             case "surfaceSummary":
@@ -268,13 +411,279 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             args.TryGetProperty("independentScales", out var independent) ? independent.EnumerateArray().Select(s => s.GetString()!).ToHashSet() : null,
             args.TryGetProperty("legend", out var legend) ? Legend(legend) : null);
 
+    private static PointLabels Labels(JsonElement e)
+    {
+        Allow(e, "the labels", "at", "text");
+        var asked = new PointLabels(e.GetProperty("at").EnumerateArray().Select(Enum<LabelAt>).ToList());
+        return e.TryGetProperty("text", out var says) ? asked with { Text = says.EnumerateArray().Select(Enum<LabelText>).ToList() } : asked;
+    }
+
     private ChartDefinition Definition(JsonElement e)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes");
-        return new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "yScale", "panelScales", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "tasks", "firstKeys", "whole", "updates");
+        var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
+        if (e.TryGetProperty("referenceLines", out var lines))
+            definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
+        if (e.TryGetProperty("axisBreaks", out var breaks))
+            definition = definition with { AxisBreaks = breaks.EnumerateArray().Select(Break).ToList() };
+        if (e.TryGetProperty("eventMarks", out var events))
+            definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
+        if (e.TryGetProperty("firstKeys", out var first))
+            definition = definition with { FirstKeys = first.EnumerateArray().Select(Keys).ToList() };
+        if (e.TryGetProperty("whole", out var whole))
+            definition = definition with { Whole = Definition(whole) };
+        // Before the other ways to draw a series, which it then refuses in its own words (ADR-0959).
+        if (e.TryGetProperty("gauge", out var gauge))
+            definition = definition with { Gauge = GaugeDrawn(gauge) };
+        // As above (ADR-0960).
+        if (e.TryGetProperty("polar", out var polar))
+            definition = definition with { Polar = PolarDrawn(polar) };
+        // As above (ADR-0961).
+        if (e.TryGetProperty("tasks", out var tasks))
+        {
+            Allow(tasks, "tasks", "links", "among");
+            definition = definition with { Tasks = new TaskDrawing { Among = tasks.TryGetProperty("among", out var among) ? among.EnumerateArray().Select(id => id.GetString()!).ToList() : null, Links = tasks.TryGetProperty("links", out var links) ? links.EnumerateArray().Select(l => new TaskLink(Key(l[0]), Key(l[1]))).ToList() : [] } };
+        }
+        if (e.TryGetProperty("map", out var map))
+            definition = definition with { Map = MapDrawn(map) };
+        if (e.TryGetProperty("round", out var round))
+            definition = definition with { Round = Enum<RoundShape>(round) };
+        if (e.TryGetProperty("heatMap", out var heat))
+        {
+            Allow(heat, "a heat map", "centre", "title");
+            definition = definition with
+            {
+                HeatMap = new HeatMap { Centre = heat.TryGetProperty("centre", out var centre) ? Number(centre) : null, Title = heat.TryGetProperty("title", out var title) ? title.GetString() : null },
+            };
+        }
+        if (e.TryGetProperty("profiles", out var profiles))
+            definition = definition with { Profiles = Profiles(profiles) };
+        if (e.TryGetProperty("parts", out var parts))
+            definition = definition with { Parts = PartsDrawn(parts) };
+        if (e.TryGetProperty("flows", out var flows))
+        {
+            Allow(flows, "flows", "as", "title");
+            var drawn = new FlowDrawing { As = flows.TryGetProperty("as", out var form) ? Enum<FlowShape>(form) : FlowShape.Sankey };
+            definition = definition with { Flows = flows.TryGetProperty("title", out var what) ? drawn with { Title = what.GetString()! } : drawn };
+        }
+        else
+            // Flows that come back are refused once the chart is read and nothing has said their form (ADR-0953).
+            _ = definition.Flows;
+        if (e.TryGetProperty("stages", out var stages))
+            definition = definition with { Stages = StagesDrawn(stages) };
+        if (e.TryGetProperty("nodes", out var nodes))
+            definition = definition with { Nodes = NodesDrawn(nodes) };
+        if (e.TryGetProperty("stackLabels", out var totals))
+            definition = definition with { StackLabels = Labels(totals) };
+        if (e.TryGetProperty("yScale", out var yScale))
+            definition = definition with { YScale = Enum<AxisScale>(yScale) };
+        if (e.TryGetProperty("panelScales", out var scales))
+            definition = definition with { PanelScales = scales.EnumerateObject().ToDictionary(p => p.Name, p => Enum<AxisScale>(p.Value)) };
+        if (e.TryGetProperty("panelHeights", out var heights))
+            definition = definition with { PanelHeights = heights.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()) };
+        // What came afterwards, one update after another (ADR-0938).
+        return e.TryGetProperty("updates", out var updates) ? updates.EnumerateArray().Aggregate(definition, (held, u) => held.Updated(Update(u, held.Series))) : definition;
+    }
+
+    // How the parts of a whole are drawn (ADR-0950).
+    private static PartDrawing PartsDrawn(JsonElement e)
+    {
+        Allow(e, "parts", "as", "title");
+        var drawing = new PartDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<PartShape>(shape) : PartShape.Treemap };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    // How Stages are drawn, and what their values are (ADR-0952).
+    private static StageDrawing StagesDrawn(JsonElement e)
+    {
+        Allow(e, "stages", "as", "title");
+        var drawing = new StageDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<StageShape>(shape) : StageShape.Funnel };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    // How names stand around a middle, and where the scale read outward from it begins and ends (ADR-0960).
+    private static PolarDrawing PolarDrawn(JsonElement e)
+    {
+        Allow(e, "polar", "fill", "from", "to");
+        return new PolarDrawing
+        {
+            Fill = e.TryGetProperty("fill", out var fill) && fill.GetBoolean(),
+            From = e.TryGetProperty("from", out var from) ? from.GetDouble() : null,
+            To = e.TryGetProperty("to", out var to) ? to.GetDouble() : null,
+        };
+    }
+
+    // The outlines and the places of a map, what it shows and what its colours diverge from (ADR-0961).
+    private static MapDrawing MapDrawn(JsonElement e)
+    {
+        Allow(e, "map", "outlines", "places", "centre", "title", "extent");
+        return new MapDrawing
+        {
+            Outlines = e.TryGetProperty("outlines", out var outlines) ? OutlinesOf(outlines) : [],
+            Places = e.TryGetProperty("places", out var places) ? places.EnumerateArray().Select(p =>
+            {
+                Allow(p, "a place", "name", "longitude", "latitude");
+                return new MapPlace(p.GetProperty("name").GetString()!, p.GetProperty("longitude").GetDouble(), p.GetProperty("latitude").GetDouble());
+            }).ToList() : [],
+            Centre = e.TryGetProperty("centre", out var centre) ? centre.GetDouble() : null,
+            Title = e.TryGetProperty("title", out var title) ? title.GetString() : null,
+            Extent = e.TryGetProperty("extent", out var extent) ? ExtentOf(extent) : null,
+        };
+    }
+
+    private static MapExtent ExtentOf(JsonElement e)
+    {
+        Allow(e, "extent", "west", "south", "east", "north");
+        return new(e.GetProperty("west").GetDouble(), e.GetProperty("south").GetDouble(), e.GetProperty("east").GetDouble(), e.GetProperty("north").GetDouble());
+    }
+
+    // Outlines as they are, or read from a GeoJSON file: its text, or what it holds.
+    private static IReadOnlyList<MapOutline> OutlinesOf(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.Array)
+            return e.EnumerateArray().Select(o =>
+            {
+                Allow(o, "an outline", "name", "rings");
+                return new MapOutline(o.GetProperty("name").GetString()!,
+                    o.GetProperty("rings").EnumerateArray().Select(ring => (IReadOnlyList<double>)ring.EnumerateArray().Select(n => n.GetDouble()).ToList()).ToList());
+            }).ToList();
+        Allow(e, "outlines", "geoJson", "name");
+        var file = e.GetProperty("geoJson");
+        var text = file.ValueKind == JsonValueKind.String ? file.GetString()! : file.GetRawText();
+        return e.TryGetProperty("name", out var name) ? MapOutlines.FromGeoJson(text, name.GetString()!) : MapOutlines.FromGeoJson(text);
+    }
+
+    // How a series is read on dials, and where their scale begins and ends (ADR-0959).
+    private static GaugeDrawing GaugeDrawn(JsonElement e)
+    {
+        Allow(e, "gauge", "as", "from", "to");
+        return new GaugeDrawing
+        {
+            As = e.TryGetProperty("as", out var shape) ? Enum<GaugeShape>(shape) : GaugeShape.Dials,
+            From = e.TryGetProperty("from", out var from) ? from.GetDouble() : null,
+            To = e.TryGetProperty("to", out var to) ? to.GetDouble() : null,
+        };
+    }
+
+    // A task: its row, from when to when, null where it has no end yet, and what it says of itself (ADR-0962).
+    private static ChartTask TaskOf(JsonElement e)
+    {
+        Allow(e, "a task", "name", "from", "to", "milestone", "done", "label", "group", "row");
+        return new ChartTask(e.GetProperty("name").GetString()!, Position(e.GetProperty("from")), e.TryGetProperty("to", out var to) && to.ValueKind != JsonValueKind.Null ? Position(to) : null)
+        {
+            Milestone = e.TryGetProperty("milestone", out var milestone) && milestone.GetBoolean(),
+            Done = e.TryGetProperty("done", out var done) && done.ValueKind != JsonValueKind.Null ? Number(done) : null,
+            Label = e.TryGetProperty("label", out var label) ? label.GetString() : null,
+            Group = e.TryGetProperty("group", out var group) ? group.GetString() : null,
+            Row = e.TryGetProperty("row", out var row) ? Key(row) : null,
+        };
+    }
+
+    private static ChartNode Node(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.String) return new(e.GetString()!);
+        Allow(e, "a node", "name", "detail", "value", "row");
+        return new(e.GetProperty("name").GetString()!, Text(e, "detail"), e.TryGetProperty("value", out var value) ? Value(value) : null, e.TryGetProperty("row", out var row) ? Key(row) : null);
+    }
+
+    // How Nodes are drawn, and the Edges between them, each a pair or a pair with what it says (ADR-0954).
+    private static NodeDrawing NodesDrawn(JsonElement e)
+    {
+        Allow(e, "nodes", "as", "title", "edges", "directed", "across");
+        var drawing = new NodeDrawing
+        {
+            As = e.TryGetProperty("as", out var shape) ? Enum<NodeShape>(shape) : NodeShape.Tree,
+            Edges = e.TryGetProperty("edges", out var edges) ? edges.EnumerateArray().Select(own => new NodeEdge(Key(own[0]), Key(own[1]), own.GetArrayLength() > 2 ? own[2].GetString() : null)).ToArray() : [],
+            Directed = e.TryGetProperty("directed", out var directed) && directed.GetBoolean(),
+            Across = e.TryGetProperty("across", out var across) ? across.GetBoolean() : null,
+        };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    // How rows on several columns are drawn (ADR-0949).
+    private static ProfileDrawing Profiles(JsonElement e)
+    {
+        Allow(e, "profiles", "as", "columns");
+        return new ProfileDrawing
+        {
+            As = e.TryGetProperty("as", out var shape) ? Enum<ProfileShape>(shape) : ProfileShape.Lines,
+            Columns = e.TryGetProperty("columns", out var columns) ? columns.EnumerateArray().Select(c =>
+            {
+                Allow(c, "a column", "formatCode", "names", "reversed");
+                return new ProfileColumn
+                {
+                    FormatCode = Text(c, "formatCode"), Names = c.TryGetProperty("names", out var names) ? names.EnumerateArray().Select(n => n.GetString()!).ToArray() : null,
+                    Reversed = c.TryGetProperty("reversed", out var reversed) && reversed.GetBoolean(),
+                };
+            }).ToArray() : [],
+        };
+    }
+
+    private static ChartUpdate Update(JsonElement e, IReadOnlyList<ChartSeries> series)
+    {
+        Allow(e, "an update", "points", "bars", "from", "referenceLines", "eventMarks", "notes");
+        Dictionary<string, IReadOnlyList<T>> BySeries<T>(string key, Func<JsonElement, IReadOnlyList<T>> read) =>
+            e.TryGetProperty(key, out var lists) ? lists.EnumerateObject().ToDictionary(own => own.Name, own => read(own.Value)) : [];
+        return new ChartUpdate
+        {
+            Points = BySeries("points", Points),
+            Bars = BySeries("bars", Bars),
+            From = e.TryGetProperty("from", out var from) ? Position(from) : null,
+            ReferenceLines = e.TryGetProperty("referenceLines", out var lines) ? lines.EnumerateArray().Select(l => Reference(l, series)).ToList() : null,
+            EventMarks = e.TryGetProperty("eventMarks", out var events) ? events.EnumerateArray().Select(Event).ToList() : null,
+            Notes = e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null,
+        };
+    }
+
+    private static AppearanceKeys Keys(JsonElement e) => new(e.GetProperty("colour").GetString()!, Text(e, "lineStyle"), Text(e, "marker"));
+
+    // An Axis Break (ADR-0945).
+    private static AxisBreak Break(JsonElement e)
+    {
+        Allow(e, "an axis break", "axis", "panel", "from", "to");
+        return new AxisBreak
+        {
+            Axis = e.TryGetProperty("axis", out var axis) ? Enum<AxisSide>(axis) : AxisSide.Left,
+            Panel = Text(e, "panel") ?? "",
+            From = e.TryGetProperty("from", out var from) ? Value(from) : null,
+            To = e.TryGetProperty("to", out var to) ? Value(to) : null,
+        };
+    }
+
+    // An Event Mark (ADR-0815).
+    private static EventMark Event(JsonElement e)
+    {
+        Allow(e, "an event mark", "name", "at", "text", "series", "tone");
+        return new EventMark(Position(e.GetProperty("at")), e.GetProperty("name").GetString()!)
+        {
+            Text = Text(e, "text"),
+            Series = Text(e, "series"),
+            Tone = e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null,
+        };
+    }
+
+    // A Reference Line (ADR-0814), or one a helper answers of the series at an index.
+    private static ReferenceLine Reference(JsonElement e, IReadOnlyList<ChartSeries> series)
+    {
+        Allow(e, "a reference line", "name", "at", "from", "to", "axis", "panel", "tone", "reach", "method", "meanOf", "medianOf");
+        var name = e.GetProperty("name").GetString()!;
+        if (e.TryGetProperty("meanOf", out var mean)) return ReferenceLine.Mean(series[mean.GetInt32()], name);
+        if (e.TryGetProperty("medianOf", out var median)) return ReferenceLine.Median(series[median.GetInt32()], name);
+        ChartValue? End(string key) => e.TryGetProperty(key, out var v) ? Position(v) : null;
+        return new ReferenceLine(name)
+        {
+            At = End("at"),
+            From = End("from"),
+            To = End("to"),
+            Axis = e.TryGetProperty("axis", out var axis) ? Enum<ReferenceAxis>(axis) : default,
+            Panel = Text(e, "panel"),
+            Tone = e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null,
+            Reach = !e.TryGetProperty("reach", out var reach) || reach.GetBoolean(),
+            Method = Text(e, "method"),
+        };
     }
 
     // ---- A surface (ADR-0274, ADR-0311) ----
@@ -286,7 +695,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
         Allow(e, "a surface", "x", "y", "z", "zTitle", "zFormat", "zFormatCode", "method", "interpolated", "notes", "points", "xTitle", "yTitle", "nodes", "triangles",
-            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "interpolant", "samples");
+            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples", "colour",
+            "wireframe", "floorContours", "isSampled", "compared", "difference", "quotes", "levels", "slices", "seenFrom");
         var forms = new[] { "z", "points", "nodes", "sampled", "interpolant" }.Where(k => e.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"\"{Name}\": a surface is one of a grid, points, nodes, a sampled function and an interpolant, not {forms.Count}.");
@@ -327,15 +737,60 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("zScale", out var zScale)) surface = surface with { ZScale = Enum<AxisScale>(zScale) };
         if (Text(e, "zFormatCode") is { } zCode) surface = surface with { ZFormatCode = zCode };
         if (e.TryGetProperty("centre", out var centre)) surface = surface with { Centre = Number(centre) };
+        if (e.TryGetProperty("flat", out var flat)) surface = surface with { Flat = flat.GetBoolean() };
+        if (e.TryGetProperty("contours", out var contours)) surface = surface with { Contours = contours.EnumerateArray().Select(Number).ToList() };
+        if (e.TryGetProperty("colour", out var colour)) surface = surface with { Colour = SurfaceColourOf(colour) };
+        if (e.TryGetProperty("wireframe", out var wireframe)) surface = surface with { Wireframe = wireframe.GetBoolean() };
+        if (e.TryGetProperty("floorContours", out var floor)) surface = surface with { FloorContours = floor.GetBoolean() };
+        if (e.TryGetProperty("isSampled", out var isSampled)) surface = surface with { IsSampled = isSampled.GetBoolean() };
+        if (e.TryGetProperty("compared", out var compared)) surface = surface with { Compared = SurfaceComparedOf(compared) };
+        if (e.TryGetProperty("difference", out var difference)) surface = surface with { Difference = difference.GetBoolean() };
+        if (e.TryGetProperty("quotes", out var quotes)) surface = surface with { Quotes = quotes.EnumerateArray().Select(SurfaceQuoteOf).ToList() };
+        if (e.TryGetProperty("levels", out var held)) surface = surface with { Levels = held.EnumerateArray().Select(SurfaceLevelOf).ToList() };
+        if (e.TryGetProperty("slices", out var slices)) surface = surface with { Slices = new SurfaceSlices(slices.EnumerateArray().Select(Slice)) };
+        if (e.TryGetProperty("seenFrom", out var side)) surface = surface with { SeenFrom = Enum<SurfaceSide>(side) };
         return surface;
     }
 
+    // What a surface's faces are coloured by (ADR-0967): a table in its shape, a mesh's as one row.
+    private static SurfaceColour SurfaceColourOf(JsonElement e)
+    {
+        Allow(e, "a surface's colour", "title", "values", "format", "formatCode", "centre");
+        return new SurfaceColour(e.GetProperty("title").GetString()!,
+            e.GetProperty("values").EnumerateArray().Select(r => (IReadOnlyList<ChartValue?>)r.EnumerateArray().Select(Value).ToList()).ToList())
+        {
+            Format = e.TryGetProperty("format", out var format) ? ValueFormat(format) : null,
+            FormatCode = Text(e, "formatCode"),
+            Centre = e.TryGetProperty("centre", out var centre) ? Number(centre) : null,
+        };
+    }
+
+    // What stands beside a surface (ADR-0968): the one it is compared with, a table in its shape; the points it is held against; and the values it is read against.
+    private static SurfaceCompared SurfaceComparedOf(JsonElement e)
+    {
+        Allow(e, "a surface compared with", "title", "values");
+        return new SurfaceCompared(e.GetProperty("title").GetString()!,
+            e.GetProperty("values").EnumerateArray().Select(r => (IReadOnlyList<ChartValue?>)r.EnumerateArray().Select(Value).ToList()).ToList());
+    }
+
+    private static SurfaceQuote SurfaceQuoteOf(JsonElement e)
+    {
+        Allow(e, "a quoted point", "x", "y", "z", "name");
+        return new SurfaceQuote(AxisValue(e.GetProperty("x")), AxisValue(e.GetProperty("y")), Value(e.GetProperty("z"))!.Value, Text(e, "name"));
+    }
+
+    private static SurfaceLevel SurfaceLevelOf(JsonElement e)
+    {
+        Allow(e, "a surface's level", "value", "name", "tone");
+        return new SurfaceLevel(Value(e.GetProperty("value"))!.Value, e.GetProperty("name").GetString()!, e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null);
+    }
+
     // What every form of surface may say, and what each form reads besides.
-    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre"];
+    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels", "slices", "seenFrom"];
 
     private static readonly Dictionary<string, string[]> SurfaceFormKeys = new()
     {
-        ["z"] = ["x", "y", "z", "method", "interpolated", "notes"],
+        ["z"] = ["x", "y", "z", "method", "interpolated", "notes", "isSampled"],
         ["points"] = ["points", "xTitle", "yTitle", "xFormatCode", "yFormatCode"],
         ["nodes"] = ["nodes", "triangles", "xTitle", "yTitle", "xScale", "yScale", "xFormatCode", "yFormatCode", "notes"],
         ["sampled"] = ["sampled", "xTitle", "yTitle", "xFormatCode", "yFormatCode"],
@@ -465,16 +920,48 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "named", "daysPerYear", "packed", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "grouped", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "navigator", "crosshair", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
         if (e.TryGetProperty("labels", out var labels)) axis = axis with { Labels = labels.EnumerateArray().Select(l => l.GetString()!).ToList() };
         if (e.TryGetProperty("named", out var named)) axis = axis with { Named = named.EnumerateArray().Select(n => (Position(n[0]), n[1].GetString()!)).ToList() };
+        if (e.TryGetProperty("groups", out var groups)) axis = axis with { Groups = groups.EnumerateArray().Select(names => (IReadOnlyList<string>)names.EnumerateArray().Select(g => g.GetString()!).ToList()).ToList() };
+        if (e.TryGetProperty("grouped", out var grouped)) axis = axis with { Grouped = grouped.GetBoolean() };
         if (e.TryGetProperty("daysPerYear", out var days)) axis = axis with { DaysPerYear = Number(days) };
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
+        if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
+        if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
+        if (e.TryGetProperty("navigator", out var navigator)) axis = axis with { Navigator = navigator.GetBoolean() };
+        if (e.TryGetProperty("crosshair", out var crosshair)) axis = axis with { Crosshair = crosshair.GetBoolean() };
+        if (e.TryGetProperty("periods", out var periods)) axis = axis with { Periods = [.. periods.EnumerateArray().Select(p => ChartPeriod.Parse(p.GetString()!))] };
+        if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };
         return axis;
+    }
+
+    private static Indicator IndicatorOf(ChartSeries of, JsonElement e)
+    {
+        int Said(string name, int standing) => e.TryGetProperty(name, out var number) ? number.GetInt32() : standing;
+        var periods = Said("periods", 14);
+        return e.GetProperty("kind").GetString() switch
+        {
+            "simpleAverage" => Indicator.SimpleAverage(of, periods),
+            "exponentialAverage" => Indicator.ExponentialAverage(of, periods),
+            "weightedAverage" => Indicator.WeightedAverage(of, periods),
+            "triangularAverage" => Indicator.TriangularAverage(of, periods),
+            "bollingerBands" => Indicator.BollingerBands(of, Said("periods", 20), e.TryGetProperty("width", out var width) ? width.GetDouble() : 2),
+            "rsi" => Indicator.Rsi(of, periods),
+            "macd" => Indicator.Macd(of, Said("fast", 12), Said("slow", 26), Said("signal", 9)),
+            "momentum" => Indicator.Momentum(of, Said("periods", 10)),
+            "rateOfChange" => Indicator.RateOfChange(of, Said("periods", 10)),
+            "stochastic" => Indicator.Stochastic(of, periods, Said("smoothed", 3), Said("signal", 3)),
+            "averageTrueRange" => Indicator.AverageTrueRange(of, periods),
+            "volumeWeightedPrice" => Indicator.VolumeWeightedPrice(of, neverRestarts: e.TryGetProperty("restarts", out var restarts) && restarts.GetString() == "never"),
+            "onBalanceVolume" => Indicator.OnBalanceVolume(of),
+            "accumulationDistribution" => Indicator.AccumulationDistribution(of),
+            var kind => throw new InvalidOperationException($"'{kind}' is no indicator."),
+        };
     }
 
     private ChartSeries Series(JsonElement e)
@@ -492,18 +979,22 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Allow(e, "a fitted series", "id", "name", "curve");
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
-        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode");
+        Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "mirrored", "profiles", "parts", "flows", "nodes", "tasks");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
         if (e.TryGetProperty("step", out var step)) s = s with { Step = Enum<StepSide>(step) };
+        if (e.TryGetProperty("held", out var held)) s = s with { Held = Enum<StepSide>(held) };
         if (e.TryGetProperty("axis", out var axis)) s = s with { Axis = Enum<AxisSide>(axis) };
         if (e.TryGetProperty("panel", out var panel)) s = s with { Panel = panel.GetString()! };
+        if (e.TryGetProperty("stack", out var stack)) s = s with { Stack = stack.GetString()! };
+        if (e.TryGetProperty("share", out var share)) s = s with { Share = share.GetBoolean() };
+        if (e.TryGetProperty("mirrored", out var mirrored)) s = s with { Mirrored = mirrored.GetBoolean() };
         if (e.TryGetProperty("keys", out var keys))
         {
             Allow(keys, "keys", "colour", "lineStyle", "marker");
-            s = s with { Keys = new AppearanceKeys(keys.GetProperty("colour").GetString()!, Text(keys, "lineStyle"), Text(keys, "marker")) };
+            s = s with { Keys = Keys(keys) };
         }
         if (e.TryGetProperty("fromZero", out var fromZero)) s = s with { FromZero = fromZero.GetBoolean() };
         if (e.TryGetProperty("interpolated", out var interpolated)) s = s with { Interpolated = interpolated.GetBoolean() };
@@ -517,6 +1008,17 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                         g.TryGetProperty("extrapolated", out var x) && x.GetBoolean());
                 }).ToList(),
             };
+        if (e.TryGetProperty("forecasts", out var forecasts))
+            s = s with
+            {
+                Forecasts = forecasts.EnumerateArray().Select(g =>
+                {
+                    Allow(g, "a forecast part", "from", "to", "meaning");
+                    var part = new ForecastPart(Position(g.GetProperty("from")), g.GetProperty("meaning").GetString()!);
+                    return g.TryGetProperty("to", out var to) ? part with { To = Position(to) } : part;
+                }).ToList(),
+            };
+        if (e.TryGetProperty("pointLabels", out var labels)) s = s with { PointLabels = Labels(labels) };
         if (e.TryGetProperty("points", out var points)) s = s with { Points = Points(points) };
         if (e.TryGetProperty("colourBy", out var colour))
         {
@@ -543,7 +1045,34 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("edges", out var edges))
             s = s with { Edges = edges.EnumerateArray().Select(g => new ChartEdge(Key(g[0]), Key(g[1]))).ToList() };
         if (e.TryGetProperty("bars", out var bars)) s = s with { Bars = Bars(bars) };
+        if (e.TryGetProperty("distribution", out var distribution)) s = s with { Distribution = Boxes(distribution) };
+        if (e.TryGetProperty("ends", out var ends)) s = s with { Ends = new SpanEnds(ends[0].GetString()!, ends[1].GetString()!) };
+        if (e.TryGetProperty("spans", out var spans)) s = s with { Spans = spans.EnumerateArray().Select(b => new ChartSpan(Position(b[0]), Value(b[1]), Value(b[2]))).ToArray() };
+        // A part by its names under its series, its value and its Row Key, which may be left out (ADR-0950).
+        if (e.TryGetProperty("parts", out var parts))
+            s = s with { Parts = parts.EnumerateArray().Select(p => new ChartPart(p[0].EnumerateArray().Select(n => n.GetString()!).ToArray(), Value(p[1]), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
+        if (e.TryGetProperty("tasks", out var tasks))
+            s = s with { Tasks = tasks.EnumerateArray().Select(TaskOf).ToList() };
+        // A Node by its name alone, or with its second line, its value and its Row Key (ADR-0954).
+        if (e.TryGetProperty("nodes", out var nodes))
+            s = s with { Nodes = nodes.EnumerateArray().Select(Node).ToArray() };
+        // A flow by the names it runs between, its value and its Row Key, which may be left out (ADR-0951).
+        if (e.TryGetProperty("flows", out var flows))
+            s = s with { Flows = flows.EnumerateArray().Select(f => new ChartFlow(f[0].GetString()!, f[1].GetString()!, Value(f[2]), f.GetArrayLength() > 3 ? Key(f[3]) : null)).ToArray() };
+        // A row by its name, its values and its Row Key, a name or a key left out being null (ADR-0949).
+        if (e.TryGetProperty("profiles", out var rows))
+            s = s with { Profiles = rows.EnumerateArray().Select(p => new ChartProfile(Values(p[1]), p[0].GetString(), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
+        if (e.TryGetProperty("target", out var target))
+        {
+            Allow(target, "a target", "name", "values");
+            s = s with { Target = new SeriesTarget(target.GetProperty("name").GetString()!, target.GetProperty("values").EnumerateArray().Select(t => new TargetValue(Position(t[0]), Value(t[1]))).ToArray()) };
+        }
         if (e.TryGetProperty("mergeTo", out var merge)) s = s with { MergeTo = Enum<CandlePeriod>(merge) };
+        if (e.TryGetProperty("inBoxes", out var inBoxes))
+        {
+            Allow(inBoxes, "inBoxes", "size", "as");
+            s = s with { InBoxes = new(ChartValue.Of(Number(inBoxes.GetProperty("size"))), Enum<BoxShape>(inBoxes.GetProperty("as"))) };
+        }
         if (e.TryGetProperty("interval", out var interval)) s = s with { Interval = Interval(interval) };
         if (e.TryGetProperty("xInterval", out var xInterval)) s = s with { XInterval = Interval(xInterval) };
         if (e.TryGetProperty("thinned", out var thinned)) s = s with { Thinned = Summaries(thinned) };
@@ -593,11 +1122,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             }
             else
             {
-                Allow(item, "a point", "x", "y", "name", "row");
+                Allow(item, "a point", "x", "y", "name", "row", "part");
                 points.Add(new ChartPoint(Position(item.GetProperty("x")), Value(item.GetProperty("y")))
                 {
                     Name = Text(item, "name"),
                     Row = item.TryGetProperty("row", out var row) ? Key(row) : null,
+                    Part = item.TryGetProperty("part", out var part) ? Enum<WalkPart>(part) : WalkPart.Change,
                 });
             }
         }
@@ -711,6 +1241,55 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 p.GetProperty("count").GetInt32());
         }).ToList();
 
+    private static OutlineRule OutlineRuleOf(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.True) return new OutlineRule();
+        Allow(e, "an outline", "bandwidth", "widths");
+        return new OutlineRule
+        {
+            Bandwidth = e.TryGetProperty("bandwidth", out var bandwidth) ? Number(bandwidth) : null, Widths = e.TryGetProperty("widths", out var widths) ? Enum<OutlineWidths>(widths) : OutlineWidths.Each,
+        };
+    }
+
+    // A Distribution's boxes as they are, each `[x, low, lower quartile, median, upper quartile, high, what else it says]`, or of the values `of` holds at
+    // each position, made by the helper a Consumer calls (ADR-0907).
+    private static Distribution Boxes(JsonElement e)
+    {
+        if (e.TryGetProperty("of", out var of))
+        {
+            Allow(e, "the values of a distribution", "of", "whiskers", "percentiles", "outline", "dots");
+            var groups = of.EnumerateArray().Select(g => new DistributionGroup(Position(g[0]), g[1].EnumerateArray().Select(Value)));
+            return Distribution.Of(groups, new DistributionRule
+            {
+                Whiskers = e.TryGetProperty("whiskers", out var reach) ? Enum<WhiskerRule>(reach) : WhiskerRule.Fences,
+                Percentiles = e.TryGetProperty("percentiles", out var ends) ? (Number(ends[0]), Number(ends[1])) : null,
+                Outline = e.TryGetProperty("outline", out var outline) ? OutlineRuleOf(outline) : null,
+                Dots = e.TryGetProperty("dots", out var dots) && dots.GetBoolean(),
+            });
+        }
+        Allow(e, "a distribution", "whiskers", "quartiles", "missing", "density", "widths", "boxes");
+        return new Distribution(e.GetProperty("whiskers").GetString()!, e.GetProperty("boxes").EnumerateArray().Select(b =>
+        {
+            var says = b.GetArrayLength() > 6 ? b[6] : default;
+            if (says.ValueKind == JsonValueKind.Object) Allow(says, "what a box says", "mean", "beyond", "count", "outline", "values");
+            JsonElement? Says(string key) => says.ValueKind == JsonValueKind.Object && says.TryGetProperty(key, out var held) ? held : null;
+            return new DistributionBox(Position(b[0]), Value(b[1]), Value(b[2]), Value(b[3]), Value(b[4]), Value(b[5]))
+            {
+                Mean = Says("mean") is { } mean ? Value(mean) : null,
+                Beyond = Says("beyond") is { } beyond ? beyond.EnumerateArray().Select(v => Value(v)!.Value).ToList() : [],
+                Count = Says("count") is { } count ? count.GetInt32() : null,
+                Outline = Says("outline") is { } places ? places.EnumerateArray().Select(o => new OutlinePlace(Value(o[0])!.Value, Number(o[1]))).ToList() : [],
+                Values = Says("values") is { } values ? values.EnumerateArray().Select(v => Value(v)!.Value).ToList() : [],
+            };
+        }).ToList())
+        {
+            Quartiles = Text(e, "quartiles") ?? "",
+            Missing = e.TryGetProperty("missing", out var missing) ? missing.GetInt32() : 0,
+            Density = Text(e, "density") ?? "",
+            Widths = e.TryGetProperty("widths", out var widths) ? Enum<OutlineWidths>(widths) : OutlineWidths.Each,
+        };
+    }
+
     private static SeriesDrawing Drawing(JsonElement e)
     {
         Allow(e, "a drawing", "lines", "markers");
@@ -806,9 +1385,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     // A value: a number, null for a missing one, or a number JSON cannot hold, which ChartValue refuses.
     private static ChartValue? Value(JsonElement e) => e.ValueKind == JsonValueKind.Null ? null : ChartValue.Of(Number(e));
 
-    // A position: a number, or a date as its day number.
+    // A position: a number, or a date as its day number, with its time where it has one (ADR-0816).
     private static double Position(JsonElement e) =>
-        e.ValueKind == JsonValueKind.Object ? DateOnly.ParseExact(Only(e, "date").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber : Number(e);
+        e.ValueKind == JsonValueKind.Object ? ChartAxis.PositionOf(DateTime.ParseExact(Only(e, "date").GetString()!, DateFormats, CultureInfo.InvariantCulture)) : Number(e);
+
+    private static readonly string[] DateFormats = ["yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.fff"];
 
     private static JsonElement Only(JsonElement e, string key)
     {
@@ -859,6 +1440,10 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 return null;
             case string s:
                 return JsonValue.Create(s);
+            case ChartPeriod period:
+                return JsonValue.Create(period.ToString());
+            case SurfaceSlices slices:
+                return Serialise(slices.Items);
             case bool b:
                 return JsonValue.Create(b);
             case double d:
@@ -898,6 +1483,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             if (p.GetIndexParameters().Length > 0 || typeof(Delegate).IsAssignableFrom(p.PropertyType))
                 continue;
+            // A point that says nothing of its part is a change, which the Script Core leaves out (ADR-0751).
+            if (p.GetValue(value) is WalkPart.Change && value is ChartPoint) continue;
             obj[Camel(p.Name)] = Serialise(p.GetValue(value));
         }
         return obj;
@@ -907,7 +1494,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static readonly string[] CheckKeys =
     [
-        "at", "yOf", "positionAt", "asked", "of", "where", "sortBy", "map", "differences", "sum", "count",
+        "at", "yOf", "positionAt", "sliceAt", "cellAt", "asked", "of", "where", "sortBy", "map", "differences", "sum", "count",
         "is", "isNot", "near", "above", "below", "atLeast", "atMost", "sameAs", "differsFrom", "has", "lacks", "mentions", "empty", "evenlySpaced", "startsWith", "each", "then",
     ];
 
@@ -1012,7 +1599,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     // the positions a sampled series was asked at.
     private JsonNode? Subject(JsonNode? root, JsonNode? scope, JsonElement check, string where)
     {
-        var forms = new[] { "at", "yOf", "positionAt", "asked" }.Where(k => check.TryGetProperty(k, out _)).ToList();
+        var forms = new[] { "at", "yOf", "positionAt", "sliceAt", "cellAt", "asked" }.Where(k => check.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"{where} reads {forms.Count} things; a check reads one.");
         var scene = check.TryGetProperty("of", out var of) ? of.GetString()! : "";
@@ -1029,6 +1616,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         var scene = _results[of] as ChartScene ?? throw new InvalidOperationException($"{where}: {(of == "" ? "the answer" : of)} is not a scene.");
         if (form == "positionAt")
             return scene.PositionAt(Reference(root, scope, e.GetProperty("positionAt"), where));
+        if (form == "sliceAt")
+            return Round.SliceAt(scene.Circles, Reference(root, scope, e.GetProperty("sliceAt")[0], where), Reference(root, scope, e.GetProperty("sliceAt")[1], where));
+        if (form == "cellAt")
+        {
+            var pointer = e.GetProperty("cellAt");
+            return HeatMaps.CellAt(scene.HeatMap ?? throw new InvalidOperationException($"{where}: the scene is no heat map."), Reference(root, scope, pointer[0], where), Reference(root, scope, pointer[1], where),
+                pointer.GetArrayLength() > 2 && pointer[2].GetString() == "nearest");
+        }
         var args = e.GetProperty("yOf");
         var panel = scene.Panels[args[0].GetInt32()];
         var axis = (args[1].GetString() == "right" ? panel.Right : panel.Left) ?? throw new InvalidOperationException($"{where}: that panel has no {args[1]} axis.");
@@ -1190,11 +1785,28 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static string Text(JsonNode? node) => node is null ? "null" : node.ToJsonString();
 
+    // The rows a point is read from, or the refusal of one of a series the chart does not have.
+    private static JsonNode RowsAt(ChartSpecReading reading, JsonElement point)
+    {
+        Allow(point, "a point", ["seriesId", "position", "row"]);
+        try
+        {
+            var read = reading.RowsAt(point.GetProperty("seriesId").GetString()!, point.GetProperty("position").GetDouble(),
+                point.TryGetProperty("row", out var row) ? row.GetString() : null);
+            return new JsonObject { ["data"] = read.Data, ["rows"] = Serialise(read.Rows) };
+        }
+        catch (ArgumentException)
+        {
+            return new JsonObject { ["refused"] = true };
+        }
+    }
+
     // ---- The Chart Spec reader (ADR-0320; ADR-0370, section 3) ----
 
     // A spec case reads a Chart Spec against tables, and expects the reading or a refusal at a path. The reading
-    // carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400.
-    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "metrics", "refused", "expect"];
+    // carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400, and the rows each of
+    // the case's "points" was read from (ADR-0936). A case reads the chart as it is once its "opened" was gone into (ADR-0937).
+    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "opened", "metrics", "points", "refused", "expect"];
 
     private bool IsSpecCase => entry.TryGetProperty("spec", out _) || entry.TryGetProperty("specText", out _);
 
@@ -1208,12 +1820,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         var text = entry.TryGetProperty("spec", out var spec) ? spec.GetRawText() : entry.GetProperty("specText").GetString()!;
         var tables = SpecTables();
         IChartData? Lookup(string handle) => tables.TryGetValue(handle, out var table) ? table : null;
+        List<string> opened = entry.TryGetProperty("opened", out var gone) ? [.. gone.EnumerateArray().Select(name => name.GetString()!)] : [];
         if (entry.TryGetProperty("refused", out var refused) == entry.TryGetProperty("expect", out var checks))
             throw new InvalidOperationException($"\"{Name}\" is either refused or expects a reading.");
         if (entry.TryGetProperty("refused", out _))
         {
             Allow(refused, "refused", "path", "message", "startsWith");
-            var e = Assert.Throws<ChartSpecRefusedException>(() => ChartSpec.Read(text, Lookup));
+            var e = Assert.Throws<ChartSpecRefusedException>(() => ChartSpec.Read(text, Lookup, opened));
             var path = refused.GetProperty("path").GetString()!;
             Assert.True(e.Path == path, $"\"{Name}\": refused at \"{e.Path}\", not \"{path}\": {e.Message}");
             if (refused.TryGetProperty("message", out _) == refused.TryGetProperty("startsWith", out _))
@@ -1227,7 +1840,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Assert.True(!refusal.Accepted && refusal.Reading is null && refusal.Text == e.Message, $"\"{Name}\": the tool answers \"{refusal.Text}\".");
             return;
         }
-        var reading = ChartSpec.Read(text, Lookup);
+        var reading = ChartSpec.Read(text, Lookup, opened);
         var told = ChartSpec.Answer(text, Lookup, SpecMetrics());
         JsonNode? definition;
         try
@@ -1240,8 +1853,10 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         }
         var answer = new JsonObject
         {
-            ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface),
+            ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
+            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto), ["shows"] = Serialise(reading.Shows), ["sketches"] = reading.Sketches?.ToJson(),
+            ["rows"] = entry.TryGetProperty("points", out var points) ? new JsonArray([.. points.EnumerateArray().Select(p => RowsAt(reading, p))]) : null,
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");
         foreach (var check in checks.EnumerateArray())
@@ -1296,7 +1911,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             case "date":
                 return DateOnly.ParseExact(form.Value.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             case "dateTime":
-                return DateTime.ParseExact(form.Value.GetString()!, "yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+                return DateTime.ParseExact(form.Value.GetString()!, "yyyy-MM-ddTHH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture);
             case "double":
                 return Number(form.Value);
             default:
@@ -1330,11 +1945,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         ["thinned"] = answer.Thinned,
     };
 
-    // A value kept as a number: a date as its day number, a whole number, a decimal or a double as a double.
+    // A value kept as a number: a date as its day number with its time, a whole number, a decimal or a double as a double.
     private static double Placed(object? value) => value switch
     {
         DateOnly d => d.DayNumber,
-        DateTime t => DateOnly.FromDateTime(t).DayNumber,
+        DateTime t => ChartAxis.PositionOf(t),
         double or long or decimal => Convert.ToDouble(value, CultureInfo.InvariantCulture),
         _ => throw new InvalidOperationException($"A Chart Source kept {value}, which is no position or height."),
     };
@@ -1347,7 +1962,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         Allow(entry, "the sources case", ThroughCaseKeys);
         var text = entry.GetProperty("spec").GetRawText();
         var through = entry.GetProperty("sources");
-        Allow(through, "sources", "pixels", "from", "to", "versions");
+        Allow(through, "sources", "pixels", "from", "to", "period", "versions");
         var tables = SpecTables();
         var versions = through.GetProperty("versions");
         Allow(versions, "versions", [.. tables.Keys]);
@@ -1357,8 +1972,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             sources[listed.Name] = new Answering(tables[listed.Name], new Queue<long>(listed.Value.EnumerateArray().Select(v => v.GetInt64())), asked, Name, listed.Name);
         double? from = through.TryGetProperty("from", out var f) ? Number(f) : null;
         double? to = through.TryGetProperty("to", out var t) ? Number(t) : null;
-        Task<ChartSourceReading> Read() => ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), from, to,
-            TestContext.Current.CancellationToken);
+        Task<ChartSourceReading> Read() => through.TryGetProperty("period", out var period)
+            ? ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), ChartPeriod.Parse(period.GetString()!), TestContext.Current.CancellationToken)
+            : ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), from, to, TestContext.Current.CancellationToken);
         if (entry.TryGetProperty("refused", out var refused) == entry.TryGetProperty("expect", out var checks))
             throw new InvalidOperationException($"\"{Name}\" is either refused or expects a reading.");
         if (entry.TryGetProperty("refused", out _))

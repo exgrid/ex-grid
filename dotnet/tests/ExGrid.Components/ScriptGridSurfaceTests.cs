@@ -71,7 +71,7 @@ public class ScriptGridSurfaceTests : BunitContext
         Grid(ps => ps
             .Add(g => g.RowKind, (TestRow row) => row.Book == "Gamma" ? RowKind.Total : RowKind.Detail)
             .Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => row.Book == "Beta" && column.Name == "Amount"
-                ? new CellAppearance { Bold = true } : CellAppearance.None)
+                ? new CellAppearance { Bold = true, Font = new GridFont(sizePx: 20) } : CellAppearance.None)
             .Add(g => g.CellChangedAt, (TestRow row, GridColumn<TestRow> column) => column.Name == "Book" && row.Book == "Alpha" ? changed : null), columns);
 
         var attached = Attached();
@@ -84,10 +84,95 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.False(window[0].TryGetProperty("a", out _));
         var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
         Assert.True(window[1].GetProperty("a")[amount].GetProperty("bold").GetBoolean());
+        // Its font (ADR-0875), each part only where it names one.
+        Assert.Equal(20, window[1].GetProperty("a")[amount].GetProperty("font").GetProperty("sizePx").GetDouble());
+        Assert.False(window[1].GetProperty("a")[amount].GetProperty("font").TryGetProperty("family", out _));
         Assert.Equal(JsonValueKind.Null, window[1].GetProperty("a")[0].ValueKind);
         Assert.Equal(1_000_000, window[0].GetProperty("h")[0].GetInt64());
         Assert.Equal(JsonValueKind.Null, window[0].GetProperty("h")[1].ValueKind);
         Assert.False(window[1].TryGetProperty("h", out _));
+    }
+
+    [Fact] // ADR-0771: a cell's bar and icon cross with its row, each part it has and none it has not
+    public void ADR0771_a_cells_bar_and_icon_cross_with_its_appearance()
+    {
+        var bar = new CellBar(0.25, 0.75, RgbColour.FromRgb(0x638EC6))
+        {
+            Fade = CellBarFade.Right, BorderColour = RgbColour.FromRgb(0x0000FF), Axis = new CellBarAxis(0.25, RgbColour.FromRgb(0x123456)),
+        };
+        var icon = new CellIcon("rising", new CellIconPath("M0 0h4v4z") { Fill = RgbColour.FromRgb(0x00FF00) },
+            new CellIconPath("M0 0l4 4") { Stroke = RgbColour.FromRgb(0xFF0000), StrokeWidth = 1.5 }, new CellIconPath("M8 8h1v1z"));
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => (row.Book, column.Name) switch
+        {
+            ("Alpha", "Amount") => new CellAppearance { Bar = bar, Icon = icon },
+            ("Beta", "Amount") => new CellAppearance { Bar = new CellBar(0, 1, RgbColour.FromRgb(1)) },
+            _ => CellAppearance.None,
+        }), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        var window = Window();
+        Assert.Equal("""{"bar":{"from":0.25,"to":0.75,"colour":6524614,"fade":"right","borderColour":255,"axis":{"at":0.25,"colour":1193046}}"""
+            + ""","icon":{"label":"rising","paths":[{"d":"M0 0h4v4z","fill":65280},{"d":"M0 0l4 4","stroke":16711680,"strokeWidth":1.5},{"d":"M8 8h1v1z"}]}}""",
+            window[0].GetProperty("a")[amount].GetRawText());
+        Assert.Equal("""{"bar":{"from":0,"to":1,"colour":1}}""", window[1].GetProperty("a")[amount].GetRawText());
+    }
+
+    [Fact] // ADR-0775: a cell's mark crosses with its row, and one of no words is refused where it is made
+    public void ADR0775_a_cells_mark_crosses_with_its_appearance()
+    {
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) =>
+            (row.Book, column.Name) == ("Alpha", "Amount") ? new CellAppearance { Mark = new CellMark("has a note", RgbColour.FromRgb(0xC00000)) } : CellAppearance.None), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        Assert.Equal("{\"mark\":{\"colour\":12582912,\"label\":\"has a note\"}}", Window()[0].GetProperty("a")[amount].GetRawText());
+        Assert.Throws<ArgumentException>(() => new CellMark(" ", RgbColour.Black));
+    }
+
+    [Fact] // ADR-0956: a cell's small chart crosses with its row, its width only where it has one of its own
+    public void ADR0956_a_cells_sparkline_crosses_with_its_appearance()
+    {
+        var colour = RgbColour.FromRgb(1);
+        var trend = CellSparkline.Of([1, 3], new("up", colour) { Marks = new() { Last = RgbColour.FromRgb(2) } })!;
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => (row.Book, column.Name) switch
+        {
+            ("Alpha", "Amount") => new CellAppearance { Sparkline = trend },
+            ("Beta", "Amount") => new CellAppearance { Sparkline = new CellSparkline("down", new CellIconPath("M0 0z") { Fill = colour }) { WidthPx = 90 } },
+            _ => CellAppearance.None,
+        }), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        var window = Window();
+        Assert.Equal("""{"sparkline":{"label":"up","paths":[{"d":"M0 100h0L100 0","stroke":1,"strokeWidth":1.5},{"d":"M100 0h0","stroke":2,"strokeWidth":4.5}]}}""",
+            window[0].GetProperty("a")[amount].GetRawText());
+        Assert.Equal("""{"sparkline":{"label":"down","paths":[{"d":"M0 0z","fill":1}],"widthPx":90}}""", window[1].GetProperty("a")[amount].GetRawText());
+    }
+
+    [Fact] // ADR-0956: one with no words, no path or a width that is none is refused where it is made
+    public void ADR0956_a_sparkline_that_is_none_is_refused_where_it_is_made()
+    {
+        var path = new CellIconPath("M0 0z");
+        Assert.Throws<ArgumentException>(() => new CellSparkline(" ", path));
+        Assert.Throws<ArgumentException>(() => new CellSparkline("up"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellSparkline("up", path) { WidthPx = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellSparkline("up", path) { WidthPx = double.PositiveInfinity });
+        Assert.Throws<ArgumentException>(() => CellSparkline.Of([1], new("", RgbColour.Black)));
+    }
+
+    [Fact] // ADR-0771: a bar and an icon the grid could only draw as something else are refused where they are made
+    public void ADR0771_a_bar_or_an_icon_that_is_none_is_refused_where_it_is_made()
+    {
+        var colour = RgbColour.FromRgb(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(-0.1, 1, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(0, double.NaN, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBar(0.6, 0.5, colour));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellBarAxis(1.1));
+        Assert.Throws<ArgumentException>(() => new CellIcon(" ", new CellIconPath("M0 0z")));
+        Assert.Throws<ArgumentException>(() => new CellIcon("rising"));
+        Assert.Throws<ArgumentException>(() => new CellIconPath(""));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellIconPath("M0 0z") { StrokeWidth = 0 });
     }
 
     private static GridColumn<TestRow> Review(Func<TestRow, GridAction, bool> available)
@@ -129,6 +214,17 @@ public class ScriptGridSurfaceTests : BunitContext
 
         Assert.False(Attached().GetProperty("options").GetProperty("columns")[4].TryGetProperty("withholds", out _));
         Assert.All(Window().EnumerateArray(), row => Assert.False(row.TryGetProperty("w", out _)));
+    }
+
+    [Fact] // ADR-0878: the look is the browser's, so a column says that it shows repeats once, and every row crosses with its value
+    public void ADR0878_a_column_that_shows_repeated_values_once_says_so()
+    {
+        Grid(columns: [.. TestRows.Columns(), new("State", ColumnType.Boolean, r => r.Active) { RepeatedValues = RepeatedValues.Once }]);
+
+        var declared = Attached().GetProperty("options").GetProperty("columns");
+        Assert.True(declared[4].GetProperty("repeatsOnce").GetBoolean());
+        Assert.False(declared[0].TryGetProperty("repeatsOnce", out _));
+        Assert.All(Window().EnumerateArray(), row => Assert.NotEqual(JsonValueKind.Null, row.GetProperty("c")[4].ValueKind));
     }
 
     [Fact] // ADR-0020's note of 2026-12-10 / KB-49: a press that arrives for an action the column now withholds is refused, and one it carries is heard
@@ -340,6 +436,58 @@ public class ScriptGridSurfaceTests : BunitContext
         await cut.InvokeAsync(() => Bridge().NeedRange(generation, 0, 20));
 
         Assert.False(Parsed(_grid.Invocations["state"][^1].Arguments[0]).TryGetProperty("beyond", out _));
+    }
+
+    [Fact] // ADR-0051 / DC-21b: the Focus's row crosses past the rows sent, as it is now, once the rows asked for leave it out
+    public async Task ADR0051_the_row_the_focus_stands_on_crosses_beyond_the_rows_sent_and_follows_its_changes()
+    {
+        var rows = TestRows.Many(1000);
+        var columns = TestRows.Columns();
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Rows, rows).Add(g => g.Columns, columns));
+        var generation = Attached().GetProperty("source").GetProperty("generation").GetInt32();
+        JsonElement Sent() => Parsed(_grid.Invocations["state"][^1].Arguments[0]);
+
+        // Told ahead of the range, while its row is among the rows sent: no state goes for it.
+        var states = _grid.Invocations["state"].Count;
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 2));
+        Assert.Equal(states, _grid.Invocations["state"].Count);
+
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 800, 20));
+        var beyond = Assert.Single(Sent().GetProperty("beyond").EnumerateArray());
+        Assert.Equal(2, beyond.GetProperty("at").GetInt32());
+        Assert.True(Sent().GetProperty("windowStart").GetInt32() > 2);
+
+        // Back among the rows sent it stands in the Window alone.
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 0, 20));
+        Assert.False(Sent().TryGetProperty("beyond", out _));
+
+        // Placed far from the rows sent, it goes at once.
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 999));
+        Assert.Equal(999, Assert.Single(Sent().GetProperty("beyond").EnumerateArray()).GetProperty("at").GetInt32());
+
+        // A position past the result, or of a source since replaced, names no row.
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 5000));
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation + 1, 999));
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 0, 20));
+        Assert.False(Sent().TryGetProperty("beyond", out _));
+    }
+
+    [Fact] // ADR-0051, ADR-0440 section 5: the Focus's row and the row an edit follows by its key cross once each, and once together
+    public async Task ADR0051_the_focus_row_and_the_row_an_edit_follows_cross_beside_each_other()
+    {
+        var source = GridSource.From(TestRows.Many(1000), r => r.Book);
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Source, source).Add(g => g.Columns, TestRows.Columns()));
+        var generation = Attached().GetProperty("source").GetProperty("generation").GetInt32();
+        var first = Window()[0].GetProperty("i").GetInt64();
+        int[] Beyond() => [.. Parsed(_grid.Invocations["state"][^1].Arguments[0]).GetProperty("beyond").EnumerateArray().Select(row => row.GetProperty("at").GetInt32())];
+
+        await cut.InvokeAsync(() => Bridge().HoldRow(generation, first));
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 0));
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 500, 20));
+        Assert.Equal([0], Beyond());
+
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 1));
+        Assert.Equal([1, 0], Beyond());
     }
 
     [Fact] // ADR-0130 / ADR-0440: a figure takes the Focus column's .NET format before it crosses, which the browser cannot run

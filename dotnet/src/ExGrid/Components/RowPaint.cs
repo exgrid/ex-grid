@@ -11,16 +11,17 @@ namespace ExGrid.Components;
 /// </summary>
 internal sealed record RowPaint<TRow>(
     CellStateOf<TRow>? CellState, Func<TRow, RowKind>? RowKind, CellAppearanceOf<TRow>? Appearance, CellChangeOf<TRow>? ChangedAt, IRowMarks<TRow>? Marks,
-    Func<TRow, bool?>? RowOpen)
+    Func<TRow, bool?>? RowOpen, Func<TRow, string?>? RowToggleLabel, Func<TRow, int>? RowDepth)
 {
     /// <summary>Whether every answer is the same function as <paramref name="other"/>'s, by identity: another delegate
     /// is another judgement, whatever its target and method (ADR-0003), as a <c>CellState</c> is.</summary>
     internal bool Same(RowPaint<TRow> other) => ReferenceEquals(CellState, other.CellState) && ReferenceEquals(RowKind, other.RowKind)
         && ReferenceEquals(Appearance, other.Appearance) && ReferenceEquals(ChangedAt, other.ChangedAt) && ReferenceEquals(Marks, other.Marks)
-        && ReferenceEquals(RowOpen, other.RowOpen);
+        && ReferenceEquals(RowOpen, other.RowOpen) && ReferenceEquals(RowToggleLabel, other.RowToggleLabel) && ReferenceEquals(RowDepth, other.RowDepth);
 
-    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, whether its toggle shows it open, each cell's appearance where any is
-    /// other than none, and when each cell changed where any did.</summary>
+    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, whether its toggle shows it open and the
+    /// name the toggle is called by where it is given one, how deep it stands where it is not outermost, each cell's
+    /// appearance where any is other than none, and when each cell changed where any did.</summary>
     internal void WriteRow(Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns)
     {
         var kind = RowKind?.Invoke(row) ?? Rows.RowKind.Detail;
@@ -31,7 +32,17 @@ internal sealed record RowPaint<TRow>(
         if (Marks is { } marks)
             json.WriteBoolean("m", kind == Rows.RowKind.Detail && marks.IsMarked(row));
         if (RowOpen?.Invoke(row) is { } open)
+        {
             json.WriteBoolean("e", open);
+            if (RowToggleLabel?.Invoke(row) is { } label)
+                json.WriteString("l", label);
+        }
+        if (RowDepth?.Invoke(row) is { } depth and not 0)
+        {
+            if (depth < 0)
+                throw new ArgumentOutOfRangeException(nameof(row), depth, "RowDepth answered a depth under 0. How deep a row stands is a whole number of at least 0 (ADR-0860).");
+            json.WriteNumber("d", depth);
+        }
         if (Appearance is { } appearance)
             WriteAppearances(json, row, columns, appearance);
         if (ChangedAt is { } changedAt)
@@ -77,6 +88,8 @@ internal sealed record RowPaint<TRow>(
             json.WriteBoolean("underline", true);
         if (appearance.Strikethrough)
             json.WriteBoolean("strikethrough", true);
+        if (appearance.Font is { } face)
+            ScriptMetricsJson.WriteFont(json, "font", face);
         if (appearance.Fill is { } fill)
             json.WriteNumber("fill", fill.Rgb);
         if (appearance.LowerRightFill is { } lowerRight)
@@ -89,6 +102,83 @@ internal sealed record RowPaint<TRow>(
         WriteBorder(json, "right", appearance.Right);
         WriteBorder(json, "bottom", appearance.Bottom);
         WriteBorder(json, "left", appearance.Left);
+        WriteBar(json, appearance.Bar);
+        WriteIcon(json, appearance.Icon);
+        WriteMark(json, appearance.Mark);
+        WriteSparkline(json, appearance.Sparkline);
+        json.WriteEndObject();
+    }
+
+    private static void WriteBar(Utf8JsonWriter json, CellBar? bar)
+    {
+        if (bar is null)
+            return;
+        json.WriteStartObject("bar");
+        json.WriteNumber("from", bar.From);
+        json.WriteNumber("to", bar.To);
+        json.WriteNumber("colour", bar.Colour.Rgb);
+        if (bar.Fade != CellBarFade.None)
+            json.WriteString("fade", ScriptJson.Camel(bar.Fade));
+        if (bar.BorderColour is { } border)
+            json.WriteNumber("borderColour", border.Rgb);
+        if (bar.Axis is { } axis)
+        {
+            json.WriteStartObject("axis");
+            json.WriteNumber("at", axis.At);
+            json.WriteNumber("colour", axis.Colour.Rgb);
+            json.WriteEndObject();
+        }
+        json.WriteEndObject();
+    }
+
+    private static void WriteIcon(Utf8JsonWriter json, CellIcon? icon)
+    {
+        if (icon is null)
+            return;
+        json.WriteStartObject("icon");
+        json.WriteString("label", icon.Label);
+        WritePaths(json, icon.Paths);
+        json.WriteEndObject();
+    }
+
+    private static void WriteSparkline(Utf8JsonWriter json, CellSparkline? sparkline)
+    {
+        if (sparkline is null)
+            return;
+        json.WriteStartObject("sparkline");
+        json.WriteString("label", sparkline.Label);
+        WritePaths(json, sparkline.Paths);
+        if (sparkline.WidthPx is double widthPx)
+            json.WriteNumber("widthPx", widthPx);
+        json.WriteEndObject();
+    }
+
+    private static void WritePaths(Utf8JsonWriter json, IReadOnlyList<CellIconPath> paths)
+    {
+        json.WriteStartArray("paths");
+        foreach (var path in paths)
+        {
+            json.WriteStartObject();
+            json.WriteString("d", path.Data);
+            if (path.Fill is { } fill)
+                json.WriteNumber("fill", fill.Rgb);
+            if (path.Stroke is { } stroke)
+            {
+                json.WriteNumber("stroke", stroke.Rgb);
+                json.WriteNumber("strokeWidth", path.StrokeWidth);
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
+    private static void WriteMark(Utf8JsonWriter json, CellMark? mark)
+    {
+        if (mark is null)
+            return;
+        json.WriteStartObject("mark");
+        json.WriteNumber("colour", mark.Colour.Rgb);
+        json.WriteString("label", mark.Label);
         json.WriteEndObject();
     }
 

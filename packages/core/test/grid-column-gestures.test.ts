@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridColumnWidthChange } from '../src/dom/column-gestures';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { mount, painted, q, trades, type Trade, styleOf } from './grid-harness';
 
 // Book 110, Notional 140 and Quantity 120 wide, as the Features page's first columns are.

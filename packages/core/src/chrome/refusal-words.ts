@@ -151,6 +151,10 @@ export const replaceCellChangedId = 'replace-cell-changed';
  * Said once for the inputs of one answer. */
 export const heldInputLostId = 'pending-input-lost';
 
+/** The id of what the grid says when what was typed on a cell whose row was not in hand could not be taken (ADR-0204's section
+ * of 2026-12-25): the row did not come, or another cell had the Focus by the time it did. */
+export const typingNotTakenId = 'typing-not-taken';
+
 /** The id of what the grid says once as a paste, or a fill, waits for the Consumer's answer (ADR-0240 section 12,
  * ADR-0380 section 3): it is under way, and an Escape cancels it. The C# core's `GridLabelIds.PasteUnderWay`. */
 export const pasteUnderWayId = 'paste-under-way';
@@ -175,5 +179,6 @@ export const pendingCommitWords: readonly (readonly [string, string])[] = Object
     [pasteAlreadyLandedId, 'The paste had already been made, so it was not cancelled.'],
     [replaceCellChangedId, 'Nothing was replaced: the cell changed while the replacement was being checked.'],
     [heldInputLostId, 'An input made while an edit was being checked could not be taken. Make it again.'],
+    [typingNotTakenId, 'Nothing was typed: the cell could not be opened. Type it again.'],
     [pasteUnderWayId, 'Pasting. Press Escape to cancel.'],
 ]);

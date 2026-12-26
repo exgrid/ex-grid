@@ -252,7 +252,10 @@ a second, and the discard above threw the user's typing away each time.)*
 - **`OrderChanged` is no longer raised for an open editor.** The other discards stand: a change of
   columns, a column that stops being Editable, and, without a Row Key, a row that left the Window under the
   same order (`RowLeftTheWindow`). With a Row Key, a row that left the Window refuses the commit as
-  `RowLeftTheWindow` (named `RowGone` until 2026-10-08) and keeps the editor open (ADR-0142).
+  `RowLeftTheWindow` (named `RowGone` until 2026-10-08) and keeps the editor open (ADR-0142). *(2026-12-25: neither
+  happens while the source names the Focus's row beside its Window, as ExSheet's does and .NET's does for the rows its own
+  Window holds: the commit lands on it,
+  [ADR-0051](./0051-formula-entry-completion-point-mode-and-the-formula-bar.md)'s section of that date.)*
 - **The grid holds the Row Key of the row under an open editor while the editor is open**, the one row
   reference [ADR-0160](./0160-the-grid-holds-no-consumer-row-beyond-the-window-it-was-given.md) allows beyond the Window besides its two others.
 
@@ -346,3 +349,6 @@ their place again.)*
   the Selection only where a move of the order meets it was considered and rejected by the user.
   ag-grid keeps a cell range at its positions through a sort or new data, which is the "keep
   positions" option rejected above.
+
+*(2026-12-24, [ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) sections 1 and 3.)* **In a grid whose source names Merged Cells, a range holds each of them whole or
+not at all**: a gesture's range grows until it cuts none, a Heading's column or row apart. It is still a rectangle in position space, and nothing else of this ADR changes. In a grid whose source names none, which is every grid but a Sheet's, a range is what it was.

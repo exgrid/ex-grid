@@ -1,0 +1,68 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.Xlsx
+
+<div class="d-flex gap-2 mb-3 align-center flex-wrap">
+    <button type="button" @onclick="WriteAsync">Write as a PivotTable</button>
+    @if (_file is not null)
+    {
+        <a href="@_file" download="sales-pivot.xlsx">Download sales-pivot.xlsx</a>
+    }
+    <span>@_said</span>
+</div>
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="360" />
+
+@code {
+    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    // The longest address Chromium takes, which a data: link is.
+    private const int MaxLink = 2 * 1024 * 1024;
+
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // Bound, so the layout written is the one on screen, with every change the user made to it.
+    private PivotLayout _layout = new()
+    {
+        Filters = [new PivotFieldPlacement("Channel")],
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Country")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    private string _said = "";
+    private string? _file;
+
+    // The report is written under a PivotTable of Excel's own, and every record behind it on a second sheet, those the
+    // filters leave out included: hand the file to people who may see them all.
+    private async Task WriteAsync()
+    {
+        await using var reports = PivotReportSource.From(_source);
+        using var file = new MemoryStream();
+        try
+        {
+            var written = await PivotTableXlsxWriter.WriteAsync(reports, _layout, file, new PivotTableXlsxOptions { SheetName = "Sales", DataSheetName = "Records" });
+            var link = $"data:{Xlsx};base64,{Convert.ToBase64String(file.ToArray())}";
+            // The link carries the file in its address, which Chromium caps at 2 MB: said, not cut short.
+            _file = link.Length <= MaxLink ? link : null;
+            _said = $"Wrote the PivotTable and its {written.RecordCount:N0} records, {file.Length:N0} bytes."
+                + (_file is null ? " Too many for this page's download link, which carries the file in its address." : "")
+                // What an Excel PivotTable has no place for is said; no figure depends on any of it.
+                + string.Concat(written.NotCarried.Select(field => $" The format '{field.Format}' of {field.Caption} was not carried."))
+                + string.Concat(written.FieldsNotCarried.Select(field => $" {Said(field.What)} of {field.Field} was not carried."));
+        }
+        catch (PivotXlsxException refused)
+        {
+            // Nothing was written: Excel would show another figure, as for a Distinct Count, or the source refused.
+            _file = null;
+            _said = refused.Message;
+        }
+    }
+
+    private static string Said(PivotTableXlsxLoss what) => what switch
+    {
+        PivotTableXlsxLoss.Slicer => "The slicer",
+        PivotTableXlsxLoss.Format => "The label format",
+        _ => "Showing Items with no data",
+    };
+}

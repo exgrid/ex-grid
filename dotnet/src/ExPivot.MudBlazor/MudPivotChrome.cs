@@ -48,7 +48,8 @@ public sealed class MudPivotChrome : IPivotChrome
     /// <see cref="MudGridChrome"/>'s.</summary>
     public PivotScriptSlots ScriptSlots => PivotScriptSlots.Menu | PivotScriptSlots.Toolbar | PivotScriptSlots.StaleReport
         | PivotScriptSlots.ReportFilters | PivotScriptSlots.ItemFilter | PivotScriptSlots.FieldSettings | PivotScriptSlots.ValueFieldSettings
-        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.FieldList | PivotScriptSlots.DetailsTabs | PivotScriptSlots.DetailsDialog;
+        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.Group | PivotScriptSlots.EmptyCells | PivotScriptSlots.SaveReport | PivotScriptSlots.ConditionalFormats | PivotScriptSlots.FieldList
+        | PivotScriptSlots.DetailsTabs | PivotScriptSlots.DetailsDialog;
 
     /// <summary>A menu when the Script Core draws the pivot (ADR-0410): <c>MudButton</c> items, each marked
     /// for the script that wires them.</summary>
@@ -88,6 +89,24 @@ public sealed class MudPivotChrome : IPivotChrome
     /// MudBlazor's outline and MudBlazor's text fields, marked for the script that hands each change to the pivot in the
     /// browser.</summary>
     public RenderFragment? ValueFilter(PivotValueFilterView view) => ScriptView<MudPivotScriptValueFilter, PivotValueFilterView>(view, chrome: false);
+
+    /// <summary>Group… when the Script Core draws the pivot (ADR-0783, ADR-0410): MudBlazor's text fields and
+    /// checkboxes, marked for the script that hands each change to the pivot in the browser.</summary>
+    public RenderFragment? Group(PivotGroupView view) => ScriptView<MudPivotScriptGroup, PivotGroupView>(view, chrome: false);
+
+    /// <summary>Empty Cells… when the Script Core draws the pivot (ADR-0885, ADR-0410): a MudBlazor text field, marked
+    /// for the script that hands each change to the pivot in the browser.</summary>
+    public RenderFragment? EmptyCells(PivotEmptyCellsView view) => ScriptView<MudPivotScriptEmptyCells, PivotEmptyCellsView>(view, chrome: false);
+
+    /// <summary>Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410): a MudBlazor text field, marked
+    /// for the script that hands each change to the pivot in the browser.</summary>
+    public RenderFragment? SaveReport(PivotSaveReportView view) => ScriptView<MudPivotScriptSaveReport, PivotSaveReportView>(view, chrome: false);
+
+    /// <summary>Conditional Formatting… when the Script Core draws the pivot (ADR-0913, ADR-0410): MudBlazor buttons, text
+    /// fields and checkboxes, and native selects and colour inputs in its outline, marked for the script that hands each change
+    /// to the pivot in the browser.</summary>
+    public RenderFragment? ConditionalFormats(PivotConditionalFormatsView view)
+        => ScriptView<MudPivotScriptConditionalFormats, PivotConditionalFormatsView>(view, chrome: false);
 
     /// <summary>The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410): MudBlazor's search,
     /// checkboxes and entry buttons, marked for the script that hands each tick, press and drag to the pivot in the

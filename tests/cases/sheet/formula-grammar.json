@@ -54,24 +54,9 @@
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =A1 B1",
-      "note": "intersection is not read",
+      "name": "ADR-0834: two cells with a space between them share none: =A2 B1",
       "steps": [
-        {"enter": {"A1": "=A1 B1"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
-      ]
-    },
-    {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =(A1,B1)",
-      "note": "union is not read",
-      "steps": [
-        {"enter": {"A1": "=(A1,B1)"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
-      ]
-    },
-    {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: ={1,2}",
-      "note": "array constants are not read",
-      "steps": [
-        {"enter": {"A1": "={1,2}"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=A2 B1"}, "expect": {"values": {"A1": {"error": "#NULL!"}}}}
       ]
     },
     {
@@ -99,27 +84,27 @@
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =A1:B",
+      "name": "ADR-0047: a range to a name that is not defined is #NAME?: =A2:B",
       "steps": [
-        {"enter": {"A1": "=A1:B"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=A2:B"}, "expect": {"values": {"A1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[#All]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[#All]",
       "steps": [
-        {"enter": {"A1": "=Positions[#All]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[#All]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[#All]"}}}
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[@PV]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[@PV]",
       "steps": [
-        {"enter": {"A1": "=Positions[@PV]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[@PV]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[@PV]"}}}
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[]",
       "steps": [
-        {"enter": {"A1": "=Positions[]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[]"}}}
       ]
     },
     {
@@ -171,25 +156,25 @@
       ]
     },
     {
-      "name": "ADR-0047: the intersection of two References, or with what is no Reference, is still not read: =A1 B1 total",
+      "name": "ADR-0834: an intersection is computed left to right, and #NAME? while a name in it is not defined: =A2 B1 total",
       "steps": [
-        {"enter": {"A1": "=A1 B1 total"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+        {"enter": {"A1": "=A2 B1 total"}, "expect": {"values": {"A1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047: the intersection of two References, or with what is no Reference, is still not read: =A1 TRUE",
+      "name": "ADR-0047: an intersection with what is no Reference is not read: =A1 TRUE",
       "steps": [
         {"enter": {"A1": "=A1 TRUE"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {
-      "name": "ADR-0047: the intersection of two References, or with what is no Reference, is still not read: =item SUM(A1)",
+      "name": "ADR-0047: an intersection with what is no Reference is not read: =item SUM(A1)",
       "steps": [
         {"enter": {"A1": "=item SUM(A1)"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {
-      "name": "ADR-0047: the intersection of two References, or with what is no Reference, is still not read: =item 1",
+      "name": "ADR-0047: an intersection with what is no Reference is not read: =item 1",
       "steps": [
         {"enter": {"A1": "=item 1"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]

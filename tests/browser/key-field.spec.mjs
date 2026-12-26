@@ -1,4 +1,4 @@
-import { test, expect, setRoundTrip, holdAnswers, alterPage, circuitQuiet, settled, chromeHost } from './fixtures.mjs';
+import { test, expect, setRoundTrip, holdAnswers, alterPage, circuitQuiet, settled, chromeHost, scrollRowToTop } from './fixtures.mjs';
 import { SERVER } from './hosting.mjs';
 import {
     sheet, openSheet, cell, clickCell, editor, nameBox, at,
@@ -21,6 +21,9 @@ import { gridElement } from './keyboard.mjs';
 // Windows run's (docs/specs/exsheet/verify-on-windows-16.md).
 
 test.use({ viewport: { width: 1280, height: 1000 } });
+
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
 
 /** This grid's own Keyboard Field, never one of a grid nested in its cells. */
 const keyField = (grid) => grid.locator(':scope > .ex-scroller > .ex-spacer > .ex-viewport > .ex-key-field-layer > input.ex-key-field');
@@ -749,6 +752,37 @@ test('ADR-0080: focus put on the root itself goes on to the Keyboard Field @beha
     await pressAt(grid, 'C3');
     await page.locator('#sheet-revalue').focus();
     await grid.evaluate((root) => root.focus());
+    await expect(keyField(grid)).toBeFocused();
+});
+
+// The field's anchor stuck downwards as well as to the left until 2026-12-25: scrolled past a Viewport's height, it
+// stood a Viewport below its cell, a composition was drawn off the grid, and WebKit scrolled the page to it.
+test('ADR-0080 / ED-30: in a Sheet scrolled down, the Keyboard Field and a composition in it stand over a Focus in a Pinned Column, and at the painted rows\' top-left while the Focus is scrolled away @behaviour', async ({ page }) => {
+    await openSheet(page);
+    const grid = sheet(page);
+    await scrollRowToTop(grid, 99);
+    await pressAt(grid, 'A103');
+    await expect.poll(async () => sameBox(await keyField(grid).boundingBox(), await cell(grid, 'A103').boundingBox())).toBe(true);
+    const client = await page.context().newCDPSession(page);
+    try {
+        await compose(client, 'か', 'かな');
+        await expect.poll(() => fieldState(grid)).toEqual({ value: 'かな', drawn: true, focused: true });
+        expect(sameBox(await keyField(grid).boundingBox(), await cell(grid, 'A103').boundingBox())).toBe(true);
+        await client.send('Input.insertText', { text: 'かな' });
+        await expect(editor(grid)).toHaveValue('かな');
+    } finally {
+        await client.detach();
+    }
+    await page.keyboard.press('Escape');
+    await expect(editor(grid)).toHaveCount(0);
+
+    // Column A is pinned, so its Focus scrolls away downwards alone.
+    await scrollRowToTop(grid, 299);
+    await expect.poll(async () => {
+        const field = await keyField(grid).boundingBox();
+        const first = await grid.locator(':scope > .ex-scroller > .ex-spacer > .ex-viewport').boundingBox();
+        return Math.abs(field.y - first.y) <= 1;
+    }).toBe(true);
     await expect(keyField(grid)).toBeFocused();
 });
 

@@ -50,7 +50,7 @@ public class CsvSuggestCaseTests
         CsvSuggestion suggestion;
         try
         {
-            var bytes = CsvReadCaseTests.Bytes(CsvReadCaseTests.Must(entry, "file"));
+            var bytes = CaseFile.Bytes(CsvReadCaseTests.Must(entry, "file"));
             var options = Options(entry["options"]?.AsObject());
             suggestion = CsvSchema.SuggestAsync(new MemoryStream(bytes), options, TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult();
         }
@@ -99,14 +99,26 @@ public class CsvSuggestCaseTests
                 written["blankText"] = new JsonArray([.. blanks.Select(b => (JsonNode)b)]);
             columns.Add(written);
         }
-        return new JsonObject
+        var shown = new JsonObject
         {
             ["columns"] = columns,
             ["separator"] = Camel(schema.Separator.ToString()),
             ["hasHeader"] = schema.HasHeader,
-            ["encoding"] = schema.Encoding == CsvEncoding.ShiftJis ? "shift-jis" : "utf-8",
+            ["encoding"] = Encodings.Single(name => CsvReadCaseTests.EncodingNamed(name) == schema.Encoding),
         };
+        // What the TypeScript Schema leaves out where it is the default.
+        if (schema.Quote != CsvQuote.Double)
+            shown["quote"] = Camel(schema.Quote.ToString());
+        if (schema.SkipLines > 0)
+            shown["skipLines"] = schema.SkipLines;
+        if (schema.Comment is { } comment)
+            shown["comment"] = comment.ToString();
+        if (schema.SkipEmptyLines)
+            shown["skipEmptyLines"] = true;
+        return shown;
     }
+
+    private static readonly string[] Encodings = ["utf-8", "shift-jis", "utf-16le", "utf-16be", "windows-1252"];
 
     /// <summary>The case's options, as the TypeScript `CsvSuggestionOptions` writes them. A separator or an
     /// encoding the cases do not know stands for one ExGrid.Data does not either.</summary>
@@ -117,20 +129,17 @@ public class CsvSuggestCaseTests
         return new CsvSuggestionOptions
         {
             Rows = written["rows"] is { } rows ? (int)rows : 1_000,
-            Encoding = written["encoding"] is { } encoding
-                ? (string)encoding! switch
-                {
-                    "utf-8" => CsvEncoding.Utf8,
-                    "shift-jis" => CsvEncoding.ShiftJis,
-                    _ => null!,
-                }
-                : CsvEncoding.Utf8,
+            Encoding = written["encoding"] is { } encoding ? CsvReadCaseTests.EncodingNamed((string)encoding!)! : CsvEncoding.Utf8,
+            Quote = written["quote"] is { } quote ? (Enum.TryParse<CsvQuote>((string)quote!, ignoreCase: true, out var known) ? known : (CsvQuote)99) : CsvQuote.Double,
+            Comment = written["comment"] is { } comment ? ((string)comment!)[0] : null,
+            SkipLines = (int?)written["skipLines"],
             Separator = written["separator"] is { } separator
                 ? (string)separator! switch
                 {
                     "comma" => CsvSeparator.Comma,
                     "tab" => CsvSeparator.Tab,
                     "semicolon" => CsvSeparator.Semicolon,
+                    "pipe" => CsvSeparator.Pipe,
                     _ => (CsvSeparator)99,
                 }
                 : null,

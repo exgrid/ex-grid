@@ -9,10 +9,11 @@ import {
     finishSum, mergeExtremes, mergeSum, mergeVariance, noCounts, noExtremes, noSum, noVariance, readAggregate,
     type AggregateCounts, type AggregateExtremes, type AggregateResult, type AggregateSum, type AggregateVariance, type SnapshotDecimal,
 } from '@ex-grid/data';
-import { pivotErrorText } from '../items/item-key';
+import { pivotErrorText, type PivotItemKey } from '../items/item-key';
 import type { PivotAggregation } from '../layout/pivot-enums';
 import { elementAt } from '../must';
-import { decimalCanonical, decimalToNumber } from './exact-decimal';
+import { decimalCanonical, decimalOfWhole, decimalToNumber } from './exact-decimal';
+import { medianOf, type Tally, type TallyNumber } from './tally';
 
 export { addCompensated as neumaier, noExtremes, noSum, sumToInexact } from '@ex-grid/data';
 
@@ -27,12 +28,17 @@ export const partExtremes = aggregateParts.extremes;
 export const partProduct = aggregateParts.product;
 /** StdDev, StdDevp, Var and Varp read the running variance. */
 export const partVariance = aggregateParts.variance;
-/** Every part. */
+/** Every part every Aggregation shared with ExGrid's Selection Summary reads. */
 export const allParts = aggregateParts.all;
+/** Distinct Count reads the Tally of Items (ADR-0880). */
+export const partItemTally = 16;
+/** Median reads the Tally of numbers (ADR-0880). */
+export const partNumberTally = 32;
 
 /** The parts an Aggregation reads. */
 export function partsOf(aggregation: PivotAggregation): number {
-    return aggregatePartsOf(aggregation);
+    if (aggregation === 'distinctCount') return partItemTally;
+    return aggregation === 'median' ? partNumberTally : aggregatePartsOf(aggregation);
 }
 
 /** The parts' names as C#'s PivotParts writes them: `Sum, Extremes`, or `Counts` for none. */
@@ -42,6 +48,8 @@ export function partsText(parts: number): string {
     if ((parts & partExtremes) !== 0) names.push('Extremes');
     if ((parts & partProduct) !== 0) names.push('Product');
     if ((parts & partVariance) !== 0) names.push('Variance');
+    if ((parts & partItemTally) !== 0) names.push('ItemTally');
+    if ((parts & partNumberTally) !== 0) names.push('NumberTally');
     return names.length === 0 ? 'Counts' : names.join(', ');
 }
 
@@ -71,6 +79,27 @@ export const divideByZeroValue: AggregateValue = Object.freeze({ kind: 'error', 
 
 /** #NUM!. */
 export const numberErrorValue: AggregateValue = Object.freeze({ kind: 'error', error: pivotErrorText });
+
+/** #N/A: what a Show Values As is calculated in, or against, is not there (ADR-0780). */
+export const notAvailableValue: AggregateValue = Object.freeze({ kind: 'error', error: '#N/A' });
+
+/** #NULL!: a percentage of a value that is not there (ADR-0780). */
+export const nullValue: AggregateValue = Object.freeze({ kind: 'error', error: '#NULL!' });
+
+/** An exact number. */
+export function exactValue(value: SnapshotDecimal): AggregateValue {
+    const exact = decimalCanonical(value);
+    return Object.freeze({ kind: 'number', number: decimalToNumber(exact), exact });
+}
+
+/** No value at all, as the one definition's answer says it. */
+const emptyResult: AggregateResult = Object.freeze({ kind: 'empty' });
+
+/** An exact number, as the one definition's answer says it. */
+function exactResult(value: SnapshotDecimal): AggregateResult {
+    const exact = decimalCanonical(value);
+    return Object.freeze({ kind: 'number', number: decimalToNumber(exact), exact });
+}
 
 /** A double. */
 export function doubleValue(value: number): AggregateValue {
@@ -106,13 +135,41 @@ export class PartColumns {
      * the rounding of a sum that is a double, which a level answer carries with it (ADR-0370 section 3).
      * Kept only where {@link trackAbsolutes} asked for it, beside a sum. */
     absolutes: number[] | undefined;
+    /** Each cell's Tally of Items; undefined at a cell of no value (ADR-0880). Not kept where {@link figures}. */
+    readonly itemTallies: (Tally<PivotItemKey> | undefined)[] | undefined;
+    /** Each cell's Tally of numbers; undefined at a cell of no number (ADR-0880). Not kept where {@link figures}. */
+    readonly numberTallies: (Tally<TallyNumber> | undefined)[] | undefined;
+    /** Each cell's Distinct Count, where {@link figures}. */
+    readonly distinctCounts: number[] | undefined;
+    /** Each cell's Median, where {@link figures}; undefined at a cell of no number or of #NUM!. */
+    readonly medians: (TallyNumber | undefined)[] | undefined;
+    /** Whether the cells hold what their Tallies answer in place of the Tallies: a cell of Level Aggregates is a total
+     * already, and is merged into none (ADR-0880). */
+    readonly figures: boolean;
 
-    constructor(parts: number) {
+    constructor(parts: number, figures = false) {
         this.parts = parts;
         this.sums = (parts & partSum) !== 0 ? [] : undefined;
         this.extremes = (parts & partExtremes) !== 0 ? [] : undefined;
         this.products = (parts & partProduct) !== 0 ? [] : undefined;
         this.variances = (parts & partVariance) !== 0 ? [] : undefined;
+        this.figures = figures;
+        const items = (parts & partItemTally) !== 0;
+        const numbers = (parts & partNumberTally) !== 0;
+        this.itemTallies = items && !figures ? [] : undefined;
+        this.numberTallies = numbers && !figures ? [] : undefined;
+        this.distinctCounts = items && figures ? [] : undefined;
+        this.medians = numbers && figures ? [] : undefined;
+    }
+
+    /** These cells with what their Tallies answer in place of the Tallies, as a level answer carries them (ADR-0880); these
+     * themselves where they hold none. */
+    withFigures(): PartColumns {
+        if (this.figures || (this.itemTallies === undefined && this.numberTallies === undefined)) return this;
+        const made = new PartColumns(this.parts, true);
+        if (this.absolutes !== undefined) made.trackAbsolutes();
+        for (let cell = 0; cell < this.count; cell++) made.copyCell(this, cell);
+        return made;
     }
 
     /** How many cells there are. */
@@ -140,6 +197,10 @@ export class PartColumns {
         this.products?.push(0);
         this.variances?.push(noVariance());
         this.absolutes?.push(0);
+        this.itemTallies?.push(undefined);
+        this.numberTallies?.push(undefined);
+        this.distinctCounts?.push(0);
+        this.medians?.push(undefined);
         return cell;
     }
 
@@ -152,11 +213,10 @@ export class PartColumns {
         if (this.products !== undefined) this.products[cell] = 0;
         if (this.variances !== undefined) this.variances[cell] = noVariance();
         if (this.absolutes !== undefined) this.absolutes[cell] = 0;
-    }
-
-    /** Cells until there are `count`. */
-    ensureCells(count: number): void {
-        while (this.counts.length < count) this.addCell();
+        if (this.itemTallies !== undefined) this.itemTallies[cell] = undefined;
+        if (this.numberTallies !== undefined) this.numberTallies[cell] = undefined;
+        if (this.distinctCounts !== undefined) this.distinctCounts[cell] = 0;
+        if (this.medians !== undefined) this.medians[cell] = undefined;
     }
 
     /** Cell `from` of `other`, which holds at least these parts, as a new cell of this one. */
@@ -168,6 +228,7 @@ export class PartColumns {
         if (this.products !== undefined) this.products.push(elementAt(must(other.products), from));
         if (this.variances !== undefined) this.variances.push({ ...elementAt(must(other.variances), from) });
         if (this.absolutes !== undefined) this.absolutes.push(elementAt(must(other.absolutes), from));
+        this.#copyTallies(cell, other, from);
         return cell;
     }
 
@@ -180,6 +241,52 @@ export class PartColumns {
         if (this.products !== undefined) this.products[cell] = elementAt(must(other.products), from);
         if (this.variances !== undefined) this.variances[cell] = { ...elementAt(must(other.variances), from) };
         if (this.absolutes !== undefined) this.absolutes[cell] = elementAt(must(other.absolutes), from);
+        this.#copyTallies(cell, other, from);
+    }
+
+    #copyTallies(cell: number, other: PartColumns, from: number): void {
+        if (this.itemTallies !== undefined) this.itemTallies[cell] = must(other.itemTallies)[from]?.share();
+        if (this.numberTallies !== undefined) this.numberTallies[cell] = must(other.numberTallies)[from]?.share();
+        if (this.distinctCounts !== undefined) this.distinctCounts[cell] = other.distinctCountAt(from);
+        if (this.medians !== undefined) this.medians[cell] = other.medianAt(from);
+    }
+
+    /** How many distinct Items are among a cell's values, whether the cell holds their Tally or the figure. */
+    distinctCountAt(cell: number): number {
+        if (this.distinctCounts !== undefined) return elementAt(this.distinctCounts, cell);
+        const tally = must(this.itemTallies)[cell];
+        return tally === undefined ? 0 : tally.size;
+    }
+
+    /** The median of a cell's numbers, whether the cell holds their Tally or the figure; undefined for a cell of no number
+     * or of #NUM!. */
+    medianAt(cell: number): TallyNumber | undefined {
+        if (this.medians !== undefined) return this.medians[cell];
+        const tally = must(this.numberTallies)[cell];
+        return tally === undefined || elementAt(this.counts, cell).nonFinite ? undefined : medianOf(tally);
+    }
+
+    /** What a cell's Tallies, or the figures in their place, hold that its counts do not allow, in words; undefined where
+     * they agree. A source answers them beside the counts, and a figure over a Tally that lost a value would look right. */
+    tallyProblem(cell: number): string | undefined {
+        const counts = elementAt(this.counts, cell);
+        if ((this.parts & partItemTally) !== 0) {
+            const distinct = this.distinctCountAt(cell);
+            const tallied = this.itemTallies === undefined ? undefined : this.itemTallies[cell];
+            const total = tallied === undefined ? 0 : tallied.total;
+            if (!this.figures && total !== counts.values) return `holds ${counts.values} values, and its Tally of Items counts ${total}`;
+            if (distinct > counts.values || (distinct === 0) !== (counts.values === 0)) return `holds ${counts.values} values, and ${distinct} distinct Items`;
+        }
+        // The numbers of a cell of #NUM! are not read.
+        if ((this.parts & partNumberTally) !== 0 && !counts.nonFinite) {
+            const tallied = this.numberTallies === undefined ? undefined : this.numberTallies[cell];
+            const total = tallied === undefined ? 0 : tallied.total;
+            if (!this.figures && total !== counts.numbers) return `holds ${counts.numbers} numbers, and its Tally of numbers counts ${total}`;
+            if (this.figures && (this.medianAt(cell) === undefined) !== (counts.numbers === 0)) {
+                return counts.numbers === 0 ? 'holds no number, and carries a median' : `holds ${counts.numbers} numbers, and carries no median`;
+            }
+        }
+        return undefined;
     }
 
     /** Folds in a value that is neither Blank nor a number: counted, never a number. */
@@ -257,6 +364,9 @@ export class PartColumns {
         const theirs = elementAt(other.counts, from);
         counts.values += theirs.values;
         counts.nonFinite ||= theirs.nonFinite;
+        if (this.figures) throw new Error('Internal: a cell of figures is merged into no other (ADR-0880).');
+        if (this.itemTallies !== undefined) this.itemTallies[cell] = joined(this.itemTallies[cell], must(other.itemTallies)[from]);
+        if (this.numberTallies !== undefined) this.numberTallies[cell] = joined(this.numberTallies[cell], must(other.numberTallies)[from]);
         if (theirs.numbers === 0) return;
         const first = counts.numbers === 0;
         if (this.sums !== undefined) mergeSum(elementAt(this.sums, cell), elementAt(must(other.sums), from), first);
@@ -278,19 +388,37 @@ export class PartColumns {
         return (this.parts & needed) === needed;
     }
 
-    /** An Aggregation's answer at a cell, by the table in ADR-0060. */
+    /** An Aggregation's answer at a cell, by the table in ADR-0060, as a report shows it. */
     read(cell: number, aggregation: PivotAggregation): AggregateValue {
+        return valueOf(this.result(cell, aggregation));
+    }
+
+    /** An Aggregation's answer at a cell, by the table in ADR-0060. */
+    result(cell: number, aggregation: PivotAggregation): AggregateResult {
         const counts = elementAt(this.counts, cell);
         const reads = aggregation !== 'count' && aggregation !== 'countNumbers';
         if (counts.values !== 0 && reads && !this.answers(aggregation)) {
             throw new Error(`${aggregation} reads a part this field was not aggregated with (${partsText(this.parts)}); ask again with its parts (ADR-0066).`);
         }
-        return valueOf(readAggregate(aggregation, counts,
+        if (aggregation === 'distinctCount') return counts.values === 0 ? emptyResult : exactResult(decimalOfWhole(BigInt(this.distinctCountAt(cell))));
+        if (aggregation === 'median') {
+            if (counts.values === 0) return emptyResult;
+            // Excel's MEDIAN of no number is #NUM!, as of one that is not finite.
+            const median = this.medianAt(cell);
+            if (median === undefined) return { kind: 'error', error: 'notANumber' };
+            return median.kind === 'exact' ? exactResult(median.value) : { kind: 'number', number: median.value, exact: undefined };
+        }
+        return readAggregate(aggregation, counts,
             this.sums === undefined ? undefined : elementAt(this.sums, cell),
             this.extremes === undefined ? undefined : elementAt(this.extremes, cell),
             this.products === undefined ? undefined : elementAt(this.products, cell),
-            this.variances === undefined ? undefined : elementAt(this.variances, cell)));
+            this.variances === undefined ? undefined : elementAt(this.variances, cell));
     }
+}
+
+function joined<T extends object>(held: Tally<T> | undefined, other: Tally<T> | undefined): Tally<T> | undefined {
+    if (other === undefined) return held;
+    return held === undefined ? other.share() : held.merged(other);
 }
 
 function must<T>(part: T | undefined): T {

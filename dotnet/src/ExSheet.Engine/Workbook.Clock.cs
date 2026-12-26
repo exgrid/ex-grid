@@ -24,6 +24,12 @@ public sealed partial class Workbook
     /// </summary>
     public Func<DateTime?>? NowSource { get; set; }
 
+    /// <summary>While an entry is tried and taken back (<see cref="JudgeEntry"/>).</summary>
+    private bool _trying;
+
+    /// <summary>The moment a recalculation reads: <see cref="NowSource"/>'s, or the one shown while an entry is only tried, so that no <c>NOW</c> moves unreported.</summary>
+    internal DateTime? ReadMoment() => _trying ? _shown.Moment : NowSource?.Invoke();
+
     /// <summary>Whether any Formula on any Sheet calls a volatile function, so that moving the clock on can change a Value.</summary>
     public bool HasVolatileFormulas => _sheets.Any(sheet => sheet.HasVolatileFormulas);
 
@@ -43,11 +49,10 @@ public sealed partial class Workbook
         {
             throw new ArgumentOutOfRangeException(nameof(today), day, "The Sheet Day is a day from 1 January 1900, where Excel's dates begin.");
         }
-        var shown = _shown;
-        if (today == Today) return Collecting(shown, () => SheetChange.None);
+        if (today == Today) return Collecting(_shown, () => SheetChange.None);
         Today = today;
         var readers = new HashSet<SheetCell>(_sheets.SelectMany(sheet => sheet.TodayReaders));
-        return Collecting(shown, () => readers.Count == 0 ? SheetChange.None : shown.RecalculateCells(readers));
+        return RecalculateReaders(readers);
     }
 
     /// <summary>

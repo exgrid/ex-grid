@@ -1,4 +1,4 @@
-import { test, expect, scrollRowToTop, settled } from './fixtures.mjs';
+import { test, expect, compressionOf, revealRepainted, scrollRowToTop, settled } from './fixtures.mjs';
 import { chooseNumberFormat, expectCovers, expectSelectionIsCell, pressAt } from './sheet-helpers.mjs';
 
 // Excel's behaviours, observed beside ExSheet (docs/specs/exsheet/excel-behaviours.md). Each test
@@ -96,6 +96,9 @@ async function dragFillHandle(page, toA1) {
     // scrolled into view first, as a user scrolls before dragging. Nothing past that edge
     // receives the drag (/sheet's prose above the Sheet grew with ADR-0058, and E10 fell past it).
     await cell(page, toA1).scrollIntoViewIfNeeded();
+    // A browser that scrolls far here, as Firefox does, has the grid paint other columns, and the cells are read once it has.
+    await revealRepainted(page);
+    await settled(sheet(page));
     const handle = await sheet(page).locator('.ex-fill-handle').first().boundingBox();
     const target = await cell(page, toA1).boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -168,21 +171,21 @@ test('item 2: Ctrl+Shift+Right from inside a row block selects to its end, then 
 test('item 3: a column letter selects the column, Shift+click extends, the Focus on the top visible row (ADR-0050 §1, ADR-0052, ticket 06) @behaviour', async ({ page }) => {
     const header = (letter) => sheet(page).locator('.ex-header-cell', { hasText: new RegExp(`^${letter}$`) });
     await click(page, 'C3');
-    await header('B').click({ force: true });
+    await pressAt(header('B'));
     await expectSelection(page, 'B1', 'B1048576');
     await expectActive(page, 'B1');
-    await header('D').click({ force: true, modifiers: ['Shift'] });
+    await pressAt(header('D'), { modifiers: ['Shift'] });
     await expectSelection(page, 'B1', 'D1048576');
     await expectActive(page, 'B1');
     // The other way round, the Focus stays on the first column clicked: D1 in Excel.
-    await header('D').click({ force: true });
-    await header('B').click({ force: true, modifiers: ['Shift'] });
+    await pressAt(header('D'));
+    await pressAt(header('B'), { modifiers: ['Shift'] });
     await expectSelection(page, 'B1', 'D1048576');
     await expectActive(page, 'D1');
     // Scrolled to row 100, Excel's Focus is D100: the top visible row, not row 1.
     await scrollRowToTop(sheet(page), 99);
     await expect(cell(page, 'A100')).toBeVisible();
-    await header('D').click({ force: true });
+    await pressAt(header('D'));
     await expectActive(page, 'D100');
 });
 
@@ -203,7 +206,7 @@ test('item 4: a row number selects the row, Shift+click extends, the Focus in th
 
 test('item 5: the corner selects every cell, the Focus on the top-left visible cell (ADR-0050 §1, ADR-0052, ticket 06) @behaviour', async ({ page }) => {
     await click(page, 'C3');
-    await sheet(page).locator('.ex-headings-corner').click({ force: true });
+    await pressAt(sheet(page).locator('.ex-headings-corner'));
     await expectSelection(page, 'A1', 'XFD1048576');
     await expectActive(page, 'A1');
     // Scrolled to row 100 (and column C in Excel), Excel's Focus was the top-left visible cell.
@@ -211,7 +214,7 @@ test('item 5: the corner selects every cell, the Focus on the top-left visible c
     await click(page, 'C3');
     await scrollRowToTop(sheet(page), 99);
     await expect(cell(page, 'A100')).toBeVisible();
-    await sheet(page).locator('.ex-headings-corner').click({ force: true });
+    await pressAt(sheet(page).locator('.ex-headings-corner'));
     await expectSelection(page, 'A1', 'XFD1048576');
     await expectActive(page, 'A100');
 });
@@ -400,6 +403,9 @@ test('item 6: the Name Box selects what it is given and scrolls only as far as i
         expect(d200.y + d200.height).toBeGreaterThan(viewport.y + viewport.height - 2 * d200.height);
     }).toPass({ timeout: 5000 });
     // Back up to B2:C5: Excel scrolled only until row 2 was the first row on screen.
+    // The grid stops on a whole pixel of scrolling with row 2 whole, so a compressed Sheet, Firefox's always, may leave
+    // that pixel's worth of row 1 above it (ADR-0053).
+    const { k } = await compressionOf(sheet(page));
     await nameBox(page).click();
     await nameBox(page).fill('B2:C5');
     await page.keyboard.press('Enter');
@@ -408,7 +414,9 @@ test('item 6: the Name Box selects what it is given and scrolls only as far as i
     await expect(async () => {
         const b2 = await cell(page, 'B2').boundingBox();
         const header = await sheet(page).locator('.ex-header-cell').first().boundingBox();
-        expect(Math.abs(b2.y - (header.y + header.height))).toBeLessThanOrEqual(2);
+        const clear = b2.y - (header.y + header.height);
+        expect(clear, 'row 2 is cut by the header').toBeGreaterThan(-0.5);
+        expect(clear, 'more of row 1 than a pixel of scrolling shows').toBeLessThan(k + 0.5);
     }).toPass({ timeout: 5000 });
 });
 
@@ -665,6 +673,8 @@ test('run 18a: a lone number over an empty cell, dragged right, goes on as a ser
     await expect(cell(page, 'G1')).toHaveText('3');
     await expect(cell(page, 'F1')).toHaveText('2');
     await expect(cell(page, 'F2')).toHaveText('');
+    // Bringing G2 into view may have left column E under column A, by as much as the browser chose to scroll.
+    await sheet(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollLeft = 0; });
     await enter(page, 'E5', '1');
     await enter(page, 'E6', '5');
     await click(page, 'E5');

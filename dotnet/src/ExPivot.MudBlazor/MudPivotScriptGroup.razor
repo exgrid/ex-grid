@@ -1,0 +1,70 @@
+@* Written in each component, not in an _Imports.razor, whose class Razor makes public (ADR-0201).
+   This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
+   namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
+@using Microsoft.AspNetCore.Components
+@using global::ExPivot.Chrome
+@using global::MudBlazor
+@* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
+   public only because Razor makes every component public, is hidden from a Consumer's editor, and
+   may change in any version. *@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+@* Group… when the Script Core draws the pivot (ADR-0783, ADR-0410), in the order Excel's Grouping dialog sets its
+   controls: the start, the end, and "By" the width of a field of numbers, or the units of a field of dates and the
+   number of days. Each field is a MudTextField and each unit a MudCheckBox, marked for the adapter's script, which hands
+   the change to the pivot in the browser. The text fields open with the texts the script sends as the panel is mounted
+   and are never written by a render after, which arrives a round trip behind the typing (SRV-7). *@
+<div class="mud-ex-pivot-panel mud-ex-pivot-group">
+    <MudText Typo="Typo.subtitle2" Class="mud-ex-pivot-panel-title">@View.Title</MudText>
+    @Bound(View.StartLabel, View.Start, "start", first: true)
+    @Bound(View.EndLabel, View.End, "end", first: false)
+    @if (View.Dates)
+    {
+        <div class="mud-ex-pivot-group-units" role="group" aria-label="@View.ByLabel">
+            @for (var i = 0; i < View.Units.Count; i++)
+            {
+                var unit = View.Units[i];
+                <MudCheckBox @key="i" T="bool" Value="unit.Chosen" Label="@unit.Label" Dense="true" Size="Size.Small" Color="Color.Primary"
+                             Class="mud-ex-pivot-group-unit" UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Item, i)" />
+            }
+        </div>
+        @Number(View.DaysLabel, View.Days, "days", disabled: !View.DaysEnabled)
+    }
+    else
+    {
+        @Number(View.ByLabel, View.Width, "width", disabled: false)
+    }
+    @if (View.Note is { } note)
+    {
+        <MudText Typo="Typo.caption" Class="mud-ex-pivot-note">@note</MudText>
+    }
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
+    <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
+</div>
+
+@code {
+    /// <summary>Group…'s view, as the Script Core hands it (ADR-0783, ADR-0410).</summary>
+    [Parameter, EditorRequired] public PivotGroupView View { get; set; } = default!;
+
+    // The start or the end: the browser's own date input for dates, whose own format stands in it while it is empty, so
+    // its label stands above it always.
+    private RenderFragment Bound(string label, string text, string name, bool first) => __builder =>
+    {
+        var marked = first
+            ? PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, name, PivotScriptSlotAttributes.First, "")
+            : PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, name);
+        <MudTextField T="string" Value="text" Label="@label" ShrinkLabel="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      InputType="@(View.BoundType switch { "date" => InputType.Date, "datetime-local" => InputType.DateTimeLocal, _ => InputType.Text })"
+                      Class="@($"mud-ex-pivot-group-{name}")"
+                      UserAttributes="@(View.BoundType == "text" ? marked.With("inputmode", "decimal") : marked)" />
+    };
+
+    private static RenderFragment Number(string label, string text, string name, bool disabled) => __builder =>
+    {
+        <MudTextField T="string" Value="text" Label="@label" ShrinkLabel="true" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="disabled"
+                      Class="@($"mud-ex-pivot-group-{name}")"
+                      UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, name).With("inputmode", "decimal")" />
+    };
+}

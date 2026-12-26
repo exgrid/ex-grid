@@ -4,7 +4,7 @@
 import {
     drawnVersionAttribute, gridRazorSlotKinds, RazorSlotHost, type GridRazorSlotName, type HostedSlotKind, type RazorSlotHostOptions, type RazorSlotKind,
 } from '@ex-grid/blazor-shared';
-import type { GridChrome, GridChromeStylesheet, GridTemplateCell } from '@ex-grid/core';
+import type { GridChrome, GridChromeStylesheet, GridRowPanel, GridRowPanelContext, GridTemplateCell } from '@ex-grid/core';
 import type { ClaimsHeard } from './consumer-claims';
 import type { DotNetHandle } from './dotnet-source';
 import type { BlazorRow } from './wire-rows';
@@ -39,6 +39,19 @@ function templateCellKind(claims: ClaimsHeard): RazorSlotKind<GridTemplateCell<B
             drawn: undefined,
             memo: undefined,
         }),
+        wire: contents => claims.wire(contents),
+    };
+}
+
+/** The slot a Row Panel's content is drawn in, as .NET names it. */
+const rowPanelSlotName = 'rowPanel';
+
+/** A Row Panel's kind (ADR-0876): the row by its id and its drawing, as a Template cell's. The keyboard goes in only when the
+ * reader asks it to, and the core waits then for the contents to stand. */
+function rowPanelKind(claims: ClaimsHeard): RazorSlotKind<GridRowPanelContext<BlazorRow>> {
+    return {
+        takesKeyboard: false,
+        data: ({ row }) => ({ json: JSON.stringify({ row: row.id, drawing: drawingOf(row) }), drawn: undefined, memo: undefined }),
         wire: contents => claims.wire(contents),
     };
 }
@@ -86,6 +99,7 @@ export class RazorSlots {
         const kinds: ReadonlyMap<string, HostedSlotKind> = new Map([
             ...gridRazorSlotKinds,
             [templateCellSlotName, templateCellKind(claims)],
+            [rowPanelSlotName, rowPanelKind(claims)],
             [consumerPopoverSlotName, consumerPopoverKind(claims)],
         ]);
         this.#host = new RazorSlotHost(dotnet, kinds, options);
@@ -108,6 +122,20 @@ export class RazorSlots {
     template(slot: HTMLElement, cell: GridTemplateCell<BlazorRow>): () => void {
         return this.#host.mount(templateCellSlotName, slot, cell);
     }
+
+    /** Fills the Row Panels (ADR-0876): .NET draws each from the Consumer's fragment and the row. The same function for the
+     * grid's life. A row's next version is the same slot mounted again, whose contents stay and are drawn again. */
+    readonly rowPanel: GridRowPanel<BlazorRow> = (slot, panel) => {
+        let unmount = this.#host.mount(rowPanelSlotName, slot, panel);
+        return {
+            update: next => {
+                unmount();
+                unmount = this.#host.mount(rowPanelSlotName, slot, next);
+            },
+            rendered: () => this.#host.standing(slot),
+            unmount: () => { unmount(); },
+        };
+    };
 
     /** Mounts the Consumer's popover's contents for the opening .NET numbered, which .NET draws from the Consumer's
      * fragment (ADR-0441 section 4), answering the function that takes them away. */

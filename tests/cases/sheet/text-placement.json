@@ -1,0 +1,115 @@
+{
+  "about": "A cell's Text Placement (ADR-0873): its vertical alignment, whether its text wraps and its indent, the seventh part of a Cell Format, recorded at the three levels and carried as the Font is; and the wrapped texts an automatic row is as tall as.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0873 §1 (SH-213): a cell stands at the bottom, on one line, not indented, until a change says otherwise, and a change sets each of the three by itself",
+      "steps": [
+        {"read": true, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:B2"], "change": {"wrap": true}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "B2": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "C1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}, "change": {"rows": [0, 1]}}},
+        {"do": {"setCellFormat": {"ranges": ["B1:B2"], "change": {"verticalAlignment": "top", "indent": 2}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "B1": {"verticalAlignment": "top", "wrap": true, "indent": 2}}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"wrap": false}}}, "expect": {"placements": {"B1": {"verticalAlignment": "top", "wrap": false, "indent": 2}, "B2": {"verticalAlignment": "top", "wrap": true, "indent": 2}}}},
+        {"undo": "last", "expect": {"placements": {"B1": {"verticalAlignment": "top", "wrap": true, "indent": 2}}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1 (SH-213): cell over row over column, and whole columns set under rows that record one",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"wrap": true}}}},
+        {"do": {"setCellFormat": {"ranges": ["3:3"], "change": {"verticalAlignment": "center"}}}, "expect": {"placements": {"B2": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "A3": {"verticalAlignment": "center", "wrap": false, "indent": 0}, "B3": {"verticalAlignment": "center", "wrap": true, "indent": 0}}}},
+        {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"indent": 1}}}, "expect": {"placements": {"C2": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "C3": {"verticalAlignment": "center", "wrap": false, "indent": 1}}}},
+        {"do": {"setCellFormat": {"ranges": ["A:XFD"], "change": {"verticalAlignment": "top"}}}, "expect": {"placements": {"A1": {"verticalAlignment": "top", "wrap": false, "indent": 0}, "B2": {"verticalAlignment": "top", "wrap": true, "indent": 0}, "C3": {"verticalAlignment": "top", "wrap": false, "indent": 1}, "A3": {"verticalAlignment": "top", "wrap": false, "indent": 0}}}},
+        {"undo": "last", "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}, "B3": {"verticalAlignment": "center", "wrap": true, "indent": 0}, "C3": {"verticalAlignment": "center", "wrap": false, "indent": 1}}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1 (SH-213): a step of the indent moves each cell from its own, never under 0 nor over 250, and up sets Left only where neither Left nor Right is",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A2"], "change": {"indent": 1, "alignment": "left"}}}},
+        {"do": {"setCellFormat": {"ranges": ["A3"], "change": {"indent": 249, "alignment": "right"}}}},
+        {"do": {"setCellFormat": {"ranges": ["A4"], "change": {"alignment": "center"}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A4"], "change": {"indentBy": 2}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 3}, "A3": {"verticalAlignment": "bottom", "wrap": false, "indent": 250}, "A4": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}}, "alignments": {"A1": "left", "A2": "left", "A3": "right", "A4": "left"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A4"], "change": {"indentBy": -3}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}, "A3": {"verticalAlignment": "bottom", "wrap": false, "indent": 247}, "A4": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}, "alignments": {"A1": "left", "A3": "right"}}},
+        {"undo": "last", "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 3}}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"indentBy": -1}}}, "expect": {"placements": {"B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}, "alignments": {"B1": "general"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indentBy": 251}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indentBy": 1, "indent": 1}}}, "expect": {"throws": {"refusal": "argument"}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1 (SH-213): an indent set sets Left with it where a cell is aligned neither left nor right, and none, or one given an alignment, does not",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A2"], "change": {"alignment": "right"}}}},
+        {"do": {"setCellFormat": {"ranges": ["A3"], "change": {"alignment": "center"}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A3"], "change": {"indent": 2}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}}, "alignments": {"A1": "left", "A2": "right", "A3": "left"}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"indent": 0}}}, "expect": {"alignments": {"B1": "general"}}},
+        {"do": {"setCellFormat": {"ranges": ["B1"], "change": {"indent": 2, "alignment": "center"}}}, "expect": {"placements": {"B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}}, "alignments": {"B1": "center"}}},
+        {"undo": "last", "expect": {"placements": {"B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}, "alignments": {"B1": "general"}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1, ADR-0047 (SH-213): a step of the indent over whole rows, whole columns and the whole Sheet steps what every cell showed",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"alignment": "right"}}}},
+        {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"indent": 4, "alignment": "left"}}}},
+        {"do": {"setCellFormat": {"ranges": ["2:2"], "change": {"indentBy": 1}}}, "expect": {"placements": {"A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "B2": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "C2": {"verticalAlignment": "bottom", "wrap": false, "indent": 5}, "B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}, "alignments": {"A2": "left", "B2": "right", "C2": "left", "B1": "right"}}},
+        {"do": {"setCellFormat": {"ranges": ["A:C"], "change": {"indentBy": 1}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "B2": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "C1": {"verticalAlignment": "bottom", "wrap": false, "indent": 5}, "C2": {"verticalAlignment": "bottom", "wrap": false, "indent": 6}, "D2": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}}, "alignments": {"A1": "left", "B1": "right", "B2": "right"}}},
+        {"do": {"setCellFormat": {"ranges": ["A:XFD"], "change": {"indentBy": 1}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "A2": {"verticalAlignment": "bottom", "wrap": false, "indent": 3}, "B1": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}, "B2": {"verticalAlignment": "bottom", "wrap": false, "indent": 3}, "C2": {"verticalAlignment": "bottom", "wrap": false, "indent": 7}, "D1": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "D2": {"verticalAlignment": "bottom", "wrap": false, "indent": 2}}, "alignments": {"B1": "right", "B2": "right", "D1": "left"}}},
+        {"undo": "last", "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 1}, "D1": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1, ADR-0046 (SH-213): an inserted row takes the placement of the row above, and a paste and a fill carry it",
+      "steps": [
+        {"enter": {"A1": "note", "A2": "5"}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"wrap": true, "indent": 3}}}},
+        {"do": {"insertRows": [1]}, "expect": {"placements": {"A2": {"verticalAlignment": "bottom", "wrap": true, "indent": 3}, "A3": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}}},
+        {"do": {"fillCopy": {"source": "A1", "target": "A1:C1", "direction": "right"}}, "expect": {"placements": {"C1": {"verticalAlignment": "bottom", "wrap": true, "indent": 3}}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §1 (SH-213): what is no vertical alignment and no indent is refused",
+      "steps": [
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indent": 251}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indent": -1}}}, "expect": {"throws": {"refusal": "argument"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indent": 250}}}, "expect": {"placements": {"A1": {"verticalAlignment": "bottom", "wrap": false, "indent": 250}}}}
+      ]
+    },
+    {
+      "name": "ADR-0873, ADR-0048 (SH-211): the Sheet Document of version 20 records what differs from the default, and opens with it",
+      "steps": [
+        {"enter": {"A1": "note"}},
+        {"do": {"setCellFormat": {"ranges": ["B:B"], "change": {"wrap": true}}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"verticalAlignment": "top", "indent": 2}}}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"columns\":[{\"at\":\"B:B\",\"placement\":{\"wrap\":true}}],\"cells\":[{\"at\":\"A1\",\"text\":\"note\",\"align\":\"left\",\"placement\":{\"vertical\":\"top\",\"indent\":2}}]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"placements": {"A1": {"verticalAlignment": "top", "wrap": false, "indent": 2}, "B9": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rows\":[{\"at\":\"2:2\",\"placement\":{}}],\"columns\":[{\"at\":\"B:B\",\"placement\":{\"wrap\":true}}],\"cells\":[]}"}, "expect": {"placements": {"B1": {"verticalAlignment": "bottom", "wrap": true, "indent": 0}, "B2": {"verticalAlignment": "bottom", "wrap": false, "indent": 0}}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"placement\":{\"vertical\":\"middle\"}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"placement\":{\"indent\":1.5}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"placement\":{\"shrink\":true}}]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"placement\":{\"wrap\":true}}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    },
+    {
+      "name": "ADR-0873 §3 (SH-214): only text wraps, typed or given by a Formula, wherever the wrapping is recorded",
+      "steps": [
+        {"enter": {"A1": "note", "A2": "12", "A3": "TRUE", "A4": "#N/A", "A5": "=A1&\"!\"", "A6": "=1/0", "B1": "plain", "C1": "under a column"}},
+        {"do": {"setCellFormat": {"ranges": ["A1:A9"], "change": {"wrap": true}}}},
+        {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"wrap": true}}}, "expect": {"wrappedTexts": {"A1": "note", "A5": "note!", "C1": "under a column"}}},
+        {"do": {"setCellFormat": {"ranges": ["1:1"], "change": {"wrap": false}}}, "expect": {"wrappedTexts": {"A5": "note!"}}}
+      ]
+    },
+    {
+      "name": "ADR-0874 §2 (SH-221): Center Across Selection is one of a cell's alignments, set and undone as the others, and the Sheet Document records it from version 20 on",
+      "steps": [
+        {"enter": {"A1": "Total", "A2": "12"}},
+        {"do": {"setCellFormat": {"ranges": ["A1:C1"], "change": {"alignment": "centerAcross"}}}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"Total\",\"align\":\"centerAcross\"},{\"at\":\"B1\",\"align\":\"centerAcross\"},{\"at\":\"C1\",\"align\":\"centerAcross\"},{\"at\":\"A2\",\"number\":12}]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"alignments": {"A1": "centerAcross", "C1": "centerAcross", "D1": "general"}}},
+        {"do": {"setAlignment": {"at": "A2", "alignment": "centerAcross"}}, "expect": {"alignments": {"A2": "centerAcross"}}},
+        {"undo": "last", "expect": {"alignments": {"A2": "general"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indentBy": 1}}}, "expect": {"alignments": {"A1": "left"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"align\":\"centerAcross\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
+    }
+  ]
+}

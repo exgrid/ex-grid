@@ -25,6 +25,11 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxElement> other = [];
     private readonly List<XlsxRowRun> hiddenRuns = [];
     private readonly List<XlsxOutlineRun> outlineRuns = [];
+    private readonly ConditionalFormatRead conditional;
+    private readonly DataValidationRead validations = new();
+    private readonly List<XlsxRowHeightRun> heightRuns = [];
+    /// <summary>The height every row takes that says none of its own; null where such a row is fitted to its text.</summary>
+    private double? defaultHeight;
     private bool zeroHeight;
     private State state;
     private int row = -1;
@@ -38,6 +43,7 @@ public sealed class XlsxSheetReader : IDisposable
         this.owner = owner;
         this.index = index;
         this.stream = stream;
+        conditional = new ConditionalFormatRead(owner.DifferentialFormats);
         Sheet = sheet;
         part = sheet.Part!;
         xml = XmlReader.Create(stream, Package.Settings);
@@ -61,10 +67,10 @@ public sealed class XlsxSheetReader : IDisposable
     /// <summary>
     /// Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
     /// once <see cref="ReadAsync"/> has returned false: <c>dimension</c>, <c>sheetViews</c> (of which only
-    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>conditionalFormatting</c>,
-    /// <c>dataValidations</c>, <c>hyperlinks</c>, <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>,
-    /// <c>sheetProtection</c>, <c>pageMargins</c>, <c>pageSetup</c>, <c>extLst</c> and the rest, each with its attributes,
-    /// its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
+    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>hyperlinks</c>,
+    /// <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>, <c>sheetProtection</c>, <c>pageMargins</c>,
+    /// <c>pageSetup</c>, <c>extLst</c> (of which only <see cref="ConditionalFormats"/> and <see cref="DataValidations"/> are read) and the rest, each with its
+    /// attributes, its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
     /// element holds anything that matters is for the reader of the file to say.
     /// </summary>
     public IReadOnlyList<XlsxElement> OtherElements => other;
@@ -89,6 +95,15 @@ public sealed class XlsxSheetReader : IDisposable
     /// </summary>
     public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns => outlineRuns;
 
+    /// <summary>
+    /// The runs of rows whose height is set by hand (<c>customHeight</c>), read so far, in order, each with its height in
+    /// points: the rows that set one, and, where the sheet gives every row a height by default (<c>sheetFormatPr</c>'s
+    /// <c>customHeight</c>), every row that says none of its own. A height the file only notes, fitted to the row's text by
+    /// the application that wrote it (<c>ht</c> without <c>customHeight</c>), is not one. Complete once
+    /// <see cref="ReadAsync"/> has returned false.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun> RowHeights => heightRuns;
+
     /// <summary>Whether the sheet's view freezes panes; known once the first <see cref="ReadAsync"/> has returned.</summary>
     public bool FrozenPanes { get; private set; }
 
@@ -97,6 +112,34 @@ public sealed class XlsxSheetReader : IDisposable
     /// false. Its <c>&lt;autoFilter&gt;</c> is not among <see cref="OtherElements"/>.
     /// </summary>
     public XlsxAutoFilterRead? AutoFilter { get; private set; }
+
+    /// <summary>The worksheet's <c>&lt;mergeCells&gt;</c> as read, or null where none is read yet.</summary>
+    private (IReadOnlyList<XlsxMergedCell> Cells, IReadOnlyList<string> NotRead)? merged;
+
+    /// <summary>
+    /// The worksheet's Merged Cells, every one, in the file's order, each of two cells or more; complete once
+    /// <see cref="ReadAsync"/> has returned false. Two may share a cell: that is for the reader of the file to judge.
+    /// <c>&lt;mergeCells&gt;</c> is not among <see cref="OtherElements"/>.
+    /// </summary>
+    public IReadOnlyList<XlsxMergedCell> MergedCells => merged?.Cells ?? [];
+
+    /// <summary>
+    /// The references of <c>&lt;mergeCells&gt;</c> that name no range of the sheet's cells, as the file writes them (empty for one it
+    /// leaves out); complete once <see cref="ReadAsync"/> has returned false.
+    /// </summary>
+    public IReadOnlyList<string> MergedCellsNotRead => merged?.NotRead ?? [];
+
+    /// <summary>
+    /// The worksheet's conditional formats, its own and its extension list's, complete once <see cref="ReadAsync"/> has returned
+    /// false. Its <c>&lt;conditionalFormatting&gt;</c> elements are not among <see cref="OtherElements"/>.
+    /// </summary>
+    public XlsxConditionalFormatsRead ConditionalFormats => conditional.Read;
+
+    /// <summary>
+    /// The worksheet's data validations, its own and its extension list's, complete once <see cref="ReadAsync"/> has returned false.
+    /// Its <c>&lt;dataValidations&gt;</c> is not among <see cref="OtherElements"/>.
+    /// </summary>
+    public XlsxDataValidationsRead DataValidations => validations.Read;
 
     /// <summary>
     /// Reads the next batch of cells into <see cref="Cells"/>; false when the worksheet has no more. Refuses the file by name
@@ -184,6 +227,9 @@ public sealed class XlsxSheetReader : IDisposable
                     other.Add(format);
                     // Rows hidden by default: every row the sheet does not list is hidden (ECMA-376 Part 1, §18.3.1.81).
                     zeroHeight = XlsxReader.Bool(format.Attribute("zeroHeight"));
+                    // A height set on every row of the sheet: a row that says none of its own takes it.
+                    if (XlsxReader.Bool(format.Attribute("customHeight")) && format.Attribute("defaultRowHeight") is { } everyHeight)
+                        defaultHeight = XlsxReader.Double(everyHeight, part);
                     break;
                 default:
                     other.Add(ReadElement(0));
@@ -229,12 +275,28 @@ public sealed class XlsxSheetReader : IDisposable
             outlineRuns.Add(new XlsxOutlineRun(row, row, level, collapsed));
     }
 
-    /// <summary>Ends the rows: a sheet that hides its rows by default hides those after the last it lists.</summary>
-    private void EndRows()
+    /// <summary>Gives the rows from <paramref name="first"/> to <paramref name="last"/> a height set by hand, joining the run before where they touch it at the same height.</summary>
+    private void Heighten(int first, int last, double height)
     {
-        if (zeroHeight && row < XlsxCellReference.MaxRows - 1)
-            Hide(row + 1, XlsxCellReference.MaxRows - 1);
+        if (heightRuns.Count > 0 && heightRuns[^1].Last + 1 == first && heightRuns[^1].Height == height)
+            heightRuns[^1] = heightRuns[^1] with { Last = last };
+        else
+            heightRuns.Add(new XlsxRowHeightRun(first, last, height));
     }
+
+    /// <summary>Takes the rows after the last one listed and before <paramref name="end"/>, which the sheet does not list: hidden, and of a height set by hand, where it says so of every row.</summary>
+    private void SkipRows(int end)
+    {
+        if (row + 1 >= end)
+            return;
+        if (zeroHeight)
+            Hide(row + 1, end - 1);
+        if (defaultHeight is { } height)
+            Heighten(row + 1, end - 1, height);
+    }
+
+    /// <summary>Ends the rows: what the sheet says of every row it says of those after the last it lists.</summary>
+    private void EndRows() => SkipRows(XlsxCellReference.MaxRows);
 
     private void ReadColumns()
     {
@@ -275,37 +337,6 @@ public sealed class XlsxSheetReader : IDisposable
                 xml.Read();
         }
         xml.Read();
-    }
-
-    /// <summary>The element at the reader with every element below it, their text left out; the reader is left past its end.</summary>
-    private WholeElement ReadWhole()
-    {
-        var name = xml.LocalName;
-        var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (xml.MoveToFirstAttribute())
-        {
-            do
-            {
-                if (xml.NamespaceURI != "http://www.w3.org/2000/xmlns/") attributes.TryAdd(xml.LocalName, xml.Value);
-            }
-            while (xml.MoveToNextAttribute());
-            xml.MoveToElement();
-        }
-        var children = new List<WholeElement>();
-        if (xml.IsEmptyElement)
-        {
-            xml.Read();
-            return new WholeElement(name, attributes, children);
-        }
-        var end = xml.Depth;
-        xml.Read();
-        while (!xml.EOF && !(xml.NodeType == XmlNodeType.EndElement && xml.Depth == end))
-        {
-            if (xml.NodeType == XmlNodeType.Element) children.Add(ReadWhole());
-            else xml.Read();
-        }
-        xml.Read();
-        return new WholeElement(name, attributes, children);
     }
 
     /// <summary>
@@ -404,6 +435,8 @@ public sealed class XlsxSheetReader : IDisposable
         var hidden = false;
         string? outlineLevel = null;
         var collapsed = false;
+        var customHeight = false;
+        string? height = null;
         if (xml.MoveToFirstAttribute())
         {
             do
@@ -413,8 +446,11 @@ public sealed class XlsxSheetReader : IDisposable
                     case "r":
                         r = XlsxReader.Int(xml.Value, part, Sheet.Name) - 1;
                         break;
-                    case "customHeight" when XlsxReader.Bool(xml.Value):
-                        CustomRowHeights = true;
+                    case "customHeight":
+                        customHeight = XlsxReader.Bool(xml.Value);
+                        break;
+                    case "ht":
+                        height = xml.Value;
                         break;
                     case "hidden":
                         hidden = XlsxReader.Bool(xml.Value);
@@ -444,11 +480,16 @@ public sealed class XlsxSheetReader : IDisposable
                 $"Row {r + 1} comes after row {row + 1}: a worksheet's rows are in order, each once."), part, Sheet.Name);
         }
         // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
-        if (zeroHeight && r > row + 1)
-            Hide(row + 1, r - 1);
+        SkipRows(r);
         if (hidden)
             Hide(r, r);
         Group(r, LevelOf(outlineLevel, string.Create(CultureInfo.InvariantCulture, $"Row {r + 1} is")), collapsed);
+        if (customHeight)
+            CustomRowHeights = true;
+        // A height without customHeight is one the application that wrote the file fitted to the row's text, for its own font.
+        var set = height is null ? defaultHeight : customHeight ? XlsxReader.Double(height, part) : (double?)null;
+        if (set is { } given)
+            Heighten(r, r, given);
         row = r;
         column = -1;
         if (!customFormat)
@@ -635,11 +676,34 @@ public sealed class XlsxSheetReader : IDisposable
         {
             if (xml.NodeType == XmlNodeType.Element)
             {
-                // The AutoFilter is read whole: a value list may list more values than an XlsxElement keeps.
+                // The AutoFilter and the Merged Cells are read whole: each may list more than an XlsxElement keeps.
                 if (xml.LocalName == "autoFilter" && AutoFilter is null)
-                    AutoFilter = AutoFilterRead.Of(ReadWhole());
+                {
+                    AutoFilter = AutoFilterRead.Of(WholeElement.Read(xml));
+                }
+                else if (xml.LocalName == "conditionalFormatting")
+                {
+                    conditional.Formatting(WholeElement.Read(xml));
+                }
+                else if (xml.LocalName == "dataValidations")
+                {
+                    validations.Validations(WholeElement.Read(xml), isExtension: false);
+                }
+                else if (xml.LocalName == "extLst")
+                {
+                    var extensions = WholeElement.Read(xml);
+                    conditional.Extensions(extensions);
+                    validations.Extensions(extensions);
+                    other.Add(extensions.Kept(0));
+                }
+                else if (xml.LocalName == "mergeCells" && merged is null)
+                {
+                    merged = MergedCellsPart.Read(WholeElement.Read(xml));
+                }
                 else
+                {
                     other.Add(ReadElement(0));
+                }
             }
             else
             {

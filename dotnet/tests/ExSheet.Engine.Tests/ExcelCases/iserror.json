@@ -77,13 +77,11 @@
     {
       "id": "ISERROR-009",
       "source": "observed",
-      "description": "ISERROR over a range where one Value is wanted is refused, uncaught",
+      "description": "ISERROR over a range is applied to each Value (ADR-0836)",
       "fixture": "functionData",
       "cells": {"ZZ1000": "=ISERROR(A1:A2)"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0125: functions are not lifted over arrays yet; an array where the function wants one Value is #VALUE!, where Excel 365 lifts it and spills; ISERROR does not catch that refusal",
-      "excelExpect": {"value2": false}
+      "expect": {"value2": false}
     },
     {
       "id": "ISERROR-010",

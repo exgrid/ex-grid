@@ -150,7 +150,9 @@ quarter or its month.**
 
 This is the common case of Excel's automatic date grouping, declared rather than inferred. Excel's
 Group… command, which groups numbers into ranges and dates from within the report, is later
-(ADR-0059's table).
+(ADR-0059's table). *(Note, 2026-12-24: it is built, and its rules are
+[ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md)'s. A declared
+part stays, for a field a Consumer knows its users want.)*
 
 ## Hidden Items
 
@@ -193,6 +195,10 @@ was as the table says, Count over blanks empty too, in the English (UK) edition 
 (US) one. The seventeenth Windows run had observed "Records, but no number" for Average, StdDev and
 Var (item 5 (a)).
 
+*(2026-12-24.)* **ExPivot has two more, Distinct Count and Median**
+([ADR-0880](./0880-a-leaf-carries-a-tally-so-distinct-count-and-median-are-right-at-every-total.md)), with their own rows
+of this table there.
+
 - **No record at all is an empty cell**, for every Aggregation, Count included, as Excel leaves it.
 - **Money stays exact.** An Integer or Decimal column is summed, averaged and compared exactly.
   - Its sum is a 64-bit integer at the column's scale, or a `decimal` where the column needs one
@@ -224,6 +230,11 @@ A divisor is the aggregate over the records its total covers, whether or not tha
 - A blank value stays blank, and an error value stays the error.
 - A divisor that is zero, blank or an error gives `#DIV/0!`.
 - The number format defaults to `0.00%`.
+
+*(2026-12-24: the rest of Excel's list, and the Base Field and Base Item some of it is calculated in and against, are
+[ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)'s. With them two more error
+values come in: `#N/A`, where there is no Base Field or Base Item to calculate with, and `#NULL!`, a missing value's
+share of its Base Item.)*
 
 ## A value in General *(2026-10-12, the seventeenth Windows run)*
 
@@ -293,7 +304,9 @@ scientific form that fits is closer to the number than the decimal form that fit
   - Each field has a field-wide default, which Expand / Collapse Entire Field sets.
   - Collapsing `East` collapses it wherever it appears.
   - A collapsed Item's row carries its totals, in every form and whatever the subtotal setting.
-  - A collapsed column Item becomes one column.
+  - A collapsed column Item becomes one column. *(2026-12-24,
+    [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md): it is collapsed and expanded
+    from its own header, and its label stands at its field's tier.)*
   - The innermost field cannot be collapsed.
 - **Column Items are Header Groups** (ADR-0032). An outer Item's rectangle covers its descendants'
   columns. Its subtotal column follows it, outside the rectangle, headed `<item> Total`, and that
@@ -308,7 +321,9 @@ Columns, where Excel puts it, or in Rows.
 
 - **In the first version, Σ Values is always the innermost level of its Area.** Excel lets it stand
   anywhere. At an outer position, a subtotal splits into one per Value Field above the fields it
-  totals, which needs rules of its own. Those rules wait (ADR-0059's table).
+  totals, which needs rules of its own. Those rules wait (ADR-0059's table). *(Note, 2026-12-24: they are
+  [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md)'s. What follows is Σ Values innermost,
+  still the default.)*
 - **In Columns**, every column position splits into one column per Value Field, headed by its
   caption. A subtotal's columns and the grand total's columns stand under a rectangle labelled
   `<item> Total` or `Grand Total`.
@@ -490,4 +505,4 @@ on 2026-10-08, the user took ADR-0153.)*
   and the screen therefore cannot disagree about them.
 - **Anything Excel does that ExPivot does not is listed in ADR-0059's table and never approximated.**
   That includes Σ Values at an outer position, collapsing one column Item, ranges of numbers, and
-  Max of dates.
+  Max of dates. *(Note, 2026-12-24: the first two are built, ADR-0782 and ADR-0781.)*

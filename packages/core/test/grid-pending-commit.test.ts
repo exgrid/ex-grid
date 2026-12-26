@@ -3,13 +3,15 @@
 // it is out the editor stands read-only, every input made meanwhile waits and is taken after the answer, and Escape
 // cancels. Each answer here is held by the test and given when the test says, so "typed at once" and "typed after
 // each answer" are the two orders spine rule 6 says must end the same.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '../src/must';
 import { elementDefault, selectionOf } from '../src/dom/pending-commit';
 import type { EditVerdict, GridEditIntent } from '../src/cells/edit-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import { GridView } from '../src/dom/grid-view';
+import { joinInputRoot } from '../src/dom/input-root';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import type { GridSelection } from '../src/selection/selection';
 import { mount, painted, q, trades, unmountAll, type Told, type Trade } from './grid-harness';
@@ -62,17 +64,17 @@ interface Heard {
 }
 
 function grid(options: Partial<GridOptions<Trade>>, asked: Asked<EditVerdict>[] = [], parent: HTMLElement = document.body): {
-    readonly root: HTMLElement; readonly heard: Heard; readonly told: Told;
+    readonly root: HTMLElement; readonly view: GridView<Trade>; readonly heard: Heard; readonly told: Told;
 } {
     const heard: Heard = { edits: [], refusals: [], selections: [] };
-    const { root, told } = mount({
+    const { root, view, told } = mount({
         columns: laterColumns(asked), rows: trades(20), rowHeight: 24, viewportHeight: 480,
         onEdit: intent => { heard.edits.push(intent); },
         onRefused: refusal => { heard.refusals.push(refusal); },
         onSelectionChanged: selection => { heard.selections.push(selection); },
         ...options,
     }, {}, parent);
-    return { root, heard, told };
+    return { root, view, heard, told };
 }
 
 /** A press on the rows, as the browser lands it: the scroller takes DOM focus by default, unless prevented. */
@@ -373,6 +375,43 @@ describe('a fill whose verdict answers later', () => {
         await answerAll(asked, domain);
         expect(fills.map(fill => fill.values)).toEqual([[['1500']]]);
         expect(editor(root)).toBe(undefined);
+    });
+});
+
+const discard = (): EditVerdict => ({ kind: 'discard' });
+
+describe('a verdict that discards the edit', () => {
+    it('ADR-0774: ends the edit as Escape does: no Edit Intent, nothing said, and the Focus on the cell, given at once or later', async () => {
+        for (const when of ['at once', 'later']) {
+            const asked: Asked<EditVerdict>[] = [];
+            const discarded: unknown[] = [];
+            const now = laterColumns([]).map(column => (column.validate === undefined ? column : { ...column, validate: discard }));
+            const { root, heard } = grid({ onEditDiscarded: event => { discarded.push(event); }, ...(when === 'later' ? {} : { columns: now }) }, asked);
+            await painted();
+            press(root, notional, rowY(0));
+            keys('150');
+            key('Enter');
+            await answerAll(asked, discard);
+            expect([when, editor(root), heard.edits, heard.refusals, discarded]).toEqual([when, undefined, [], [], []]);
+            expect([focusOf(heard), q(root, '.ex-announce').textContent]).toEqual([{ row: 0, column: 1 }, '']);
+            // The keyboard is the grid's again: the next key moves the Focus.
+            key('Enter');
+            await settled();
+            expect(focusOf(heard)).toEqual({ row: 1, column: 1 });
+            unmountAll();
+        }
+    });
+
+    it('ADR-0774: under Ctrl+Enter it fills nothing and closes the editor', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const fills: GridPasteIntent[] = [];
+        const { root } = grid({ onPaste: intent => { fills.push(intent); } }, asked);
+        await painted();
+        press(root, notional, rowY(0));
+        keys('150');
+        key('Enter', { ctrlKey: true });
+        await answerAll(asked, discard);
+        expect([fills, editor(root)]).toEqual([[], undefined]);
     });
 });
 
@@ -722,6 +761,28 @@ describe('held text in a field that commits on change', () => {
         expect(changes).toEqual(['abc']);
     });
 
+    it('ADR-0784: a surface that joined the Input Root from elsewhere on the page is held in the same order, and is its own again once it left', async () => {
+        const away = document.createElement('div');
+        const other = document.createElement('input');
+        away.append(other);
+        document.body.append(away);
+        const { asked, surface, field } = await pendingBeside();
+        const leave = joinInputRoot(surface, away);
+        other.focus();
+        keys('abc');
+        expect(other.value).toBe('');
+        await answerAll(asked, domain);
+        expect([other.value, field.value]).toEqual(['abc', '']);
+        expect(() => joinInputRoot(surface, away)).toThrow('joined this Input Root already');
+        expect(() => joinInputRoot(surface, field)).toThrow('from outside it');
+        leave();
+        const heard = vi.fn<(event: KeyboardEvent) => void>();
+        other.addEventListener('keydown', heard);
+        key('x');
+        expect([heard.mock.calls.length, away.hasAttribute('data-ex-input-surface')]).toEqual([1, false]);
+        away.remove();
+    });
+
     it('ADR-0210: a change of the field\'s own first is not sent again, and held keys that change nothing commit nothing', async () => {
         const { field, changes, asked } = await pendingBeside();
         keys('ab');
@@ -816,5 +877,37 @@ describe('held text in a field that commits on change', () => {
         unmountAll();
         field.blur();
         expect(changes).toEqual([]);
+    });
+});
+
+describe('A commit asked for from outside the grid (ADR-0858 section 5)', () => {
+    it('ED-90: commitEdit lands the open edit and answers once it has, behind a verdict and an answer given later', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const answers: (() => void)[] = [];
+        const { root, view, heard } = grid({ columns: laterColumns(asked), onEdit: intent => new Promise<void>(resolve => { heard.edits.push(intent); answers.push(resolve); }) });
+        await painted();
+        expect(await view.commitEdit(), 'with no edit open').toBe(true);
+        press(root, notional, rowY(0));
+        keys('1500');
+        const answered = vi.fn<(landed: boolean) => void>();
+        const asking = view.commitEdit().then(answered);
+        await answerAll(asked, domain);
+        expect([heard.edits.map(edit => edit.value), answered.mock.calls]).toEqual([['1500'], []]);
+        defined(answers.shift(), 'the answer asked')();
+        await asking;
+        expect(answered.mock.calls).toEqual([[true]]);
+        expect(editor(root)).toBe(undefined);
+    });
+
+    it('ED-90: an edit a Reject holds stays open, and commitEdit answers false', async () => {
+        const asked: Asked<EditVerdict>[] = [];
+        const { root, view, heard } = grid({ columns: laterColumns(asked) });
+        await painted();
+        press(root, notional, rowY(0));
+        keys('15');
+        const asking = view.commitEdit();
+        await answerAll(asked, domain);
+        expect(await asking).toBe(false);
+        expect([editor(root)?.value, heard.edits]).toEqual(['15', []]);
     });
 });

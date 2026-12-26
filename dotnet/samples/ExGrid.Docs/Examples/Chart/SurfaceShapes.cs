@@ -24,6 +24,64 @@ public static class SurfaceShapes
     };
 
     /// <summary>
+    /// The P&amp;L, in thousands, of a book short of options near the money and long of ones far from it, revalued at every percent of
+    /// spot and half point of volatility: it loses most a few percent away, and less beyond.
+    /// </summary>
+    public static SurfaceDefinition Scenarios()
+    {
+        var spots = Enumerable.Range(-10, 21).Select(s => (double)s).ToArray();
+        var vols = Enumerable.Range(-8, 17).Select(v => v / 2.0).ToArray();
+        return new SurfaceDefinition(
+            SurfaceAxis.Of("Spot shift (%)", spots) with { Scale = AxisScale.Proportional },
+            SurfaceAxis.Of("Vol shift (pts)", vols) with { Scale = AxisScale.Proportional },
+            vols.Select(v => (IReadOnlyList<ChartValue?>)spots.Select(s => (ChartValue?)ChartValue.Of(Math.Round(10 * s - 6 * s * s + 0.055 * s * s * s * s - (30 - 0.5 * s * s) * v, 1))).ToArray()).ToArray(),
+            "P&L (k)")
+        {
+            Centre = 0,
+            ZFormatCode = "#,##0",
+        };
+    }
+
+    // The volume traded over the day at each tenor and delta, in millions: most near the money at the liquid tenors.
+    private static readonly double?[][] Volumes =
+    [
+        [12, 35, 160, 42, 9],
+        [28, 90, 410, 105, 24],
+        [31, 120, 520, 140, 27],
+        [18, 75, 330, 82, 15],
+        [22, 84, 390, 96, 17],
+        [4, 21, 95, 26, null],
+        [2, 9, 40, null, 3],
+        [null, 3, 18, 4, null],
+    ];
+
+    /// <summary>The volatility surface with its faces coloured by the volume traded at each point, and its lines on the floor.</summary>
+    public static SurfaceDefinition Traded() => VolSurface.Quoted() with
+    {
+        Colour = new SurfaceColour("Volume (m)", Volumes.Select(row => (IReadOnlyList<ChartValue?>)row.Select(v => v is { } x ? (ChartValue?)ChartValue.Of(x) : null).ToArray()).ToArray()),
+        FloorContours = true,
+    };
+
+    /// <summary>
+    /// The gamma of a book of three barrier options over spot and time to expiry, as the page's own function, sampled at 101 places each way.
+    /// </summary>
+    public static SurfaceDefinition Gamma() => SurfaceDefinition.Sampled("sampled from the closed form",
+        90, 110, 5, 60, (spot, days) => ChartValue.Of(Peak(spot, days, 95, 1.4) - 1.7 * Peak(spot, days, 100, 1) + 1.1 * Peak(spot, days, 106, 1.2)),
+        "Spot", "Days to expiry", "Gamma", samples: 101) with
+    {
+        Centre = 0,
+        ZFormatCode = "0.00",
+    };
+
+    // A peak at a strike, narrower and higher as its expiry comes nearer.
+    private static double Peak(double spot, double days, double strike, double size)
+    {
+        var width = 0.55 * Math.Sqrt(days);
+        var away = (spot - strike) / width;
+        return size * Math.Exp(-away * away / 2) / width;
+    }
+
+    /// <summary>
     /// A field on the page's own triangles: a lattice on the unit square with its inner nodes moved off
     /// it, each cell cut along an alternating diagonal, and one cell left out of the domain.
     /// </summary>

@@ -40,7 +40,8 @@ internal static class FormulaText
     /// Reference, or <see langword="null"/> where the cells it named no longer exist, written
     /// <c>#REF!</c> as Excel writes it, after the Reference's Sheet qualifier when it had one
     /// (<c>Sheet1!#REF!</c>). <paramref name="requalify"/>, when given, maps the qualifier of a
-    /// <c>#REF!</c> already written so (a rename). The same string when nothing changed.
+    /// <c>#REF!</c> already written so (a rename), and that of a Sheet's own name (<c>Sheet1!Rate</c>;
+    /// ADR-0832). The same string when nothing changed.
     /// </summary>
     public static string RewriteReferences(string stored, Func<Reference, Reference?> map, Func<string, string?>? requalify = null)
     {
@@ -49,7 +50,7 @@ internal static class FormulaText
         var at = 0;
         foreach (var token in tokens)
         {
-            if (token is { Kind: TokenKind.Error, SheetName: { } qualifier } && requalify is not null)
+            if (token is { Kind: TokenKind.Error or TokenKind.Name, SheetName: { } qualifier } && requalify is not null)
             {
                 var renamed = requalify(qualifier);
                 if (string.Equals(renamed, qualifier, StringComparison.Ordinal)) continue;
@@ -57,7 +58,7 @@ internal static class FormulaText
                 text.Append(stored, at, token.Position - at);
                 // A qualifier requalified to none names a Sheet that is gone: what is left is #REF! (ADR-0331).
                 if (renamed is not null) text.Append(Reference.QuoteSheetName(renamed)).Append('!');
-                text.Append(ErrorValue.Ref.ToText());
+                text.Append(token.Kind == TokenKind.Name && renamed is not null ? token.Text : ErrorValue.Ref.ToText());
                 at = token.Position + token.Length;
                 continue;
             }
@@ -91,27 +92,66 @@ internal static class FormulaText
     }
 
     /// <summary>
-    /// The stored text with every structured reference written as <paramref name="spell"/> spells its
-    /// table and column — the Linked Table's declared case (ADR-0047, ADR-0049) — or left as it is where
-    /// it gives <see langword="null"/>. The same string when nothing changed.
+    /// The stored text with every structured reference written as <paramref name="spell"/> writes it, or left as it is
+    /// where it gives <see langword="null"/>. The same string when nothing changed.
     /// </summary>
-    public static string RewriteStructuredReferences(string stored, Func<string, string, (string Table, string Column)?> spell)
+    public static string RewriteStructuredReferences(string stored, Func<StructuredReference, string?> spell)
     {
-        var tokens = Lexer.Tokenize(stored, 1);
+        if (!stored.Contains('[', StringComparison.Ordinal)) return stored;
         StringBuilder? text = null;
         var at = 0;
-        foreach (var token in tokens)
+        foreach (var token in Lexer.Tokenize(stored, 1))
         {
-            if (token.Kind != TokenKind.StructuredReference || spell(token.TableName!, token.Text) is not { } spelled) continue;
-            if (string.Equals(spelled.Table, token.TableName, StringComparison.Ordinal) && string.Equals(spelled.Column, token.Text, StringComparison.Ordinal)) continue;
+            if (token.Structured is not { } structured || spell(structured) is not { } spelled) continue;
+            var end = token.Position + token.Length;
+            if (stored.AsSpan(token.Position, token.Length).SequenceEqual(spelled)) continue;
             text ??= new StringBuilder(stored.Length);
-            text.Append(stored, at, token.Position - at);
-            WriteStructuredReference(text, spelled.Table, spelled.Column);
-            at = token.Position + token.Length;
+            text.Append(stored, at, token.Position - at).Append(spelled);
+            at = end;
         }
-        if (text is null) return stored;
-        text.Append(stored, at, stored.Length - at);
-        return text.ToString();
+        return text is null ? stored : text.Append(stored, at, stored.Length - at).ToString();
+    }
+
+    /// <summary>
+    /// The stored text with the names standing at <paramref name="spelled"/>'s positions written as it spells them:
+    /// the case each is defined in (ADR-0832). The same string when nothing changed.
+    /// </summary>
+    public static string RewriteNames(string stored, IReadOnlyDictionary<int, string> spelled)
+    {
+        StringBuilder? text = null;
+        var at = 0;
+        foreach (var token in Lexer.Tokenize(stored, 1))
+        {
+            if (token.Kind != TokenKind.Name || !spelled.TryGetValue(token.Position, out var name) || string.Equals(name, token.Text, StringComparison.Ordinal)) continue;
+            text ??= new StringBuilder(stored.Length);
+            var end = token.Position + token.Length;
+            text.Append(stored, at, end - token.Text.Length - at).Append(name);
+            at = end;
+        }
+        return text is null ? stored : text.Append(stored, at, stored.Length - at).ToString();
+    }
+
+    /// <summary>An array constant as Excel writes it: no whitespace, its numbers as a Formula's constants are written (ADR-0834).</summary>
+    private static void WriteArray(StringBuilder text, ValueArray array)
+    {
+        text.Append('{');
+        for (var r = 0; r < array.Rows; r++)
+        {
+            if (r > 0) text.Append(';');
+            for (var c = 0; c < array.Columns; c++)
+            {
+                if (c > 0) text.Append(',');
+                var value = array[r, c]!.Value;
+                text.Append(value.Kind switch
+                {
+                    ValueKind.Number => NumberText.Written(value.Number, CultureInfo.InvariantCulture, NumberText.FormulaConstantLongest),
+                    ValueKind.Text => "\"" + value.Text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"",
+                    ValueKind.Boolean => value.Boolean ? "TRUE" : "FALSE",
+                    _ => value.Error.ToText(),
+                });
+            }
+        }
+        text.Append('}');
     }
 
     private static void WriteToken(StringBuilder text, string formula, Token token, Token? next)
@@ -130,13 +170,21 @@ internal static class FormulaText
                 if (token.SheetName is { } sheet) text.Append(Reference.QuoteSheetName(sheet)).Append('!');
                 text.Append(token.Error.ToText());
                 break;
+            case TokenKind.Array:
+                WriteArray(text, token.Array!);
+                break;
             case TokenKind.Reference:
                 token.Reference!.WriteTo(text);
                 break;
             case TokenKind.StructuredReference:
-                WriteStructuredReference(text, token.TableName!, token.Text);
+                text.Append(token.Structured!.Write());
                 break;
             case TokenKind.Name:
+                if (token.SheetName is { } owner)
+                {
+                    text.Append(Reference.QuoteSheetName(owner)).Append('!').Append(token.Text);
+                    break;
+                }
                 var call = next is { Kind: TokenKind.LeftParenthesis, AfterSpace: false };
                 if (call) text.Append(FunctionLibrary.Find(token.Text)?.Name ?? token.Text);
                 else if (token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase)) text.Append("TRUE");
@@ -149,25 +197,5 @@ internal static class FormulaText
                 text.Append(formula, token.Position, token.Length);
                 break;
         }
-    }
-
-    /// <summary>
-    /// A structured reference into a Linked Table, <c>Table[Column]</c> (ADR-0049), in single
-    /// brackets whatever the column's name holds, with <c>'</c> before each of <c>[ ] # ' @</c>:
-    /// Excel writes <c>Positions[[Market Value]]</c> back as <c>Positions[Market Value]</c> and
-    /// <c>Positions[[Rate'#]]</c> as <c>Positions[Rate'#]</c> (observed,
-    /// verification/2026-09-27-windows-excel). Double brackets are still read. An <c>@</c> is
-    /// escaped too, as Excel's own form escapes it: unescaped, the lexer refuses it, and Excel reads
-    /// <c>[@Column]</c> as the row the Formula stands in.
-    /// </summary>
-    internal static void WriteStructuredReference(StringBuilder text, string table, string column)
-    {
-        text.Append(table).Append('[');
-        foreach (var c in column)
-        {
-            if (c is '[' or ']' or '#' or '\'' or '@') text.Append('\'');
-            text.Append(c);
-        }
-        text.Append(']');
     }
 }

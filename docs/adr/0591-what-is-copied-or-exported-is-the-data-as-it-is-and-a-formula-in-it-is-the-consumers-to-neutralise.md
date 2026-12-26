@@ -10,6 +10,13 @@ option that neutralises such cells when the Consumer asks and one that neutralis
 on its CSV export, off unless set; it has no such option on the clipboard. So the one file the family exports as CSV,
 ExChart's, takes the same opt-in, and the copy stays as decided below. See "The opt-in on a chart's CSV".*
 
+*2026-12-24: ExPivot exports CSV too since [ADR-0886](./0886-a-report-leaves-as-csv-as-a-page-to-print-and-as-a-picture-from-one-table-read-whole.md),
+under this decision and with the same opt-in, `sanitizeFormulas`, off unless set.*
+
+*2026-12-26: ExGrid's table is written as CSV too since [ADR-1004](./1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md),
+with the same opt-in. It reads the kind of a cell's value, so a number is never changed even where the file is asked for the text a
+column shows.*
+
 ## Context
 
 Formula injection (also called CSV injection) is the attack OWASP describes: text an untrusted person typed, such as

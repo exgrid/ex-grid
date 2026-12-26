@@ -7,6 +7,10 @@
 
 import { isA } from './any-window';
 
+/** Where a Consumer's popover stands: across the grid under its header band (ADR-0050, item 16), or beside the Focus's cell, which stays in
+ * view while it is written about, wherever the cell has the room (ADR-0776). */
+export type GridPopoverPlace = 'grid' | 'besideFocus';
+
 /** What a Consumer's popover's contents are handed (ADR-0050, item 16). */
 export interface GridPopoverContext {
     /** Closes the popover, as a Cancel as far as the grid is concerned; the keyboard returns to the grid. */

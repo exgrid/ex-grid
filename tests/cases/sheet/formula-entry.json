@@ -1,24 +1,24 @@
 {
-  "about": "The engine's answers for formula entry (ExSheet tickets 10 and 11; ADR-0051): completion, the hint, the Point predicate, the pointed Reference and the Reference text. Transcribed from ExSheet.Engine.Tests' FormulaEntryTests.",
+  "about": "The engine's answers for formula entry (ExSheet tickets 10 and 11; ADR-0051): completion, the hint, the Point predicate and the Reference text. Transcribed from ExSheet.Engine.Tests' FormulaEntryTests.",
   "kind": "sheetCalls",
   "cases": [
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SU|'",
       "call": "FormulaEntry.complete",
       "args": ["=SU", 3, []],
-      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=su|'",
       "call": "FormulaEntry.complete",
       "args": ["=su", 3, []],
-      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"candidates": [{"name": "SUBSTITUTE"}, {"name": "SUBTOTAL"}, {"name": "SUM"}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=I|'",
       "call": "FormulaEntry.complete",
       "args": ["=I", 2, []],
-      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "ISBLANK"}, {"name": "ISERROR"}, {"name": "ISNA"}, {"name": "ISNUMBER"}, {"name": "ISTEXT"}]}
+      "is": {"candidates": [{"name": "IF"}, {"name": "IFERROR"}, {"name": "IFNA"}, {"name": "IFS"}, {"name": "INDEX"}, {"name": "INDIRECT"}, {"name": "INT"}, {"name": "INTERCEPT"}, {"name": "INTRATE"}, {"name": "IPMT"}, {"name": "IRR"}, {"name": "ISBLANK"}, {"name": "ISERR"}, {"name": "ISERROR"}, {"name": "ISEVEN"}, {"name": "ISFORMULA"}, {"name": "ISLOGICAL"}, {"name": "ISNA"}, {"name": "ISNONTEXT"}, {"name": "ISNUMBER"}, {"name": "ISO.CEILING"}, {"name": "ISODD"}, {"name": "ISOMITTED"}, {"name": "ISOWEEKNUM"}, {"name": "ISPMT"}, {"name": "ISREF"}, {"name": "ISTEXT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IFE|'",
@@ -30,19 +30,19 @@
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=1+co|'",
       "call": "FormulaEntry.complete",
       "args": ["=1+co", 5, []],
-      "is": {"candidates": [{"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}]}
+      "is": {"candidates": [{"name": "CODE"}, {"name": "COLUMN"}, {"name": "COLUMNS"}, {"name": "COMBIN"}, {"name": "COMBINA"}, {"name": "CONCAT"}, {"name": "CONCATENATE"}, {"name": "CONFIDENCE"}, {"name": "CONFIDENCE.NORM"}, {"name": "CONFIDENCE.T"}, {"name": "CORREL"}, {"name": "COS"}, {"name": "COSH"}, {"name": "COT"}, {"name": "COTH"}, {"name": "COUNT"}, {"name": "COUNTA"}, {"name": "COUNTBLANK"}, {"name": "COUNTIF"}, {"name": "COUNTIFS"}, {"name": "COUPDAYBS"}, {"name": "COUPDAYS"}, {"name": "COUPDAYSNC"}, {"name": "COUPNCD"}, {"name": "COUPNUM"}, {"name": "COUPPCD"}, {"name": "COVAR"}, {"name": "COVARIANCE.P"}, {"name": "COVARIANCE.S"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=SUM(A1,m|'",
       "call": "FormulaEntry.complete",
       "args": ["=SUM(A1,m", 9, []],
-      "is": {"candidates": [{"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXIFS"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MOD"}, {"name": "MONTH"}, {"name": "MROUND"}]}
+      "is": {"candidates": [{"name": "MAKEARRAY"}, {"name": "MAP"}, {"name": "MATCH"}, {"name": "MAX"}, {"name": "MAXA"}, {"name": "MAXIFS"}, {"name": "MDETERM"}, {"name": "MDURATION"}, {"name": "MEDIAN"}, {"name": "MID"}, {"name": "MIN"}, {"name": "MINA"}, {"name": "MINIFS"}, {"name": "MINUTE"}, {"name": "MINVERSE"}, {"name": "MIRR"}, {"name": "MMULT"}, {"name": "MOD"}, {"name": "MODE"}, {"name": "MODE.MULT"}, {"name": "MODE.SNGL"}, {"name": "MONTH"}, {"name": "MROUND"}, {"name": "MULTINOMIAL"}, {"name": "MUNIT"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=IF(A1>0,x|'",
       "call": "FormulaEntry.complete",
       "args": ["=IF(A1>0,x", 10, []],
-      "is": {"candidates": [{"name": "XLOOKUP"}, {"name": "XMATCH"}, {"name": "XNPV"}, {"name": "XOR"}]}
+      "is": {"candidates": [{"name": "XIRR"}, {"name": "XLOOKUP"}, {"name": "XMATCH"}, {"name": "XNPV"}, {"name": "XOR"}]}
     },
     {
       "name": "ADR-0051: completion offers the declared functions that begin with what was typed, without regard to case: '=LOG1|'",
@@ -120,7 +120,7 @@
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=a|'",
       "call": "FormulaEntry.complete",
       "args": ["=a", 2, ["Positions", "Accounts"]],
-      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "AGGREGATE"}, {"name": "AND"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVERAGE"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
+      "is": {"candidates": [{"name": "ABS"}, {"name": "Accounts"}, {"name": "ACCRINT"}, {"name": "ACCRINTM"}, {"name": "ACOS"}, {"name": "ACOSH"}, {"name": "ACOT"}, {"name": "ACOTH"}, {"name": "ADDRESS"}, {"name": "AGGREGATE"}, {"name": "AMORDEGRC"}, {"name": "AMORLINC"}, {"name": "AND"}, {"name": "ARABIC"}, {"name": "ARRAYTOTEXT"}, {"name": "ASC"}, {"name": "ASIN"}, {"name": "ASINH"}, {"name": "ATAN"}, {"name": "ATAN2"}, {"name": "ATANH"}, {"name": "AVEDEV"}, {"name": "AVERAGE"}, {"name": "AVERAGEA"}, {"name": "AVERAGEIF"}, {"name": "AVERAGEIFS"}]}
     },
     {
       "name": "ADR-0049/0051: Linked Tables' names are offered beside the functions, in one alphabetical list: '=SUM(pos|'",
@@ -132,7 +132,7 @@
       "name": "ADR-0051: accepting a candidate replaces the whole name at the caret with the candidate's text",
       "call": "FormulaEntry.complete",
       "args": ["=1+SUM(A1)", 6, []],
-      "is": {"start": 3, "length": 3, "candidates": [{"name": "SUM", "insertText": "SUM(", "kind": "function", "description": "Adds its arguments."}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}]}
+      "is": {"start": 3, "length": 3, "candidates": [{"name": "SUM", "insertText": "SUM(", "kind": "function", "description": "Adds its arguments."}, {"name": "SUMIF"}, {"name": "SUMIFS"}, {"name": "SUMPRODUCT"}, {"name": "SUMSQ"}, {"name": "SUMX2MY2"}, {"name": "SUMX2PY2"}, {"name": "SUMXMY2"}]}
     },
     {
       "name": "ADR-0051: the hint names the function whose argument list holds the caret, and the argument: '=SUM(|'",
@@ -387,60 +387,6 @@
       "is": null
     },
     {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=A3|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A3", 3],
-      "is": {"start": 1, "length": 2}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=SUM(A1:B2|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM(A1:B2", 10],
-      "is": {"start": 5, "length": 5}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=A1+$B$2|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1+$B$2", 8],
-      "is": {"start": 4, "length": 4}
-    },
-    {
-      "name": "ADR-0051: while pointing, the Reference just written is what a further arrow replaces: '=SUM(A1:B2|)'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM(A1:B2)", 10],
-      "is": {"start": 5, "length": 5}
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=SUM|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=SUM", 4],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=A1+|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1+", 4],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=5%|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=5%", 3],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=Sheet2!A1|'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=Sheet2!A1", 10],
-      "is": null
-    },
-    {
-      "name": "ADR-0051: what is not a Reference in a Reference's place is not replaced: '=A1|B'",
-      "call": "FormulaEntry.pointedReferenceAt",
-      "args": ["=A1B", 3],
-      "is": null
-    },
-    {
       "name": "ADR-0051: the Reference text for a pointed range is Excel's, from its top-left: A3",
       "call": "FormulaEntry.referenceText",
       "args": [{"range": "A3"}],
@@ -469,6 +415,36 @@
       "call": "FormulaEntry.hintAt",
       "args": ["=A1", -1],
       "throws": {"refusal": "argument"}
+    },
+    {
+      "name": "ADR-0834: an array constant is one argument, whatever commas it holds: '=SUM({1,2;3,4},|'",
+      "call": "FormulaEntry.hintAt",
+      "args": ["=SUM({1,2;3,4},", 15],
+      "is": {"function": {"name": "SUM"}, "argumentIndex": 1, "currentArgument": "[number2]"}
+    },
+    {
+      "name": "ADR-0834: an array constant is one argument, whatever commas it holds: '=SUMIF(A1:A3,{\"a,(\",\"b\"}|,B1:B3)'",
+      "call": "FormulaEntry.hintAt",
+      "args": ["=SUMIF(A1:A3,{\"a,(\",\"b\"},B1:B3)", 24],
+      "is": {"function": {"name": "SUMIF"}, "argumentIndex": 1, "currentArgument": "criteria"}
+    },
+    {
+      "name": "ADR-0834: a Reference can go after @, and none inside an array constant: '=@|'",
+      "call": "FormulaEntry.pointAt",
+      "args": ["=@", 2],
+      "is": {"start": 2, "length": 0}
+    },
+    {
+      "name": "ADR-0834: a Reference can go after @, and none inside an array constant: '=SUM({1,|'",
+      "call": "FormulaEntry.pointAt",
+      "args": ["=SUM({1,", 8],
+      "is": null
+    },
+    {
+      "name": "ADR-0834: a computed range's own References are read: '=SUM(A1:INDEX(B1:B9,C1))'",
+      "call": "FormulaEntry.references",
+      "args": ["=SUM(A1:INDEX(B1:B9,C1))", "Sheet1"],
+      "is": [{"start": 5, "length": 2, "cells": "A1", "linkedColumn": null}, {"start": 14, "length": 5, "cells": "B1:B9", "linkedColumn": null}, {"start": 20, "length": 2, "cells": "C1", "linkedColumn": null}]
     }
   ]
 }

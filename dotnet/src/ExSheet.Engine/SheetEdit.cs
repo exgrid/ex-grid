@@ -36,7 +36,7 @@ public abstract class SheetEdit
     {
         ArgumentNullException.ThrowIfNull(typed);
         var list = typed.ToList();
-        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.Enter(list)), json => SheetWire.WriteTyped(json, "enter", list));
+        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.Enter(list), written: Written(list)), json => SheetWire.WriteTyped(json, "enter", list));
     }
 
     /// <summary>Entries set or cleared (<see langword="null"/>) as one operation.</summary>
@@ -44,7 +44,7 @@ public abstract class SheetEdit
     {
         ArgumentNullException.ThrowIfNull(entries);
         var list = entries.ToList();
-        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.SetEntries(list)), json => SheetWire.WriteEntries(json, "setEntries", list));
+        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.SetEntries(list), written: Written(list)), json => SheetWire.WriteEntries(json, "setEntries", list));
     }
 
     /// <summary>A Number Format set on cells; <see langword="null"/> is General.</summary>
@@ -147,6 +147,130 @@ public abstract class SheetEdit
     }
 
     /// <summary>
+    /// The Sheet's Conditional Formats become <paramref name="rules"/>, the first first (ADR-0770): what Excel's Rules Manager
+    /// does, as one step. Refused on a Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit SetConditionalFormats(IEnumerable<ConditionalFormat> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        IReadOnlyList<ConditionalFormat> list = [.. rules];
+        foreach (var rule in list) ArgumentNullException.ThrowIfNull(rule, nameof(rules));
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, _ => list), json => ConditionalFormatJson.Write(json, "setConditionalFormats", list));
+    }
+
+    /// <summary><paramref name="rule"/> added before every rule the Sheet has, as Excel's New Rule adds one (ADR-0770). Refused as <see cref="SetConditionalFormats"/>.</summary>
+    public static SheetEdit AddConditionalFormat(ConditionalFormat rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, rules => [rule, .. rules]), json =>
+        {
+            json.WritePropertyName("addConditionalFormat");
+            ConditionalFormatJson.Write(json, rule);
+        });
+    }
+
+    /// <summary>
+    /// The Conditional Formats taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0770): Excel's Clear Rules. A rule goes on over the cells it keeps. Refused on a Protected
+    /// Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearConditionalFormats(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, _ => []), json => json.WriteNull("clearConditionalFormats"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, rules => RangedRules.Without(rules, list)),
+            json => SheetWire.WriteRanges(json, "clearConditionalFormats", list));
+    }
+
+    /// <summary>
+    /// The Sheet's Data Validations become <paramref name="validations"/> (ADR-0773), as one step; of two over one cell, the
+    /// first keeps it. Refused on a Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit SetDataValidations(IEnumerable<DataValidation> validations)
+    {
+        ArgumentNullException.ThrowIfNull(validations);
+        List<DataValidation> given = [.. validations];
+        foreach (var validation in given) ArgumentNullException.ThrowIfNull(validation, nameof(validations));
+        var list = DataValidation.WithoutOverlaps(given);
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, _ => list), json => DataValidationJson.Write(json, "setDataValidations", list));
+    }
+
+    /// <summary>
+    /// <paramref name="validation"/> set on the cells of its ranges, in place of any they had (ADR-0773), as Excel's Data
+    /// Validation dialog sets one; one that allows any value and says nothing takes theirs away. A validation of the Sheet that
+    /// allows and says the same takes the cells in. Refused as <see cref="SetDataValidations"/>.
+    /// </summary>
+    public static SheetEdit SetDataValidation(DataValidation validation)
+    {
+        ArgumentNullException.ThrowIfNull(validation);
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, rules =>
+            RangedRules.Written(rules, validation.IsEmpty ? [] : [(validation, validation.Ranges)], validation.Ranges, extending: false)), json =>
+        {
+            json.WritePropertyName("setDataValidation");
+            DataValidationJson.Write(json, validation);
+        });
+    }
+
+    /// <summary>
+    /// The Data Validations taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0773): Excel's Clear All. A validation goes on over the cells it keeps. Refused on a
+    /// Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearDataValidations(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new RulesEdit<DataValidation>(DataValidationList, _ => []), json => json.WriteNull("clearDataValidations"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, rules => RangedRules.Without(rules, list)),
+            json => SheetWire.WriteRanges(json, "clearDataValidations", list));
+    }
+
+    /// <summary>
+    /// <paramref name="annotation"/> put on the cell at <paramref name="address"/>, in place of any it has (ADR-0776): a Note
+    /// written or changed, a Comment Thread begun, answered or resolved, each a whole Annotation given again. Refused on a
+    /// Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit Annotate(CellAddress address, CellAnnotation annotation)
+    {
+        IReadOnlyList<AnnotatedCell> placed = [new AnnotatedCell(address, annotation)];
+        return Wired(new AnnotationsEdit(now => now.With(placed), placed.Select(cell => cell.Address)), json =>
+        {
+            json.WritePropertyName("annotate");
+            AnnotationJson.Write(json, placed[0]);
+        });
+    }
+
+    /// <summary>
+    /// The Sheet's Annotations become <paramref name="cells"/> (ADR-0776), as one step; of two on one cell, the last stands.
+    /// Refused as <see cref="Annotate"/>.
+    /// </summary>
+    public static SheetEdit SetAnnotations(IEnumerable<AnnotatedCell> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        List<AnnotatedCell> given = [.. cells];
+        foreach (var cell in given) ArgumentNullException.ThrowIfNull(cell, nameof(cells));
+        var list = Annotations.Of(given);
+        return Wired(new AnnotationsEdit(_ => list, list.List.Select(cell => cell.Address)), json => AnnotationJson.Write(json, "setAnnotations", list.List));
+    }
+
+    /// <summary>
+    /// The Annotations taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0776): Excel's Clear Comments and Notes. Refused on a Protected Sheet
+    /// (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearAnnotations(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new AnnotationsEdit(_ => Annotations.None, []), json => json.WriteNull("clearAnnotations"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new AnnotationsEdit(now => now.Without(list), []), json => SheetWire.WriteRanges(json, "clearAnnotations", list));
+    }
+
+    /// <summary>
     /// A width the user set on every column <paramref name="columns"/> spans, in characters
     /// (<see cref="Sheet.SetColumnWidth"/>): <see cref="SheetColumnWidthKind.SetByUser"/>, so an
     /// entry never widens them; <see langword="null"/> puts them back at the default width. Undoing
@@ -180,6 +304,33 @@ public abstract class SheetEdit
             json.WriteEndObject();
         });
 
+    /// <summary>
+    /// A height set by hand on every row <paramref name="rows"/> spans, in points (ADR-0873): <see langword="null"/> makes them
+    /// automatic again, as tall as what they show. Undoing the step puts back every row's height exactly.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The height is not more than 0 and at most <see cref="SheetRowHeights.MaxHeight"/>.</exception>
+    public static SheetEdit SetRowHeight(CellRange rows, double? height) => SetRowHeights([rows], height);
+
+    /// <summary>
+    /// A height set by hand on every row of several runs, in one step, as <see cref="SetRowHeight"/> sets it on one (ADR-0873).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no run.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The height is not more than 0 and at most <see cref="SheetRowHeights.MaxHeight"/>.</exception>
+    public static SheetEdit SetRowHeights(IEnumerable<CellRange> rows, double? height)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var list = rows.ToList();
+        if (list.Count == 0) throw new ArgumentException("A height is set on at least one row.", nameof(rows));
+        return Wired(new RowHeightEdit(list, SheetRowHeights.CheckHeight(height)), json =>
+        {
+            json.WriteStartObject("setRowHeight");
+            SheetWire.WriteRanges(json, "rows", list);
+            if (height is { } given) json.WriteNumber("height", given);
+            else json.WriteNull("height");
+            json.WriteEndObject();
+        });
+    }
+
     /// <summary>Rows inserted (<see cref="Sheet.InsertRows"/>).</summary>
     public static SheetEdit InsertRows(int row, int count = 1) =>
         Wired(new StructureEdit(new StructuralEdit(SheetAxis.Rows, row, count, true)), json => SheetWire.WritePlaceAndCount(json, "insertRows", row, count));
@@ -200,27 +351,31 @@ public abstract class SheetEdit
     /// A block copied inside ExSheet, pasted with its top-left cell at <paramref name="origin"/>:
     /// Entries with their relative References shifted by the distance pasted (a Reference shifted
     /// off the Sheet is <c>#REF!</c>, as in Excel), Cell Formats with them (ADR-0048, ADR-0071). A
-    /// block that would run past the Sheet's edge is refused by name (ADR-0050).
+    /// block that would run past the Sheet's edge is refused by name (ADR-0050). The Merged Cells the
+    /// block was copied with are merged again where it lands, in place of those there, and a block of
+    /// one cell goes into the Merged Cell it is pasted at (ADR-0877); a paste that would cut one is
+    /// refused (<see cref="SheetRefusalReason.CutsMergedCell"/>).
     /// </summary>
     public static SheetEdit Paste(SheetBlock block, CellAddress origin)
     {
         ArgumentNullException.ThrowIfNull(block);
         var refusal = Sheet.OffSheet(origin, block.RowCount, block.ColumnCount);
-        return Wired(new PlacedEdit(refusal, () => Sheet.Place(block, origin),
-            refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : []),
+        CellRange[] ranges = refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : [];
+        return Wired(PastedOver(ranges, () => new PasteEdit(block, refusal, ranges, [origin])),
             json => WritePaste(json, block, at => at.WriteString("at", origin.ToString())));
     }
 
     /// <summary>
     /// A block pasted over <paramref name="target"/>, repeated to fill it as Excel repeats a paste
-    /// over a selection that is a whole multiple of the block's size.
+    /// over a selection that is a whole multiple of the block's size. A target of more cells than one whole
+    /// column holds is refused (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">The target is not a whole multiple of the block in both directions.</exception>
     public static SheetEdit Paste(SheetBlock block, CellRange target)
     {
         ArgumentNullException.ThrowIfNull(block);
         CheckWholeMultiple(block, target, nameof(target));
-        return Wired(new PlacedEdit(null, () => Tiles(block, target).SelectMany(origin => Sheet.Place(block, origin)), [target]),
+        return Wired(PastedOver([target], () => new PasteEdit(block, null, [target], [.. Tiles(block, target)])),
             json => WritePaste(json, block, at => at.WriteString("at", SheetWire.RangeText(target))));
     }
 
@@ -230,7 +385,8 @@ public abstract class SheetEdit
     /// that is a whole multiple of it takes it repeated, as <see cref="Paste(SheetBlock, CellRange)"/>
     /// repeats it. A paste onto a Selection of several ranges is one step on the undo stack, and one
     /// change, however many ranges it writes (ADR-0180). A cell two ranges share is written once, with
-    /// what the later range gives it.
+    /// what the later range gives it. Ranges of more cells together than one whole column holds are refused
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">There is no range, or one is not a whole multiple of the block in both directions.</exception>
     public static SheetEdit Paste(SheetBlock block, IEnumerable<CellRange> targets)
@@ -240,18 +396,17 @@ public abstract class SheetEdit
         var ranges = targets.ToList();
         if (ranges.Count == 0) throw new ArgumentException("There is no range to paste over.", nameof(targets));
         foreach (var target in ranges) CheckWholeMultiple(block, target, nameof(targets));
-        return Wired(new PlacedEdit(null, () =>
-        {
-            var states = new Dictionary<CellAddress, CellState>();
-            foreach (var (address, state) in ranges.SelectMany(target => Tiles(block, target)).SelectMany(origin => Sheet.Place(block, origin))) states[address] = state;
-            return states.Select(p => (p.Key, p.Value));
-        }, ranges), json => WritePaste(json, block, at =>
+        return Wired(PastedOver(ranges, () => new PasteEdit(block, null, ranges, [.. ranges.SelectMany(target => Tiles(block, target))])), json => WritePaste(json, block, at =>
         {
             at.WriteStartArray("at");
             foreach (var target in ranges) at.WriteStringValue(SheetWire.RangeText(target));
             at.WriteEndArray();
         }));
     }
+
+    // The paste over `ranges`, or its refusal: judged before a cell or a copy of the block is listed (ADR-0050 item 10).
+    private static SheetEdit PastedOver(IReadOnlyList<CellRange> ranges, Func<SheetEdit> paste) =>
+        CellsWritten.Refusal("Pasting over", ranges) is { } tooMany ? new RefusedEdit(tooMany) : paste();
 
     private static void WritePaste(Utf8JsonWriter json, SheetBlock block, Action<Utf8JsonWriter> at)
     {
@@ -270,7 +425,7 @@ public abstract class SheetEdit
     }
 
     /// <summary>The top-left cell of each copy of <paramref name="block"/> that fills <paramref name="target"/>.</summary>
-    private static IEnumerable<CellAddress> Tiles(SheetBlock block, CellRange target)
+    internal static IEnumerable<CellAddress> Tiles(SheetBlock block, CellRange target)
     {
         for (var row = target.First.Row; row <= target.Last.Row; row += block.RowCount)
         {
@@ -328,7 +483,7 @@ public abstract class SheetEdit
     {
         ArgumentNullException.ThrowIfNull(fields);
         var list = fields.ToList();
-        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.Enter(list, pasted: true)), json =>
+        return Wired(new CellsEdit(list.Select(p => p.Key), sheet => sheet.Enter(list, pasted: true), written: Written(list)), json =>
         {
             json.WriteStartObject("pasteFields");
             SheetWire.WriteTyped(json, "typed", list);
@@ -351,7 +506,7 @@ public abstract class SheetEdit
         var typed = fields.ToList();
         var exact = entries.ToList();
         return Wired(new CellsEdit(typed.Select(p => p.Key).Concat(exact.Select(p => p.Key)),
-            sheet => SheetChange.Merge([sheet.Enter(typed, pasted: true), sheet.SetEntries(exact)])), json =>
+            sheet => SheetChange.Merge([sheet.Enter(typed, pasted: true), sheet.SetEntries(exact)]), written: Written(typed).Concat(Written(exact))), json =>
         {
             json.WriteStartObject("pasteFields");
             SheetWire.WriteTyped(json, "typed", typed);
@@ -367,7 +522,9 @@ public abstract class SheetEdit
     /// numbers continue as Excel's linear trend, a single date goes on by day, a single number in a
     /// line of a fill from whole columns or whole rows goes on by one, and any other single number,
     /// text without a pattern, booleans, Error Values and blanks are copied. Any other pattern is
-    /// refused (<see cref="SheetRefusalReason.FillPatternNotSupported"/>), never filled with copies;
+    /// refused (<see cref="SheetRefusalReason.FillPatternNotSupported"/>), never filled with copies, and so is a
+    /// fill that would write more cells than one whole column holds, a line that holds nothing not counted
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>);
     /// <see cref="Sheet.Check"/> says so before anything is written.
     /// </summary>
     public static SheetEdit Fill(CellRange source, CellRange target, FillDirection direction)
@@ -382,7 +539,8 @@ public abstract class SheetEdit
     /// as a copy of it, repeated — Formulas with their relative References shifted, constants as
     /// they are, Cell Formats with them — and never as a series. Where the fill handle
     /// continues a date or two numbers, or refuses <c>Item 1</c>, the keys copy, as Excel's do.
-    /// Only a target that does not extend the source along one axis is refused.
+    /// Only a target that does not extend the source along one axis is refused, and one of too many
+    /// cells, as <see cref="Fill"/> refuses it.
     /// </summary>
     public static SheetEdit FillCopy(CellRange source, CellRange target, FillDirection direction)
     {
@@ -454,7 +612,8 @@ public abstract class SheetEdit
     /// stay, and a Reference shifted off the Sheet is <c>#REF!</c>. Anything else is entered into
     /// every cell as typed. No Cell Format is copied from <paramref name="enteredAt"/>; each
     /// cell takes what typing implies for it, as Excel's Ctrl+Enter does. Overlapping ranges write
-    /// their shared cells once.
+    /// their shared cells once, and ranges of more cells together than one whole column holds are refused
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">There is no target, or <paramref name="enteredAt"/> lies outside every target.</exception>
     /// <exception cref="FormulaSyntaxException">Thrown when the edit is done: the text is a Formula that cannot be read; nothing changes.</exception>
@@ -468,8 +627,7 @@ public abstract class SheetEdit
         {
             throw new ArgumentException($"{enteredAt} is not inside any target range.", nameof(enteredAt));
         }
-        var cells = ranges.SelectMany(range => range.Cells()).Distinct().ToList();
-        return Wired(new CellsEdit(cells, sheet => sheet.EnterInto(cells, enteredAt, typed), FocusFirst(ranges, enteredAt)), json =>
+        return Wired(CellsWritten.Refusal("Entering into", ranges) is { } tooMany ? new RefusedEdit(tooMany) : Entered(), json =>
         {
             json.WriteStartObject("enterInto");
             SheetWire.WriteRanges(json, "targets", ranges);
@@ -477,12 +635,116 @@ public abstract class SheetEdit
             json.WriteString("typed", typed);
             json.WriteEndObject();
         });
+
+        SheetEdit Entered()
+        {
+            var cells = ranges.SelectMany(range => range.Cells()).Distinct().ToList();
+            return new CellsEdit(cells, sheet => sheet.EnterInto(cells, enteredAt, typed), FocusFirst(ranges, enteredAt), written: [enteredAt]);
+        }
+    }
+
+    /// <summary>
+    /// A Sheet Table named <paramref name="name"/> over <paramref name="range"/> (ADR-0833), its header's texts naming its
+    /// columns: a blank one is named <c>Column1</c>, a repeated one numbered, and any other Value made its text, as Excel
+    /// leaves a header. Refused (<see cref="SheetRefusalReason.TableCannotBeDefined"/>) for a name no table can have or
+    /// something else has, a range with no row of data, one that shares cells with another table and one that holds an array.
+    /// </summary>
+    /// <param name="name">The name Formulas read it by.</param>
+    /// <param name="range">Every cell of it, its header row and its totals row included.</param>
+    /// <param name="hasHeaders">Whether the range's first row is the header; without one its columns are <c>Column1</c> and on.</param>
+    /// <param name="hasTotals">Whether the range's last row is the totals row.</param>
+    public static SheetEdit DefineTable(string name, CellRange range, bool hasHeaders = true, bool hasTotals = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new TableEdit(name, range, hasHeaders, hasTotals, null), json =>
+        {
+            json.WriteStartObject("defineTable");
+            json.WriteString("name", name);
+            json.WriteString("range", SheetWire.RangeText(range));
+            if (!hasHeaders) json.WriteBoolean("hasHeaders", false);
+            if (hasTotals) json.WriteBoolean("hasTotals", true);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The table <paramref name="name"/> named <paramref name="newName"/>, with every Formula that reads it (ADR-0833). Refused
+    /// (<see cref="SheetRefusalReason.TableNotDefined"/>, <see cref="SheetRefusalReason.TableCannotBeDefined"/>).
+    /// </summary>
+    /// <param name="name">The table's name, without regard to case.</param>
+    /// <param name="newName">The name it takes.</param>
+    public static SheetEdit RenameTable(string name, string newName)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(newName);
+        return Wired(new TableEdit(name, null, false, false, newName), json =>
+        {
+            json.WriteStartObject("renameTable");
+            json.WriteString("name", name);
+            json.WriteString("newName", newName);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The table <paramref name="name"/> made a range again, as Excel's Convert to Range: its cells stay, and what read it reads
+    /// them by Reference (ADR-0833). Refused (<see cref="SheetRefusalReason.TableNotDefined"/>).
+    /// </summary>
+    /// <param name="name">The table's name, without regard to case.</param>
+    public static SheetEdit DeleteTable(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new TableEdit(name, null, false, false, null), json => json.WriteString("deleteTable", name));
+    }
+
+    /// <summary>
+    /// The Defined Name <paramref name="name"/> standing for <paramref name="refersTo"/> (ADR-0832): the Workbook's, or
+    /// with <paramref name="ofSheet"/> the own name of the Sheet the edit is done on; one of the same name there, without
+    /// regard to case, is replaced. A Reference in it that names no Sheet names the Sheet the edit is done on. Refused
+    /// (<see cref="SheetRefusalReason.NameCannotBeDefined"/>) for a name Excel lets no workbook define, a Linked Table's, a
+    /// relative Reference, and a name that would stand for itself.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="refersTo">The Formula it stands for, beginning with <c>=</c>, such as <c>=$B$1</c>.</param>
+    /// <param name="ofSheet">Whether it is the Sheet's own name, rather than one every Sheet reads.</param>
+    /// <exception cref="FormulaSyntaxException"><paramref name="refersTo"/> cannot be read.</exception>
+    public static SheetEdit DefineName(string name, string refersTo, bool ofSheet = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(refersTo);
+        return Wired(new NameEdit(name, Entry.FromFormula(refersTo), ofSheet), json =>
+        {
+            json.WriteStartObject("defineName");
+            json.WriteString("name", name);
+            json.WriteString("refersTo", refersTo);
+            if (ofSheet) json.WriteBoolean("ofSheet", true);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// The Defined Name <paramref name="name"/> deleted (ADR-0832), the Workbook's or with <paramref name="ofSheet"/> the
+    /// Sheet's own: a Formula that reads it is <c>#NAME?</c>. Refused (<see cref="SheetRefusalReason.NameNotDefined"/>) where
+    /// there is none.
+    /// </summary>
+    /// <param name="name">The name, without regard to case.</param>
+    /// <param name="ofSheet">Whether it is the Sheet's own name, rather than one every Sheet reads.</param>
+    public static SheetEdit DeleteName(string name, bool ofSheet = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Wired(new NameEdit(name, null, ofSheet), json =>
+        {
+            json.WriteStartObject("deleteName");
+            json.WriteString("name", name);
+            if (ofSheet) json.WriteBoolean("ofSheet", true);
+            json.WriteEndObject();
+        });
     }
 
     /// <summary>
     /// The Sheet renamed (ADR-0046): every Reference qualified with the old name is rewritten to the
     /// new one, as Excel rewrites them, and a Formula whose qualifier now names or stops naming the
-    /// Sheet is recalculated. A rename is a change, so <c>RAND</c> and <c>RANDBETWEEN</c> draw again,
+    /// Sheet is recalculated. A rename is a change, so <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> draw again,
     /// as Excel's do (ADR-0180); a rename to the name the Sheet already has changes nothing. Undoing
     /// it puts back the name and those Formulas exactly.
     /// </summary>
@@ -543,6 +805,46 @@ public abstract class SheetEdit
         });
     }
 
+    /// <summary>
+    /// Each range merged into one Merged Cell (<c>CONTEXT.md</c>; ADR-0877), as one step, or with <see cref="MergeOptions.Across"/>
+    /// each of its rows. The first Entry in reading order is kept, moved to the first cell as it is written, and every cell
+    /// takes the Cell Format of the one it was in, its Borders aside. Where another Entry would go, the merge is refused
+    /// (<see cref="SheetRefusalReason.MergeWouldDiscard"/>) unless <see cref="MergeOptions.DiscardOthers"/>. Merged Cells inside a
+    /// range become part of it. A range of one cell is not merged, and is only centred where <see cref="MergeOptions.Center"/>.
+    /// Refused over a part of a Merged Cell and where two ranges share a cell (<see cref="SheetRefusalReason.CutsMergedCell"/>),
+    /// over a cell of a Spill Range (<see cref="SheetRefusalReason.MergeCutsArray"/>), and on a Protected Sheet.
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range.</exception>
+    public static SheetEdit MergeCells(IEnumerable<CellRange> ranges, MergeOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        var list = ranges.ToList();
+        if (list.Count == 0) throw new ArgumentException("There is no range to merge.", nameof(ranges));
+        var chosen = options ?? new MergeOptions();
+        return Wired(new MergeEdit(list, chosen), json =>
+        {
+            json.WriteStartObject("mergeCells");
+            SheetWire.WriteRanges(json, "ranges", list);
+            json.WriteBoolean("across", chosen.Across);
+            json.WriteBoolean("center", chosen.Center);
+            json.WriteBoolean("discardOthers", chosen.DiscardOthers);
+            json.WriteEndObject();
+        });
+    }
+
+    /// <summary>
+    /// Every Merged Cell that shares a cell with one of <paramref name="ranges"/> made its cells again, as one step (ADR-0877):
+    /// its Entry stays in its first cell, and the others are blank. Refused on a Protected Sheet.
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range.</exception>
+    public static SheetEdit UnmergeCells(IEnumerable<CellRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        var list = ranges.ToList();
+        if (list.Count == 0) throw new ArgumentException("There is no range to unmerge.", nameof(ranges));
+        return Wired(new UnmergeEdit(list), json => SheetWire.WriteRanges(json, "unmergeCells", list));
+    }
+
     /// <summary>Whether the Sheet would refuse this operation as it stands, and why. Changes nothing.</summary>
     internal virtual SheetRefusal? Check(Sheet sheet) => null;
 
@@ -560,6 +862,12 @@ public abstract class SheetEdit
     /// of it selects, as Excel's do (ADR-0331 §3). None for an operation on the Sheets themselves.
     /// </summary>
     internal virtual IReadOnlyList<CellRange> Ranges => [];
+
+    /// <summary>Whether it writes Entries where they were not, which a table beside them takes in (ADR-0833).</summary>
+    internal virtual bool TypesEntries => false;
+
+    /// <summary>The rows it inserts, the first and the last; <see langword="null"/> for any other operation.</summary>
+    internal virtual (int First, int Last)? InsertedRows => null;
 
     /// <summary>The smallest range holding every one of <paramref name="cells"/>; none for no cells.</summary>
     internal static IReadOnlyList<CellRange> Bounding(IEnumerable<CellAddress> cells)
@@ -590,10 +898,16 @@ public abstract class SheetEdit
     /// <param name="apply">The operation.</param>
     /// <param name="ranges">The ranges the cells were named from, when it was given them.</param>
     /// <param name="formats">The operation sets a Cell Format, where every other sets Entries.</param>
-    internal sealed class CellsEdit(IEnumerable<CellAddress> touched, Func<Sheet, SheetChange> apply, IReadOnlyList<CellRange>? ranges = null, bool formats = false) : SheetEdit
+    /// <param name="written">The cells it writes an Entry into, none of which may be covered (ADR-0877).</param>
+    internal sealed class CellsEdit(IEnumerable<CellAddress> touched, Func<Sheet, SheetChange> apply, IReadOnlyList<CellRange>? ranges = null, bool formats = false,
+        IEnumerable<CellAddress>? written = null) : SheetEdit
     {
+        internal override SheetRefusal? Check(Sheet sheet) => written is null ? null : sheet.CoveredRefusal(written);
+
         // The cells it names, unless it was given the ranges they were named from.
         internal override IReadOnlyList<CellRange> Ranges => ranges ??= Bounding(touched);
+
+        internal override bool TypesEntries => !formats;
 
         // An Entry is judged on the cells it is written into; a format is refused whatever cells it names (ADR-0650).
         internal override SheetRefusal? CheckProtected(Sheet sheet) => formats ? sheet.ProtectedRefusal() : sheet.LockedRefusalOf(touched);
@@ -608,22 +922,47 @@ public abstract class SheetEdit
         }
     }
 
-    /// <summary>
-    /// Cells written whole — Entry and Cell Format — such as a paste of Entries or a fill:
-    /// the states are computed when the edit is done, and a refusal known in advance stops it.
-    /// </summary>
-    internal sealed class PlacedEdit(SheetRefusal? refusal, Func<IEnumerable<(CellAddress Address, CellState State)>> states, IReadOnlyList<CellRange> ranges) : SheetEdit
+    /// <summary>The cells given something, and not only cleared: a covered cell takes none of it (ADR-0877).</summary>
+    private static IEnumerable<CellAddress> Written(IReadOnlyList<KeyValuePair<CellAddress, string>> typed) => typed.Where(p => p.Value is { Length: > 0 }).Select(p => p.Key);
+
+    /// <inheritdoc cref="Written(IReadOnlyList{KeyValuePair{CellAddress, string}})"/>
+    private static IEnumerable<CellAddress> Written(IReadOnlyList<KeyValuePair<CellAddress, Entry?>> entries) => entries.Where(p => p.Value is not null).Select(p => p.Key);
+
+    /// <summary><paramref name="step"/>, and the Merged Cells made <paramref name="merged"/> with it, as one step (ADR-0877).</summary>
+    private static SheetStep WithMerged(Sheet sheet, MergedCells merged, SheetStep step)
     {
-        internal override SheetRefusal? Check(Sheet sheet) => refusal;
+        var before = sheet.MergedCells;
+        if (before.Equals(merged)) return step;
+        return new SheetStep(sheet, SheetChange.Merge([step.Change, sheet.PutMergedCells(merged)]),
+            s => SheetChange.Merge([s.PutMergedCells(before), step.Undo()]),
+            s => SheetChange.Merge([step.Redo(), s.PutMergedCells(merged)]));
+    }
+
+    /// <summary>
+    /// A block pasted: cells written whole, Entry and Cell Format, planned against the Sheet as it stands when it is checked or
+    /// done (ADR-0877). A refusal known in advance stops it. <paramref name="origins"/> are where the top-left cell of each copy
+    /// of the block lands, which its rules and Annotations are laid from (ADR-0770, ADR-0776).
+    /// </summary>
+    internal sealed class PasteEdit(SheetBlock block, SheetRefusal? refusal, IReadOnlyList<CellRange> ranges, IReadOnlyList<CellAddress> origins) : SheetEdit
+    {
+        internal override SheetRefusal? Check(Sheet sheet) => refusal ?? sheet.PlanPaste(block, ranges).Refusal;
 
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.LockedRefusal(ranges);
+
+        internal override bool TypesEntries => true;
 
         internal override IReadOnlyList<CellRange> Ranges => ranges;
 
         internal override SheetStep Apply(Sheet sheet)
         {
-            var placed = sheet.Settle(states());
-            return new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet);
+            var plan = sheet.PlanPaste(block, ranges);
+            if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
+            var placed = sheet.Settle(plan.States);
+            var rules = new SheetRules(
+                RangedRules.AfterPaste(sheet.ConditionalFormats, block.ConditionalFormats, block.Source, origins, ranges),
+                RangedRules.AfterPaste(sheet.DataValidations, block.DataValidations, block.Source, origins, ranges),
+                sheet.Rules.Annotations.AfterPaste(block.Annotations, block.Source, origins).Uncovered(plan.Merged));
+            return WithRules(WithMerged(sheet, plan.Merged, new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet)), rules);
         }
     }
 
@@ -642,7 +981,11 @@ public abstract class SheetEdit
             var plan = sheet.PlanSort(range, levels, options);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
             var settled = sheet.Settle(plan.States);
-            return new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet);
+            // An Annotation goes with its row (ADR-0776 section 2).
+            var rules = sheet.Rules;
+            var annotations = rules.Annotations.Moved(address =>
+                range.Contains(address) && plan.Rows.TryGetValue(address.Row, out var row) ? new CellAddress(row, address.Column) : address);
+            return WithRules(new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet), rules with { Annotations = annotations });
         }
     }
 
@@ -664,10 +1007,12 @@ public abstract class SheetEdit
         {
             var plan = sheet.PlanFill(source, target, direction, copyOnly);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
+            var over = Sheet.FillTargetOf(source, target, direction);
+            var rules = new SheetRules(RangedRules.AfterFill(sheet.ConditionalFormats, source, over), RangedRules.AfterFill(sheet.DataValidations, source, over), sheet.Rules.Annotations);
             // From whole columns or whole rows: the target's own formats, then its cells.
-            if (plan.Levels is not null) return sheet.DoFillWithLevels(plan);
+            if (plan.Levels is not null) return WithRules(WithMerged(sheet, plan.Merged, sheet.DoFillWithLevels(plan)), rules);
             var settled = sheet.Settle(plan.States);
-            return new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet);
+            return WithRules(WithMerged(sheet, plan.Merged, new CellsEdit(settled.Select(s => s.Address), s => s.Restore(settled)).Apply(sheet)), rules);
         }
     }
 
@@ -702,6 +1047,53 @@ public abstract class SheetEdit
         }
     }
 
+    /// <summary><paramref name="step"/>, just done, with the Sheet's rules become <paramref name="rules"/> in it (ADR-0770 section 4, ADR-0773 section 6).</summary>
+    private static SheetStep WithRules(SheetStep step, SheetRules rules)
+    {
+        var before = step.Sheet.Rules;
+        var change = step.Sheet.PutRules(rules);
+        return ReferenceEquals(change, SheetChange.None) ? step : new SheetStep(step.Sheet, SheetChange.Merge([step.Change, change]),
+            s => SheetChange.Merge([step.Undo(), s.PutRules(before)]),
+            s => SheetChange.Merge([step.Redo(), s.PutRules(rules)]));
+    }
+
+    /// <summary>One of the Sheet's lists of rules: how it is read, and how it is put in place.</summary>
+    internal sealed record RuleList<T>(Func<Sheet, IReadOnlyList<T>> Of, Func<Sheet, IReadOnlyList<T>, SheetChange> Put);
+
+    private static readonly RuleList<ConditionalFormat> ConditionalFormatList = new(sheet => sheet.ConditionalFormats, (sheet, rules) => sheet.PutConditionalFormats(rules));
+
+    private static readonly RuleList<DataValidation> DataValidationList = new(sheet => sheet.DataValidations, (sheet, rules) => sheet.PutDataValidations(rules));
+
+    /// <summary>One of the Sheet's lists of rules changed: undone by the list it was, redone by the list it became (ADR-0770, ADR-0773).</summary>
+    internal sealed class RulesEdit<T>(RuleList<T> list, Func<IReadOnlyList<T>, IReadOnlyList<T>> next) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = list.Of(sheet);
+            var after = next(before);
+            return new SheetStep(sheet, list.Put(sheet, after), s => list.Put(s, before), s => list.Put(s, after));
+        }
+    }
+
+    /// <summary>The Sheet's Annotations changed: undone by the ones it had, redone by the ones it got (ADR-0776).</summary>
+    /// <param name="next">The ones it gets, from the ones it has.</param>
+    /// <param name="given">The cells the caller puts one on, none of which may be covered (ADR-0877).</param>
+    internal sealed class AnnotationsEdit(Func<Annotations, Annotations> next, IEnumerable<CellAddress> given) : SheetEdit
+    {
+        internal override SheetRefusal? Check(Sheet sheet) => sheet.CoveredRefusal(given);
+
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.Rules.Annotations;
+            var after = next(before);
+            return new SheetStep(sheet, sheet.PutAnnotations(after), s => s.PutAnnotations(before), s => s.PutAnnotations(after));
+        }
+    }
+
     /// <summary>A width set on columns: undone by every column's width put back, redone by the widths it left.</summary>
     internal sealed class ColumnWidthEdit(CellRange columns, SheetColumnWidth? width) : SheetEdit
     {
@@ -717,6 +1109,22 @@ public abstract class SheetEdit
         }
     }
 
+    /// <summary>Heights set by hand on rows: undone by every row's height put back (ADR-0873).</summary>
+    internal sealed class RowHeightEdit(IReadOnlyList<CellRange> rows, double? height) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override IReadOnlyList<CellRange> Ranges => rows;
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.RowHeights;
+            var change = SheetChange.Merge(rows.Select(r => sheet.SetRowHeight(r, height)));
+            var after = sheet.RowHeights;
+            return new SheetStep(sheet, change, s => s.PutRowHeights(before), s => s.PutRowHeights(after));
+        }
+    }
+
     /// <summary>Every Entry inside ranges cleared: undone by the Entries put back. Judged on every cell the ranges cover (ADR-0650).</summary>
     internal sealed class ClearEdit(IReadOnlyList<CellRange> ranges) : SheetEdit
     {
@@ -727,6 +1135,45 @@ public abstract class SheetEdit
         // The cells that hold an Entry now are the ones it clears, and the ones its undo puts back.
         internal override SheetStep Apply(Sheet sheet) =>
             new CellsEdit(sheet.EntriesIn(ranges), s => s.ClearEntries(ranges), ranges).Apply(sheet);
+    }
+
+    /// <summary>Ranges merged (ADR-0877): their Cell Formats, then their Entries, then the Merged Cells, undone in the reverse order.</summary>
+    internal sealed class MergeEdit(IReadOnlyList<CellRange> ranges, MergeOptions options) : SheetEdit
+    {
+        internal override SheetRefusal? Check(Sheet sheet) => sheet.PlanMerge(ranges, options).Refusal;
+
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override IReadOnlyList<CellRange> Ranges => ranges;
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var plan = sheet.PlanMerge(ranges, options);
+            if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
+            List<SheetStep> steps =
+            [
+                .. plan.Formats.Select(format => new CellFormatEdit(format.Range, format.Change).Apply(sheet)),
+                new CellsEdit(plan.Entries.Select(p => p.Key), s => s.SetEntries(plan.Entries)).Apply(sheet),
+            ];
+            return WithRules(WithMerged(sheet, plan.Merged, new SheetStep(sheet, SheetChange.Merge(steps.Select(step => step.Change)),
+                _ => SheetChange.Merge([.. Enumerable.Reverse(steps).Select(step => step.Undo())]),
+                _ => SheetChange.Merge([.. steps.Select(step => step.Redo())]))), sheet.Rules with { Annotations = plan.Annotations });
+        }
+    }
+
+    /// <summary>The Merged Cells that touch ranges made cells again (ADR-0877).</summary>
+    internal sealed class UnmergeEdit(IReadOnlyList<CellRange> ranges) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override IReadOnlyList<CellRange> Ranges => ranges;
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.MergedCells;
+            var after = before.Without(ranges);
+            return new SheetStep(sheet, sheet.PutMergedCells(after), s => s.PutMergedCells(before), s => s.PutMergedCells(after));
+        }
     }
 
     /// <summary>A rename: undone by the old name and the Formulas it rewrote put back.</summary>
@@ -766,16 +1213,21 @@ public abstract class SheetEdit
         /// A new Sheet's step, an insertion's or a copy's: undone, the Sheet is taken out and the count of Sheets
         /// made put back (<see cref="Workbook.UncountSheetMade"/>); redone, it is put back and counted again.
         /// </summary>
-        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change) =>
-            new(made, change, () =>
+        private protected static Done Counted(Workbook workbook, Sheet made, int index, int? numbered, int counted, SheetChange change, HeldNames namesBefore)
+        {
+            var namesAfter = workbook.Held;
+            return new(made, change, () =>
             {
+                workbook.HoldNames(namesBefore);
                 workbook.UncountSheetMade(counted);
-                return workbook.TakeOut(made, delete: false, []);
+                return workbook.TakeOut(made, delete: false, new Workbook.RewrittenFormulas());
             }, () =>
             {
+                workbook.HoldNames(namesAfter);
                 workbook.CountSheetMade(numbered);
                 return workbook.Reinsert(made, index);
             });
+        }
 
         private protected static int CheckIndex(int index, int count)
         {
@@ -794,7 +1246,7 @@ public abstract class SheetEdit
             int? numbered = name is null ? workbook.NextSheetNumber() : null;
             var counted = workbook.CountSheetMade(numbered);
             var inserted = workbook.InsertSheet(index, name ?? Workbook.SheetName(numbered!.Value), out var change);
-            return Counted(workbook, inserted, index, numbered, counted, change);
+            return Counted(workbook, inserted, index, numbered, counted, change, workbook.Held);
         }
     }
 
@@ -811,9 +1263,14 @@ public abstract class SheetEdit
         {
             var index = workbook.IndexOf(sheet);
             var shown = workbook.Shown == sheet;
-            var rewritten = new List<(Sheet, CellAddress, Entry)>();
+            var rewritten = new Workbook.RewrittenFormulas();
+            var names = workbook.Held;
             var change = workbook.TakeOut(sheet, delete: true, rewritten);
-            return new Done(sheet, change, () => workbook.PutBack(sheet, index, rewritten, shown), () =>
+            return new Done(sheet, change, () =>
+            {
+                workbook.HoldNames(names);
+                return workbook.PutBack(sheet, index, rewritten, shown);
+            }, () =>
             {
                 rewritten.Clear();
                 return workbook.TakeOut(sheet, delete: true, rewritten);
@@ -830,9 +1287,14 @@ public abstract class SheetEdit
             var to = CheckIndex(index, workbook.Sheets.Count);
             var from = workbook.IndexOf(sheet);
             if (from == to) return new Done(sheet, SheetChange.None, () => SheetChange.None, () => SheetChange.None);
-            var rewritten = new List<(Sheet, CellAddress, Entry)>();
+            var rewritten = new Workbook.RewrittenFormulas();
+            var names = workbook.Held;
             var change = workbook.Move(sheet, to, rewritten);
-            return new Done(sheet, change, () => workbook.MoveBack(sheet, from, rewritten), () =>
+            return new Done(sheet, change, () =>
+            {
+                workbook.HoldNames(names);
+                return workbook.MoveBack(sheet, from, rewritten);
+            }, () =>
             {
                 rewritten.Clear();
                 return workbook.Move(sheet, to, rewritten);
@@ -848,8 +1310,68 @@ public abstract class SheetEdit
         {
             var at = index is { } given ? CheckIndex(given, workbook.Sheets.Count + 1) : workbook.IndexOf(sheet) + 1;
             var counted = workbook.CountSheetMade(null);
+            var names = workbook.Held;
             var copy = workbook.Copy(sheet, at, workbook.CopyName(sheet.Name), out var change);
-            return Counted(workbook, copy, at, null, counted, change);
+            return Counted(workbook, copy, at, null, counted, change, names);
+        }
+    }
+
+    /// <summary>A Defined Name defined, given another meaning or deleted (ADR-0832).</summary>
+    internal sealed class NameEdit(string name, Entry? refersTo, bool ofSheet) : WorkbookEdit
+    {
+        internal override SheetRefusal? Check(Workbook workbook, Sheet sheet)
+        {
+            var scope = ofSheet ? sheet : null;
+            if (refersTo is null)
+            {
+                if (!workbook.Held.Names.Any(n => n.Scope == scope && string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return new SheetRefusal(SheetRefusalReason.NameNotDefined, $"{(ofSheet ? $"The Sheet '{sheet.Name}'" : "The Workbook")} defines no name '{name}'.");
+                }
+                return workbook.WhyNotWithout(name, scope) is { } whyNot ? new SheetRefusal(SheetRefusalReason.NameCannotBeDefined, whyNot) : null;
+            }
+            return workbook.WhyNotAName(name, scope, Workbook.Qualified(refersTo, sheet)) is { } why ? new SheetRefusal(SheetRefusalReason.NameCannotBeDefined, why) : null;
+        }
+
+        internal override Done Apply(Workbook workbook, Sheet sheet)
+        {
+            var before = workbook.Held;
+            var after = workbook.NamesWith(name, ofSheet ? sheet : null, refersTo is null ? null : Workbook.Qualified(refersTo, sheet));
+            return new Done(sheet, Set(after), () => Set(before), () => Set(after));
+
+            SheetChange Set(HeldNames names)
+            {
+                sheet.CountChange();
+                return workbook.SetNames(sheet, names);
+            }
+        }
+    }
+
+    /// <summary>A Sheet Table defined over <paramref name="range"/>, or for none named <paramref name="newName"/>, or for neither made a range again (ADR-0833).</summary>
+    internal sealed class TableEdit(string name, CellRange? range, bool hasHeaders, bool hasTotals, string? newName) : WorkbookEdit
+    {
+        internal override SheetRefusal? Check(Workbook workbook, Sheet sheet)
+        {
+            var was = workbook.TableNamed(name);
+            if (range is null && was is null) return new SheetRefusal(SheetRefusalReason.TableNotDefined, $"The Workbook has no table named '{name}'.");
+            return TableOf(sheet, was) is { } table && workbook.WhyNotTable(table, range is null ? was : null) is { } why ? new SheetRefusal(SheetRefusalReason.TableCannotBeDefined, why) : null;
+        }
+
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override Done Apply(Workbook workbook, Sheet sheet)
+        {
+            var was = range is null ? workbook.TableNamed(name) : null;
+            var set = workbook.SetTable(sheet, was, TableOf(sheet, was));
+            return new Done(sheet, set.Change, set.Undo, set.Redo);
+        }
+
+        private HeldTable? TableOf(Sheet sheet, HeldTable? was)
+        {
+            if (range is not { } cells) return newName is null ? null : was! with { Table = was.Table with { Name = newName } };
+            var columns = cells.IsWholeRows ? [] : Enumerable.Range(cells.First.Column, cells.ColumnCount)
+                .Select(column => hasHeaders ? sheet.HeaderText(new CellAddress(cells.First.Row, column)) : null).ToList();
+            return new HeldTable(new object(), sheet, new SheetTable(name, cells, SheetTables.NamedByHeader(columns, [])) { HasHeaders = hasHeaders, HasTotals = hasTotals });
         }
     }
 
@@ -871,6 +1393,8 @@ public abstract class SheetEdit
         internal override SheetRefusal? Check(Sheet sheet) => sheet.CheckStructural(edit);
 
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override (int First, int Last)? InsertedRows => edit.IsInsert && edit.Axis == SheetAxis.Rows ? (edit.Start, edit.Start + edit.Count - 1) : null;
 
         // The whole rows or columns inserted, or deleted.
         internal override IReadOnlyList<CellRange> Ranges => edit.Axis == SheetAxis.Rows

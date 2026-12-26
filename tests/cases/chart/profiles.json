@@ -1,0 +1,937 @@
+{
+  "about": "Rows read on several columns (ADR-0949): a scale for each column with a line for each row across them, or a plot of every two; what the tooltip, the summary and the files say of a row, and what such a chart refuses.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0949: each column has a scale of its own, from round number to round number, and none reaches for zero",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [101, 2.2, -5]], ["T2", [108, 3.9, 15]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.as", "is": "lines"},
+        {"at": "profiles.scales", "is": ["Delta", "Vega", "Days"], "map": "name"},
+        {"at": "profiles.scales", "is": [100, 2, -5], "map": "from"},
+        {"at": "profiles.scales", "is": [108, 4, 15], "map": "to"},
+        {"at": "profiles.scales.0.ticks", "is": [[100, "100"], [102, "102"], [104, "104"], [106, "106"], [108, "108"]]},
+        {"at": "profiles.placed", "is": [40.2, 307.7, 575.2], "map": "at", "near": 1e-06},
+        {"at": "profiles.placed.0.start", "is": 285, "near": 1e-06},
+        {"at": "profiles.placed.0.end", "is": 47, "near": 1e-06},
+        {"at": "profiles.placed", "is": [false, false, false], "map": "lies"},
+        {"at": "profiles.titles.0.lines", "is": ["Delta"]},
+        {"at": "panels", "count": true, "is": 1},
+        {"at": "panels.0.left", "is": null},
+        {"at": "xTicks", "is": []},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0949: a row is one line, at its value on every scale",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.lines", "count": true, "is": 2},
+        {"at": "profiles.lines.0.heights", "is": [285, 285, 285], "near": 1e-06},
+        {"at": "profiles.lines.1.heights", "is": [47, 47, 47], "near": 1e-06},
+        {"at": "profiles.lines", "is": [0, 1], "map": "point"},
+        {"at": "marks", "count": true, "is": 2},
+        {"at": "marks.0.x", "is": 40.2, "near": 1e-06},
+        {"at": "marks.0.y", "is": 285, "near": 1e-06},
+        {"at": "panels.0.series.0.markers", "count": true, "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0949: the scales hold every row's values whether its series is hidden or not, so no line moves as another group goes",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]},
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T3", [50, 90, 900]]]}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["c"]}},
+      "expect": [
+        {"at": "profiles.scales", "is": [50, 100, 1000], "map": "to"},
+        {"at": "profiles.lines", "count": true, "is": 2},
+        {"at": "profiles.lines", "is": ["r", "r"], "map": "seriesId"},
+        {"at": "profiles.lines.0.heights", "is": [280.24, 285, 261.2], "near": 1e-06},
+        {"at": "panels.0.legend", "map": "hidden", "is": [false, true]}
+      ]
+    },
+    {
+      "name": "ADR-0949: a line stops at a scale its row has no value on and goes on from the next, and the Notes count the rows",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 3]], ["T2", [2, 5, null]], ["T3", [null, null, null]], ["T4", [null, null, 1]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.lines", "is": [0, 1, 3], "map": "point"},
+        {"at": "profiles.lines.0.heights.1", "is": null},
+        {"at": "profiles.lines.1.heights.2", "is": null},
+        {"at": "marks.2.x", "is": 575.2, "near": 1e-06},
+        {
+          "at": "notes",
+          "is": [
+            "2 rows have no value for Delta: their lines are broken there.",
+            "3 rows have no value for Vega: their lines are broken there.",
+            "2 rows have no value for Days: their lines are broken there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: a column no row has a value for keeps its place, with a scale that says nothing",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 3]], ["T2", [2, null, 4]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "profiles.scales.1", "is": {"name": "Vega", "from": 0, "to": 1, "ticks": []}}, {"at": "notes", "is": ["No row has a value for Vega."]}]
+    },
+    {
+      "name": "ADR-0949, ADR-0290: rows on the same device pixels at every scale are one line, which says how many it is",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [1, 20, 100]], ["T3", [1, 20, 300]], ["T4", [3, 40, 300]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.lines", "is": [0, 2, 3], "map": "point"},
+        {"at": "profiles.lines", "is": [2, 1, 1], "map": "count"},
+        {"at": "marks", "is": [2, 1, 1], "map": "count"}
+      ]
+    },
+    {
+      "name": "ADR-0949: a column of names has a place for each, in their order and half a place at each end, and a reversed scale runs the other way",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [0, 20, 100]], ["T2", [2, 40, 300]]]}],
+        "profiles": {"columns": [{"names": ["AAA", "AA", "A"], "reversed": true}, {"reversed": true}, {}]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.scales.0", "is": {"name": "Delta", "from": 2.5, "to": -0.5, "ticks": [[0, "AAA"], [1, "AA"], [2, "A"]]}},
+        {"at": "profiles.scales.1.from", "is": 40},
+        {"at": "profiles.scales.1.to", "is": 20},
+        {"at": "profiles.lines.0.heights", "is": [86.666667, 47, 285], "near": 1e-06},
+        {"at": "profiles.placed.0.ticks", "is": [[2, 245.33333333333334, "A"], [1, 166, "AA"], [0, 86.66666666666666, "AAA"]], "near": 1e-06},
+        {"at": "notes", "is": ["The scale of Delta runs the other way: AAA is at the top.", "The scale of Vega runs the other way: its least is at the top."]}
+      ]
+    },
+    {
+      "name": "ADR-0949: names that would touch beside their scale are left out, and the Notes say how many",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [0, 20, 100]], ["T2", [19, 40, 300]]]}],
+        "profiles": {
+          "columns": [
+            {
+              "names": [
+                "Name 1",
+                "Name 2",
+                "Name 3",
+                "Name 4",
+                "Name 5",
+                "Name 6",
+                "Name 7",
+                "Name 8",
+                "Name 9",
+                "Name 10",
+                "Name 11",
+                "Name 12",
+                "Name 13",
+                "Name 14",
+                "Name 15",
+                "Name 16",
+                "Name 17",
+                "Name 18",
+                "Name 19",
+                "Name 20"
+              ]
+            },
+            {},
+            {}
+          ]
+        }
+      },
+      "scene": {"metrics": {"width": 600, "height": 200}},
+      "expect": [{"at": "profiles.placed.0.ticks", "count": true, "is": 20}, {"at": "notes", "is": ["13 of 20 names do not fit beside the scale of Delta; the tooltip says each."]}]
+    },
+    {
+      "name": "ADR-0949, ADR-0420: a column's ticks are written with its format code",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [0.01, 20, 100]], ["T2", [0.05, 40, 300]]]}],
+        "profiles": {"columns": [{"formatCode": "0%"}, {"formatCode": "#,##0.0"}, {}]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.scales.0.ticks", "is": [[0.01, "1%"], [0.02, "2%"], [0.03, "3%"], [0.04, "4%"], [0.05, "5%"]]},
+        {"at": "profiles.scales.1.ticks", "is": [[20, "20.0"], [25, "25.0"], [30, "30.0"], [35, "35.0"], [40, "40.0"]]}
+      ]
+    },
+    {
+      "name": "ADR-0949: a chart has columns' names in two lines where one is longer than its share of the width",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": ["Days to expiry or to the next call", "Vega", "A name that goes on and on until nobody would read it to its end whatever the width"]
+        },
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "scene": {"metrics": {"width": 420, "height": 300}},
+      "expect": [
+        {"at": "profiles.titles", "is": [["Days to expiry", "or to the next…"], ["Vega"], ["A name that", "goes on and on…"]], "map": "lines"},
+        {"at": "profiles.titles", "is": [33, 47, 33], "map": "y", "near": 1e-06}
+      ]
+    },
+    {
+      "name": "ADR-0949: columns too many for the width are not drawn, and the Notes say so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20"]
+        },
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]]}]
+      },
+      "scene": {"metrics": {"width": 400, "height": 300}},
+      "expect": [
+        {"at": "profiles.placed", "count": true, "is": 0},
+        {"at": "profiles.lines", "count": true, "is": 0},
+        {"at": "marks", "count": true, "is": 0},
+        {"at": "panels", "count": true, "is": 1},
+        {"at": "notes", "is": ["The 20 columns do not fit side by side; show fewer or make the chart wider."]}
+      ]
+    },
+    {
+      "name": "ADR-0949: a matrix has a plot of every two columns, what is read up being its row's and what is read across its column's",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "scene": {"metrics": {"width": 620, "height": 500}},
+      "expect": [
+        {"at": "profiles.as", "is": "matrix"},
+        {"at": "profiles.pairs", "is": [[1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2]]},
+        {"at": "panels", "is": ["Delta by Vega", "Delta by Days", "Vega by Delta", "Vega by Days", "Days by Delta", "Days by Vega"], "map": "name"},
+        {
+          "at": "panels",
+          "is": [
+            {"x": 228.93333333333334, "y": 26, "width": 181.73333333333332, "height": 143.66666666666666},
+            {"x": 417.66666666666663, "y": 26, "width": 181.73333333333332, "height": 143.66666666666666},
+            {"x": 40.2, "y": 176.66666666666666, "width": 181.73333333333332, "height": 143.66666666666666},
+            {"x": 417.66666666666663, "y": 176.66666666666666, "width": 181.73333333333332, "height": 143.66666666666666},
+            {"x": 40.2, "y": 327.3333333333333, "width": 181.73333333333332, "height": 143.66666666666666},
+            {"x": 228.93333333333334, "y": 327.3333333333333, "width": 181.73333333333332, "height": 143.66666666666666}
+          ],
+          "map": "plot"
+        },
+        {"at": "profiles.placed", "is": [0, 1, 2, 0, 1, 2], "map": "column"},
+        {"at": "profiles.placed", "is": [false, false, false, true, true, true], "map": "lies"},
+        {"at": "profiles.titles", "is": [["Delta"], ["Vega"], ["Days"]], "map": "lines"},
+        {"at": "profiles.lines", "count": true, "is": 0},
+        {"at": "marks", "count": true, "is": 12}
+      ]
+    },
+    {
+      "name": "ADR-0949: a row is a dot in every plot it has both values for",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, null, 300]]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "scene": {"metrics": {"width": 620, "height": 500}},
+      "expect": [
+        {"at": "panels.0.series.0.markers", "is": [0], "map": "point"},
+        {"at": "panels.1.series.0.markers", "is": [0, 1], "map": "point"},
+        {"at": "panels.1.series.0.markers", "is": [417.666667, 599.4], "map": "x", "near": 1e-06},
+        {"at": "panels.1.series.0.markers", "is": [169.666667, 26], "map": "y", "near": 1e-06},
+        {"at": "marks", "count": true, "is": 8},
+        {"at": "notes", "is": ["1 row has no value for Vega: it has no dot in its plots."]}
+      ]
+    },
+    {
+      "name": "ADR-0949: plots too small to be read are not drawn, and the Notes say so",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "scene": {"metrics": {"width": 600, "height": 120}},
+      "expect": [
+        {"at": "profiles.placed", "count": true, "is": 0},
+        {"at": "marks", "count": true, "is": 0},
+        {"at": "panels", "count": true, "is": 1},
+        {"at": "notes", "is": ["The plots of 3 columns do not fit; show fewer or make the chart larger."]}
+      ]
+    },
+    {
+      "name": "ADR-0949, ADR-0320: a colour read from a column is one value whichever series its row is of, with one key; a row without it is drawn without a colour",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]], ["T3", [2, 30, 200]]],
+            "colourBy": {"title": "P&L", "values": [-5, null, 10]}
+          },
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [1.5, 25, 150]], ["T5", [2.5, 35, 250]]], "colourBy": {"title": "P&L", "values": [0, 40]}}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "profiles.lines", "is": [0, null, 3, 1, 8], "map": "band"},
+        {"at": "profiles.lines", "is": [false, true, false, false, false], "map": "uncoloured"},
+        {"at": "profiles.colours", "is": [{"seriesId": "r", "from": -5, "to": 40}, {"seriesId": "c", "from": -5, "to": 40}]},
+        {"at": "panels.0.legend", "is": [true, true], "map": "byColour"},
+        {"at": "colourKeys", "count": true, "is": 1},
+        {"at": "colourKeys.0.title", "is": "P&L"},
+        {"at": "colourKeys.0.from", "is": -5},
+        {"at": "colourKeys.0.to", "is": 40},
+        {"at": "notes", "is": ["Rates: 1 row has no P&L, drawn in grey."]}
+      ]
+    },
+    {
+      "name": "ADR-0949, ADR-0320: in a matrix a row without a colour is an outline",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]], ["T3", [2, 30, 200]]],
+            "colourBy": {"title": "P&L", "values": [-5, null, 10]}
+          }
+        ],
+        "profiles": {"as": "matrix"}
+      },
+      "scene": {"metrics": {"width": 620, "height": 500}},
+      "expect": [
+        {"at": "panels.0.series.0.markers", "is": [0, null, 8], "map": "band"},
+        {"at": "panels.0.series.0.markers", "is": [true, false, true], "map": "filled"},
+        {"at": "panels.0.legend", "is": [false], "map": "byColour"},
+        {"at": "notes", "is": ["Rates: 1 row has no P&L, drawn as an outline."]}
+      ]
+    },
+    {
+      "name": "ADR-0949: with every series hidden the scales stand and no row does",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r"]}},
+      "expect": [
+        {"at": "profiles.placed", "count": true, "is": 3},
+        {"at": "profiles.lines", "count": true, "is": 0},
+        {"at": "marks", "count": true, "is": 0},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0949: the columns are read together, whatever range a view asks for",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 1}},
+      "expect": [{"at": "profiles.placed", "count": true, "is": 3}, {"at": "xFrom", "is": 0}, {"at": "xTo", "is": 2}]
+    },
+    {
+      "name": "ADR-0949: a logarithmic axis asked for is said to have been left",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yScale": "logarithmic"}},
+      "expect": [{"at": "notes", "is": ["Each column stays on a proportional scale of its own."]}]
+    },
+    {
+      "name": "ADR-0949, ADR-0270: a line says its row and its value on every column",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]]}],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"mark": 1}},
+      "expect": [
+        {"at": "position", "is": "T2"},
+        {"at": "lines", "is": [""], "map": "value"},
+        {"at": "lines", "is": ["Rates"], "map": "name"},
+        {
+          "at": "columns",
+          "is": [{"name": "Delta", "value": "3", "read": false}, {"name": "Vega", "value": "40,000", "read": false}, {"name": "Days", "value": "Buy", "read": false}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: a column a row lacks is said, and a row without a name is named by its place",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]]}],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"mark": 0}},
+      "expect": [
+        {
+          "at": "columns",
+          "is": [{"name": "Delta", "value": "1", "read": false}, {"name": "Vega", "value": null, "read": false}, {"name": "Days", "value": "Sell", "read": false}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: a row with neither name nor Row Key is said by its place in its series",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]]}],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"mark": 2}},
+      "expect": [{"at": "position", "is": "Row 3 of Rates"}]
+    },
+    {
+      "name": "ADR-0949, ADR-0290: a line of several rows says how many",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]], ["T2", [1, 2, 3]], ["T3", [1, 2, 3]]]}]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"mark": 0}},
+      "expect": [{"at": "position", "is": "T1"}, {"at": "lines", "is": ["3 rows here: T1 and 2 more"], "map": "note"}]
+    },
+    {
+      "name": "ADR-0949, ADR-0320: a row coloured from a column says that value too",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]], ["T3", [2, 30, 200]]],
+            "colourBy": {"title": "P&L", "values": [-5, null, 10]}
+          }
+        ]
+      },
+      "reading": {"metrics": {"width": 600, "height": 300}, "view": {}, "at": {"mark": 0}},
+      "expect": [{"at": "lines", "is": ["P&L -5"], "map": "note"}, {"at": "lines.0.cell.band", "is": 0}, {"at": "lines.0.cell.diverging", "is": false}]
+    },
+    {
+      "name": "ADR-0949, ADR-0310: a row's swatch has the row's own colour, about the centre, and none where the row has no value",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]], ["T3", [2, 30, 200]]],
+            "colourBy": {"title": "P&L", "values": [-5, null, 10], "centre": 0}
+          }
+        ],
+        "profiles": {"as": "matrix"}
+      },
+      "reading": {"metrics": {"width": 620, "height": 500}, "view": {}, "at": {"mark": 1}},
+      "expect": [{"at": "position", "is": "T2"}, {"at": "lines.0.cell.band", "is": null}, {"at": "lines.0.cell.diverging", "is": true}]
+    },
+    {
+      "name": "ADR-0949: a dot of a matrix says which two columns its plot reads",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "reading": {"metrics": {"width": 620, "height": 500}, "view": {}, "at": {"mark": 2}},
+      "expect": [{"at": "columns", "is": [true, false, true], "map": "read"}, {"at": "position", "is": "T1"}]
+    },
+    {
+      "name": "ADR-0949: the summary says the form, each column's range and each series' rows",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]]},
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 1000, 0]]]}
+        ],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {}, "title": "Trades"},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Trades. Each row is a line across 3 scales. Delta 1 to 9. Vega 1,000 to 40,000, 1 without a value. Days Buy to Sell. Rates, 3 rows. Credit, 1 row."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: the summary of a matrix, and of columns with one value and with none",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, null, 3]], ["T2", [null, null, 3]]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "summary": {"metrics": {"width": 620, "height": 500}, "view": {}, "description": "Trades of the day."},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Each row is a dot in a plot of every two of 3 columns. Delta 1, 1 without a value. Vega has no value. Days 3. Rates, 2 rows. Trades of the day."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949, ADR-0761: the figures an AI is told are each column's range over the rows shown, and each series' rows",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Rating"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 0]], ["T2", [null, 1]], ["T3", [-3, 1]]]},
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 2]]]}
+        ],
+        "profiles": {"columns": [{"formatCode": "0.0"}, {"names": ["AAA", "AA", "A"]}]}
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["c"]}},
+      "expect": [{"at": "$", "is": ["Each row is a line across 2 scales.", "Delta -3.0 to 1.0, 1 without a value.", "Rating AAA to AA.", "Rates, 3 rows."]}]
+    },
+    {
+      "name": "ADR-0949: with every series hidden the summary says that no row is shown",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]]}]
+      },
+      "summary": {"metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r"]}},
+      "expect": [{"at": "$", "is": "Each row is a line across 3 scales. No row is shown."}]
+    },
+    {
+      "name": "ADR-0949, ADR-0320: the table has a row a row, a column a column, and what colours it last",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "title": "Measure"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]],
+            "colourBy": {"title": "P&L", "values": [0.1, -5, null]}
+          },
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 1000, 0]]]}
+        ],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "csv": {"form": "table", "metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {"at": "header", "is": ["Series", "Row", "Delta", "Vega", "Days", "P&L"]},
+        {
+          "at": "rows",
+          "is": [
+            ["Rates", "T1", "1", "", "Sell", "0.1"],
+            ["Rates", "T2", "3", "40000", "Buy", "-5"],
+            ["Rates", "Row 3 of Rates", "2", "35000", "Sell", ""],
+            ["Credit", "T4", "9", "1000", "Buy", ""]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: the wide file is the table",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "title": "Measure"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]],
+            "colourBy": {"title": "P&L", "values": [0.1, -5, null]}
+          },
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 1000, 0]]]}
+        ],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "csv": {"form": "wide", "metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,Row,Delta,Vega,Days,P&L\r\nRates,T1,1,,Sell,0.1\r\nRates,T2,3,40000,Buy,-5\r\nRates,Row 3 of Rates,2,35000,Sell,\r\nCredit,T4,9,1000,Buy,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: the long file has a value a line, and an empty one where a row has none",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "title": "Measure"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]],
+            "colourBy": {"title": "P&L", "values": [0.1, -5, null]}
+          },
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 1000, 0]]]}
+        ],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "csv": {"form": "long", "metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Series,Row,Measure,Value,Kind\r\nRates,T1,Delta,1,profile\r\nRates,T1,Vega,,profile\r\nRates,T1,Days,Sell,profile\r\nRates,T1,P&L,0.1,colour\r\nRates,T2,Delta,3,profile\r\nRates,T2,Vega,40000,profile\r\nRates,T2,Days,Buy,profile\r\nRates,T2,P&L,-5,colour\r\nRates,Row 3 of Rates,Delta,2,profile\r\nRates,Row 3 of Rates,Vega,35000,profile\r\nRates,Row 3 of Rates,Days,Sell,profile\r\nCredit,T4,Delta,9,profile\r\nCredit,T4,Vega,1000,profile\r\nCredit,T4,Days,Buy,profile\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0949: a hidden series is in none of them",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "title": "Measure"},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "profile",
+            "profiles": [["T1", [1, null, 1], "k1"], ["T2", [3, 40000, 0], "k2"], [null, [2, 35000, 1]]],
+            "colourBy": {"title": "P&L", "values": [0.1, -5, null]}
+          },
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T4", [9, 1000, 0]]]}
+        ],
+        "profiles": {"columns": [{}, {"formatCode": "#,##0"}, {"names": ["Buy", "Sell"]}]}
+      },
+      "csv": {"form": "wide", "metrics": {"width": 600, "height": 300}, "view": {"hidden": ["r"]}},
+      "expect": [{"at": "$", "is": "﻿Series,Row,Delta,Vega,Days\r\nCredit,T4,9,1000,Buy\r\n"}]
+    },
+    {
+      "name": "ADR-0949: another kind of series beside a Profile",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]},
+          {"id": "l", "name": "Level", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]]}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, which stands on a scale for each column, and 'Level' beside it has no such value."
+    },
+    {
+      "name": "ADR-0949: a Profile on an axis that is not of names",
+      "definition": {"axis": {"values": "numbers"}, "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]},
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, whose columns are the names of a labels axis, and this chart's positions are numbers."
+    },
+    {
+      "name": "ADR-0949: a Profile on a down axis",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "down": true},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, whose scales stand side by side: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
+    },
+    {
+      "name": "ADR-0949: a Profile on one column",
+      "definition": {"axis": {"values": "labels", "labels": ["Delta"]}, "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1]]]}]},
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile on one column: it takes two or more, whose values are read together."
+    },
+    {
+      "name": "ADR-0949: two columns of one name",
+      "definition": {"axis": {"values": "labels", "labels": ["Delta", "Vega", "Delta"]}, "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]},
+      "throws": "chartRefused",
+      "saying": "Two columns of 'Rates' are named 'Delta', and nothing else tells their scales apart."
+    },
+    {
+      "name": "ADR-0949: a column without a name",
+      "definition": {"axis": {"values": "labels", "labels": ["Delta", " ", "Vega"]}, "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]},
+      "throws": "chartRefused",
+      "saying": "Column 2 of 'Rates' has no name, and nothing else says what its scale is of."
+    },
+    {
+      "name": "ADR-0949: columns in groups",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "groups": [["a"], ["a"], ["b"]]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "The columns of a Profile stand in no groups: each has a scale of its own."
+    },
+    {
+      "name": "ADR-0949: columns that open",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "opens": [1]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "The columns of a Profile do not open: a click is on a row, which stands on every one."
+    },
+    {
+      "name": "ADR-0949: a Navigator",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "navigator": true},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "A Navigator narrows an axis, and the columns of a Profile are read all together."
+    },
+    {
+      "name": "ADR-0949: a Crosshair",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"], "crosshair": true},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "A Crosshair is read against one axis up and one across, and a Profile has a scale for each column."
+    },
+    {
+      "name": "ADR-0949: a pie of Profiles",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, which is drawn as lines or as a matrix and not as a pie."
+    },
+    {
+      "name": "ADR-0949: a heat map of Profiles",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, which is drawn as lines or as a matrix and not by colour."
+    },
+    {
+      "name": "ADR-0949: a Reference Line",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "referenceLines": [{"name": "Limit", "at": 2}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands at one value of one axis, and a Profile has a scale for each column."
+    },
+    {
+      "name": "ADR-0949: an Event Mark",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "eventMarks": [{"name": "Fed", "at": 1}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Fed' happened somewhere along an axis, and the columns of a Profile are none."
+    },
+    {
+      "name": "ADR-0949: an Axis Break",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "axisBreaks": [{"from": 1, "to": 2}]
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of one axis, and a Profile has a scale for each column."
+    },
+    {
+      "name": "ADR-0949: columns said for some of the names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart has 3 columns and says how 2 are drawn: say it for each, in the order of their names."
+    },
+    {
+      "name": "ADR-0949: a column of names with a format code",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{"names": ["a"], "formatCode": "0"}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "'Delta' holds names, which are written as they are: the format code \"0\" has nothing to write."
+    },
+    {
+      "name": "ADR-0949: a column of no names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{"names": []}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "'Delta' is a column of names, and is given none."
+    },
+    {
+      "name": "ADR-0949: a column that names one thing twice",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{"names": ["a", "a"]}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "'Delta' names 'a' twice, and a value is one place among its names."
+    },
+    {
+      "name": "ADR-0949: a format code of dates",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{"formatCode": "yyyy-mm-dd"}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "The format code \"yyyy-mm-dd\" of 'Delta' writes dates, and its values are numbers."
+    },
+    {
+      "name": "ADR-0949: a format code that cannot be read",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "profiles": {"columns": [{}, {"formatCode": "0.0.0"}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "The format code \"0.0.0\" of 'Vega' holds two decimal points in a section."
+    },
+    {
+      "name": "ADR-0949: a value that is no place among its column's names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [2, 2, 3]]]}],
+        "profiles": {"columns": [{"names": ["a", "b"]}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' has 2 for 'Delta' in T1, which holds one of 2 names: a value is a place among them, from 0."
+    },
+    {
+      "name": "ADR-0949: a value between two names",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [[null, [0.5, 2, 3]]]}],
+        "profiles": {"columns": [{"names": ["a", "b"]}, {}, {}]}
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' has 0.5 for 'Delta' in row 1, which holds one of 2 names: a value is a place among them, from 0."
+    },
+    {
+      "name": "ADR-0949: a row with fewer values than there are columns",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]], ["T2", [1, 2]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' has 2 values in T2 and 3 columns: a row has one for each, and null where it has none."
+    },
+    {
+      "name": "ADR-0949: a Profile handed in as points",
+      "definition": {"axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]}, "series": [{"id": "r", "name": "Rates", "kind": "profile", "points": [[0, 1]]}]},
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, handed in as its rows, each with a value for every column, not as points."
+    },
+    {
+      "name": "ADR-0949: rows with a value for each column on another kind",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "l", "name": "Level", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]], "profiles": [["T1", [1, 2, 3]]]}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Level' has rows with a value for each column, but is not a Profile."
+    },
+    {
+      "name": "ADR-0949: Profiles in two panels",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]},
+          {"id": "c", "name": "Credit", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "panel": "b"}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Profiles are read in one panel, and 'Credit' is in another than 'Rates'."
+    },
+    {
+      "name": "ADR-0949: a Profile on the right axis",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "axis": "right"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, which has a scale for each column and reads on no right axis."
+    },
+    {
+      "name": "ADR-0949: a Profile with a format code of its own",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "formatCode": "0"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile, whose columns are each written their own way: say the format code on the column."
+    },
+    {
+      "name": "ADR-0949: a Profile in a Stack",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "stack": "a"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is in the stack 'a', but is not an Amount or a Level: a rate or a price added to another is no quantity."
+    },
+    {
+      "name": "ADR-0949: a Profile that is held",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "held": "preceding"}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' holds its value between its points, which only a Level does."
+    },
+    {
+      "name": "ADR-0949: a Profile with point labels",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "pointLabels": {"at": ["all"]}}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each."
+    },
+    {
+      "name": "ADR-0949: a Profile with a size",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]], "sizeBy": {"title": "Size", "values": [1]}}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' takes a size from a column, and a row of a Profile series is a line or many dots, which have none."
+    },
+    {
+      "name": "ADR-0949: a colour with a value too few",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 20, 100]], ["T2", [3, 40, 300]]], "colourBy": {"title": "P&L", "values": [1]}}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' has 2 points and 1 values of P&L: its colour takes one a point."
+    },
+    {
+      "name": "ADR-0949: how Profiles are drawn, said of a chart that has none",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "l", "name": "Level", "kind": "level", "points": [[0, 1], [1, 2], [2, 3]]}],
+        "profiles": {"as": "matrix"}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Profiles are drawn, and 'Level' is none."
+    },
+    {
+      "name": "ADR-0949, ADR-0938: a Chart Update of a Profile",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Vega", "Days"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "profile", "profiles": [["T1", [1, 2, 3]]]}],
+        "updates": [{"points": {"r": [[0, 1]]}}]
+      },
+      "throws": "chartRefused",
+      "saying": "'Rates' is a Profile series, and an update brings points and prices: hand in a new definition."
+    }
+  ]
+}

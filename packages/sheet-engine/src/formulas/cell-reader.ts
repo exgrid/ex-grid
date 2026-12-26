@@ -1,8 +1,11 @@
 import type { CellAddress } from '../cell-address';
-import type { Value } from '../value';
+import type { CustomFunctionCall, DeclaredCustomFunction } from '../custom-function';
+import type { ErrorValue, Value } from '../value';
+import type { CustomAnswer } from './functions/custom';
 import type { Node } from './nodes';
 import type { Operand } from './operand';
 import type { Area } from './reference';
+import type { StructuredReference } from './structured-reference';
 
 /** A calendar day: the Sheet Day `TODAY` answers (ADR-0121). */
 export interface SheetDay {
@@ -48,6 +51,8 @@ export interface CellReader {
 
     /** Whether a Linked Table of this name is declared, the name read without regard to case (ADR-0049). */
     isLinkedTable(name: string): boolean;
+    /** The cells a structured reference reads of a Sheet Table (ADR-0833), the Error Value it reads, or that it is refused; `undefined` where no Sheet Table has its name. */
+    sheetTableCells(reference: StructuredReference): { readonly sheet: string; readonly area: Area } | ErrorValue | 'refused' | undefined;
 
     /** The Sheet Day `TODAY` answers (ADR-0121), or `undefined` while it is not known. */
     readonly today: SheetDay | undefined;
@@ -69,7 +74,7 @@ export interface CellReader {
     resolveSpan(first: string, last: string): readonly CellReader[] | undefined;
 
     /**
-     * The draw of the `RAND` or `RANDBETWEEN` call at `place` in the Formula of `cell` (ADR-0180), from the
+     * The draw of the `RAND`, `RANDBETWEEN` or `RANDARRAY` call at `place` in the Formula of `cell` (ADR-0180), from the
      * Sheet Seed and the count of changes; `undefined` while the Sheet has no seed.
      */
     draw(cell: CellAddress, place: number): bigint | undefined;
@@ -82,4 +87,19 @@ export interface CellReader {
      * `undefined` for a constant or a blank.
      */
     formulaAt(address: CellAddress): Node | undefined;
+
+    /** The text of the Formula a cell itself holds, `=` included: what FORMULATEXT answers (ADR-0840); `undefined` for any other cell, one of a Spill Range that is not its Anchor included. */
+    ownFormulaAt(address: CellAddress): string | undefined;
+
+    /** The Custom Function of that name the application declared, without regard to case (ADR-0843); `undefined` for none. */
+    customFunction(name: string): DeclaredCustomFunction | undefined;
+
+    /** Calls the application's code, during which the Workbook takes no change, and hands back what it answered or threw. */
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer;
+
+    /** Keeps what a Custom Function threw in the Formula of `cell`, for the application to be told (`Workbook.takeFunctionFailures`). */
+    customFailed(custom: DeclaredCustomFunction, cell: CellAddress | undefined, error: unknown): void;
+
+    /** Makes the Formula being evaluated wait, `#GETTING_DATA` whatever the rest of it makes of that, as one that reads a waiting cell does. */
+    waits(): void;
 }

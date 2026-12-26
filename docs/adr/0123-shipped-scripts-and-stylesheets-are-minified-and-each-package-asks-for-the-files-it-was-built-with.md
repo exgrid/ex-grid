@@ -17,6 +17,11 @@ as served, 45 KB under gzip. Measured on 2026-10-03, a minified build of the sam
   `wwwroot/<name>.min.css` with esbuild, at a pinned version, and writes a linked source map
   beside each one. The map carries the source, so a browser's debugger shows the code as written,
   comments included.
+  *(2026-12-25: esbuild is told that Safari 26 reads the stylesheets, and all it changes for it is to
+  write `-webkit-user-select` beside `user-select`, which Safari reads without its prefix from 27.3 only.
+  A React application's bundler adds such a prefix. On a Blazor page nothing does: the file is served as
+  the package holds it, and only the grid's own handling of a press kept its text from being selected.
+  `ShippedAssetTests` holds the pair.)*
 - **The minified files are committed, so a build needs no Node.** CI builds with the .NET SDK
   alone, and so does a Consumer who builds from source. A contributor who edits a source runs the
   script and commits what it writes.

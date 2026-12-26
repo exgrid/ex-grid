@@ -147,6 +147,7 @@ public class ScriptGridChromeTests : BunitContext
         public RenderFragment? FilterPanel(GridFilterView view) => builder => builder.AddContent(0, view.Conditions is { } form
             ? $"{view.Column} {view.Type}: {form.First.Operator} '{form.First.Operand}' ({form.First.Refusal}) {form.Combinator} {form.Second?.Operator ?? "none"}; "
                 + $"{string.Join(",", form.Allowed.Select(op => $"{op.Id}={op.Label}"))}; OK {(view.CanApply ? "on" : "off")}; {view.Words.None}"
+                + $"{(form.Periods.Count == 0 ? "" : $"; {form.PeriodLabel}: {form.Period ?? "none"} of {string.Join(",", form.Periods.Select(period => $"{period.Id}={period.Label}"))}")}"
             : $"{view.Column}: {view.ValueList!.SelectAll} {string.Join(",", view.ValueList.Entries.Select(e => $"{e.Text}{(e.Blank ? "*" : "")}{(e.Checked ? "+" : "-")}"))}");
     }
 
@@ -165,9 +166,19 @@ public class ScriptGridChromeTests : BunitContext
         await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 2,
             "{\"column\":\"Book\",\"columnType\":\"text\",\"canApply\":false,\"fetching\":false," + words + ",\"conditions\":{"
             + "\"allowed\":[{\"id\":\"equals\",\"label\":\"Equals\"},{\"id\":\"contains\",\"label\":\"Contains\"}],"
-            + "\"first\":{\"operator\":\"contains\",\"operand\":\"x\",\"takesOperand\":true,\"refusal\":\"no\"},\"combinator\":\"or\",\"second\":null}}"));
+            + "\"first\":{\"operator\":\"contains\",\"operand\":\"x\",\"takesOperand\":true,\"refusal\":\"no\"},\"combinator\":\"or\",\"second\":null,"
+            + "\"periodLabel\":\"Period\",\"period\":null,\"periods\":[]}}"));
         Assert.Equal("Book Text: contains 'x' (no) Or none; equals=Equals,contains=Contains; OK off; (none)", cut.Find(".ex-razor-slot").TextContent);
         Assert.Equal("2", cut.Find(".ex-razor-slot").GetAttribute("data-ex-version"));
+
+        // A Date column offers periods beside its operators (ADR-0854).
+        await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 3,
+            "{\"column\":\"TradeDate\",\"columnType\":\"date\",\"canApply\":true,\"fetching\":false," + words + ",\"conditions\":{"
+            + "\"allowed\":[{\"id\":\"equals\",\"label\":\"Equals\"}],"
+            + "\"first\":{\"operator\":\"equals\",\"operand\":\"\",\"takesOperand\":true,\"refusal\":null},\"combinator\":\"and\",\"second\":null,"
+            + "\"periodLabel\":\"Period\",\"period\":\"thisMonth\",\"periods\":[{\"id\":\"today\",\"label\":\"Today\"},{\"id\":\"thisMonth\",\"label\":\"This month\"}]}}"));
+        Assert.Equal("TradeDate Date: equals '' () And none; equals=Equals; OK on; (none); Period: thisMonth of today=Today,thisMonth=This month",
+            cut.Find(".ex-razor-slot").TextContent);
     }
 
     private sealed class FindChrome : IGridChrome
@@ -202,7 +213,7 @@ public class ScriptGridChromeTests : BunitContext
         public ScriptSlots ScriptSlots => ScriptSlots.CellEditor;
 
         public RenderFragment? CellEditor(GridCellEditorView view) => builder => builder.AddContent(0,
-            $"{view.Column} {view.Type} '{view.InitialText}' {view.Mode} error '{view.Error}' pending {view.IsPending}");
+            $"{view.Column} {view.Type} '{view.InitialText}' {view.Mode} error '{view.Error}' pending {view.IsPending} lines {view.Lines}");
     }
 
     [Fact] // ADR-0410 section 3: the Cell Editor's view crosses as data, drawn again as its mode, its error and its pending commit change
@@ -210,12 +221,12 @@ public class ScriptGridChromeTests : BunitContext
     {
         var cut = Grid(new EditorChrome());
         await cut.InvokeAsync(() => Bridge().MountSlot(1, 1, "cellEditor",
-            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"overwrite\",\"error\":null,\"pending\":false}"));
-        Assert.Equal("Book Text 'a' Overwrite error '' pending False", cut.Find(".ex-razor-slot").TextContent);
+            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"overwrite\",\"error\":null,\"pending\":false,\"lines\":false}"));
+        Assert.Equal("Book Text 'a' Overwrite error '' pending False lines False", cut.Find(".ex-razor-slot").TextContent);
 
         await cut.InvokeAsync(() => Bridge().UpdateSlot(1, 2,
-            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"point\",\"error\":\"Not a book\",\"pending\":true}"));
-        Assert.Equal("Book Text 'a' Point error 'Not a book' pending True", cut.Find(".ex-razor-slot").TextContent);
+            "{\"column\":\"Book\",\"columnType\":\"text\",\"initialText\":\"a\",\"mode\":\"point\",\"error\":\"Not a book\",\"pending\":true,\"lines\":true}"));
+        Assert.Equal("Book Text 'a' Point error 'Not a book' pending True lines True", cut.Find(".ex-razor-slot").TextContent);
     }
 
     private sealed class BarChrome : IGridChrome

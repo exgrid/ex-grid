@@ -1,0 +1,10 @@
+{
+  "name": "describe_data",
+  "description": "Says what a Data Handle holds without its rows: how many rows, and each column's name and type as a Board declares an input, with its Blanks and its least and greatest value, or for text its count of distinct values and the three most frequent. Its length grows with the columns, never with the rows: read it instead of the data.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["data"],
+    "additionalProperties": false,
+    "properties": { "data": { "type": "string", "description": "A Data Handle a capability returned." } }
+  }
+}

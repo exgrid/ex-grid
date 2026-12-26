@@ -1,0 +1,30 @@
+@* Written in each component, not in an _Imports.razor, whose class Razor makes public (ADR-0201).
+   This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
+   namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
+@using Microsoft.AspNetCore.Components
+@using global::ExPivot.Chrome
+@using global::MudBlazor
+@* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
+   public only because Razor makes every component public, is hidden from a Consumer's editor, and
+   may change in any version. *@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+@* Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410): the report's name. The field is
+   a MudTextField marked for the adapter's script, which hands the change to the pivot in the browser. It opens with the
+   name the script sends as the panel is mounted and is never written by a render after, which arrives a round trip behind
+   the typing (SRV-7). *@
+<div class="mud-ex-pivot-panel mud-ex-pivot-save-report">
+    <MudText Typo="Typo.subtitle2" Class="mud-ex-pivot-panel-title">@View.Title</MudText>
+    <MudTextField T="string" Value="View.Name" Label="@View.NameLabel" ShrinkLabel="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "name", PivotScriptSlotAttributes.First, "")" />
+    <MudText Typo="Typo.body2" Class="mud-ex-pivot-note" role="status">@View.Note</MudText>
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
+    <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
+</div>
+
+@code {
+    /// <summary>Save Report As…'s view, as the Script Core hands it (ADR-0887, ADR-0410).</summary>
+    [Parameter, EditorRequired] public PivotSaveReportView View { get; set; } = default!;
+}
