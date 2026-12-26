@@ -1,4 +1,12 @@
 #nullable enable
+ExChart.ChartMotion
+ExChart.ChartMotion.<Clone>$() -> ExChart.ChartMotion!
+ExChart.ChartMotion.ChartMotion() -> void
+ExChart.ChartMotion.Duration.get -> System.TimeSpan
+ExChart.ChartMotion.Duration.init -> void
+ExChart.ChartMotion.Equals(ExChart.ChartMotion? other) -> bool
+ExChart.ChartMotion.Opening.get -> bool
+ExChart.ChartMotion.Opening.init -> void
 ExChart.ChartRange.Period.get -> ExChart.Engine.ChartPeriod?
 ExChart.ChartRange.Period.init -> void
 ExChart.ChartSelection
@@ -32,6 +40,8 @@ ExChart.Components.ExChart.FollowsSeries.get -> bool
 ExChart.Components.ExChart.FollowsSeries.set -> void
 ExChart.Components.ExChart.MarksUpdates.get -> bool
 ExChart.Components.ExChart.MarksUpdates.set -> void
+ExChart.Components.ExChart.Motion.get -> ExChart.ChartMotion?
+ExChart.Components.ExChart.Motion.set -> void
 ExChart.Components.ExChart.OnFollowedSeriesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string?>
 ExChart.Components.ExChart.OnFollowedSeriesChanged.set -> void
 ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
@@ -119,6 +129,9 @@ const ExChart.Chrome.ChartCommandIds.MarkDrawingNone = "exchart.draw.tone.none" 
 const ExChart.Chrome.ChartCommandIds.MarkDrawingPositive = "exchart.draw.tone.positive" -> string!
 const ExChart.Chrome.ChartCommandIds.PeriodPrefix = "exchart.period." -> string!
 const ExChart.Chrome.ChartCommandIds.Select = "exchart.select" -> string!
+override ExChart.ChartMotion.Equals(object? obj) -> bool
+override ExChart.ChartMotion.GetHashCode() -> int
+override ExChart.ChartMotion.ToString() -> string!
 override ExChart.ChartSelection.Equals(object? obj) -> bool
 override ExChart.ChartSelection.GetHashCode() -> int
 override ExChart.ChartSelection.ToString() -> string!
@@ -134,6 +147,8 @@ override ExChart.Sketch.ToString() -> string!
 override ExChart.SketchEnd.Equals(object? obj) -> bool
 override ExChart.SketchEnd.GetHashCode() -> int
 override ExChart.SketchEnd.ToString() -> string!
+static ExChart.ChartMotion.operator !=(ExChart.ChartMotion? left, ExChart.ChartMotion? right) -> bool
+static ExChart.ChartMotion.operator ==(ExChart.ChartMotion? left, ExChart.ChartMotion? right) -> bool
 static ExChart.ChartRange.Last(ExChart.Engine.ChartPeriod! period) -> ExChart.ChartRange!
 static ExChart.ChartRange.Times(System.DateTime? from, System.DateTime? to) -> ExChart.ChartRange!
 static ExChart.ChartSelection.None.get -> ExChart.ChartSelection!

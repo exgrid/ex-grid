@@ -154,6 +154,12 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool MarksUpdates { get; set; } = true;
 
+    /// <summary>
+    /// How the chart moves when its values change (ADR-0963): its bars, lines and slices go from what they were to what they are, on the axes it now has, while
+    /// everything written is already what it now says. Null, the default, for a chart drawn at once, which a reader who asked for less motion always sees.
+    /// </summary>
+    [Parameter] public ChartMotion? Motion { get; set; }
+
     /// <summary>The series the page has stand out while the user follows none (ADR-0931), by its identity; null for none. A row of a grid the pointer is on, say.</summary>
     [Parameter] public string? FollowedSeries { get; set; }
 
@@ -566,6 +572,17 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         json.WriteBoolean("followsSeries", FollowsSeries);
         WriteText(json, "followedSeries", FollowedSeries);
         json.WriteBoolean("marksUpdates", MarksUpdates);
+        if (Motion is { } motion)
+        {
+            json.WriteStartObject("motion");
+            json.WriteNumber("duration", motion.Duration.TotalMilliseconds);
+            json.WriteBoolean("opening", motion.Opening);
+            json.WriteEndObject();
+        }
+        else
+        {
+            json.WriteNull("motion");
+        }
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)

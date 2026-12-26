@@ -4,7 +4,7 @@
 // the legend, Chart Filters and what each gesture means are the Script Core's; the data is the Consumer's, in .NET.
 
 import {
-    createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
+    createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartMotion, type ChartOptions,
     type ChartPointClick, type ChartRange, type LegendPlacement, type MapOutline, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
     type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
@@ -63,6 +63,8 @@ export interface WireChartOptions {
     readonly followedSeries: string | null;
     /** Whether what an update brought is marked (ADR-0938). */
     readonly marksUpdates: boolean;
+    /** How it moves when its values change (ADR-0963); `null` for a chart that does not. */
+    readonly motion: ChartMotion | null;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -674,6 +676,7 @@ function chartOptions(
         followsSeries: wire.followsSeries,
         followedSeries: wire.followedSeries,
         marksUpdates: wire.marksUpdates,
+        ...(wire.motion === null ? {} : { motion: wire.motion }),
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
         ...(hears.has('sketchesChanged') ? { onSketchesChanged: handlers.onSketchesChanged } : {}),

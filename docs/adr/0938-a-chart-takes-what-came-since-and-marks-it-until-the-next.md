@@ -69,6 +69,7 @@ alone knows how often its reader looks: an update takes any number of points.
 - **A flash that fades**, as trading screens have it, and an option for how long. See above. A page that wants one has the class of the mark, and CSS.
 - **Points let go of by number, "the last 1,000".** Series of different pace would then begin at different dates, and a line that begins late reads as one that has no earlier data.
 - **An animation from the old place to the new.** Between the two the chart shows values nobody had. Animation is item 41, off by default.
+  *(2026-12-25: [ADR-0963](0963-a-chart-moves-from-what-it-said-to-what-it-says-only-where-the-page-asks-and-nothing-written-moves.md) has it where the page asks. What came is still marked, and a value that came is at its place at once.)*
 
 ## What this leaves
 

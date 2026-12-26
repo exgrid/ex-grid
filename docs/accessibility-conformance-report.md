@@ -96,7 +96,7 @@ WCAG criteria only, and their editions are not reported separately.
 | 2.1.2 No Keyboard Trap | Supports | Tab and Shift+Tab move inside a selection, as in Excel; Escape closes what is open and, with nothing open, lets the next Tab leave the grid. That method is stated in the Keyboard reference and on the selection page, as the criterion allows. A Tab typed before the grid could tell whether something was open stays, and the grid says so in its live region (ADR-0230). |
 | 2.1.4 Character Key Shortcuts | Supports | A single character types into an editable cell, as Excel does; the components define no single-character shortcut that acts on anything else, and a menu's letters act only while that menu holds the keyboard. |
 | 2.2.1 Timing Adjustable | Not Applicable | The components set no time limit. |
-| 2.2.2 Pause, Stop, Hide | Supports | Nothing moves, blinks or scrolls by itself; a live data source's rows change only as the developer pushes them, and the grid does not animate them. |
+| 2.2.2 Pause, Stop, Hide | Supports | Nothing moves, blinks or scrolls by itself; a live data source's rows change only as the developer pushes them, and the grid does not animate them. A chart's marks move to new values only where the developer asks for it, for five seconds at most, and never for a user whose system asks for less motion. |
 | 2.3.1 Three Flashes or Below Threshold | Supports | Nothing flashes. |
 | 2.4.1 Bypass Blocks | Not Applicable | The developer's page. The grid is one tab stop, so a page's keyboard user passes it with one Tab. |
 | 2.4.2 Page Titled | Not Applicable | The developer's page. |

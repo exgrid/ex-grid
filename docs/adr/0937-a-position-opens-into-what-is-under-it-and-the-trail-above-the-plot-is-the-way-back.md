@@ -75,7 +75,7 @@ other columns, or has fewer columns to open. A name whose rows are gone is not d
 - **A double click to go in, and a click to select.** Nobody finds it, a finger has none that the browser does not take, and on a chart it already returns the range.
 - **Opening in place, the desks beside the other regions**, as a pivot does. [ADR-0752](0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md) does that for a pivot chart, whose table says which level each bar is of. On a chart alone, bars of two levels side by side read as parts of one whole.
 - **A chart that holds all the levels**, as Highcharts' `drilldown.series`. It would hold the page's data, and be the one part of a chart the page cannot see.
-- **Animating the bar into its parts.** Item 41 decides on animation for the whole chart.
+- **Animating the bar into its parts.** Item 41 decides on animation for the whole chart. *(2026-12-25: [ADR-0963](0963-a-chart-moves-from-what-it-said-to-what-it-says-only-where-the-page-asks-and-nothing-written-moves.md) does not: the parts are other names, and stand at once.)*
 - **Opening a slice of a pie, or a cell of a heat map.** Bars down the side do it with names that can be read.
 
 ## What this leaves

@@ -688,6 +688,11 @@ export class ChartDefinition {
         return undefined;
     }
 
+    /** @internal This chart with other series in place of its own: what it is on its way to another (ADR-0963). */
+    withSeries(series: readonly ChartSeriesOptions[]): ChartDefinition {
+        return new ChartDefinition({ ...this.#options, series });
+    }
+
     /** @internal This chart with `whole` as everything there is. */
     withWhole(whole: ChartDefinition): ChartDefinition {
         return new ChartDefinition({ ...this.#options, whole });

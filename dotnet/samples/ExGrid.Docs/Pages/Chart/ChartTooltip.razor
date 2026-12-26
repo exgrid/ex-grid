@@ -226,6 +226,35 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Values that move">
+        <p>
+            Which bars changed, and which way? <code>Motion="new ChartMotion()"</code> (ADR-0963) has a chart's bars, lines, slices and needles go from what they were
+            to what they are when it is handed new values, in 400 ms or the <code>Duration</code> you say. <strong>Without it a chart is drawn at once</strong>, and so it
+            always is for a reader who asked their system for less motion.
+        </p>
+        <DocsExample Builtin="typeof(ValuesThatMove)" Mud="typeof(ValuesThatMoveMud)" Files="@(["Examples/Chart/BookByQuarter.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Everything written is true from the first frame.</strong> The axes, the labels, the limit, the legend and the tooltip are those of the new values
+            at once, and only the marks are on their way, on the axis the chart now has. A label stands where its bar will end. A click, a key, a saved file and a script
+            that reads the page find the new chart from the first moment.
+        </p>
+        <p>
+            <strong>A value goes with its name or its date</strong>, wherever that now stands in the same series. One that is new is at its place at once, since a bar
+            that grew from nothing would say it had been zero, and one that is gone is gone. A series whose kind, name or format changed is another one.
+        </p>
+        <p>
+            <strong><code>Opening = true</code> uncovers the first drawing</strong> along its axis, or clockwise around a circle. Each mark is seen
+            in its place and at its value; bars that grew from zero would show heights nobody had.
+        </p>
+        <p>
+            What moves is what says its value by a length, a height or an angle. The rest stands at once: the points of a
+            <a href="exchart/scatter#observations--each-a-row">scatter</a>, histograms, box plots, heat maps and maps, treemaps, Sankey diagrams, networks and Gantt charts, and any chart of more than 2,000
+            points. A chart that is made from a <a href="exchart/spec#data-first--then-the-spec">Chart Spec</a> moves where the page says so, and the spec has no word for it; a Board's charts are still.
+            In TypeScript it is the option <code>motion: { duration: 400, opening: true }</code>. While the marks move the chart's root has the class <code>ex-chart-moving</code>,
+            which a test of your own can wait to see gone.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Charts read together">
         <p>
             "What was the volatility on the day the P&L fell" is asked of two charts at once. Make a <code>ChartSync</code> and

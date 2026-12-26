@@ -21,6 +21,7 @@ import { crosshairReadings, type CrosshairPlace } from '../crosshair';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
 import type { AxisScale, AxisSide, AxisValues, ChartAxis, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartSeries } from '../model';
+import { motionRefusal, type ChartMotion } from '../motion';
 import { defined, elementAt } from '../must';
 import { firstBy, roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
@@ -72,6 +73,7 @@ import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
 import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
 import { SketchPad } from './sketch-pad';
 import { updateMarkup } from './update-drawing';
+import { ChartMover, partsBetween, partsUncovered } from './chart-motion';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableContent } from './table-block';
 
@@ -189,6 +191,11 @@ export interface ChartOptions {
      * definition changes again, and the tooltip says what a changed value was.
      */
     readonly marksUpdates?: boolean;
+    /**
+     * Has the chart's marks move from what they said to what they say when its values change (ADR-0963); absent, nothing moves. The axes, and everything written,
+     * are those of the new values from the first frame. A reader who asked their system for less motion sees none.
+     */
+    readonly motion?: ChartMotion;
     /** What the user has drawn on it (ADR-0942), taken back from `onSketchesChanged`; nothing unless given. One that has no place on the chart is counted in the Notes. */
     readonly sketches?: readonly Sketch[];
     /**
@@ -438,6 +445,10 @@ export class ChartElement {
     // Where the pointer that holds the press was last, and what the last update brought or changed (ADR-0938), with what is drawn of it.
     #pressedTo: Pointer | null = null;
     #updated: UpdatedPoints = noneUpdated;
+    // What is on its way (ADR-0963), whether the chart has drawn a value yet, and the parts last drawn between two charts.
+    readonly #mover: ChartMover;
+    #hasDrawn = false;
+    #between: { readonly built: Built; readonly share: number; readonly parts: readonly DrawingPart[] } | null = null;
     #updatedDrawn: { readonly built: Built; readonly points: UpdatedPoints; readonly parts: ReadonlyMap<string, DrawingPart> } | null = null;
     #lastCell = '';
     // The selection's gestures (ADR-0935): the box being drawn, whether the press adds to what is chosen, and whether Select points is on.
@@ -635,11 +646,13 @@ export class ChartElement {
             });
         }
         this.#unlisten = unlisten;
+        this.#mover = new ChartMover({ root, draw: () => { this.#paintMoving(); }, rest: () => { this.#paintStage(); } });
         this.#take(this.#options);
         this.#builtFrom = this.#inputs();
         this.#built = this.#layout();
         this.#see();
         this.#version = 1;
+        this.#openFirst();
         // A chart its Chrome cannot draw is not made: what it attached is taken back, and the error thrown on.
         try {
             this.#takeSync();
@@ -677,6 +690,10 @@ export class ChartElement {
         const moved = carried !== this.#selected;
         this.#selected = carried;
         this.#rebuild(press);
+        if (definition !== this.#options.definition && this.#hasDrawn) {
+            this.#mover.change(definition, this.#options.definition, this.#options.motion, this.#scene.panels.some(p => [p.left, p.right].some(axis => axis?.logarithmic === true)));
+        }
+        this.#openFirst();
         this.#takeSync();
         this.#paint();
         // The strip went from under the pointer that held it: what it came to is told.
@@ -723,6 +740,7 @@ export class ChartElement {
             return;
         }
         this.#destroyed = true;
+        this.#mover.stop();
         // A gesture that was not over is told to nobody here: the page has let the chart go.
         this.#endGesture();
         this.#sync?.leave(this.#synced);
@@ -780,12 +798,12 @@ export class ChartElement {
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
         const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
-            followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates, sketches, onSketchesChanged }: {
+            followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates, motion, sketches, onSketchesChanged }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
             readonly zoom?: unknown; readonly range?: unknown; readonly followsSeries?: unknown; readonly followedSeries?: unknown; readonly onFollowedSeriesChanged?: unknown;
-            readonly marksUpdates?: unknown; readonly sketches?: unknown; readonly onSketchesChanged?: unknown;
+            readonly marksUpdates?: unknown; readonly motion?: unknown; readonly sketches?: unknown; readonly onSketchesChanged?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -814,6 +832,10 @@ export class ChartElement {
         }
         if (marksUpdates !== undefined && typeof marksUpdates !== 'boolean') {
             throw new TypeError('An ExChart\'s marksUpdates is true or false (ADR-0938).');
+        }
+        const motionProblem = motion === undefined ? undefined : motionRefusal(motion);
+        if (motionProblem !== undefined) {
+            throw new RangeError(motionProblem);
         }
         if (followedSeries !== undefined && followedSeries !== null && typeof followedSeries !== 'string') {
             throw new TypeError('An ExChart\'s followedSeries is a series\' identity, or null for none (ADR-0931).');
@@ -1027,15 +1049,59 @@ export class ChartElement {
             ...(range?.yTo === undefined ? {} : { yTo: range.yTo }),
             ...(o.yScale === undefined ? {} : { yScale: o.yScale }),
         };
-        const scene = buildScene(definition, metrics, {
+        const scene = this.#sceneOf(definition, metrics, view);
+        const summary = chartSummary(definition, scene, this.#titled(': '), o.description);
+        return { metrics, lineHeight, fontSize: font, view, scene, summary };
+    }
+
+    #sceneOf(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView, towards?: ChartScene): ChartScene {
+        const o = this.#options;
+        return buildScene(definition, metrics, {
             view,
             ...(o.axisStyle === undefined ? {} : { style: o.axisStyle }),
             ...(o.independentScales === undefined ? {} : { independentScales: o.independentScales }),
             ...(o.legend === undefined ? {} : { legend: o.legend }),
             changeWords: this.#changeWords,
+            ...(towards === undefined ? {} : { towards: { definition: o.definition, scene: towards } }),
         });
-        const summary = chartSummary(definition, scene, this.#titled(': '), o.description);
-        return { metrics, lineHeight, fontSize: font, view, scene, summary };
+    }
+
+    // ---- On its way (ADR-0963) ----
+
+    // The first time the chart has something to draw, which `motion` may have uncovered.
+    #openFirst(): void {
+        const { definition, motion } = this.#options;
+        if (!this.#hasDrawn && definition.series.some(s => s.points.length > 0 || s.sampler !== undefined)) {
+            this.#hasDrawn = true;
+            this.#mover.open(motion);
+        }
+    }
+
+    // The parts as they are shown now: `parts` where nothing moves.
+    #partsNow(parts: readonly DrawingPart[]): readonly DrawingPart[] {
+        const { way, share } = this.#mover;
+        if (way === null) {
+            this.#between = null;
+            return parts;
+        }
+        const built = this.#built;
+        const kept = this.#between;
+        if (kept !== null && kept.built === built && kept.share === share) {
+            return kept.parts;
+        }
+        const { scene, metrics, view } = built;
+        const clip = `${this.#summaryId}-clip`;
+        const now = way === 'opening' ? partsUncovered(parts, scene, share, clip, { width: this.#width, height: this.#height })
+            : partsBetween(parts, drawingParts(this.#sceneOf(this.#mover.shown(this.#options.definition), metrics, view, scene), this.#lineHeight), scene, clip, this.#lineHeight / 2);
+        this.#between = { built, share, parts: now };
+        return now;
+    }
+
+    // One frame: the parts that moved, and nothing else.
+    #paintMoving(): void {
+        if (this.#drawn !== null) {
+            this.#partsNow(this.#drawn.parts).forEach(part => { this.#swapPart(part); });
+        }
     }
 
     get #thinnedAtSource(): boolean {
@@ -3741,7 +3807,7 @@ export class ChartElement {
         svg.classList.toggle('ex-chart-has-selection', this.#chosen.size > 0);
         // A row's colour gives way to grey where it is not chosen, a paler colour being another value (ADR-0949).
         svg.classList.toggle('ex-chart-of-rows', scene.profiles !== null);
-        const over = drawn.parts.flatMap(part => {
+        const over = this.#partsNow(drawn.parts).flatMap(part => {
             const [kind = '', ...names] = part.key.split(':');
             const name = names.join(':');
             const own = aboveMarks.has(kind) ? [chosen.get(name), updated.get(name)].filter(p => p !== undefined) : [];

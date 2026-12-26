@@ -96,6 +96,8 @@ export interface StageRoom {
     readonly visible: readonly ChartSeries[];
     readonly box: Box;
     readonly metrics: ChartMetricsResolved;
+    /** The series whose shares between the stages are written, where those are not these: the ones these are on their way to (ADR-0963). */
+    readonly partedAs?: readonly ChartSeries[] | undefined;
 }
 
 /** Stages laid out, with what the Notes say of them. */
@@ -106,7 +108,7 @@ export interface LaidStages {
 
 /** Lays Stages out as they are asked for. */
 export function layStages(room: StageRoom): LaidStages {
-    const { axis, drawing: { as, title }, visible, metrics: { lineHeight: lh, textWidth } } = room;
+    const { axis, drawing: { as, title }, visible, metrics: { lineHeight: lh, textWidth }, partedAs = visible } = room;
     const { down } = axis;
     const count = axis.labels.length;
     const runs = visible.map(s => ({ s, run: reachedIn(axis, s) }));
@@ -114,7 +116,7 @@ export function layStages(room: StageRoom): LaidStages {
     // Along the way the stages run, and across it, where the lanes and the widths are.
     const [start, length, side, breadth] = down ? [plot.y, plot.height, plot.x, plot.width] : [plot.x, plot.width, plot.y, plot.height];
     const pitch = length / Math.max(1, count);
-    const shares = runs.flatMap(({ run }) => run.flatMap(({ ofBefore }) => (ofBefore === null ? [] : [writeShare(ofBefore)])));
+    const shares = partedAs.flatMap(s => reachedIn(axis, s).flatMap(({ ofBefore }) => (ofBefore === null ? [] : [writeShare(ofBefore)])));
     const wanted = shares.length === 0 ? 0 : down ? lined * lh : greatest(shares.map(textWidth)) + lh / 2;
     const isShared = wanted > 0 && pitch - Math.max(wanted, pitch * usualJoin) >= lh * lined;
     const join = isShared ? Math.max(wanted, pitch * usualJoin) : pitch * bareJoin;

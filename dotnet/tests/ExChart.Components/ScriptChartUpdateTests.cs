@@ -223,4 +223,23 @@ public class ScriptChartUpdateTests : BunitContext
         cut.Render(ps => ps.Add(c => c.MarksUpdates, false));
         Assert.False(Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("marksUpdates").GetBoolean());
     }
+
+    [Fact] // ADR-0963: a chart moves only where the page says so, and as it says
+    public void How_a_chart_moves_crosses()
+    {
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Line(P(0, 1))));
+        Assert.Equal(JsonValueKind.Null, Parsed(Assert.Single(_module.Invocations["attachChart"]).Arguments[2]).GetProperty("options").GetProperty("motion").ValueKind);
+        cut.Render(ps => ps.Add(c => c.Motion, new ChartMotion()));
+        Assert.Equal("""{"duration":400,"opening":false}""", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("motion").GetRawText());
+        cut.Render(ps => ps.Add(c => c.Motion, new ChartMotion { Duration = TimeSpan.FromMilliseconds(250), Opening = true }));
+        Assert.Equal("""{"duration":250,"opening":true}""", Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("motion").GetRawText());
+    }
+
+    [Fact] // ADR-0963: a change takes above 0 and at most five seconds
+    public void How_long_a_change_takes_has_its_ends()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChartMotion { Duration = TimeSpan.Zero });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChartMotion { Duration = TimeSpan.FromMilliseconds(5001) });
+        Assert.Equal(TimeSpan.FromSeconds(5), new ChartMotion { Duration = TimeSpan.FromSeconds(5) }.Duration);
+    }
 }

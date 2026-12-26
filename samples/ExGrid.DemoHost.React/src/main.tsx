@@ -25,6 +25,7 @@ import { ChartWalk } from './pages/chart-walk';
 import { ChartGauge } from './pages/chart-gauge';
 import { ChartMap } from './pages/chart-map';
 import { ChartPolar } from './pages/chart-polar';
+import { ChartMotionPage } from './pages/chart-motion';
 import { ChartTasks } from './pages/chart-tasks';
 import { ChartGroups } from './pages/chart-groups';
 import { ChartBridge } from './pages/chart-bridge';
@@ -121,6 +122,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'chart-gauge': ChartGauge,
     'chart-map': ChartMap,
     'chart-polar': ChartPolar,
+    'chart-motion': ChartMotionPage,
     'chart-tasks': ChartTasks,
     'chart-nodes': ChartNodes,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
