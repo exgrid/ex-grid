@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
 import type { CellBar, CellIcon, CellMark } from '../src/cells/cell-drawing';
+import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridOptions } from '../src/dom/grid-view';
 import { GridSource } from '../src/source/grid-source';
@@ -120,6 +121,44 @@ describe('a Cell Icon', () => {
         };
         const [plain, iconed] = [await widthOf(() => ({})), await widthOf((_, column) => (column === auto ? { icon: up } : {}))];
         expect(iconed - plain).toBe(20);
+    });
+
+    it('ADR-0771 section 3, ADR-0016: and the widest number of an Auto column fits it, whatever the font\'s widths are', async () => {
+        // Widths of a face in fractions of a pixel, which the room added to one and taken off again would not leave whole.
+        const auto: GridColumn<Line> = { name: 'Amount', type: 'number', value: line => line.amount };
+        for (const digitWidthPx of [7.861, 7.8640625, 7.9, 8.047, 8.1, 8.2, 8.3]) {
+            for (const widest of [12345678, 123456789, 1234567890, 12345678901, 123456789012]) {
+                const { root } = gridOf((_, column) => (column === auto ? { icon: up } : {}), {
+                    columns: [desk, auto], cellMetrics: new CellTextMetrics({ digitWidthPx, cellHorizontalPaddingPx: 8 }),
+                    source: GridSource.from([{ id: '1', desk: 'Credit', amount: widest }], { rowKey: line => line.id }),
+                });
+                await painted();
+                expect(cellAt(root, 0, 1).textContent, `${String(widest)} at ${String(digitWidthPx)}`).toBe(String(widest));
+            }
+        }
+    });
+
+    it('ADR-0771 section 3, ADR-0016: in a column narrower than what stands beside the number, the number is ####', async () => {
+        const narrow: GridColumn<Line> = { ...amount, width: 40 };
+        const { root } = gridOf((_, column) => (column === narrow ? { icon: up } : {}), {
+            columns: [desk, narrow], cellLayout: (_, column) => (column === narrow ? { indentPx: 30 } : undefined),
+        });
+        await painted();
+        expect(cellAt(root, 0, 1).querySelector('.ex-hashes')).not.toBeNull();
+        expect(cellAt(root, 0, 1).getAttribute('aria-label')).toBe('5, up arrow');
+    });
+
+    it('ADR-0771 section 3, ADR-0016: a cell narrower than what stands beside its text keeps its width, its padding cut to it', async () => {
+        const narrow: GridColumn<Line> = { ...amount, width: 40 };
+        const paddings = async (extra: Partial<GridOptions<Line>>): Promise<string[]> => {
+            const { root } = gridOf((_, column) => (column === narrow ? { icon: up } : {}), { columns: [desk, narrow], ...extra });
+            await painted();
+            const { paddingLeft, paddingRight } = cellAt(root, 0, 1).style;
+            return [paddingLeft, paddingRight];
+        };
+        // The icon's 20 and the padding's 16 fit in 40 pixels; a button's 22 beside them do not.
+        expect(await paddings({})).toEqual(['', '']);
+        expect(await paddings({ cellButton: (_, column) => (column === narrow ? { label: 'Choose' } : undefined), onCellButtonPress: () => { /* none is pressed here */ } })).toEqual(['10px', '30px']);
     });
 
     it('ADR-0771 section 3: beside no text it stands where the text would, and the value is still told', async () => {

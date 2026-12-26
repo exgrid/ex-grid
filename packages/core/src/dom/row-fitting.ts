@@ -11,7 +11,7 @@ import { textOf } from '../cells/display-text';
 import type { GridRowFit, GridRowFitTerms } from '../source/row-fit';
 import { textGeometryOf } from '../text-geometry';
 import { finitePositive } from '../viewport/checks';
-import type { CellPaint, GridVerticalAlign } from './cell-paint';
+import { indentWithin, type CellPaint, type GridVerticalAlign } from './cell-paint';
 import type { CellWidths } from './cell-widths';
 import type { GridColumn, ResolvedColumn } from './grid-column';
 
@@ -302,8 +302,9 @@ export class RowFitting<Row> implements GridRowFit<Row> {
         const button = cellButton?.(row, column);
         const togglePx = this.#toggle?.column === column.name ? this.#toggle.levelPx * (1 + this.#toggle.depthOf(row)) : 0;
         // A Cell Button beside its cell takes no room of it (ADR-0774).
-        const roomPx = columnRoomPx - togglePx - (button === undefined || button.atFocus === true ? 0 : this.#buttonPx)
-            - (appearance?.icon === undefined ? 0 : this.#iconPx) - this.#cellPaint.indentPxOf(row, column, layout);
+        const unindentedPx = columnRoomPx - togglePx - (button === undefined || button.atFocus === true ? 0 : this.#buttonPx)
+            - (appearance?.icon === undefined ? 0 : this.#iconPx);
+        const roomPx = unindentedPx - indentWithin(this.#cellPaint.indentPxOf(row, column, layout), unindentedPx + edgePx, this.#given.cellMetrics.fullWidthPx);
         const text = paintedText?.(row, column, roomPx, metrics) ?? plain;
         // A text that fills its cell from edge to edge is one line (ADR-0830).
         return typeof text === 'string' ? { text, roomPx, metrics, vertical, lines } : undefined;

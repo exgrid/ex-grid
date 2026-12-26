@@ -121,6 +121,29 @@ describe('Where a cell\'s text is placed in it (ADR-0873)', () => {
         expect(cellAt(root, 0, 2).textContent).toMatch(/^#+$/u);
     });
 
+    it('ADR-0873 / ADR-0016: an indent wider than its column leaves a text an em to show that it is cut in, and a number none', async () => {
+        const deep = { indentPx: 200 };
+        const { root, view } = grid(sourceOf([note(0, 'aaaa', { b: 'aa bb', n: 1 }), note(1, 'aaaa', { b: 'aa bb', n: 1 })]), { A0: deep, B0: { ...deep, wrap: true }, N0: deep }, {
+            onEdit: () => { /* nothing is committed here */ },
+        });
+        await painted();
+        const em = 14; // the grid's own font's
+        const kept = `${String(117 - 16 - em)}px`;
+        const indents = [0, 1, 2].map(column => ['--ex-indent-left', '--ex-indent-right'].map(name => cellAt(root, 0, column).style.getPropertyValue(name)));
+        // A number's indent is left out where its cell shows ####, which says nothing of where the number would stand.
+        expect(indents).toEqual([[kept, ''], [kept, ''], ['', '']]);
+        expect(cellAt(root, 0, 0).textContent).toBe('aaaa');
+        expect(cellAt(root, 0, 2).textContent).toMatch(/^#+$/u);
+        expect(cellAt(root, 0, 2).getAttribute('aria-label')).toBe('1');
+        // The lines are broken in the room the indent leaves: a character on each.
+        expect(cellAt(root, 0, 1).textContent.split('\n').slice(0, 2)).toEqual(['a', 'a']);
+        // The field over the cell stands at the same indent.
+        root.focus();
+        view.placeSelection(selectionRange(0, 0, 1, 1), cell(0, 0), view.readView().rowSequenceVersion);
+        await painted();
+        expect(q(root, '.ex-key-field').style.paddingLeft).toBe(`${String(117 - 8 - em)}px`);
+    });
+
     it('ADR-0873 / ADR-0016: Size to fit and an Auto width make room for the indent', async () => {
         const widths: number[] = [];
         const { root } = grid(sourceOf([note(0, 'aaaa bbbb')]), { A: { indentPx: 30 }, N: { indentPx: 30 } }, {

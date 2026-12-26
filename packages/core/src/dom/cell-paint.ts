@@ -62,6 +62,14 @@ export interface CellLayout {
     readonly centerTo: string | undefined;
 }
 
+/**
+ * The indent a text is painted at where its column leaves it `roomPx`, whatever else stands beside it taken off (ADR-0873's note
+ * of 2026-12-25): its own, or as much of it as leaves an em, `emPx`, where the sign that the text is cut can stand.
+ */
+export function indentWithin(indentPx: number, roomPx: number, emPx: number): number {
+    return Math.max(0, Math.min(indentPx, roomPx - emPx));
+}
+
 const plainLayout: CellLayout = Object.freeze({ wrap: undefined, vertical: 'top', indentPx: 0, centerTo: undefined });
 
 /** The per-cell declarations of a grid's options. */
