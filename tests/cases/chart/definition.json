@@ -76,6 +76,37 @@
       "throws": "chartRefused"
     },
     {
+      "name": "ADR-0251: two points at one position are in order, and the refusal says there are two",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' has two points at position 1, and a series holds one value a position."
+    },
+    {
       "name": "ADR-0251: a position that is no number breaks the order, and the refusal names it",
       "definition": {
         "axis": {

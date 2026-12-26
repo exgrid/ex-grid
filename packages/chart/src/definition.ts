@@ -1086,8 +1086,12 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750); a
         // Change's walk takes them in the axis' order (ADR-0751).
         for (let i = 1; i < s.points.length && s.kind !== 'observation' && s.kind !== 'profile' && s.kind !== 'stage' && !standsBeside(s); i++) {
-            if (!(elementAt(s.points, i - 1).x < elementAt(s.points, i).x)) {
-                throw new ChartRefusedError(`'${s.name}' has its points out of order at position ${roundTrip(elementAt(s.points, i).x)}; a line joins only neighbours, so the order must be the data's.`);
+            const [before, x] = [elementAt(s.points, i - 1).x, elementAt(s.points, i).x];
+            if (before === x) {
+                throw new ChartRefusedError(`'${s.name}' has two points at position ${roundTrip(x)}, and a series holds one value a position.`);
+            }
+            if (!(before < x)) {
+                throw new ChartRefusedError(`'${s.name}' has its points out of order at position ${roundTrip(x)}; a line joins only neighbours, so the order must be the data's.`);
             }
         }
         if (s.kind === 'priceRange') {

@@ -3718,6 +3718,7 @@
               "stacked": false,
               "paired": false,
               "byColour": false,
+              "unjoined": false,
               "hidden": false,
               "box": {
                 "x": 8,
@@ -3739,6 +3740,7 @@
               "stacked": false,
               "paired": false,
               "byColour": false,
+              "unjoined": false,
               "hidden": false,
               "box": {
                 "x": 83,

@@ -471,9 +471,9 @@ function areasMarkup(piece: SeriesPiece, down: boolean): string {
         path('ex-chart-area', d(false)) + path('ex-chart-area ex-chart-area-forecast', d(true)));
 }
 
-// A series' swatch, a line and a half of text wide from `x`: its line with its marker, a bar's box (ADR-0750), an area under its line (ADR-0900), or a
+// A series' swatch, a line and a half of text wide from `x`: its line with its marker, the marker alone where nothing joins its points (ADR-0290), a bar's box (ADR-0750), an area under its line (ADR-0900), or a
 // total, a rise and a fall beside one another (ADR-0751).
-function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean; readonly paired: boolean }, x: number, mid: number, lineHeight: number): string {
+function swatchMarkup({ kind, look, stacked, paired, unjoined }: { readonly kind: SeriesKind; readonly look: SeriesLook; readonly stacked: boolean; readonly paired: boolean; readonly unjoined: boolean }, x: number, mid: number, lineHeight: number): string {
     const width = lineHeight * 1.5;
     if (stacked) {
         const half = lineHeight * 0.3;
@@ -513,7 +513,7 @@ function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKi
     }
     const line = element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]]);
     // A row's line has a value on each scale and no marker (ADR-0949).
-    return kind === 'profile' ? line : line
+    return kind === 'profile' ? line : (unjoined ? '' : line)
         + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
 }
 
@@ -1111,7 +1111,7 @@ export function tooltipMarkup(reading: ChartReading | null, current: string | nu
     let out = element('div', [['class', 'ex-chart-tooltip-position']], escapeText(reading.position));
     for (const line of reading.lines) {
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
-            line.cell === null ? swatchMarkup(line, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, line.kind, lh));
+            line.cell === null ? swatchMarkup({ ...line, unjoined: line.kind === 'observation' }, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, line.kind, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
         out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}${line.id === current && reading.lines.length > 1 ? ' ex-chart-tooltip-current' : ''}`], ['data-series', line.id]],
             swatch

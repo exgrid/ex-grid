@@ -1492,6 +1492,7 @@ export interface LegendEntry {
     readonly name: string;
     readonly paired: boolean;
     readonly stacked: boolean;
+    readonly unjoined: boolean;
 }
 
 // @public

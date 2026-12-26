@@ -62,6 +62,23 @@
       ]
     },
     {
+      "name": "ADR-0290: a legend entry is of marks nothing joins, but where their Interpolated curve shares it",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {"id": "rate", "name": "Rate", "kind": "level", "points": [[0, 1], [10, 3]]},
+          {"id": "trades", "name": "Trades", "kind": "observation", "points": [[2, 2], [8, 1]]},
+          {"id": "quotes", "name": "Quotes", "kind": "observation", "points": [[1, 2], [9, 2.5]], "keys": {"colour": "quotes"}},
+          {"id": "curve", "name": "Curve", "kind": "level", "points": [[1, 2], [9, 2.5]], "interpolated": true, "keys": {"colour": "quotes"}}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 320}},
+      "expect": [
+        {"at": "panels.0.legend", "map": "id", "is": ["rate", "trades", "quotes"]},
+        {"at": "panels.0.legend", "map": "unjoined", "is": [false, true, false]}
+      ]
+    },
+    {
       "name": "ADR-0290: a missing value is no point, never a point at zero",
       "definition": {
         "axis": {

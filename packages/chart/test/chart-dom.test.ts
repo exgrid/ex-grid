@@ -1195,6 +1195,26 @@ describe('createChart', () => {
         expect(q(root, '.ex-chart-tooltip').textContent).toBe('3Exposure4no Limit');
     });
 
+    it('ADR-0290: a series nothing joins has its marker alone in the legend and the tooltip, and a line beside it only with its Interpolated curve', () => {
+        const keys = { colour: 'quotes' };
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'rate', name: 'Rate', kind: 'level', points: [{ x: 0, y: 1 }, { x: 10, y: 3 }] },
+                { id: 'trades', name: 'Trades', kind: 'observation', points: [{ x: 2, y: 2 }, { x: 10, y: 3 }] },
+                { id: 'quotes', name: 'Quotes', kind: 'observation', points: [{ x: 1, y: 2 }, { x: 9, y: 2.5 }], keys },
+                { id: 'curve', name: 'Curve', kind: 'level', points: [{ x: 1, y: 2 }, { x: 9, y: 2.5 }], interpolated: true, keys },
+            ],
+        }) });
+        // The series whose swatch has its marker, and of those the ones with a line.
+        const swatches = (entry: string): readonly (readonly (string | null | undefined)[])[] => ['.ex-chart-markers', '.ex-chart-path']
+            .map(part => [...root.querySelectorAll(`${entry} ${part}`)].map(e => e.closest(entry)?.getAttribute('data-series')));
+        expect(swatches('.ex-chart-legend-entry')).toEqual([['rate', 'trades', 'quotes'], ['rate', 'quotes']]);
+        // The last trade stands at the plot's top right corner.
+        pointer('pointermove', at(root, 1, 0));
+        expect(swatches('.ex-chart-tooltip-line')).toEqual([['trades'], []]);
+    });
+
     it('ADR-0908, CH-57: Spans are two paths, or three where their ends have names, however many there are, and so are their swatches', () => {
         const years = { from: '2025', to: '2026' };
         const range = mount({ definition: between(3) }).root;

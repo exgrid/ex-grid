@@ -107,6 +107,8 @@ export interface LegendEntry {
     readonly paired: boolean;
     /** Whether its lines take their colour from a column and none is drawn in its own (ADR-0949), whose swatch has none either: it would be read as a value of the key. */
     readonly byColour: boolean;
+    /** Whether it is of marks nothing joins, whose swatch is the marker alone: Observations (ADR-0290), unless their Interpolated curve shares the entry (ADR-0257). */
+    readonly unjoined: boolean;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -1267,8 +1269,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         for (const { item, box } of places) {
             if (item.role === undefined) {
                 const { series: s } = item;
-                const allHidden = definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id));
-                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, byColour: false, hidden: allHidden, box }));
+                const sharing = definition.series.filter(o => keyOf(o) === keyOf(s));
+                const allHidden = sharing.every(o => !visibleIds.has(o.id));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, byColour: false, unjoined: sharing.every(o => o.kind === 'observation'), hidden: allHidden, box }));
             } else {
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
@@ -1428,7 +1431,7 @@ const entryAs = (kind: SeriesKind, { series }: ChartDefinition, keys: ReadonlyMa
             return [];
         }
         const key = defined(keys.get(item.series.id), item.series.id);
-        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
+        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: (kind === 'profile' || kind === 'part') && item.series.colourBy !== undefined, unjoined: kind === 'observation', hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
     };
 
 // What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.

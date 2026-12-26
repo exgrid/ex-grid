@@ -571,8 +571,12 @@ public sealed record ChartDefinition
             // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750);
             // a Change's walk takes them in the axis' order (ADR-0751).
             for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Profile or SeriesKind.Stage) && !Bars.Beside(s); i++)
+            {
+                if (s.Points[i - 1].X == s.Points[i].X)
+                    throw new ChartRefusedException($"'{s.Name}' has two points at position {s.Points[i].X}, and a series holds one value a position.");
                 if (!(s.Points[i - 1].X < s.Points[i].X))
                     throw new ChartRefusedException($"'{s.Name}' has its points out of order at position {s.Points[i].X}; a line joins only neighbours, so the order must be the data's.");
+            }
             if (s.Kind == SeriesKind.PriceRange)
             {
                 if (Axis.Values != AxisValues.Dates)

@@ -905,8 +905,16 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 if (item.Role is { } role)
                     changeKey.Add(new ChangeKeyEntry(role, item.Name, item.Series is { } only ? looks[only.Id] : null, box));
                 else if (item.Series is { } s)
-                    entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id],
-                        definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)), box) { Kind = s.Kind, Stacked = StackedAreas.Is(s), Paired = s.Ends is not null });
+                {
+                    var sharing = definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).ToList();
+                    entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id], sharing.All(o => !visible.Contains(o)), box)
+                    {
+                        Kind = s.Kind,
+                        Stacked = StackedAreas.Is(s),
+                        Paired = s.Ends is not null,
+                        Unjoined = sharing.All(o => o.Kind == SeriesKind.Observation),
+                    });
+                }
             panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), TotalLines = totalLines.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList(), ReferenceLines = referenceLines, EventStems = eventStems, EventRings = eventRings, EventFrames = eventFrames });
         }
 
@@ -1030,7 +1038,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A series' entry in the legend with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
     private static LegendEntry EntryAs(SeriesKind kind, ChartSeries s, Box box, ChartDefinition definition, Dictionary<string, string> keys, IReadOnlyDictionary<string, SeriesLook> looks, HashSet<string> visible) =>
-        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind is SeriesKind.Profile or SeriesKind.Part && s.ColourBy is not null };
+        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind is SeriesKind.Profile or SeriesKind.Part && s.ColourBy is not null, Unjoined = kind == SeriesKind.Observation };
 
     // What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.
     private sealed record FramedPieces(List<ChartSeries> Visible, IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat, double From, double To, Box Box,
