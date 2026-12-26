@@ -43,8 +43,9 @@ internal enum CsvFault
 /// keeps only where each field lies, so no text is made; a record cut short by the end of the bytes
 /// at hand is cut again, from its start, once more bytes have come.
 /// <para>
-/// The separator, CR, LF and the quote are ASCII, and in UTF-8 and Shift-JIS no byte of a multi-byte
-/// character is any of them, so the bytes are cut without decoding them.
+/// The separator, CR, LF and the quote are ASCII, so the bytes are cut without decoding them. In UTF-8 no
+/// byte of a multi-byte character is any of them. In Shift-JIS the second byte of a character may be a
+/// pipe's, and none of the others': there a pipe is told from such a byte by the bytes before it.
 /// </para>
 /// </summary>
 internal sealed class CsvTokenizer
@@ -59,7 +60,13 @@ internal sealed class CsvTokenizer
     /// <summary>A quoted field holds a doubled quote, which stands for one.</summary>
     public const byte Doubled = 2;
 
+    /// <summary>The lowest byte the second byte of a Shift-JIS character may be, <c>@</c>.</summary>
+    private const byte FirstAsciiTrailByte = 0x40;
+
     private readonly byte separator;
+
+    /// <summary>Whether a byte equal to the separator may be the second of a character: a pipe in Shift-JIS.</summary>
+    private readonly bool separatorTrails;
 
     /// <summary>For each byte: whether it ends an unquoted field (1) or may not stand in one (2).</summary>
     private readonly byte[] stops = new byte[256];
@@ -79,9 +86,10 @@ internal sealed class CsvTokenizer
     /// <summary>The fields held: those of the records appended since <see cref="Clear"/>.</summary>
     private int held;
 
-    public CsvTokenizer(byte separator)
+    public CsvTokenizer(byte separator, CsvEncoding encoding)
     {
         this.separator = separator;
+        separatorTrails = encoding.HasAsciiTrailBytes && separator >= FirstAsciiTrailByte;
         separatorVector = Vector128.Create(separator);
         stops[separator] = 1;
         stops[Cr] = 1;
@@ -241,44 +249,50 @@ internal sealed class CsvTokenizer
                 flag = 0;
                 start = p;
                 var q = p;
-                var found = false;
-                if (Vector128.IsHardwareAccelerated)
+                while (true)
                 {
-                    // The stops left in the block the field begins in, when one was compared already.
-                    var offset = q - blockAt;
-                    if ((uint)offset < (uint)Vector128<byte>.Count)
+                    var found = false;
+                    if (Vector128.IsHardwareAccelerated)
                     {
-                        var left = blockStops >> offset;
-                        if (left != 0)
+                        // The stops left in the block the field begins in, when one was compared already.
+                        var offset = q - blockAt;
+                        if ((uint)offset < (uint)Vector128<byte>.Count)
                         {
-                            q += BitOperations.TrailingZeroCount(left);
-                            found = true;
+                            var left = blockStops >> offset;
+                            if (left != 0)
+                            {
+                                q += BitOperations.TrailingZeroCount(left);
+                                found = true;
+                            }
+                            else
+                            {
+                                q = blockAt + Vector128<byte>.Count;
+                            }
                         }
-                        else
+                        while (!found && q + Vector128<byte>.Count <= end)
                         {
-                            q = blockAt + Vector128<byte>.Count;
+                            var bytes = Vector128.LoadUnsafe(ref origin, (nuint)q);
+                            var hits = (Vector128.Equals(bytes, separatorVector) | Vector128.Equals(bytes, crVector)
+                                | Vector128.Equals(bytes, lfVector) | Vector128.Equals(bytes, quoteVector)).ExtractMostSignificantBits();
+                            if (hits != 0)
+                            {
+                                blockAt = q;
+                                blockStops = hits;
+                                q += BitOperations.TrailingZeroCount(hits);
+                                found = true;
+                                break;
+                            }
+                            q += Vector128<byte>.Count;
                         }
                     }
-                    while (!found && q + Vector128<byte>.Count <= end)
+                    if (!found)
                     {
-                        var bytes = Vector128.LoadUnsafe(ref origin, (nuint)q);
-                        var hits = (Vector128.Equals(bytes, separatorVector) | Vector128.Equals(bytes, crVector)
-                            | Vector128.Equals(bytes, lfVector) | Vector128.Equals(bytes, quoteVector)).ExtractMostSignificantBits();
-                        if (hits != 0)
-                        {
-                            blockAt = q;
-                            blockStops = hits;
-                            q += BitOperations.TrailingZeroCount(hits);
-                            found = true;
-                            break;
-                        }
-                        q += Vector128<byte>.Count;
+                        while (q < end && stop[data[q]] == 0)
+                            q++;
                     }
-                }
-                if (!found)
-                {
-                    while (q < end && stop[data[q]] == 0)
-                        q++;
+                    if (!separatorTrails || q >= end || data[q] != separator || !IsTrailByte(data, start, q))
+                        break;
+                    q++;
                 }
                 if (q < end && data[q] == Quote)
                     return Fault(CsvFault.QuoteInside, q, fields);
@@ -322,6 +336,19 @@ internal sealed class CsvTokenizer
             next = p + 1;
             return Done(fields, breaks);
         }
+    }
+
+    /// <summary>
+    /// Whether the byte at <paramref name="at"/> is the second of a Shift-JIS character, in a field that begins
+    /// at <paramref name="from"/>. A byte that cannot begin a character of two ends one, so the bytes in a row
+    /// before this one that could begin one pair up from there, and an odd one left over takes this byte.
+    /// </summary>
+    private static bool IsTrailByte(ReadOnlySpan<byte> data, int from, int at)
+    {
+        var lead = at;
+        while (lead > from && data[lead - 1] is (>= 0x81 and <= 0x9F) or (>= 0xE0 and <= 0xFC))
+            lead--;
+        return ((at - lead) & 1) == 1;
     }
 
     private CutResult Done(int fields, int breaks)

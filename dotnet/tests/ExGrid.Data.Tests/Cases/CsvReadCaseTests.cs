@@ -142,6 +142,7 @@ public class CsvReadCaseTests
                     "comma" => CsvSeparator.Comma,
                     "tab" => CsvSeparator.Tab,
                     "semicolon" => CsvSeparator.Semicolon,
+                    "pipe" => CsvSeparator.Pipe,
                     var other => throw new InvalidOperationException($"\"{other}\" is not a separator the cases name."),
                 },
             };

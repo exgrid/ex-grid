@@ -131,6 +131,7 @@ public class CsvSuggestCaseTests
                     "comma" => CsvSeparator.Comma,
                     "tab" => CsvSeparator.Tab,
                     "semicolon" => CsvSeparator.Semicolon,
+                    "pipe" => CsvSeparator.Pipe,
                     _ => (CsvSeparator)99,
                 }
                 : null,

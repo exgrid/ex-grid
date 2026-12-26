@@ -148,7 +148,7 @@ const dateFormats: readonly DateFormat[] = dateTexts.map(text => {
     return format;
 });
 
-const separators: readonly CsvSeparator[] = ['comma', 'tab', 'semicolon'];
+const separators: readonly CsvSeparator[] = ['comma', 'tab', 'semicolon', 'pipe'];
 const encodings: readonly string[] = ['utf-8', 'shift-jis'];
 
 /** A non-empty field of a column, with its row among the records it was taken from, from one. */
@@ -203,7 +203,7 @@ export async function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, op
     const { culture } = settings;
     const fileMarks: CsvMark[] = [];
 
-    const separator = settings.separator ?? detect(bytes, eof, records, culture, fileMarks);
+    const separator = settings.separator ?? detect(bytes, eof, records, encoding, culture, fileMarks);
     const cut = recordsOf(bytes, separatorCode(separator), eof, records, encoding);
     if (cut.length === 0) throw new SnapshotError('The file is empty, so no Schema can be suggested.');
     // What the header row's test proposed for each column below the first record, which is the data's when it
@@ -286,7 +286,7 @@ function check(options: CsvSuggestionOptions): Settings {
         throw new TypeError(`The encoding ${JSON.stringify(encoding)} is not one a CSV is read in: 'utf-8' or 'shift-jis'.`);
     }
     if (separator !== undefined && !separators.includes(separator)) {
-        throw new TypeError(`The separator ${JSON.stringify(separator)} is not one a CSV is read with: a comma, a tab or a semicolon.`);
+        throw new TypeError(`The separator ${JSON.stringify(separator)} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.`);
     }
     if (hasHeader !== undefined && typeof hasHeader !== 'boolean') {
         throw new TypeError(`Whether the file has a header row is true or false, not ${JSON.stringify(hasHeader)}.`);
@@ -354,12 +354,12 @@ const lenientUtf8 = new TextDecoder('utf-8', { ignoreBOM: true });
  * several do, the one whose fields read best as numbers and dates is suggested, then the culture's list
  * separator, and the file is marked.
  */
-function detect(bytes: Uint8Array, eof: boolean, records: number, culture: string | undefined, marks: CsvMark[]): CsvSeparator {
+function detect(bytes: Uint8Array, eof: boolean, records: number, encoding: CsvEncoding, culture: string | undefined, marks: CsvMark[]): CsvSeparator {
     const even: { readonly separator: CsvSeparator; readonly typed: number }[] = [];
     const uneven: { readonly separator: CsvSeparator; readonly alike: number }[] = [];
     let anySplit = false;
     for (const candidate of separators) {
-        const widths = widthsOf(bytes, separatorCode(candidate), eof, records);
+        const widths = widthsOf(bytes, separatorCode(candidate), eof, records, encoding);
         if (widths === undefined || widths.counts.length === 0) continue;
         const { counts } = widths;
         anySplit ||= counts.some(count => count > 1);
@@ -393,8 +393,9 @@ function detect(bytes: Uint8Array, eof: boolean, records: number, culture: strin
 
 /** The number of fields of each record of the sample cut at `separator`, and how many fields after the first
  * record read as a number, a date or a Boolean; `undefined` when a record breaks RFC 4180 under it. */
-function widthsOf(bytes: Uint8Array, separator: number, eof: boolean, records: number): { readonly counts: number[]; readonly typed: number } | undefined {
-    const tokenizer = new Tokenizer(bytes, separator, eof);
+function widthsOf(bytes: Uint8Array, separator: number, eof: boolean, records: number,
+    encoding: CsvEncoding): { readonly counts: number[]; readonly typed: number } | undefined {
+    const tokenizer = new Tokenizer(bytes, separator, encoding, eof);
     const counts: number[] = [];
     let typed = 0;
     let pos = 0;
@@ -418,7 +419,7 @@ function widthsOf(bytes: Uint8Array, separator: number, eof: boolean, records: n
 
 /** The sample's records, each field decoded strictly; a record cut short by the end of the sample is left out. */
 function recordsOf(bytes: Uint8Array, separator: number, eof: boolean, records: number, encoding: CsvEncoding): string[][] {
-    const tokenizer = new Tokenizer(bytes, separator, eof);
+    const tokenizer = new Tokenizer(bytes, separator, encoding, eof);
     const decoding = new Decoding(encoding);
     const result: string[][] = [];
     let pos = 0;
@@ -791,6 +792,7 @@ function shown(separator: CsvSeparator): string {
         case 'comma': return 'a comma';
         case 'tab': return 'a tab';
         case 'semicolon': return 'a semicolon';
+        case 'pipe': return 'a pipe';
         default: return separator satisfies never;
     }
 }

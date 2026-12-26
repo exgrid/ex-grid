@@ -243,7 +243,7 @@ export interface CsvSchema {
 }
 
 // @public
-export type CsvSeparator = 'comma' | 'tab' | 'semicolon';
+export type CsvSeparator = 'comma' | 'tab' | 'semicolon' | 'pipe';
 
 // @public
 export interface CsvSuggestion {

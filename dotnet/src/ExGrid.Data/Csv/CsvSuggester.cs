@@ -67,7 +67,7 @@ internal static class CsvSuggester
 
     private static readonly DateFormat[] DateFormats = [.. DateTexts.Select(f => new DateFormat(f, CultureInfo.InvariantCulture))];
 
-    private static readonly CsvSeparator[] Separators = [CsvSeparator.Comma, CsvSeparator.Tab, CsvSeparator.Semicolon];
+    private static readonly CsvSeparator[] Separators = [CsvSeparator.Comma, CsvSeparator.Tab, CsvSeparator.Semicolon, CsvSeparator.Pipe];
 
     public static async ValueTask<CsvSuggestion> SuggestAsync(Stream stream, CsvSuggestionOptions options, CancellationToken cancellationToken)
     {
@@ -75,7 +75,7 @@ internal static class CsvSuggester
         if (options.Encoding is null)
             throw new ArgumentException("The suggestion's options declare no encoding.", nameof(options));
         if (options.Separator is { } declared && !Enum.IsDefined(declared))
-            throw new ArgumentException($"The separator {(int)declared} is not one a CSV is read with: a comma, a tab or a semicolon.", nameof(options));
+            throw new ArgumentException($"The separator {(int)declared} is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.", nameof(options));
         cancellationToken.ThrowIfCancellationRequested();
 
         var (sample, eof) = await SampleAsync(stream, options.Rows + 1, cancellationToken).ConfigureAwait(false);
@@ -84,7 +84,7 @@ internal static class CsvSuggester
         var culture = HeldCulture.Of(options.Culture ?? CultureInfo.InvariantCulture);
         var fileMarks = new List<CsvMark>();
 
-        var separator = options.Separator ?? Detect(bytes.Span, eof, options.Rows + 1, culture, fileMarks);
+        var separator = options.Separator ?? Detect(bytes.Span, eof, options.Rows + 1, encoding, culture, fileMarks);
         var records = Records(bytes.Span, Byte(separator), eof, options.Rows + 1, encoding);
         if (records.Count == 0)
             throw new SnapshotException("The file is empty, so no Schema can be suggested.");
@@ -180,14 +180,14 @@ internal static class CsvSuggester
     /// <summary>The separator that splits every record of the sample into the same number of fields,
     /// two or more. When several do, the one whose fields read best as numbers and dates is suggested,
     /// then the culture's list separator, and the file is marked.</summary>
-    private static CsvSeparator Detect(ReadOnlySpan<byte> bytes, bool eof, int records, CultureInfo culture, List<CsvMark> marks)
+    private static CsvSeparator Detect(ReadOnlySpan<byte> bytes, bool eof, int records, CsvEncoding encoding, CultureInfo culture, List<CsvMark> marks)
     {
         var even = new List<(CsvSeparator Separator, int Typed)>();
         var uneven = new List<(CsvSeparator Separator, int Alike)>();
         var anySplit = false;
         foreach (var candidate in Separators)
         {
-            var counts = Widths(bytes, Byte(candidate), eof, records, out var faulted, out var typed);
+            var counts = Widths(bytes, Byte(candidate), eof, records, encoding, out var faulted, out var typed);
             if (faulted || counts.Count == 0)
                 continue;
             anySplit |= counts.Exists(c => c > 1);
@@ -227,9 +227,9 @@ internal static class CsvSuggester
 
     /// <summary>The number of fields of each record of the sample cut at <paramref name="separator"/>,
     /// and how many fields after the first record read as a number, a date or a Boolean.</summary>
-    private static List<int> Widths(ReadOnlySpan<byte> bytes, byte separator, bool eof, int records, out bool faulted, out int typed)
+    private static List<int> Widths(ReadOnlySpan<byte> bytes, byte separator, bool eof, int records, CsvEncoding encoding, out bool faulted, out int typed)
     {
-        var tokenizer = new CsvTokenizer(separator);
+        var tokenizer = new CsvTokenizer(separator, encoding);
         var counts = new List<int>();
         typed = 0;
         faulted = false;
@@ -263,7 +263,7 @@ internal static class CsvSuggester
     /// the sample is left out.</summary>
     private static List<string[]> Records(ReadOnlySpan<byte> bytes, byte separator, bool eof, int records, CsvEncoding encoding)
     {
-        var tokenizer = new CsvTokenizer(separator);
+        var tokenizer = new CsvTokenizer(separator, encoding);
         var result = new List<string[]>();
         var pos = 0;
         long line = 1;
@@ -611,14 +611,16 @@ internal static class CsvSuggester
     {
         CsvSeparator.Comma => ",",
         CsvSeparator.Tab => "\t",
-        _ => ";",
+        CsvSeparator.Semicolon => ";",
+        _ => "|",
     };
 
     private static string Shown(CsvSeparator separator) => separator switch
     {
         CsvSeparator.Comma => "a comma",
         CsvSeparator.Tab => "a tab",
-        _ => "a semicolon",
+        CsvSeparator.Semicolon => "a semicolon",
+        _ => "a pipe",
     };
 
     private static string Describe(SnapshotKind kind) => kind switch

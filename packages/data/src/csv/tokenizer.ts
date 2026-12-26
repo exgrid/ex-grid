@@ -123,6 +123,24 @@ export class Decoding {
     }
 }
 
+/** The lowest byte the second byte of a Shift-JIS character may be, `@`. */
+const firstAsciiTrailByte = 0x40;
+
+/**
+ * Whether the byte at `at` is the second of a Shift-JIS character, in a field that begins at `from`. A byte that
+ * cannot begin a character of two ends one, so the bytes in a row before this one that could begin one pair up from
+ * there, and an odd one left over takes this byte.
+ */
+function isTrailByte(data: Uint8Array, from: number, at: number): boolean {
+    let lead = at;
+    while (lead > from) {
+        const b = byteAt(data, lead - 1);
+        if (!((b >= 0x81 && b <= 0x9f) || (b >= 0xe0 && b <= 0xfc))) break;
+        lead--;
+    }
+    return ((at - lead) & 1) === 1;
+}
+
 /**
  * Cuts records into fields under RFC 4180, over bytes, as ExGrid.Data's CsvTokenizer does: a field in double
  * quotes may hold the separator, a line break and a doubled quote; a record ends at CR LF, LF or CR outside
@@ -132,6 +150,8 @@ export class Decoding {
 export class Tokenizer {
     readonly #data: Uint8Array;
     readonly #separator: number;
+    /** Whether a byte equal to the separator may be the second of a character: a pipe in Shift-JIS. */
+    readonly #separatorTrails: boolean;
     /** 1 for each byte an unquoted field may end at: the separator, CR, LF, and a quote, which may not stand in it. */
     readonly #stops = new Uint8Array(256);
     /** Where each field begins in the file: a double, since a file a browser holds may be longer than 2 GiB. */
@@ -157,9 +177,10 @@ export class Tokenizer {
     /** Whether the bytes run to the end of the file: a sample's do not, so a record at its end is not cut. */
     readonly #eof: boolean;
 
-    constructor(data: Uint8Array, separator: number, eof = true) {
+    constructor(data: Uint8Array, separator: number, encoding: CsvEncoding, eof = true) {
         this.#data = data;
         this.#separator = separator;
+        this.#separatorTrails = encoding === 'shift-jis' && separator >= firstAsciiTrailByte;
         this.#eof = eof;
         for (const byte of [separator, cr, lf, quote]) this.#stops[byte] = 1;
     }
@@ -205,6 +226,7 @@ export class Tokenizer {
     append(pos: number): Cut {
         const data = this.#data;
         const separator = this.#separator;
+        const separatorTrails = this.#separatorTrails;
         // The bytes a record may take: the file's, up to the longest record read.
         const end = Math.min(data.length, pos + maxRecordBytes);
         const final = this.#eof && data.length - pos < maxRecordBytes;
@@ -257,6 +279,12 @@ export class Tokenizer {
             } else {
                 // An unquoted field runs to the separator or a line end; a quote may not stand in it.
                 while (p < end && stops[byteAt(data, p)] === 0) p++;
+                if (separatorTrails) {
+                    while (p < end && data[p] === separator && isTrailByte(data, start, p)) {
+                        p++;
+                        while (p < end && stops[byteAt(data, p)] === 0) p++;
+                    }
+                }
                 if (p < end && data[p] === quote) return this.#malformed('quoteInside', p, fieldsCut);
                 if (p >= end && !final) return 'needMore';
                 length = p - start;

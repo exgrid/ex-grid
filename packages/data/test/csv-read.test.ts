@@ -3,6 +3,7 @@
 // rather than reads differently (ADR-0064).
 import { describe, expect, it } from 'vitest';
 import { readCsvSnapshot, type CsvSchema, type SnapshotProgress } from '../src/index';
+import { elementAt } from '../src/must';
 
 const schema: CsvSchema = { columns: [{ name: 'A', kind: 'text' }, { name: 'B', kind: 'integer' }] };
 const text = 'A,B\nx,1\ny,2\n';
@@ -41,6 +42,27 @@ describe('readCsvSnapshot', () => {
         expect(reports.at(-1)).toEqual({ rows: 3000, totalRows: 3000, bytes: file.length, totalBytes: file.length });
         expect(reports.slice(0, -1).every(report => report.totalRows === undefined && report.totalBytes === file.length)).toBe(true);
         expect(reports.map(report => report.rows)).toEqual(reports.map(report => report.rows).toSorted((a, b) => a - b));
+    });
+
+    it('ADR-0064: a Shift-JIS file is cut at its pipes and never inside a character, whatever stands before one', async () => {
+        // ポ's second byte is a pipe's; ャ's two could each begin a character; ｱ is one byte above 0x7F.
+        const pieces: readonly (readonly [string, ...number[]])[] = [
+            ['ポ', 0x83, 0x7c], ['ャ', 0x83, 0x83], ['弌', 0x98, 0x9f], ['ｱ', 0xb1], ['東', 0x93, 0x8c], ['ー', 0x81, 0x5b], ['a', 0x61], ['7', 0x37],
+        ];
+        let state = 26;
+        const random = (n: number): number => {
+            state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+            return Math.floor((state / 0x1_0000_0000) * n);
+        };
+        const bytes = [0x41, 0x7c, 0x42, 0x0a];
+        const rows = Array.from({ length: 2000 }, () => ['A', 'B'].map((_, field) => {
+            const taken = Array.from({ length: random(7) }, () => elementAt(pieces, random(pieces.length)));
+            for (const [, ...of] of taken) bytes.push(...of);
+            bytes.push(field === 0 ? 0x7c : 0x0a);
+            return taken.length === 0 ? null : taken.map(([character]) => character).join('');
+        }));
+        const pipes: CsvSchema = { columns: [{ name: 'A', kind: 'text' }, { name: 'B', kind: 'text' }], separator: 'pipe', encoding: 'shift-jis' };
+        expect(values(await readCsvSnapshot(pipes, new Uint8Array(bytes)))).toEqual(rows);
     });
 
     it('ADR-0064: a cancelled read rejects with the signal\'s reason and yields nothing', async () => {

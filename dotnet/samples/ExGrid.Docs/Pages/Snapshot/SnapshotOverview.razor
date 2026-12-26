@@ -63,6 +63,10 @@
         <ul>
             <li>A value its kind cannot read, a record of the wrong length, an open quote or invalid text fails the load, naming the row, the column and the line.</li>
             <li>A declared column missing from the header is refused by name; a column the Schema does not declare is skipped.</li>
+            <li>
+                Fields are separated by a comma, or by a tab, a semicolon or a pipe when the Schema says so (<code>Separator</code>; <code>separator: 'pipe'</code>
+                in TypeScript). In Shift-JIS the second byte of <code>ポ</code> is a pipe's: it is read as part of its character.
+            </li>
             <li>UTF-8 is read with or without its byte-order mark; Shift-JIS when the Schema says <code>Encoding = CsvEncoding.ShiftJis</code>.</li>
             <li>
                 For a file nobody has described, <code>CsvSchema.SuggestAsync</code> proposes a Schema from its first rows and

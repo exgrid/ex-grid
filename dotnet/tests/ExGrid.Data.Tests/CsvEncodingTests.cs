@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using ExGrid.Data;
+using ExGrid.Data.Csv;
 using Xunit;
 using static ExGrid.Data.Tests.CsvFixtures;
 using static ExGrid.Data.Tests.Fixtures;
@@ -66,6 +67,29 @@ public class CsvEncodingTests
         for (var size = 4; size <= 48; size++)
             Assert.Equal(whole, Dump(Read(Japanese, bytes, bufferSize: size)));
         Assert.Equal(whole, Dump(Read(Japanese, bytes, chunk: 1)));
+    }
+
+    [Fact] // ADR-0064: in Shift-JIS a pipe is a separator only where it is a character of its own, at any read boundary
+    public void A_pipe_in_shift_jis_is_told_from_a_characters_second_byte()
+    {
+        // ポ is 0x83 0x7C, whose second byte is a pipe's; ャ is 0x83 0x83, two bytes that could each begin a
+        // character; ｱ is one byte above 0x7F. Texts of them are cut where the pipes stand in the text.
+        string[] pieces = ["ポ", "ャ", "弌", "弍", "ｱ", "東", "ー", "a", "7", " "];
+        var random = new Random(20261226);
+        var rows = Enumerable.Range(0, 400)
+            .Select(_ => Enumerable.Range(0, 3).Select(_ => string.Concat(Enumerable.Range(0, random.Next(7)).Select(_ => pieces[random.Next(pieces.Length)]))).ToArray())
+            .ToArray();
+        var schema = Texts("ポA", "B", "C") with { Separator = CsvSeparator.Pipe, Encoding = CsvEncoding.ShiftJis };
+        var bytes = Cp932.GetBytes("ポA|B|C\n" + string.Concat(rows.Select(row => string.Join('|', row) + "\n")));
+
+        foreach (var (size, chunk) in new[] { (CsvLoad.DefaultBufferSize, int.MaxValue), (32, int.MaxValue), (33, 1) })
+        {
+            var snapshot = Read(schema, bytes, size, chunk);
+
+            Assert.Equal(rows.Length, snapshot.RowCount);
+            for (var c = 0; c < 3; c++)
+                Assert.Equal(rows.Select(row => row[c].Length == 0 ? null : row[c]), Values(snapshot, snapshot.Columns[c].Name).Cast<string?>());
+        }
     }
 
     [Fact] // ADR-0064: a file that begins with UTF-8's byte-order mark is read as UTF-8, whatever the Schema declares

@@ -8,8 +8,9 @@ import { calendarRefusal, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
 import { foldCase } from '../../../shared/src/text-casing';
 
-/** The character between a record's fields: those Excel writes, in every locale it writes them. */
-export type CsvSeparator = 'comma' | 'tab' | 'semicolon';
+/** The character between a record's fields: the three Excel writes, in every locale it writes them, and the pipe,
+ * `|`, that systems other than Excel export with. */
+export type CsvSeparator = 'comma' | 'tab' | 'semicolon' | 'pipe';
 
 /** The encoding of a file that does not begin with UTF-8's byte-order mark. Text is decoded strictly: bytes
  * not valid in it are refused by row and column, never read as replacement characters. */
@@ -160,7 +161,8 @@ export function separatorCode(separator: CsvSeparator | undefined): number {
         case 'comma': return 0x2C;
         case 'tab': return 0x09;
         case 'semicolon': return 0x3B;
-        default: throw wrong(`The separator '${String(separator satisfies never)}' is not one a CSV is read with: a comma, a tab or a semicolon.`);
+        case 'pipe': return 0x7C;
+        default: throw wrong(`The separator '${String(separator satisfies never)}' is not one a CSV is read with: a comma, a tab, a semicolon or a pipe.`);
     }
 }
 
