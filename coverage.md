@@ -5,19 +5,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 95.1% | 87.3% | 88.8% | 75.6% |
+| ExGrid | 95.2% | 87.4% | 88.9% | 76.1% |
 | ExSheet | 95.9% | 86.6% | 92.1% | 86.2% |
 | ExPivot | 92.9% | 84.2% | 84.7% | 82.2% |
-| ExChart | 96.3% | 90.9% | 96.5% | 92% |
-| ExBoard | 94% | 83.1% | 74.6% | 73.7% |
+| ExChart | 96.5% | 91.2% | 96.8% | 92% |
+| ExBoard | 94.1% | 83.5% | 74.2% | 73.6% |
 | Data | 95.9% | 87.7% | 95.6% | 91.2% |
-| **Total** | **95.2%** | **87.2%** | **90.1%** | **85.6%** |
+| **Total** | **95.3%** | **87.4%** | **90.3%** | **85.8%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 96% | 88.6% | 22889 |
+| `packages/core` | ExGrid | 96% | 88.7% | 23031 |
 | `packages/react` | ExGrid | 88.8% | 83.7% | 224 |
 | `packages/mantine` | ExGrid | 77.3% | 69% | 106 |
 | `packages/mui` | ExGrid | 80% | 71% | 115 |
@@ -37,12 +37,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-mantine` | ExPivot | 70.1% | 61.9% | 164 |
 | `packages/pivot-mui` | ExPivot | 74.8% | 63.4% | 175 |
 | `packages/pivot-blazor` | ExPivot | 72.9% | 57.1% | 683 |
-| `packages/chart` | ExChart | 96.4% | 91.3% | 19469 |
+| `packages/chart` | ExChart | 96.7% | 91.5% | 21889 |
 | `packages/chart-react` | ExChart | 93.2% | 75% | 149 |
 | `packages/chart-mantine` | ExChart | 95% | 84.9% | 40 |
 | `packages/chart-mui` | ExChart | 93.6% | 83% | 47 |
-| `packages/chart-blazor` | ExChart | 90.6% | 77.9% | 482 |
-| `packages/board` | ExBoard | 94.5% | 83.9% | 5576 |
+| `packages/chart-blazor` | ExChart | 90.8% | 79.7% | 493 |
+| `packages/board` | ExBoard | 94.6% | 84.3% | 5744 |
 | `packages/board-react` | ExBoard | 92.6% | 73.6% | 41 |
 | `packages/board-blazor` | ExBoard | 85.7% | 66.9% | 337 |
 | `packages/data` | Data | 96.9% | 88.8% | 4619 |
@@ -56,29 +56,29 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 02:38:17 |
+| Generated on: | 12/26/2026 - 03:09:28 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 2042 |
-| Files: | 768 |
-| **Line coverage:** | 90.1% (116027 of 128638) |
-| Covered lines: | 116027 |
-| Uncovered lines: | 12611 |
-| Coverable lines: | 128638 |
-| Total lines: | 179924 |
-| **Branch coverage:** | 85.6% (85974 of 100372) |
-| Covered branches: | 85974 |
-| Total branches: | 100372 |
+| Classes: | 2136 |
+| Files: | 789 |
+| **Line coverage:** | 90.3% (119731 of 132504) |
+| Covered lines: | 119731 |
+| Uncovered lines: | 12773 |
+| Coverable lines: | 132504 |
+| Total lines: | 184607 |
+| **Branch coverage:** | 85.8% (89861 of 104632) |
+| Covered branches: | 89861 |
+| Total branches: | 104632 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
 
 ## Coverage
-<details><summary>ExBoard - 74.6%</summary>
+<details><summary>ExBoard - 74.2%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExBoard**|**74.6%**|**73.7%**|
+|**ExBoard**|**74.2%**|**73.6%**|
 |ExBoard.BoardAi|92.8%|50%|
 |ExBoard.BoardAnswer|100%||
 |ExBoard.BoardAnswerOptions|100%||
@@ -90,14 +90,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|92.8%||
-|ExBoard.BoardDiff|97.8%|91.7%|
+|ExBoard.BoardDiff|97.8%|91.6%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
 |ExBoard.BoardFigureView|87.5%||
 |ExBoard.BoardGridChange|77.2%|80%|
 |ExBoard.BoardGridGroups|100%|87.5%|
-|ExBoard.BoardGridView|88.8%||
+|ExBoard.BoardGridView|90.9%||
 |ExBoard.BoardLink|100%|100%|
 |ExBoard.BoardOutput|95.6%|81%|
 |ExBoard.BoardOutputDeclaration|100%||
@@ -111,7 +111,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardRow|100%||
 |ExBoard.BoardSheetChange|100%||
 |ExBoard.BoardSheetView|88.8%||
-|ExBoard.BoardSight|95.8%|92.1%|
+|ExBoard.BoardSight|95.8%|93.1%|
 |ExBoard.BoardSource|95.8%|80%|
 |ExBoard.BoardSpec|95.8%|91.8%|
 |ExBoard.BoardSpec.DeclaredColumns|75%|100%|
@@ -179,6 +179,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.GridHighlighting|97.2%|94.3%|
 |ExBoard.GridLookHighlight|90%||
 |ExBoard.GridPaintHighlight|87.5%||
+|ExBoard.GridTrend|87.5%||
+|ExBoard.GridTrendAlong|90%||
+|ExBoard.GridTrendOfColumns|66.6%||
+|ExBoard.GridTrends|98.5%|91.8%|
 |ExBoard.GridWhere|98%|81%|
 |ExBoard.LinkCondition|90.3%|77.7%|
 |ExBoard.LinkCondition.TupleComparer|86.3%|72.7%|
@@ -246,11 +250,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Components.PivotRazorSlot|14.5%|19.7%|
 
 </details>
-<details><summary>ExChart - 88.4%</summary>
+<details><summary>ExChart - 88.8%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExChart**|**88.4%**|**79.5%**|
+|**ExChart**|**88.8%**|**80.1%**|
+|ExChart.ChartMotion|85.7%|100%|
 |ExChart.ChartPointClick|100%||
 |ExChart.ChartRange|87.5%|71.4%|
 |ExChart.ChartSelection|100%||
@@ -267,20 +272,20 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.ColumnSeries|100%||
 |ExChart.Components.ChartHeld|87%|88.8%|
 |ExChart.Components.ChartRazorSlot|95.5%|87.5%|
-|ExChart.Components.ChartWire|90.4%|85.7%|
+|ExChart.Components.ChartWire|91.4%|86.9%|
 |ExChart.Components.DrawingState|100%||
-|ExChart.Components.Drawn|0%||
-|ExChart.Components.DrawnChart|93.3%|84.6%|
+|ExChart.Components.Drawn|50%||
+|ExChart.Components.DrawnChart|93.5%|87.5%|
 |ExChart.Components.DrawnChart.Run|91.6%|75%|
 |ExChart.Components.DrawnSurface|100%||
-|ExChart.Components.ExChart|91.1%|89.6%|
+|ExChart.Components.ExChart|91.3%|89.7%|
 |ExChart.Components.ExChart.Remembered|100%|100%|
 |ExChart.Components.ExChartStylesheet|0%||
 |ExChart.Components.ExSurface|90.5%|70%|
 |ExChart.Components.RowKeys|82.6%|71.6%|
 |ExChart.Components.ScriptBridge|88%|50%|
-|ExChart.Components.ScriptMount|76.9%|75%|
-|ExChart.Components.ScriptMount<T>|76.9%|75%|
+|ExChart.Components.ScriptMount|77.4%|75.8%|
+|ExChart.Components.ScriptMount<T>|77.4%|75.8%|
 |ExChart.Components.SketchWire|98.8%|96.9%|
 |ExChart.Components.SurfaceValues|100%||
 |ExChart.GridCell|100%||
@@ -309,11 +314,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptFunctionJson|100%||
 
 </details>
-<details><summary>ExChart.Engine - 98.4%</summary>
+<details><summary>ExChart.Engine - 98.5%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExChart.Engine**|**98.4%**|**93.5%**|
+|**ExChart.Engine**|**98.5%**|**93.3%**|
 |ExChart.Engine.Appearance|100%|100%|
 |ExChart.Engine.AppearanceKeys|100%||
 |ExChart.Engine.AreaKnot|100%||
@@ -331,6 +336,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.AxisTick|100%||
 |ExChart.Engine.AxisTicks|100%|100%|
 |ExChart.Engine.BackToBack|100%|97.8%|
+|ExChart.Engine.BareScales|100%|97%|
+|ExChart.Engine.BareScales.Held|100%||
+|ExChart.Engine.BareScales.Line|100%||
+|ExChart.Engine.BareScales.Scale|100%||
+|ExChart.Engine.BareScales.Tick|100%||
 |ExChart.Engine.Bars|100%|96.4%|
 |ExChart.Engine.Bins|94.6%|92.2%|
 |ExChart.Engine.Box|100%||
@@ -338,12 +348,13 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.Boxes.Digits|100%|75%|
 |ExChart.Engine.Boxes.Runs|100%||
 |ExChart.Engine.ChangeKeyEntry|100%||
-|ExChart.Engine.ChartAxis|99.1%|86.9%|
+|ExChart.Engine.ChartAxis|99.1%|86.6%|
 |ExChart.Engine.ChartCodes|94%|84.4%|
-|ExChart.Engine.ChartCsv|99.4%|91.8%|
+|ExChart.Engine.ChartCsv|99.4%|92.2%|
 |ExChart.Engine.ChartCsv.NodeRow|100%||
+|ExChart.Engine.ChartCsv.TaskFileRow|100%||
 |ExChart.Engine.ChartData|95.4%|80%|
-|ExChart.Engine.ChartDefinition|95%|91.6%|
+|ExChart.Engine.ChartDefinition|95.8%|92.3%|
 |ExChart.Engine.ChartEdge|100%||
 |ExChart.Engine.ChartEdgeMark|100%||
 |ExChart.Engine.ChartFlow|100%||
@@ -356,25 +367,26 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.ChartPointRows|100%||
 |ExChart.Engine.ChartProfile|100%||
 |ExChart.Engine.ChartReading|100%||
-|ExChart.Engine.ChartReadings|99%|92.6%|
+|ExChart.Engine.ChartReadings|99.2%|92.7%|
 |ExChart.Engine.ChartRefusedException|100%||
-|ExChart.Engine.ChartScene|98.8%|94.2%|
+|ExChart.Engine.ChartScene|98.7%|94%|
 |ExChart.Engine.ChartScene.AxisRange|100%||
 |ExChart.Engine.ChartScene.AxisRoom|100%||
 |ExChart.Engine.ChartScene.BarLayout|100%||
 |ExChart.Engine.ChartScene.BarRoom|100%||
 |ExChart.Engine.ChartScene.FramedPieces|100%||
+|ExChart.Engine.ChartScene.KeysAsked|100%||
 |ExChart.Engine.ChartScene.LaidDown|100%||
 |ExChart.Engine.ChartScene.LegendItem|100%||
 |ExChart.Engine.ChartScene.PositionLine|100%||
-|ExChart.Engine.ChartSeries|100%|91.6%|
-|ExChart.Engine.ChartSource|95.9%|80%|
+|ExChart.Engine.ChartSeries|100%|92.3%|
+|ExChart.Engine.ChartSource|95.9%|71.2%|
 |ExChart.Engine.ChartSource.InMemory|100%||
 |ExChart.Engine.ChartSourceAnswer|100%||
 |ExChart.Engine.ChartSourceQuery|100%||
 |ExChart.Engine.ChartSourceReading|100%||
 |ExChart.Engine.ChartSpan|100%|100%|
-|ExChart.Engine.ChartSpec|99.3%|95%|
+|ExChart.Engine.ChartSpec|99.3%|94.3%|
 |ExChart.Engine.ChartSpec.AxisOrder|100%||
 |ExChart.Engine.ChartSpec.BarsAddedUp|100%|83.3%|
 |ExChart.Engine.ChartSpec.DepthAsked|100%||
@@ -384,10 +396,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.ChartSpec.PlacedSeries|100%||
 |ExChart.Engine.ChartSpec.ProfileAsked|100%||
 |ExChart.Engine.ChartSpec.ProfileColumnAsked|100%||
-|ExChart.Engine.ChartSpec.Reader|99.5%|95.1%|
+|ExChart.Engine.ChartSpec.Reader|99.5%|94.5%|
 |ExChart.Engine.ChartSpec.Reader.EndsRead|100%||
 |ExChart.Engine.ChartSpec.Reader.NodeTie|100%||
-|ExChart.Engine.ChartSpec.Reader<T>|99.5%|95.1%|
+|ExChart.Engine.ChartSpec.Reader.TasksRead|100%||
+|ExChart.Engine.ChartSpec.Reader<T>|99.5%|94.5%|
 |ExChart.Engine.ChartSpec.RowsOfPoints|100%||
 |ExChart.Engine.ChartSpec.SeriesOrigin|100%||
 |ExChart.Engine.ChartSpec.SeriesRead|100%||
@@ -395,18 +408,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.ChartSpec.Spread|100%||
 |ExChart.Engine.ChartSpec.TargetElsewhere|100%||
 |ExChart.Engine.ChartSpecAnswer|100%||
-|ExChart.Engine.ChartSpecReading|97.1%|77%|
+|ExChart.Engine.ChartSpecReading|97.1%|78.8%|
 |ExChart.Engine.ChartSpecRefusedException|100%||
 |ExChart.Engine.ChartSpecTool|100%||
-|ExChart.Engine.ChartSummary|100%|97.4%|
+|ExChart.Engine.ChartSummary|100%|97.1%|
 |ExChart.Engine.ChartTable|100%||
+|ExChart.Engine.ChartTask|100%||
 |ExChart.Engine.ChartUpdate|94.7%|100%|
 |ExChart.Engine.ChartValue|100%|90%|
 |ExChart.Engine.ChartView|100%||
-|ExChart.Engine.ChordLayout|100%|95.8%|
+|ExChart.Engine.ChordLayout|100%|97.3%|
 |ExChart.Engine.ChordLayout.Arc|100%||
 |ExChart.Engine.ChordLayout.End|100%||
-|ExChart.Engine.ChordLayout.NameLines|100%||
 |ExChart.Engine.ColourKey|100%||
 |ExChart.Engine.ContourBand|100%||
 |ExChart.Engine.ContourMap|100%|96.6%|
@@ -464,6 +477,22 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.Forecasts|98.5%|94.9%|
 |ExChart.Engine.Forecasts.ExpectedWalk|100%||
 |ExChart.Engine.Forecasts<T>|98.5%|94.9%|
+|ExChart.Engine.GaugeArc|100%||
+|ExChart.Engine.GaugeDrawing|75%||
+|ExChart.Engine.GaugeLayout|100%|96.2%|
+|ExChart.Engine.GaugeLayout.DialsPlan|100%||
+|ExChart.Engine.GaugeLayout.Grid|100%||
+|ExChart.Engine.GaugeLayout.Laid|100%||
+|ExChart.Engine.GaugeLayout.Laying|100%||
+|ExChart.Engine.GaugeLayout.Middle|100%||
+|ExChart.Engine.GaugeLayout.MiddleLine|100%||
+|ExChart.Engine.GaugeLayout.Room|100%||
+|ExChart.Engine.GaugeRim|100%||
+|ExChart.Engine.Gauges|98%|91.6%|
+|ExChart.Engine.Gauges.Beside|100%||
+|ExChart.Engine.Gauges.Reading|100%||
+|ExChart.Engine.Gauges.Words|100%||
+|ExChart.Engine.GaugeText|100%||
 |ExChart.Engine.HeatCell|100%||
 |ExChart.Engine.HeatColumn|100%||
 |ExChart.Engine.HeatKey|100%||
@@ -488,13 +517,32 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.LeftOut|100%||
 |ExChart.Engine.LegendEntry|100%||
 |ExChart.Engine.LegendPlacement|100%||
+|ExChart.Engine.MapDrawing|100%||
+|ExChart.Engine.MapExtent|100%||
+|ExChart.Engine.MapLayout|99.4%|96.9%|
+|ExChart.Engine.MapLayout.DrawnShape|100%||
+|ExChart.Engine.MapLayout.OnMap|100%||
+|ExChart.Engine.MapLayout.Room|100%||
+|ExChart.Engine.MapLayout.Unnamed|100%|100%|
+|ExChart.Engine.MapOutline|100%||
+|ExChart.Engine.MapOutlines|99.4%|92.8%|
+|ExChart.Engine.MapPlace|100%||
+|ExChart.Engine.MapPoint|100%||
+|ExChart.Engine.Maps|97.8%|91.1%|
+|ExChart.Engine.Maps.Name|100%||
+|ExChart.Engine.Maps.Reading|100%||
+|ExChart.Engine.MapShape|100%||
 |ExChart.Engine.MarketDepth|100%|98.8%|
 |ExChart.Engine.MarketDepth.Side|100%||
 |ExChart.Engine.Moments|100%|94.1%|
-|ExChart.Engine.NetworkLayout|97.7%|94.1%|
+|ExChart.Engine.NamesAround|100%|100%|
+|ExChart.Engine.NamesAround.Name|100%||
+|ExChart.Engine.NamesAround.Text|100%||
+|ExChart.Engine.NamesSaid|100%|87.5%|
+|ExChart.Engine.NetworkLayout|97.9%|94.4%|
 |ExChart.Engine.NodeDrawing|100%||
 |ExChart.Engine.NodeEdge|100%||
-|ExChart.Engine.NodeLayout|80.6%|90.4%|
+|ExChart.Engine.NodeLayout|85.1%|90.9%|
 |ExChart.Engine.NodeLayout.DrawnEdge|100%||
 |ExChart.Engine.NodeLayout.Room|100%||
 |ExChart.Engine.NodeLayout.Taken|100%|100%|
@@ -530,20 +578,31 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.PlacedBrick|100%||
 |ExChart.Engine.PlacedCandle|100%||
 |ExChart.Engine.PlacedCircle|100%||
+|ExChart.Engine.PlacedDial|100%||
 |ExChart.Engine.PlacedDot|100%||
 |ExChart.Engine.PlacedEventMark|100%||
 |ExChart.Engine.PlacedFlow|100%||
 |ExChart.Engine.PlacedFlowNode|100%||
 |ExChart.Engine.PlacedFlows|100%||
+|ExChart.Engine.PlacedGauge|100%||
+|ExChart.Engine.PlacedGaugeLine|100%||
+|ExChart.Engine.PlacedGaugeReading|100%||
 |ExChart.Engine.PlacedGroup|100%||
 |ExChart.Engine.PlacedHeatMap|100%||
 |ExChart.Engine.PlacedJoin|100%||
 |ExChart.Engine.PlacedLabel|100%||
+|ExChart.Engine.PlacedMap|100%||
+|ExChart.Engine.PlacedMapDisc|100%||
+|ExChart.Engine.PlacedMapName|100%||
 |ExChart.Engine.PlacedNode|100%||
 |ExChart.Engine.PlacedNodeEdge|100%||
 |ExChart.Engine.PlacedNodes|100%||
 |ExChart.Engine.PlacedPart|100%||
 |ExChart.Engine.PlacedParts|100%||
+|ExChart.Engine.PlacedPolar|100%||
+|ExChart.Engine.PlacedPolarLine|100%||
+|ExChart.Engine.PlacedPolarPiece|100%||
+|ExChart.Engine.PlacedPolarShape|100%||
 |ExChart.Engine.PlacedProfile|100%||
 |ExChart.Engine.PlacedProfiles|100%||
 |ExChart.Engine.PlacedReferenceLine|100%||
@@ -553,6 +612,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.PlacedStage|100%||
 |ExChart.Engine.PlacedStages|100%||
 |ExChart.Engine.PlacedTarget|100%||
+|ExChart.Engine.PlacedTask|100%||
+|ExChart.Engine.PlacedTaskGroup|100%||
+|ExChart.Engine.PlacedTaskLink|100%||
+|ExChart.Engine.PlacedTasks|100%||
 |ExChart.Engine.PlacedTotal|100%||
 |ExChart.Engine.PlacedVolume|100%||
 |ExChart.Engine.PointColour|100%||
@@ -569,8 +632,15 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.PointLabelling.ToPlace|100%||
 |ExChart.Engine.PointLabelling.Writer|100%||
 |ExChart.Engine.PointLabels|100%||
-|ExChart.Engine.PointScales|97.5%|94.2%|
+|ExChart.Engine.PointScales|96.8%|93.7%|
 |ExChart.Engine.PointSize|100%||
+|ExChart.Engine.PolarDrawing|75%||
+|ExChart.Engine.PolarLayout|100%|98.9%|
+|ExChart.Engine.PolarLayout.Room|100%||
+|ExChart.Engine.PolarRing|100%||
+|ExChart.Engine.Polars|97.6%|90.5%|
+|ExChart.Engine.Polars.Reading|100%||
+|ExChart.Engine.PolarText|100%||
 |ExChart.Engine.PriceBar|100%||
 |ExChart.Engine.PriceBoxes|100%||
 |ExChart.Engine.PriceForm|98.3%|92.6%|
@@ -589,6 +659,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.Profiles.Room|100%||
 |ExChart.Engine.ProfileScale|100%||
 |ExChart.Engine.ProfileTitle|100%||
+|ExChart.Engine.Projection|100%||
+|ExChart.Engine.Projections|100%||
 |ExChart.Engine.Ranking|100%|96.1%|
 |ExChart.Engine.Reached|100%|100%|
 |ExChart.Engine.ReadingCell|100%||
@@ -610,7 +682,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.Round.Grid|100%||
 |ExChart.Engine.Round.Placed|100%||
 |ExChart.Engine.Segment|100%||
-|ExChart.Engine.SeriesDrawing|92.9%|88.5%|
+|ExChart.Engine.SeriesDrawing|92.3%|87.9%|
 |ExChart.Engine.SeriesInterval|100%||
 |ExChart.Engine.SeriesLook|100%||
 |ExChart.Engine.SeriesPiece|100%||
@@ -661,6 +733,21 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.SurfaceView|100%||
 |ExChart.Engine.Targets|100%|100%|
 |ExChart.Engine.TargetValue|100%||
+|ExChart.Engine.TaskDrawing|66.6%||
+|ExChart.Engine.TaskLayout|100%|98.8%|
+|ExChart.Engine.TaskLayout.Drawn|100%||
+|ExChart.Engine.TaskLayout.Room|100%||
+|ExChart.Engine.TaskLayout.Slot|100%||
+|ExChart.Engine.TaskLink|100%||
+|ExChart.Engine.TaskName|100%||
+|ExChart.Engine.Tasks|99.5%|92.4%|
+|ExChart.Engine.Tasks.Beside|100%||
+|ExChart.Engine.Tasks.Known|100%||
+|ExChart.Engine.Tasks.LinkAt|100%||
+|ExChart.Engine.Tasks.Plan|100%||
+|ExChart.Engine.Tasks.TaskAt|100%||
+|ExChart.Engine.Tasks.TaskRow|100%||
+|ExChart.Engine.TaskText|100%||
 |ExChart.Engine.ThinnedDrawing|100%||
 |ExChart.Engine.Thinning|100%|99%|
 |ExChart.Engine.TickDigits|100%||
@@ -673,7 +760,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Engine.TreeLayout.Boxes|100%||
 |ExChart.Engine.TreeLayout.Reach|100%||
 |ExChart.Engine.TreeLayout.Words|100%||
-|ExChart.Engine.Updates|93.5%|86.3%|
+|ExChart.Engine.Updates|93.5%|85.7%|
 |ExChart.Engine.VerticalAxis|70.5%|40.9%|
 |ExChart.Engine.Walks|97.8%|95.6%|
 |ExChart.Engine.WalkStep|100%||
@@ -697,20 +784,27 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.MudBlazor.MudExChartStylesheet|0%||
 
 </details>
-<details><summary>ExGrid - 88.9%</summary>
+<details><summary>ExGrid - 89%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid**|**88.9%**|**76.6%**|
+|**ExGrid**|**89%**|**77%**|
 |ExGrid.CellChangeTimes.KeyTimes<TRow>|86.6%|77.7%|
 |ExGrid.CellChangeTimes<TRow>|90.2%|78.5%|
 |ExGrid.Cells.Border|90%|75%|
 |ExGrid.Cells.CellAppearance|100%||
 |ExGrid.Cells.CellBar|94.1%|100%|
 |ExGrid.Cells.CellBarAxis|87.5%||
+|ExGrid.Cells.CellColourPoint|100%||
+|ExGrid.Cells.CellColourScale|100%|100%|
 |ExGrid.Cells.CellIcon|91.6%|100%|
 |ExGrid.Cells.CellIconPath|92.8%|100%|
 |ExGrid.Cells.CellMark|88.8%||
+|ExGrid.Cells.CellSparkline|99.2%|98.6%|
+|ExGrid.Cells.CellSparkline.Point|100%||
+|ExGrid.Cells.CellSparkline.Scale|100%|95.8%|
+|ExGrid.Cells.CellSparklineMarks|80%||
+|ExGrid.Cells.CellSparklineOptions|100%||
 |ExGrid.Cells.CompletionCandidate|100%||
 |ExGrid.Cells.EditorCompletion|100%|100%|
 |ExGrid.Cells.EditorHint|100%|90%|
@@ -815,7 +909,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.RazorSlot|91.5%|76.6%|
 |ExGrid.Components.RazorSlotHolders|90.9%|88.8%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
-|ExGrid.Components.RowPaint<TRow>|90.6%|89.2%|
+|ExGrid.Components.RowPaint<TRow>|91.4%|89.7%|
 |ExGrid.Components.RowPanelContents<TRow>|100%|50%|
 |ExGrid.Components.RowPanelSlot|100%||
 |ExGrid.Components.RowSetStamp|100%||
@@ -843,8 +937,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumns|90%|72.2%|
 |ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
 |ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
+|ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
 |ExGrid.ConditionDocument|100%||
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
@@ -906,7 +1000,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.GridRowFitTerms|100%||
 |ExGrid.GridSearch|75%|50%|
 |ExGrid.GridSource|100%|100%|
-|ExGrid.GridViewSpec|95.8%|86.6%|
+|ExGrid.GridViewSpec|95.8%|87%|
 |ExGrid.GridViewSpecReading|100%||
 |ExGrid.GridViewState|82.5%|80.7%|
 |ExGrid.GridViewStateJson|94.1%|89.2%|
@@ -953,11 +1047,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.MadeRow|100%||
 |ExGrid.Rows.RowGroupArranger.Kept<TRow>|100%||
 |ExGrid.Rows.RowGroupArranger.Standing<TRow>|100%||
-|ExGrid.Rows.RowGroupArranger<TRow>|100%|91.6%|
 |ExGrid.Rows.RowGroupArranger<TRow>|97.9%|94.8%|
+|ExGrid.Rows.RowGroupArranger<TRow>|100%|91.6%|
 |ExGrid.Rows.RowGroupId|92.3%|91.6%|
-|ExGrid.Rows.RowGroups<TRow>|100%||
 |ExGrid.Rows.RowGroups<TRow>|100%|50%|
+|ExGrid.Rows.RowGroups<TRow>|100%||
 |ExGrid.Rows.RowMarkAdapter<TRow>|100%||
 |ExGrid.Rows.RowMarkCounts|100%||
 |ExGrid.Rows.RowMarkIntent.AllRows<TRow>|100%||
@@ -995,7 +1089,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Selection.SelectionRange|95.6%|70%|
 |ExGrid.ShapedColumn|100%||
 |ExGrid.ShapedFigure|82.3%|78.5%|
-|ExGrid.ShapedGrid|98.1%|89.4%|
+|ExGrid.ShapedGrid|98.1%|89.9%|
 |ExGrid.ShapedPage|93.3%|100%|
 |ExGrid.ShapedRow|100%|100%|
 |ExGrid.SortDocument|100%||
