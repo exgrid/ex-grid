@@ -997,6 +997,20 @@ describe('ExPivot\'s copy (ADR-0152)', () => {
         expect(copied.html).toContain('123456789012.345</td>');
     });
 
+    it('ADR-0781 (PV-64): Copy with Headers names a collapsed column Item\'s column by the Item, whose leaf header the grid draws empty', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Amount'], columns: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid).leaves[0]).toBe('');
+        const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
+        const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
+        const copied = await answer({ plan: across(2), withHeaders: true, rowSequenceVersion: version }, new AbortController().signal, untold);
+        if (copied.kind !== 'write') throw new Error(copied.sentence);
+        expect(copied.text).toBe('EU\tFX\r\n\t\r\n');
+        expect(copied.html).toContain('<th>EU</th><th>FX</th>');
+    });
+
     it('ADR-0152, ADR-0060: a copy asked under an order the report has moved past is refused in ExPivot\'s words', async () => {
         const { grid } = mount({ source: local(), layout: byRegion });
         await settled();
@@ -3597,6 +3611,25 @@ describe('ExPivot\'s empty cells and Items with no data (ADR-0885)', () => {
         await settled();
         expect(view.shownLayout.emptyCells).toBeUndefined();
         expect(await grid.texts()).toEqual(before);
+    });
+
+    it('ADR-0885 (PV-90): both flavours of Copy and Find read the text an empty cell shows', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ ...byDesk, emptyCells: 'n/a' }) });
+        await settled();
+        expect(await grid.texts()).toEqual([['EU', '20', 'n/a', '10'], ['US', 'n/a', '7', '5']]);
+        const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
+        const rows = defined(grid.current.source, 'the report rows');
+        const { rowSequenceVersion } = rows.snapshot();
+        const copied = await answer({ plan: across(3), withHeaders: false, rowSequenceVersion }, new AbortController().signal, untold);
+        if (copied.kind !== 'write') throw new Error(copied.sentence);
+        expect(copied.text).toBe('20\tn/a\t10\r\n');
+        expect(copied.html).toContain('<td>n/a</td>');
+        const find = async (request: GridFindRequest, signal: AbortSignal): Promise<unknown> => defined(rows.find?.(request, signal), 'the report\'s Find');
+        const columns = grid.current.columns.map(column => column.name);
+        const from = (row: number, column: number): GridFindRequest => ({ text: 'n/a', matchCase: false, wholeCell: true, backward: false, columns, rowSequenceVersion, from: { row, column } });
+        const signal = new AbortController().signal;
+        expect(await find(from(0, 0), signal)).toEqual({ found: true, row: 0, column: columns[2] });
+        expect(await find(from(0, 2), signal)).toEqual({ found: true, row: 1, column: columns[1] });
     });
 
     it('ADR-0885 (PV-90): a text with a tab is refused in words and changes nothing, and Escape hands the keyboard back to Layout', async () => {

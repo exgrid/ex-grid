@@ -69,6 +69,16 @@ test('a filter keeps the marks and names the ones outside it (MK-7) @behaviour',
     await expectEveryPaintedRowTicked(page, true);
 });
 
+test('an empty mark box\'s edge is its row\'s text colour, as a checkbox cell\'s is (ED-69) @behaviour', async ({ page }) => {
+    await open(page);
+    const box = await rowBoxes(page).first().evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { edge: style.borderTopColor, text: getComputedStyle(element.parentElement).color, inside: style.backgroundColor };
+    });
+    expect(box.edge).toBe(box.text);
+    expect(box.edge).not.toBe(box.inside);
+});
+
 test('Space in the Mark Column brings the selected rows into line (MK-1) @behaviour', async ({ page }) => {
     await open(page);
     await rowBoxes(page).nth(1).click();

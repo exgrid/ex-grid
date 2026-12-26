@@ -4,6 +4,7 @@
 // a command put the keyboard where the core asks; and Excel's letters on the value list are the core's.
 import { createElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
+import { Temporal } from 'temporal-polyfill';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GridSource, type FilterSpec, type GridColumn } from '@ex-grid/core';
 import { ExGrid } from '../src/ex-grid';
@@ -154,6 +155,56 @@ export function filterPanelSlotContract(name: string, chrome: ExGridChrome<unkno
             expect(key(box, 's').defaultPrevented).toBe(true);
             await settled();
             expect([root.querySelector('.ex-popover'), root.querySelector('.ex-header-cell')?.getAttribute('aria-sort'), active()]).toEqual([null, 'ascending', root.querySelector('.ex-table')]);
+        });
+    });
+}
+
+interface Dated {
+    readonly day: Temporal.PlainDate;
+}
+
+const selects = (panel: Element): HTMLSelectElement[] => [...panel.querySelectorAll('select')];
+
+/** Registers the period's tests against a Wrapper's Chrome, whose panel draws conditions: a Date column's first control. */
+export function filterPeriodSlotContract(name: string, chrome: ExGridChrome<unknown>, host: ContractHost = {}): void {
+    describe(`${name}: a Date column's period (ADR-0854)`, () => {
+        afterEach(() => { cleanup(); });
+
+        it('ADR-0854 (FL-34): the panel offers the periods first, one chosen is the whole condition and reopens as chosen, and gives way to its bounds', async () => {
+            const today = Temporal.PlainDate.from('2026-12-26');
+            const source = GridSource.from<Dated>(Array.from({ length: 40 }, (_, at) => ({ day: today.subtract({ days: at }) })));
+            const dated: readonly GridColumn<Dated>[] = [{ name: 'Day', type: 'date', dateType: 'dateOnly', value: row => row.day, width: 160 }];
+            const { container } = render(createElement(ExGrid<Dated>, { columns: dated, source, rowHeight: 24, viewportHeight: 320, viewportWidth: 720, chrome, temporal: Temporal }), host);
+            const root = container.querySelector('.ex-grid');
+            if (!(root instanceof HTMLElement)) throw new Error('The grid drew no root.');
+            await settled();
+            const first = (panel: Element): HTMLSelectElement => {
+                const period = selects(panel)[0];
+                if (period === undefined) throw new Error('The panel draws no choice.');
+                return period;
+            };
+            const choose = async (value: string): Promise<void> => {
+                const period = first(panelOf(root));
+                if (!Reflect.set(HTMLSelectElement.prototype, 'value', value, period)) throw new Error('This document\'s choices have no value setter.');
+                period.dispatchEvent(new Event('change', { bubbles: true }));
+                await settled();
+            };
+
+            const panel = await openColumnMenu(root, 0);
+            const period = first(panel);
+            expect([period.getAttribute('aria-label'), period.value, period.options.length, period.options[0]?.textContent]).toEqual(['Period', '', 23, 'Period: (none)']);
+            expect(selects(panel).length, 'with none chosen the conditions stand under it').toBeGreaterThan(1);
+            await choose('last7Days');
+            expect([selects(panelOf(root)).length, panelOf(root).querySelectorAll('input').length], 'one chosen is the whole condition').toEqual([1, 0]);
+            buttonOf(panelOf(root), 'OK').click();
+            await settled();
+            const chosen = source.snapshot().filter?.columns['Day'];
+            expect([chosen?.period, chosen?.clauses.map(({ operator }) => operator)]).toEqual(['last7Days', ['greaterThanOrEqual', 'lessThan']]);
+
+            expect(first(await openColumnMenu(root, 0)).value, 'it opens again on the period').toBe('last7Days');
+            await choose('');
+            expect([...panelOf(root).querySelectorAll<HTMLInputElement>('input:not([type=radio])')].map(field => field.value), 'and without it on the bounds')
+                .toEqual(chosen?.clauses.map(({ value }) => String(value)));
         });
     });
 }

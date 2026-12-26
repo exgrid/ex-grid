@@ -1,4 +1,4 @@
-import { test, expect, twoFrames } from './fixtures.mjs';
+import { alterPage, test, expect, twoFrames } from './fixtures.mjs';
 import { sheet, cell, expectFocusAt, pressAt } from './sheet-helpers.mjs';
 import { onDeviceGrid, painted, paints } from './pixels.mjs';
 
@@ -173,4 +173,33 @@ test('DC-74: a Note\'s mark is painted over its cell\'s own Fill (ADR-0775) @beh
     const [inside, outside] = [region.at(mark.x + mark.width * 0.75, mark.y + mark.height * 0.25), region.at(mark.x + mark.width * 0.2, mark.y + mark.height * 0.8)];
     expect(paints(inside, [0xE0, 0x1E, 0x1E]), `the corner, saw ${inside}`).toBe(true);
     expect(paints(outside, [0xFF, 0xFF, 0x00]), `the Fill below the slope, saw ${outside}`).toBe(true);
+});
+
+test('DC-74: a text long enough to reach the corner is painted over a Note\'s mark (ADR-0775) @behaviour', async ({ page }) => {
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await pressAt(cell(grid, 'E2'));
+    await page.keyboard.type('\u2588'.repeat(40));
+    await page.keyboard.press('Enter');
+    await pressAt(cell(grid, 'E2'));
+    await page.keyboard.press('Shift+F2');
+    await page.keyboard.type('From the invoice.');
+    await page.keyboard.press('Control+Enter');
+    await expect(panel(page)).toHaveCount(0);
+    // At its own size the triangle ends about where the text's line begins: made larger, the letters cross it.
+    await alterPage(page, () => {
+        const larger = document.createElement('style');
+        larger.textContent = '.ex-cell-mark { width: 1.4em !important; height: 1.4em !important; }';
+        document.head.append(larger);
+        return () => larger.remove();
+    });
+    await pressAt(cell(grid, 'A6'));
+    await page.mouse.move(0, 0);
+    await expect(grid.locator('.ex-message')).toHaveCount(0);
+    await twoFrames(page);
+    const mark = await cell(grid, 'E2').locator('.ex-cell-mark').boundingBox();
+    const region = await painted(page, onDeviceGrid(mark, await page.evaluate(() => devicePixelRatio)));
+    const [above, crossed] = [region.at(mark.x + mark.width * 0.75, mark.y + mark.height * 0.1), region.at(mark.x + mark.width * 0.85, mark.y + mark.height * 0.6)];
+    expect(paints(above, [0xE0, 0x1E, 0x1E]), `the mark above the letters, saw ${above}`).toBe(true);
+    expect(paints(crossed, [0x00, 0x00, 0x00]), `the letters where they cross it, saw ${crossed}`).toBe(true);
 });

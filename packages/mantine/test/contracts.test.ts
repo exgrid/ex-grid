@@ -7,7 +7,7 @@ import { MantineProvider } from '@mantine/core';
 import { formulaBarSlotContract } from '../../react/test/bar-slot-contract';
 import { completionSlotContract } from '../../react/test/completion-slot-contract';
 import { cellEditorSlotContract } from '../../react/test/editor-slot-contract';
-import { filterPanelSlotContract } from '../../react/test/filter-slot-contract';
+import { filterPanelSlotContract, filterPeriodSlotContract } from '../../react/test/filter-slot-contract';
 import { findPanelSlotContract } from '../../react/test/find-slot-contract';
 import { menuSlotContract } from '../../react/test/menu-slot-contract';
 import { shownSlotContract } from '../../react/test/shown-slot-contract';
@@ -18,6 +18,7 @@ const host: ContractHost = { wrapper: ({ children }: { readonly children: ReactN
 
 menuSlotContract('the Mantine Chrome', mantineChrome, host);
 filterPanelSlotContract('the Mantine Chrome', mantineChrome, 'OK', 'input[type=search]', host);
+filterPeriodSlotContract('the Mantine Chrome', mantineChrome, host);
 findPanelSlotContract('the Mantine Chrome', mantineChrome, 'Replace All', host);
 shownSlotContract('the Mantine Chrome', mantineChrome, host);
 cellEditorSlotContract('the Mantine Chrome', mantineChrome, host);
