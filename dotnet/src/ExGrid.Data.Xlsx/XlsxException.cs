@@ -21,7 +21,8 @@ public enum XlsxRefusal
     /// <summary>A legacy Excel 97–2003 workbook (<c>.xls</c>): an OLE compound file that holds no encrypted package.</summary>
     Legacy,
 
-    /// <summary>An encrypted (password-protected) workbook: an OLE compound file holding an <c>EncryptedPackage</c>.</summary>
+    /// <summary>A workbook protected with a password, and none was given: ask for it, and read the file again with
+    /// <see cref="XlsxReadOptions.Password"/> (ADR-1006).</summary>
     Encrypted,
 
     /// <summary>A workbook written as Strict Open XML, whose parts use other namespaces than the transitional ones Excel saves by default.</summary>
@@ -41,6 +42,13 @@ public enum XlsxRefusal
 
     /// <summary>The workbook holds more cells than <see cref="XlsxReadOptions.MaxCells"/> allows.</summary>
     TooManyCells,
+
+    /// <summary>The password given is not the one the file is protected with.</summary>
+    WrongPassword,
+
+    /// <summary>The file is encrypted in a way no password opens here: with rights management (IRM), a certificate, RC4, or another
+    /// algorithm Excel does not write to an <c>.xlsx</c>.</summary>
+    UnsupportedEncryption,
 }
 
 /// <summary>

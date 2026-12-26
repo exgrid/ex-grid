@@ -232,52 +232,6 @@
       }
     },
     {
-      "name": "ADR-0330 §4: an encrypted workbook, an OLE compound file holding an EncryptedPackage, is refused as encrypted",
-      "file": {
-        "ole": [
-          "Root Entry",
-          "EncryptionInfo",
-          "EncryptedPackage",
-          {
-            "utf16": "\\u0006DataSpaces"
-          }
-        ]
-      },
-      "expect": {
-        "refused": {
-          "reason": "encrypted",
-          "part": null,
-          "sheet": null,
-          "cell": null,
-          "message": "The file is an encrypted workbook. Remove its password in Excel (File, Info, Protect Workbook, Encrypt with Password) and save it again."
-        }
-      }
-    },
-    {
-      "name": "ADR-0330 §4: an encrypted workbook is told from a legacy one when its directory spans more than one sector",
-      "file": {
-        "ole": [
-          "Root Entry",
-          {
-            "utf16": "\\u0006DataSpaces"
-          },
-          "Version",
-          "DataSpaceMap",
-          "DataSpaceInfo",
-          "EncryptedPackage"
-        ]
-      },
-      "expect": {
-        "refused": {
-          "reason": "encrypted",
-          "part": null,
-          "sheet": null,
-          "cell": null,
-          "message": "The file is an encrypted workbook. Remove its password in Excel (File, Info, Protect Workbook, Encrypt with Password) and save it again."
-        }
-      }
-    },
-    {
       "name": "ADR-0330 §4: Strict Open XML, whose names differ from the transitional ones, is refused rather than read as empty",
       "file": {
         "zip": [

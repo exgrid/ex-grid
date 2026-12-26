@@ -75,8 +75,12 @@
                 macros</a>, below.
             </li>
             <li>
+                <b>A workbook protected with a password opens with it</b>, once your page has asked for it:
+                <a href="exsheet/xlsx#workbooks-with-a-password">Workbooks with a password</a>, below.
+            </li>
+            <li>
                 <b>Refused by name, and nothing opens</b>: a file that is no workbook of these kinds (an <code>.xls</code>, an
-                <code>.xlsb</code>, an add-in), a cell that holds
+                <code>.xlsb</code>, an add-in), a protected one without its password, a cell that holds
                 no Value a file may hold, and a file past the read's limits. The <code>XlsxOpenException</code> names the
                 Sheet, the cell and what it held. One refusal
                 is the runtime's: .NET 11 checks each zip entry's checksum as it is read, so a file with a part that
@@ -256,6 +260,40 @@
         </ul>
     </DocsSection>
 
+    <DocsSection Title="Workbooks with a password">
+        <p>
+            A workbook Excel saved with a password to open (File, Info, Protect Workbook, Encrypt with Password) opens with
+            that password. Pass it as <code>Password</code> of the <code>XlsxReadOptions</code>, or <code>password</code> among
+            the options of <code>openXlsxWorkbook</code>. ExSheet shows no dialog and keeps no password: your page asks, as the
+            <a href="exsheet/xlsx#example">Example</a> does.
+        </p>
+        <ul>
+            <li>
+                <b>The refusal says whether to ask.</b> <code>FileRefusal</code> (<code>fileRefusal</code>) is
+                <code>Encrypted</code> when the file needs a password and none was given, and <code>WrongPassword</code> when it
+                is not the one. Read the same file again with what the user types. For
+                <code>UnsupportedEncryption</code> no password helps, and the message says what the file was encrypted with.
+            </li>
+            <li>
+                <b>What is read</b>: the encryption of Excel 2010 and later, and of Excel 2007, which LibreOffice writes too. A file
+                locked with a certificate, by rights management or with RC4 is refused, and so is an <code>.xls</code>.
+            </li>
+            <li>
+                <b>Saving writes no password.</b> The saved file is a plain <code>.xlsx</code> that anyone can open, so tell the
+                user where it matters. Protect it again in Excel.
+            </li>
+            <li>
+                <b>Checking a password takes a moment, on purpose</b>: Excel makes it slow so that passwords are hard to guess.
+                Under React it takes under a second. On Blazor WebAssembly it can take several seconds, and the Sheet says that
+                a file is opening meanwhile and Escape cancels it. On a server it takes a fraction of a second.
+            </li>
+            <li>
+                <b>A file changed after it was protected</b> is refused as damaged where it was saved by Excel 2010 or later,
+                before anything in it is read.
+            </li>
+        </ul>
+    </DocsSection>
+
     <DocsSection Title="Opening a file in the Sheet">
         <p>
             <code>OpenAsync(read)</code> replaces the Workbook with the document <code>read</code> answers, and takes
@@ -379,7 +417,7 @@
 
     <DocsSection Title="Example">
         <p>
-            Open an <code>.xlsx</code> or an <code>.xlsm</code> of your own, or save this claim and open what you saved. The Example keeps the
+            Open an <code>.xlsx</code> or an <code>.xlsm</code> of your own, or save this claim and open what you saved. A file protected with a password asks for it. The Example keeps the
             saved file in a link you click to download, since a WebAssembly page cannot start a download by itself
             without a script. The link carries the file in its address, and a browser takes at most 2 MB there
             (2,097,152 characters, about 1.5 MB of file): a larger saved file is said and given no link, never cut

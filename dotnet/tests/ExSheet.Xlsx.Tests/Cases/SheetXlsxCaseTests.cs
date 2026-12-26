@@ -151,11 +151,12 @@ public class SheetXlsxCaseTests
             ? saved ?? throw new InvalidOperationException("The case opens what it saved before it saves.")
             : await FileOf(Must(step, "open").AsObject());
         var given = step["options"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells", "unreadCells");
+        Known(given, "maxUncompressedBytes", "maxCells", "unreadCells", "password");
         var options = new XlsxOpenOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
+            Password = given["password"] is { } password ? Text(password) : null,
             UnreadCells = given["unreadCells"] is { } unread ? Enum.Parse<XlsxUnreadCells>((string)unread!, ignoreCase: true) : XlsxUnreadCells.Mark,
         };
         var opening = step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture;

@@ -800,19 +800,24 @@ it; `{Main}` and `{Rel}` stand for SpreadsheetML's main and relationships namesp
 takes the API's own default when it is left out. An enumeration is written as its C# name with the first letter lowered
 (`sharedString`, `tooManyCells`), and a colour's ARGB as eight hex digits (`FFC00000`).
 
-**`xlsxRead`.** A case gives a `file`; any of `options` (`maxUncompressedBytes`, `maxCells`); `holds`, the aspects of the read
+**`xlsxRead`.** A case gives a `file`; any of `options` (`maxUncompressedBytes`, `maxCells`, `password`); `holds`, the aspects of the read
 its answer writes (`workbook`, `sharedStrings`, `styles`, `theme`, `sheets`, `batches`, `comments`; `sheets` when it names none); and
 `saying`, the words a refusal's message starts with where the rest is the platform's own (an XML or zlib error), written as
 the answer's message. The file is one of:
 
 | `file` | The file |
 |---|---|
-| `{"bytes": [pieces]}` | Bytes, as a `csvRead` file's pieces |
+| `{"bytes": [pieces]}` | Bytes, as a `csvRead` file's pieces, or `{"base64": [lines]}` for a file another program wrote |
 | `{"ole": [names]}` | An OLE compound file whose directory lists the names, four to a sector |
 | `{"zip": [[name, text], …]}` | A zip of the parts, each UTF-8, deflated |
 | `{"book": {…}}` | A workbook of one worksheet, `Sheet1`, laid out as the C# tests' `Fixtures.Book`: `sheet` (the part whole) or `sheetData` with any of `head` and `tail`, and any of `sharedStrings`, `styles`, `theme`, `metadata` and `workbook`, each a part related from the workbook part |
+| `{"protected": file, "password": text}` | Any of these protected with the password (ADR-1006), which the runner does with its platform's own cipher |
 
-and a zip may take `"stored": true` (every part stored), `"damage": part` (that part's deflate stream begins with the reserved
+A `protected` file takes any of `scheme` (`agile`, or `standard`, Excel 2007's), `hash` (`SHA512`), `keyBits`, `spinCount` (1,000, so
+that a case is quick), `integrity` (`false`: no HMAC is written), `edits` (`[from, to]` pairs of text replaced in Agile's XML), `info` (the
+`EncryptionInfo` stream's own bytes, as pieces), `sectorSize`, and `damage`: `package` (one bit of the encrypted workbook turned),
+`length` (it says it is longer than it is), `chain` (its last sector is missing from the chain) or `circle` (its chain comes back to
+its first sector). Its sectors lie in the file the other way round, so that a reader follows the chain. And a zip may take `"stored": true` (every part stored), `"damage": part` (that part's deflate stream begins with the reserved
 block type) and `"lie": {"part", "declared"}` (that part's uncompressed size declared as `declared`).
 
 Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missing one `null`, or an object of the aspects held:
@@ -859,7 +864,7 @@ row, and the list of Excel's newer functions against the engine's declared ones.
 Workbook starts with. A case is a list of steps on a Workbook, each one of these, or any step of a `sheet` case, which the engine's
 runner takes on the Workbook as it stands:
 
-- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`, `unreadCells`), and opens
+- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`, `unreadCells`, `password`), and opens
   the document it answers. The file is `"saved"`, the bytes the last `save` wrote; a `file` of the `xlsxRead` cases; or
   `{"pages": [...], "options": {...}, "edits": [...]}`, a workbook the file layer's writer writes. A page is `{name, cells}` with
   any of `columns`, `rows` (each `[row, style]`) and `visibility`, its cells and rows written in the sheet's order; a cell is a

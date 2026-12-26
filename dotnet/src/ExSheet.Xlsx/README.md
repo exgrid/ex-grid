@@ -22,6 +22,8 @@ is read and written by `ExGrid.Data.Xlsx`.
 - **A workbook with macros opens without them** (`.xlsm`, `.xltm`): none is run or kept, the Open Report says so
   (`NotCarriedKind.Macros`), and saving writes a plain `.xlsx`. A Formula that calls a function written in VBA shows
   `#NAME?` unless the application declares a function of that name.
+- **A workbook protected with a password opens with it** (`XlsxReadOptions.Password`), and is saved without one.
+  `XlsxOpenException.FileRefusal` says `Encrypted` when a password is needed and `WrongPassword` when it is not the one.
 - **What no mark can carry is refused by name**, and nothing opens: a constant that is no Value a cell holds, and every
   file the file layer refuses.
 - **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365
@@ -89,7 +91,7 @@ try
 }
 catch (XlsxOpenException refused)
 {
-    Console.WriteLine(refused.Message);   // The file is an encrypted workbook. Remove its password in Excel …
+    Console.WriteLine(refused.Message);   // The file is protected with a password, and none was given …
 }
 ```
 
