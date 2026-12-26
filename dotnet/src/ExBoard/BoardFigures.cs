@@ -275,7 +275,11 @@ public static partial class BoardSpec
         return from > positions.Min() ? (from, positions.Max()) : (null, null);
     }
 
-    private static string ChartTold(BoundChartView view)
+    // What is drawn on it goes with its figures (ADR-0966): a value the user drew at is theirs to be asked about.
+    private static string ChartTold(BoundChartView view) => view.Refusal is null && view.Sketches is { Items.Count: > 0 } drawn
+        ? $"{SeriesOf(view)} {OneLine(drawn.Say(view.Reading.Definition.Axis))}" : SeriesOf(view);
+
+    private static string SeriesOf(BoundChartView view)
     {
         if (view.Thinned)
             return $": {Elsewhere}";

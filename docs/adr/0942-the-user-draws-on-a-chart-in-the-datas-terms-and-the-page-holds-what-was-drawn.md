@@ -92,5 +92,6 @@ A press on a Sketch does nothing else: it narrows no range and clicks no point b
 ## What this leaves
 
 A Board does not keep Sketches yet, and a Chart Spec has none: whether an AI may draw on a chart, and read what the user drew, is a decision of its own.
+*2026-12-26: both do since [ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md).*
 
 *Note of 2026-12-25, [ADR-0955](./0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md):* where a panel's bars stand back to back, a Sketch's heights and its measure are written as lengths, and one held on the mirrored side is held below zero, since it has to say which side it is on. A measure from one side to the other says no change.

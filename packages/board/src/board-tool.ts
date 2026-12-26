@@ -15,6 +15,7 @@ import { CellAddress, CellRange, Culture } from '@ex-grid/sheet-engine';
 import { BoardDiff, BoardEnteredChange, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
+import { saySketchesChange } from './chart-sketches';
 import { boardInput, boardVersion, readBoard, type BoardReading, type BoardSheetView } from './board-spec';
 import { declarationOf } from './chart-view';
 import { members } from './json-members';
@@ -569,6 +570,7 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             }
             if (change.scale !== undefined) parts.push(`on a ${change.scale} axis`);
             if (change.opened.length > 0) parts.push(`opened to ${change.opened.join(' › ')}`);
+            parts.push(...saySketchesChange({ sketches: change.sketches, removed: change.sketchesRemoved }));
             return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
         }
         // The user changes nothing in a figure (ADR-0760, section 9).

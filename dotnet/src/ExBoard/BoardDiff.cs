@@ -33,7 +33,7 @@ public sealed class BoardDiff
     private static readonly string[] GridKeys = ["viewState", "hidden", "kinds", "groups"];
     private static readonly string[] GroupKeys = ["by", "openLevels", "toggled"];
     private static readonly string[] PivotKeys = ["layout", "kinds"];
-    private static readonly string[] ChartKeys = ["hidden", "range", "scale", "opened"];
+    private static readonly string[] ChartKeys = ["hidden", "range", "scale", "opened", "sketches", "sketchesRemoved"];
     private static readonly string[] SheetKeys = ["written", "workbook", "moved"];
     private static readonly string[] RangeKeys = ["period", "from", "to", "yFrom", "yTo"];
 
@@ -368,18 +368,21 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            // A pivot's chart opens into nothing (ADR-0895).
             if (board.View(id) is BoardPivotChartView)
             {
-                if (!change.IsNone)
-                    charts[id] = change;
+                // A pivot's chart opens into nothing (ADR-0895), and nothing is drawn on it (ADR-0966).
+                if (change.Sketches.Count > 0)
+                    dropped.Add($"views.{id}.chart.sketches: the chart is a pivot's now, whose positions move with its layout, so what the user had drawn on it is dropped.");
+                var taken = new BoardChartChange(change.HiddenSeries, change.Range, change.Scale, change.Opened);
+                if (!taken.IsNone)
+                    charts[id] = taken;
                 continue;
             }
             if (Of<BoardChartView>(board, id, "chart", dropped) is not { } view)
                 continue;
             if (view.IsSurface)
             {
-                dropped.Add($"views.{id}.chart: the chart is a 3D surface now, which has none of the series, the range or the scale the user had changed.");
+                dropped.Add($"views.{id}.chart: the chart is a 3D surface now, which has none of what the user had changed in it.");
                 continue;
             }
             var columns = DrillOf(view.Spec);
@@ -393,7 +396,8 @@ public sealed class BoardDiff
                 dropped.Add($"views.{id}.chart.range: the chart's axis places no dates, and the user's range, {period}, is counted back over them.");
                 range = null;
             }
-            var laid = new BoardChartChange(change.HiddenSeries, range is null ? null : BoardChartChange.Said(range, view.Shows), change.Scale, fits ? change.Opened : []);
+            var drawn = SketchesFitted(board, view, change.Drawn, dropped);
+            var laid = new BoardChartChange(change.HiddenSeries, range is null ? null : BoardChartChange.Said(range, view.Shows), change.Scale, fits ? change.Opened : [], drawn.Sketches, drawn.Removed);
             if (!laid.IsNone)
                 charts[id] = laid;
         }
@@ -540,22 +544,22 @@ public sealed class BoardDiff
             if (drawn.View(id) is not (BoardChartView or BoardPivotChartView) || board.View(id) is not (BoardChartView { IsSurface: false } or BoardPivotChartView))
             {
                 charts[id] = change;
+                continue;
             }
-            else if (!SameAxis(drawn, board, id) && (change.Range is not null || change.Scale is not null || change.Opened.Count > 0))
+            var marks = drawn.View(id) is BoardChartView from && board.View(id) is BoardChartView to ? SketchesUnder(from, to, change.Drawn, dropped) : change.Drawn;
+            var (range, scale, opened) = (change.Range, change.Scale, change.Opened);
+            if (!SameAxis(drawn, board, id) && (change.Range is not null || change.Scale is not null || change.Opened.Count > 0))
             {
                 dropped.Add($"views.{id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose{(change.Opened.Count == 0 ? "" : ", and what they had gone into,")} are dropped.");
-                charts[id] = new BoardChartChange(change.HiddenSeries, null, null);
+                (range, scale, opened) = (null, null, []);
             }
             else if (change.Opened.Count > 0 && drawn.View(id) is BoardChartView was && board.View(id) is BoardChartView now
                 && !was.Series.Select(s => s.X).Distinct().SequenceEqual(now.Series.Select(s => s.X).Distinct()))
             {
                 dropped.Add($"views.{id}.chart.opened: the Board stands this chart's series at other columns, so what the user had gone into is dropped.");
-                charts[id] = new BoardChartChange(change.HiddenSeries, null, change.Scale);
+                (range, opened) = (null, []);
             }
-            else
-            {
-                charts[id] = change;
-            }
+            charts[id] = new BoardChartChange(change.HiddenSeries, range, scale, opened, marks.Sketches, marks.Removed);
         }
         return new BoardDiffReading(new BoardDiff(grids, pivots, charts, Sheets, Inputs), dropped.AsReadOnly());
     }
@@ -681,6 +685,43 @@ public sealed class BoardDiff
 
     // A Chart Spec's axis, null where it has none.
     private static JsonNode? AxisOf(string spec) => JsonNode.Parse(spec) is JsonObject root ? root["axis"] : null;
+
+    // What a chart's part says is drawn, as far as the view still takes it (ADR-0966).
+    private static SketchesChange SketchesFitted(BoardReading board, BoardChartView view, SketchesChange drawn, List<string> dropped)
+    {
+        if (drawn.IsNone)
+            return drawn;
+        var path = $"views.{view.Id}.chart.sketches";
+        var written = SketchesChange.Written(view.Spec);
+        if (written is null && BoardSpec.DrawingRefusal(view.Spec, name => board.Input(name)!.Shape) is { } refusal)
+        {
+            if (drawn.Sketches.Count > 0)
+                dropped.Add($"{path}: what the user had drawn on the chart is dropped, since {refusal}");
+            return SketchesChange.None;
+        }
+        var (within, gone) = drawn.Within(written?.Count ?? 0);
+        if (gone > 0)
+            dropped.Add($"{path}: {SketchesChange.SayDropped(gone)}");
+        return within;
+    }
+
+    // What a chart's part says is drawn, made on the view `was`, laid on `now` (ADR-0966).
+    private static SketchesChange SketchesUnder(BoardChartView was, BoardChartView now, SketchesChange drawn, List<string> dropped)
+    {
+        if (drawn.IsNone)
+            return drawn;
+        var path = $"views.{now.Id}.chart.sketches";
+        if (now.Axis is { } axis && was.Axis != axis)
+        {
+            if (drawn.Sketches.Count > 0)
+                dropped.Add($"{path}: the chart's axis is of {Camel(axis.ToString())} now, so what the user had drawn on it is dropped.");
+            return SketchesChange.None;
+        }
+        var (change, gone) = drawn.Since(SketchesChange.Written(was.Spec) ?? [], SketchesChange.Written(now.Spec) ?? []);
+        if (gone > 0)
+            dropped.Add($"{path}: {SketchesChange.SayDropped(gone)}");
+        return change;
+    }
 
     // The input's columns a layout reads: those it places, and the Base Fields its values are calculated in (ADR-0780),
     // which it need not place. A Field Group's is the field it groups (ADR-0783).
@@ -1032,7 +1073,9 @@ public sealed class BoardDiff
                 : throw new BoardRefusedException($"{path}.scale", $"A chart's scale is one of {string.Join(", ", Enum.GetNames<AxisScale>().Select(Camel))}.");
         }
         var opened = Texts(chart["opened"], $"{path}.opened", "A chart's 'opened' is a list of the names gone into, outermost first.");
-        return new BoardChartChange(hidden, range, scale, [.. opened]);
+        var sketches = SketchesChange.Read(chart["sketches"], $"{path}.sketches");
+        var removed = Texts(chart["sketchesRemoved"], $"{path}.sketchesRemoved", "A chart's 'sketchesRemoved' is a list of the Board's drawings the user took off, each by its id.");
+        return new BoardChartChange(hidden, range, scale, [.. opened], sketches, removed);
     }
 
     private static JsonObject Chart(BoardChartChange change)
@@ -1058,6 +1101,10 @@ public sealed class BoardDiff
             chart["scale"] = Camel(scale.ToString());
         if (change.Opened.Count > 0)
             chart["opened"] = Strings(change.Opened);
+        if (change.Sketches.Count > 0)
+            chart["sketches"] = JsonNode.Parse(new ChartSketches(change.Sketches.ToEquatableList()).ToJson());
+        if (change.SketchesRemoved.Count > 0)
+            chart["sketchesRemoved"] = Strings(change.SketchesRemoved);
         return chart;
     }
 
@@ -1242,9 +1289,18 @@ public sealed class BoardChartChange
 
     /// <summary>A chart's part: the series hidden, the range narrowed to, the axis switched to and the names gone into (ADR-0937).</summary>
     public BoardChartChange(IEnumerable<string> hiddenSeries, ChartRange? range, AxisScale? scale, IReadOnlyList<string> opened)
+        : this(hiddenSeries, range, scale, opened, [], [])
+    {
+    }
+
+    /// <summary>A chart's part: the series hidden, the range narrowed to, the axis switched to, the names gone into, and what the user drew and took off (ADR-0966).</summary>
+    public BoardChartChange(IEnumerable<string> hiddenSeries, ChartRange? range, AxisScale? scale, IReadOnlyList<string> opened, IEnumerable<Sketch> sketches, IEnumerable<string> sketchesRemoved)
     {
         ArgumentNullException.ThrowIfNull(hiddenSeries);
         ArgumentNullException.ThrowIfNull(opened);
+        ArgumentNullException.ThrowIfNull(sketches);
+        ArgumentNullException.ThrowIfNull(sketchesRemoved);
+        Drawn = SketchesChange.Ordered(sketches, sketchesRemoved);
         HiddenSeries = new SortedSet<string>(hiddenSeries, StringComparer.Ordinal);
         Range = range is null ? null : Alone(range);
         Scale = scale;
@@ -1281,7 +1337,16 @@ public sealed class BoardChartChange
     /// <summary>The names of the positions gone into, outermost first (ADR-0937); none at the chart's top.</summary>
     public IReadOnlyList<string> Opened { get; }
 
-    internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null && Opened.Count == 0;
+    /// <summary>What the user drew (ADR-0966): those of the Board's Sketches they changed, each by its identity <c>s1</c>, <c>s2</c>… in the order its spec writes them, then
+    /// their own.</summary>
+    public IReadOnlyList<Sketch> Sketches => Drawn.Sketches;
+
+    /// <summary>The identities of the Board's Sketches the user took off.</summary>
+    public IReadOnlyList<string> SketchesRemoved => Drawn.Removed;
+
+    internal SketchesChange Drawn { get; }
+
+    internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null && Opened.Count == 0 && Drawn.IsNone;
 }
 
 /// <summary>What the user filled in of one row (ADR-0806).</summary>

@@ -366,7 +366,8 @@
             <code>ChartSketches.FromJson</code> reads it. Undo is handing the last list back, as here. Given
             <code>Sketches</code> alone, a chart shows them and nobody changes them. On an axis of names a note goes with its
             name, wherever a new ranking puts it, and what stands at a name that is gone is counted under the chart. A saved
-            picture has what was drawn.
+            picture has what was drawn. An AI writes the same list as a Chart Spec's
+            <a href="exchart/spec#drawn-on-the-chart"><code>sketches</code></a>, and <code>ChartSketches.Say</code> says one in words.
         </p>
         <DocsExample Builtin="typeof(DrawingOnAChart)" Mud="typeof(DrawingOnAChartMud)" Files="@(["Examples/Chart/IndexDrawing.cs"])" />
     </DocsSection>

@@ -22,6 +22,7 @@ import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
 import { chartFigures, chartSummary } from './summary';
 import { contourNotes } from './contours';
+import { sketchesSaid } from './sketches';
 import { surfaceFigures, surfaceSummary } from './surface-mesh';
 import { ChartRefusedError } from './values';
 
@@ -83,7 +84,8 @@ export function answerChartSpec(
     if (opensInto.length > 0) {
         parts.push(`A click on a bar opens it into ${opensInto.join(', then ')}.`);
     }
-    parts.push(...reading.periodsInWords(), ...reading.otherNamesInWords());
+    const drawn = sketchesSaid(definition.axis, reading.sketches === undefined ? [] : reading.sketches);
+    parts.push(...reading.periodsInWords(), ...reading.otherNamesInWords(), ...(drawn === '' ? [] : [drawn]));
     // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812). What does not hold among tasks is said once, though the page says it in two places (ADR-0962).
     parts.push(...except(scene.notes, [...definition.notes.filter(n => !reading.remarks.includes(n)), ...(scene.tasks === null ? [] : chartFigures(definition, scene))]));
     return { accepted: true, text: parts.join(' '), reading };

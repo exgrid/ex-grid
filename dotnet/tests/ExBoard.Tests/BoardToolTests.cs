@@ -96,7 +96,7 @@ public sealed class BoardToolTests
         var board = JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject();
         var chart = JsonNode.Parse(ChartSpec.Tool.InputSchema)!["$defs"]!.AsObject();
         // A definition the Chart Spec gains is a Board's too, a surface's among them (ADR-0965).
-        Assert.Equal(["axis", "colour", "edges", "eventMark", "forecast", "interval", "lineValue", "pointLabels", "referenceLine", "series", "size", "surface", "triangles", "where"], chart.Select(d => d.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["axis", "colour", "edges", "eventMark", "forecast", "interval", "lineValue", "pointLabels", "referenceLine", "series", "size", "sketch", "sketchEnd", "surface", "triangles", "where"], chart.Select(d => d.Key).Order(StringComparer.Ordinal));
         foreach (var name in chart.Select(d => d.Key))
             Assert.True(JsonNode.DeepEquals(chart[name], board[name]), name);
     }

@@ -254,6 +254,17 @@ public static class ChartSource
                     throw new ChartSpecRefusedException($"{path}.series", $"{path}.series marks one point of a line, and a Chart Source may leave that point out: leave series out.");
             }
         }
+        if (root.TryGetProperty("sketches", out var sketches) && sketches.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var m in sketches.EnumerateArray())
+            {
+                var path = $"sketches[{i++}]";
+                foreach (var key in new[] { "from", "to" })
+                    if (m.ValueKind == JsonValueKind.Object && m.TryGetProperty(key, out var end) && end.ValueKind == JsonValueKind.Object && end.TryGetProperty("series", out _))
+                        throw new ChartSpecRefusedException($"{path}.{key}.series", $"{path}.{key}.series takes the value of one point of a line, and a Chart Source may leave that point out: write the value.");
+            }
+        }
         return (values == "dates" ? AxisValues.Dates : AxisValues.Numbers, asked);
     }
 }

@@ -873,6 +873,20 @@ public static partial class BoardSpec
         return new BoardChartView(id, title, raw, data, reads.AsReadOnly(), axis, shows);
     }
 
+    // Why nothing is drawn on the chart of a spec that says nothing of it (ADR-0966): what the reader refuses of the same spec with an empty `sketches`; null where a user may draw.
+    internal static string? DrawingRefusal(string spec, Func<string, DataShape> shape)
+    {
+        try
+        {
+            ChartSpec.Read($"{{\"sketches\":[],{spec.TrimStart()[1..]}", name => new DeclaredColumns(shape(name)));
+            return null;
+        }
+        catch (ChartSpecRefusedException e)
+        {
+            return e.Message;
+        }
+    }
+
     // What the Chart Spec's reader refuses, refused by the Board where the spec stands in it.
     private static T InBoard<T>(string path, Func<T> read)
     {

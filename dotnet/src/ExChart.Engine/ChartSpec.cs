@@ -80,6 +80,12 @@ public sealed record ChartSpecReading
     public ChartPeriod? Shows { get; init; }
 
     /// <summary>
+    /// What the spec draws on the chart (ADR-0966), as the chart takes it in its <c>Sketches</c>: each known by <c>s</c> and its place in the spec's list, so that none has the
+    /// identity of one the user draws. None where the spec asks for a chart its user draws on, and null where it says nothing of drawing.
+    /// </summary>
+    public ChartSketches? Sketches { get; init; }
+
+    /// <summary>
     /// Where a name of the chart is on no region and at no place of its map (ADR-0961), what the map calls others, said to whoever wrote the spec: the one meant is often
     /// among them. Nothing where every name is there, or the chart is no map.
     /// </summary>
@@ -158,7 +164,7 @@ public sealed record ChartSpecReading
     internal ChartSpecReading AsPartOf(ChartSpecReading whole) => With(Definition with { Whole = whole.Definition });
 
     private ChartSpecReading With(ChartDefinition definition) =>
-        new(Title, definition) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Shows = Shows, Rows = Rows };
+        new(Title, definition) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Shows = Shows, Sketches = Sketches, Rows = Rows };
 
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -198,7 +204,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights", "sketches", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -255,6 +261,8 @@ public static class ChartSpec
     internal static readonly string[] PlaceTableKeys = ["data", "name", "longitude", "latitude"];
 
     // What is said of a chart of tasks, of its axis and of its series, which run across it in rows of their own names (ADR-0962).
+    internal static readonly string[] SketchKeys = ["kind", "from", "to", "text", "tone", "panel", "axis"];
+    internal static readonly string[] SketchEndKeys = ["at", "value", "series", "price"];
     internal static readonly string[] TaskRootKeys = ["version", "title", "axis", "series", "eventMarks", "notes"];
     internal static readonly string[] TaskAxisKeys = ["values", "title", "format", "periods", "shows"];
     internal static readonly string[] TaskSeriesKeys = ["id", "name", "kind", "data", "task", "from", "to", "done", "milestone", "group", "label", "after", "links", "key", "split", "colourAs"];
@@ -363,6 +371,8 @@ public static class ChartSpec
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
         parts.AddRange(reading.PeriodsInWords());
         parts.AddRange(reading.OtherNamesInWords());
+        if (reading.Sketches is { Items.Count: > 0 } drawn)
+            parts.Add(drawn.Say(reading.Definition.Axis));
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812). What does not hold among tasks is said once, though the page says it in two places (ADR-0962).
         parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)).Except(scene.Tasks is null ? [] : ChartSummary.Figures(reading.Definition, scene)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
@@ -768,7 +778,7 @@ public static class ChartSpec
                 throw Refuse("version", $"version {version.GetRawText()} is not known: this reader reads version {Version}, and never reads a spec as the nearest version.");
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out _))
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights", "sketches" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
             return title;
@@ -932,6 +942,7 @@ public static class ChartSpec
                 Defined("axisBreaks", () => chart with { AxisBreaks = breaks });
             }
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
+            var sketches = root.TryGetProperty("sketches", out var sketchesElement) ? SketchesOf(sketchesElement, values, read, new ChartDefinition(axis, series)) : null;
             notes.AddRange(_remarks);
             var totals = root.TryGetProperty("stackLabels", out var totalsElement) ? Labels(totalsElement, "stackLabels", SeriesKind.Amount, "the total of a stack") : null;
             if (totals is not null)
@@ -946,6 +957,7 @@ public static class ChartSpec
                 OpensInto = _drill[_opened.Count..],
                 RowsOpened = [.. _rowsOpened.Values],
                 Shows = shows,
+                Sketches = sketches,
                 Rows = RowsUnder(placed, bins, values),
             };
         }
@@ -2140,7 +2152,7 @@ public static class ChartSpec
                 throw Refuse("axis.values", $"axis.values is \"{(values == AxisValues.Dates ? "dates" : "numbers")}\", and {a} is a circle for each name of an axis of labels.");
             if (Bool(axis, "down", "axis") == true)
                 throw Refuse("axis.down", $"axis.down runs the names down an axis, and {a} has none.");
-            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks" })
+            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "sketches" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} stand on an axis, and {a} has none.");
             foreach (var key in new[] { "yScale", "panelScales", "panelHeights" })
@@ -2203,7 +2215,7 @@ public static class ChartSpec
                 throw Refuse("axis.down", "axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column.");
             if (scale == AxisScale.Logarithmic)
                 throw Refuse("axis.scale", "axis.scale \"logarithmic\" makes every column narrower than the last, and the columns of a heat map are each a step of the axis' own units.");
-            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "yScale", "panelScales", "panelHeights" })
+            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "yScale", "panelScales", "panelHeights", "sketches" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} is not said beside heatMap, which has no heights: its values are colours.");
             var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
@@ -2349,6 +2361,121 @@ public static class ChartSpec
                 Remark($"Written in the Chart Spec, not read from the data: {string.Join(", ", written)}.");
             return marks;
         }
+
+        // What the spec draws on the chart (ADR-0966): each end at a place and at a value the spec writes, or at the value a series has there. One whose name no point stands at, or
+        // whose series has no value there, is a remark and no refusal, as the spec is read again over tomorrow's rows.
+        private ChartSketches SketchesOf(JsonElement list, AxisValues values, List<SeriesRead> read, ChartDefinition chart)
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+                throw Refuse("sketches", "sketches is a list of what is drawn on the chart, each {\"kind\": …, \"from\": {\"at\": …, \"value\": …}}; empty, the user draws on it.");
+            var drawn = new List<Sketch>();
+            foreach (var (i, m) in list.EnumerateArray().Index())
+            {
+                var path = $"sketches[{i}]";
+                if (m.ValueKind != JsonValueKind.Object)
+                    throw Refuse(path, $"{path} is a JSON object.");
+                Known(m, path, SketchKeys);
+                var kind = Choice(m, "kind", path, SketchKinds, "what is drawn");
+                var word = SketchWire.Camel(kind);
+                var text = String(m, "text", path);
+                if (kind == SketchKind.Note && string.IsNullOrWhiteSpace(text))
+                    throw Refuse($"{path}.text", $"{path}.text is missing: it is what the note says.");
+                ReferenceTone? tone = m.TryGetProperty("tone", out _) ? Choice(m, "tone", path, Tones, "what it means") : null;
+                var twoEnds = kind is not (SketchKind.Level or SketchKind.Upright or SketchKind.Note);
+                if (twoEnds != m.TryGetProperty("to", out var toElement))
+                    throw Refuse($"{path}.to", twoEnds ? $"{path}.to is missing: a {word} runs from one point to another."
+                        : $"{path}.to is not said of a {word}, which stands at one {kind switch { SketchKind.Note => "point", SketchKind.Level => "value", _ => "position" }}, its from.");
+                var name = $"The {word}{(string.IsNullOrWhiteSpace(text) ? $" in {path}" : $" \"{text}\"")}";
+                var (from, fromOf) = SketchEndOf(m.TryGetProperty("from", out var fromElement) ? fromElement : null, $"{path}.from", kind, name, values, read, chart);
+                var (to, toOf) = twoEnds ? SketchEndOf(toElement, $"{path}.to", kind, name, values, read, chart) : (null, null);
+                var (panel, side) = SketchPanel(m, path, fromOf ?? toOf, fromOf is null ? null : toOf, chart);
+                if (from is not null && (to is not null || !twoEnds))
+                    drawn.Add(new Sketch($"s{i + 1}", kind, from) { To = to, Text = text, Tone = tone, Panel = panel, Axis = side });
+            }
+            return new ChartSketches(drawn.ToEquatableList());
+        }
+
+        // One end of a Sketch, and the series whose value it takes; no end where a remark says that nothing stands there.
+        private (SketchEnd? End, ChartSeries? Of) SketchEndOf(JsonElement? element, string path, SketchKind kind, string name, AxisValues values, List<SeriesRead> read, ChartDefinition chart)
+        {
+            if (element is not { ValueKind: JsonValueKind.Object } e)
+            {
+                var holds = kind switch { SketchKind.Level => "its value", SketchKind.Upright => "at, its position", _ => "at, its position, and its value" };
+                throw Refuse(path, element is null ? $"{path} is missing: it is a JSON object of {holds}." : $"{path} is a JSON object of {holds}.");
+            }
+            Known(e, path, SketchEndKeys);
+            var (hasPlace, hasValue, hasPrice, id) = (e.TryGetProperty("at", out var place), e.TryGetProperty("value", out var value), e.TryGetProperty("price", out _), String(e, "series", path));
+            if (kind == SketchKind.Level && hasPlace)
+                throw Refuse($"{path}.at", $"{path}.at is not said of a level, which runs across every position at one value.");
+            if (kind != SketchKind.Level && !hasPlace)
+                throw Refuse($"{path}.at", $"{path}.at is missing: the date, the name or the number it stands at.");
+            if (kind == SketchKind.Upright && (hasValue || id is not null))
+            {
+                var key = hasValue ? "value" : "series";
+                throw Refuse($"{path}.{key}", $"{path}.{key} is not said of an upright, which runs through every value at one position.");
+            }
+            if (kind == SketchKind.Level && id is not null)
+                throw Refuse($"{path}.series", $"{path}.series is not said of a level, which stands at no position to read a series at: write its value, or say a referenceLine at a mean.");
+            if (kind != SketchKind.Upright && hasValue == (id is not null))
+                throw Refuse($"{path}.value", hasValue ? $"{path}.value is not said beside series: the end stands at the value that series has there."
+                    : $"{path}.value is missing: the number it stands at{(kind == SketchKind.Level ? "" : ", or, in series, the id of the series whose value there it takes")}.");
+            if (hasPrice && id is null)
+                throw Refuse($"{path}.price", $"{path}.price says which price of a series the end takes, and no series is named.");
+            double? written = !hasValue ? null : value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && double.IsFinite(number) ? number
+                : throw Refuse($"{path}.value", $"{path}.value is a number on the vertical axis; to stand at a value of the data, name its series in series.");
+            var of = id is null ? null : SketchSeries(id, $"{path}.series", read, chart);
+            var price = hasPrice ? Choice(e, "price", path, Prices, "which price it takes") : null;
+            if (price is not null && of?.Kind != SeriesKind.PriceRange)
+                throw Refuse($"{path}.price", $"{path}.price is a priceRange's, and \"{id}\" has one value a position.");
+            double? at = hasPlace ? WrittenPosition(place, $"{path}.at", name, values) : null;
+            if (hasPlace && at is null)
+                return (null, of);
+            var end = new SketchEnd { At = at, Name = at is { } index && values == AxisValues.Labels ? _labels.NameOf((int)index) : null, Value = written };
+            if (of is null || at is not { } x)
+                return (end, of);
+            var there = of.Kind == SeriesKind.PriceRange ? of.Bars.Where(b => b.X == x).Select(price ?? Prices["close"]).FirstOrDefault() : of.Points.Where(p => p.X == x).Select(p => p.Y).FirstOrDefault();
+            if (there is not { } stands)
+            {
+                Remark($"{name} is not shown: \"{of.Name}\" has no value at {chart.Axis.Write(x)}.");
+                return (null, of);
+            }
+            return (end with { Value = stands.ToDouble() }, of);
+        }
+
+        // The series an end of a Sketch takes its value from (ADR-0966), refused where a position is not one height of its own.
+        private static ChartSeries SketchSeries(string id, string path, List<SeriesRead> read, ChartDefinition chart)
+        {
+            if (SeriesNamed(id, path, read).Split is not null)
+                throw Refuse(path, $"{path} \"{id}\" is a split series, which has a point for each of its values at one position: write the value.");
+            var of = chart.Series.First(s => s.Id == id);
+            return of is { Stack: null, Kind: SeriesKind.Level or SeriesKind.RateOverInterval or SeriesKind.Amount or SeriesKind.PriceRange } ? of
+                : throw Refuse(path, $"{path} \"{id}\" {(of.Stack is not null ? "stands in a stack" : $"is of kind {SketchWire.Camel(of.Kind)}")}, and is not drawn at one value of its own at a position: write the value.");
+        }
+
+        // The panel and the axis a Sketch is read on: those of the series its ends take their values from, or the ones it says, where a series is drawn.
+        private static (string Panel, AxisSide Axis) SketchPanel(JsonElement m, string path, ChartSeries? first, ChartSeries? second, ChartDefinition chart)
+        {
+            var panel = String(m, "panel", path);
+            AxisSide? side = m.TryGetProperty("axis", out _) ? Choice(m, "axis", path, Sides, "which vertical axis its values are read on") : null;
+            if (first is not null)
+            {
+                foreach (var (key, said) in new[] { ("panel", panel is not null), ("axis", side is not null) })
+                    if (said)
+                        throw Refuse($"{path}.{key}", $"{path}.{key} is not said where an end takes the value of a series: it stands where that series is drawn.");
+                return second is null || (first.Panel == second.Panel && first.Axis == second.Axis) ? (first.Panel, first.Axis)
+                    : throw Refuse($"{path}.to.series", $"{path}.to.series \"{second.Id}\" is read on another axis than \"{first.Id}\", and a drawing stands on one.");
+            }
+            var own = panel ?? "";
+            var there = chart.Series.Where(s => s.Panel == own).ToList();
+            if (there.Count == 0)
+                throw Refuse($"{path}.panel", $"{path}.panel {(panel is null ? "is missing, and no series is drawn in the panel with no name" : $"\"{own}\" is no panel of this chart")}: the panels are {string.Join(", ", chart.Series.Select(s => $"\"{s.Panel}\"").Distinct())}.");
+            if (side is { } asked && there.All(s => s.Axis != asked))
+                throw Refuse($"{path}.axis", $"{path}.axis \"{SketchWire.Camel(asked)}\" has no series on it in that panel.");
+            return (own, side ?? AxisSide.Left);
+        }
+
+        private static readonly Dictionary<string, SketchKind> SketchKinds = Enum.GetValues<SketchKind>().ToDictionary(SketchWire.Camel);
+        private static readonly Dictionary<string, Func<PriceBar, ChartValue?>> Prices = new() { ["open"] = b => b.Open, ["high"] = b => b.High, ["low"] = b => b.Low, ["close"] = b => b.Close };
 
         // The series whose points an event is about, refused where one position is not one point.
         private static string? EventSeries(JsonElement m, string path, List<SeriesRead> read)
@@ -3544,6 +3671,7 @@ public static class ChartSpec
         [
             ("referenceLines", "a line is read against the bars it was said for, and a click opens others"),
             ("eventMarks", "a mark stands at a position of its own, and a click opens others"),
+            ("sketches", "a drawing stands at positions of its own, and a click opens others"),
             ("round", "a slice is a series, and only a position opens"),
             ("heatMap", "a cell stands in a row and a column, and nothing says which of them a click goes into"),
         ];
@@ -4379,7 +4507,7 @@ public static class ChartSpec
                     // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
                     // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order" or "gauge" or "polar" or "map") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && !path.StartsWith("sketches[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order" or "gauge" or "polar" or "map") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

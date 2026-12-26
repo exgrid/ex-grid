@@ -2,6 +2,9 @@
   "about": "A Board Diff (ADR-0340, Q7): read back from its JSON, written again byte for byte, and laid against a Board, what no longer fits dropped by name. Transcribed from ExBoard.Tests' BoardDiffTests; the changes a user makes in a running Board stay there and in @ex-grid/board's own tests.",
   "kind": "boardDiff",
   "boards": {
+    "drawnOn": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"level\",\"data\":\"nav\",\"x\":\"day\",\"y\":\"value\"}],\"sketches\":[{\"kind\":\"level\",\"from\":{\"value\":95},\"text\":\"Stop\",\"tone\":\"negative\"},{\"kind\":\"note\",\"from\":{\"at\":\"2026-12-02\",\"series\":\"nav\"},\"text\":\"Results\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
+    "notDrawnOn": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"dates\"},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"level\",\"data\":\"nav\",\"x\":\"day\",\"y\":\"value\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
+    "drillsNow": "{\"version\":1,\"inputs\":{\"nav\":{\"columns\":[{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"value\",\"type\":\"double\"}]}},\"views\":[{\"id\":\"nav\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\",\"drill\":[\"day\"]},\"series\":[{\"id\":\"nav\",\"name\":\"NAV\",\"kind\":\"amount\",\"data\":\"nav\",\"x\":\"desk\",\"y\":\"value\"}]}}],\"layout\":[{\"views\":[\"nav\"]}]}",
     "written": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "changed": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\"}, {\"column\": \"desk\"}, {\"column\": \"day\"}]}}, {\"id\": \"byDay\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"day\"}]}}}, {\"id\": \"curve\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDay\"]}, {\"views\": [\"curve\"]}]}",
     "deskInteger": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"integer\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
@@ -723,6 +726,108 @@
         "path": "views.blotter.grid.groups.toggled[1][1]",
         "message": "Column 'day' is date, and this value is not."
       }
+    },
+    {
+      "name": "ADR-0966: what the user drew is kept as the chart hands it over, the Board's own first, each once",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952}},{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\",\"panel\":\"\",\"axis\":\"left\"},{\"id\":\"s2\",\"kind\":\"note\",\"axis\":\"right\",\"panel\":\"V\",\"from\":{\"at\":1,\"name\":\"FX\",\"value\":-0.25},\"text\":\"A \\\"b\\\"\\nc\"}],\"sketchesRemoved\":[\"s4\",\"s3\",\"s4\"]}}}}",
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"s2\",\"kind\":\"note\",\"panel\":\"V\",\"axis\":\"right\",\"from\":{\"at\":1,\"name\":\"FX\",\"value\":-0.25},\"text\":\"A \\u0022b\\u0022\\nc\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952}}],\"sketchesRemoved\":[\"s3\",\"s4\"]}}}}"
+    },
+    {
+      "name": "ADR-0966: a list is what is drawn",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":{\"id\":\"1\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: a list."
+      }
+    },
+    {
+      "name": "ADR-0966: a drawing has no member it does not know",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952},\"colour\":\"red\"}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches[0].colour",
+        "message": "A drawing on a chart has no member 'colour'."
+      }
+    },
+    {
+      "name": "ADR-0966: nor has an end of it",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"2\",\"kind\":\"upright\",\"from\":{\"at\":739952,\"series\":\"nav\"}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches[1].from.series",
+        "message": "An end of a drawing has no member 'series'."
+      }
+    },
+    {
+      "name": "ADR-0966: two drawings have two identities",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"},{\"id\":\"1\",\"kind\":\"upright\",\"from\":{\"at\":739952}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a line has two ends",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"text\":\"Trend\"}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a note says something",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"note\",\"from\":{\"at\":739950,\"value\":1}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: a level stands at no position",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"level\",\"from\":{\"at\":739950,\"value\":1}}]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: what is no drawing is none",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[3]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketches",
+        "message": "A chart's 'sketches' are what the user drew on it, as the chart hands them over: each with an id of its own, a kind, its ends, and a text where it is a note."
+      }
+    },
+    {
+      "name": "ADR-0966: the Board's taken off are named by their identities",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketchesRemoved\":[1]}}}}",
+      "refused": {
+        "path": "views.nav.chart.sketchesRemoved",
+        "message": "A chart's 'sketchesRemoved' is a list of the Board's drawings the user took off, each by its id."
+      }
+    },
+    {
+      "name": "ADR-0966: what the user drew is kept on a Board that lets them, with what they changed of its own",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}",
+      "fitTo": "drawnOn",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}"
+    },
+    {
+      "name": "ADR-0966: what they drew is kept where the Board says nothing of drawing, and what it no longer draws is dropped",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"s1\",\"kind\":\"level\",\"from\":{\"value\":96},\"text\":\"Stop\",\"tone\":\"negative\"},{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}],\"sketchesRemoved\":[\"s2\"]}}}}",
+      "fitTo": "notDrawnOn",
+      "dropped": [
+        "views.nav.chart.sketches: the Board writes one of its drawings otherwise now, or no longer, so how the user had changed it is dropped."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}]}}}}"
+    },
+    {
+      "name": "ADR-0966: nothing drawn is kept on a chart that takes none, and the reason is the chart's",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[\"NAV\"],\"sketches\":[{\"id\":\"1\",\"kind\":\"line\",\"from\":{\"at\":739950,\"value\":100},\"to\":{\"at\":739952,\"value\":104.5},\"text\":\"Trend\"}]}}}}",
+      "fitTo": "drillsNow",
+      "dropped": [
+        "views.nav.chart.sketches: what the user had drawn on the chart is dropped, since sketches is not said beside axis.drill: a drawing stands at positions of its own, and a click opens others."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[\"NAV\"]}}}}"
     }
   ]
 }

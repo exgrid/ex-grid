@@ -261,4 +261,50 @@ public sealed class BoardDiffTests : BunitContext
         Assert.Equal(new[] { "pnl" }, chart.HiddenSeries);
     }
 
+    private const string DrawnOn = """
+        {"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"},
+          "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}],
+          "sketches": [{"kind": "level", "from": {"value": 90}, "text": "Target"}, {"kind": "note", "from": {"at": "2026-12-24", "value": 1}, "text": "Later"},
+                       {"kind": "note", "from": {"at": "2026-10-21", "series": "pnl"}, "text": "High"}]}}
+        """;
+
+    [Fact] // ADR-0966: a chart is drawn on where its spec says so or the user has already, and nowhere else
+    public void Nobody_draws_on_a_chart_whose_board_says_nothing_of_it()
+    {
+        Assert.Null(((BoundChartView)Bound(BoardSpec.Read(Board()))["curve"]).Sketches);
+        Assert.Equal(["s1", "s2", "s3"], ((BoundChartView)Bound(BoardSpec.Read(Board(chart: DrawnOn)))["curve"]).Sketches!.Items.Select(s => s.Id));
+    }
+
+    [Fact] // ADR-0966: what the user draws, changes and takes off is their change, and undone is none
+    public void What_the_user_draws_is_kept_beside_what_the_board_writes()
+    {
+        var reading = BoardSpec.Read(Board(chart: DrawnOn));
+        var bound = Bound(reading);
+        var chart = (BoundChartView)bound["curve"];
+        var written = chart.Sketches!;
+        var own = new Sketch("1", SketchKind.Level, new SketchEnd { Value = -60 });
+        var moved = written.Items[0] with { From = new SketchEnd { Value = 95 } };
+
+        chart.ChangeSketches(new ChartSketches(new[] { moved, written.Items[2], own }.ToEquatableList()));
+
+        Assert.Equal([moved, written.Items[2], own], chart.Sketches!.Items);
+        var change = bound.Diff.Charts["curve"];
+        Assert.Equal([moved, own], change.Sketches);
+        Assert.Equal(["s2"], change.SketchesRemoved);
+        Assert.Equal([moved, written.Items[2], own], ((BoundChartView)Bound(reading, BoardDiff.Read(bound.Diff.ToJson()))["curve"]).Sketches!.Items);
+
+        chart.ChangeSketches(written);
+        Assert.True(bound.Diff.IsEmpty);
+    }
+
+    [Fact] // ADR-0966: a chart the user has drawn on is theirs to draw on, also once they take the last of it off
+    public void A_chart_drawn_on_stays_one()
+    {
+        var chart = (BoundChartView)Bound(BoardSpec.Read(Board()),
+            BoardDiff.Read("""{"version":1,"views":{"curve":{"chart":{"sketches":[{"id":"1","kind":"level","from":{"value":5}}]}}}}"""))["curve"];
+        Assert.Single(chart.Sketches!.Items);
+        chart.ChangeSketches(ChartSketches.None);
+        Assert.Equal(ChartSketches.None, chart.Sketches);
+        Assert.Null(chart.Change);
+    }
 }

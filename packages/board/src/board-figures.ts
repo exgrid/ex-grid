@@ -1,7 +1,7 @@
 // The key figures of a bound Board, as its views show them (ADR-0761): what draw_board's answer ends with, so that the
 // AI says the numbers the user is looking at. C#'s BoardFigures, held to the same words by the shared cases.
 
-import { buildScene, chartFigures, ChartRefusedError, periodStart, surfaceFigures } from '@ex-grid/chart';
+import { buildScene, chartFigures, ChartRefusedError, periodStart, sketchesSaid, surfaceFigures } from '@ex-grid/chart';
 import { aggregatePartsOf, AggregateAccumulator, jsonDoubleText, type Aggregation, type SnapshotColumn } from '@ex-grid/data';
 import { computeSnapshotPivot, createPivotLayout, type PivotLayout, type PivotReport } from '@ex-grid/pivot-engine';
 import { valueJson } from './board-output';
@@ -233,7 +233,13 @@ function stretchOf({ range, reading: { definition } }: BoundChartView): { readon
     return from <= first ? {} : { from, to: last };
 }
 
+// What is drawn on it goes with its figures (ADR-0966): a value the user drew at is theirs to be asked about.
 function chart(view: BoundChartView): string {
+    const drawn = view.sketches;
+    return drawn === undefined || drawn.length === 0 || view.refusal !== undefined ? seriesOf(view) : `${seriesOf(view)} ${oneLine(sketchesSaid(view.reading.definition.axis, drawn))}`;
+}
+
+function seriesOf(view: BoundChartView): string {
     if (view.thinned) return `: ${elsewhere}`;
     if (view.refusal !== undefined) return `: not drawn. ${oneLine(view.refusal)}`;
     const { surface } = view.reading;

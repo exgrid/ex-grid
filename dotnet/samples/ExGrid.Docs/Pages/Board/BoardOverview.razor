@@ -619,6 +619,19 @@
         </p>
         <DocsExample Builtin="typeof(BoardRedrawBuiltin)" Mud="typeof(BoardRedrawMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
+            <strong>The model and the user draw on one chart.</strong> A Chart Spec's <a href="exchart/spec#drawn-on-the-chart"><code>sketches</code></a>
+            are what the model draws on it: a stop somebody named, how far a move went, a note at a point. The user may move them, change
+            them, take them off and <a href="exchart/tooltip#drawing-on-the-chart">draw beside them</a>; what they do is part of the Board
+            Diff, and stays when the Board is sent again. The answer ends with all that is drawn, in the data's own terms, and says how
+            much of it is the user's, so "why did it turn where my arrow is?" is a question the model can answer.
+            <code>"sketches": []</code> draws nothing and lets the user. A chart whose spec says nothing of drawing offers none, as before.
+        </p>
+        <DocsExample Title="A stop, a move and a note, and room for yours" Builtin="typeof(DrawnBoardBuiltin)" Mud="typeof(DrawnBoardMud)"
+                     Files="@(["Examples/Board/DrawnBoard.cs"])">
+            Click the red line, drag it down to 97.5, then open <em>Draw</em> and put an arrow on the fall: the text under the Board is what
+            the model reads when it draws the Board again.
+        </DocsExample>
+        <p>
             In TypeScript the tools are <code>boardSpecTool</code> and <code>describeDataTool</code>,
             <code>answerBoardSpec(call, handle =&gt; snapshot)</code> answers with <code>accepted</code>,
             <code>text</code>, <code>board</code> and <code>bound</code>, and <code>answerDescribeData</code> and

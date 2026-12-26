@@ -54,7 +54,7 @@ export function crosshairReadings(definition: ChartDefinition, scene: ChartScene
 
 /** `text` in a box over an axis of values, where the axis writes a tick at the height `y`. */
 export const levelReading = (axis: VerticalAxis, plot: Box, metrics: ChartMetrics, text: string, y: number): AxisReading =>
-    boxed(text, y, besideLevel(axis, plot), axis.ticks, metrics);
+    boxed(text, y, besideLevel(axis, plot), axis.ticks, metrics, axis.lies ? 1 : 0.86);
 
 /** `text` in a box over the axis of the positions, where it writes a tick at `x`. */
 export function positionReading(scene: ChartScene, metrics: ChartMetrics, text: string, x: number): AxisReading {
@@ -63,8 +63,9 @@ export function positionReading(scene: ChartScene, metrics: ChartMetrics, text: 
     return boxed(text, x, scene.down ? beside : underFoot(plot), scene.xTicks, metrics);
 }
 
-// A box where the axis would write the text as a tick's label, a quarter of a line wider at either end, and all of it on the chart.
-function boxed(text: string, at: number, labelAt: LabelAt, ticks: readonly Tick[], metrics: ChartMetrics): AxisReading {
+// A box where the axis would write the text as a tick's label, a quarter of a line wider at either end, and all of it on the chart. `inked` is how much of a line's
+// height is covered of a label it stands on: beside the plot no more than letters take, for the lowest label's line reaches over the tops of those under the corner.
+function boxed(text: string, at: number, labelAt: LabelAt, ticks: readonly Tick[], metrics: ChartMetrics, inked = 1): AxisReading {
     const { width, height, lineHeight, textWidth } = resolveMetrics(metrics);
     const label = (written: string, stands: number): Box => {
         const wide = textWidth(written);
@@ -75,7 +76,8 @@ function boxed(text: string, at: number, labelAt: LabelAt, ticks: readonly Tick[
     const across = wide + lineHeight / 2;
     const box = { x: Math.max(0, Math.min(width - across, x - lineHeight / 4)), y: Math.max(0, Math.min(height - lineHeight, y)), width: across, height: lineHeight };
     // A pixel past each label, for a letter wider than the metrics have it.
-    const covered = ticks.flatMap(([, stands, written]) => (written === null ? [] : [grown(label(written, stands), 1)])).filter(tick => overlap(tick, box));
+    const covered = ticks.flatMap(([, stands, written]) => (written === null ? [] : [grown(label(written, stands), 1)])).filter(tick => overlap(tick, box))
+        .map(tick => (inked === 1 ? tick : { ...tick, y: tick.y + 1 + (lineHeight * (1 - inked)) / 2, height: lineHeight * inked }));
     return { text, box, covered };
 }
 

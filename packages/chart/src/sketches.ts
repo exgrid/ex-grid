@@ -1,6 +1,9 @@
 // What the user draws on a chart (ADR-0942): marks in the data's terms, which the page holds and hands back. What they are made of, and what is refused of them,
 // is here; where they stand is `sketch-layout`'s, and no event is heard in either.
-import type { AxisSide, ReferenceTone } from './model';
+import { clockOf, momentText } from './day-numbers';
+import { roundTrip } from './invariant-text';
+import type { AxisSide, ChartAxis, ReferenceTone } from './model';
+import { labelName } from './values';
 
 /** What a Sketch is (ADR-0942): a line, an arrow, a line across at a value or through a position, a box, a measured stretch, the levels of a move, or a text at a point. */
 export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'measure' | 'retracement' | 'note';
@@ -57,8 +60,26 @@ export function nextSketchId(list: readonly Sketch[]): string {
     return String(i);
 }
 
+/** What an AI is told is drawn on a chart along `axis` (ADR-0966), in the order it was drawn: each Sketch by its kind, its ends as the data writes them, and its text; empty where nothing is. */
+export function sketchesSaid(axis: ChartAxis, sketches: readonly Sketch[]): string {
+    return sketches.length === 0 ? '' : `Drawn on it: ${sketches.map(sketch => sketchSaid(axis, sketch)).join('; ')}.`;
+}
+
+function sketchSaid(axis: ChartAxis, { kind, from, to, text, tone, panel, axis: side }: Sketch): string {
+    const end = ({ at, name, value }: SketchEnd): string => {
+        const position = name !== undefined ? [name] : at === undefined ? []
+            : [axis.values === 'dates' ? momentText(at, clockOf(at)) : axis.values === 'labels' && at in axis.labels ? labelName(axis, at) : roundTrip(at)];
+        const said = [...position, ...(value === undefined ? [] : [roundTrip(value)])];
+        return said.length === 2 ? `(${said.join(', ')})` : said.join('');
+    };
+    const stands = to === undefined ? `at ${end(from)}` : `from ${end(from)} to ${end(to)}`;
+    return [kind === 'arrow' || kind === 'area' || kind === 'upright' ? `an ${kind}` : `a ${kind}`, stands,
+        ...(panel === undefined || panel === '' ? [] : [`in panel "${panel}"`]), ...(side === 'right' ? ['on the right axis'] : []),
+        ...(text === undefined || text.trim() === '' ? [] : [`"${text.replaceAll(/\s+/gu, ' ').trim()}"`]), ...(tone === undefined ? [] : [`(${tone})`])].join(' ');
+}
+
 /** Refuses an untyped caller's Sketches, by the place in the list of the first that is none (ADR-0942). */
-export function checkSketches(value: unknown): void {
+export function checkSketches(value: unknown): asserts value is readonly Sketch[] {
     if (!Array.isArray(value)) {
         throw new TypeError('An ExChart\'s sketches is a list of what is drawn on it (ADR-0942).');
     }

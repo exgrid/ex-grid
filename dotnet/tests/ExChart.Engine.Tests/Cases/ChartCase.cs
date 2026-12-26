@@ -1799,7 +1799,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
-            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto), ["shows"] = Serialise(reading.Shows),
+            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto), ["shows"] = Serialise(reading.Shows), ["sketches"] = reading.Sketches?.ToJson(),
             ["rows"] = entry.TryGetProperty("points", out var points) ? new JsonArray([.. points.EnumerateArray().Select(p => RowsAt(reading, p))]) : null,
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");

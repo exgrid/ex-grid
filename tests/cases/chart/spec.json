@@ -1180,7 +1180,7 @@
       },
       "refused": {
         "path": "colour",
-        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, surface, notes."
+        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, sketches, surface, notes."
       }
     },
     {
@@ -1210,7 +1210,7 @@
       },
       "refused": {
         "path": "motion",
-        "message": "motion is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, surface, notes."
+        "message": "motion is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, yScale, panelScales, panelHeights, sketches, surface, notes."
       }
     },
     {

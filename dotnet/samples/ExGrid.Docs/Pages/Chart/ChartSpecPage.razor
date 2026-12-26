@@ -424,6 +424,28 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Drawn on the chart">
+        <p>
+            What a reader should look at, a model draws: <code>sketches</code> (ADR-0966) is a list of the marks a user
+            <a href="exchart/tooltip#drawing-on-the-chart">draws by hand</a>, each with its <code>kind</code>, <code>line</code>,
+            <code>arrow</code>, <code>level</code>, <code>upright</code>, <code>area</code>, <code>measure</code>, <code>retracement</code>
+            or <code>note</code>, and where it stands, <code>from</code> and, for those that have two ends, <code>to</code>.
+        </p>
+        <p>
+            The model has not seen the values, so <strong>an end names the series and the chart finds the value</strong>:
+            <code>{"at": "2025-07-30", "series": "index", "price": "low"}</code> is the low of that day. A value the user said is
+            written, <code>{"value": 53000}</code>. The answer says where each came to stand, and a date with no row leaves its mark
+            out and is said in the Notes, never put at the nearest one. The "What to look at" button above draws a retracement, a stop and a note.
+        </p>
+        <p>
+            <code>ChartSpecReading.Sketches</code> is the list for the chart's <code>Sketches</code>. Hear
+            <code>OnSketchesChanged</code> as well and the user changes them; in a
+            <a href="exboard#the-draw-board-tool">Board</a> that is done for you, and the model is told what the user drew. Prefer a
+            <a href="exchart/spec#a-limit-from-the-data--or-from-the-conversation">reference line</a> for a limit that belongs to the
+            chart: it is in the legend's terms and nobody moves it by hand.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Events from a table, or from the conversation">
         <p>
             What happened, and when, is one of the spec's <code>eventMarks</code> (ADR-0815). An entry reads the rows of a table, a

@@ -167,6 +167,15 @@ ExChart.Engine.ChartSeries.Target.get -> ExChart.Engine.SeriesTarget?
 ExChart.Engine.ChartSeries.Target.init -> void
 ExChart.Engine.ChartSeries.Tasks.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartTask!>?
 ExChart.Engine.ChartSeries.Tasks.init -> void
+ExChart.Engine.ChartSketches
+ExChart.Engine.ChartSketches.<Clone>$() -> ExChart.Engine.ChartSketches!
+ExChart.Engine.ChartSketches.ChartSketches(ExChart.Engine.EquatableList<ExChart.Engine.Sketch!>! Items) -> void
+ExChart.Engine.ChartSketches.Deconstruct(out ExChart.Engine.EquatableList<ExChart.Engine.Sketch!>! Items) -> void
+ExChart.Engine.ChartSketches.Equals(ExChart.Engine.ChartSketches? other) -> bool
+ExChart.Engine.ChartSketches.Items.get -> ExChart.Engine.EquatableList<ExChart.Engine.Sketch!>!
+ExChart.Engine.ChartSketches.Items.init -> void
+ExChart.Engine.ChartSketches.Say(ExChart.Engine.ChartAxis! axis) -> string!
+ExChart.Engine.ChartSketches.ToJson() -> string!
 ExChart.Engine.ChartSpan
 ExChart.Engine.ChartSpan.<Clone>$() -> ExChart.Engine.ChartSpan!
 ExChart.Engine.ChartSpan.ChartSpan(double X, ExChart.Engine.ChartValue? From, ExChart.Engine.ChartValue? To) -> void
@@ -190,6 +199,8 @@ ExChart.Engine.ChartSpecReading.RowsOpened.get -> System.Collections.Generic.IRe
 ExChart.Engine.ChartSpecReading.RowsOpened.init -> void
 ExChart.Engine.ChartSpecReading.Shows.get -> ExChart.Engine.ChartPeriod?
 ExChart.Engine.ChartSpecReading.Shows.init -> void
+ExChart.Engine.ChartSpecReading.Sketches.get -> ExChart.Engine.ChartSketches?
+ExChart.Engine.ChartSpecReading.Sketches.init -> void
 ExChart.Engine.ChartSpecReading.WithLooksOf(ExChart.Engine.ChartSpecReading! whole) -> ExChart.Engine.ChartSpecReading!
 ExChart.Engine.ChartTask
 ExChart.Engine.ChartTask.<Clone>$() -> ExChart.Engine.ChartTask!
@@ -1283,6 +1294,46 @@ ExChart.Engine.SeriesTarget.Name.init -> void
 ExChart.Engine.SeriesTarget.SeriesTarget(string! Name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.TargetValue!>! Values) -> void
 ExChart.Engine.SeriesTarget.Values.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.TargetValue!>!
 ExChart.Engine.SeriesTarget.Values.init -> void
+ExChart.Engine.Sketch
+ExChart.Engine.Sketch.<Clone>$() -> ExChart.Engine.Sketch!
+ExChart.Engine.Sketch.Axis.get -> ExChart.Engine.AxisSide
+ExChart.Engine.Sketch.Axis.init -> void
+ExChart.Engine.Sketch.Deconstruct(out string! Id, out ExChart.Engine.SketchKind Kind, out ExChart.Engine.SketchEnd! From) -> void
+ExChart.Engine.Sketch.Equals(ExChart.Engine.Sketch? other) -> bool
+ExChart.Engine.Sketch.From.get -> ExChart.Engine.SketchEnd!
+ExChart.Engine.Sketch.From.init -> void
+ExChart.Engine.Sketch.Id.get -> string!
+ExChart.Engine.Sketch.Id.init -> void
+ExChart.Engine.Sketch.Kind.get -> ExChart.Engine.SketchKind
+ExChart.Engine.Sketch.Kind.init -> void
+ExChart.Engine.Sketch.Panel.get -> string!
+ExChart.Engine.Sketch.Panel.init -> void
+ExChart.Engine.Sketch.Sketch(string! Id, ExChart.Engine.SketchKind Kind, ExChart.Engine.SketchEnd! From) -> void
+ExChart.Engine.Sketch.Text.get -> string?
+ExChart.Engine.Sketch.Text.init -> void
+ExChart.Engine.Sketch.To.get -> ExChart.Engine.SketchEnd?
+ExChart.Engine.Sketch.To.init -> void
+ExChart.Engine.Sketch.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.Sketch.Tone.init -> void
+ExChart.Engine.SketchEnd
+ExChart.Engine.SketchEnd.<Clone>$() -> ExChart.Engine.SketchEnd!
+ExChart.Engine.SketchEnd.At.get -> double?
+ExChart.Engine.SketchEnd.At.init -> void
+ExChart.Engine.SketchEnd.Equals(ExChart.Engine.SketchEnd? other) -> bool
+ExChart.Engine.SketchEnd.Name.get -> string?
+ExChart.Engine.SketchEnd.Name.init -> void
+ExChart.Engine.SketchEnd.SketchEnd() -> void
+ExChart.Engine.SketchEnd.Value.get -> double?
+ExChart.Engine.SketchEnd.Value.init -> void
+ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Area = 4 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Arrow = 1 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Level = 2 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Line = 0 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Measure = 5 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Note = 7 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Retracement = 6 -> ExChart.Engine.SketchKind
+ExChart.Engine.SketchKind.Upright = 3 -> ExChart.Engine.SketchKind
 ExChart.Engine.SpanEnds
 ExChart.Engine.SpanEnds.<Clone>$() -> ExChart.Engine.SpanEnds!
 ExChart.Engine.SpanEnds.Deconstruct(out string! From, out string! To) -> void
@@ -1383,6 +1434,9 @@ override ExChart.Engine.ChartPeriod.ToString() -> string!
 override ExChart.Engine.ChartPointRows.Equals(object? obj) -> bool
 override ExChart.Engine.ChartPointRows.GetHashCode() -> int
 override ExChart.Engine.ChartPointRows.ToString() -> string!
+override ExChart.Engine.ChartSketches.Equals(object? obj) -> bool
+override ExChart.Engine.ChartSketches.GetHashCode() -> int
+override ExChart.Engine.ChartSketches.ToString() -> string!
 override ExChart.Engine.ChartSpan.Equals(object? obj) -> bool
 override ExChart.Engine.ChartSpan.GetHashCode() -> int
 override ExChart.Engine.ChartSpan.ToString() -> string!
@@ -1547,6 +1601,12 @@ override ExChart.Engine.ReadingTotal.ToString() -> string!
 override ExChart.Engine.SeriesTarget.Equals(object? obj) -> bool
 override ExChart.Engine.SeriesTarget.GetHashCode() -> int
 override ExChart.Engine.SeriesTarget.ToString() -> string!
+override ExChart.Engine.Sketch.Equals(object? obj) -> bool
+override ExChart.Engine.Sketch.GetHashCode() -> int
+override ExChart.Engine.Sketch.ToString() -> string!
+override ExChart.Engine.SketchEnd.Equals(object? obj) -> bool
+override ExChart.Engine.SketchEnd.GetHashCode() -> int
+override ExChart.Engine.SketchEnd.ToString() -> string!
 override ExChart.Engine.SpanEnds.Equals(object? obj) -> bool
 override ExChart.Engine.SpanEnds.GetHashCode() -> int
 override ExChart.Engine.SpanEnds.ToString() -> string!
@@ -1596,6 +1656,10 @@ static ExChart.Engine.ChartReadings.OfTask(ExChart.Engine.ChartDefinition! defin
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine.Distribution! distribution) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSeries.Planned(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartTask!>! tasks) -> ExChart.Engine.ChartSeries!
+static ExChart.Engine.ChartSketches.FromJson(string! json) -> ExChart.Engine.ChartSketches!
+static ExChart.Engine.ChartSketches.None.get -> ExChart.Engine.ChartSketches!
+static ExChart.Engine.ChartSketches.operator !=(ExChart.Engine.ChartSketches? left, ExChart.Engine.ChartSketches? right) -> bool
+static ExChart.Engine.ChartSketches.operator ==(ExChart.Engine.ChartSketches? left, ExChart.Engine.ChartSketches? right) -> bool
 static ExChart.Engine.ChartSpan.operator !=(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpan.operator ==(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpec.Check(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables) -> void
@@ -1755,6 +1819,10 @@ static ExChart.Engine.ReadingTotal.operator !=(ExChart.Engine.ReadingTotal? left
 static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
 static ExChart.Engine.SeriesTarget.operator !=(ExChart.Engine.SeriesTarget? left, ExChart.Engine.SeriesTarget? right) -> bool
 static ExChart.Engine.SeriesTarget.operator ==(ExChart.Engine.SeriesTarget? left, ExChart.Engine.SeriesTarget? right) -> bool
+static ExChart.Engine.Sketch.operator !=(ExChart.Engine.Sketch? left, ExChart.Engine.Sketch? right) -> bool
+static ExChart.Engine.Sketch.operator ==(ExChart.Engine.Sketch? left, ExChart.Engine.Sketch? right) -> bool
+static ExChart.Engine.SketchEnd.operator !=(ExChart.Engine.SketchEnd? left, ExChart.Engine.SketchEnd? right) -> bool
+static ExChart.Engine.SketchEnd.operator ==(ExChart.Engine.SketchEnd? left, ExChart.Engine.SketchEnd? right) -> bool
 static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SurfaceMesh.Figures(ExChart.Engine.SurfaceDefinition! definition) -> string!
