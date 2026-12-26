@@ -17,7 +17,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.7% | 88.2% | 23168 |
+| `packages/core` | ExGrid | 95.7% | 88.2% | 23186 |
 | `packages/react` | ExGrid | 88.8% | 83.7% | 224 |
 | `packages/mantine` | ExGrid | 77.3% | 69% | 106 |
 | `packages/mui` | ExGrid | 80% | 71% | 115 |
@@ -55,18 +55,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 16:31:45 |
+| Generated on: | 12/26/2026 - 02:09:49 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2048 |
 | Files: | 773 |
-| **Line coverage:** | 89.7% (116969 of 130305) |
-| Covered lines: | 116969 |
-| Uncovered lines: | 13336 |
+| **Line coverage:** | 89.7% (116968 of 130305) |
+| Covered lines: | 116968 |
+| Uncovered lines: | 13337 |
 | Coverable lines: | 130305 |
 | Total lines: | 185299 |
-| **Branch coverage:** | 85.3% (86407 of 101194) |
-| Covered branches: | 86407 |
+| **Branch coverage:** | 85.3% (86404 of 101194) |
+| Covered branches: | 86404 |
 | Total branches: | 101194 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -88,7 +88,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|92.8%||
-|ExBoard.BoardDiff|97.8%|91.7%|
+|ExBoard.BoardDiff|97.8%|91.6%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|85.7%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -1606,7 +1606,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
+|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
