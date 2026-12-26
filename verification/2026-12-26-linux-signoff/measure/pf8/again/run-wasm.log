@@ -1,0 +1,6 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+grid: done
+template: done
+sheet: done
+pivot: done
+wrote /home/claude/ex-grid/verification/2026-12-26-linux-signoff/measure/pf8/again/20261226T133648-core-script-blazor-wasm-published.json

@@ -1,0 +1,671 @@
+== Layer 3 against the react host on chrome (Linux, headed) +184 -2
+   - ✓ popovers.spec.mjs  › KB-28: Alt+↓ is taken from the browser where the column has a menu, the page unmoved; on a grid with no column menu it opens noth
+   - ✓ surface.spec.mjs  › ADR-0310: a surface carries its colour bar, nine bands with their values beside them @behaviour
+   + ✓ board-click.spec.mjs  › ADR-0936, CH-63: a click on a bar and a box over a histogram narrow the grid and the charts beside them, and Clear selection g
+   + ✓ board-figures.spec.mjs  › ADR-0760: a figure takes its size, shrinks as its view narrows and wraps at the least, and is never cut off @behaviour
+   + ✓ board-figures.spec.mjs  › ADR-0760: in an element as wide as what it holds, figures take their share of the Board's width, not a pivot's @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0800: a figure typed over in a Board's sheet moves the Formulas that read it, and is kept when the Board is drawn again @b
+   + ✓ board-sheet.spec.mjs  › ADR-0800: a link narrows the rows a sheet's Formulas read, and what was typed stays @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0800: in an element as wide as what it holds, a sheet takes its share of the Board's width, not Excel's last column's @beh
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again changes a sheet in place, keeps what was typed, and is one step of undo @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0890: what a Board sent again changed is marked, put back or kept, and the keyboard returns to the sheet @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0892: what the answer tells is cut or out of sight is what the screen cuts or leaves out @behaviour
+   + ✓ board-sparkline.spec.mjs  › ADR-0956, ADR-0958, DC-77, DC-80: a number stands whole beside its drawing, in a column nobody gave a width @behaviour
+   + ✓ board-sparkline.spec.mjs  › ADR-0956, DC-77: a dot is round in a box stretched to five times as wide as it is high @behaviour
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: a block copied from a spreadsheet spills over the columns to fill in, and one value it cannot read writes nothing @behavio
+   + ✓ board.spec.mjs  › ADR-0806: a text that is none of the choices holds the editor and says why, and Delete brings the data's value back @behaviour
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @behaviour
+   + ✓ board.spec.mjs  › ADR-0893: a Board drawn again over its Diff shows the same answers and asks nothing, and hands on which are the AI's @behaviour
+   + ✓ board.spec.mjs  › ADR-0893: the rows are asked for once the user says so, a batch at a time, and what the user types stands over the AI's @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a closed group's row narrows by the rows under it, and the total in sight is of what is left @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a desk opens to its traders and a trader to her trades, under their figures, and the total stays @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a group's row alone is not handed on, and says why; with every row of it, its rows are @behaviour
+   + ✓ chart-amounts.spec.mjs  › ADR-0750, CH-17: sixteen names under the bars are all painted at a slant, none over another and none past the chart @behavio
+   + ✓ chart-amounts.spec.mjs  › ADR-0750, CH-17: sixteen names under the bars are all painted upright, none over another and none past the chart @behaviour
+   + ✓ chart-amounts.spec.mjs  › ADR-0750: a click low on a bar names that bar, not the one beside it whose end is nearer @behaviour
+   + ✓ chart-breaks.spec.mjs  › ADR-0945, CH-91: a bar that passes through a break is painted on both sides of it and is the chart's background inside it @be
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818, CH-75: the value written on each axis is the one at the pointer's height, and the date the one read @behaviour
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818: a tap reads the level of the line it is on, at a phone's width @behaviour
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818: the lines go through a scatter's mark, and the value stands along the foot where the bars lie across @behaviour
+   + ✓ chart-files.spec.mjs  › ADR-0257, CH-41: a saved picture is the drawing and, under it, every Note the page shows @behaviour
+   + ✓ chart-flows.spec.mjs  › ADR-0951, CH-104: every name written beside a bar stands in the drawing as the browser writes it, over no other and over no ba
+   + ✓ chart-flows.spec.mjs  › ADR-0953, CH-114, CH-115: around a ring the names stand clear of it, and the pointer reads the ribbon that is painted under it
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a bar of a Stack pales the others with their values and the totals, and a slice of a ring the other slices
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a name in the legend picks its line out under the pointer and when Tab reaches it, and a press on it hides
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a tap on a line picks it out until the next press elsewhere, at a phone's width @behaviour
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: the line under the pointer stays as it was drawn and the others are pale, its row is marked, and a row pic
+   + ✓ chart-gauge.spec.mjs  › ADR-0959, CH-125: every name, value and number of the scale stands in the drawing as the browser writes it, over no other and 
+   + ✓ chart-groups.spec.mjs  › ADR-0755, CH-31: names and the groups under or beside them are painted clear of one another and inside the chart @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0753, ADR-0270: the tooltip opens under its row's bar, and over it near the foot, never on it @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-19: a narrow, low chart cuts its names and leaves some out, says how many, and paints no label over another @beha
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-19: sixteen names are painted whole, each beside its own bar, none over another and none past the chart @behaviou
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-20: a click on a lying bar names it, and a drag down the rows narrows to them @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0955, CH-111: puts and calls lie on either side of zero, a value written past each bar's end and on no bar, and a click na
+   + ✓ chart-map.spec.mjs  › ADR-0961, CH-135: every name on a map stands on it as the browser writes it, over no other, no disc and no border of its region 
+   + ✓ chart-map.spec.mjs  › ADR-0961, CH-136: a real pointer on a country's island reads the country, and the sea between them reads nothing @behaviour
+   + ✓ chart-motion.spec.mjs  › ADR-0963, CH-144: the browser's frames carry each bar one way to its new value, with everything written already said, and lea
+   + ✓ chart-motion.spec.mjs  › ADR-0963, CH-145: a reader who asked for less motion has the chart as it is at once @behaviour
+   + ✓ chart-motion.spec.mjs  › with the page's clock held › ADR-0963, CH-146: half uncovered, a chart paints what the whole one does up to there and none of
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-72: on a touch screen a finger along the strip moves the frame, one up or down it scrolls the page, and a pho
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-72: the frame is dragged along the whole with the pointer far off it, stretched by a handle and brought by a 
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-73: Tab goes from one end of the frame to the other, and a key held on a handle steps it and tells the page o
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-73: a chart read through a Chart Source keeps the whole on its strip while it holds its range alone @behaviou
+   + ✓ chart-nodes.spec.mjs  › ADR-0954, CH-118, CH-121: every name and second line of a tree is in its box as the browser writes it, what is said beside a l
+   + ✓ chart-nodes.spec.mjs  › ADR-0954, CH-120, CH-121: every name of a network stands beside its dot as the browser writes it, over no other and over no do
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-64: a click on a drawn bar goes into it, a double click goes in once, and the Trail leads back @behaviour
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-64: a finger's first tap reads a bar and its second goes into it @behaviour
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-65: on a Board the table beside the bars follows what was opened, and what is selected there @behaviour
+   + ✓ chart-parts.spec.mjs  › ADR-0950, CH-101: every name written in a treemap stands inside its own rectangle as the browser writes it, and none over anot
+   + ✓ chart-periods.spec.mjs  › ADR-0939, CH-70: a chart opens at the period its page kept, a button shows another, the keyboard stays on it, and a day adde
+   + ✓ chart-periods.spec.mjs  › ADR-0939, CH-70: at a phone's width the buttons keep inside the chart, none over another, and a Board's chart opens at the p
+   + ✓ chart-polar.spec.mjs  › ADR-0960, CH-130: every name and every ring's number stands in the drawing as the browser writes it, over no other @behaviour
+   + ✓ chart-profiles.spec.mjs  › ADR-0949, CH-99: a drag along a scale leaves the rows there and one along another those of them that are there too, and sel
+   + ✓ chart-reading.spec.mjs  › ADR-0930, ADR-0273, CH-60: a finger moved up a plot scrolls the page, and one moved along it narrows the range @behaviour
+   + ✓ chart-reading.spec.mjs  › ADR-0930, CH-59: Tab reaches a chart's values after its legend, and the arrow keys read them without scrolling the page @beh
+   + ✓ chart-reading.spec.mjs  › ADR-0930, CH-60: a tap on a plot shows the values there, raises the click and keeps them until a tap elsewhere @behaviour
+   + ✓ chart-select.spec.mjs  › ADR-0935, CH-61, CH-62: a drag with Shift held chooses the points in its box and none of the page's text, and pales the rest 
+   + ✓ chart-select.spec.mjs  › ADR-0935, CH-61: with Select points on, a finger draws a box whichever way it goes and the page stays, and with it off the pa
+   + ✓ chart-sketches.spec.mjs  › ADR-0942, CH-84, CH-85: a finger draws with a kind chosen and moves an end it presses, the page staying, and otherwise scro
+   + ✓ chart-sketches.spec.mjs  › ADR-0942, CH-84, CH-85: a note typed right after its click is the note's, and an end pressed keeps the keyboard, which then
+   + ✓ chart-stages.spec.mjs  › ADR-0952, CH-108: every name, value and share stands in the drawing as the browser writes it, over no other and in a bar whol
+   + ✓ chart-sync.spec.mjs  › ADR-0932, CH-66, CH-67: on a Board, what is pointed at on one chart stands on the other at its date, and a drag narrows both @b
+   + ✓ chart-sync.spec.mjs  › ADR-0932, CH-66, CH-67: on a page, what is pointed at on one chart stands on the other at its date, and a drag narrows both @be
+   + ✓ chart-tasks.spec.mjs  › ADR-0962, CH-140: every name stands beside its row and every label in its bar or clear beside it, as the browser writes them @
+   + ✓ chart-tasks.spec.mjs  › ADR-0962, CH-142: a real drag that begins on a task narrows to the days it went over, chooses nothing and selects no text of t
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-76: the value a tick changed is marked where it stands, in its series' colour, and read with what it was @behav
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-77: a drag held while the chart is updated narrows from the minute it was begun at to the one it is let go on @
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-77: a drag holds the pointer past the plot while ten ticks a second come, and a press that goes nowhere is a cl
+   + ✓ chart-walk.spec.mjs  › ADR-0270: at the last position the tooltip opens to the left as wide as its words ask, its long note on one line @behaviour
+   + ✓ chart-walk.spec.mjs  › ADR-0751, CH-22, CH-29: a rise is painted hollow, a fall half filled and a total solid, in the plot as in the legend, which say
+   + ✓ chart-walk.spec.mjs  › ADR-0751, CH-22: the line that joins one book's steps goes under the other book's bars @behaviour
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68, CH-69: two fingers zoom the chart and not the page, one on its names moves it along, and where the chart leave
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68, CH-69: with Ctrl held the wheel zooms about what is under the pointer, and a plain wheel scrolls the page from
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68: narrowed, a chart is moved along by a hand on its names @behaviour
+   + ✓ column-editors.spec.mjs  › ED-60, ED-64, ED-65, ED-67, ED-69: a list, a row's own list, a number and a checkbox are written with real input, and hand 
+   + ✓ column-editors.spec.mjs  › ED-64: the list stands in the touch editor's own frame, inside what the phone shows, and a tap writes a choice (ADR-0850, A
+   + ✓ column-editors.spec.mjs  › ED-71, ED-73: a day is pressed in the calendar under the cell, and chosen by key, and arrives as a day (ADR-0851) @behaviou
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @behaviour
+   + ✓ forced-colors.spec.mjs  › DC-74 / ADR-0775: under forced colours a Note's mark is painted in CanvasText @behaviour
+   + ✓ format-cells.spec.mjs  › on /sheet › SH-131/ADR-0830: an accounting format puts the symbol at the cell's start and lines the amounts up at its end, an
+   + ✓ full-text.spec.mjs  › @behaviour FN-23 / FL-49 / ADR-0859: a cut figure and a cut header are read whole, and a filter that left no row is cleared wher
+   + ✓ harness-reading.spec.mjs  › scrollRowToTop returns once the rows it flung to are the ones that stay, never their Placeholders (ADR-0004, ADR-0451) @be
+   + ✓ key-field.spec.mjs  › ADR-0080 / ED-30: in a Sheet scrolled down, the Keyboard Field and a composition in it stand over a Focus in a Pinned Column, an
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-38, CP-39: a copy of 200,000 cells in hand is made while the page goes on painting its share, and lands whole; a pr
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-40: an Escape pressed while a copy is made cancels it, and the clipboard holds what it held @behaviour
+   + ✓ page-follow.spec.mjs  › DC-21b, ED-21b: far from the selected cell the Formula Bar goes on showing it and takes an edit of it, and a Formula pointed a
+   + ✓ page-follow.spec.mjs  › KB-45d: a number and Enter typed far from the cell wait for the row a server sends, and are written into it (ADR-0204, ADR-024
+   + ✓ page-follow.spec.mjs  › KB-45d: an IME's text composed after the wheel took the cell far away goes into it, and the cell is brought back (ADR-0204, AD
+   + ✓ page-follow.spec.mjs  › KB-45d: what is typed after the wheel took the cell far away goes into it, whole, and the cell is brought back (ADR-0204, ADR-
+   + ✓ pinned-rows.spec.mjs  › VZ-22: a press in the Cell Editor over a Pinned Row places the caret, and the edit goes on (ADR-0600) @behaviour
+   + ✓ pivot-chart.spec.mjs  › ADR-0752, CH-27: after layouts given one on another the chart and the table stand on the last @behaviour
+   + ✓ pivot-chart.spec.mjs  › ADR-0752, CH-28: a press on a closed region's bar opens it in the table and the chart, and one on a desk's closes its region @
+   + ✓ pivot-column-items.spec.mjs  › PV-64, PV-65 / ADR-0781: an outer column Item collapses from its toggle and expands from the keys, and the Focus keeps 
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913: a data bar and a rule over it, made from a figure's Context Menu, are painted as the figures 
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886, ADR-0590: the whole report prints with no figure over another and paints at the scale asked, under a
+   + ✓ pivot-export.spec.mjs  › PV-96 / ADR-0886: a picture no canvas holds is refused by its size @behaviour
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › DC-76, PV-112, PV-113 / ADR-0911, ADR-0912: a header's dropdown opens at its foot, sorts and filters the report, an
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot-values-position.spec.mjs  › PV-68, PV-69 / ADR-0782: a field dropped under Σ Values and Σ Values dropped over the row fields stand there, and an
+   + ✓ popovers.spec.mjs  › KB-28: Alt+↓ is taken from the browser, the page unmoved, where the column has a menu and on a grid with no column menu, where it
+   + ✓ presentation.spec.mjs  › the Generated mark is a four-pointed star in the top right corner, in the colour its token names (UX-20, ADR-0893) @behaviour
+   + ✓ repeated-values.spec.mjs  › VZ-83: the cells of a Value Run are painted as one, over Row Stripes and in a Pinned Column, with the rule where the run e
+   + ✓ repeated-values.spec.mjs  › VZ-84: wherever the rows are scrolled to, a run says its value once, on a line of text that stands whole below the header 
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted by Excel's keys, and typing goes into the new row @behaviour
+   + ✓ row-heights.spec.mjs  › VZ-57, VZ-60: at the start, the middle and the end of 400,000 rows of differing heights, each stands under the one before it a
+   + ✓ row-heights.spec.mjs  › VZ-58: a range pressed and extended across rows of differing heights is outlined on their edges, deep in the result (ADR-0870,
+   + ✓ row-heights.spec.mjs  › VZ-61: the row under the header stays where it is as a thousand rows above it change height (ADR-0870 section 6) @behaviour
+   + ✓ row-heights.spec.mjs  › VZ-63: a row heading's lower edge dragged sets the row's height where it is let go, the guide on the edge to come and the keyb
+   + ✓ row-panels.spec.mjs  › VZ-74: a panel stands between its row and the next at the height the source says, as wide as the view and still in it as the co
+   + ✓ row-panels.spec.mjs  › VZ-75, VZ-79: a drag over an open panel selects its row and nothing in the panel, and a press in the panel is the panel's own (
+   + ✓ row-panels.spec.mjs  › VZ-75: the Focus's outline is whole on a row with a panel under it and on the one below that panel, as between two rows with no
+   + ✓ row-panels.spec.mjs  › VZ-77: what is typed in a panel stands while its row is scrolled out of view and back, and the row at the top does not move as 
+   + ✓ row-panels.spec.mjs  › VZ-78: F6 goes into the grid in a panel and Shift+F6 comes back to its row, at machine speed (ADR-0876) @behaviour
+   + ✓ row-toggle.spec.mjs  › VZ-30, VZ-31 / ADR-0710: a press closes a desk and Space opens it again, the Focus on its row throughout @behaviour
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: a scrolled desk's row and its book's stand under the header, and its toggle there closes it and goes t
+   + ✓ row-toggle.spec.mjs  › VZ-37 / ADR-0860: a book stands in its desk by one toggle's width, its toggle and its text both, and its trades by two @behavio
+   + ✓ row-toggle.spec.mjs  › VZ-44, VZ-45 / ADR-0862: a header dropped on the Group Panel groups by its column, and a chip dragged before another goes outsi
+   + ✓ row-toggle.spec.mjs  › VZ-59 / ADR-0870, ADR-0711: held rows of their own heights stand one under the other, and the rows go on under them @behaviour
+   + ✓ search.spec.mjs  › @behaviour FL-17 / ADR-0852: Tab comes to the box before the grid, and the band keeps its own room
+   + ✓ search.spec.mjs  › @behaviour FL-18 / ADR-0852: words typed at machine speed narrow the rows across the columns, as displayed
+   + ✓ search.spec.mjs  › @behaviour FL-26 / ADR-0853: the row stands between the header and the rows, and stays there as they scroll
+   + ✓ search.spec.mjs  › @behaviour FL-27 / ADR-0853: conditions typed under the headers at machine speed narrow the rows
+   + ✓ search.spec.mjs  › @behaviour FL-39 / ADR-0855: conditions on two columns are joined by Or, by keyboard
+   + ✓ search.spec.mjs  › @behaviour FL-42/FL-43 / ADR-0856: a hidden column is shown again and dragged to its place, and the grid shows it there
+   + ✓ sheet-autofilter.spec.mjs  › SH-103/DC-69: Ctrl+Shift+L puts a Cell Button in each header cell, Alt+↓ opens its filter on the search, Enter filters th
+   + ✓ sheet-comments.spec.mjs  › DC-74: a Note's mark is painted over its cell's own Fill (ADR-0775) @behaviour
+   + ✓ sheet-comments.spec.mjs  › SH-171/DC-74: a Note paints its cell's top-right corner red and a thread purple, the number where it was, and the pointer r
+   + ✓ sheet-comments.spec.mjs  › SH-172/SH-173/DC-75: keys typed straight after Shift+F2 are the Note's and straight after Ctrl+Enter the Sheet's, and each 
+   + ✓ sheet-comments.spec.mjs  › SH-173: a Comment changed at the edge of a long thread has its field in view, and the page stays where it stands (ADR-0776)
+   + ✓ sheet-comments.spec.mjs  › SH-173: however long the thread and low the Sheet, the reply is typed in view above the buttons (ADR-0776) @behaviour
+   + ✓ sheet-conditional-format.spec.mjs  › DC-70: a Data Bar thins out over its cell's own Fill, which shows past its end (ADR-0771) @behaviour
+   + ✓ sheet-conditional-format.spec.mjs  › SH-116/SH-117: a rule chosen, written and moved by the keys paints the cells it holds on, follows an edit and is 
+   + ✓ sheet-conditional-format.spec.mjs  › SH-117: a rule past the edge of a long list comes into view as the keys go to it, and the page stays where it sta
+   + ✓ sheet-conditional-format.spec.mjs  › SH-125/DC-70/DC-71: a Data Bar and an Icon Set chosen by the keys are painted behind and beside the numbers, and 
+   + ✓ sheet-data-validation.spec.mjs  › SH-165/SH-168: a Warning set by the keys has the keyboard before the next key, and the gesture goes on after its ans
+   + ✓ sheet-data-validation.spec.mjs  › SH-166/SH-167/DC-72: a list's button stands beside the Focus's cell and its list under it, the message making way (A
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-fonts.spec.mjs  › SH-224: a title of 28 points stands whole in a row that grew to it, the Row Heading as tall, and an undo gives the row its hei
+   + ✓ sheet-fonts.spec.mjs  › SH-224: a web font that arrives after a number was set in it widens the number's column once more, and one undo takes back the
+   + ✓ sheet-frozen-panes.spec.mjs  › SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B where they stand while the wheel scrolls the res
+   + ✓ sheet-hiding.spec.mjs  › SH-91/SH-92: Ctrl+9 hides rows 3 and 4, the Row Headings beside them are marked in the gap colour, a right press on a Row Hea
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the builtin Chrome, Format Cells merges the Selection, a press on its last cell holds it who
+   + ✓ sheet-merged-cells.spec.mjs  › SH-251/VZ-81: a Merged Cell with a Fill is one ground, with no gridline in it, and the Selection shades it as it does a
+   + ✓ sheet-merged-cells.spec.mjs  › VZ-82: what is typed in a Merged Cell is in sight where the frozen edge runs through it and where it is taller than the
+   + ✓ sheet-overhang.spec.mjs  › SH-219/SH-220: a title over the empty cells beside it is painted as it is in one cell wide enough for it, and as it was onc
+   + ✓ sheet-overhang.spec.mjs  › SH-219: the Selection shades a cell with a Fill that a text runs over as it does one beside it (ADR-0874, ADR-0071) @behavi
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the builtin Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @be
+   + ✓ sheet-row-heights.spec.mjs  › SH-215/SH-216: Wrap text shows a note on its lines, all inside a row that grew to them, the Row Heading as tall; the edg
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: an indent wider than its column gives way to it, so every cell of the row stands under its own header, the text 
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the builtin Chrome, the letters typed straight af
+   + ✓ sheet-sort.spec.mjs  › SH-96/SH-98: Custom Sort… from the Context Menu opens the Sort dialog on its first column; a level set in the selects and Enter
+   + ✓ sheet-tabs-shown.spec.mjs  › SH-107: Hide takes the tab away, Ctrl+PageDown typed at once passes over it, Hide is not offered on the only Sheet shown,
+   + ✓ sheet-tabs-shown.spec.mjs  › SH-107: Tab Color paints the tab in the colour chosen, filled when not selected and along its foot when selected (ADR-073
+   + ✓ surface.spec.mjs  › CH-157, ADR-0967: a surface of many faces is painted on a canvas in the colours of its bar, at the values its bar says, and again 
+   + ✓ surface.spec.mjs  › CH-161, ADR-0969: one finger up a surface scrolls the page and turns nothing, one along it turns it, two zoom it and not the page,
+   + ✓ surface.spec.mjs  › CH-163, ADR-0969: a click with Ctrl held lays another slice over the first, and each has the colour of its line on the surface @be
+   + ✓ surface.spec.mjs  › CH-164, ADR-0969: Enter reads the surface's points with the keys, none of which moves the page @behaviour
+   + ✓ surface.spec.mjs  › CH-97, ADR-0948: seen flat, a surface leaves the wheel to the page, and a click draws the slice under the pointer @behaviour
+   + ✓ text-contrast.spec.mjs  › text whose letters are left to the page › UX-24 / ADR-1010: the reading puts every application's stylesheet on and takes it 
+   + ✓ text-contrast.spec.mjs  › text whose letters are left to the page › UX-24 / ADR-1010: white letters a page gives every button are named, on the ground
+   + ✓ trailing-columns.spec.mjs  › @behaviour VZ-50 VZ-51 VZ-52 / ADR-0857: the last column stands at the right edge at every scroll, pressed and painted th
+   + ✓ trailing-columns.spec.mjs  › @behaviour VZ-54 / ADR-0857: the column menu pins from a column to the right, and releases both edges
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: deleted rows come back into view, and typing after an added row is undone lands where it stood @behaviour
+   + ✓ undo.spec.mjs  › KB-51 / ADR-0790, ADR-0240: what is typed while a server still holds the undo waits, and lands in the cell the next undo left @behavi
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: an undo brings the cell it put back into view under live prices, and typing after a redo lands there 
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: a step a server took brings the grid to where the server says the line went, and typing after it lands there
+   + ✓ virtualisation.spec.mjs  › a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour
+   + ✓ wrapped-text.spec.mjs  › ED-91: an editor of lines at the Viewport's foot grows up and stays in it, and one with more lines than the Viewport holds sh
+   + ✓ wrapped-text.spec.mjs  › ED-94: a note is edited on its lines over its cell, as tall as the browser lays them, Alt+Enter breaks one at the caret, and 
+   + ✓ wrapped-text.spec.mjs  › VZ-66: a wrapped column's lines all stand inside their cell and their row, English and Japanese, at every place and at both w
+== Layer 3 against the react host on msedge (Linux, headed) +180 -2
+   - ✓ popovers.spec.mjs  › KB-28: Alt+↓ is taken from the browser where the column has a menu, the page unmoved; on a grid with no column menu it opens noth
+   - ✓ surface.spec.mjs  › ADR-0310: a surface carries its colour bar, nine bands with their values beside them @behaviour
+   + ✓ board-click.spec.mjs  › ADR-0936, CH-63: a click on a bar and a box over a histogram narrow the grid and the charts beside them, and Clear selection g
+   + ✓ board-figures.spec.mjs  › ADR-0760: a figure takes its size, shrinks as its view narrows and wraps at the least, and is never cut off @behaviour
+   + ✓ board-figures.spec.mjs  › ADR-0760: in an element as wide as what it holds, figures take their share of the Board's width, not a pivot's @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0800: a figure typed over in a Board's sheet moves the Formulas that read it, and is kept when the Board is drawn again @b
+   + ✓ board-sheet.spec.mjs  › ADR-0800: a link narrows the rows a sheet's Formulas read, and what was typed stays @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0800: in an element as wide as what it holds, a sheet takes its share of the Board's width, not Excel's last column's @beh
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again changes a sheet in place, keeps what was typed, and is one step of undo @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0890: what a Board sent again changed is marked, put back or kept, and the keyboard returns to the sheet @behaviour
+   + ✓ board-sheet.spec.mjs  › ADR-0892: what the answer tells is cut or out of sight is what the screen cuts or leaves out @behaviour
+   + ✓ board-sparkline.spec.mjs  › ADR-0956, ADR-0958, DC-77, DC-80: a number stands whole beside its drawing, in a column nobody gave a width @behaviour
+   + ✓ board-sparkline.spec.mjs  › ADR-0956, DC-77: a dot is round in a box stretched to five times as wide as it is high @behaviour
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: a block copied from a spreadsheet spills over the columns to fill in, and one value it cannot read writes nothing @behavio
+   + ✓ board.spec.mjs  › ADR-0806: a text that is none of the choices holds the editor and says why, and Delete brings the data's value back @behaviour
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @behaviour
+   + ✓ board.spec.mjs  › ADR-0893: a Board drawn again over its Diff shows the same answers and asks nothing, and hands on which are the AI's @behaviour
+   + ✓ board.spec.mjs  › ADR-0893: the rows are asked for once the user says so, a batch at a time, and what the user types stands over the AI's @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a closed group's row narrows by the rows under it, and the total in sight is of what is left @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a desk opens to its traders and a trader to her trades, under their figures, and the total stays @behaviour
+   + ✓ board.spec.mjs  › groups › ADR-0801: a group's row alone is not handed on, and says why; with every row of it, its rows are @behaviour
+   + ✓ chart-amounts.spec.mjs  › ADR-0750, CH-17: sixteen names under the bars are all painted at a slant, none over another and none past the chart @behavio
+   + ✓ chart-amounts.spec.mjs  › ADR-0750, CH-17: sixteen names under the bars are all painted upright, none over another and none past the chart @behaviour
+   + ✓ chart-amounts.spec.mjs  › ADR-0750: a click low on a bar names that bar, not the one beside it whose end is nearer @behaviour
+   + ✓ chart-breaks.spec.mjs  › ADR-0945, CH-91: a bar that passes through a break is painted on both sides of it and is the chart's background inside it @be
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818, CH-75: the value written on each axis is the one at the pointer's height, and the date the one read @behaviour
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818: a tap reads the level of the line it is on, at a phone's width @behaviour
+   + ✓ chart-crosshair.spec.mjs  › ADR-0818: the lines go through a scatter's mark, and the value stands along the foot where the bars lie across @behaviour
+   + ✓ chart-files.spec.mjs  › ADR-0257, CH-41: a saved picture is the drawing and, under it, every Note the page shows @behaviour
+   + ✓ chart-flows.spec.mjs  › ADR-0951, CH-104: every name written beside a bar stands in the drawing as the browser writes it, over no other and over no ba
+   + ✓ chart-flows.spec.mjs  › ADR-0953, CH-114, CH-115: around a ring the names stand clear of it, and the pointer reads the ribbon that is painted under it
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a bar of a Stack pales the others with their values and the totals, and a slice of a ring the other slices
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a name in the legend picks its line out under the pointer and when Tab reaches it, and a press on it hides
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: a tap on a line picks it out until the next press elsewhere, at a phone's width @behaviour
+   + ✓ chart-followed.spec.mjs  › ADR-0931, CH-74: the line under the pointer stays as it was drawn and the others are pale, its row is marked, and a row pic
+   + ✓ chart-gauge.spec.mjs  › ADR-0959, CH-125: every name, value and number of the scale stands in the drawing as the browser writes it, over no other and 
+   + ✓ chart-groups.spec.mjs  › ADR-0755, CH-31: names and the groups under or beside them are painted clear of one another and inside the chart @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0753, ADR-0270: the tooltip opens under its row's bar, and over it near the foot, never on it @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-19: a narrow, low chart cuts its names and leaves some out, says how many, and paints no label over another @beha
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-19: sixteen names are painted whole, each beside its own bar, none over another and none past the chart @behaviou
+   + ✓ chart-lying.spec.mjs  › ADR-0753, CH-20: a click on a lying bar names it, and a drag down the rows narrows to them @behaviour
+   + ✓ chart-lying.spec.mjs  › ADR-0955, CH-111: puts and calls lie on either side of zero, a value written past each bar's end and on no bar, and a click na
+   + ✓ chart-map.spec.mjs  › ADR-0961, CH-135: every name on a map stands on it as the browser writes it, over no other, no disc and no border of its region 
+   + ✓ chart-map.spec.mjs  › ADR-0961, CH-136: a real pointer on a country's island reads the country, and the sea between them reads nothing @behaviour
+   + ✓ chart-motion.spec.mjs  › ADR-0963, CH-144: the browser's frames carry each bar one way to its new value, with everything written already said, and lea
+   + ✓ chart-motion.spec.mjs  › ADR-0963, CH-145: a reader who asked for less motion has the chart as it is at once @behaviour
+   + ✓ chart-motion.spec.mjs  › with the page's clock held › ADR-0963, CH-146: half uncovered, a chart paints what the whole one does up to there and none of
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-72: on a touch screen a finger along the strip moves the frame, one up or down it scrolls the page, and a pho
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-72: the frame is dragged along the whole with the pointer far off it, stretched by a handle and brought by a 
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-73: Tab goes from one end of the frame to the other, and a key held on a handle steps it and tells the page o
+   + ✓ chart-navigator.spec.mjs  › ADR-0934, CH-73: a chart read through a Chart Source keeps the whole on its strip while it holds its range alone @behaviou
+   + ✓ chart-nodes.spec.mjs  › ADR-0954, CH-118, CH-121: every name and second line of a tree is in its box as the browser writes it, what is said beside a l
+   + ✓ chart-nodes.spec.mjs  › ADR-0954, CH-120, CH-121: every name of a network stands beside its dot as the browser writes it, over no other and over no do
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-64: a click on a drawn bar goes into it, a double click goes in once, and the Trail leads back @behaviour
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-64: a finger's first tap reads a bar and its second goes into it @behaviour
+   + ✓ chart-open.spec.mjs  › ADR-0937, CH-65: on a Board the table beside the bars follows what was opened, and what is selected there @behaviour
+   + ✓ chart-parts.spec.mjs  › ADR-0950, CH-101: every name written in a treemap stands inside its own rectangle as the browser writes it, and none over anot
+   + ✓ chart-periods.spec.mjs  › ADR-0939, CH-70: a chart opens at the period its page kept, a button shows another, the keyboard stays on it, and a day adde
+   + ✓ chart-periods.spec.mjs  › ADR-0939, CH-70: at a phone's width the buttons keep inside the chart, none over another, and a Board's chart opens at the p
+   + ✓ chart-polar.spec.mjs  › ADR-0960, CH-130: every name and every ring's number stands in the drawing as the browser writes it, over no other @behaviour
+   + ✓ chart-profiles.spec.mjs  › ADR-0949, CH-99: a drag along a scale leaves the rows there and one along another those of them that are there too, and sel
+   + ✓ chart-reading.spec.mjs  › ADR-0930, ADR-0273, CH-60: a finger moved up a plot scrolls the page, and one moved along it narrows the range @behaviour
+   + ✓ chart-reading.spec.mjs  › ADR-0930, CH-59: Tab reaches a chart's values after its legend, and the arrow keys read them without scrolling the page @beh
+   + ✓ chart-reading.spec.mjs  › ADR-0930, CH-60: a tap on a plot shows the values there, raises the click and keeps them until a tap elsewhere @behaviour
+   + ✓ chart-select.spec.mjs  › ADR-0935, CH-61, CH-62: a drag with Shift held chooses the points in its box and none of the page's text, and pales the rest 
+   + ✓ chart-select.spec.mjs  › ADR-0935, CH-61: with Select points on, a finger draws a box whichever way it goes and the page stays, and with it off the pa
+   + ✓ chart-sketches.spec.mjs  › ADR-0942, CH-84, CH-85: a finger draws with a kind chosen and moves an end it presses, the page staying, and otherwise scro
+   + ✓ chart-sketches.spec.mjs  › ADR-0942, CH-84, CH-85: a note typed right after its click is the note's, and an end pressed keeps the keyboard, which then
+   + ✓ chart-stages.spec.mjs  › ADR-0952, CH-108: every name, value and share stands in the drawing as the browser writes it, over no other and in a bar whol
+   + ✓ chart-sync.spec.mjs  › ADR-0932, CH-66, CH-67: on a Board, what is pointed at on one chart stands on the other at its date, and a drag narrows both @b
+   + ✓ chart-sync.spec.mjs  › ADR-0932, CH-66, CH-67: on a page, what is pointed at on one chart stands on the other at its date, and a drag narrows both @be
+   + ✓ chart-tasks.spec.mjs  › ADR-0962, CH-140: every name stands beside its row and every label in its bar or clear beside it, as the browser writes them @
+   + ✓ chart-tasks.spec.mjs  › ADR-0962, CH-142: a real drag that begins on a task narrows to the days it went over, chooses nothing and selects no text of t
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-76: the value a tick changed is marked where it stands, in its series' colour, and read with what it was @behav
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-77: a drag held while the chart is updated narrows from the minute it was begun at to the one it is let go on @
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-77: a drag holds the pointer past the plot while ten ticks a second come, and a press that goes nowhere is a cl
+   + ✓ chart-walk.spec.mjs  › ADR-0270: at the last position the tooltip opens to the left as wide as its words ask, its long note on one line @behaviour
+   + ✓ chart-walk.spec.mjs  › ADR-0751, CH-22, CH-29: a rise is painted hollow, a fall half filled and a total solid, in the plot as in the legend, which say
+   + ✓ chart-walk.spec.mjs  › ADR-0751, CH-22: the line that joins one book's steps goes under the other book's bars @behaviour
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68, CH-69: two fingers zoom the chart and not the page, one on its names moves it along, and where the chart leave
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68, CH-69: with Ctrl held the wheel zooms about what is under the pointer, and a plain wheel scrolls the page from
+   + ✓ chart-zoom.spec.mjs  › ADR-0933, CH-68: narrowed, a chart is moved along by a hand on its names @behaviour
+   + ✓ column-editors.spec.mjs  › ED-60, ED-64, ED-65, ED-67, ED-69: a list, a row's own list, a number and a checkbox are written with real input, and hand 
+   + ✓ column-editors.spec.mjs  › ED-64: the list stands in the touch editor's own frame, inside what the phone shows, and a tap writes a choice (ADR-0850, A
+   + ✓ column-editors.spec.mjs  › ED-71, ED-73: a day is pressed in the calendar under the cell, and chosen by key, and arrives as a day (ADR-0851) @behaviou
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @behaviour
+   + ✓ forced-colors.spec.mjs  › DC-74 / ADR-0775: under forced colours a Note's mark is painted in CanvasText @behaviour
+   + ✓ format-cells.spec.mjs  › on /sheet › SH-131/ADR-0830: an accounting format puts the symbol at the cell's start and lines the amounts up at its end, an
+   + ✓ full-text.spec.mjs  › @behaviour FN-23 / FL-49 / ADR-0859: a cut figure and a cut header are read whole, and a filter that left no row is cleared wher
+   + ✓ harness-reading.spec.mjs  › scrollRowToTop returns once the rows it flung to are the ones that stay, never their Placeholders (ADR-0004, ADR-0451) @be
+   + ✓ key-field.spec.mjs  › ADR-0080 / ED-30: in a Sheet scrolled down, the Keyboard Field and a composition in it stand over a Focus in a Pinned Column, an
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-38, CP-39: a copy of 200,000 cells in hand is made while the page goes on painting its share, and lands whole; a pr
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-40: an Escape pressed while a copy is made cancels it, and the clipboard holds what it held @behaviour
+   + ✓ page-follow.spec.mjs  › DC-21b, ED-21b: far from the selected cell the Formula Bar goes on showing it and takes an edit of it, and a Formula pointed a
+   + ✓ page-follow.spec.mjs  › KB-45d: a number and Enter typed far from the cell wait for the row a server sends, and are written into it (ADR-0204, ADR-024
+   + ✓ page-follow.spec.mjs  › KB-45d: an IME's text composed after the wheel took the cell far away goes into it, and the cell is brought back (ADR-0204, AD
+   + ✓ page-follow.spec.mjs  › KB-45d: what is typed after the wheel took the cell far away goes into it, whole, and the cell is brought back (ADR-0204, ADR-
+   + ✓ pinned-rows.spec.mjs  › VZ-22: a press in the Cell Editor over a Pinned Row places the caret, and the edit goes on (ADR-0600) @behaviour
+   + ✓ pivot-chart.spec.mjs  › ADR-0752, CH-27: after layouts given one on another the chart and the table stand on the last @behaviour
+   + ✓ pivot-chart.spec.mjs  › ADR-0752, CH-28: a press on a closed region's bar opens it in the table and the chart, and one on a desk's closes its region @
+   + ✓ pivot-column-items.spec.mjs  › PV-64, PV-65 / ADR-0781: an outer column Item collapses from its toggle and expands from the keys, and the Focus keeps 
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913: a data bar and a rule over it, made from a figure's Context Menu, are painted as the figures 
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886, ADR-0590: the whole report prints with no figure over another and paints at the scale asked, under a
+   + ✓ pivot-export.spec.mjs  › PV-96 / ADR-0886: a picture no canvas holds is refused by its size @behaviour
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › DC-76, PV-112, PV-113 / ADR-0911, ADR-0912: a header's dropdown opens at its foot, sorts and filters the report, an
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot-values-position.spec.mjs  › PV-68, PV-69 / ADR-0782: a field dropped under Σ Values and Σ Values dropped over the row fields stand there, and an
+   + ✓ popovers.spec.mjs  › KB-28: Alt+↓ is taken from the browser, the page unmoved, where the column has a menu and on a grid with no column menu, where it
+   + ✓ presentation.spec.mjs  › the Generated mark is a four-pointed star in the top right corner, in the colour its token names (UX-20, ADR-0893) @behaviour
+   + ✓ repeated-values.spec.mjs  › VZ-83: the cells of a Value Run are painted as one, over Row Stripes and in a Pinned Column, with the rule where the run e
+   + ✓ repeated-values.spec.mjs  › VZ-84: wherever the rows are scrolled to, a run says its value once, on a line of text that stands whole below the header 
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted by Excel's keys, and typing goes into the new row @behaviour
+   + ✓ row-heights.spec.mjs  › VZ-57, VZ-60: at the start, the middle and the end of 400,000 rows of differing heights, each stands under the one before it a
+   + ✓ row-heights.spec.mjs  › VZ-58: a range pressed and extended across rows of differing heights is outlined on their edges, deep in the result (ADR-0870,
+   + ✓ row-heights.spec.mjs  › VZ-61: the row under the header stays where it is as a thousand rows above it change height (ADR-0870 section 6) @behaviour
+   + ✓ row-heights.spec.mjs  › VZ-63: a row heading's lower edge dragged sets the row's height where it is let go, the guide on the edge to come and the keyb
+   + ✓ row-panels.spec.mjs  › VZ-74: a panel stands between its row and the next at the height the source says, as wide as the view and still in it as the co
+   + ✓ row-panels.spec.mjs  › VZ-75, VZ-79: a drag over an open panel selects its row and nothing in the panel, and a press in the panel is the panel's own (
+   + ✓ row-panels.spec.mjs  › VZ-75: the Focus's outline is whole on a row with a panel under it and on the one below that panel, as between two rows with no
+   + ✓ row-panels.spec.mjs  › VZ-77: what is typed in a panel stands while its row is scrolled out of view and back, and the row at the top does not move as 
+   + ✓ row-panels.spec.mjs  › VZ-78: F6 goes into the grid in a panel and Shift+F6 comes back to its row, at machine speed (ADR-0876) @behaviour
+   + ✓ row-toggle.spec.mjs  › VZ-30, VZ-31 / ADR-0710: a press closes a desk and Space opens it again, the Focus on its row throughout @behaviour
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: a scrolled desk's row and its book's stand under the header, and its toggle there closes it and goes t
+   + ✓ row-toggle.spec.mjs  › VZ-37 / ADR-0860: a book stands in its desk by one toggle's width, its toggle and its text both, and its trades by two @behavio
+   + ✓ row-toggle.spec.mjs  › VZ-44, VZ-45 / ADR-0862: a header dropped on the Group Panel groups by its column, and a chip dragged before another goes outsi
+   + ✓ row-toggle.spec.mjs  › VZ-59 / ADR-0870, ADR-0711: held rows of their own heights stand one under the other, and the rows go on under them @behaviour
+   + ✓ search.spec.mjs  › @behaviour FL-17 / ADR-0852: Tab comes to the box before the grid, and the band keeps its own room
+   + ✓ search.spec.mjs  › @behaviour FL-18 / ADR-0852: words typed at machine speed narrow the rows across the columns, as displayed
+   + ✓ search.spec.mjs  › @behaviour FL-26 / ADR-0853: the row stands between the header and the rows, and stays there as they scroll
+   + ✓ search.spec.mjs  › @behaviour FL-27 / ADR-0853: conditions typed under the headers at machine speed narrow the rows
+   + ✓ search.spec.mjs  › @behaviour FL-39 / ADR-0855: conditions on two columns are joined by Or, by keyboard
+   + ✓ search.spec.mjs  › @behaviour FL-42/FL-43 / ADR-0856: a hidden column is shown again and dragged to its place, and the grid shows it there
+   + ✓ sheet-autofilter.spec.mjs  › SH-103/DC-69: Ctrl+Shift+L puts a Cell Button in each header cell, Alt+↓ opens its filter on the search, Enter filters th
+   + ✓ sheet-comments.spec.mjs  › DC-74: a Note's mark is painted over its cell's own Fill (ADR-0775) @behaviour
+   + ✓ sheet-comments.spec.mjs  › SH-171/DC-74: a Note paints its cell's top-right corner red and a thread purple, the number where it was, and the pointer r
+   + ✓ sheet-comments.spec.mjs  › SH-172/SH-173/DC-75: keys typed straight after Shift+F2 are the Note's and straight after Ctrl+Enter the Sheet's, and each 
+   + ✓ sheet-comments.spec.mjs  › SH-173: a Comment changed at the edge of a long thread has its field in view, and the page stays where it stands (ADR-0776)
+   + ✓ sheet-comments.spec.mjs  › SH-173: however long the thread and low the Sheet, the reply is typed in view above the buttons (ADR-0776) @behaviour
+   + ✓ sheet-conditional-format.spec.mjs  › DC-70: a Data Bar thins out over its cell's own Fill, which shows past its end (ADR-0771) @behaviour
+   + ✓ sheet-conditional-format.spec.mjs  › SH-116/SH-117: a rule chosen, written and moved by the keys paints the cells it holds on, follows an edit and is 
+   + ✓ sheet-conditional-format.spec.mjs  › SH-117: a rule past the edge of a long list comes into view as the keys go to it, and the page stays where it sta
+   + ✓ sheet-conditional-format.spec.mjs  › SH-125/DC-70/DC-71: a Data Bar and an Icon Set chosen by the keys are painted behind and beside the numbers, and 
+   + ✓ sheet-data-validation.spec.mjs  › SH-165/SH-168: a Warning set by the keys has the keyboard before the next key, and the gesture goes on after its ans
+   + ✓ sheet-data-validation.spec.mjs  › SH-166/SH-167/DC-72: a list's button stands beside the Focus's cell and its list under it, the message making way (A
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-fonts.spec.mjs  › SH-224: a title of 28 points stands whole in a row that grew to it, the Row Heading as tall, and an undo gives the row its hei
+   + ✓ sheet-fonts.spec.mjs  › SH-224: a web font that arrives after a number was set in it widens the number's column once more, and one undo takes back the
+   + ✓ sheet-frozen-panes.spec.mjs  › SH-85/SH-86: Freeze Panes at C3 keeps rows 1 and 2 and columns A and B where they stand while the wheel scrolls the res
+   + ✓ sheet-hiding.spec.mjs  › SH-91/SH-92: Ctrl+9 hides rows 3 and 4, the Row Headings beside them are marked in the gap colour, a right press on a Row Hea
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the builtin Chrome, Format Cells merges the Selection, a press on its last cell holds it who
+   + ✓ sheet-merged-cells.spec.mjs  › SH-251/VZ-81: a Merged Cell with a Fill is one ground, with no gridline in it, and the Selection shades it as it does a
+   + ✓ sheet-merged-cells.spec.mjs  › VZ-82: what is typed in a Merged Cell is in sight where the frozen edge runs through it and where it is taller than the
+   + ✓ sheet-overhang.spec.mjs  › SH-219/SH-220: a title over the empty cells beside it is painted as it is in one cell wide enough for it, and as it was onc
+   + ✓ sheet-overhang.spec.mjs  › SH-219: the Selection shades a cell with a Fill that a text runs over as it does one beside it (ADR-0874, ADR-0071) @behavi
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the builtin Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @be
+   + ✓ sheet-row-heights.spec.mjs  › SH-215/SH-216: Wrap text shows a note on its lines, all inside a row that grew to them, the Row Heading as tall; the edg
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: an indent wider than its column gives way to it, so every cell of the row stands under its own header, the text 
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the builtin Chrome, the letters typed straight af
+   + ✓ sheet-sort.spec.mjs  › SH-96/SH-98: Custom Sort… from the Context Menu opens the Sort dialog on its first column; a level set in the selects and Enter
+   + ✓ sheet-tabs-shown.spec.mjs  › SH-107: Hide takes the tab away, Ctrl+PageDown typed at once passes over it, Hide is not offered on the only Sheet shown,
+   + ✓ sheet-tabs-shown.spec.mjs  › SH-107: Tab Color paints the tab in the colour chosen, filled when not selected and along its foot when selected (ADR-073
+   + ✓ surface.spec.mjs  › CH-157, ADR-0967: a surface of many faces is painted on a canvas in the colours of its bar, at the values its bar says, and again 
+   + ✓ surface.spec.mjs  › CH-161, ADR-0969: one finger up a surface scrolls the page and turns nothing, one along it turns it, two zoom it and not the page,
+   + ✓ surface.spec.mjs  › CH-163, ADR-0969: a click with Ctrl held lays another slice over the first, and each has the colour of its line on the surface @be
+   + ✓ surface.spec.mjs  › CH-164, ADR-0969: Enter reads the surface's points with the keys, none of which moves the page @behaviour
+   + ✓ surface.spec.mjs  › CH-97, ADR-0948: seen flat, a surface leaves the wheel to the page, and a click draws the slice under the pointer @behaviour
+   + ✓ text-contrast.spec.mjs  › text whose letters are left to the page › UX-24 / ADR-1010: the reading puts every application's stylesheet on and takes it 
+   + ✓ text-contrast.spec.mjs  › text whose letters are left to the page › UX-24 / ADR-1010: white letters a page gives every button are named, on the ground
+   + ✓ trailing-columns.spec.mjs  › @behaviour VZ-50 VZ-51 VZ-52 / ADR-0857: the last column stands at the right edge at every scroll, pressed and painted th
+   + ✓ trailing-columns.spec.mjs  › @behaviour VZ-54 / ADR-0857: the column menu pins from a column to the right, and releases both edges
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: deleted rows come back into view, and typing after an added row is undone lands where it stood @behaviour
+   + ✓ undo.spec.mjs  › KB-51 / ADR-0790, ADR-0240: what is typed while a server still holds the undo waits, and lands in the cell the next undo left @behavi
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: an undo brings the cell it put back into view under live prices, and typing after a redo lands there 
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: a step a server took brings the grid to where the server says the line went, and typing after it lands there
+   + ✓ virtualisation.spec.mjs  › a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour
+   + ✓ wrapped-text.spec.mjs  › ED-91: an editor of lines at the Viewport's foot grows up and stays in it, and one with more lines than the Viewport holds sh
+   + ✓ wrapped-text.spec.mjs  › ED-94: a note is edited on its lines over its cell, as tall as the browser lays them, Alt+Enter breaks one at the caret, and 
+   + ✓ wrapped-text.spec.mjs  › VZ-66: a wrapped column's lines all stand inside their cell and their row, English and Japanese, at every place and at both w
+== Layer 3 against the server host on chrome (Linux, headed) +50 -3
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   - ✓ sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0800: what is typed into a Board's sheet reaches .NET as its Board Diff, and .NET hands it back @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it 
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @blazor
+   + ✓ board.spec.mjs  › groups › ADR-0801: the Board crosses with its groups, and a press on a group's toggle opens it @blazor
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-78: what .NET sends of a tick draws the chart the whole would, its words too, and a drag goes on across it @bla
+   + ✓ column-editors.spec.mjs  › ED-65, ED-67, ED-69: a row's choices are asked of .NET, a commit made first waits for them, and what was read arrives with 
+   + ✓ column-editors.spec.mjs  › ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @blazor
+   + ✓ full-text.spec.mjs  › @blazor FN-23 / FL-49 / ADR-0859: the same over the bridge
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-45, CP-40: a million rows cross in parts and are copied whole, the share told as they come; an Escape calls them of
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ page-follow.spec.mjs  › KB-45d: .NET's source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, be
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886: PrintAsync prints the report on screen, and PictureAsync hands .NET a picture larger than a circuit'
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot.spec.mjs  › PV-40: a field ticked while .NET still answers the question before it is in the report @blazor
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted through .NET, and typing goes into the new row @blazor
+   + ✓ row-panels.spec.mjs  › VZ-76, VZ-78 / principle 6: a panel opened, entered and typed in before Blazor has drawn it takes every character (ADR-0876) @b
+   + ✓ row-toggle.spec.mjs  › VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close twice, and the rows are those of one @blazor
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor
+   + ✓ script-chart.spec.mjs  › CH-163, ADR-0969: a slice laid over another reaches .NET with the one that was there, as the axis' own values, and both are d
+   + ✓ script-grid-chrome.spec.mjs  › DC-21b, ED-21b: with the selected cell's row out of the rows .NET sends, the Formula Bar goes on showing it, and an edi
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-22 / ADR-0852: the Search Box asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-27 / ADR-0853: the Filter Row asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ search.spec.mjs  › @blazor FL-39 / ADR-0855: the Filter Builder asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-42/FL-43 / ADR-0856: the columns chosen by keyboard reach .NET, which shows them
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: under the Wrapper's Chrome, Format Cells' Vertical, Indent and Wrap text place the text as they do under the bui
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+   + ✓ sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ trailing-columns.spec.mjs  › @blazor VZ-50 VZ-51 VZ-52 / ADR-0857: the same through the .NET options
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: .NET's deleted rows come back into view, and typing after an added row is undone lands where it stood @bl
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: .NET's undo brings the cell it put back into view under live prices, and typing after a redo lands th
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: .NET's step over a server brings the grid to where the server says the line went, and typing after it lands 
+== Layer 3 against the server host on msedge (Linux, headed) +50 -3
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   - ✓ sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0800: what is typed into a Board's sheet reaches .NET as its Board Diff, and .NET hands it back @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it 
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @blazor
+   + ✓ board.spec.mjs  › groups › ADR-0801: the Board crosses with its groups, and a press on a group's toggle opens it @blazor
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-78: what .NET sends of a tick draws the chart the whole would, its words too, and a drag goes on across it @bla
+   + ✓ column-editors.spec.mjs  › ED-65, ED-67, ED-69: a row's choices are asked of .NET, a commit made first waits for them, and what was read arrives with 
+   + ✓ column-editors.spec.mjs  › ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @blazor
+   + ✓ full-text.spec.mjs  › @blazor FN-23 / FL-49 / ADR-0859: the same over the bridge
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-45, CP-40: a million rows cross in parts and are copied whole, the share told as they come; an Escape calls them of
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ page-follow.spec.mjs  › KB-45d: .NET's source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, be
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886: PrintAsync prints the report on screen, and PictureAsync hands .NET a picture larger than a circuit'
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot.spec.mjs  › PV-40: a field ticked while .NET still answers the question before it is in the report @blazor
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted through .NET, and typing goes into the new row @blazor
+   + ✓ row-panels.spec.mjs  › VZ-76, VZ-78 / principle 6: a panel opened, entered and typed in before Blazor has drawn it takes every character (ADR-0876) @b
+   + ✓ row-toggle.spec.mjs  › VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close twice, and the rows are those of one @blazor
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor
+   + ✓ script-chart.spec.mjs  › CH-163, ADR-0969: a slice laid over another reaches .NET with the one that was there, as the axis' own values, and both are d
+   + ✓ script-grid-chrome.spec.mjs  › DC-21b, ED-21b: with the selected cell's row out of the rows .NET sends, the Formula Bar goes on showing it, and an edi
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-22 / ADR-0852: the Search Box asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-27 / ADR-0853: the Filter Row asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ search.spec.mjs  › @blazor FL-39 / ADR-0855: the Filter Builder asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-42/FL-43 / ADR-0856: the columns chosen by keyboard reach .NET, which shows them
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: under the Wrapper's Chrome, Format Cells' Vertical, Indent and Wrap text place the text as they do under the bui
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+   + ✓ sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ trailing-columns.spec.mjs  › @blazor VZ-50 VZ-51 VZ-52 / ADR-0857: the same through the .NET options
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: .NET's deleted rows come back into view, and typing after an added row is undone lands where it stood @bl
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: .NET's undo brings the cell it put back into view under live prices, and typing after a redo lands th
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: .NET's step over a server brings the grid to where the server says the line went, and typing after it lands 
+== Layer 3 against the wasm host on chrome (Linux, headed) +50 -3
+   - - sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + - row-toggle.spec.mjs  › VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close twice, and the rows are those of one @blazor
+   + - sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0800: what is typed into a Board's sheet reaches .NET as its Board Diff, and .NET hands it back @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it 
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @blazor
+   + ✓ board.spec.mjs  › groups › ADR-0801: the Board crosses with its groups, and a press on a group's toggle opens it @blazor
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-78: what .NET sends of a tick draws the chart the whole would, its words too, and a drag goes on across it @bla
+   + ✓ column-editors.spec.mjs  › ED-65, ED-67, ED-69: a row's choices are asked of .NET, a commit made first waits for them, and what was read arrives with 
+   + ✓ column-editors.spec.mjs  › ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @blazor
+   + ✓ full-text.spec.mjs  › @blazor FN-23 / FL-49 / ADR-0859: the same over the bridge
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-45, CP-40: a million rows cross in parts and are copied whole, the share told as they come; an Escape calls them of
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ page-follow.spec.mjs  › KB-45d: .NET's source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, be
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886: PrintAsync prints the report on screen, and PictureAsync hands .NET a picture larger than a circuit'
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot.spec.mjs  › PV-40: a field ticked while .NET still answers the question before it is in the report @blazor
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted through .NET, and typing goes into the new row @blazor
+   + ✓ row-panels.spec.mjs  › VZ-76, VZ-78 / principle 6: a panel opened, entered and typed in before Blazor has drawn it takes every character (ADR-0876) @b
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor
+   + ✓ script-chart.spec.mjs  › CH-163, ADR-0969: a slice laid over another reaches .NET with the one that was there, as the axis' own values, and both are d
+   + ✓ script-grid-chrome.spec.mjs  › DC-21b, ED-21b: with the selected cell's row out of the rows .NET sends, the Formula Bar goes on showing it, and an edi
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-22 / ADR-0852: the Search Box asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-27 / ADR-0853: the Filter Row asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ search.spec.mjs  › @blazor FL-39 / ADR-0855: the Filter Builder asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-42/FL-43 / ADR-0856: the columns chosen by keyboard reach .NET, which shows them
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: under the Wrapper's Chrome, Format Cells' Vertical, Indent and Wrap text place the text as they do under the bui
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+   + ✓ trailing-columns.spec.mjs  › @blazor VZ-50 VZ-51 VZ-52 / ADR-0857: the same through the .NET options
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: .NET's deleted rows come back into view, and typing after an added row is undone lands where it stood @bl
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: .NET's undo brings the cell it put back into view under live prices, and typing after a redo lands th
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: .NET's step over a server brings the grid to where the server says the line went, and typing after it lands 
+== Layer 3 against the wasm host on msedge (Linux, headed) +50 -3
+   - - sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + - row-toggle.spec.mjs  › VZ-30 / ADR-0710, principle 6: two presses before the answer ask to close twice, and the rows are those of one @blazor
+   + - sheet.spec.mjs  › SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums' row @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0800: what is typed into a Board's sheet reaches .NET as its Board Diff, and .NET hands it back @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page
+   + ✓ board-sheet.spec.mjs  › ADR-0803: the script for sheets › ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it 
+   + ✓ board-sheet.spec.mjs  › ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor
+   + ✓ board-sheet.spec.mjs  › ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor
+   + ✓ board.spec.mjs  › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the 
+   + ✓ board.spec.mjs  › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @blazor
+   + ✓ board.spec.mjs  › groups › ADR-0801: the Board crosses with its groups, and a press on a group's toggle opens it @blazor
+   + ✓ chart-updates.spec.mjs  › ADR-0938, CH-78: what .NET sends of a tick draws the chart the whole would, its words too, and a drag goes on across it @bla
+   + ✓ column-editors.spec.mjs  › ED-65, ED-67, ED-69: a row's choices are asked of .NET, a commit made first waits for them, and what was read arrives with 
+   + ✓ column-editors.spec.mjs  › ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor
+   + ✓ computed-columns.spec.mjs  › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @blazor
+   + ✓ full-text.spec.mjs  › @blazor FN-23 / FL-49 / ADR-0859: the same over the bridge
+   + ✓ large-copy.spec.mjs  › ADR-0980 CP-45, CP-40: a million rows cross in parts and are copied whole, the share told as they come; an Escape calls them of
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ page-follow.spec.mjs  › KB-45d: .NET's source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, be
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-export.spec.mjs  › PV-95, PV-96 / ADR-0886: PrintAsync prints the report on screen, and PictureAsync hands .NET a picture larger than a circuit'
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ pivot.spec.mjs  › PV-40: a field ticked while .NET still answers the question before it is in the report @blazor
+   + ✓ row-edits.spec.mjs  › ED-80, ED-81, ED-82: rows are added and deleted through .NET, and typing goes into the new row @blazor
+   + ✓ row-panels.spec.mjs  › VZ-76, VZ-78 / principle 6: a panel opened, entered and typed in before Blazor has drawn it takes every character (ADR-0876) @b
+   + ✓ row-toggle.spec.mjs  › VZ-33, VZ-35 / ADR-0711: the rows held cross to the browser with what .NET sends, and a toggle there reaches .NET @blazor
+   + ✓ script-chart.spec.mjs  › CH-163, ADR-0969: a slice laid over another reaches .NET with the one that was there, as the axis' own values, and both are d
+   + ✓ script-grid-chrome.spec.mjs  › DC-21b, ED-21b: with the selected cell's row out of the rows .NET sends, the Formula Bar goes on showing it, and an edi
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-22 / ADR-0852: the Search Box asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-27 / ADR-0853: the Filter Row asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ search.spec.mjs  › @blazor FL-39 / ADR-0855: the Filter Builder asks .NET's source the same
+   + ✓ search.spec.mjs  › @blazor FL-42/FL-43 / ADR-0856: the columns chosen by keyboard reach .NET, which shows them
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-216: under the Wrapper's Chrome, Format Cells' Vertical, Indent and Wrap text place the text as they do under the bui
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+   + ✓ trailing-columns.spec.mjs  › @blazor VZ-50 VZ-51 VZ-52 / ADR-0857: the same through the .NET options
+   + ✓ undo.spec.mjs  › ED-48 / ADR-0790, ADR-0858: .NET's deleted rows come back into view, and typing after an added row is undone lands where it stood @bl
+   + ✓ undo.spec.mjs  › KB-51, KB-52, ED-45 / ADR-0790: .NET's undo brings the cell it put back into view under live prices, and typing after a redo lands th
+   + ✓ undo.spec.mjs  › KB-52, KB-53 / ADR-0790: .NET's step over a server brings the grid to where the server says the line went, and typing after it lands 
+== Layer 3's Blazor hosts at the Wrappers' MudBlazor floor +4 -0
+   + ✓ host-starts.mjs  › The react host starts, and a grid paints its rows
+   + ✓ host-starts.mjs  › The server host starts, and a grid paints its rows
+   + ✓ host-starts.mjs  › The wasm host starts, and a grid paints its rows
+   + ✓ modules transformed.
+== Layer 3's hosts, published in Release +3 -0
+   + ✓ host-starts.mjs  › The react host starts, and a grid paints its rows
+   + ✓ host-starts.mjs  › The server host starts, and a grid paints its rows
+   + ✓ host-starts.mjs  › The wasm host starts, and a grid paints its rows
+== WR-10, layer 3 at the MudBlazor floor against server on chrome (Linux, headed) +17 -2
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+== WR-10, layer 3 at the MudBlazor floor against server on msedge (Linux, headed) +17 -2
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+== WR-10, layer 3 at the MudBlazor floor against wasm on chrome (Linux, headed) +17 -2
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor
+== WR-10, layer 3 at the MudBlazor floor against wasm on msedge (Linux, headed) +17 -2
+   - ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blaz
+   - ✓ mud.spec.mjs  › a loss is painted in the palette's error colour by the Consumer's tone rule, and only there (ADR-0006, FN-7a) @blazor
+   + ✓ mud-app.spec.mjs  › WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no r
+   + ✓ mud.spec.mjs  › a loss is painted in the palette's error colour, darkened until it reads as text, by the Consumer's tone rule, and only there (ADR-000
+   + ✓ pivot-conditional-formats.spec.mjs  › PV-117 / ADR-0913, ADR-0410: MudBlazor's panel makes a rule, and its Fill is painted on the figures it holds for
+   + ✓ pivot-field-list-place.spec.mjs  › PV-75 / ADR-0784: a Field List in the page's own panel fills it, changes the report, and gives up a field dropped o
+   + ✓ pivot-field-list-place.spec.mjs  › PV-76 / ADR-0784: a panel asked for from the report opens in the side panel the page brings back for it, with the k
+   + ✓ pivot-group.spec.mjs  › PV-72 / ADR-0783: Group… opens on the dates the source holds, groups by the units ticked up to the date typed, and Ungroup in 
+   + ✓ pivot-header-dropdowns.spec.mjs  › PV-112 / ADR-0912, ADR-0410: a header's dropdown opens MudBlazor's menu over the report, and its sort is the report
+   + ✓ pivot-show-values-as.spec.mjs  › PV-63 / ADR-0780: Base field and Base item stand while the calculation takes them, list the source's Items, and OK co
+   + ✓ script-pivot.spec.mjs  › PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor's select, its number format written 
+   + ✓ script-pivot.spec.mjs  › PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one i
+   + ✓ script-pivot.spec.mjs  › PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again
+   + ✓ search.spec.mjs  › @blazor FL-34 / ADR-0854: a period chosen in MudBlazor's panel filters .NET's source and reopens as chosen
+   + ✓ sheet-fonts.spec.mjs  › SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as 
+   + ✓ sheet-merged-cells.spec.mjs  › SH-250/SH-252/VZ-80: under the mud Chrome, Format Cells merges the Selection, a press on its last cell holds it whole, 
+   + ✓ sheet-overhang.spec.mjs  › SH-221: under the mud Chrome, Format Cells centres a heading across the selected cells, which stay empty (ADR-0874) @blazor
+   + ✓ sheet-row-heights.spec.mjs  › SH-217: Alt+Enter in a cell edited on one line makes lines of it under the mud Chrome, the letters typed straight after 
+   + ✓ sheet-toolbar.spec.mjs  › ADR-0100: a list of the MudBlazor Script toolbar opens under its item, not at the page's top left corner (mud) @blazor

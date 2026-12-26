@@ -1,0 +1,796 @@
+﻿2026-12-26T13:51:13.9183070Z Current runner version: '2.338.2'
+2026-12-26T13:51:13.9203982Z ##[group]Runner Image Provisioner
+2026-12-26T13:51:13.9205027Z Hosted Compute Agent
+2026-12-26T13:51:13.9205404Z Version: 20261111.635
+2026-12-26T13:51:13.9205794Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-26T13:51:13.9206330Z Build Date: 2026-11-11T01:49:01Z
+2026-12-26T13:51:13.9206750Z Worker ID: {7db2d182-f3cd-4225-b6ac-859109e1feb4}
+2026-12-26T13:51:13.9207198Z Region: westus2
+2026-12-26T13:51:13.9207559Z Cloud: Azure
+2026-12-26T13:51:13.9208070Z ##[endgroup]
+2026-12-26T13:51:13.9209038Z ##[group]Operating System
+2026-12-26T13:51:13.9209424Z Ubuntu
+2026-12-26T13:51:13.9209784Z 24.04.5
+2026-12-26T13:51:13.9210122Z LTS
+2026-12-26T13:51:13.9210451Z ##[endgroup]
+2026-12-26T13:51:13.9210874Z ##[group]Runner Image
+2026-12-26T13:51:13.9211252Z Image: ubuntu-24.04
+2026-12-26T13:51:13.9211599Z Version: 20261129.29.1
+2026-12-26T13:51:13.9212461Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-26T13:51:13.9213416Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-26T13:51:13.9213988Z ##[endgroup]
+2026-12-26T13:51:13.9214718Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T13:51:13.9215951Z Contents: read
+2026-12-26T13:51:13.9216297Z Metadata: read
+2026-12-26T13:51:13.9216755Z ##[endgroup]
+2026-12-26T13:51:13.9218869Z Secret source: Actions
+2026-12-26T13:51:13.9219481Z Cache mode: write
+2026-12-26T13:51:13.9219941Z Prepare workflow directory
+2026-12-26T13:51:13.9589305Z Prepare all required actions
+2026-12-26T13:51:13.9639925Z Getting action download info
+2026-12-26T13:51:14.3918130Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-26T13:51:14.4901610Z Download action repository 'actions/download-artifact@v8' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+2026-12-26T13:51:14.7145121Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-26T13:51:14.8661900Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.7.0-rc.2 (afb7564f98606bd9f9ce5d84d365669fe737fad8)
+2026-12-26T13:51:14.8664793Z ##[group] Inputs
+2026-12-26T13:51:14.8665105Z   version: 0.7.0-rc.2
+2026-12-26T13:51:14.8665569Z   long: true
+2026-12-26T13:51:14.8665830Z ##[endgroup]
+2026-12-26T13:51:14.8666372Z Complete job name: Every layer, and the packages / Layer 3 against the wasm host on msedge, shard 1/4 (Linux, headed)
+2026-12-26T13:51:14.9227465Z ##[group]Run actions/checkout@v7
+2026-12-26T13:51:14.9228106Z with:
+2026-12-26T13:51:14.9228368Z   filter: blob:limit=1g
+2026-12-26T13:51:14.9228674Z   sparse-checkout-cone-mode: false
+2026-12-26T13:51:14.9229015Z   sparse-checkout: /*
+!/verification/
+
+2026-12-26T13:51:14.9229375Z   repository: exgrid/ex-grid
+2026-12-26T13:51:14.9231805Z   token: ***
+2026-12-26T13:51:14.9232072Z   ssh-strict: true
+2026-12-26T13:51:14.9232351Z   ssh-user: git
+2026-12-26T13:51:14.9232618Z   persist-credentials: true
+2026-12-26T13:51:14.9232936Z   clean: true
+2026-12-26T13:51:14.9233187Z   fetch-depth: 1
+2026-12-26T13:51:14.9233444Z   fetch-tags: false
+2026-12-26T13:51:14.9233713Z   show-progress: true
+2026-12-26T13:51:14.9233979Z   lfs: false
+2026-12-26T13:51:14.9234228Z   submodules: false
+2026-12-26T13:51:14.9234503Z   set-safe-directory: true
+2026-12-26T13:51:14.9234806Z   allow-unsafe-pr-checkout: false
+2026-12-26T13:51:14.9235185Z env:
+2026-12-26T13:51:14.9235476Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:14.9235783Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:14.9236081Z   LONG_RUN: true
+2026-12-26T13:51:14.9236335Z   COVERAGE: false
+2026-12-26T13:51:14.9236606Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:14.9236924Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:14.9237217Z ##[endgroup]
+2026-12-26T13:51:15.1075427Z Syncing repository: exgrid/ex-grid
+2026-12-26T13:51:15.1076640Z ##[group]Getting Git version info
+2026-12-26T13:51:15.1077012Z Working directory is '/home/runner/work/ex-grid/ex-grid'
+2026-12-26T13:51:15.1078219Z [command]/usr/bin/git version
+2026-12-26T13:51:15.1144659Z git version 2.56.1
+2026-12-26T13:51:15.1158778Z ##[endgroup]
+2026-12-26T13:51:15.1197314Z Temporarily overriding HOME='/home/runner/work/_temp/7982346d-d0a1-44f1-967e-6c583ea0aeac' before making global git config changes
+2026-12-26T13:51:15.1198713Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T13:51:15.1199738Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:51:15.1246111Z Deleting the contents of '/home/runner/work/ex-grid/ex-grid'
+2026-12-26T13:51:15.1249168Z ##[group]Determining repository object format
+2026-12-26T13:51:15.1250112Z ##[endgroup]
+2026-12-26T13:51:15.1250740Z ##[group]Initializing the repository
+2026-12-26T13:51:15.1253887Z [command]/usr/bin/git init /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:51:15.1402622Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-26T13:51:15.1403886Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-26T13:51:15.1404912Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-26T13:51:15.1405692Z hint: call:
+2026-12-26T13:51:15.1406110Z hint:
+2026-12-26T13:51:15.1406711Z hint: 	git config --global init.defaultBranch <name>
+2026-12-26T13:51:15.1407355Z hint:
+2026-12-26T13:51:15.1408101Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-26T13:51:15.1408939Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-26T13:51:15.1409586Z hint:
+2026-12-26T13:51:15.1409939Z hint: 	git branch -m <name>
+2026-12-26T13:51:15.1410344Z hint:
+2026-12-26T13:51:15.1410889Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-26T13:51:15.1416378Z Initialized empty Git repository in /home/runner/work/ex-grid/ex-grid/.git/
+2026-12-26T13:51:15.1427342Z [command]/usr/bin/git remote add origin https://github.com/exgrid/ex-grid
+2026-12-26T13:51:15.1483672Z ##[endgroup]
+2026-12-26T13:51:15.1484381Z ##[group]Disabling automatic garbage collection
+2026-12-26T13:51:15.1487137Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-26T13:51:15.1541298Z ##[endgroup]
+2026-12-26T13:51:15.1541955Z ##[group]Setting up auth
+2026-12-26T13:51:15.1542439Z Removing SSH command configuration
+2026-12-26T13:51:15.1546669Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T13:51:15.1589657Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T13:51:15.1894322Z Removing HTTP extra header
+2026-12-26T13:51:15.1899083Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T13:51:15.1943471Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T13:51:15.2153568Z Removing includeIf entries pointing to credentials config files
+2026-12-26T13:51:15.2158927Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T13:51:15.2210183Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T13:51:15.2423226Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-26T13:51:15.2472196Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path /home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:51:15.2517977Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:51:15.2560666Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:51:15.2603765Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:51:15.2649996Z ##[endgroup]
+2026-12-26T13:51:15.2650507Z ##[group]Fetching the repository
+2026-12-26T13:51:15.2651276Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:limit=1g --depth=1 origin +refs/tags/v0.7.0-rc.2:refs/tags/v0.7.0-rc.2
+2026-12-26T13:51:20.3948275Z From https://github.com/exgrid/ex-grid
+2026-12-26T13:51:20.3948836Z  * [new tag]           v0.7.0-rc.2 -> v0.7.0-rc.2
+2026-12-26T13:51:20.3956330Z [command]/usr/bin/git tag --list v0.7.0-rc.2
+2026-12-26T13:51:20.3998796Z v0.7.0-rc.2
+2026-12-26T13:51:20.4005135Z [command]/usr/bin/git rev-parse refs/tags/v0.7.0-rc.2^{commit}
+2026-12-26T13:51:20.4040818Z afb7564f98606bd9f9ce5d84d365669fe737fad8
+2026-12-26T13:51:20.4044658Z ##[endgroup]
+2026-12-26T13:51:20.4045156Z ##[group]Determining the checkout info
+2026-12-26T13:51:20.4049081Z ##[endgroup]
+2026-12-26T13:51:20.4049687Z ##[group]Setting up sparse checkout
+2026-12-26T13:51:20.4058514Z [command]/usr/bin/git config core.sparseCheckout true
+2026-12-26T13:51:20.4092482Z [command]/usr/bin/git rev-parse --git-path info/sparse-checkout
+2026-12-26T13:51:20.4125189Z .git/info/sparse-checkout
+2026-12-26T13:51:20.4131369Z ##[endgroup]
+2026-12-26T13:51:20.4131831Z ##[group]Checking out the ref
+2026-12-26T13:51:20.4134654Z [command]/usr/bin/git checkout --progress --force refs/tags/v0.7.0-rc.2
+2026-12-26T13:51:20.9328800Z Note: switching to 'refs/tags/v0.7.0-rc.2'.
+2026-12-26T13:51:20.9329187Z 
+2026-12-26T13:51:20.9329395Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-26T13:51:20.9330149Z changes and commit them, and you can discard any commits you make in this
+2026-12-26T13:51:20.9338966Z state without impacting any branches by switching back to a branch.
+2026-12-26T13:51:20.9339330Z 
+2026-12-26T13:51:20.9339609Z If you want to create a new branch to retain commits you create, you may
+2026-12-26T13:51:20.9340038Z do so (now or later) by using -c with the switch command. Example:
+2026-12-26T13:51:20.9340338Z 
+2026-12-26T13:51:20.9340826Z   git switch -c <new-branch-name>
+2026-12-26T13:51:20.9341051Z 
+2026-12-26T13:51:20.9341279Z Or undo this operation with:
+2026-12-26T13:51:20.9341683Z 
+2026-12-26T13:51:20.9342058Z   git switch -
+2026-12-26T13:51:20.9342185Z 
+2026-12-26T13:51:20.9342375Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-26T13:51:20.9342647Z 
+2026-12-26T13:51:20.9342876Z HEAD is now at afb7564f Release notes for 0.7.0-rc.2, cut from main after the refactoring (#956)
+2026-12-26T13:51:20.9363241Z ##[endgroup]
+2026-12-26T13:51:20.9418104Z [command]/usr/bin/git log -1 --format=%H
+2026-12-26T13:51:20.9454143Z afb7564f98606bd9f9ce5d84d365669fe737fad8
+2026-12-26T13:51:20.9798064Z Prepare all required actions
+2026-12-26T13:51:20.9865493Z ##[group]Run ./.github/actions/sdk
+2026-12-26T13:51:20.9865675Z with:
+2026-12-26T13:51:20.9865794Z   runtimes: 10.0
+2026-12-26T13:51:20.9865913Z   fallback: true
+2026-12-26T13:51:20.9866029Z env:
+2026-12-26T13:51:20.9866155Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:20.9866297Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:20.9866416Z   LONG_RUN: true
+2026-12-26T13:51:20.9866531Z   COVERAGE: false
+2026-12-26T13:51:20.9866661Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:20.9866813Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:20.9866951Z ##[endgroup]
+2026-12-26T13:51:20.9907929Z ##[start-action display=global.json rolls forward across feature bands, from an SDK there is;id=__parallel_0_0.__run]
+2026-12-26T13:51:20.9937829Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:20.9938310Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:20.9938495Z [36;1mroll=$(jq -r '.sdk.rollForward' global.json)[0m
+2026-12-26T13:51:20.9938986Z [36;1m[[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/sdk installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }[0m
+2026-12-26T13:51:20.9939531Z [36;1m# Dependabot's NuGet updater downloads exactly the SDK named there, and gave up on every run where that was[0m
+2026-12-26T13:51:20.9939868Z [36;1m# 11.0.100-rc.1, which no server has (ADR-0530's note of 2026-12-25).[0m
+2026-12-26T13:51:20.9940097Z [36;1mnamed=$(jq -r '.sdk.version' global.json)[0m
+2026-12-26T13:51:20.9940565Z [36;1m[[ "$named" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || { echo "::error::global.json names the SDK '$named', which cannot be downloaded: a prerelease is named with its build, as 11.0.100-rc.1.26425.128 is."; exit 1; }[0m
+2026-12-26T13:51:20.9981884Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:20.9982107Z env:
+2026-12-26T13:51:20.9982247Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:20.9982412Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:20.9982532Z   LONG_RUN: true
+2026-12-26T13:51:20.9982649Z   COVERAGE: false
+2026-12-26T13:51:20.9982782Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:20.9982935Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:20.9983078Z ##[endgroup]
+2026-12-26T13:51:21.0079344Z Prepare all required actions
+2026-12-26T13:51:21.0079694Z Getting action download info
+2026-12-26T13:51:21.0113691Z ##[end-action id=__parallel_0_0.__run;outcome=success;conclusion=success;duration_ms=20]
+2026-12-26T13:51:21.0115329Z ##[start-action display=Run set -euo pipefail;id=__parallel_0_0.install]
+2026-12-26T13:51:21.0124980Z ##[group]Run actions/download-artifact@v8
+2026-12-26T13:51:21.0125172Z with:
+2026-12-26T13:51:21.0125295Z   name: layer3-hosts
+2026-12-26T13:51:21.0125425Z   path: hosts
+2026-12-26T13:51:21.0125564Z   merge-multiple: false
+2026-12-26T13:51:21.0125707Z   repository: exgrid/ex-grid
+2026-12-26T13:51:21.0125853Z   run-id: 51956203801
+2026-12-26T13:51:21.0125993Z   skip-decompress: false
+2026-12-26T13:51:21.0126145Z   digest-mismatch: error
+2026-12-26T13:51:21.0126288Z env:
+2026-12-26T13:51:21.0126408Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:21.0126551Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:21.0126669Z   LONG_RUN: true
+2026-12-26T13:51:21.0126798Z   COVERAGE: false
+2026-12-26T13:51:21.0126936Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:21.0127109Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:21.0127256Z ##[endgroup]
+2026-12-26T13:51:21.0129692Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:21.0129924Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:21.0130138Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-26T13:51:21.0130429Z [36;1mchannel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)[0m
+2026-12-26T13:51:21.0130803Z [36;1mversion=$(curl -fsSL --retry 3 --retry-all-errors "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-26T13:51:21.0131275Z [36;1m[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-26T13:51:21.0131610Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-26T13:51:21.0131900Z [36;1mcurl -fsSL --retry 3 --retry-all-errors -o "$script" "$feed/scripts/v1/dotnet-install.sh"[0m
+2026-12-26T13:51:21.0132171Z [36;1mfor try in 1 2 3; do[0m
+2026-12-26T13:51:21.0132394Z [36;1m  bash "$script" --version "$version" --install-dir "$HOME/.dotnet" && break[0m
+2026-12-26T13:51:21.0132622Z [36;1m  (( try < 3 )) || exit 1[0m
+2026-12-26T13:51:21.0132769Z [36;1m  sleep 5[0m
+2026-12-26T13:51:21.0132893Z [36;1mdone[0m
+2026-12-26T13:51:21.0133065Z [36;1mecho "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"[0m
+2026-12-26T13:51:21.0133298Z [36;1mecho "$HOME/.dotnet" >> "$GITHUB_PATH"[0m
+2026-12-26T13:51:21.0133615Z [36;1mecho "version=$version" >> "$GITHUB_OUTPUT"[0m
+2026-12-26T13:51:21.0163555Z Waiting for background step(s) to complete: Run ./.github/actions/sdk, Run ./.github/actions/npm, Run actions/download-artifact@v8
+2026-12-26T13:51:21.0171964Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:21.0172173Z env:
+2026-12-26T13:51:21.0172306Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:21.0172458Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:21.0172580Z   LONG_RUN: true
+2026-12-26T13:51:21.0172702Z   COVERAGE: false
+2026-12-26T13:51:21.0172835Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:21.0172994Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:21.0173137Z ##[endgroup]
+2026-12-26T13:51:21.1068184Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-26T13:51:21.1172504Z Downloading single artifact
+2026-12-26T13:51:21.3602266Z ##[group]Run ./.github/actions/npm
+2026-12-26T13:51:21.3602439Z env:
+2026-12-26T13:51:21.3602567Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:21.3602730Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:21.3602850Z   LONG_RUN: true
+2026-12-26T13:51:21.3602969Z   COVERAGE: false
+2026-12-26T13:51:21.3603097Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:21.3603252Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:21.3603393Z ##[endgroup]
+2026-12-26T13:51:21.3606276Z ##[start-action display=Run actions/setup-node@v7;id=__parallel_0_1.__actions_setup-node]
+2026-12-26T13:51:21.3644568Z ##[group]Run actions/setup-node@v7
+2026-12-26T13:51:21.3644735Z with:
+2026-12-26T13:51:21.3644867Z   node-version-file: .node-version
+2026-12-26T13:51:21.3645061Z   cache: npm
+2026-12-26T13:51:21.3645202Z   cache-dependency-path: package-lock.json
+2026-12-26T13:51:21.3645371Z   check-latest: false
+2026-12-26T13:51:21.3645499Z   allow-alpha: false
+2026-12-26T13:51:21.3646927Z   token: ***
+2026-12-26T13:51:21.3647051Z   package-manager-cache: true
+2026-12-26T13:51:21.3647193Z env:
+2026-12-26T13:51:21.3647315Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:21.3647471Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:21.3647590Z   LONG_RUN: true
+2026-12-26T13:51:21.3647903Z   COVERAGE: false
+2026-12-26T13:51:21.3648044Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:21.3648197Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:21.3648335Z ##[endgroup]
+2026-12-26T13:51:21.4049633Z Preparing to download the following artifacts:
+2026-12-26T13:51:21.4050695Z - layer3-hosts (ID: 17915810233, Size: 72498223, Expected Digest: sha256:6f9e5dcadfea2e055c3ef0f5c872ff507d8fdd0ce71ed32ad5ae55afa90fd27b)
+2026-12-26T13:51:21.4588837Z Node version file is not JSON file
+2026-12-26T13:51:21.4589164Z Node version file is not TOML file
+2026-12-26T13:51:21.4589414Z Resolved .node-version as 26.12.1
+2026-12-26T13:51:21.4595209Z Attempting to download 26.12.1...
+2026-12-26T13:51:21.9439962Z Redirecting to blob download url: https://productionresultssa12.blob.core.windows.net/actions-results/2187cb92-503f-4816-8293-3e4c9eb2ad0d/workflow-job-run-18ac2529-778b-51b3-bd4c-dc040ae1a717/artifacts/e5d39098aaa4cdedd7a5cb3ae8e8192302bf1bdbb24aa0ad756940b26e2a3812.zip
+2026-12-26T13:51:21.9441283Z Starting download of artifact to: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-26T13:51:22.0469395Z Acquiring 26.12.1 - x64 from https://github.com/actions/node-versions/releases/download/26.12.1-39618969937/node-26.12.1-linux-x64.tar.gz
+2026-12-26T13:51:22.0660009Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-26T13:51:22.2763500Z (node:2066) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-26T13:51:22.2764863Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-26T13:51:22.4673841Z Extracting ...
+2026-12-26T13:51:22.4796094Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/d2b60155-4100-4c7d-b4db-24bd8dee4846 -f /home/runner/work/_temp/2cd5d308-a99c-4059-8fdf-8d2d9ebd4839
+2026-12-26T13:51:23.7553181Z Adding to the cache ...
+2026-12-26T13:51:24.6849763Z SHA256 digest of downloaded artifact is 6f9e5dcadfea2e055c3ef0f5c872ff507d8fdd0ce71ed32ad5ae55afa90fd27b
+2026-12-26T13:51:24.6850189Z Artifact download completed successfully.
+2026-12-26T13:51:24.6850371Z Total of 1 artifact(s) downloaded
+2026-12-26T13:51:24.6859736Z Download artifact has finished successfully
+2026-12-26T13:51:25.5739945Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz size is 211478232 bytes.
+2026-12-26T13:51:25.5742444Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz
+2026-12-26T13:51:27.2026512Z ##[group]Environment details
+2026-12-26T13:51:27.3930568Z node: v26.12.1
+2026-12-26T13:51:27.3930984Z npm: 11.20.0
+2026-12-26T13:51:27.3931209Z yarn: 1.22.22
+2026-12-26T13:51:27.3931825Z ##[endgroup]
+2026-12-26T13:51:27.4003528Z [command]/opt/hostedtoolcache/node/26.12.1/x64/bin/npm config get cache
+2026-12-26T13:51:27.4735485Z /home/runner/.npm
+2026-12-26T13:51:27.7429642Z Cache hit for: node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a
+2026-12-26T13:51:28.9540169Z dotnet-install: Downloaded file size is 211478232 bytes.
+2026-12-26T13:51:28.9540786Z dotnet-install: The remote and local file sizes are equal.
+2026-12-26T13:51:29.0314306Z Received 33554432 of 88896140 (37.7%), 32.0 MBs/sec
+2026-12-26T13:51:29.1785279Z dotnet-install: Installed version is 11.0.101
+2026-12-26T13:51:29.1838343Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-26T13:51:29.1839799Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-26T13:51:29.1840701Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-26T13:51:29.1841942Z dotnet-install: Installation finished successfully.
+2026-12-26T13:51:29.1878706Z ##[end-action id=__parallel_0_0.install;outcome=success;conclusion=success;duration_ms=8176]
+2026-12-26T13:51:29.1886703Z ##[start-action display=The SDK global.json resolves;id=__parallel_0_0.__run_2]
+2026-12-26T13:51:29.1948913Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:29.1949237Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:29.1949483Z [36;1mif [[ -z "$INSTALLED" ]]; then[0m
+2026-12-26T13:51:29.1949760Z [36;1m  if [[ "$FALLBACK" != true ]]; then[0m
+2026-12-26T13:51:29.1950323Z [36;1m    echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."[0m
+2026-12-26T13:51:29.1950850Z [36;1m    exit 1[0m
+2026-12-26T13:51:29.1951042Z [36;1m  fi[0m
+2026-12-26T13:51:29.1951656Z [36;1m  resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }[0m
+2026-12-26T13:51:29.1952686Z [36;1m  echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."[0m
+2026-12-26T13:51:29.1953233Z [36;1melse[0m
+2026-12-26T13:51:29.1953442Z [36;1m  resolved=$(dotnet --version)[0m
+2026-12-26T13:51:29.1953740Z [36;1m  if [[ "$resolved" != "$INSTALLED" ]]; then[0m
+2026-12-26T13:51:29.1954162Z [36;1m    echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."[0m
+2026-12-26T13:51:29.1954568Z [36;1m    exit 1[0m
+2026-12-26T13:51:29.1954758Z [36;1m  fi[0m
+2026-12-26T13:51:29.1954944Z [36;1mfi[0m
+2026-12-26T13:51:29.1955137Z [36;1mecho ".NET SDK $resolved"[0m
+2026-12-26T13:51:29.1955514Z [36;1m# The compiler's errors and warnings as annotations on the lines they name, as[0m
+2026-12-26T13:51:29.1956163Z [36;1m# actions/setup-dotnet registered them (its csc.json).[0m
+2026-12-26T13:51:29.1956539Z [36;1mecho "::add-matcher::$GITHUB_ACTION_PATH/csc.json"[0m
+2026-12-26T13:51:29.2005112Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:29.2005437Z env:
+2026-12-26T13:51:29.2005640Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:29.2005875Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:29.2006070Z   LONG_RUN: true
+2026-12-26T13:51:29.2006464Z   COVERAGE: false
+2026-12-26T13:51:29.2006673Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:29.2006925Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:29.2007169Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:29.2007406Z   INSTALLED: 11.0.101
+2026-12-26T13:51:29.2007617Z   FALLBACK: true
+2026-12-26T13:51:29.2007941Z ##[endgroup]
+2026-12-26T13:51:29.2319012Z .NET SDK 11.0.101
+2026-12-26T13:51:29.2348881Z ##[end-action id=__parallel_0_0.__run_2;outcome=success;conclusion=success;duration_ms=46]
+2026-12-26T13:51:29.2352595Z ##[start-action display=The runtimes beside the SDK;id=__parallel_0_0.__run_3]
+2026-12-26T13:51:29.2378040Z ##[group]Run set -euo pipefail
+2026-12-26T13:51:29.2378249Z [36;1mset -euo pipefail[0m
+2026-12-26T13:51:29.2378406Z [36;1m[[ -n "$INSTALLED" ]] || exit 0[0m
+2026-12-26T13:51:29.2378624Z [36;1mfeed=https://builds.dotnet.microsoft.com/dotnet[0m
+2026-12-26T13:51:29.2378849Z [36;1mscript="$RUNNER_TEMP/dotnet-install.sh"[0m
+2026-12-26T13:51:29.2379048Z [36;1mfor channel in $RUNTIMES; do[0m
+2026-12-26T13:51:29.2379387Z [36;1m  version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/aspnetcore/Runtime/$channel/latest.version" | tail -n 1 | tr -d '\r')[0m
+2026-12-26T13:51:29.2379895Z [36;1m  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/aspnetcore/Runtime/$channel/latest.version names no version: '$version'"; exit 1; }[0m
+2026-12-26T13:51:29.2380234Z [36;1m  for try in 1 2 3; do[0m
+2026-12-26T13:51:29.2380498Z [36;1m    bash "$script" --runtime aspnetcore --version "$version" --install-dir "$HOME/.dotnet" && break[0m
+2026-12-26T13:51:29.2380778Z [36;1m    (( try < 3 )) || exit 1[0m
+2026-12-26T13:51:29.2380935Z [36;1m    sleep 5[0m
+2026-12-26T13:51:29.2381070Z [36;1m  done[0m
+2026-12-26T13:51:29.2381267Z [36;1m  for runtime in Microsoft.NETCore.App Microsoft.AspNetCore.App; do[0m
+2026-12-26T13:51:29.2381701Z [36;1m    "$HOME/.dotnet/dotnet" --list-runtimes | grep -F "$runtime $version " || { echo "::error::ASP.NET Core's archive for $version left no $runtime of it."; exit 1; }[0m
+2026-12-26T13:51:29.2382061Z [36;1m  done[0m
+2026-12-26T13:51:29.2382185Z [36;1mdone[0m
+2026-12-26T13:51:29.2420572Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:29.2420780Z env:
+2026-12-26T13:51:29.2420928Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:29.2421088Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:29.2421215Z   LONG_RUN: true
+2026-12-26T13:51:29.2421339Z   COVERAGE: false
+2026-12-26T13:51:29.2421479Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:29.2421654Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:29.2421810Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:29.2421992Z   RUNTIMES: 10.0
+2026-12-26T13:51:29.2422122Z   INSTALLED: 11.0.101
+2026-12-26T13:51:29.2422258Z ##[endgroup]
+2026-12-26T13:51:29.3504789Z Received 88896140 of 88896140 (100.0%), 64.2 MBs/sec
+2026-12-26T13:51:29.3505213Z Cache Size: ~85 MB (88896140 B)
+2026-12-26T13:51:29.3538776Z [command]/usr/bin/tar -xf /home/runner/work/_temp/b1653053-c3a9-4261-98c2-bc70ce38cd3d/cache.tzst -P -C /home/runner/work/ex-grid/ex-grid --use-compress-program unzstd
+2026-12-26T13:51:29.4945702Z Cache restored successfully
+2026-12-26T13:51:29.5010145Z Cache restored from key: node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a
+2026-12-26T13:51:29.5215349Z ##[end-action id=__parallel_0_1.__actions_setup-node;outcome=success;conclusion=success;duration_ms=8160]
+2026-12-26T13:51:29.5217402Z ##[start-action display=The npm workspace's dependencies;id=__parallel_0_1.__run]
+2026-12-26T13:51:29.5231833Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-26T13:51:29.5232061Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-26T13:51:29.5267878Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-26T13:51:29.5268266Z env:
+2026-12-26T13:51:29.5268405Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:29.5268557Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:29.5268687Z   LONG_RUN: true
+2026-12-26T13:51:29.5268817Z   COVERAGE: false
+2026-12-26T13:51:29.5268958Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:29.5269120Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:29.5269279Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:29.5269434Z ##[endgroup]
+2026-12-26T13:51:30.2017057Z dotnet-install: Attempting to download using primary link https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-26T13:51:31.1408380Z dotnet-install: Remote file https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz size is 49497588 bytes.
+2026-12-26T13:51:31.1418793Z dotnet-install: Extracting archive from https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/aspnetcore-runtime-10.0.16-linux-x64.tar.gz
+2026-12-26T13:51:32.1322661Z dotnet-install: Downloaded file size is 49497588 bytes.
+2026-12-26T13:51:32.1339179Z dotnet-install: The remote and local file sizes are equal.
+2026-12-26T13:51:32.2023568Z dotnet-install: Installed version is 10.0.16
+2026-12-26T13:51:32.2094789Z dotnet-install: Adding to current process PATH: `/home/runner/.dotnet`. Note: This change will be visible only when sourcing script.
+2026-12-26T13:51:32.2095704Z dotnet-install: Note that the script does not resolve dependencies during installation.
+2026-12-26T13:51:32.2097102Z dotnet-install: To check the list of dependencies, go to https://learn.microsoft.com/dotnet/core/install, select your operating system and check the "Dependencies" section.
+2026-12-26T13:51:32.2098063Z dotnet-install: Installation finished successfully.
+2026-12-26T13:51:32.2131651Z Microsoft.NETCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.NETCore.App]
+2026-12-26T13:51:32.2154818Z Microsoft.AspNetCore.App 10.0.16 [/home/runner/.dotnet/shared/Microsoft.AspNetCore.App]
+2026-12-26T13:51:32.2165862Z ##[end-action id=__parallel_0_0.__run_3;outcome=success;conclusion=success;duration_ms=2981]
+2026-12-26T13:51:33.9323723Z 
+2026-12-26T13:51:33.9324455Z added 294 packages in 4s
+2026-12-26T13:51:34.0075197Z ##[end-action id=__parallel_0_1.__run;outcome=success;conclusion=success;duration_ms=4485]
+2026-12-26T13:51:34.0094763Z Finished waiting for background step(s).
+2026-12-26T13:51:34.0095056Z   Run ./.github/actions/sdk: Succeeded
+2026-12-26T13:51:34.0095236Z   Run ./.github/actions/npm: Succeeded
+2026-12-26T13:51:34.0095419Z   Run actions/download-artifact@v8: Succeeded
+2026-12-26T13:51:34.0597038Z ##[group]Run dpkg-query --show google-chrome-stable microsoft-edge-stable
+2026-12-26T13:51:34.0597410Z [36;1mdpkg-query --show google-chrome-stable microsoft-edge-stable[0m
+2026-12-26T13:51:34.0634698Z shell: /usr/bin/bash -e {0}
+2026-12-26T13:51:34.0634867Z env:
+2026-12-26T13:51:34.0635004Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:34.0635160Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:34.0635289Z   LONG_RUN: true
+2026-12-26T13:51:34.0635413Z   COVERAGE: false
+2026-12-26T13:51:34.0635555Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:34.0635717Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:34.0635872Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:34.0636027Z ##[endgroup]
+2026-12-26T13:51:34.5176445Z google-chrome-stable	158.0.8127.88-1
+2026-12-26T13:51:34.5176763Z microsoft-edge-stable	158.0.4370.45-1
+2026-12-26T13:51:34.5634154Z ##[group]Run ./lanes.sh 4 npx playwright test --project=msedge  --shard=1/4
+2026-12-26T13:51:34.5634491Z [36;1m./lanes.sh 4 npx playwright test --project=msedge  --shard=1/4[0m
+2026-12-26T13:51:34.5669401Z shell: /usr/bin/bash -e {0}
+2026-12-26T13:51:34.5669706Z env:
+2026-12-26T13:51:34.5669838Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:51:34.5669994Z   DOTNET_NOLOGO: 1
+2026-12-26T13:51:34.5670358Z   LONG_RUN: true
+2026-12-26T13:51:34.5689260Z   COVERAGE: false
+2026-12-26T13:51:34.5689416Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:51:34.5689585Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:51:34.5689745Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:51:34.5689931Z   EXGRID_HOSTS: /home/runner/work/ex-grid/ex-grid/hosts
+2026-12-26T13:51:34.5690123Z   EXGRID_HOSTING: wasm
+2026-12-26T13:51:34.5690257Z   EXGRID_SOAK: 1
+2026-12-26T13:51:34.5690390Z   PWTEST_SHARD_WEIGHTS: 176:211:200:261
+2026-12-26T13:51:34.5690555Z ##[endgroup]
+2026-12-26T13:51:35.3921296Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/wasm/wwwroot at http://localhost:5299
+2026-12-26T13:51:35.6070104Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:35.6071325Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-1/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:35.6889467Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:35.6890359Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:35.7234898Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:35.7235789Z [DemoApi]       Now listening on: http://localhost:8299
+2026-12-26T13:51:35.7239846Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:35.7240580Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:35.7242458Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:35.7243015Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:35.7243591Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:35.7244190Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:35.7343517Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:35.7344047Z [DemoApi]       Generated 20000 trades in 0.1 s: 1.6 MB.
+2026-12-26T13:51:35.8946370Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:35.8947266Z [DemoApi]       Serving 20000 trades at version ddbf2e36-0 from /tmp/exgrid-demo-data/lane-1/runs/trades-v1-20000.2786.ddbf2e36.sqlite.
+2026-12-26T13:51:36.4372470Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/wasm/wwwroot at http://localhost:5309
+2026-12-26T13:51:36.6220126Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:36.6220682Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-2/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:36.6981743Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:36.6982347Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:36.7449191Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:36.7455088Z [DemoApi]       Now listening on: http://localhost:8309
+2026-12-26T13:51:36.7455823Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:36.7456642Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:36.7457512Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:36.7458137Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:36.7458556Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:36.7459085Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:36.7505227Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:36.7505679Z [DemoApi]       Generated 20000 trades in 0.1 s: 1.6 MB.
+2026-12-26T13:51:36.7668606Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:36.7669871Z [DemoApi]       Serving 20000 trades at version 6e313824-0 from /tmp/exgrid-demo-data/lane-2/runs/trades-v1-20000.2823.6e313824.sqlite.
+2026-12-26T13:51:36.9579358Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/wasm/wwwroot at http://localhost:5319
+2026-12-26T13:51:37.1556324Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.1558622Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-3/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:37.2322508Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.2323441Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:37.2730581Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:37.2731647Z [DemoApi]       Now listening on: http://localhost:8319
+2026-12-26T13:51:37.2734819Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.2735688Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:37.2736319Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.2736945Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:37.2737523Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.2738545Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:37.2851017Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.2851423Z [DemoApi]       Generated 20000 trades in 0.1 s: 1.6 MB.
+2026-12-26T13:51:37.3016486Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.3017405Z [DemoApi]       Serving 20000 trades at version a1c803ac-0 from /tmp/exgrid-demo-data/lane-3/runs/trades-v1-20000.2860.a1c803ac.sqlite.
+2026-12-26T13:51:37.4959860Z [WebServer] Serving /home/runner/work/ex-grid/ex-grid/hosts/wasm/wwwroot at http://localhost:5329
+2026-12-26T13:51:37.6761870Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.6763170Z [DemoApi]       Generating 20000 trades into /tmp/exgrid-demo-data/lane-4/trades-v1-20000.sqlite: the first start for this count.
+2026-12-26T13:51:37.7609189Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.7609586Z [DemoApi]       Generated 10000 of 20000 trades (50%).
+2026-12-26T13:51:37.7989494Z [DemoApi] info: Microsoft.Hosting.Lifetime[14]
+2026-12-26T13:51:37.7990108Z [DemoApi]       Now listening on: http://localhost:8329
+2026-12-26T13:51:37.8008512Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.8009059Z [DemoApi]       Application started. Press Ctrl+C to shut down.
+2026-12-26T13:51:37.8009523Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.8009934Z [DemoApi]       Hosting environment: Development
+2026-12-26T13:51:37.8010355Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:51:37.8010907Z [DemoApi]       Content root path: /home/runner/work/ex-grid/ex-grid/hosts/api
+2026-12-26T13:51:37.8132514Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.8133045Z [DemoApi]       Generated 20000 trades in 0.1 s: 1.6 MB.
+2026-12-26T13:51:37.8282761Z [DemoApi] info: ExGrid.DemoApi.TradeStore[0]
+2026-12-26T13:51:37.8283618Z [DemoApi]       Serving 20000 trades at version fdd7de85-0 from /tmp/exgrid-demo-data/lane-4/runs/trades-v1-20000.2897.fdd7de85.sqlite.
+2026-12-26T13:51:40.5574288Z 
+2026-12-26T13:51:40.5575134Z Running 175 tests using 4 workers, shard 1 of 4
+2026-12-26T13:51:40.5575439Z 
+2026-12-26T13:52:20.2422941Z   ✓    2 [msedge] › appearance.spec.mjs:270:1 › DC-58: a Split Fill given in C# as LowerRightFill reaches the paint, both halves and its own gridlines (ADR-0490) @blazor (5.1s)
+2026-12-26T13:52:20.9097984Z   ✓    4 [msedge] › board.spec.mjs:149:5 › groups › ADR-0801: the Board crosses with its groups, and a press on a group's toggle opens it @blazor (5.7s)
+2026-12-26T13:52:21.1015894Z   ✓    3 [msedge] › board-sheet.spec.mjs:37:1 › ADR-0800: what is typed into a Board's sheet reaches .NET as its Board Diff, and .NET hands it back @blazor (5.9s)
+2026-12-26T13:52:21.2663268Z   ✓    5 [msedge] › appearance.spec.mjs:279:1 › DC-58: a bold number that fits at the regular widths and not at the bold ones is #### (ADR-0050 item 15, ADR-0016) @blazor (998ms)
+2026-12-26T13:52:22.2565555Z   ✓    6 [msedge] › board.spec.mjs:211:5 › ADR-0802: a grid, a pivot and a chart read the columns the input computes, a row with no answer Blank in each and the total row the ratio of the sums @blazor (1.3s)
+2026-12-26T13:52:23.3906042Z   ✓    1 [msedge] › board-server.spec.mjs:38:1 › ADR-0343: a selected row hands the server its desk, and the desk grid and the pivot are asked again under it @blazor (8.2s)
+2026-12-26T13:52:23.4493932Z   ✓    7 [msedge] › board-sheet.spec.mjs:65:1 › ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor (2.3s)
+2026-12-26T13:52:24.2030396Z   ✓    9 [msedge] › board.spec.mjs:256:5 › ADR-0806: what is typed into a column to fill in is in every view at once, and is handed on by its row's key @blazor (1.9s)
+2026-12-26T13:52:25.1745893Z   ✓   11 [msedge] › board-sheet.spec.mjs:97:1 › ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor (1.7s)
+2026-12-26T13:52:28.1715661Z   ✓   10 [msedge] › board-server.spec.mjs:46:1 › ADR-0343: a selection past the rows fetched narrows nothing and hands nothing on, and says so @blazor (4.7s)
+2026-12-26T13:52:28.6681541Z   ✓    8 [msedge] › chart-dock.spec.mjs:28:1 › ADR-0258, ADR-0281: the Chart Dock opens each chart made from the selection as a tab beside the grid @blazor (7.4s)
+2026-12-26T13:52:29.7757955Z   ✓   15 [msedge] › chart-dock.spec.mjs:47:1 › ADR-0281: the MudBlazor context menu holds ExChart's commands, and Escape closes it @blazor (1.1s)
+2026-12-26T13:52:30.9548332Z   ✓   16 [msedge] › chart-dock.spec.mjs:57:1 › ADR-0281, ADR-0282: Download CSV from the context menu saves the file and closes the menu @blazor (1.2s)
+2026-12-26T13:52:31.0320007Z   ✓   12 [msedge] › chart-showcases.spec.mjs:79:5 › ADR-0280, CH-9: Exposure profile opens on EPE before and after, its summary and table as recorded (MudBlazor) @blazor (6.8s)
+2026-12-26T13:52:31.0537202Z   ✓   14 [msedge] › board-server.spec.mjs:60:1 › ADR-0343: the confirm hands on the fetched rows chosen, with the version they were read at @blazor (2.9s)
+2026-12-26T13:52:31.2480182Z   ✓   13 [msedge] › board-sheet.spec.mjs:149:5 › ADR-0803: the script for sheets › ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it once @blazor (6.0s)
+2026-12-26T13:52:32.2281944Z   ✓   17 [msedge] › chart-dock.spec.mjs:69:1 › ADR-0281, ADR-0282: the toolbar's downloads save the PNG @blazor (1.2s)
+2026-12-26T13:52:33.3822468Z   ✓   21 [msedge] › chart-dock.spec.mjs:77:1 › ADR-0281: the theme's Primary, Secondary and Tertiary lead the series, and follow dark mode @blazor (1.1s)
+2026-12-26T13:52:34.0084273Z   ✓   18 [msedge] › chart-showcases.spec.mjs:86:5 › ADR-0280, ADR-0258: Exposure profile charts a selection into a tab, and a recalculation redraws it (MudBlazor) @blazor (2.9s)
+2026-12-26T13:52:34.2560619Z   ✓   22 [msedge] › chart-dock.spec.mjs:102:1 › ADR-0281, ADR-0282: a saved SVG carries the theme's Primary on the first slot @blazor (858ms)
+2026-12-26T13:52:36.2281094Z   ✓   20 [msedge] › board-sheet.spec.mjs:164:5 › ADR-0803: the script for sheets › A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page that holds one is not ready before @blazor (4.9s)
+2026-12-26T13:52:36.3461123Z   ✓   19 [msedge] › board-server.spec.mjs:67:1 › ADR-0343: a sort is the grid's query, executed by the server, and drops the selection and its narrowing (ADR-0011) @blazor (5.3s)
+2026-12-26T13:52:40.0710036Z   ✓   26 [msedge] › board-server.spec.mjs:79:1 › ADR-0344: the chart over the server is drawn from the points thinned there, and saves no CSV of them @blazor (3.7s)
+2026-12-26T13:52:40.2810087Z   ✓   23 [msedge] › chart-showcases.spec.mjs:107:5 › ADR-0280, CH-9: Curves switches between its three views, each chart's summary and table as recorded (MudBlazor) @blazor (6.3s)
+2026-12-26T13:52:41.1611822Z   ✓   24 [msedge] › chart-updates.spec.mjs:117:1 › ADR-0938, CH-78: what .NET sends of a tick draws the chart the whole would, its words too, and a drag goes on across it @blazor (6.9s)
+2026-12-26T13:52:41.5809452Z   ✓   28 [msedge] › chart-showcases.spec.mjs:166:5 › ADR-0280, ADR-0274, ADR-0257, CH-9: FX volatility shows its quotes beside the surface, the filled quotes marked and the hole kept, as recorded (MudBlazor) @blazor (1.3s)
+2026-12-26T13:52:42.4529927Z   ✓   25 [msedge] › circuit.spec.mjs:44:5 › keys typed faster than the round trip are neither lost nor reordered (ED-22, SRV-5) › a number typed at full speed is committed whole @blazor (6.1s)
+2026-12-26T13:52:42.7293873Z   ✓   30 [msedge] › chart-showcases.spec.mjs:187:5 › ADR-0280, ADR-0274: a click on the FX volatility surface slices it beside the surface (MudBlazor) @blazor (1.1s)
+2026-12-26T13:52:43.8490047Z   ✓   31 [msedge] › circuit.spec.mjs:53:5 › keys typed faster than the round trip are neither lost nor reordered (ED-22, SRV-5) › continuous entry puts each value in its own cell @blazor (1.4s)
+2026-12-26T13:52:44.4038393Z   ✓   27 [msedge] › board-server.spec.mjs:88:1 › ADR-0345: a desk selected in the pivot over the server narrows the chart; the grand total stands for every desk @blazor (4.3s)
+2026-12-26T13:52:44.5437140Z   ✓   32 [msedge] › chart-showcases.spec.mjs:202:5 › ADR-0280, ADR-0282: the FX volatility surface saves its drawing as SVG and PNG under its name (MudBlazor) @blazor (1.8s)
+2026-12-26T13:52:44.9630141Z   ✓   33 [msedge] › circuit.spec.mjs:64:5 › keys typed faster than the round trip are neither lost nor reordered (ED-22, SRV-5) › keys held behind a key that opened nothing replay as ordinary keys @blazor (1.1s)
+2026-12-26T13:52:45.2359063Z   -   36 [msedge] › circuit.spec.mjs:90:5 › input made while the circuit is down is refused aloud, and the grid keeps answering (ADR-0240 §11) › ADR-0240: a row Action made while disconnected is refused and releases the next held input @blazor
+2026-12-26T13:52:45.6178156Z   -   37 [msedge] › circuit.spec.mjs:117:5 › input made while the circuit is down is refused aloud, and the grid keeps answering (ADR-0240 §11) › an edit committed while the connection is lost is refused once it is back, and the editor keeps its text @blazor
+2026-12-26T13:52:47.5958500Z   ✓   38 [msedge] › circuit.spec.mjs:151:1 › a paste past a Server hub's message limit arrives whole (CP-21, ADR-0052) @blazor (1.8s)
+2026-12-26T13:52:47.6012433Z   -   39 [msedge] › circuit.spec.mjs:203:5 › a large paste says it is under way, and Escape cancels it (ADR-0240 §12, large-paste 01) › the root is busy and painted so while the paste is read, and not once it lands @blazor
+2026-12-26T13:52:47.6032687Z   -   40 [msedge] › circuit.spec.mjs:233:5 › a large paste says it is under way, and Escape cancels it (ADR-0240 §12, large-paste 01) › an Escape typed while the paste is read cancels it aloud, writes nothing, and does nothing else @blazor
+2026-12-26T13:52:47.7430500Z   ✓   29 [msedge] › column-editors.spec.mjs:112:1 › ED-71, ED-75: a day chosen in the browser arrives in .NET as the DateOnly it is (ADR-0851) @blazor (6.5s)
+2026-12-26T13:52:48.5866503Z   ✓   35 [msedge] › chart-showcases.spec.mjs:220:5 › ADR-0280, ADR-0257, CH-9: FX volatility's term structure, smile and forwards, each chart's summary and table as recorded (MudBlazor) @blazor (4.0s)
+2026-12-26T13:52:48.6303469Z   ✓   41 [msedge] › circuit.spec.mjs:254:1 › a clipboard write the browser rejects is refused by name (CP-23) @blazor (1.0s)
+2026-12-26T13:52:49.6114201Z   ✓   44 [msedge] › circuit.spec.mjs:275:1 › keys typed together in a menu run the item the keys chose (ADR-0039, SRV-5) @blazor (962ms)
+2026-12-26T13:52:49.9110265Z   ✓   42 [msedge] › column-editors.spec.mjs:123:1 › ED-65, ED-67, ED-69: a row's choices are asked of .NET, a commit made first waits for them, and what was read arrives with its type (ADR-0850) @blazor (2.1s)
+2026-12-26T13:52:50.5874798Z   ✓   45 [msedge] › circuit.spec.mjs:297:1 › keys typed straight after a key that opens a menu reach the menu (KB-33, ADR-0010/0039) @blazor (956ms)
+2026-12-26T13:52:51.8493248Z   ✓   34 [msedge] › computed-columns.spec.mjs:19:5 › a user adds a column by a formula, is told of one not finished, and changes and removes it (FN-22a, ADR-0894) @blazor (7.4s)
+2026-12-26T13:52:52.0021238Z   ✓   43 [msedge] › chart-showcases.spec.mjs:262:5 › ADR-0280, ADR-0290, ADR-0291, CH-9: CDS spread vs leverage opens with the names beside both fits, as recorded (MudBlazor) @blazor (3.4s)
+2026-12-26T13:52:52.0669628Z   ✓   47 [msedge] › circuit.spec.mjs:315:5 › a search typed straight after E lands whole in the search box, and Enter applies it (ADR-0044, ADR-0010, SRV-5, builtin) @blazor (1.5s)
+2026-12-26T13:52:53.8230784Z   ✓   49 [msedge] › chart-showcases.spec.mjs:278:5 › ADR-0280, ADR-0290, ADR-0258: on CDS spread vs leverage a click goes to the row, a rectangle narrows and the spread turns logarithmic (MudBlazor) @blazor (1.8s)
+2026-12-26T13:52:54.2540117Z   ✓   50 [msedge] › circuit.spec.mjs:315:5 › a search typed straight after E lands whole in the search box, and Enter applies it (ADR-0044, ADR-0010, SRV-5, mud) @blazor (2.2s)
+2026-12-26T13:52:55.3615229Z   ✓   52 [msedge] › circuit.spec.mjs:343:5 › a search matching nothing, typed straight after E with its Enter, applies nothing (ADR-0009/0023, SRV-5, ticket 76, builtin) @blazor (1.1s)
+2026-12-26T13:52:55.4196198Z   ✓   51 [msedge] › chart-showcases.spec.mjs:326:5 › ADR-0280, ADR-0300, ADR-0302, CH-9: Equity index merges ten years into months beside its rows, as recorded (MudBlazor) @blazor (1.6s)
+2026-12-26T13:52:56.8595010Z   ✓   53 [msedge] › circuit.spec.mjs:343:5 › a search matching nothing, typed straight after E with its Enter, applies nothing (ADR-0009/0023, SRV-5, ticket 76, mud) @blazor (1.5s)
+2026-12-26T13:52:57.3713386Z   ✓   54 [msedge] › chart-showcases.spec.mjs:337:5 › ADR-0280, ADR-0302, ADR-0258: on Equity index a merged candle narrows to its rows, and a day's candle goes to its row (MudBlazor) @blazor (1.9s)
+2026-12-26T13:52:57.4590598Z   ✓   46 [msedge] › content-security-policy.spec.mjs:150:1 › CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its menu under a policy with no inline style, and the browser refuses nothing @blazor (7.5s)
+2026-12-26T13:52:57.9572984Z   ✓   55 [msedge] › circuit.spec.mjs:372:1 › a key typed straight after a letter that runs a command waits for the popover to close (ADR-0010/0044, SRV-5) @blazor (1.1s)
+2026-12-26T13:52:58.6390339Z   ✓   56 [msedge] › chart-showcases.spec.mjs:361:5 › ADR-0280, ADR-0301, ADR-0300: Equity index packs its sessions and takes the page's rise and fall colours (MudBlazor) @blazor (1.3s)
+2026-12-26T13:52:58.8029371Z   ✓   58 [msedge] › circuit.spec.mjs:392:1 › a held Tab that script cannot perform stops the held typing there, rather than letting it land in the wrong field (ADR-0010/0044, SRV-5) @blazor (835ms)
+2026-12-26T13:53:00.4273391Z   ✓   48 [msedge] › copied-range.spec.mjs:169:1 › on a Sheet the dashes are its outline's colour, with and without a Wrapper (ADR-0170, ADR-0071) @blazor (8.4s)
+2026-12-26T13:53:00.5629978Z   ✓   60 [msedge] › circuit.spec.mjs:438:1 › a value typed and Enter pressed at once apply the condition (KB-31, SRV-5) @blazor (1.7s)
+2026-12-26T13:53:01.0369935Z   ✓   59 [msedge] › chart-showcases.spec.mjs:376:5 › ADR-0280, ADR-0303, ADR-0304, CH-9: Equity index's intervals, a Bid–Ask band and 95% CI whiskers, as recorded (MudBlazor) @blazor (2.4s)
+2026-12-26T13:53:02.0935920Z   ✓   62 [msedge] › circuit.spec.mjs:455:1 › a menu taking the keyboard a round trip late keeps the scroll the user gave it (ADR-0039/0040, SRV-5) @blazor (1.5s)
+2026-12-26T13:53:02.4822811Z   -   64 [msedge] › circuit.spec.mjs:481:5 › a Prerendered page holds no grid to press or tab to until its circuit connects (A11Y-20, ADR-0080) @blazor
+2026-12-26T13:53:02.4843655Z   -   65 [msedge] › circuit.spec.mjs:502:5 › two users, one store (SRV-3, ADR-0018) › a store change reaches both, a sort reaches one, and a shared source is refused @blazor
+2026-12-26T13:53:02.5011184Z   ✓   63 [msedge] › chart-showcases.spec.mjs:413:5 › ADR-0280: Binomial lattice prices a European call on five steps beside Black–Scholes (MudBlazor) @blazor (1.4s)
+2026-12-26T13:53:04.6143733Z   ✓   66 [msedge] › circuit.spec.mjs:584:9 › a click between keys is ordered with them (ED-22, ADR-0010) › with 0 ms between the steps, each value lands in the cell clicked for it @blazor (2.1s)
+2026-12-26T13:53:05.2243941Z   ✓   67 [msedge] › chart-showcases.spec.mjs:424:5 › ADR-0280: Binomial lattice rings the nodes an American put is exercised at, and its rows say so (MudBlazor) @blazor (2.7s)
+2026-12-26T13:53:06.0271414Z   ✓   68 [msedge] › circuit.spec.mjs:584:9 › a click between keys is ordered with them (ED-22, ADR-0010) › with 30 ms between the steps, each value lands in the cell clicked for it @blazor (1.4s)
+2026-12-26T13:53:06.2452008Z   ✓   69 [msedge] › chart-showcases.spec.mjs:439:5 › ADR-0280: Binomial lattice's switch puts the page in the dark scheme and back (MudBlazor) @blazor (1.0s)
+2026-12-26T13:53:08.0265006Z   ✓   70 [msedge] › circuit.spec.mjs:584:9 › a click between keys is ordered with them (ED-22, ADR-0010) › with 60 ms between the steps, each value lands in the cell clicked for it @blazor (2.0s)
+2026-12-26T13:53:08.6522472Z   ✓   57 [msedge] › declarations.spec.mjs:54:9 › under the mud Chrome › DC-17: the candidate list opens under the editor, inside the grid's box; Tab accepts @blazor (11.1s)
+2026-12-26T13:53:09.9564789Z   ✓   61 [msedge] › declarations.spec.mjs:97:9 › under the mud Chrome › DC-17: Escape closes the list and leaves the edit open; the next Escape cancels @blazor (9.4s)
+2026-12-26T13:53:10.5677601Z   ✓   72 [msedge] › circuit.spec.mjs:595:5 › a click between keys is ordered with them (ED-22, ADR-0010) › a click straight after a key keeps each pair in order (ED-22, ADR-0240) @blazor (2.5s)
+2026-12-26T13:53:11.3992600Z   ✓   75 [msedge] › circuit.spec.mjs:615:5 › a click between keys is ordered with them (ED-22, ADR-0010) › with a 150 ms round trip and no pause, each value lands in the cell clicked for it (SRV-5) @blazor (827ms)
+2026-12-26T13:53:11.9664647Z   ✓   76 [msedge] › circuit.spec.mjs:630:5 › a click between keys is ordered with them (ED-22, ADR-0010) › a press made behind a page move lands on the row painted under it at the press (ED-31, ADR-0021) @blazor (561ms)
+2026-12-26T13:53:13.4039517Z   ✓   77 [msedge] › circuit.spec.mjs:695:9 › typing into an open field on a 150 ms circuit loses nothing (SRV-5, ED-22) › the Cell Editor, at 10 keys a second (builtin) @blazor (1.4s)
+2026-12-26T13:53:13.8518595Z   ✓   73 [msedge] › declarations.spec.mjs:139:9 › under the mud Chrome › DC-31: a repeated letter (=SS) completes the span at the caret, and the caret sits after it @blazor (5.2s)
+2026-12-26T13:53:14.9794451Z   ✓   78 [msedge] › circuit.spec.mjs:695:9 › typing into an open field on a 150 ms circuit loses nothing (SRV-5, ED-22) › the Cell Editor, at 10 keys a second (mud) @blazor (1.6s)
+2026-12-26T13:53:15.3970055Z   ✓   74 [msedge] › declarations.spec.mjs:173:9 › under the mud Chrome › DC-17: completion works from the Formula Bar, its list inside the grid's box @blazor (5.4s)
+2026-12-26T13:53:15.8030992Z   ✓   71 [msedge] › declarations.spec.mjs:110:9 › under the mud Chrome › DC-31: with the list open, ← and → move the caret and the list stays @blazor (9.5s)
+2026-12-26T13:53:16.0093324Z   -   79 [msedge] › declarations.spec.mjs:430:9 › SH-36 under the builtin Chrome › SH-36: Home typed at once after =SUM( points at A10 while the list for =S is still shown (ADR-0230 section 2) @blazor
+2026-12-26T13:53:16.4002145Z   ✓   80 [msedge] › circuit.spec.mjs:718:5 › typing into an open field on a 150 ms circuit loses nothing (SRV-5, ED-22) › the Name Box, at 10 keys a second @blazor (1.4s)
+2026-12-26T13:53:16.8560480Z   ✓   84 [msedge] › circuit.spec.mjs:743:1 › a ← typed as the completion list is painted is left to the editor (ADR-0051, ADR-0010) @blazor (449ms)
+2026-12-26T13:53:17.4647573Z   ✓   85 [msedge] › circuit.spec.mjs:791:9 › text typed at full speed into the grid's own fields arrives whole, under the builtin Chrome (SRV-7) › in the Cell Editor @blazor (592ms)
+2026-12-26T13:53:18.4881949Z   ✓   86 [msedge] › circuit.spec.mjs:804:9 › text typed at full speed into the grid's own fields arrives whole, under the builtin Chrome (SRV-7) › in the find field (ADR-0055) @blazor (1.0s)
+2026-12-26T13:53:19.2828373Z   ✓   87 [msedge] › circuit.spec.mjs:817:9 › text typed at full speed into the grid's own fields arrives whole, under the builtin Chrome (SRV-7) › in the filter's search box (ADR-0009) @blazor (790ms)
+2026-12-26T13:53:20.1219237Z   ✓   88 [msedge] › circuit.spec.mjs:831:9 › text typed at full speed into the grid's own fields arrives whole, under the builtin Chrome (SRV-7) › in the filter's condition value (ADR-0009) @blazor (834ms)
+2026-12-26T13:53:21.0381560Z   ✓   89 [msedge] › circuit.spec.mjs:791:9 › text typed at full speed into the grid's own fields arrives whole, under the mud Chrome (SRV-7) › in the Cell Editor @blazor (898ms)
+2026-12-26T13:53:21.3260617Z   ✓   81 [msedge] › declarations.spec.mjs:223:9 › SH-36 under the mud Chrome › SH-36: → at an open value list points — E10, shown selected — and closes the list (the tenth run, case 6) @blazor (5.9s)
+2026-12-26T13:53:22.5289445Z   ✓   90 [msedge] › circuit.spec.mjs:804:9 › text typed at full speed into the grid's own fields arrives whole, under the mud Chrome (SRV-7) › in the find field (ADR-0055) @blazor (1.5s)
+2026-12-26T13:53:22.5758424Z   ✓   82 [msedge] › declarations.spec.mjs:249:9 › SH-36 under the mud Chrome › SH-36: ← at an open value list points too; in a list of names ← and → move the caret and the list stays @blazor (6.8s)
+2026-12-26T13:53:23.8573013Z   ✓   92 [msedge] › circuit.spec.mjs:817:9 › text typed at full speed into the grid's own fields arrives whole, under the mud Chrome (SRV-7) › in the filter's search box (ADR-0009) @blazor (1.3s)
+2026-12-26T13:53:24.1731111Z   ✓   83 [msedge] › declarations.spec.mjs:278:9 › SH-36 under the mud Chrome › SH-36: Tab closes the list after a value, a column and a table's name, and it is not opened again on what Tab wrote (the tenth run, cases 1–5) @blazor (8.2s)
+2026-12-26T13:53:25.1496694Z   ✓   94 [msedge] › circuit.spec.mjs:831:9 › text typed at full speed into the grid's own fields arrives whole, under the mud Chrome (SRV-7) › in the filter's condition value (ADR-0009) @blazor (1.3s)
+2026-12-26T13:53:26.9858276Z   ✓   91 [msedge] › declarations.spec.mjs:340:9 › SH-36 under the mud Chrome › SH-36: with the caret moved back before a value nothing is listed, the hint stays, and Tab commits (Part B of the ninth run, x1) @blazor (5.6s)
+2026-12-26T13:53:28.6347946Z   -   95 [msedge] › declarations.spec.mjs:430:9 › SH-36 under the mud Chrome › SH-36: Home typed at once after =SUM( points at A10 while the list for =S is still shown (ADR-0230 section 2) @blazor
+2026-12-26T13:53:29.0806524Z   ✓   93 [msedge] › declarations.spec.mjs:366:9 › SH-36 under the mud Chrome › SH-36: Home at an open value list points at A10 and closes the list; End closes it and writes nothing, list or no list (Part B of the ninth run, x4 and x5; Q53) @blazor (6.5s)
+2026-12-26T13:53:32.4020619Z   ✓   97 [msedge] › declarations.spec.mjs:446:9 › SH-36 under the mud Chrome › SH-36: Shift+→ at an open value list points at D10:E10 and closes the list; in a list of names Home moves the caret (Part B of the ninth run, x6) @blazor (5.4s)
+2026-12-26T13:53:33.9246517Z   ✓   96 [msedge] › circuit.spec.mjs:892:1 › a far reveal paints rows in every frame, and never calls the Focus it scrolls to off screen (ADR-0012, ADR-0053) @blazor (8.8s)
+2026-12-26T13:53:34.8345988Z   ✓   99 [msedge] › declarations.spec.mjs:516:9 › ticket 75 under the mud Chrome › ticket 75: ↓ and a press on the Sheet show what they wrote at the end of a Formula longer than the Cell Editor @blazor (5.7s)
+2026-12-26T13:53:34.8375604Z   ✓   98 [msedge] › declarations.spec.mjs:494:9 › ticket 75 under the mud Chrome › ticket 75 / SH-36: Home, and Shift+→ instead, at an open value list after =XLOOKUP(1,A2:A4,B2:B4,, in D10 show what they wrote (the thirteenth run, b3 and b5) @blazor (6.2s)
+2026-12-26T13:53:37.8753423Z   ✓  100 [msedge] › declarations.spec.mjs:538:9 › ticket 75 under the mud Chrome › ticket 75: ↓ and a press on the Sheet show what they wrote in the Formula Bar, at the end of a Formula longer than the bar @blazor (5.5s)
+2026-12-26T13:53:38.0240707Z   ✓  103 [msedge] › declarations.spec.mjs:722:5 › DC-19/DC-34: a press in the Formula Bar's text before a 150 ms circuit has placed the caret after a pointed Reference ends pointing (builtin Chrome) @blazor (3.2s)
+2026-12-26T13:53:40.1211485Z   ✓  102 [msedge] › declarations.spec.mjs:722:5 › DC-19/DC-34: a press in the Formula Bar's text before a 150 ms circuit has placed the caret after a pointed Reference ends pointing (mud Chrome) @blazor (5.3s)
+2026-12-26T13:53:41.0022041Z   ✓  104 [msedge] › declarations.spec.mjs:759:5 › DC-19/ADR-0010: keys typed into the Formula Bar before a 150 ms circuit has answered the press into it keep their meaning (builtin Chrome) @blazor (3.1s)
+2026-12-26T13:53:42.0679869Z   ✓  101 [msedge] › declarations.spec.mjs:671:5 › DC-19/DC-34: pointing from the Formula Bar; a press into the bar keeps its caret; moving the caret enters Caret (mud Chrome) @blazor (8.1s)
+2026-12-26T13:53:43.4147605Z   ✓  105 [msedge] › declarations.spec.mjs:759:5 › DC-19/ADR-0010: keys typed into the Formula Bar before a 150 ms circuit has answered the press into it keep their meaning (mud Chrome) @blazor (5.4s)
+2026-12-26T13:53:45.0316427Z   ✓  106 [msedge] › declarations.spec.mjs:835:9 › ED-29: =A1+B1 typed into the bar, then Home, → and three Deletes, leaves =B1 in the bar, the edit open and the Focus on D10 (mud Chrome) @blazor (4.9s)
+2026-12-26T13:53:46.0668580Z   ✓  107 [msedge] › declarations.spec.mjs:835:9 › ED-29: =A1+B1 pointed from the bar, then typed on, then Home, → and three Deletes, leaves =B1 in the bar, the edit open and the Focus on D10 (mud Chrome) @blazor (5.1s)
+2026-12-26T13:53:46.1162350Z   ✓  109 [msedge] › declarations.spec.mjs:873:5 › ED-22/ED-29: =A1+ typed in the cell, the Formula Bar pressed and B1 typed at once, on a 150 ms circuit, commits =A1+B1 (builtin Chrome) @blazor (2.7s)
+2026-12-26T13:53:46.9832117Z   ✓  108 [msedge] › declarations.spec.mjs:835:9 › ED-29: =A1+B1 begun in the cell, then pressed into the bar, then Home, → and three Deletes, leaves =B1 in the bar, the edit open and the Focus on D10 (mud Chrome) @blazor (4.9s)
+2026-12-26T13:53:48.7700892Z   ✓  112 [msedge] › declarations.spec.mjs:931:5 › ADR-0021: a row press's late hand-back does not take the keyboard from the Formula Bar or the Name Box pressed after it, on a 150 ms circuit (builtin Chrome) @blazor (2.6s)
+2026-12-26T13:53:49.7479978Z   ✓  110 [msedge] › declarations.spec.mjs:873:5 › ED-22/ED-29: =A1+ typed in the cell, the Formula Bar pressed and B1 typed at once, on a 150 ms circuit, commits =A1+B1 (mud Chrome) @blazor (4.7s)
+2026-12-26T13:53:51.0417450Z   ✓  111 [msedge] › declarations.spec.mjs:902:5 › ED-29: =A1+B1 typed into the bar, then F2 and Home, enters the Formula into D10 and moves the Focus to A10, as Excel does (case 7k; mud Chrome) @blazor (5.0s)
+2026-12-26T13:53:51.3863079Z   ✓  114 [msedge] › declarations.spec.mjs:968:1 › DC-20: typed quickly on a 150 ms circuit, no arrow points where the text forbids it @blazor (2.6s)
+2026-12-26T13:53:52.3080777Z   ✓  113 [msedge] › declarations.spec.mjs:931:5 › ADR-0021: a row press's late hand-back does not take the keyboard from the Formula Bar or the Name Box pressed after it, on a 150 ms circuit (mud Chrome) @blazor (5.3s)
+2026-12-26T13:53:52.4018715Z   ✓  115 [msedge] › declarations.spec.mjs:1000:1 › DC-28/ED-22: after keys held behind F2 on a 150 ms circuit, the next key lands at the caret they left @blazor (2.6s)
+2026-12-26T13:53:54.8665012Z   ✓  118 [msedge] › declarations.spec.mjs:1246:1 › DC-45: on a 150 ms circuit, four F4 presses in a burst give the four forms in order @blazor (2.6s)
+2026-12-26T13:53:55.1186538Z   ✓  119 [msedge] › declarations.spec.mjs:1273:1 › DC-45: on a 150 ms circuit, a second F4 before the caret is placed cycles the same Reference @blazor (2.7s)
+2026-12-26T13:53:55.9846112Z   ✓  116 [msedge] › declarations.spec.mjs:1064:5 › DC-45: =B2 and four F4 presses in a cell give $B$2, B$2, $B2 and B2, the caret after each (mud Chrome) @blazor (4.9s)
+2026-12-26T13:53:56.1497183Z   ✓  117 [msedge] › declarations.spec.mjs:1088:5 › DC-45: =B2 and four F4 presses in the Formula Bar give the same four forms, the caret after each, and the bar keeps the keyboard (mud Chrome) @blazor (4.8s)
+2026-12-26T13:53:58.8971887Z   ✓  122 [msedge] › declarations.spec.mjs:2074:5 › ED-22/ADR-0010: Ctrl+C and Ctrl+V typed at once behind an edit's end, a press and F2 are done in their turn on a 150 ms circuit (builtin Chrome) @blazor (2.9s)
+2026-12-26T13:54:00.2670249Z   ✓  120 [msedge] › declarations.spec.mjs:1709:5 › DC-13/DC-27: dragging the fill handle continues a series; the Selection is source and target (mud Chrome) @blazor (5.4s)
+2026-12-26T13:54:01.4645281Z DC-33 marker on the synchronous (copy event) route: kept
+2026-12-26T13:54:01.6650211Z   ✓  124 [msedge] › declarations.spec.mjs:2209:1 › SH-14/DC-33: a copy inside the Sheet carries Entries and shifts References; outward it carries Values @blazor (2.8s)
+2026-12-26T13:54:02.0361410Z   ✓  123 [msedge] › declarations.spec.mjs:2074:5 › ED-22/ADR-0010: Ctrl+C and Ctrl+V typed at once behind an edit's end, a press and F2 are done in their turn on a 150 ms circuit (mud Chrome) @blazor (5.9s)
+2026-12-26T13:54:02.0725909Z   ✓  121 [msedge] › declarations.spec.mjs:1997:5 › CP-6/CP-10/CP-14: Ctrl+C and Ctrl+V reach the grid after every way out of an edit (mud Chrome) @blazor (6.9s)
+2026-12-26T13:54:02.7005266Z DC-33 marker on the asynchronous route (menu copy): kept; html: <html><head></head><body><table data-ex-grid="invariant" xmlns:x="urn:schemas-microsoft-com:office:excel"><tbody><tr><td x:num="12">12</td><td x:num="0.5">0.5</td></tr><tr><td x:num="7">7</td><td x:num="0.75">0.75</td></tr></tbody></table></body></html>
+2026-12-26T13:54:02.9070064Z   ✓  125 [msedge] › declarations.spec.mjs:2239:1 › DC-33: whether the invariant marker survives the asynchronous clipboard route (a menu copy) @blazor (2.6s)
+2026-12-26T13:54:02.9145083Z [differential] ExGrid, seed 1: press r0c1 · Escape · Shift+ArrowLeft · Home · Enter · Tab · ArrowDown · press r2c0 (Shift) · F2 · type "7.5" · type "Alpha" · press r2c2 · type "Bravo 2" · ArrowUp · Home · ArrowDown · Tab · type "7.5" · press r2c1 (Shift) · press r5c2 (Shift) · type "Alpha" · Shift+ArrowUp · type "x" · Backspace · type "7.5" · Enter · Enter · Enter
+2026-12-26T13:54:04.0945305Z [differential] ExGrid, seed 2: press r0c1 · Home · type "42" · Shift+ArrowDown · Home · F2 · Delete · Shift+ArrowRight · Delete · Home · (settled) · Escape · Escape · press r1c0 · ArrowUp · Backspace · Home · press r3c0 (Shift) · ArrowRight · press r6c0 · Backspace · (settled) · Escape · Shift+ArrowRight · ControlOrMeta+z · Escape · Shift+ArrowRight · Shift+Enter · F2 · Shift+ArrowRight
+2026-12-26T13:54:04.3830574Z   ✓  126 [msedge] › declarations.spec.mjs:2305:1 › DC-30/ADR-0007: with an edit open, Ctrl+Z undoes uncommitted typing @blazor (2.7s)
+2026-12-26T13:54:05.8428133Z [differential] ExGrid, seed 3: press r0c1 · Escape · Escape · ArrowDown · Backspace · type "42" · press r0c2 · Shift+ArrowLeft · type "7.5" · type "7.5" · ArrowLeft · F2 · Backspace · ArrowRight · ArrowDown · press r2c2 (Shift) · press r3c3 · ArrowLeft · ArrowUp · press r2c2 · Enter · Shift+ArrowUp · ArrowLeft · Shift+ArrowDown · ArrowRight · Shift+Tab · Enter · Shift+Enter
+2026-12-26T13:54:06.5309977Z   ✓  127 [msedge] › declarations.spec.mjs:2332:1 › SRV-5/ED-22: a Formula typed into an open editor at 10 keys a second on a 150 ms circuit loses nothing @blazor (4.5s)
+2026-12-26T13:54:07.6633104Z [differential] ExGrid, seed 987654321: press r0c1 · Delete · press r6c2 · ArrowUp · type "42" · Shift+ArrowRight · Home · press r1c3 · type "42" · press r1c3 · type "x" · type "42" · ControlOrMeta+z · press r1c2 (Shift) · ArrowDown · press r1c3 (Shift) · press r1c3 · ControlOrMeta+z · ArrowDown · Shift+ArrowUp · Backspace · press r2c3 · Shift+ArrowUp · type "Bravo 2" · type "Bravo 2" · press r0c1 · press r5c1 · press r0c0
+2026-12-26T13:54:12.1299926Z   ✓  128 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 1 @blazor (10.0s)
+2026-12-26T13:54:12.1691703Z [differential] ExGrid, seed 201108955: press r0c1 · type "Alpha" · Shift+ArrowDown · type "42" · Enter · press r3c2 · Delete · Home · Shift+ArrowRight · type "42" · ArrowDown · Shift+ArrowDown · Shift+Enter · Shift+ArrowDown · press r3c1 · ControlOrMeta+z · press r6c1 (Shift) · ArrowRight · type "Alpha" · ArrowRight · F2 · Shift+Enter · Backspace · ArrowDown · type "x" · ArrowUp · Backspace · press r0c0
+2026-12-26T13:54:13.4240473Z   ✓  130 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 3 @blazor (9.0s)
+2026-12-26T13:54:13.4438180Z [differential] ExGrid, seed 1165771808: press r0c1 · Shift+ArrowDown · Backspace · press r4c1 · type "7.5" · type "Bravo 2" · ControlOrMeta+z · Shift+Tab · type "7.5" · type "7.5" · ArrowUp · Shift+ArrowUp · Home · ArrowDown · press r3c0 (Shift) · ArrowRight · press r4c3 · Backspace · Home · press r5c2 · Shift+Enter · type "Alpha" · ArrowUp · Shift+ArrowLeft · Shift+ArrowLeft · ArrowRight · press r3c1 · Shift+Tab
+2026-12-26T13:54:14.5371017Z   ✓  129 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 2 @blazor (11.6s)
+2026-12-26T13:54:14.5520679Z [differential] ExGrid, seed 1360432973: press r0c1 · press r3c2 (Shift) · type "7.5" · type "7.5" · type "Bravo 2" · ArrowLeft · ArrowDown · Delete · F2 · Shift+ArrowRight · press r4c1 · press r2c3 (Shift) · type "42" · (settled) · Escape · press r4c3 · type "x" · Shift+Enter · ArrowDown · ArrowLeft · type "7.5" · type "7.5" · Shift+ArrowUp · Backspace · ArrowUp · press r2c0 (Shift) · press r2c3 · ArrowLeft · ArrowDown
+2026-12-26T13:54:19.6031205Z   ✓  131 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 987654321 @blazor (13.0s)
+2026-12-26T13:54:19.6211499Z [differential] ExGrid, seed 2006: press r0c1 · press r4c0 (Shift) · Shift+Tab · ArrowDown · Home · ArrowRight · press r6c2 · F2 · Shift+Enter · Shift+Tab · press r3c0 (Shift) · Shift+ArrowUp · F2 · press r6c2 · Shift+Enter · Shift+Tab · Home · Home · ArrowRight · Shift+ArrowUp · ArrowUp · Home · type "Alpha" · type "42" · Delete · press r2c2 · press r5c0 · F2
+2026-12-26T13:54:20.2532813Z   ✓  132 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 201108955 @blazor (8.1s)
+2026-12-26T13:54:20.2882595Z [differential] ExGrid, seed 2025: press r0c1 · ArrowRight · type "Alpha" · Shift+ArrowLeft · press r4c2 · type "7.5" · Delete · Shift+Enter · ArrowDown · type "Alpha" · ArrowDown · type "Bravo 2" · (settled) · Escape · type "42" · press r3c0 (Shift) · Delete · Shift+ArrowUp · ControlOrMeta+z · F2 · Shift+ArrowUp · Shift+Tab · ArrowUp · press r5c2 (Shift) · Shift+Tab · Delete · press r1c3 · Enter · Shift+ArrowUp
+2026-12-26T13:54:22.2039282Z   ✓  133 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 1165771808 @blazor (8.8s)
+2026-12-26T13:54:22.2355882Z [differential] ExGrid, seed 2054: press r0c1 · Shift+ArrowDown · Shift+Tab · Shift+ArrowRight · Tab · Shift+ArrowDown · F2 · press r0c0 · F2 · Delete · type "42" · Tab · Home · type "7.5" · Shift+ArrowRight · press r1c2 · type "7.5" · press r5c0 · type "7.5" · type "42" · press r1c2 · press r1c3 · press r3c3 · Shift+Enter · Home · ArrowUp · type "Alpha" · press r3c2 (Shift)
+2026-12-26T13:54:22.5058558Z   ✓  134 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 1360432973 @blazor (7.9s)
+2026-12-26T13:54:22.5365313Z [differential] ExSheet, seed 1: press r3c3 · Escape · Shift+ArrowLeft · ControlOrMeta+z · ArrowRight · Shift+Tab · Shift+ArrowDown · press r3c1 (Shift) · F2 · type "7.5" · type "=A2*2" · press r3c2 · type "=A2*2" · ArrowUp · Home · ArrowDown · Tab · type "7.5" · press r2c2 (Shift) · press r5c2 (Shift) · type "=1+" · ArrowRight · type "=SUM(" · Home · type "7.5" · Shift+Enter · Shift+Enter · Enter
+2026-12-26T13:54:29.0004807Z   ✓  136 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 2025 @blazor (8.7s)
+2026-12-26T13:54:29.0131333Z [differential] ExSheet, seed 2: press r3c3 · ControlOrMeta+z · type "note" · Shift+Enter · Shift+ArrowDown · Delete · Backspace · ArrowLeft · Backspace · ArrowDown · F2 · F2 · press r1c0 · ArrowUp · Backspace · Home · press r4c0 (Shift) · ArrowRight · press r7c0 · Backspace · (settled) · Escape · Shift+ArrowRight · ControlOrMeta+z · Escape · Shift+ArrowRight · Shift+Enter · F2 · Shift+ArrowRight
+2026-12-26T13:54:30.2401421Z   ✓  135 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 2006 @blazor (10.6s)
+2026-12-26T13:54:30.2533874Z [differential] ExSheet, seed 3: press r3c3 · Escape · F2 · Enter · Backspace · type "note" · press r0c3 · Shift+ArrowLeft · type "7.5" · type "7.5" · ArrowLeft · F2 · Home · ArrowRight · ArrowDown · press r2c3 (Shift) · press r3c4 · ArrowLeft · ArrowUp · press r2c2 · Enter · Shift+ArrowUp · ArrowLeft · Shift+ArrowDown · ArrowRight · Shift+Tab · Shift+ArrowUp · Tab
+2026-12-26T13:54:32.6860694Z   ✓  138 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 1 @blazor (10.2s)
+2026-12-26T13:54:32.7249226Z [differential] ExSheet, seed 987654321: press r3c3 · Delete · press r7c3 · ArrowUp · type "note" · Shift+ArrowRight · Home · press r1c4 · type "12" · press r1c4 · type "=SUM(" · type "12" · ControlOrMeta+z · press r2c2 (Shift) · ArrowDown · press r1c4 (Shift) · press r1c3 · ArrowDown · Shift+ArrowDown · Shift+ArrowRight · Home · press r2c4 · Shift+ArrowUp · type "12" · type "=A2*2" · press r1c1 · press r6c2 · press r0c1
+2026-12-26T13:54:34.4038659Z   ✓  137 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExGrid ends the same typed fast and slow, seed 2054 @blazor (12.2s)
+2026-12-26T13:54:34.4199327Z [differential] ExSheet, seed 201108955: press r3c3 · type "=1+" · Enter · type "note" · Shift+ArrowUp · press r3c3 · Delete · Home · Shift+ArrowRight · type "note" · ArrowDown · Shift+ArrowDown · Shift+Enter · Shift+ArrowDown · press r4c1 · ControlOrMeta+z · press r7c1 (Shift) · ArrowRight · type "=1+" · ArrowRight · Delete · Tab · Backspace · ArrowDown · type "=SUM(" · ArrowUp · Backspace · press r1c1
+2026-12-26T13:54:40.2853342Z   ✓  139 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 2 @blazor (11.3s)
+2026-12-26T13:54:40.3044640Z [differential] ExSheet, seed 1165771808: press r3c3 · Enter · Home · press r5c2 · type "7.5" · type "12" · ControlOrMeta+z · Shift+Tab · type "note" · type "7.5" · Shift+Enter · ArrowRight · ControlOrMeta+z · Shift+ArrowDown · press r3c1 (Shift) · ArrowLeft · press r5c4 · Backspace · Home · press r5c3 · Shift+Enter · type "=A2*2" · ArrowUp · Shift+ArrowLeft · Shift+ArrowLeft · Tab · press r3c1 · Shift+Tab
+2026-12-26T13:54:41.1496174Z   ✓  140 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 3 @blazor (10.9s)
+2026-12-26T13:54:41.1671790Z [differential] ExSheet, seed 1360432973: press r3c3 · press r3c3 (Shift) · type "7.5" · type "7.5" · type "=A2*2" · Tab · Shift+ArrowDown · Backspace · Delete · ArrowLeft · press r5c2 · press r2c4 (Shift) · type "12" · (settled) · Escape · press r4c3 · type "=SUM(" · Tab · ArrowDown · ArrowLeft · type "7.5" · type "note" · Shift+ArrowUp · Backspace · ArrowUp · press r2c1 (Shift) · press r2c4 · ArrowLeft · ArrowDown
+2026-12-26T13:54:42.4200021Z   ✓  141 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 987654321 @blazor (9.7s)
+2026-12-26T13:54:42.4380949Z [differential] ExSheet, seed 2006: press r3c3 · press r5c0 (Shift) · Shift+Tab · ArrowUp · ArrowDown · Shift+ArrowRight · press r7c3 · F2 · Shift+Enter · Shift+Tab · press r4c1 (Shift) · Shift+ArrowUp · F2 · press r7c2 · Shift+Enter · Shift+Tab · Home · Home · ArrowRight · Shift+ArrowRight · ArrowUp · Home · type "=1+" · type "12" · Delete · press r2c3 · press r6c0 · F2
+2026-12-26T13:54:45.5123666Z   ✓  142 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 201108955 @blazor (11.1s)
+2026-12-26T13:54:45.5463678Z [differential] ExSheet, seed 2025: press r3c3 · Shift+Enter · type "=A2*2" · Shift+ArrowLeft · press r4c2 · type "7.5" · Delete · Shift+Enter · ArrowDown · type "=1+" · ArrowDown · type "12" · (settled) · Escape · type "note" · press r3c0 (Shift) · Delete · ArrowUp · Shift+ArrowDown · Delete · Shift+ArrowUp · Shift+Tab · ArrowUp · press r6c3 (Shift) · Shift+Tab · Delete · press r1c4 · Enter · Shift+ArrowUp
+2026-12-26T13:54:50.2065715Z   ✓  143 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 1165771808 @blazor (9.9s)
+2026-12-26T13:54:50.2472660Z [differential] ExSheet, seed 2054: press r3c3 · Enter · Shift+ArrowLeft · ArrowLeft · Shift+ArrowLeft · ArrowRight · F2 · press r0c0 · F2 · Delete · type "note" · Tab · Home · type "7.5" · Shift+ArrowRight · press r2c2 · type "7.5" · press r6c0 · type "7.5" · type "12" · press r1c3 · press r1c4 · press r3c4 · Shift+Enter · Home · ArrowUp · type "=1+" · press r3c2 (Shift)
+2026-12-26T13:54:51.2801198Z   ✓  144 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 1360432973 @blazor (10.1s)
+2026-12-26T13:54:51.3190753Z [differential] ExPivot, seed 1: press layout · Escape · (settled) · press field5 · ArrowDown · Home · press layout · Space · Escape · (settled) · press field2 · press field1 · press field0 · End · press field1 · press field3 · ArrowDown · ArrowDown · press layout · Enter · ArrowUp · Escape · (settled) · press layout · Enter · Escape · (settled)
+2026-12-26T13:54:52.2839246Z   ✓  145 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 2006 @blazor (9.9s)
+2026-12-26T13:54:52.3005147Z [differential] ExPivot, seed 2: press layout · ArrowUp · Escape · (settled) · press field5 · ArrowUp · press field4 · press layout · Escape · (settled) · press field5 · Space · press layout · Space · Escape · (settled) · press field5 · press field1 · press layout · End · Escape · (settled) · press layout · Escape · (settled)
+2026-12-26T13:54:55.9480643Z   ✓  148 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 1 @blazor (4.6s)
+2026-12-26T13:54:55.9783445Z [differential] ExPivot, seed 3: press layout · Escape · (settled) · press field0 · ArrowUp · ArrowUp · press field1 · ArrowDown · press field4 · End · press layout · Enter · Escape · (settled) · press field4 · End · press field0 · ArrowDown · Escape · press layout · Enter · Escape · (settled) · press field2 · Space · Space
+2026-12-26T13:54:56.7226471Z   ✓  149 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 2 @blazor (4.4s)
+2026-12-26T13:54:56.7481001Z [differential] ExPivot, seed 987654321: press layout · Escape · (settled) · press field5 · ArrowUp · press field2 · press field5 · Escape · ArrowDown · press field1 · Escape · ArrowDown · press field0 · press layout · ArrowUp · Space · Home · Escape · (settled) · press field2 · Space · press field3 · press field2 · press field5
+2026-12-26T13:54:56.9529695Z   ✓  146 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 2025 @blazor (11.4s)
+2026-12-26T13:54:56.9900793Z [differential] ExPivot, seed 201108955: press field0 · ArrowUp · press field3 · Home · press field2 · End · press layout · Escape · (settled) · press field1 · Escape · ArrowDown · press field5 · Home · press field4 · End · Home · press field3 · press field4 · press field5 · press field3 · ArrowDown · Space · press layout · Enter · ArrowDown · Escape · (settled)
+2026-12-26T13:54:59.9949894Z   ✓  150 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 3 @blazor (4.0s)
+2026-12-26T13:55:00.0294791Z [differential] ExPivot, seed 1165771808: press layout · End · Escape · (settled) · press field0 · ArrowUp · End · press field4 · press field5 · press field5 · Home · press field4 · Home · Escape · press layout · ArrowUp · Enter · Escape · (settled) · press field0 · ArrowDown · press field3 · Space · Home
+2026-12-26T13:55:00.6695734Z   ✓  151 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 987654321 @blazor (3.9s)
+2026-12-26T13:55:00.7161577Z [differential] ExPivot, seed 1360432973: press field2 · ArrowDown · ArrowUp · press layout · Escape · (settled) · press layout · ArrowUp · Escape · (settled) · press layout · Space · Home · Enter · Escape · (settled) · press field2 · press layout · ArrowUp · Enter · Home · Escape · (settled) · press field0
+2026-12-26T13:55:01.8916471Z   ✓  147 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExSheet ends the same typed fast and slow, seed 2054 @blazor (11.7s)
+2026-12-26T13:55:01.9239720Z [differential] ExPivot, seed 2006: press field3 · press field5 · Escape · Home · press layout · End · Escape · (settled) · press layout · Escape · (settled) · press layout · Enter · End · Escape · (settled) · press field5 · Escape · press layout · Escape · (settled) · press field1 · press layout · Home · Escape · (settled)
+2026-12-26T13:55:02.1430192Z   ✓  152 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 201108955 @blazor (5.2s)
+2026-12-26T13:55:02.1621088Z [differential] ExPivot, seed 2025: press field3 · press field4 · Space · Home · press field2 · press layout · ArrowDown · Space · Escape · (settled) · press layout · ArrowUp · Home · ArrowDown · Escape · (settled) · press field2 · press field4 · press field3 · press field0 · press layout · Escape · (settled) · press field3 · ArrowUp
+2026-12-26T13:55:03.6192774Z   ✓  153 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 1165771808 @blazor (3.6s)
+2026-12-26T13:55:03.6467606Z [differential] ExPivot, seed 2054: press field2 · Escape · press layout · End · Space · End · Escape · (settled) · press layout · ArrowDown · Escape · (settled) · press field0 · press layout · ArrowDown · Space · ArrowUp · Escape · (settled) · press field3 · Escape · press field1 · End · press layout · ArrowDown · ArrowUp · End · Escape · (settled)
+2026-12-26T13:55:05.0027625Z   ✓  154 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 1360432973 @blazor (4.3s)
+2026-12-26T13:55:05.7803101Z   ✓  155 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 2006 @blazor (3.9s)
+2026-12-26T13:55:05.8567299Z   ✓  156 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 2025 @blazor (3.7s)
+2026-12-26T13:55:07.3200015Z   ✓  157 [msedge] › differential.spec.mjs:31:9 › ADR-0240 §8: ExPivot ends the same typed fast and slow, seed 2054 @blazor (3.7s)
+2026-12-26T13:55:13.4344727Z   ✓  158 [msedge] › edit-stands.spec.mjs:64:9 › /sheet under the mud Chrome › ADR-0018/ED-26: an edit left for another grid stands, that grid's keys are its own, and a press back points with the keyboard in the edit @blazor (8.4s)
+2026-12-26T13:55:14.2531668Z   ✓  160 [msedge] › edit-stands.spec.mjs:118:9 › /sheet under the mud Chrome › ADR-0018/ADR-0021/ADR-0080/ED-26: a press back that commits an edit last typed in the Formula Bar gives the grid the keyboard, not the bar @blazor (8.4s)
+2026-12-26T13:55:15.1009197Z   ✓  159 [msedge] › edit-stands.spec.mjs:100:9 › /sheet under the mud Chrome › ADR-0018/ED-26: an edit last typed in the Formula Bar gets the keyboard back in the bar @blazor (9.3s)
+2026-12-26T13:55:15.2524971Z   ✓  161 [msedge] › edit-stands.spec.mjs:140:9 › /sheet under the mud Chrome › ADR-0021/ADR-0080/ED-26: a press on the rows that commits an edit typed in the Formula Bar gives the grid the keyboard @blazor (7.9s)
+2026-12-26T13:55:16.1926709Z   ✓  162 [msedge] › edit-stands.spec.mjs:156:9 › /sheet under the mud Chrome › ADR-0018/ED-26: an edit left for a control on the page stands, and a press back commits it @blazor (2.8s)
+2026-12-26T13:55:17.0430092Z   ✓  166 [msedge] › edit-stands.spec.mjs:353:5 › /sheets › ADR-0018/ADR-0021/ED-26: with a 150 ms round trip, the key straight after the press back is that Sheet's @blazor (832ms)
+2026-12-26T13:55:17.1992147Z   ✓  163 [msedge] › edit-stands.spec.mjs:183:1 › ADR-0018/ADR-0021/ED-26: with a 150 ms round trip, the key straight after the press back is the Sheet's @blazor (2.9s)
+2026-12-26T13:55:17.4205431Z   -  168 [msedge] › edit-stands.spec.mjs:485:9 › ADR-0021/ED-28: an edit opening on the left Sheet, and a press on the right at once, 40 ms round trip (builtin Chrome) › = typed on the left and the right pressed at once, thirty times: the right keeps the keyboard, and the left edit stands @blazor
+2026-12-26T13:55:17.6969511Z   -  169 [msedge] › edit-stands.spec.mjs:511:9 › ADR-0021/ED-28: an edit opening on the left Sheet, and a press on the right at once, 40 ms round trip (builtin Chrome) › =1 typed at full speed and the right pressed at once: the 1 held behind the = goes into the left edit, not the right @blazor
+2026-12-26T13:55:17.9542381Z   ✓  164 [msedge] › edit-stands.spec.mjs:235:1 › ADR-0010/ADR-0018/ED-22: a press on the rows of a grid nested in the Sheet starts no hold of the Sheet's @blazor (2.8s)
+2026-12-26T13:55:17.9846597Z   -  170 [msedge] › edit-stands.spec.mjs:485:9 › ADR-0021/ED-28: an edit opening on the left Sheet, and a press on the right at once, 40 ms round trip (mud Chrome) › = typed on the left and the right pressed at once, thirty times: the right keeps the keyboard, and the left edit stands @blazor
+2026-12-26T13:55:18.0021587Z   -  172 [msedge] › edit-stands.spec.mjs:548:9 › ADR-0010/ED-22: keys straight after a press on the rows while an edit is open, 150 ms round trip › ADR-0010/ED-22: on a plain editable grid, the key after a press that commits opens an edit on the pressed cell @blazor
+2026-12-26T13:55:18.0189616Z   -  173 [msedge] › edit-stands.spec.mjs:571:9 › ADR-0010/ED-22: keys straight after a press on the rows while an edit is open, 150 ms round trip › ADR-0010/ADR-0021/ED-22: on a Sheet, the key after a press that commits opens an edit on the pressed cell @blazor
+2026-12-26T13:55:18.0335390Z   -  174 [msedge] › edit-stands.spec.mjs:590:9 › ADR-0010/ED-22: keys straight after a press on the rows while an edit is open, 150 ms round trip › ADR-0010/ADR-0051/ED-22: on a Sheet, the keys after a press that points are typed after the Reference it wrote @blazor
+2026-12-26T13:55:18.0473714Z   -  175 [msedge] › edit-stands.spec.mjs:614:9 › ADR-0010/ED-22: keys straight after a press on the rows while an edit is open, 150 ms round trip › ADR-0010/ED-22: outside an edit, a press on the rows and an arrow hold nothing @blazor
+2026-12-26T13:55:18.0963867Z   ✓  165 [msedge] › edit-stands.spec.mjs:264:1 › ADR-0010/ADR-0018/ED-22: a press on a nested grid made before the edit's answer keeps the keyboard, and the key typed after it reaches that grid @blazor (2.8s)
+2026-12-26T13:55:18.1328259Z   -  171 [msedge] › edit-stands.spec.mjs:511:9 › ADR-0021/ED-28: an edit opening on the left Sheet, and a press on the right at once, 40 ms round trip (mud Chrome) › =1 typed at full speed and the right pressed at once: the 1 held behind the = goes into the left edit, not the right @blazor
+2026-12-26T13:55:18.5613048Z   ✓  167 [msedge] › edit-stands.spec.mjs:383:5 › ADR-0018/ED-27: on a Sheet an edit whose keyboard is elsewhere is outlined 1px wide, and draws no outline once it returns (mud Chrome) @blazor (1.5s)
+2026-12-26T13:55:18.7435304Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:55:18.7435623Z [DemoApi]       Application is shutting down...
+2026-12-26T13:55:18.7724504Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:55:18.7724822Z [DemoApi]       Application is shutting down...
+2026-12-26T13:55:18.7985601Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:55:18.7985923Z [DemoApi]       Application is shutting down...
+2026-12-26T13:55:18.8260719Z [DemoApi] info: Microsoft.Hosting.Lifetime[0]
+2026-12-26T13:55:18.8261370Z [DemoApi]       Application is shutting down...
+2026-12-26T13:55:18.8529257Z 
+2026-12-26T13:55:18.8534136Z   16 skipped
+2026-12-26T13:55:18.8534469Z   159 passed (3.7m)
+2026-12-26T13:55:18.9038078Z ##[group]Run actions/upload-artifact@v7
+2026-12-26T13:55:18.9038272Z with:
+2026-12-26T13:55:18.9038432Z   name: layer3-records-wasm-msedge-1
+2026-12-26T13:55:18.9038619Z   path: verification/
+tests/browser/test-results/
+
+2026-12-26T13:55:18.9038803Z   if-no-files-found: ignore
+2026-12-26T13:55:18.9038948Z   retention-days: 30
+2026-12-26T13:55:18.9039079Z   compression-level: 6
+2026-12-26T13:55:18.9039214Z   overwrite: false
+2026-12-26T13:55:18.9039345Z   include-hidden-files: false
+2026-12-26T13:55:18.9039488Z   archive: true
+2026-12-26T13:55:18.9039614Z env:
+2026-12-26T13:55:18.9039739Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T13:55:18.9039882Z   DOTNET_NOLOGO: 1
+2026-12-26T13:55:18.9040005Z   LONG_RUN: true
+2026-12-26T13:55:18.9040123Z   COVERAGE: false
+2026-12-26T13:55:18.9040255Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T13:55:18.9040414Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T13:55:18.9040563Z   DOTNET_ROOT: /home/runner/.dotnet
+2026-12-26T13:55:18.9040746Z ##[endgroup]
+2026-12-26T13:55:19.0073031Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-26T13:55:19.0074708Z The least common ancestor is /home/runner/work/ex-grid/ex-grid. This will be the root directory of the artifact
+2026-12-26T13:55:19.0075264Z With the provided path, there will be 2 files uploaded
+2026-12-26T13:55:19.0085950Z Artifact name is valid!
+2026-12-26T13:55:19.0086364Z Root directory input is valid!
+2026-12-26T13:55:19.4077436Z Uploading artifact: layer3-records-wasm-msedge-1.zip
+2026-12-26T13:55:19.4102460Z Beginning upload of artifact content to blob storage
+2026-12-26T13:55:19.6958627Z Uploaded bytes 473
+2026-12-26T13:55:19.7669290Z Finished uploading artifact content to blob storage!
+2026-12-26T13:55:19.7669874Z SHA256 digest of uploaded artifact is 405a5df6692240f9f4514ab71a7e2d9d0d2184cba592516d0a59f53b1efd7fa7
+2026-12-26T13:55:19.7670388Z Finalizing artifact upload
+2026-12-26T13:55:20.2519809Z Artifact layer3-records-wasm-msedge-1 successfully finalized. Artifact ID 17915602901
+2026-12-26T13:55:20.2520348Z Artifact layer3-records-wasm-msedge-1 has been successfully uploaded! Final size is 473 bytes. Artifact ID is 17915602901
+2026-12-26T13:55:20.2523136Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/51956203801/artifacts/17915602901
+2026-12-26T13:55:20.2685677Z Post job cleanup.
+2026-12-26T13:55:20.2688603Z ##[start-action display=Run actions/setup-node@v7;id=__0785a273-f939-486b-ad97-ea9d59a800fd.__actions_setup-node]
+2026-12-26T13:55:20.2716026Z Post job cleanup.
+2026-12-26T13:55:20.3470191Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-fdd01273ef65e97bb87affe0d24b3f625cc8a8e9a63914d40315961d4bf0300a, not saving cache.
+2026-12-26T13:55:20.3551115Z ##[end-action id=__0785a273-f939-486b-ad97-ea9d59a800fd.__actions_setup-node;outcome=success;conclusion=success;duration_ms=86]
+2026-12-26T13:55:20.3593528Z Post job cleanup.
+2026-12-26T13:55:20.4296022Z [command]/usr/bin/git version
+2026-12-26T13:55:20.4334818Z git version 2.56.1
+2026-12-26T13:55:20.4357592Z Temporarily overriding HOME='/home/runner/work/_temp/a66152da-653f-429e-ba9d-9c39c5ee6eaa' before making global git config changes
+2026-12-26T13:55:20.4358812Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T13:55:20.4361360Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ex-grid/ex-grid
+2026-12-26T13:55:20.4395390Z Removing SSH command configuration
+2026-12-26T13:55:20.4398569Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T13:55:20.4432899Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T13:55:20.4690457Z Removing HTTP extra header
+2026-12-26T13:55:20.4693573Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T13:55:20.4747128Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T13:55:20.5035560Z Removing includeIf entries pointing to credentials config files
+2026-12-26T13:55:20.5042145Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T13:55:20.5086801Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-26T13:55:20.5087269Z includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-26T13:55:20.5087563Z includeif.gitdir:/github/workspace/.git.path
+2026-12-26T13:55:20.5088186Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-26T13:55:20.5096003Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path
+2026-12-26T13:55:20.5128804Z /home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:55:20.5137044Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-3aac28d4\-9e03\-4a17\-ba81\-13b916357237\.config
+2026-12-26T13:55:20.5177427Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path
+2026-12-26T13:55:20.5212998Z /home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:55:20.5221226Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ex-grid/ex-grid/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-3aac28d4\-9e03\-4a17\-ba81\-13b916357237\.config
+2026-12-26T13:55:20.5263273Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-26T13:55:20.5294030Z /github/runner_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:55:20.5299621Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-3aac28d4\-9e03\-4a17\-ba81\-13b916357237\.config
+2026-12-26T13:55:20.5342046Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-26T13:55:20.5371752Z /github/runner_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config
+2026-12-26T13:55:20.5377341Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-3aac28d4\-9e03\-4a17\-ba81\-13b916357237\.config
+2026-12-26T13:55:20.5416686Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T13:55:20.5626028Z Removing credentials config '/home/runner/work/_temp/git-credentials-3aac28d4-9e03-4a17-ba81-13b916357237.config'
+2026-12-26T13:55:20.5745359Z Cleaning up orphan processes
