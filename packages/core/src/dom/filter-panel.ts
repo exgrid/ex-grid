@@ -422,7 +422,7 @@ function refusalLine(doc: Document): HTMLElement {
 }
 
 // An operator's select: the operators the core offers the column, and "(none)" first for the second
-// condition. Each option shows the operator's name in `words`, the C# core's enum's names in the built-in English.
+// condition. Each option shows the operator's name in `words`, Excel's in the built-in English.
 function operatorSelect(doc: Document, allowed: readonly FilterOperator[], none: boolean, chosen: FilterOperator | undefined,
     words: (id: string) => string): HTMLSelectElement {
     const select = doc.createElement('select');

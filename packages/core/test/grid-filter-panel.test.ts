@@ -159,7 +159,7 @@ describe('the value list', () => {
         await open(root, 1);
         expect(panel(root).querySelector('.ex-popover-list')).toBeNull();
         const operator = operators(root);
-        expect([...operator.options].map(option => option.textContent)).toContain('GreaterThan');
+        expect([...operator.options].map(option => option.textContent)).toContain('is greater than');
         operator.value = 'greaterThan';
         operator.dispatchEvent(new Event('change', { bubbles: true }));
         typeInto(field(root, 'input:not([type])'), '1000');

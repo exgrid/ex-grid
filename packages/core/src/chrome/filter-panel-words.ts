@@ -74,23 +74,23 @@ const periodWords: Readonly<Record<FilterPeriod, string>> = Object.freeze({
 });
 
 const operatorWords: Readonly<Record<FilterOperator, string>> = Object.freeze({
-    equals: 'Equals',
-    notEquals: 'NotEquals',
-    greaterThan: 'GreaterThan',
-    greaterThanOrEqual: 'GreaterThanOrEqual',
-    lessThan: 'LessThan',
-    lessThanOrEqual: 'LessThanOrEqual',
-    contains: 'Contains',
-    doesNotContain: 'DoesNotContain',
-    startsWith: 'StartsWith',
-    endsWith: 'EndsWith',
-    in: 'In',
-    isBlank: 'IsBlank',
-    isNotBlank: 'IsNotBlank',
+    equals: 'equals',
+    notEquals: 'does not equal',
+    greaterThan: 'is greater than',
+    greaterThanOrEqual: 'is greater than or equal to',
+    lessThan: 'is less than',
+    lessThanOrEqual: 'is less than or equal to',
+    contains: 'contains',
+    doesNotContain: 'does not contain',
+    startsWith: 'begins with',
+    endsWith: 'ends with',
+    in: 'is one of',
+    isBlank: 'is blank',
+    isNotBlank: 'is not blank',
 });
 
-/** The built-in English of the filter panel, by id. The operators keep the names the C# core's enum gives them,
- * which its built-in panel shows. */
+/** The built-in English of the filter panel, by id. The operators are Excel's words for them in its Custom AutoFilter, and
+ * those Excel has none for are said in the same form. */
 export const filterPanelWords: ReadonlyMap<string, string> = new Map([
     [filterPanelLabelIds.ok, 'OK'],
     [filterPanelLabelIds.cancel, 'Cancel'],
