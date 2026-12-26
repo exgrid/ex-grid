@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `unpack`, `changeBatch`, `csvRead`, `csvSuggest`, `jsonTableRead`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -745,6 +745,17 @@ a double, or an object for what JSON has no word for:
 Its `options` are the writer's, as TypeScript names them. Its `expect` is `{"text": …}`, the whole CSV with its byte order mark;
 `{"parts": …}`, the workbook's parts that hold what was asked, by their names; or `{"refused": {…}}`, the refusal, with the row
 and the column it names.
+
+## `jsonTableRead`
+
+A JSON file of rows read under a declared Schema ([ADR-1007](../../docs/adr/1007-a-json-file-of-rows-is-read-under-a-declared-schema-in-three-layouts.md)),
+in `data/json-table-read.json`: xUnit runs them against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/JsonTableReadCaseTests.cs`), through two
+buffers as `csvRead`'s, and Vitest against `@ex-grid/data` (`packages/data/test/json-table-read-cases.test.ts`). The C# runner writes the answers,
+with `EXGRID_WRITE_DATA_CASES=1`.
+
+A case gives a `schema`, written as `@ex-grid/data`'s `JsonTableSchema` is (`columns`, each with its `name` and `kind` and any of `member`,
+`caption`, `dateFormats`, `epoch` and `optional`; and any of `layout` and `recordKey`), a `file` and an `expect`, both written as a `csvRead` case
+writes them.
 
 ## `csvSuggest`
 

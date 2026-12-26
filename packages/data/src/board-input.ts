@@ -2,11 +2,12 @@
 // piece of its data and each column's declared kind, checked against a source's shape before any row is drawn.
 // The refusals are worded as C# words them, so the shared cases of tests/cases/data/ hold both to one text.
 
-import { canonicalDecimal, decimalLimit, isSnapshotDecimal, maxDecimalScale, type SnapshotDecimal } from './decimal';
+import { isSnapshotDecimal, type SnapshotDecimal } from './decimal';
 import { daysIn, ticksOf } from './dates';
 import {
     JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText, type JsonValue,
 } from './json';
+import { article, decimalOfDigits, decimalOfNumber, integerOfText, shortened } from './json-numbers';
 import { jsonStringText } from './json-write';
 import { createSnapshot, snapshotWith, type Snapshot, type SnapshotColumn, type SnapshotColumnInput, type SnapshotKind } from './snapshot';
 import type { DataShape, DataShapeColumn } from './arrow/reader';
@@ -403,21 +404,8 @@ function grouped(count: number): string {
 }
 
 function shown(value: JsonValue): string {
-    const raw = jsonRawText(value);
-    return raw.length <= 40 ? raw : `${raw.slice(0, 37)}...`;
+    return shortened(jsonRawText(value));
 }
-
-function article(kind: SnapshotKind): string {
-    switch (kind) {
-        case 'integer': return 'an integer';
-        case 'text': return 'text';
-        case 'decimal': case 'double': case 'date': case 'boolean': return `a ${kind}`;
-        default: throw new Error(`Internal: ${String(kind)} is not a kind.`);
-    }
-}
-
-const int64Min = -(2n ** 63n);
-const int64Max = 2n ** 63n - 1n;
 
 /** A value of `kind` read from `value`, or `undefined` where it does not convert. */
 function convert(kind: SnapshotKind, value: JsonValue): string | SnapshotDecimal | number | bigint | boolean | undefined {
@@ -433,56 +421,12 @@ function convert(kind: SnapshotKind, value: JsonValue): string | SnapshotDecimal
             if (value === 'Infinity') return Number.POSITIVE_INFINITY;
             if (value === '-Infinity') return Number.NEGATIVE_INFINITY;
             return undefined;
-        case 'integer': {
-            // TryGetInt64 reads a number's spelling with no fraction or exponent; long.TryParse a sign and digits.
-            const digits = value instanceof JsonNumber ? (/^-?\d+$/u.test(value.raw) ? value.raw : undefined)
-                : typeof value === 'string' && /^[+-]?\d+$/u.test(value) ? value : undefined;
-            if (digits === undefined) return undefined;
-            const whole = BigInt(digits);
-            return whole >= int64Min && whole <= int64Max ? whole : undefined;
-        }
+        case 'integer':
+            if (value instanceof JsonNumber) return integerOfText(value.raw);
+            return typeof value === 'string' ? integerOfText(value) : undefined;
         case 'date': return typeof value === 'string' ? ticksOfText(value) : undefined;
         default: throw new Error(`Internal: ${String(kind)} is not a kind.`);
     }
-}
-
-/** The decimal a JSON number's spelling writes exactly, exponent read, as `JsonElement.TryGetDecimal` reads it;
- * `undefined` where no decimal holds it exactly. */
-function decimalOfNumber(raw: string): SnapshotDecimal | undefined {
-    const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(raw);
-    if (match === null) return undefined;
-    const [, sign = '', whole = '', fraction = '', exponent = '0'] = match;
-    let digits = (whole + fraction).replace(/^0+(?=\d)/u, '');
-    let places = fraction.length - Number(exponent);
-    // A decimal has at most 29 digits, so an exponent past them is refused before its zeros are written out.
-    if (/^0+$/u.test(digits)) return canonicalDecimal(0n, 0);
-    if (places < -29) return undefined;
-    while (places > 0 && digits.endsWith('0')) {
-        digits = digits.slice(0, -1);
-        places--;
-    }
-    if (places < 0) {
-        digits += '0'.repeat(-places);
-        places = 0;
-    }
-    if (places > maxDecimalScale) return undefined;
-    const magnitude = BigInt(digits);
-    if (magnitude >= decimalLimit) return undefined;
-    return canonicalDecimal(sign === '-' ? -magnitude : magnitude, places);
-}
-
-/** The decimal digits as text write, a sign and a point allowed, as `decimal.TryParse` under
- * `AllowLeadingSign | AllowDecimalPoint` reads them; `undefined` where no decimal holds them exactly. */
-function decimalOfDigits(text: string): SnapshotDecimal | undefined {
-    const match = /^([+-]?)(\d*)(?:\.(\d*))?$/u.exec(text);
-    if (match === null) return undefined;
-    const [, sign = '', whole = '', fraction = ''] = match;
-    if (whole === '' && fraction === '') return undefined;
-    const places = fraction.replace(/0+$/u, '');
-    if (places.length > maxDecimalScale) return undefined;
-    const magnitude = BigInt(`${whole === '' ? '0' : whole}${places}`);
-    if (magnitude >= decimalLimit) return undefined;
-    return canonicalDecimal(sign === '-' ? -magnitude : magnitude, places.length);
 }
 
 /** The ticks of a date's text in one of the forms a declaration takes, or `undefined`. */

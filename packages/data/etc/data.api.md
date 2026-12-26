@@ -521,7 +521,13 @@ export function isJsonArray(value: JsonValue | undefined): value is readonly Jso
 export function isJsonObject(value: JsonValue | undefined): value is JsonObject;
 
 // @public
+export const jsonDateFormats: readonly string[];
+
+// @public
 export function jsonDoubleText(value: number): string;
+
+// @public
+export type JsonEpoch = 'seconds' | 'milliseconds' | 'microseconds' | 'nanoseconds';
 
 // @public
 export function jsonMember(object: JsonObject, name: string): JsonValue | undefined;
@@ -548,6 +554,27 @@ export function jsonRawText(value: JsonValue): string;
 
 // @public
 export function jsonStringText(text: string): string;
+
+// @public
+export interface JsonTableColumn {
+    readonly caption?: string;
+    readonly dateFormats?: readonly string[];
+    readonly epoch?: JsonEpoch;
+    readonly kind: SnapshotKind;
+    readonly member?: string;
+    readonly name: string;
+    readonly optional?: boolean;
+}
+
+// @public
+export type JsonTableLayout = 'rows' | 'lines' | 'columns';
+
+// @public
+export interface JsonTableSchema {
+    readonly columns: readonly JsonTableColumn[];
+    readonly layout?: JsonTableLayout;
+    readonly recordKey?: string;
+}
 
 // @public
 export class JsonTextError extends Error {
@@ -598,6 +625,9 @@ export function readArrowSnapshot(arrow: Uint8Array | ArrayBuffer, options?: Sna
 
 // @public
 export function readCsvSnapshot(schema: CsvSchema, file: Uint8Array | ArrayBuffer | Blob, options?: SnapshotReadOptions): Promise<Snapshot>;
+
+// @public
+export function readJsonSnapshot(schema: JsonTableSchema, file: Uint8Array | ArrayBuffer | Blob, options?: SnapshotReadOptions): Promise<Snapshot>;
 
 // @public
 export function readJsonText(text: string): JsonValue;

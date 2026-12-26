@@ -1,0 +1,24 @@
+{"Trade":4100,"Desk":"Rates","Instrument":"USD 10Y swap","Traded":"2026-12-01","Notional":1250000.0,"Price":99.25,"Confirmed":false}
+{"Trade":4101,"Desk":"FX","Instrument":"EUR/USD","Traded":"2026-12-02","Notional":2500000.0,"Price":99.625,"Confirmed":true}
+{"Trade":4102,"Desk":"Credit","Instrument":"iTraxx Main","Traded":"2026-12-03","Notional":3750000.0,"Price":100.0,"Confirmed":true}
+{"Trade":4103,"Desk":"Equities","Instrument":"Nikkei 225 future","Traded":"2026-12-04","Notional":5000000.0,"Price":100.375,"Confirmed":false}
+{"Trade":4104,"Desk":"Rates","Instrument":"JPY 5Y swap","Traded":"2026-12-05","Notional":6250000.0,"Price":100.75,"Confirmed":true}
+{"Trade":4105,"Desk":"FX","Instrument":"GBP/USD","Traded":"2026-12-06","Notional":7500000.0,"Price":null,"Confirmed":true}
+{"Trade":4106,"Desk":"Credit","Instrument":"USD 10Y swap","Traded":"2026-12-07","Notional":8750000.0,"Price":101.5,"Confirmed":false}
+{"Trade":4107,"Desk":"Equities","Instrument":"EUR/USD","Traded":"2026-12-08","Notional":1250000.0,"Price":101.875,"Confirmed":true}
+{"Trade":4108,"Desk":"Rates","Instrument":"iTraxx Main","Traded":"2026-12-09","Notional":2500000.0,"Price":102.25,"Confirmed":true}
+{"Trade":4109,"Desk":"FX","Instrument":"Nikkei 225 future","Traded":"2026-12-10","Notional":3750000.0,"Price":102.625,"Confirmed":false}
+{"Trade":4110,"Desk":"Credit","Instrument":"JPY 5Y swap","Traded":"2026-12-11","Notional":5000000.0,"Price":103.0,"Confirmed":true}
+{"Trade":4111,"Desk":"Equities","Instrument":"GBP/USD","Traded":"2026-12-12","Notional":6250000.0,"Price":103.375,"Confirmed":true}
+{"Trade":4112,"Desk":"Rates","Instrument":"USD 10Y swap","Traded":"2026-12-13","Notional":7500000.0,"Price":103.75,"Confirmed":false}
+{"Trade":4113,"Desk":"FX","Instrument":"EUR/USD","Traded":"2026-12-14","Notional":8750000.0,"Price":null,"Confirmed":true}
+{"Trade":4114,"Desk":"Credit","Instrument":"iTraxx Main","Traded":"2026-12-15","Notional":1250000.0,"Price":104.5,"Confirmed":true}
+{"Trade":4115,"Desk":"Equities","Instrument":"Nikkei 225 future","Traded":"2026-12-16","Notional":2500000.0,"Price":104.875,"Confirmed":false}
+{"Trade":4116,"Desk":"Rates","Instrument":"JPY 5Y swap","Traded":"2026-12-17","Notional":3750000.0,"Price":105.25,"Confirmed":true}
+{"Trade":4117,"Desk":"FX","Instrument":"GBP/USD","Traded":"2026-12-18","Notional":5000000.0,"Price":105.625,"Confirmed":true}
+{"Trade":4118,"Desk":"Credit","Instrument":"USD 10Y swap","Traded":"2026-12-01","Notional":6250000.0,"Price":106.0,"Confirmed":false}
+{"Trade":4119,"Desk":"Equities","Instrument":"EUR/USD","Traded":"2026-12-02","Notional":7500000.0,"Price":106.375,"Confirmed":true}
+{"Trade":4120,"Desk":"Rates","Instrument":"iTraxx Main","Traded":"2026-12-03","Notional":8750000.0,"Price":106.75,"Confirmed":true}
+{"Trade":4121,"Desk":"FX","Instrument":"Nikkei 225 future","Traded":"2026-12-04","Notional":1250000.0,"Price":null,"Confirmed":false}
+{"Trade":4122,"Desk":"Credit","Instrument":"JPY 5Y swap","Traded":"2026-12-05","Notional":2500000.0,"Price":107.5,"Confirmed":true}
+{"Trade":4123,"Desk":"Equities","Instrument":"GBP/USD","Traded":"2026-12-06","Notional":3750000.0,"Price":107.875,"Confirmed":true}

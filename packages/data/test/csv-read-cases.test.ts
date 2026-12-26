@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SnapshotError, readCsvSnapshot, type CsvColumn, type CsvEncoding, type CsvQuote, type CsvSchema, type Snapshot } from '../src/index';
-import { fileOf, isObject, key, kindOf, list, text, valueOf, type Json, type JsonObject } from './case-json';
+import { readCsvSnapshot, type CsvColumn, type CsvEncoding, type CsvQuote, type CsvSchema } from '../src/index';
+import { fileOf, isObject, key, kindOf, list, text, type Json, type JsonObject } from './case-json';
+import { answer, refusal } from './read-answers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/data');
 
@@ -83,31 +84,6 @@ function schemaOf(value: Json): CsvSchema {
         ...optional(value, 'blankText', texts),
         ...optional(value, 'recordKey', text),
     };
-}
-
-/** The Snapshot a read made, as ExGrid.Data's runner writes it. */
-function answer(snapshot: Snapshot): Json {
-    return {
-        rows: snapshot.rowCount,
-        recordKey: snapshot.recordKey === undefined ? null : snapshot.recordKey,
-        columns: snapshot.columns.map(column => ({
-            name: column.name,
-            caption: column.caption,
-            kind: column.kind,
-            values: Array.from({ length: snapshot.rowCount }, (_, row) => valueOf(column, row)),
-            ...(column.kind === 'text' ? { dictionary: [...column.dictionary] } : {}),
-        })),
-    };
-}
-
-function refusal(error: unknown): Json {
-    if (error instanceof SnapshotError) {
-        return { refused: { message: error.message, row: error.row === undefined ? null : error.row, column: error.column === undefined ? null : error.column } };
-    }
-    // A Schema refused says so in csvPlan's words; a TypeError in other words is a defect of the reader, which
-    // must fail the case rather than pass one that expects a refusal.
-    if (error instanceof TypeError && /^(A |The |Column |Columns |Only )/.test(error.message)) return { refused: 'argument' };
-    throw error;
 }
 
 async function attempt(entry: JsonObject): Promise<Json> {

@@ -90,7 +90,7 @@ internal sealed class CsvPlan
                     CheckNumber(column);
                     break;
                 case SnapshotKind.Date:
-                    CheckDate(column);
+                    CheckDate(name, column.DateFormats, column.Culture ?? CultureInfo.InvariantCulture);
                     break;
                 case SnapshotKind.Boolean:
                     CheckBoolean(column, blankTexts[i]);
@@ -125,21 +125,23 @@ internal sealed class CsvPlan
             throw Wrong($"Column '{column.Name}' reads its decimal point and its thousands separator alike, as '{point}' and '{thousands}'.");
     }
 
-    private static void CheckDate(CsvColumn column)
+    /// <summary>Checks the formats column <paramref name="name"/> declares its dates are written in.</summary>
+    /// <exception cref="ArgumentException">There are none, or one cannot be read.</exception>
+    internal static void CheckDate(string name, IReadOnlyList<string>? formats, CultureInfo declared)
     {
-        if (column.DateFormats is null)
+        if (formats is null)
             return;
-        if (column.DateFormats.Count == 0)
-            throw Wrong($"Column '{column.Name}' declares no date format.");
-        var culture = HeldCulture.Of(column.Culture ?? CultureInfo.InvariantCulture);
-        foreach (var format in column.DateFormats)
+        if (formats.Count == 0)
+            throw Wrong($"Column '{name}' declares no date format.");
+        var culture = HeldCulture.Of(declared);
+        foreach (var format in formats)
         {
             if (string.IsNullOrEmpty(format))
-                throw Wrong($"Column '{column.Name}' declares an empty date format.");
+                throw Wrong($"Column '{name}' declares an empty date format.");
             if (!DateFormat.IsValid(format, culture, out var why))
-                throw Wrong($"Column '{column.Name}' declares the date format '{format}', which .NET cannot read: {why}");
+                throw Wrong($"Column '{name}' declares the date format '{format}', which .NET cannot read: {why}");
             if (DateFormat.TakenFromToday(format, culture) is { } today)
-                throw Wrong($"Column '{column.Name}' declares the date format '{format}': {today}.");
+                throw Wrong($"Column '{name}' declares the date format '{format}': {today}.");
         }
     }
 

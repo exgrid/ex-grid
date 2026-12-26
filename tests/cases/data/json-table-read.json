@@ -1,0 +1,3202 @@
+{
+  "about": "A JSON file of rows read under a declared Schema into a Snapshot (ADR-1007): the Snapshot each file makes, or the refusal of it worded as both packages word it, naming the row and the column, or the line where the file stops being JSON. The Schema is written as @ex-grid/data's JsonTableSchema is, a file as a csvRead case's is, and the answers are ExGrid.Data's, written by its runner.",
+  "kind": "jsonTableRead",
+  "cases": [
+    {
+      "name": "ADR-1007: a list of rows: each kind is read from its member, one the Schema does not declare passed over, and a null and a missing member a Blank",
+      "schema": {
+        "columns": [
+          {
+            "name": "desk",
+            "kind": "text",
+            "caption": "Trading desk"
+          },
+          {
+            "name": "notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "qty",
+            "kind": "integer"
+          },
+          {
+            "name": "when",
+            "kind": "date"
+          },
+          {
+            "name": "price",
+            "kind": "double"
+          },
+          {
+            "name": "live",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "file": [
+        "[{\"live\": true, \"qty\": 12, \"extra\": {\"a\": [1, {\"b\": null}]}, \"desk\": \"FX\", \"notional\": 1250000.50, \"when\": \"2026-09-30\", \"price\": 101.25},\n {\"desk\": \"Rates\", \"live\": false, \"qty\": -3, \"notional\": 0, \"when\": \"2026-09-30T14:05:09\", \"price\": 0.5},\n {\"desk\": null, \"qty\": null}, {}]\n"
+      ],
+      "expect": {
+        "rows": 4,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "desk",
+            "caption": "Trading desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates",
+              null,
+              null
+            ],
+            "dictionary": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "notional",
+            "caption": "notional",
+            "kind": "decimal",
+            "values": [
+              "1250000.5",
+              "0",
+              null,
+              null
+            ]
+          },
+          {
+            "name": "qty",
+            "caption": "qty",
+            "kind": "integer",
+            "values": [
+              12,
+              -3,
+              null,
+              null
+            ]
+          },
+          {
+            "name": "when",
+            "caption": "when",
+            "kind": "date",
+            "values": [
+              "2026-09-30",
+              "2026-09-30T14:05:09",
+              null,
+              null
+            ]
+          },
+          {
+            "name": "price",
+            "caption": "price",
+            "kind": "double",
+            "values": [
+              101.25,
+              0.5,
+              null,
+              null
+            ]
+          },
+          {
+            "name": "live",
+            "caption": "live",
+            "kind": "boolean",
+            "values": [
+              true,
+              false,
+              null,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: an object on each line, whose lines end in LF or CR LF, empty ones passed over, the last with no end",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "desk",
+            "kind": "text",
+            "caption": "Trading desk"
+          },
+          {
+            "name": "notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "qty",
+            "kind": "integer"
+          },
+          {
+            "name": "when",
+            "kind": "date"
+          },
+          {
+            "name": "price",
+            "kind": "double"
+          },
+          {
+            "name": "live",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "file": [
+        "{\"live\": true, \"qty\": 12, \"extra\": {\"a\": [1, {\"b\": null}]}, \"desk\": \"FX\", \"notional\": 1250000.50, \"when\": \"2026-09-30\", \"price\": 101.25}\r\n\n{\"desk\": \"Rates\", \"live\": false, \"qty\": -3, \"notional\": 0, \"when\": \"2026-09-30T14:05:09\", \"price\": 0.5}\n  \n{\"desk\": null, \"qty\": null}"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "desk",
+            "caption": "Trading desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates",
+              null
+            ],
+            "dictionary": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "notional",
+            "caption": "notional",
+            "kind": "decimal",
+            "values": [
+              "1250000.5",
+              "0",
+              null
+            ]
+          },
+          {
+            "name": "qty",
+            "caption": "qty",
+            "kind": "integer",
+            "values": [
+              12,
+              -3,
+              null
+            ]
+          },
+          {
+            "name": "when",
+            "caption": "when",
+            "kind": "date",
+            "values": [
+              "2026-09-30",
+              "2026-09-30T14:05:09",
+              null
+            ]
+          },
+          {
+            "name": "price",
+            "caption": "price",
+            "kind": "double",
+            "values": [
+              101.25,
+              0.5,
+              null
+            ]
+          },
+          {
+            "name": "live",
+            "caption": "live",
+            "kind": "boolean",
+            "values": [
+              true,
+              false,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a list for each column, a member no column reads passed over",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "desk",
+            "kind": "text",
+            "caption": "Trading desk"
+          },
+          {
+            "name": "notional",
+            "kind": "decimal"
+          },
+          {
+            "name": "qty",
+            "kind": "integer"
+          },
+          {
+            "name": "when",
+            "kind": "date"
+          },
+          {
+            "name": "price",
+            "kind": "double"
+          },
+          {
+            "name": "live",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "file": [
+        "{\"extra\": [1, [2]], \"desk\": [\"FX\", \"Rates\", null], \"notional\": [1250000.50, 0, null], \"note\": \"x\", \"qty\": [12, -3, null],\n \"when\": [\"2026-09-30\", \"2026-09-30T14:05:09\", null], \"price\": [101.25, 0.5, null], \"live\": [true, false, null]}"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "desk",
+            "caption": "Trading desk",
+            "kind": "text",
+            "values": [
+              "FX",
+              "Rates",
+              null
+            ],
+            "dictionary": [
+              "FX",
+              "Rates"
+            ]
+          },
+          {
+            "name": "notional",
+            "caption": "notional",
+            "kind": "decimal",
+            "values": [
+              "1250000.5",
+              "0",
+              null
+            ]
+          },
+          {
+            "name": "qty",
+            "caption": "qty",
+            "kind": "integer",
+            "values": [
+              12,
+              -3,
+              null
+            ]
+          },
+          {
+            "name": "when",
+            "caption": "when",
+            "kind": "date",
+            "values": [
+              "2026-09-30",
+              "2026-09-30T14:05:09",
+              null
+            ]
+          },
+          {
+            "name": "price",
+            "caption": "price",
+            "kind": "double",
+            "values": [
+              101.25,
+              0.5,
+              null
+            ]
+          },
+          {
+            "name": "live",
+            "caption": "live",
+            "kind": "boolean",
+            "values": [
+              true,
+              false,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: text is kept as written: an empty one is a text and not a Blank, and one spelt with escapes and without them is one text",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"\"}, {\"a\": \"A\\u00e9\\n\\\"\\\\\\/\"}, {\"a\": \"Aé\\n\\\"\\\\/\"}, {\"a\": \"\\ud83d\\ude00\"}, {\"a\": \"\uD83D\uDE00\"}, {\"a\": \" x \"}, {\"a\": \"日本\"}]"
+      ],
+      "expect": {
+        "rows": 7,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "",
+              "Aé\n\"\\/",
+              "Aé\n\"\\/",
+              "\uD83D\uDE00",
+              "\uD83D\uDE00",
+              " x ",
+              "日本"
+            ],
+            "dictionary": [
+              "",
+              "Aé\n\"\\/",
+              "\uD83D\uDE00",
+              " x ",
+              "日本"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a member's name spelt with escapes is that member",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"\\u0061\": \"x\", \"i\": 1}, {\"i\": 2, \"\\u0061\": \"y\"}, {\"a\": \"z\", \"\\u0069\": 3}]"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x",
+              "y",
+              "z"
+            ],
+            "dictionary": [
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          {
+            "name": "i",
+            "caption": "i",
+            "kind": "integer",
+            "values": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a column reads the member it names, and is named as it says",
+      "schema": {
+        "columns": [
+          {
+            "name": "Desk",
+            "kind": "text",
+            "member": "desk_name",
+            "caption": "Trading desk"
+          },
+          {
+            "name": "PnL",
+            "kind": "decimal",
+            "member": ""
+          }
+        ]
+      },
+      "file": [
+        "[{\"desk_name\": \"FX\", \"\": 1.5}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "Desk",
+            "caption": "Trading desk",
+            "kind": "text",
+            "values": [
+              "FX"
+            ],
+            "dictionary": [
+              "FX"
+            ]
+          },
+          {
+            "name": "PnL",
+            "caption": "PnL",
+            "kind": "decimal",
+            "values": [
+              "1.5"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is read exactly from its digits, a number's or a string's, its exponent read and its trailing zeros no places",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 1.10}, {\"n\": \"1.10\"}, {\"n\": -0.0000000000000000000000000001}, {\"n\": 79228162514264337593543950335}, {\"n\": 1.5e3}, {\"n\": 12E-2}, {\"n\": \"+7\"}, {\"n\": \".5\"}, {\"n\": 0}, {\"n\": -0}, {\"n\": 0e999}, {\"n\": 123456789012345678.25}, {\"n\": 0.10000000000000000000000000000000}]"
+      ],
+      "expect": {
+        "rows": 13,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": [
+              "1.1",
+              "1.1",
+              "-0.0000000000000000000000000001",
+              "79228162514264337593543950335",
+              "1500",
+              "0.12",
+              "7",
+              "0.5",
+              "0",
+              "0",
+              "0",
+              "123456789012345678.25",
+              "0.1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: more digits than a decimal holds",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": 79228162514264337593543950336}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': 79228162514264337593543950336 is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: more places than a decimal holds",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": 0.12345678901234567890123456789}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': 0.12345678901234567890123456789 is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: an exponent past a decimal",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": 1e999999999}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': 1e999999999 is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: a comma in its digits",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": \"1,250\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': \"1,250\" is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: a space beside its digits",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": \" 1\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': \" 1\" is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: true",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": true}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': true is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: an object",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": {\"a\": 1}}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': {\"a\": 1} is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a decimal is refused, never rounded or guessed: a list, shown cut short",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\", \"n\": 1}\n\n{\"a\": \"y\", \"n\": [1234567890, 1234567890, 1234567890, 1234567890]}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': [1234567890, 1234567890, 1234567890, ... is not a decimal (line 3).",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a double is read as the nearest one, and the names of those that are no number",
+      "schema": {
+        "columns": [
+          {
+            "name": "d",
+            "kind": "double"
+          }
+        ]
+      },
+      "file": [
+        "[{\"d\": 0.1}, {\"d\": 1e300}, {\"d\": -0}, {\"d\": \"NaN\"}, {\"d\": \"Infinity\"}, {\"d\": \"-Infinity\"}, {\"d\": 123456789012345678901234567890}, {\"d\": 5e-324}, {\"d\": 1e-400}]"
+      ],
+      "expect": {
+        "rows": 9,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "d",
+            "caption": "d",
+            "kind": "double",
+            "values": [
+              0.1,
+              1E+300,
+              {
+                "bits": "8000000000000000"
+              },
+              {
+                "bits": "fff8000000000000"
+              },
+              "Infinity",
+              "-Infinity",
+              1.2345678901234568E+29,
+              5E-324,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a double past its range is refused, never infinity",
+      "schema": {
+        "columns": [
+          {
+            "name": "d",
+            "kind": "double"
+          }
+        ]
+      },
+      "file": [
+        "[{\"d\": 1e999}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'd': 1e999 is not a double.",
+          "row": 1,
+          "column": "d"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a double in a string is refused but for those names",
+      "schema": {
+        "columns": [
+          {
+            "name": "d",
+            "kind": "double"
+          }
+        ]
+      },
+      "file": [
+        "[{\"d\": 1}, {\"d\": \"1.5\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'd': \"1.5\" is not a double.",
+          "row": 2,
+          "column": "d"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is read to 64 bits, a number's or a string's",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 9223372036854775807}, {\"i\": \"-9223372036854775808\"}, {\"i\": 9007199254740993}, {\"i\": \"+12\"}, {\"i\": -0}]"
+      ],
+      "expect": {
+        "rows": 5,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "i",
+            "caption": "i",
+            "kind": "integer",
+            "values": [
+              "9223372036854775807",
+              "-9223372036854775808",
+              "9007199254740993",
+              12,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is refused: a fraction",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1.5}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'i': 1.5 is not an integer.",
+          "row": 1,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is refused: a whole one written with a point",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1.0}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'i': 1.0 is not an integer.",
+          "row": 1,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is refused: an exponent",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1e3}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'i': 1e3 is not an integer.",
+          "row": 1,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is refused: past 64 bits",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 9223372036854775808}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'i': 9223372036854775808 is not an integer.",
+          "row": 1,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an integer is refused: text",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": \"12a\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'i': \"12a\" is not an integer.",
+          "row": 1,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date is read in ISO 8601's forms, with a T or a space, to the minute or to seven places of a second",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"2026-12-01\"}, {\"w\": \"2026-12-01T09:30\"}, {\"w\": \"2026-12-01 09:30\"}, {\"w\": \"2026-12-01T09:30:15\"}, {\"w\": \"2026-12-01 09:30:15\"}, {\"w\": \"2026-12-01T09:30:15.1234567\"}, {\"w\": \"2026-12-01 09:30:15.5\"}, {\"w\": \"0001-01-01\"}, {\"w\": \"9999-12-31T23:59:59.9999999\"}]"
+      ],
+      "expect": {
+        "rows": 9,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01",
+              "2026-12-01T09:30:00",
+              "2026-12-01T09:30:00",
+              "2026-12-01T09:30:15",
+              "2026-12-01T09:30:15",
+              "2026-12-01T09:30:15.1234567",
+              "2026-12-01T09:30:15.5",
+              "0001-01-01",
+              "9999-12-31T23:59:59.9999999"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date spelt with an escape is that date",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"2026\\u002d12-01\"}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date is refused: marked UTC under the forms with no offset",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"2026-12-01T09:30:00Z\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'w': \"2026-12-01T09:30:00Z\" is not a date.",
+          "row": 1,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date is refused: a day its month does not have",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"2026-02-29\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'w': \"2026-02-29\" is not a date.",
+          "row": 1,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date is refused: another culture's order",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"01/12/2026\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'w': \"01/12/2026\" is not a date.",
+          "row": 1,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date is refused: a number with no epoch declared",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": 1796083200000}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'w': 1796083200000 is not a date.",
+          "row": 1,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date is refused: empty",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date"
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'w': \"\" is not a date.",
+          "row": 1,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date with an offset is held as the clock it shows, under a format that says so",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "dateFormats": [
+              "yyyy-MM-ddTHH:mm:ss.FFFK"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "[{\"w\": \"2026-12-01T09:30:00.250Z\"}, {\"w\": \"2026-12-01T09:30:00+09:00\"}, {\"w\": \"2026-12-01T09:30:00\"}]"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01T09:30:00.25",
+              "2026-12-01T09:30:00",
+              "2026-12-01T09:30:00"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted in seconds from 1970",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, 1796117400, -1, -62135596800, 253402300799, null]}"
+      ],
+      "expect": {
+        "rows": 6,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "1970-01-01",
+              "2026-12-01T09:30:00",
+              "1969-12-31T23:59:59",
+              "0001-01-01",
+              "9999-12-31T23:59:59",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted in milliseconds from 1970",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "milliseconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [1796117400250, -1, null]}"
+      ],
+      "expect": {
+        "rows": 3,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01T09:30:00.25",
+              "1969-12-31T23:59:59.999",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted in microseconds from 1970",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "microseconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [1796117400250001, null]}"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01T09:30:00.250001",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted in nanoseconds from 1970",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "nanoseconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [1796117400250001100, null]}"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "w",
+            "caption": "w",
+            "kind": "date",
+            "values": [
+              "2026-12-01T09:30:00.2500011",
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: past the last day",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, 253402300800]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': 253402300800 is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: before the first",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, -62135596801]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': -62135596801 is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: between two hundreds of nanoseconds",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "nanoseconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, 1]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': 1 is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: a fraction",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, 1.5]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': 1.5 is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: text",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "milliseconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, \"2026-12-01\"]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': \"2026-12-01\" is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a date counted from 1970 is refused: past 64 bits when multiplied",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "{\"w\": [0, 9223372036854775807]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'w': 9223372036854775807 is not a date.",
+          "row": 2,
+          "column": "w"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a boolean is true or false, and nothing else",
+      "schema": {
+        "columns": [
+          {
+            "name": "b",
+            "kind": "boolean"
+          }
+        ]
+      },
+      "file": [
+        "[{\"b\": true}, {\"b\": \"true\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'b': \"true\" is not a boolean.",
+          "row": 2,
+          "column": "b"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a number where text is declared is refused, never written out",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}, {\"a\": 12}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'a': 12 is not text.",
+          "row": 2,
+          "column": "a"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a row that is not an object is refused by row",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}, [\"x\"]]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the row is not an object.",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a line that is not an object is refused by row and line",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"}\n\n[{\"a\": \"x\"}]\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2: the row is not an object (line 3).",
+          "row": 2,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a declared member written twice in a row is refused, never settled by whichever came last",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 1, \"a\": \"x\", \"n\": 1000000}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'n': the member 'n' is written twice.",
+          "row": 1,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a declared member written twice under columns is refused",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"n\": [1], \"n\": [2]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'n': the member 'n' is written twice.",
+          "row": null,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a member no column reads may be written twice",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 1, \"x\": 1, \"x\": 2}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": [
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a declared member no row has is refused by name, since it may be misspelt",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\", \"N\": 1}, {\"a\": \"y\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'n': no row has a member 'n'.",
+          "row": null,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a declared member the file does not have is refused under columns",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\"]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'n': the file has no member 'n'.",
+          "row": null,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an optional member no row has leaves its column Blank",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal",
+            "optional": true
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}, {\"a\": \"y\"}]"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          },
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": [
+              null,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: an optional member the file does not have leaves its column Blank under columns",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal",
+            "optional": true
+          },
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\", \"y\"]}"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": [
+              null,
+              null
+            ]
+          },
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x",
+              "y"
+            ],
+            "dictionary": [
+              "x",
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a member every row holds as null is there, and its column Blank",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\", \"n\": null}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          },
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": [
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: columns of different lengths are refused",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\", \"y\"], \"n\": [1]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'n': it holds 1 value where column 'a' holds 2.",
+          "row": null,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a column longer than the first is refused",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [], \"n\": [1, 2]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'n': it holds 2 values where column 'a' holds 0.",
+          "row": null,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a member that is no list is refused under columns",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": {\"0\": \"x\"}, \"n\": [1]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Column 'a': the member 'a' is not a list of values.",
+          "row": null,
+          "column": "a"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a value is refused by row and column under columns",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\", \"y\"], \"n\": [1, \"z\"]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'n': \"z\" is not a decimal.",
+          "row": 2,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a list of no rows is a Snapshot of none",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[ ]"
+      ],
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [],
+            "dictionary": []
+          },
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a file of no lines is a Snapshot of no rows, as a query that found none writes it",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "\n"
+      ],
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [],
+            "dictionary": []
+          },
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: lists of no values are a Snapshot of no rows",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [], \"n\": []}"
+      ],
+      "expect": {
+        "rows": 0,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [],
+            "dictionary": []
+          },
+          {
+            "name": "n",
+            "caption": "n",
+            "kind": "decimal",
+            "values": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: an empty file under rows is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        " \n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an empty file under columns is refused",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        ""
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is empty.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: an object on each line under rows is refused, naming the layouts",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"}\n{\"a\": \"y\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not a list of rows, which is the layout the Schema declares; declare 'lines' for an object on each line, or 'columns' for a list for each column.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a list of rows under columns is refused, naming the layout",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not an object that holds a list for each column, which is the layout the Schema declares; declare 'rows' for a list of rows.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a Record Key is held to its rules: carried twice",
+      "schema": {
+        "recordKey": "i",
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          },
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1, \"a\": \"x\"}, {\"i\": 1, \"a\": \"y\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'i': the Record Key 1 is already carried by row 1.",
+          "row": 2,
+          "column": "i"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a Record Key is held to its rules: a Blank",
+      "schema": {
+        "recordKey": "a",
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          },
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1, \"a\": \"x\"}, {\"i\": 1}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'a': the Record Key is Blank.",
+          "row": 2,
+          "column": "a"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a Record Key is the Snapshot's",
+      "schema": {
+        "recordKey": "i",
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer"
+          },
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"i\": 1, \"a\": \"x\"}, {\"i\": 2, \"a\": \"x\"}]"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": "i",
+        "columns": [
+          {
+            "name": "i",
+            "caption": "i",
+            "kind": "integer",
+            "values": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x",
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: UTF-8's byte-order mark is passed over",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ef bb bf"
+        },
+        "[{\"a\": \"x\"}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: UTF-16 is read by its byte-order mark",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "hex": "ff fe"
+        },
+        {
+          "utf-16le": "{\"a\": \"é日\"}\n{\"a\": \"\uD83D\uDE00\"}\n"
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "é日",
+              "\uD83D\uDE00"
+            ],
+            "dictionary": [
+              "é日",
+              "\uD83D\uDE00"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a file packed with gzip is unpacked",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        {
+          "base64": "H4sIAAAAAAAC/6tWSlSyUlA6vPLZ9KVKtVzVEG4FkAkAZV09LxoAAAA="
+        }
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "é日",
+              "x"
+            ],
+            "dictionary": [
+              "é日",
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: cut short in a row",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"},\n{\"a\": \"y\""
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: cut short after a row",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a comma after the last row",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"},\n]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a comma after the last member",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\",}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: text after the list",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}]\nx"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a second list",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\"}] []"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a comment",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[\n// note\n{\"a\": \"x\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a name in single quotes",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{'a': 1}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: NaN as pandas and Python write it, bare",
+      "schema": {
+        "columns": [
+          {
+            "name": "d",
+            "kind": "double"
+          }
+        ]
+      },
+      "file": [
+        "[{\"d\": 1},\n{\"d\": NaN}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a number that begins with zero",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 01}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a number with no digit after its point",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 1.}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a number that begins with a plus",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": +1}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a letter against a number",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 1x}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a line break inside a string",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\ny\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: an escape JSON does not have",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"\\x41\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: an escape cut short",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"\\u12\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a word that is almost null",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": nul}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: no colon",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\" \"x\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: text that is no JSON",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "\n\na,b\n1,2\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 3): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file that is not JSON is refused by line: a member no column reads, malformed",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\", \"z\": [1, }]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a line that is not JSON is refused by line: cut short in a row",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"}\n{\"a\": \"y\""
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a line that is not JSON is refused by line: an object over two lines",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"}\n{\"a\":\n\"y\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a line that is not JSON is refused by line: two objects on a line",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"} {\"a\": \"y\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a line that is not JSON is refused by line: a comma after an object",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"},\n{\"a\": \"y\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file of columns that is not JSON is refused by line: cut short in a list",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\",\n\"y\""
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file of columns that is not JSON is refused by line: cut short after a list",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\"]\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 2): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file of columns that is not JSON is refused by line: a comma after the last value",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\",]}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a file of columns that is not JSON is refused by line: a comma after the last list",
+      "schema": {
+        "layout": "columns",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": [\"x\"],}"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a member no column reads may nest as deep as a reader takes: 64, the file's own list and the row among them",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\", \"z\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "a",
+            "caption": "a",
+            "kind": "text",
+            "values": [
+              "x"
+            ],
+            "dictionary": [
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1007: a file that nests deeper than a reader takes is refused",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"x\", \"z\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: bytes that are not UTF-8 are refused by row and column",
+      "schema": {
+        "layout": "lines",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "{\"a\": \"x\"}\n{\"a\": \"",
+        {
+          "hex": "e9"
+        },
+        "\"}\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'a': the text is not valid Unicode (line 2).",
+          "row": 2,
+          "column": "a"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: half of a surrogate pair is refused, written as an escape",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[{\"a\": \"\\ud83d\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'a': the text is not valid Unicode.",
+          "row": 1,
+          "column": "a"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: the file is refused at the first thing wrong in it: a value before what is not JSON",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": \"x\"}, {\"n\": 01}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 1, column 'n': \"x\" is not a decimal.",
+          "row": 1,
+          "column": "n"
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: the file is refused at the first thing wrong in it: what is not JSON before a value",
+      "schema": {
+        "columns": [
+          {
+            "name": "n",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "[{\"n\": 01}, {\"n\": \"x\"}]"
+      ],
+      "expect": {
+        "refused": {
+          "message": "The file is not JSON that can be read (line 1): it is cut short or malformed, or nests more than 64 deep.",
+          "row": null,
+          "column": null
+        }
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: no column",
+      "schema": {
+        "columns": []
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a column with no name",
+      "schema": {
+        "columns": [
+          {
+            "name": "",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a column declared twice",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: two columns of one member",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          },
+          {
+            "name": "x",
+            "kind": "text",
+            "member": "a"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a date format on a column that is no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text",
+            "dateFormats": [
+              "yyyy"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: an epoch on a column that is no date",
+      "schema": {
+        "columns": [
+          {
+            "name": "i",
+            "kind": "integer",
+            "epoch": "seconds"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a date read both ways",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "epoch": "seconds",
+            "dateFormats": [
+              "yyyy-MM-dd"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a date with an empty list of formats",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "dateFormats": []
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a date format with no year",
+      "schema": {
+        "columns": [
+          {
+            "name": "w",
+            "kind": "date",
+            "dateFormats": [
+              "MM-dd"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a Record Key that is no column",
+      "schema": {
+        "recordKey": "z",
+        "columns": [
+          {
+            "name": "a",
+            "kind": "text"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1007: a Schema that contradicts itself is refused before a byte is read: a Record Key of another kind",
+      "schema": {
+        "recordKey": "d",
+        "columns": [
+          {
+            "name": "d",
+            "kind": "double"
+          }
+        ]
+      },
+      "file": [
+        "[]"
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    }
+  ]
+}

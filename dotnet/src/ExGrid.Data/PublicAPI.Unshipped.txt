@@ -118,6 +118,47 @@ ExGrid.Data.ExportTable<TRow>.ExportTable(System.Collections.Generic.IReadOnlyLi
 ExGrid.Data.ExportTable<TRow>.HeaderTiers.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExGrid.Data.ExportHeader!>!>!
 ExGrid.Data.ExportTable<TRow>.HeaderTiers.init -> void
 ExGrid.Data.ExportTable<TRow>.Rows.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Microseconds = 2 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Milliseconds = 1 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Nanoseconds = 3 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonEpoch.Seconds = 0 -> ExGrid.Data.JsonEpoch
+ExGrid.Data.JsonTableColumn
+ExGrid.Data.JsonTableColumn.<Clone>$() -> ExGrid.Data.JsonTableColumn!
+ExGrid.Data.JsonTableColumn.Caption.get -> string?
+ExGrid.Data.JsonTableColumn.Caption.init -> void
+ExGrid.Data.JsonTableColumn.DateFormats.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.JsonTableColumn.DateFormats.init -> void
+ExGrid.Data.JsonTableColumn.Deconstruct(out string! Name, out ExGrid.Data.SnapshotKind Kind) -> void
+ExGrid.Data.JsonTableColumn.Epoch.get -> ExGrid.Data.JsonEpoch?
+ExGrid.Data.JsonTableColumn.Epoch.init -> void
+ExGrid.Data.JsonTableColumn.Equals(ExGrid.Data.JsonTableColumn? other) -> bool
+ExGrid.Data.JsonTableColumn.JsonTableColumn(string! Name, ExGrid.Data.SnapshotKind Kind) -> void
+ExGrid.Data.JsonTableColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.JsonTableColumn.Kind.init -> void
+ExGrid.Data.JsonTableColumn.Member.get -> string?
+ExGrid.Data.JsonTableColumn.Member.init -> void
+ExGrid.Data.JsonTableColumn.Name.get -> string!
+ExGrid.Data.JsonTableColumn.Name.init -> void
+ExGrid.Data.JsonTableColumn.Optional.get -> bool
+ExGrid.Data.JsonTableColumn.Optional.init -> void
+ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Columns = 2 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Lines = 1 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableLayout.Rows = 0 -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableSchema
+ExGrid.Data.JsonTableSchema.<Clone>$() -> ExGrid.Data.JsonTableSchema!
+ExGrid.Data.JsonTableSchema.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>!
+ExGrid.Data.JsonTableSchema.Columns.init -> void
+ExGrid.Data.JsonTableSchema.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>! Columns) -> void
+ExGrid.Data.JsonTableSchema.Equals(ExGrid.Data.JsonTableSchema? other) -> bool
+ExGrid.Data.JsonTableSchema.JsonTableSchema(System.Collections.Generic.IReadOnlyList<ExGrid.Data.JsonTableColumn!>! Columns) -> void
+ExGrid.Data.JsonTableSchema.Layout.get -> ExGrid.Data.JsonTableLayout
+ExGrid.Data.JsonTableSchema.Layout.init -> void
+ExGrid.Data.JsonTableSchema.ReadAsync(string! path, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.JsonTableSchema.ReadAsync(System.IO.Stream! stream, ExGrid.Data.SnapshotLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.JsonTableSchema.RecordKey.get -> string?
+ExGrid.Data.JsonTableSchema.RecordKey.init -> void
 ExGrid.Data.RowFormula
 ExGrid.Data.RowFormula.Over(System.Func<string!, decimal?>! valueOf) -> decimal?
 ExGrid.Data.RowFormula.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -137,9 +178,20 @@ static ExGrid.Data.ExportProgress.operator !=(ExGrid.Data.ExportProgress left, E
 static ExGrid.Data.ExportProgress.operator ==(ExGrid.Data.ExportProgress left, ExGrid.Data.ExportProgress right) -> bool
 ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.get -> long
 ExGrid.Data.SnapshotLoadOptions.MaxUnpackedBytes.init -> void
+override ExGrid.Data.JsonTableColumn.Equals(object? obj) -> bool
+override ExGrid.Data.JsonTableColumn.GetHashCode() -> int
+override ExGrid.Data.JsonTableColumn.ToString() -> string!
+override ExGrid.Data.JsonTableSchema.Equals(object? obj) -> bool
+override ExGrid.Data.JsonTableSchema.GetHashCode() -> int
+override ExGrid.Data.JsonTableSchema.ToString() -> string!
 static ExGrid.Data.CsvEncoding.Utf16BigEndian.get -> ExGrid.Data.CsvEncoding!
 static ExGrid.Data.CsvEncoding.Utf16LittleEndian.get -> ExGrid.Data.CsvEncoding!
 static ExGrid.Data.CsvEncoding.Windows1252.get -> ExGrid.Data.CsvEncoding!
+static ExGrid.Data.JsonTableColumn.IsoDateFormats.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ExGrid.Data.JsonTableColumn.operator !=(ExGrid.Data.JsonTableColumn? left, ExGrid.Data.JsonTableColumn? right) -> bool
+static ExGrid.Data.JsonTableColumn.operator ==(ExGrid.Data.JsonTableColumn? left, ExGrid.Data.JsonTableColumn? right) -> bool
+static ExGrid.Data.JsonTableSchema.operator !=(ExGrid.Data.JsonTableSchema? left, ExGrid.Data.JsonTableSchema? right) -> bool
+static ExGrid.Data.JsonTableSchema.operator ==(ExGrid.Data.JsonTableSchema? left, ExGrid.Data.JsonTableSchema? right) -> bool
 static ExGrid.Data.RowFormula.Renamed(string! text, System.Func<string!, string!>! nameOf) -> string!
 static ExGrid.Data.RowFormula.TryRead(string! text, System.Func<string!, ExGrid.Data.RowFormulaColumn>! columnOf, out ExGrid.Data.RowFormula? formula, out string? reason) -> bool
 ~override ExGrid.Data.ExportProgress.Equals(object obj) -> bool
