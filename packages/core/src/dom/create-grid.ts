@@ -187,6 +187,10 @@ export interface GridHandle<Row> {
  * Draws a grid into `element`, which becomes its instance root (ADR-0350 section 16): the grid owns
  * everything inside it, and the element's own attributes it writes. A Framework Adapter renders the element
  * and hands the grid its props; nothing here assumes React's lifecycle or Blazor's.
+ *
+ * The element's `class` and inline `style` are among those: the grid writes both whole as it draws, so what stood in them
+ * before is gone, and `destroy` takes them away and does not put it back. Hand the grid an element of its own, and put a
+ * margin, a width or a class of yours on one around it.
  */
 export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>): GridHandle<Row> {
     const view = new GridView(element, options, browserReports);
