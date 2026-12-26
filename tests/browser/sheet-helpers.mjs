@@ -441,7 +441,8 @@ export function readClipboard(page) {
             }
             return result;
         } catch (error) {
-            if (error instanceof DOMException && error.name === 'InvalidStateError') {
+            // The clipboard was written between the two: a DOMException in Chromium, an exception of its own in Firefox.
+            if ((error instanceof DOMException && error.name === 'InvalidStateError') || error?.name === 'NS_ERROR_NOT_AVAILABLE') {
                 return {};
             }
             throw error;

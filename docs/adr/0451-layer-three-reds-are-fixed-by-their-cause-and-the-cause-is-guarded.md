@@ -552,6 +552,30 @@ that stood in the band for 213 ms scrolled three steps, the Hunt's own 360 pixel
 leaving in any run. The test now reads where the page stands once the steps taken before the leaving are painted, and asks that it stays there: green in
 16 slowed runs of 16, and red on a grid made deaf to the leaving, which ran on to the last row, at 9,336 pixels.
 
+## The queue's red and the engines' run of 2026-12-26
+
+**A double tap made as slowly as the machine** (`touch.spec.mjs`, RT-9, React host, Chrome, in the merge queue at 12:15 UTC): the editing dialog never came.
+The test tapped a cell twice at machine speed, and the grid takes two taps for a double tap when their events lie at most 350 ms apart (ADR-0700 section 4).
+Here it was red in 3 runs of 30, four at a time, and the taps of those three lay 525 to 595 ms apart: the second was aimed by reading where the cell stood, and
+that answer waited for a page that was painting the first tap and having its colours read (ADR-1010). How soon a finger taps again is the gesture, which the
+machine has no say in. A touch carries the time its sender gives it, so the tests' double tap (`doubleTap` in `touch.mjs`) now gives a finger's, the second press
+80 ms behind the first lift, however late the page takes it in: green in 60 runs, and in 24 at a quarter of the CPU. All eight double taps of `touch.spec.mjs` and
+`touch-blazor.spec.mjs` are made so.
+
+**The run of the browser engines** (51945295531, by hand at 12:06 UTC, on `main` at afb7564f9, the commit 0.7.0-rc.2 is cut from): 3,780 tests listed, one half in
+Playwright's WebKit 27.2 and one in its Firefox 162, and seven reds in five tests. All were the tests' own:
+
+1. **A page watched from after the key** (`large-copy.spec.mjs`, CP-38, WebKit): one share painted where the test wanted more than three, and none at all when it
+   was run again. The test asked for its watch and pressed the key without waiting for it. In WebKit the watch began 60 to 118 ms after the copy, when up to 70% of
+   the 200,000 cells were made; watched from before the key, the page paints six to eight shares. The test now waits for its watch. It asks for a share painted on
+   the way and no longer for a number of them, because how many there are says how fast the machine makes the copy.
+2. **The reading of colours is Chrome's and Edge's alone** (`text-contrast.spec.mjs`, UX-24, both engines, both its tests): the fixture puts it into the pages of Chromium
+   (ADR-1010), and the tests of that reading ran everywhere. They are skipped by name elsewhere.
+3. **Firefox has its own word for a clipboard that is being written** (`pivot-db.spec.mjs`, LV-28): a read that a write overlaps fails there as
+   `NS_ERROR_NOT_AVAILABLE`, 209 of 747 such reads, where Chromium says `InvalidStateError`. `readClipboard` takes both for "not yet", and its callers read again.
+4. **What stands in a `clipPath` has no box in Firefox** (`chart-motion.spec.mjs`, CH-146): the test measured there how far a chart is uncovered, and got nothing. It
+   measures a copy of the path in the drawing now, and the chart is uncovered as it is in Chrome.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

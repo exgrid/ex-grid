@@ -20,18 +20,16 @@ const middle = async (locator) => {
 };
 
 test('RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double tap lands goes into that edit whole and once, and a double tap on a cell that takes no write opens nothing @blazor', async ({ browser }) => {
-    const { context, page, grid, tap, errors } = await phone(browser, { width: 412, height: 839 });
+    const { context, page, grid, doubleTap, errors } = await phone(browser, { width: 412, height: 839 });
     try {
         await setRoundTrip(150);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         // A record's Kind takes no write (ADR-0520): two taps there open nothing, and the key typed after them lands
         // nowhere. What shows it is read after the next edit has been seen, as the keys are taken in order.
-        await tap(0, KIND);
-        await tap(0, KIND);
+        await doubleTap(0, KIND);
         await page.keyboard.type('x');
         // Line 4's Quantity, double tapped, and typed on at once: no wait for the dialog, nor for the circuit.
-        await tap(3, QUANTITY);
-        await tap(3, QUANTITY);
+        await doubleTap(3, QUANTITY);
         await page.keyboard.type('250');
         await page.keyboard.press('Enter');
         // A double tap edits the text that is there, as a double click does (ADR-0045 Q4): what was typed follows it.
@@ -49,11 +47,10 @@ test('RT-8 / ADR-0045 Q25: over a slow circuit, text typed the moment a double t
 });
 
 test('RT-13 / ADR-0700 section 9: on the MudBlazor Chrome, a double tap edits in a frame inside the screen, and its OK commits through .NET @blazor', async ({ browser }) => {
-    const { context, page, grid, tap, errors } = await phone(browser, { width: 412, height: 839 }, '/script-grid-mud');
+    const { context, page, grid, doubleTap, errors } = await phone(browser, { width: 412, height: 839 }, '/script-grid-mud');
     try {
         const TRADER = 1;
-        await tap(0, TRADER);
-        await tap(0, TRADER);
+        await doubleTap(0, TRADER);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         await expect(dialog).toBeVisible();
         await expect.poll(() => inVisualViewport(dialog)).toBe('inside');

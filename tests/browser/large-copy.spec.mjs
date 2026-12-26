@@ -31,21 +31,30 @@ async function open(page, rows) {
 }
 
 /** Copies, and answers each different line the notice was seen painted with, and the bar's length beside it, until it says
- * what became of the copy. Read in every frame the page paints. */
+ * what became of the copy. Read in every frame the page paints from before the key is pressed; what the notice still said of
+ * a copy before this one is left out. */
 async function copyWatched(page) {
-    const seen = grid(page).evaluate((root) => new Promise((resolve) => {
-        const lines = [];
-        const look = () => {
-            const said = root.querySelector('.ex-copy-notice-words')?.textContent;
-            const bar = root.querySelector('.ex-copy-bar-done')?.style.width;
-            if (said !== undefined && lines.at(-1)?.said !== said) lines.push({ said, bar });
-            if (said?.startsWith('Copying') === false) resolve(lines);
-            else requestAnimationFrame(look);
-        };
-        requestAnimationFrame(look);
+    // An object that holds the answer, which is here as soon as the page is watched: the answer alone would be waited for.
+    const watch = await grid(page).evaluateHandle((root) => ({
+        lines: new Promise((resolve) => {
+            const words = () => root.querySelector('.ex-copy-notice-words')?.textContent;
+            const lines = [];
+            let last = words();
+            const look = () => {
+                const said = words();
+                if (said !== last && said !== undefined) lines.push({ said, bar: root.querySelector('.ex-copy-bar-done')?.style.width });
+                if (said !== last && said?.startsWith('Copying') === false) {
+                    resolve(lines);
+                    return;
+                }
+                last = said;
+                requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+        }),
     }));
     await page.keyboard.press('Control+c');
-    return seen;
+    return watch.evaluate(({ lines }) => lines);
 }
 
 /** What `lines` said before the end, as shares of a hundred, each beside the bar's length. */
@@ -57,8 +66,9 @@ test('ADR-0980 CP-38, CP-39: a copy of 200,000 cells in hand is made while the p
     const lines = await copyWatched(page);
     expect(lines.at(-1).said).toBe('Copied 200,000 cells.');
     const told = shares(lines);
-    // Frames painted between two parts of the copy, each further than the one before, and the bar as long as its words say.
-    expect(told.length, JSON.stringify(told)).toBeGreaterThan(3);
+    // Frames painted between two parts of the copy: made in one go, it would go from no share to its end. How many there are says how
+    // fast the machine makes it. Each is further than the one before, and the bar as long as its words say.
+    expect(told.filter(({ share }) => share > 0), JSON.stringify(lines)).not.toEqual([]);
     expect(told.map(({ share }) => share)).toEqual(told.map(({ share }) => share).toSorted((a, b) => a - b));
     expect(told.at(-1).share).toBeLessThanOrEqual(99);
     for (const { share, bar } of told.filter((each) => each.share > 0)) expect(bar).toBe(`${share}%`);
