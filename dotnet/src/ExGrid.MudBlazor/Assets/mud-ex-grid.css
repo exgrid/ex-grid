@@ -86,14 +86,14 @@
     --ex-header-group-expanded-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'/%3E%3C/svg%3E");
     --ex-header-group-toggle-color: var(--mud-palette-action-default);
     /* The Change Highlight (ADR-0068): one colour, whichever way the value moved. The palette's
-       warning, a highlighter's amber, which is none of the colours above: not the selection's
-       primary, the Modified mark's info, or the tones' success and error. Translucent, so the
-       value reads through it. At 0.25, over MudBlazor's default surfaces, the default text keeps
-       8.3:1 in the light scheme and 4.5:1 in the dark one; 0.3 fell to 4.2:1 there. */
-    --ex-change-highlight-background: rgba(var(--mud-palette-warning-rgb), 0.25);
+       info, a blue in MudBlazor's own themes, as the core's default is: not the selection's primary,
+       nor the tones' success and error. The Modified mark is that colour too, whole and in a corner,
+       so it shows on the tint. Translucent, so the value reads through it: at 0.16, over MudBlazor's
+       default surfaces, the default text keeps 8.4:1 in the light scheme and 5.6:1 in the dark one. */
+    --ex-change-highlight-background: rgba(var(--mud-palette-info-rgb), 0.16);
     /* The Match Mark (ADR-0332 §4): the matches in view in the palette's secondary, and the current
        match in its tertiary, more strongly, so the two read apart and neither reads as the
-       selection's primary or the Change Highlight's warning. Translucent beneath the text, which
+       selection's primary or the Change Highlight's info. Translucent beneath the text, which
        keeps its colour. */
     --ex-match-mark-fill: rgba(var(--mud-palette-secondary-rgb), 0.22);
     --ex-match-mark-current-fill: rgba(var(--mud-palette-tertiary-rgb), 0.45);
