@@ -2011,8 +2011,10 @@ select.ex-filter-field { padding: 0; }
 .ex-popover-list { max-height: 240px; min-height: 48px; flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; }
 .ex-popover-actions { display: flex; gap: 4px; justify-content: flex-end; flex-shrink: 0; }
 /* "(Select All)" is a button with the checkbox role, because a native checkbox's mixed state
-   is a property only script can set (ADR-0009/0021). Its box is drawn from aria-checked. */
-.ex-popover .ex-select-all { padding-left: 0; background: none; border: 0; }
+   is a property only script can set (ADR-0009/0021). Its box is drawn from aria-checked. It stands
+   on the popover's own ground, so it takes the popover's own colour: a page that paints its buttons
+   by the element, white on a fill, would leave white letters here with no fill beneath them. */
+.ex-popover .ex-select-all { padding-left: 0; background: none; border: 0; color: inherit; }
 .ex-select-all::before { display: inline-block; width: 1.2em; }
 .ex-select-all[aria-checked="true"]::before { content: "\2611"; }
 .ex-select-all[aria-checked="false"]::before { content: "\2610"; }
@@ -2388,11 +2390,12 @@ textarea.ex-editor, .ex-editor textarea {
     justify-content: flex-start;
     align-items: center;
     text-align: left;
-    background: none;
     border: 0;
     padding: 2px var(--ex-cell-padding-x, 8px) 2px 0;
     cursor: pointer;
 }
+/* The ground and the colour together, above a page's own `button:hover`, so that neither stands without the other. */
+.ex-summary-menu > .ex-summary-menu-item { background: none; color: inherit; }
 .ex-summary-menu-tick { display: inline-block; width: 1.4em; text-align: center; }
 /* The live region (ADR-0033): visually hidden, present to assistive technology. The
    classic clip recipe rather than display:none, which would silence it entirely. */
