@@ -9,7 +9,8 @@ namespace ExGrid.Release.Tests;
 /// allows not to run, left out as Step 2 says. The samples are written in the shape xUnit v3's
 /// <c>--report-xunit-trx</c> gave on 2026-10-12, read from a real run of Step 1's command: an explicit test not
 /// asked for is <c>NotRunnable</c> with no output, a skip <c>NotExecuted</c> with its reason as <c>StdOut</c>, a
-/// failure <c>Failed</c> with an <c>ErrorInfo</c>, and the summary <c>Completed</c> whether a test failed or not.
+/// failure <c>Failed</c> with an <c>ErrorInfo</c>. The summary is as xUnit v3 4 wrote it on 2026-12-26: <c>Failed</c>
+/// where a test failed or an error is counted outside them, and <c>Completed</c> where neither is.
 /// </summary>
 public class SkipsTests
 {
@@ -18,10 +19,14 @@ public class SkipsTests
     /// <summary>One result as the TRX writes it: the test's full name, its outcome, and a skip's reason or a failure's message.</summary>
     private sealed record Result(string Test, string Outcome = "Passed", string? Output = null);
 
-    /// <summary>A TRX as xUnit v3 writes it, holding these results; <paramref name="total"/> and <paramref name="summary"/> as given, else as written.</summary>
-    private static string Trx(IEnumerable<Result> results, int? total = null, string summary = "Completed")
+    /// <summary>
+    /// A TRX as xUnit v3 writes it, holding these results and <paramref name="errors"/> counted outside them;
+    /// <paramref name="total"/> and <paramref name="summary"/> as given, else as written.
+    /// </summary>
+    private static string Trx(IEnumerable<Result> results, int? total = null, string? summary = null, int errors = 0)
     {
         var list = results.ToList();
+        summary ??= errors > 0 || list.Any(r => r.Outcome == "Failed") ? "Failed" : "Completed";
         var text = new StringBuilder();
         text.Append("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
         text.Append("<TestRun id=\"d37d0904-703b-426e-a0e4-fe9895e07f33\" name=\"akira@nix-shell-env 10/12/2026 23:19:52\" runUser=\"akira\" xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\">");
@@ -37,7 +42,7 @@ public class SkipsTests
         }
         text.Append("</Results><TestDefinitions /><TestEntries /><TestLists />");
         int Count(string outcome) => list.Count(r => r.Outcome == outcome);
-        text.Append($"<ResultSummary outcome=\"{summary}\"><Counters total=\"{total ?? list.Count}\" executed=\"{Count("Passed") + Count("Failed")}\" passed=\"{Count("Passed")}\" failed=\"{Count("Failed")}\" error=\"0\" timeout=\"0\" aborted=\"0\" inconclusive=\"0\" passedButRunAborted=\"0\" notRunnable=\"{Count("NotRunnable")}\" notExecuted=\"{Count("NotExecuted")}\" disconnected=\"0\" warning=\"0\" completed=\"0\" inProgress=\"0\" pending=\"0\" /></ResultSummary></TestRun>");
+        text.Append($"<ResultSummary outcome=\"{summary}\"><Counters total=\"{total ?? list.Count}\" executed=\"{Count("Passed") + Count("Failed")}\" passed=\"{Count("Passed")}\" failed=\"{Count("Failed")}\" error=\"{errors}\" timeout=\"0\" aborted=\"0\" inconclusive=\"0\" passedButRunAborted=\"0\" notRunnable=\"{Count("NotRunnable")}\" notExecuted=\"{Count("NotExecuted")}\" disconnected=\"0\" warning=\"0\" completed=\"0\" inProgress=\"0\" pending=\"0\" /></ResultSummary></TestRun>");
         return text.ToString();
     }
 
@@ -131,6 +136,18 @@ public class SkipsTests
         Assert.Contains("ExGrid.Tests.FocusTests.Tab_wraps (ExGrid.Tests) failed", Assert.Single(report.Refusals).Message);
     }
 
+    [Fact] // DoD §22 Step 2, CON-7: an exception no test observed fails its suite outside every test, which the .trx counts as an error
+    public void An_error_outside_every_test_is_refused()
+    {
+        var files = Run();
+        files[2] = files[2] with { Text = Trx([new("ExGrid.Tests.FocusTests.Enter_moves_down")], errors: 1) };
+
+        var report = Check(files);
+
+        Assert.Contains("ExGrid.Tests.trx's run counts 1 error outside its tests", Assert.Single(report.Refusals).Message);
+        Assert.DoesNotContain(report.Notices, n => n.StartsWith("Step 2:", StringComparison.Ordinal));
+    }
+
     [Theory] // DoD §22 Step 2: an outcome that is neither a pass nor a failure nor the two Step 2 allows is refused, never read as a pass
     [InlineData("Timeout")]
     [InlineData("Aborted")]
@@ -198,6 +215,8 @@ public class SkipsTests
         { Trx([new("ExGrid.Tests.FocusTests.Enter_moves_down")], total: 2), "holds 1 results, and its summary counts 2 tests" },
         { Trx([]), "holds no test" },
         { Trx([new("ExGrid.Tests.FocusTests.Enter_moves_down")], summary: "Aborted"), "run reads 'Aborted', not Completed" },
+        { Trx([new("ExGrid.Tests.FocusTests.Enter_moves_down")], summary: "Failed"), "run reads 'Failed', not Completed" },
+        { Trx([new("ExGrid.Tests.FocusTests.Enter_moves_down")]).Replace(" error=\"0\"", "", StringComparison.Ordinal), "has no result summary" },
     };
 
     [Theory] // DoD §22 Step 2: a .trx that cannot be read whole refuses the run, never passes it

@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Replaces xunit.v3's build guard (_XunitValidateBuild in xunit.v3.core.targets),
+  <!-- Replaces xunit.v3's build guard (_XunitValidateBuild in xunit.v3.core.mtp-v2.targets),
        which refuses to build a .NET test project unless it emits a native apphost.
        Both test projects here deliberately set UseAppHost=false, so what is kept below
        is the half of that guard which still applies.

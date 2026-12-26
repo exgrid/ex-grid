@@ -41,6 +41,20 @@ before, so nothing reaches `main` or a tag without layer 3 having run on it.)*
   ([ADR-0022](./0022-packages-target-net10-and-run-on-everything-newer.md)). *(Since 2026-09-25, when ADR-0022 moved the target to `net10.0`,
   the SDK's own runtime is the one they execute on, and no second runtime is installed.)* This is
   `dotnet test ExGrid.slnx`, the command the Definition of Done gates on, run with coverage on.
+  *(2026-12-26, with xunit.v3 4. **`dotnet test` drives Microsoft.Testing.Platform itself**, which `dotnet/global.json`
+  asks for (`test.runner`). Until then it ran the suites through VSTest's mode, and the platform's major 2, which
+  xunit.v3 4 stands on, refuses that mode under SDK 10 and later. A solution is named with `--solution`. The same
+  44,230 tests of the two targets were run before and after, on one machine: none failed, the same 20 did not run, it
+  took 219 seconds where it had taken 210, and the coverage read the same, 90.5% of lines and 86% of branches. Three
+  things are otherwise, and only the last says so by itself.
+  **Every assembly writes its reports into the one folder** `dotnet/TestResults/`, where a report replaces the last one
+  of its name. Read from there, CI's coverage would be one assembly's of forty-six, and Step 1 of the sign-off would
+  keep one project's results of twenty-three, each after a green run. Both ask for a folder for each assembly
+  (`--results-directory-layout per-module`), and CI stops where it holds fewer coverage reports than assemblies ran.
+  **A `--timeout` bounds the whole run**, where ASY-6 bounds each project: Step 1 gives it after a `--`, which hands it
+  to each assembly.
+  **A TRX's summary reads `Failed` where something failed**, in a test or outside every one, and counts the latter as
+  errors. That is how CON-7's watch for unobserved exceptions fails a suite, so the release tool reads it there.)*
 - **Layer 3 on the installed Chrome and Edge, headed**, under `xvfb`: the project's own
   `playwright.config.mjs`, both projects, unchanged. Headed matters for the reason ADR-0026
   gives: headless keeps overlay scrollbars on some platforms. A failure turns the run red.
