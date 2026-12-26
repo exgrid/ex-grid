@@ -568,7 +568,8 @@
             (<code>SheetEdit.Paste(block, targets)</code>), and pasted text some of whose fields carry an exact
             number (<code>SheetEdit.PasteText(fields, entries)</code>). Each is one step, and one change, so
             <code>RAND</code> draws once for it. <code>Workbook.Check(sheet, edit)</code> says whether an edit would be refused,
-            without doing it. <code>GetDisplay(address, width)</code> gives what the cell shows in a column so many characters wide:
+            without doing it. A paste, a fill or a text entered into ranges that would write more cells than one whole column holds,
+            1,048,576, is refused (<code>TooManyCells</code>), as it is <a href="exsheet#a-first-sheet">in the component</a>. <code>GetDisplay(address, width)</code> gives what the cell shows in a column so many characters wide:
             General rounds to fit, and any other format that does not fit is <code>####</code>.
         </p>
         <p>

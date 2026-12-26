@@ -597,6 +597,7 @@ ExSheet.Engine.SheetRefusalReason.MergeOverTable = 25 -> ExSheet.Engine.SheetRef
 ExSheet.Engine.SheetRefusalReason.MergeWouldDiscard = 21 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.TooManyCells = 26 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.ShownDataBar
 ExSheet.Engine.ShownDataBar.<Clone>$() -> ExSheet.Engine.ShownDataBar!
 ExSheet.Engine.ShownDataBar.Axis.get -> double?

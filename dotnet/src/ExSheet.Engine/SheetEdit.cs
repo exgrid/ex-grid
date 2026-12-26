@@ -360,21 +360,22 @@ public abstract class SheetEdit
     {
         ArgumentNullException.ThrowIfNull(block);
         var refusal = Sheet.OffSheet(origin, block.RowCount, block.ColumnCount);
-        return Wired(new PasteEdit(block, refusal,
-            refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : [], [origin]),
+        CellRange[] ranges = refusal is null ? [new CellRange(origin, new CellAddress(origin.Row + block.RowCount - 1, origin.Column + block.ColumnCount - 1))] : [];
+        return Wired(PastedOver(ranges, () => new PasteEdit(block, refusal, ranges, [origin])),
             json => WritePaste(json, block, at => at.WriteString("at", origin.ToString())));
     }
 
     /// <summary>
     /// A block pasted over <paramref name="target"/>, repeated to fill it as Excel repeats a paste
-    /// over a selection that is a whole multiple of the block's size.
+    /// over a selection that is a whole multiple of the block's size. A target of more cells than one whole
+    /// column holds is refused (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">The target is not a whole multiple of the block in both directions.</exception>
     public static SheetEdit Paste(SheetBlock block, CellRange target)
     {
         ArgumentNullException.ThrowIfNull(block);
         CheckWholeMultiple(block, target, nameof(target));
-        return Wired(new PasteEdit(block, null, [target], [.. Tiles(block, target)]),
+        return Wired(PastedOver([target], () => new PasteEdit(block, null, [target], [.. Tiles(block, target)])),
             json => WritePaste(json, block, at => at.WriteString("at", SheetWire.RangeText(target))));
     }
 
@@ -384,7 +385,8 @@ public abstract class SheetEdit
     /// that is a whole multiple of it takes it repeated, as <see cref="Paste(SheetBlock, CellRange)"/>
     /// repeats it. A paste onto a Selection of several ranges is one step on the undo stack, and one
     /// change, however many ranges it writes (ADR-0180). A cell two ranges share is written once, with
-    /// what the later range gives it.
+    /// what the later range gives it. Ranges of more cells together than one whole column holds are refused
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">There is no range, or one is not a whole multiple of the block in both directions.</exception>
     public static SheetEdit Paste(SheetBlock block, IEnumerable<CellRange> targets)
@@ -394,13 +396,17 @@ public abstract class SheetEdit
         var ranges = targets.ToList();
         if (ranges.Count == 0) throw new ArgumentException("There is no range to paste over.", nameof(targets));
         foreach (var target in ranges) CheckWholeMultiple(block, target, nameof(targets));
-        return Wired(new PasteEdit(block, null, ranges, [.. ranges.SelectMany(target => Tiles(block, target))]), json => WritePaste(json, block, at =>
+        return Wired(PastedOver(ranges, () => new PasteEdit(block, null, ranges, [.. ranges.SelectMany(target => Tiles(block, target))])), json => WritePaste(json, block, at =>
         {
             at.WriteStartArray("at");
             foreach (var target in ranges) at.WriteStringValue(SheetWire.RangeText(target));
             at.WriteEndArray();
         }));
     }
+
+    // The paste over `ranges`, or its refusal: judged before a cell or a copy of the block is listed (ADR-0050 item 10).
+    private static SheetEdit PastedOver(IReadOnlyList<CellRange> ranges, Func<SheetEdit> paste) =>
+        CellsWritten.Refusal("Pasting over", ranges) is { } tooMany ? new RefusedEdit(tooMany) : paste();
 
     private static void WritePaste(Utf8JsonWriter json, SheetBlock block, Action<Utf8JsonWriter> at)
     {
@@ -516,7 +522,9 @@ public abstract class SheetEdit
     /// numbers continue as Excel's linear trend, a single date goes on by day, a single number in a
     /// line of a fill from whole columns or whole rows goes on by one, and any other single number,
     /// text without a pattern, booleans, Error Values and blanks are copied. Any other pattern is
-    /// refused (<see cref="SheetRefusalReason.FillPatternNotSupported"/>), never filled with copies;
+    /// refused (<see cref="SheetRefusalReason.FillPatternNotSupported"/>), never filled with copies, and so is a
+    /// fill that would write more cells than one whole column holds, a line that holds nothing not counted
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>);
     /// <see cref="Sheet.Check"/> says so before anything is written.
     /// </summary>
     public static SheetEdit Fill(CellRange source, CellRange target, FillDirection direction)
@@ -531,7 +539,8 @@ public abstract class SheetEdit
     /// as a copy of it, repeated — Formulas with their relative References shifted, constants as
     /// they are, Cell Formats with them — and never as a series. Where the fill handle
     /// continues a date or two numbers, or refuses <c>Item 1</c>, the keys copy, as Excel's do.
-    /// Only a target that does not extend the source along one axis is refused.
+    /// Only a target that does not extend the source along one axis is refused, and one of too many
+    /// cells, as <see cref="Fill"/> refuses it.
     /// </summary>
     public static SheetEdit FillCopy(CellRange source, CellRange target, FillDirection direction)
     {
@@ -603,7 +612,8 @@ public abstract class SheetEdit
     /// stay, and a Reference shifted off the Sheet is <c>#REF!</c>. Anything else is entered into
     /// every cell as typed. No Cell Format is copied from <paramref name="enteredAt"/>; each
     /// cell takes what typing implies for it, as Excel's Ctrl+Enter does. Overlapping ranges write
-    /// their shared cells once.
+    /// their shared cells once, and ranges of more cells together than one whole column holds are refused
+    /// (<see cref="SheetRefusalReason.TooManyCells"/>; ADR-0050).
     /// </summary>
     /// <exception cref="ArgumentException">There is no target, or <paramref name="enteredAt"/> lies outside every target.</exception>
     /// <exception cref="FormulaSyntaxException">Thrown when the edit is done: the text is a Formula that cannot be read; nothing changes.</exception>
@@ -617,8 +627,7 @@ public abstract class SheetEdit
         {
             throw new ArgumentException($"{enteredAt} is not inside any target range.", nameof(enteredAt));
         }
-        var cells = ranges.SelectMany(range => range.Cells()).Distinct().ToList();
-        return Wired(new CellsEdit(cells, sheet => sheet.EnterInto(cells, enteredAt, typed), FocusFirst(ranges, enteredAt), written: [enteredAt]), json =>
+        return Wired(CellsWritten.Refusal("Entering into", ranges) is { } tooMany ? new RefusedEdit(tooMany) : Entered(), json =>
         {
             json.WriteStartObject("enterInto");
             SheetWire.WriteRanges(json, "targets", ranges);
@@ -626,6 +635,12 @@ public abstract class SheetEdit
             json.WriteString("typed", typed);
             json.WriteEndObject();
         });
+
+        SheetEdit Entered()
+        {
+            var cells = ranges.SelectMany(range => range.Cells()).Distinct().ToList();
+            return new CellsEdit(cells, sheet => sheet.EnterInto(cells, enteredAt, typed), FocusFirst(ranges, enteredAt), written: [enteredAt]);
+        }
     }
 
     /// <summary>

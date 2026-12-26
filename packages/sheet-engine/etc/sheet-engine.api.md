@@ -1843,12 +1843,16 @@ export abstract class SheetEdit {
     static insertSheet(name?: string, before?: boolean): SheetEdit;
     static mergeCells(ranges: Iterable<CellRange>, options?: MergeOptions): SheetEdit;
     // @internal
+    static readonly mostCells: number;
+    // @internal
     get movesCells(): boolean;
     static moveSheet(index: number): SheetEdit;
     static paste(block: SheetBlock, at: CellAddress | CellRange | Iterable<CellRange>): SheetEdit;
     static pasteFields(fields: Iterable<TypedCell>, entries?: Iterable<EntryOfCell>): SheetEdit;
     // @internal
     static pasteOverRuns(block: SheetBlock, targets: Iterable<readonly CellRange[]>): SheetEdit;
+    // @internal
+    static pastesTooMany(ranges: readonly CellRange[]): SheetRefusal | undefined;
     static pasteText(fields: readonly (readonly string[])[], origin: CellAddress): SheetEdit;
     // @internal
     get ranges(): readonly CellRange[];
@@ -1894,7 +1898,7 @@ export class SheetRefusal {
 }
 
 // @public
-export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows' | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell';
+export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows' | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell' | 'tooManyCells';
 
 // @public
 export class SheetRefusedError extends Error {

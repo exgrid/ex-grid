@@ -89,7 +89,7 @@ export class SheetView implements SheetHost {
     options: SheetOptions;
     words: SheetWords;
     destroyed = false;
-    readonly notice: SheetNotice = new SheetNotice();
+    readonly notice: SheetNotice = new SheetNotice(() => this.selectionNow);
     readonly refusals: SheetRefusals = new SheetRefusals(this);
     readonly failures: FunctionFailures = new FunctionFailures(this);
 
@@ -541,7 +541,7 @@ export class SheetView implements SheetHost {
         this.panels.endMovedFrom(selection);
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
-        this.notice.passed();
+        this.notice.passed(selection);
     }
 
     readonly onEditingChanged = (open: boolean): void => {

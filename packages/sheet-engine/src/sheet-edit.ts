@@ -3,6 +3,7 @@ import { CellAddress } from './cell-address';
 import { horizontalAlignments, type HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
+import { mostCellsWritten, tooManyCells } from './cells-written';
 import type { ConditionalFormat } from './conditional-format';
 import { Annotations, annotationsAfterPaste, checkedAnnotation, type AnnotatedCell, type CellAnnotation } from './annotation';
 import { withoutOverlaps, type DataValidation } from './data-validation';
@@ -34,6 +35,14 @@ export abstract class SheetEdit {
     /** @internal */
     protected constructor() {
         // Only this module's edits derive from it, as C#'s private protected constructor allows.
+    }
+
+    /** The most cells an edit given ranges writes, as many as one whole column holds (ADR-0050 item 10). @internal */
+    static readonly mostCells: number = mostCellsWritten;
+
+    /** Why a paste over `ranges` is refused before what it writes is listed: they hold more than `mostCells` together. @internal */
+    static pastesTooMany(ranges: readonly CellRange[]): SheetRefusal | undefined {
+        return tooManyCells('Pasting over', ranges);
     }
 
     /** Text typed into one cell, read under the Sheet's culture (`Sheet.enter`). */
@@ -159,7 +168,7 @@ export abstract class SheetEdit {
      *
      * The Merged Cells the block was copied with are merged again wherever it lands, in place of those there, and a block of
      * one cell goes into the Merged Cells it is pasted over (ADR-0877); a range that would cut one is refused
-     * (`cutsMergedCell`).
+     * (`cutsMergedCell`). So are ranges of more cells together than one whole column holds, 1,048,576 (`tooManyCells`; ADR-0050).
      *
      * Throws when there is no range, or a range is not a whole multiple of the block in both directions.
      */
@@ -167,17 +176,18 @@ export abstract class SheetEdit {
         if (at instanceof CellAddress) {
             // The edge is the Sheet's own, Excel's or the Workbook's size (ADR-0460), so it is asked of the Sheet the paste is done on.
             const fits = SheetSize.excel.holds(at, block.rowCount, block.columnCount);
-            const corner = [{ source: block.source, origin: at }];
-            return new PasteEdit(block, at, fits ? [[new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))]] : [], corner);
+            const ranges = fits ? [new CellRange(at, new CellAddress(at.row + block.rowCount - 1, at.column + block.columnCount - 1))] : [];
+            const tooMany = SheetEdit.pastesTooMany(ranges);
+            return tooMany === undefined ? new PasteEdit(block, at, fits ? [ranges] : [], [{ source: block.source, origin: at }]) : new RefusedEdit(tooMany);
         }
         if (at instanceof CellRange) {
             checkWholeMultiple(block, at);
-            return PasteEdit.over(block, [[at]]);
+            return pastedOver(block, [[at]]);
         }
         const ranges = [...at];
         if (ranges.length === 0) throw new RangeError('There is no range to paste over.');
         for (const target of ranges) checkWholeMultiple(block, target);
-        return PasteEdit.over(block, ranges.map(range => [range]));
+        return pastedOver(block, ranges.map(range => [range]));
     }
 
     /**
@@ -198,7 +208,7 @@ export abstract class SheetEdit {
                 throw new RangeError(`A target of ${String(rows)} row(s) is not a whole multiple of a ${String(block.rowCount)} × ${String(block.columnCount)} block.`);
             }
         }
-        return PasteEdit.over(block, each, true);
+        return pastedOver(block, each, true);
     }
 
     /**
@@ -244,7 +254,8 @@ export abstract class SheetEdit {
      * new cells alone or as the whole extended range. Formulas are copied with their References shifted, two or more
      * numbers continue as Excel's linear trend, a single date goes on by day, a single number in a line of a fill from
      * whole columns or whole rows goes on by one, and any other single number, text without a pattern, booleans, Error
-     * Values and blanks are copied. Any other pattern is refused (`fillPatternNotSupported`), never filled with copies;
+     * Values and blanks are copied. Any other pattern is refused (`fillPatternNotSupported`), never filled with copies, and so is
+     * a fill that would write more cells than one whole column holds, a line that holds nothing not counted (`tooManyCells`; ADR-0050);
      * `Workbook.check` says so before anything is written.
      */
     static fill(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit {
@@ -255,7 +266,7 @@ export abstract class SheetEdit {
     /**
      * Excel's fill keys, Ctrl+D and Ctrl+R (ADR-0035; ADR-0050, item 5, 2026-09-28): `target` extends `source` in
      * `direction` as a copy of it, repeated, and never as a series. Only a target that does not extend the source along
-     * one axis is refused.
+     * one axis is refused, and one of too many cells, as `fill` refuses it.
      */
     static fillCopy(source: CellRange, target: CellRange, direction: FillDirection): SheetEdit {
         if (!fillDirections.includes(direction)) throw new RangeError(`Not a fill direction: ${direction}.`);
@@ -291,13 +302,15 @@ export abstract class SheetEdit {
      * `enteredAt`, written into every cell of `targets` as one operation. A Formula is written as entered in
      * `enteredAt`, and into every other cell with its relative References shifted by that cell's offset from it, by the
      * rule `fillCopy` shifts them, and into the first cell of a Merged Cell (ADR-0877). Anything else is entered into every cell as typed. Overlapping ranges write their
-     * shared cells once. Throws when there is no target, or `enteredAt` lies outside every target; doing it throws a
+     * shared cells once, and ranges of more cells together than one whole column holds are refused (`tooManyCells`; ADR-0050). Throws when there is no target, or `enteredAt` lies outside every target; doing it throws a
      * FormulaSyntaxError for a Formula that cannot be read, and nothing changes.
      */
     static enterInto(targets: Iterable<CellRange>, enteredAt: CellAddress, typed: string): SheetEdit {
         const ranges = [...targets];
         if (ranges.length === 0) throw new RangeError('There is no cell to enter into.');
         if (!ranges.some(range => range.contains(enteredAt))) throw new RangeError(`${enteredAt.toString()} is not inside any target range.`);
+        const tooMany = tooManyCells('Entering into', ranges);
+        if (tooMany !== undefined) return new RefusedEdit(tooMany);
         const seen = new Set<number>();
         const cells: CellAddress[] = [];
         for (const range of ranges) {
@@ -586,6 +599,12 @@ export abstract class SheetEdit {
         }
         return bottom < 0 ? [] : [new CellRange(new CellAddress(top, left), new CellAddress(bottom, right))];
     }
+}
+
+// `block` over `targets`, or its refusal: judged before a cell or a copy of the block is listed (ADR-0050 item 10).
+function pastedOver(block: SheetBlock, targets: readonly (readonly CellRange[])[], leavesOut = false): SheetEdit {
+    const tooMany = SheetEdit.pastesTooMany(targets.flat());
+    return tooMany === undefined ? PasteEdit.over(block, targets, leavesOut) : new RefusedEdit(tooMany);
 }
 
 function checkWholeMultiple(block: SheetBlock, target: CellRange): void {

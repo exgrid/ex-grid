@@ -1,0 +1,54 @@
+{
+  "about": "How many cells an edit given ranges may write (ADR-0050 item 10's note of 2026-12-26): as many as one whole column holds, a cell two ranges hold counted once. That a paste, a fill and a Ctrl+Enter are held to it is in clipboard.json and fill.json; the edge itself is asked here, where nothing is written.",
+  "kind": "sheetCalls",
+  "cases": [
+    {
+      "name": "ADR-0050 item 10: one whole column is not too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "B1:B1048576"}]],
+      "is": false
+    },
+    {
+      "name": "ADR-0050 item 10: 64 whole rows hold as many cells as a column, and are not too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "A1:XFD64"}]],
+      "is": false
+    },
+    {
+      "name": "ADR-0050 item 10: one cell more is too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "B1:B1048576"}, {"range": "C1"}]],
+      "is": true
+    },
+    {
+      "name": "ADR-0050 item 10: the whole Sheet is too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "A1:XFD1048576"}]],
+      "is": true
+    },
+    {
+      "name": "ADR-0050 item 10: a cell two ranges hold is one cell, so a column selected with cells of it is not too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "B1:B1048576"}, {"range": "B7:B9"}, {"range": "B9:B1048576"}]],
+      "is": false
+    },
+    {
+      "name": "ADR-0050 item 10: ranges that cross share only the cells where they cross",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "A5:C5"}, {"range": "B1:B1048576"}]],
+      "is": true
+    },
+    {
+      "name": "ADR-0050 item 10: ranges that overlap, given in any order, are counted by the cells they cover",
+      "call": "CellsWritten.areTooMany",
+      "args": [[{"range": "C3:D400"}, {"range": "B2:XFC60"}, {"range": "A1:XFD62"}, {"range": "A1:B62"}]],
+      "is": false
+    },
+    {
+      "name": "ADR-0050 item 10: no range is not too many",
+      "call": "CellsWritten.areTooMany",
+      "args": [[]],
+      "is": false
+    }
+  ]
+}
