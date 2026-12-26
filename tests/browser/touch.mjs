@@ -31,7 +31,7 @@ export async function phone(browser, viewport = { width: 800, height: 900 }, pat
     const grid = page.locator('.ex-grid').first();
     await expect(grid.locator('.ex-row').first()).toBeVisible();
     const cdp = await context.newCDPSession(page);
-    const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point === undefined ? [] : [point] });
+    const touch = (type, point, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point === undefined ? [] : [point], timestamp });
     // The middle of a cell, read where it stands now: a tap is aimed where the user sees the cell.
     const centre = async (row, column) => {
         const cellBox = await grid.locator(`[id$='r${row}c${column}']`).boundingBox();
@@ -42,6 +42,17 @@ export async function phone(browser, viewport = { width: 800, height: 900 }, pat
         await touch('touchStart', point);
         await touch('touchEnd');
     };
+    // A double tap, its events saying when a finger made them: the second press 80 ms behind the first lift. The grid takes
+    // two taps for one gesture by those times (ADR-0700 section 4). Between two taps sent one after the other the page paints
+    // and is read for its colours, which took a slow machine longer than the grid gives a finger.
+    const doubleTap = async (row, column) => {
+        const point = await centre(row, column);
+        const lifted = Date.now() / 1000;
+        await touch('touchStart', point, lifted - 0.16);
+        await touch('touchEnd', undefined, lifted - 0.12);
+        await touch('touchStart', point, lifted - 0.04);
+        await touch('touchEnd', undefined, lifted);
+    };
     // A long press: the contact is held until the menu it raises stands, then lifted. Nothing waits a set time; the
     // grid's own long-press time is what the menu waits for.
     const longPress = async (row, column) => {
@@ -50,5 +61,5 @@ export async function phone(browser, viewport = { width: 800, height: 900 }, pat
         await expect(grid.locator(':scope > .ex-popover[role=menu]')).toBeVisible();
         await touch('touchEnd');
     };
-    return { context, page, grid, tap, longPress, centre, touch, errors };
+    return { context, page, grid, tap, doubleTap, longPress, centre, touch, errors };
 }

@@ -12,6 +12,7 @@ const lines = (page) => {
 };
 
 test.describe('text whose letters are left to the page', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'the reading is put into the pages of Chrome and Edge alone (newContext in fixtures.mjs)');
     test.use({ expectedErrors: [UNREADABLE] });
 
     test('UX-24 / ADR-1010: white letters a page gives every button are named, on the ground a popover paints @behaviour', async ({ page }) => {

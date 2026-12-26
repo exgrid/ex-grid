@@ -13,15 +13,14 @@ const KIND = 1;
 const QUANTITY = 3;
 
 test('RT-2 / ADR-0700 section 4: a tap selects its cell and the field it focuses asks for no software keyboard; a double tap edits @behaviour', async ({ browser }) => {
-    const { context, page, grid, tap, errors } = await phone(browser);
+    const { context, page, grid, tap, doubleTap, errors } = await phone(browser);
     try {
         await tap(2, QUANTITY);
         await expectActiveDescendant(grid, /r2c3$/u);
         const field = grid.locator('input.ex-key-field');
         await expect(field).toBeFocused();
         await expect(field).toHaveAttribute('inputmode', 'none');
-        await tap(3, QUANTITY);
-        await tap(3, QUANTITY);
+        await doubleTap(3, QUANTITY);
         const editor = grid.locator('.ex-editor');
         await expect(editor).toBeFocused();
         await expect(editor).not.toHaveAttribute('inputmode', 'none');
@@ -161,10 +160,9 @@ test('ADR-0045 Q11 / ADR-0262: on a phone narrower than the grid, a long press\'
 
 test('RT-7 / ADR-0045 Q11: on a phone, a double tap edits in a dialog inside the screen, and its OK commits what was typed @behaviour', async ({ browser }) => {
     const width = 412;
-    const { context, page, grid, tap, errors } = await phone(browser, { width, height: 839 });
+    const { context, page, grid, doubleTap, errors } = await phone(browser, { width, height: 839 });
     try {
-        await tap(3, QUANTITY);
-        await tap(3, QUANTITY);
+        await doubleTap(3, QUANTITY);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         await expect(dialog).toBeVisible();
         // Named by its cell, with the field focused and asking for the keyboard, and its two buttons.
@@ -321,7 +319,7 @@ test('RT-6 / ADR-0700 section 11: on a Sheet, Fill from a long press previews un
 // Choosing a Reference by touch (ADR-0045 Q14/Q21, ADR-0700 section 12): the editing dialog's Select cells, a tap and the
 // outline's handle, Done and Cancel, on a Sheet, as only a browser's touches, focus and Formulas show them.
 test('RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and handle inside the same edit; Done goes back to it, Cancel puts its text back @behaviour', async ({ browser }) => {
-    const { context, page, grid, tap, centre, touch, errors } = await phone(browser, undefined, '/sheet');
+    const { context, page, grid, tap, doubleTap, centre, touch, errors } = await phone(browser, undefined, '/sheet');
     const middle = async (locator) => {
         const box = await locator.boundingBox();
         return { x: Math.round(box.x + (box.width / 2)), y: Math.round(box.y + (box.height / 2)) };
@@ -333,8 +331,7 @@ test('RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and han
     const cell = (row, column) => grid.locator(`[id$='-r${row}c${column}']`);
     try {
         const amounts = await grid.evaluate(root => [1, 2, 3].map(row => Number(root.querySelector(`[id$='-r${row}c3']`)?.textContent)));
-        await tap(1, 4);
-        await tap(1, 4);
+        await doubleTap(1, 4);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         const field = dialog.locator('input.ex-editor');
         await expect(field).toBeFocused();
@@ -365,8 +362,7 @@ test('RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and han
         await expect(dialog).toHaveCount(0);
         await expect(cell(1, 4)).toHaveText(String(amounts.reduce((sum, amount) => sum + amount, 0)));
         // Cancel puts back the text the stage began with, and the edit goes on.
-        await tap(2, 4);
-        await tap(2, 4);
+        await doubleTap(2, 4);
         await expect(field).toBeFocused();
         await page.keyboard.type('=');
         await press(dialog.getByRole('button', { name: 'Select cells', exact: true }));
@@ -386,7 +382,7 @@ test('RT-9 / ADR-0700 section 12: on a Sheet, Select cells points by tap and han
 });
 
 test('RT-9 / ADR-0058: Select cells reaches another grid of the Pointing Scope, a tap there writing what reads its row by key @behaviour', async ({ browser }) => {
-    const { context, page, grid, tap, touch, errors } = await phone(browser, { width: 1000, height: 900 }, '/pointing');
+    const { context, page, grid, doubleTap, touch, errors } = await phone(browser, { width: 1000, height: 900 }, '/pointing');
     const middle = async (locator) => {
         const box = await locator.boundingBox();
         return { x: Math.round(box.x + (box.width / 2)), y: Math.round(box.y + (box.height / 2)) };
@@ -396,8 +392,7 @@ test('RT-9 / ADR-0058: Select cells reaches another grid of the Pointing Scope, 
         await touch('touchEnd');
     };
     try {
-        await tap(2, 1);
-        await tap(2, 1);
+        await doubleTap(2, 1);
         const dialog = grid.locator(':scope > .ex-edit-dialog[role=dialog]');
         const field = dialog.locator('input.ex-editor');
         await expect(field).toBeFocused();

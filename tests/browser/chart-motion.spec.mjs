@@ -97,10 +97,14 @@ test.describe('with the page\'s clock held', () => {
         await expect(page.locator('#whole .ex-chart-series .ex-chart-path')).toBeVisible();
         await page.clock.runFor(620);
         const [opened, whole] = [await lined(page, page.locator('#opened')), await lined(page, page.locator('#whole'))];
-        // How far across the plot it is uncovered, by the clip the chart has.
+        // How far across the plot it is uncovered, by the clip the chart has, measured on a copy of it in the drawing: in Firefox what stands in a clipPath has no box.
         const edge = await page.locator('#opened').evaluate((section) => {
             const svg = section.querySelector('.ex-chart-svg');
-            return svg.getBoundingClientRect().left + svg.querySelector('clipPath path').getBBox().width - section.querySelector('.ex-chart-hit').getBoundingClientRect().left;
+            const clip = svg.querySelector('clipPath path').cloneNode();
+            svg.append(clip);
+            const across = clip.getBBox().width;
+            clip.remove();
+            return svg.getBoundingClientRect().left + across - section.querySelector('.ex-chart-hit').getBoundingClientRect().left;
         });
         expect(edge).toBeGreaterThan(100);
         expect(edge).toBeLessThan(whole.at(-1) - 100);
