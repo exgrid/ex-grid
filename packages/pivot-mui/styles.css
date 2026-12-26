@@ -94,7 +94,7 @@
 .mui-ex-pivot-format-number { flex: 1 1 64px; min-width: 0; }
 .mui-ex-pivot-format-colour { flex: none; width: 44px; height: 30px; padding: 1px 2px; box-sizing: border-box; }
 /* Calculated Field… (ADR-0914): each formula beside its name, the fields a press puts into one, and the buttons. */
-.mui-ex-pivot-calculated-says { opacity: 0.75; font-weight: 400; }
+.mui-ex-pivot-calculated-says { color: color-mix(in srgb, currentColor 82%, transparent); font-weight: 400; }
 .mui-ex-pivot-calculated-inserts { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow-y: auto; }
 .mui-ex-pivot-calculated-inserts .mui-ex-pivot-calculated-insert { flex: none; min-width: 0; padding: 0 6px; text-transform: none; }
 .mui-ex-pivot-calculated-commands { display: flex; gap: 6px; }

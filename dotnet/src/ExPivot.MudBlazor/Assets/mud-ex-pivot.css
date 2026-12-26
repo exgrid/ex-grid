@@ -269,7 +269,7 @@
     margin: 0;
 }
 /* Calculated Field… (ADR-0914): each formula beside its name, the fields a press puts into one, and the buttons. */
-.mud-ex-pivot-calculated-says { opacity: 0.75; font-weight: 400; }
+.mud-ex-pivot-calculated-says { color: color-mix(in srgb, currentColor 82%, transparent); font-weight: 400; }
 .mud-ex-pivot-calculated-button.mud-ex-pivot-calculated-button { text-transform: none; }
 .mud-ex-pivot-calculated-inserts { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow-y: auto; }
 .mud-ex-pivot-calculated-inserts .mud-ex-pivot-calculated-insert { flex: none; min-width: 0; padding: 0 6px; text-transform: none; }

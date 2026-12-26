@@ -236,7 +236,7 @@ function MantineCalculatedField({ context }: { readonly context: PivotCalculated
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(Text<'div'>, { size, fw: 600 }, view.title),
         createElement('div', { role: 'group', 'aria-label': view.fieldsLabel, className: 'mantine-ex-pivot-format-rules' },
-            view.fields.length === 0 ? createElement(Text<'div'>, { size, c: 'dimmed' }, view.none) : null,
+            view.fields.length === 0 ? createElement(Text<'div'>, { size, c: QUIET }, view.none) : null,
             ...view.fields.map(field => createElement(Button<'button'>, {
                 key: field.name, type: 'button', size, variant: field.selected ? 'light' : 'subtle', justify: 'flex-start', 'aria-pressed': field.selected,
                 className: 'mantine-ex-pivot-format-rule', onClick: () => { context.select(field.name); }, ...claimsClick,
@@ -257,7 +257,7 @@ function MantineCalculatedField({ context }: { readonly context: PivotCalculated
                     else context.insert(field.name, box.selectionStart, box.selectionEnd);
                 },
             }, field.label)))),
-        createElement(Text<'div'>, { size, c: 'dimmed' }, view.note),
+        createElement(Text<'div'>, { size, c: QUIET }, view.note),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         createElement('div', { className: 'mantine-ex-pivot-calculated-commands' }, ...view.commands.map(command => createElement(Button<'button'>, {
             key: command.id, type: 'button', size, variant: 'default', 'aria-disabled': !command.enabled, onClick: () => { context.press(command.id); }, ...claimsClick,

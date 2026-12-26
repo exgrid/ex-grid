@@ -454,7 +454,7 @@
 .ex-pivot-colour { flex: none; width: 40px; height: 24px; padding: 1px 2px; box-sizing: border-box; }
 /* Calculated Field… under the fields, and its panel: a formula, the fields a press puts into it, and its buttons (ADR-0914). */
 .ex-pivot-calculated-button { font: inherit; padding: 2px 6px; }
-.ex-pivot-calculated-says { color: var(--ex-pivot-muted-color, GrayText); font-weight: 400; }
+.ex-pivot-calculated-says { color: var(--ex-pivot-muted-color, color-mix(in srgb, CanvasText 70%, Canvas)); font-weight: 400; }
 .ex-pivot-calculated-formula { resize: vertical; }
 .ex-pivot-calculated-inserts { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow: auto; }
 .ex-pivot-calculated-insert { flex: none; max-width: 100%; padding: 1px 6px; font: inherit; overflow-wrap: anywhere; text-align: start; }
