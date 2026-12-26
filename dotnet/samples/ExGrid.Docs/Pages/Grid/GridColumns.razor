@@ -39,7 +39,10 @@
                 number. Round it in your row, as the Blotter does its change, <code>Math.Round(last / close - 1, 6)</code>.
             </li>
             <li>
-                <strong><code>align</code> and <code>headerAlign</code></strong> override the type's alignment.
+                <strong><code>align</code></strong> overrides the type's alignment of the cells: numbers and dates stand
+                right, text and booleans left. A header is text, so it stands left over figures too, as in Excel, until
+                <strong><code>headerAlign</code></strong> says otherwise. In React a header with no <code>headerAlign</code>
+                follows an <code>align</code> you give.
             </li>
             <li>
                 <strong><code>tone</code> says what a value means</strong> — <code>CellTone.Positive</code> or

@@ -146,8 +146,9 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly width?: GridColumnWidth;
     /** How the column's cells align; by their type unless given (ADR-0006). */
     readonly align?: CellAlign;
-    /** How the column's header aligns; as its cells unless given. A Sheet centres its column letters over cells
-     * that align each by its own kind (ADR-0050, item 7). */
+    /** How the column's header aligns; by the `align` given for its cells unless given itself. With neither, and with
+     * `auto`, it stands left whatever the column's type: a header is text, and Excel leaves one left over figures
+     * (ADR-0016). A Sheet centres its column letters over cells that align each by its own kind (ADR-0050, item 7). */
     readonly headerAlign?: CellAlign;
     /**
      * Whether the column's text wraps onto as many lines as it takes in the column's width, and its rows grow to show them
