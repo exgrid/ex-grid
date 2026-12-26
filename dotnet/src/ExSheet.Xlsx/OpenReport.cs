@@ -217,6 +217,13 @@ public enum NotCarriedKind
     /// a built-in whose code the file does not spell out.
     /// </summary>
     NumberFormat,
+
+    /// <summary>
+    /// The workbook's macros (ADR-1005): the file opens without them, and saving writes none. The buttons that ran them are
+    /// <see cref="PicturesAndCharts"/>, and a Formula that calls a function written in VBA is among
+    /// <see cref="OpenReport.UnsupportedFunctions"/>.
+    /// </summary>
+    Macros,
 }
 
 /// <summary>One thing the file held that was not carried (ADR-0330 §4).</summary>

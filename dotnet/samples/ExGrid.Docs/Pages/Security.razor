@@ -134,6 +134,23 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Excel files from outside">
+        <p>
+            An <code>.xlsx</code> or <code>.xlsm</code> file your users open may come from anyone. The packages read it
+            themselves, and nothing in it runs:
+        </p>
+        <ul>
+            <li><strong>A macro is never run, read or kept.</strong> The reader sees that the file holds a VBA project and does not
+                open it. The Open Report says so, and a file saved from the Workbook holds none
+                (<MudLink Href="exsheet/xlsx#workbooks-with-macros">Workbooks with macros</MudLink>).</li>
+            <li><strong>Nothing outside the file is fetched</strong>: a link to another workbook, a query or an address in it is
+                not followed.</li>
+            <li><strong>A small file cannot grow without end.</strong> What a file may expand to, and how many cells it may
+                hold, is bounded, and a file past a bound is refused by name
+                (<MudLink Href="exsheet/xlsx">Open and save .xlsx</MudLink>).</li>
+        </ul>
+    </DocsSection>
+
     <DocsSection Title="The rest of a review">
         <p>
             A vulnerability is reported privately: through GitHub's

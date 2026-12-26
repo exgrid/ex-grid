@@ -70,7 +70,13 @@
                 and says why. <a href="exsheet/xlsx#cells-exsheet-cannot-read">Cells ExSheet cannot read</a>, below.
             </li>
             <li>
-                <b>Refused by name, and nothing opens</b>: a file that is not a plain <code>.xlsx</code>, a cell that holds
+                <b>A workbook with macros opens without them.</b> An <code>.xlsm</code> (or <code>.xltm</code>) opens as the
+                same file saved as <code>.xlsx</code> would: <a href="exsheet/xlsx#workbooks-with-macros">Workbooks with
+                macros</a>, below.
+            </li>
+            <li>
+                <b>Refused by name, and nothing opens</b>: a file that is no workbook of these kinds (an <code>.xls</code>, an
+                <code>.xlsb</code>, an add-in), a cell that holds
                 no Value a file may hold, and a file past the read's limits. The <code>XlsxOpenException</code> names the
                 Sheet, the cell and what it held. One refusal
                 is the runtime's: .NET 11 checks each zip entry's checksum as it is read, so a file with a part that
@@ -222,6 +228,34 @@
         <DocsExample Builtin="typeof(UnreadCells)" Mud="typeof(UnreadCellsMud)" Files="@(["Examples/Sheet/QuoteFile.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Workbooks with macros">
+        <p>
+            An <code>.xlsm</code> opens with its Sheets, Values and Formulas, and without its macros. ExSheet runs no
+            macro and keeps none: the part of the file that holds them is never opened.
+        </p>
+        <ul>
+            <li>
+                <b>The Open Report says so</b>, with the kind <code>Macros</code> (<code>'macros'</code> in TypeScript), so your
+                page can tell the user before they save over a file that still has them. A page that takes no such file reads
+                <code>XlsxReader.HasMacros</code> (<code>hasMacros</code> on what <code>openXlsx</code> answers).
+            </li>
+            <li>
+                <b>Saving writes an <code>.xlsx</code></b>, whatever was opened. Give the saved file a name that ends in
+                <code>.xlsx</code>: Excel refuses to open one named <code>.xlsm</code> that holds no macro-enabled workbook.
+            </li>
+            <li>
+                <b>A Formula that calls a function written in VBA</b> shows <code>#NAME?</code>, and the Open Report lists its
+                cell among the unsupported functions. Declare a
+                <a href="exsheet/functions#functions-of-your-own">function of your own</a> under the same name, and the cell
+                computes with it.
+            </li>
+            <li>
+                <b>A button that ran a macro</b> is a drawing, which is not carried, and is listed as one. An add-in
+                (<code>.xlam</code>) holds functions for other workbooks and is refused by name.
+            </li>
+        </ul>
+    </DocsSection>
+
     <DocsSection Title="Opening a file in the Sheet">
         <p>
             <code>OpenAsync(read)</code> replaces the Workbook with the document <code>read</code> answers, and takes
@@ -345,7 +379,7 @@
 
     <DocsSection Title="Example">
         <p>
-            Open an <code>.xlsx</code> of your own, or save this claim and open what you saved. The Example keeps the
+            Open an <code>.xlsx</code> or an <code>.xlsm</code> of your own, or save this claim and open what you saved. The Example keeps the
             saved file in a link you click to download, since a WebAssembly page cannot start a download by itself
             without a script. The link carries the file in its address, and a browser takes at most 2 MB there
             (2,097,152 characters, about 1.5 MB of file): a larger saved file is said and given no link, never cut

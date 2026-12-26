@@ -13,9 +13,12 @@ file layer of the Ex family's `.xlsx` support: ExSheet maps a workbook to its ow
   as `OpenAsync` reads them, then each worksheet — so a browser application keeps painting while a
   large file is read.
 - **A file it cannot read faithfully is refused by name**, and nothing of it is read: not a zip,
-  a workbook with macros (`.xlsm`), a binary workbook (`.xlsb`), an Excel 97–2003 workbook
+  an Excel add-in (`.xlam`), a binary workbook (`.xlsb`), an Excel 97–2003 workbook
   (`.xls`), an encrypted workbook, Strict Open XML, a part that declares a DTD, a part that is not
   well-formed, and a file past the size or cell-count limit.
+
+- **A workbook with macros (`.xlsm`, `.xltm`) is read without them.** Its VBA project is never
+  opened; `HasMacros` says that the file holds one.
 
 > **`ExGrid.Data.Xlsx` ships beside `ExGrid.Data`, at the same version.** While the version is
 > `0.x`, the API may change from one version to the next; each version's

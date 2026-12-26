@@ -1,5 +1,6 @@
 #nullable enable
 ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.NotCarriedKind.Macros = 38 -> ExSheet.Xlsx.NotCarriedKind
 ExSheet.Xlsx.XlsxOpenOptions
 ExSheet.Xlsx.XlsxOpenOptions.CustomFunctions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 ExSheet.Xlsx.XlsxOpenOptions.CustomFunctions.init -> void

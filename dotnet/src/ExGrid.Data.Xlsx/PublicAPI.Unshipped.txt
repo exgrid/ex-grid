@@ -422,6 +422,7 @@ ExGrid.Data.Xlsx.XlsxPerson.ProviderId.init -> void
 ExGrid.Data.Xlsx.XlsxPerson.UserId.get -> string?
 ExGrid.Data.Xlsx.XlsxPerson.UserId.init -> void
 ExGrid.Data.Xlsx.XlsxPerson.XlsxPerson(string! Name, string? UserId = null, string? ProviderId = null) -> void
+ExGrid.Data.Xlsx.XlsxReader.HasMacros.get -> bool
 ExGrid.Data.Xlsx.XlsxReader.ReadComments(int index) -> ExGrid.Data.Xlsx.XlsxCommentsRead!
 ExGrid.Data.Xlsx.XlsxPivotTable
 ExGrid.Data.Xlsx.XlsxPivotTable.<Clone>$() -> ExGrid.Data.Xlsx.XlsxPivotTable!

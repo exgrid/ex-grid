@@ -31,6 +31,11 @@ export const pivotCacheType = `${relationshipsNamespace}/pivotCacheDefinition`;
 
 export const workbookContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 export const templateContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
+/** A workbook, or a template of one, that may hold macros (`.xlsm`, `.xltm`): its other parts are a plain workbook's (ADR-1005). */
+export const macroWorkbookContent = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+export const macroTemplateContent = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
+/** An Excel add-in (`.xlam`). */
+export const addInContent = 'application/vnd.ms-excel.addin.macroEnabled.main+xml';
 export const binaryContent = 'application/vnd.ms-excel.sheet.binary.macroEnabled.main';
 export const worksheetContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
 export const sharedStringsContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml';

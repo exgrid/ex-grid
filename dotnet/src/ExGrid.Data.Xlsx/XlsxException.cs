@@ -9,7 +9,10 @@ public enum XlsxRefusal
     /// <summary>A zip package, but not a spreadsheet: it has no workbook part (a <c>.docx</c>, a <c>.pptx</c>, any other zip).</summary>
     NotAWorkbook,
 
-    /// <summary>A workbook with macros (<c>.xlsm</c>, <c>.xltm</c>, <c>.xlam</c>): its content types name a macro-enabled workbook or a VBA project.</summary>
+    /// <summary>
+    /// An Excel add-in (<c>.xlam</c>), which holds macros for other workbooks to use. A workbook that holds macros
+    /// (<c>.xlsm</c>, <c>.xltm</c>) is read without them (<see cref="XlsxReader.HasMacros"/>, ADR-1005).
+    /// </summary>
     MacroEnabled,
 
     /// <summary>A binary workbook (<c>.xlsb</c>).</summary>

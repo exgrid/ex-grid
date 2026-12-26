@@ -218,6 +218,8 @@ public static class XlsxWorkbookReader
         {
             var parts = reader.Parts.ToList();
             bool Has(string folder) => parts.Any(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
+            if (reader.HasMacros)
+                notCarried.Add(new(NotCarriedKind.Macros, null, null, "The workbook holds macros (VBA). They are not carried: none runs here, and saving writes none."));
             if (Has("xl/pivotTables/"))
                 notCarried.Add(new(NotCarriedKind.PivotTables, null, null, "The workbook holds PivotTables: the cells they show are carried as constants, the PivotTables are not."));
             if (Has("xl/externalLinks/"))

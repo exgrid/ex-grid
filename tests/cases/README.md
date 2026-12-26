@@ -817,7 +817,8 @@ block type) and `"lie": {"part", "declared"}` (that part's uncompressed size dec
 
 Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missing one `null`, or an object of the aspects held:
 `workbook` (`part`, `sheets` with each one's `name`, `sheetId`, `visibility`, `part` and `kind`, `activeSheet`, `date1904`,
-`definedNames` with each one's `name`, `text`, `localSheet` and `hidden`, `hasTheme`, and `parts` in ordinal order);
+`definedNames` with each one's `name`, `text`, `localSheet` and `hidden`, `hasTheme`, `hasMacros` where the workbook holds any
+(ADR-1005), and `parts` in ordinal order);
 `sharedStrings`, each `[text, rich]`; `styles` (`numberFormats` by id, `fonts`, `fills`, `borders`, `cellFormats`,
 `indexedColors`), where a key at its default is left out and a colour is `{kind, value, tint, resolved}`, `resolved` being what
 the workbook's theme and palette paint it; `theme`, the scheme's twelve colours; `sheets`, each `null` for a sheet that holds no

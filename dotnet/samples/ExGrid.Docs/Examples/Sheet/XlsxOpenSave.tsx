@@ -75,7 +75,7 @@ export default function XlsxOpenSave(): ReactElement {
     return (
         <>
             <div className="bar">
-                <label>Open an .xlsx <input type="file" accept=".xlsx" onChange={event => { void open(event); }} /></label>
+                <label>Open an .xlsx or .xlsm <input type="file" accept=".xlsx,.xlsm" onChange={event => { void open(event); }} /></label>
                 <button type="button" onClick={() => { void save(); }}>Save as .xlsx</button>
                 {saved !== undefined && <a href={saved} download="workbook.xlsx">Download workbook.xlsx</a>}
                 <span>{said}</span>

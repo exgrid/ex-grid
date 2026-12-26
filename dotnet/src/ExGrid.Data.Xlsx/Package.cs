@@ -32,6 +32,15 @@ internal static class Names
 
     public const string WorkbookContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     public const string TemplateContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
+    /// <summary>A workbook that may hold macros (<c>.xlsm</c>): its other parts are a plain workbook's (ADR-1005).</summary>
+    public const string MacroWorkbookContent = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
+
+    /// <summary>A template that may hold macros (<c>.xltm</c>).</summary>
+    public const string MacroTemplateContent = "application/vnd.ms-excel.template.macroEnabled.main+xml";
+
+    /// <summary>An Excel add-in (<c>.xlam</c>).</summary>
+    public const string AddInContent = "application/vnd.ms-excel.addin.macroEnabled.main+xml";
+
     public const string BinaryContent = "application/vnd.ms-excel.sheet.binary.macroEnabled.main";
     public const string WorksheetContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
     public const string SharedStringsContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml";

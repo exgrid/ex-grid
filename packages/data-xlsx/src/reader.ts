@@ -9,7 +9,7 @@ import type { XlsxCommentsRead } from './comments';
 import { readComments } from './comments-read';
 import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowHeightRun, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility, XlsxTableRead } from './model';
 import {
-    binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
+    addInContent, binaryContent, drawingNamespace, macroTemplateContent, macroWorkbookContent, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
 } from './names';
 import { classifyOle, isOle, isZip, Package } from './package';
@@ -94,6 +94,9 @@ export interface XlsxReader {
     readonly theme: XlsxTheme;
     /** Whether the package has a theme part of its own. */
     readonly hasTheme: boolean;
+    /** Whether the file holds macros: a VBA project, as an `.xlsm` does. It is never opened, run or handed on; the workbook is
+     * read as it would be saved without it (ADR-1005). */
+    readonly hasMacros: boolean;
     /** Every part the package holds, by name, as `xl/comments1.xml`: what else it holds than what is read. */
     readonly parts: readonly string[];
     /** The cells read so far, every worksheet counted. */
@@ -144,6 +147,8 @@ class WorkbookReader implements XlsxReader {
     readonly theme: XlsxTheme;
     /** Whether the package has a theme part of its own. */
     readonly hasTheme: boolean;
+    /** Whether the file holds macros, which are never opened, run or handed on (ADR-1005). */
+    readonly hasMacros: boolean;
     /** The worksheets' uncompressed bytes, as the zip declares them. */
     readonly sheetBytes: number;
 
@@ -159,6 +164,7 @@ class WorkbookReader implements XlsxReader {
         this.styles = read.styles.styles;
         this.theme = read.theme;
         this.hasTheme = read.hasTheme;
+        this.hasMacros = read.hasMacros;
         this.#dynamicArrayMetadata = read.dynamicArrayMetadata;
         this.sheetBytes = read.sheets.reduce((sum, s) => (s.part === null ? sum : sum + pkg.lengthOf(s.part)), 0);
         const progress = (sheet: number): XlsxProgress => ({
@@ -375,6 +381,7 @@ export function openXlsx(file: Uint8Array | ArrayBuffer | Blob, options?: XlsxRe
 
 interface WorkbookRead {
     readonly part: string;
+    readonly hasMacros: boolean;
     readonly sheets: readonly XlsxSheetInfo[];
     readonly active: number;
     readonly date1904: boolean;
@@ -387,7 +394,7 @@ interface WorkbookRead {
 }
 
 async function readWorkbookParts(pkg: Package): Promise<WorkbookRead> {
-    const part = await workbookPartOf(pkg);
+    const { part, hasMacros } = await workbookPartOf(pkg);
     const rels = await relationships(pkg, part);
     const { sheets, active, date1904, names } = await readWorkbook(pkg, part, rels);
     const target = (type: string): string | undefined => {
@@ -398,7 +405,7 @@ async function readWorkbookParts(pkg: Package): Promise<WorkbookRead> {
     const themePart = target(themeType);
     const metadataPart = target(sheetMetadataType);
     return {
-        part, sheets, active, date1904, names,
+        part, hasMacros, sheets, active, date1904, names,
         styles: stylesPart === undefined ? noStyles : await readStyles(pkg, stylesPart),
         theme: themePart === undefined ? XlsxTheme.office : await readTheme(pkg, themePart),
         hasTheme: themePart !== undefined,
@@ -417,10 +424,11 @@ function extensionOf(name: string): string {
     return dot < 0 || dot < name.lastIndexOf('/') ? '' : name.slice(dot + 1);
 }
 
-/** The workbook part, from the content types and the package's relationships; refused by name when the package is not
- * a plain transitional workbook. */
-async function workbookPartOf(pkg: Package): Promise<string> {
+/** The workbook part, from the content types and the package's relationships, and whether the package holds macros beside it;
+ * refused by name when the package is not a transitional workbook. */
+async function workbookPartOf(pkg: Package): Promise<{ readonly part: string; readonly hasMacros: boolean }> {
     const { defaults, overrides } = await readContentTypes(pkg);
+    const contentTypeOf = (name: string): string => overrides.get(foldCase(name)) ?? defaults.get(foldCase(extensionOf(name))) ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- ExGrid.Data.Xlsx: a part with no content type is one of none, and a document of none is refused below by that absence
     const root = await relationships(pkg, '');
     let office: Relationship | undefined;
     for (const r of root.values()) {
@@ -435,21 +443,21 @@ async function workbookPartOf(pkg: Package): Promise<string> {
     }
     if (office.type.startsWith(strictPrefix)) throw strict();
     const part = office.target;
-    const contentType = overrides.get(foldCase(part)) ?? defaults.get(foldCase(extensionOf(part))) ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- ExGrid.Data.Xlsx: a document with no content type is refused below by that absence
+    const contentType = contentTypeOf(part);
     if (contentType === binaryContent || foldCase(part).endsWith('.bin')) {
         throw new XlsxError('binary', 'The file is an Excel Binary Workbook (.xlsb), not an .xlsx. Save it from Excel as an Excel Workbook (.xlsx).', { part });
     }
-    if (foldCase(contentType).includes(foldCase('macroEnabled')) || [...overrides.values(), ...defaults.values()].includes(vbaProjectContent)) {
-        throw new XlsxError('macroEnabled',
-            'The file is a workbook with macros (.xlsm), which is not read. Save it from Excel as an Excel Workbook (.xlsx), which leaves the macros out.', { part });
+    if (contentType === addInContent) {
+        throw new XlsxError('macroEnabled', 'The file is an Excel add-in (.xlam), which holds macros for other workbooks to use, and is not read.', { part });
     }
-    if (contentType !== workbookContent && contentType !== templateContent) {
+    if (contentType !== workbookContent && contentType !== templateContent && contentType !== macroWorkbookContent && contentType !== macroTemplateContent) {
         throw new XlsxError('notAWorkbook', contentType === ''
             ? "The package's document has no content type, so it is not an .xlsx."
             : `The package's document is '${contentType}', not a workbook: the file is not an .xlsx.`, { part });
     }
     if (!pkg.has(part)) throw new XlsxError('malformed', 'The package names a workbook part it does not hold.', { part });
-    return part;
+    // Only that the VBA project is there is looked at: the part itself is never opened (ADR-1005).
+    return { part, hasMacros: pkg.partNames.some(name => contentTypeOf(name) === vbaProjectContent) };
 }
 
 /** The content types: the defaults by extension and the overrides by part, each keyed in any case. */

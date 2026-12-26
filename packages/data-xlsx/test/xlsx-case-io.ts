@@ -40,6 +40,8 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                 definedNames: reader.definedNames.map(n => ({ name: n.name, text: n.text, localSheet: n.localSheet, hidden: n.hidden })),
                 hasTheme: reader.hasTheme,
                 parts: [...reader.parts].toSorted(),
+                // Only where the file holds macros, so that the cases written before ADR-1005 stand as they are.
+                ...(reader.hasMacros ? { hasMacros: true } : {}),
             };
         }
         if (holds.includes('sharedStrings')) {
