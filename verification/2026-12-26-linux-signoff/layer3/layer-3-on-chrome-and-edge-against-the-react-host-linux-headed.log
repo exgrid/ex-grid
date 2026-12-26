@@ -1,0 +1,196 @@
+﻿2026-12-26T14:10:49.0317825Z Current runner version: '2.338.2'
+2026-12-26T14:10:49.0334216Z ##[group]Runner Image Provisioner
+2026-12-26T14:10:49.0334769Z Hosted Compute Agent
+2026-12-26T14:10:49.0335202Z Version: 20261111.635
+2026-12-26T14:10:49.0335581Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-26T14:10:49.0336056Z Build Date: 2026-11-11T01:49:01Z
+2026-12-26T14:10:49.0336462Z Worker ID: {6b0979df-8fc9-4919-80e7-2f72cefd33bf}
+2026-12-26T14:10:49.0336903Z Region: centralus
+2026-12-26T14:10:49.0337560Z Cloud: Azure
+2026-12-26T14:10:49.0337887Z ##[endgroup]
+2026-12-26T14:10:49.0338613Z ##[group]Operating System
+2026-12-26T14:10:49.0339019Z Ubuntu
+2026-12-26T14:10:49.0339363Z 24.04.5
+2026-12-26T14:10:49.0339691Z LTS
+2026-12-26T14:10:49.0340147Z ##[endgroup]
+2026-12-26T14:10:49.0340492Z ##[group]Runner Image
+2026-12-26T14:10:49.0340892Z Image: ubuntu-24.04
+2026-12-26T14:10:49.0341265Z Version: 20261129.29.1
+2026-12-26T14:10:49.0342019Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-26T14:10:49.0342834Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-26T14:10:49.0343440Z ##[endgroup]
+2026-12-26T14:10:49.0344164Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T14:10:49.0345425Z Actions: read
+2026-12-26T14:10:49.0345767Z Contents: read
+2026-12-26T14:10:49.0346136Z Metadata: read
+2026-12-26T14:10:49.0346518Z PullRequests: read
+2026-12-26T14:10:49.0346860Z ##[endgroup]
+2026-12-26T14:10:49.0348354Z Secret source: Actions
+2026-12-26T14:10:49.0348900Z Cache mode: write
+2026-12-26T14:10:49.0349385Z Prepare workflow directory
+2026-12-26T14:10:49.0698020Z Prepare all required actions
+2026-12-26T14:10:49.0742025Z Getting action download info
+2026-12-26T14:10:49.4145127Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-26T14:10:49.4966991Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-26T14:10:49.6519125Z Uses: exgrid/ex-grid/.github/workflows/ci.yml@refs/tags/v0.7.0-rc.2 (afb7564f98606bd9f9ce5d84d365669fe737fad8)
+2026-12-26T14:10:49.6522205Z ##[group] Inputs
+2026-12-26T14:10:49.6522490Z   version: 0.7.0-rc.2
+2026-12-26T14:10:49.6522929Z   long: true
+2026-12-26T14:10:49.6523158Z ##[endgroup]
+2026-12-26T14:10:49.6523595Z Complete job name: Every layer, and the packages / Layer 3 on Chrome and Edge against the React host (Linux, headed)
+2026-12-26T14:10:49.6950281Z ##[group]Run jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"${RESULTS}" | sort
+2026-12-26T14:10:49.6950862Z [36;1mjq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"${RESULTS}" | sort[0m
+2026-12-26T14:10:49.6951261Z [36;1mmust='["changes"]'[0m
+2026-12-26T14:10:49.6951742Z [36;1mif [ "${REST}" != false ]; then must=$(jq -c '. + ["tests", "script-core", "npm-packages", "package", "mcp"]' <<<"${must}"); fi[0m
+2026-12-26T14:10:49.6952359Z [36;1mif [ "${LAYER3}" != false ]; then must=$(jq -c '. + ["hosts", "browser"]' <<<"${must}"); fi[0m
+2026-12-26T14:10:49.6952877Z [36;1mfailed=$(jq -r --argjson must "${must}" 'to_entries[] | .key as $job[0m
+2026-12-26T14:10:49.6953431Z [36;1m  | select(.value.result != "success" and (.value.result != "skipped" or ($must | index($job) != null)))[0m
+2026-12-26T14:10:49.6953933Z [36;1m  | "\($job): \(.value.result)"' <<<"${RESULTS}")[0m
+2026-12-26T14:10:49.6954264Z [36;1mif [ -n "${failed}" ]; then[0m
+2026-12-26T14:10:49.6954649Z [36;1m  while IFS= read -r job; do echo "::error::${job}"; done <<<"${failed}"[0m
+2026-12-26T14:10:49.6955221Z [36;1m  # GitHub's macOS machines are short of what is asked of them since November 2026 (ADR-0920 section 3). The[0m
+2026-12-26T14:10:49.6955830Z [36;1m  # job is `abandoned` here and "cancelled" on its page and in the API (run 51658107360).[0m
+2026-12-26T14:10:49.6956298Z [36;1m  if grep -q ': abandoned$' <<<"${failed}"; then[0m
+2026-12-26T14:10:49.6956873Z [36;1m    echo "::notice::An abandoned job never got a machine from GitHub. Re-running the failed jobs runs it and this verdict alone."[0m
+2026-12-26T14:10:49.6957575Z [36;1m  fi[0m
+2026-12-26T14:10:49.6957799Z [36;1m  exit 1[0m
+2026-12-26T14:10:49.6958023Z [36;1mfi[0m
+2026-12-26T14:10:49.6993336Z shell: /usr/bin/bash -e {0}
+2026-12-26T14:10:49.6993691Z env:
+2026-12-26T14:10:49.6993918Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T14:10:49.6994192Z   DOTNET_NOLOGO: 1
+2026-12-26T14:10:49.6994423Z   LONG_RUN: true
+2026-12-26T14:10:49.6994655Z   COVERAGE: false
+2026-12-26T14:10:49.6994897Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T14:10:49.6995255Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T14:10:49.7000072Z   RESULTS: {
+  "changes": {
+    "result": "success",
+    "outputs": {
+      "layer3": "true",
+      "browsers": "[\"chrome\",\"msedge\"]",
+      "shards": "[{\"host\":\"react\",\"shard\":1,\"shards\":3,\"weights\":\"438:363:329\"},{\"host\":\"react\",\"shard\":2,\"shards\":3,\"weights\":\"438:363:329\"},{\"host\":\"react\",\"shard\":3,\"shards\":3,\"weights\":\"438:363:329\"},{\"host\":\"wasm\",\"shard\":1,\"shards\":4,\"weights\":\"176:211:200:261\"},{\"host\":\"wasm\",\"shard\":2,\"shards\":4,\"weights\":\"176:211:200:261\"},{\"host\":\"wasm\",\"shard\":3,\"shards\":4,\"weights\":\"176:211:200:261\"},{\"host\":\"wasm\",\"shard\":4,\"shards\":4,\"weights\":\"176:211:200:261\"},{\"host\":\"server\",\"shard\":1,\"shards\":5,\"weights\":\"137:97:231:182:201\"},{\"host\":\"server\",\"shard\":2,\"shards\":5,\"weights\":\"137:97:231:182:201\"},{\"host\":\"server\",\"shard\":3,\"shards\":5,\"weights\":\"137:97:231:182:201\"},{\"host\":\"server\",\"shard\":4,\"shards\":5,\"weights\":\"137:97:231:182:201\"},{\"host\":\"server\",\"shard\":5,\"shards\":5,\"weights\":\"137:97:231:182:201\"}]",
+      "halves": "[\"packages\",\"samples\"]",
+      "tree": "2a7abdff153031da66a9cfecf23a34058746e6d6",
+      "rest": "true"
+    }
+  },
+  "tests": {
+    "result": "success",
+    "outputs": {}
+  },
+  "script-core": {
+    "result": "success",
+    "outputs": {}
+  },
+  "npm-packages": {
+    "result": "success",
+    "outputs": {}
+  },
+  "package": {
+    "result": "success",
+    "outputs": {}
+  },
+  "mcp": {
+    "result": "success",
+    "outputs": {}
+  },
+  "hosts": {
+    "result": "success",
+    "outputs": {}
+  },
+  "browser": {
+    "result": "success",
+    "outputs": {}
+  },
+  "browser-repeat": {
+    "result": "skipped",
+    "outputs": {}
+  },
+  "windows-desktop": {
+    "result": "success",
+    "outputs": {}
+  },
+  "windows-ime": {
+    "result": "success",
+    "outputs": {}
+  },
+  "macos-desktop": {
+    "result": "success",
+    "outputs": {}
+  },
+  "mudblazor-floor-hosts": {
+    "result": "success",
+    "outputs": {
+      "range": "[9.6.0,10.0.0)"
+    }
+  },
+  "mudblazor-floor": {
+    "result": "success",
+    "outputs": {}
+  },
+  "mudblazor-range": {
+    "result": "success",
+    "outputs": {}
+  }
+}
+2026-12-26T14:10:49.7004839Z   REST: true
+2026-12-26T14:10:49.7005131Z   LAYER3: true
+2026-12-26T14:10:49.7005360Z ##[endgroup]
+2026-12-26T14:10:49.7117206Z skipped	browser-repeat
+2026-12-26T14:10:49.7117541Z success	browser
+2026-12-26T14:10:49.7117784Z success	changes
+2026-12-26T14:10:49.7118003Z success	hosts
+2026-12-26T14:10:49.7118227Z success	macos-desktop
+2026-12-26T14:10:49.7118465Z success	mcp
+2026-12-26T14:10:49.7118685Z success	mudblazor-floor
+2026-12-26T14:10:49.7118940Z success	mudblazor-floor-hosts
+2026-12-26T14:10:49.7119205Z success	mudblazor-range
+2026-12-26T14:10:49.7119582Z success	npm-packages
+2026-12-26T14:10:49.7120117Z success	package
+2026-12-26T14:10:49.7120356Z success	script-core
+2026-12-26T14:10:49.7120585Z success	tests
+2026-12-26T14:10:49.7120809Z success	windows-desktop
+2026-12-26T14:10:49.7121053Z success	windows-ime
+2026-12-26T14:10:49.7257227Z ##[group]Run echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
+2026-12-26T14:10:49.7257848Z [36;1mecho "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt[0m
+2026-12-26T14:10:49.7286277Z shell: /usr/bin/bash -e {0}
+2026-12-26T14:10:49.7286524Z env:
+2026-12-26T14:10:49.7286739Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T14:10:49.7287116Z   DOTNET_NOLOGO: 1
+2026-12-26T14:10:49.7287339Z   LONG_RUN: true
+2026-12-26T14:10:49.7287557Z   COVERAGE: false
+2026-12-26T14:10:49.7287793Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T14:10:49.7288068Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T14:10:49.7288323Z ##[endgroup]
+2026-12-26T14:10:49.7397843Z ##[group]Run actions/upload-artifact@v7
+2026-12-26T14:10:49.7398154Z with:
+2026-12-26T14:10:49.7398424Z   name: judged-2a7abdff153031da66a9cfecf23a34058746e6d6
+2026-12-26T14:10:49.7398747Z   path: judged.txt
+2026-12-26T14:10:49.7398971Z   overwrite: true
+2026-12-26T14:10:49.7399197Z   retention-days: 3
+2026-12-26T14:10:49.7399429Z   if-no-files-found: warn
+2026-12-26T14:10:49.7399676Z   compression-level: 6
+2026-12-26T14:10:49.7400171Z   include-hidden-files: false
+2026-12-26T14:10:49.7400561Z   archive: true
+2026-12-26T14:10:49.7400906Z env:
+2026-12-26T14:10:49.7401198Z   DOTNET_CLI_TELEMETRY_OPTOUT: 1
+2026-12-26T14:10:49.7401456Z   DOTNET_NOLOGO: 1
+2026-12-26T14:10:49.7401688Z   LONG_RUN: true
+2026-12-26T14:10:49.7401905Z   COVERAGE: false
+2026-12-26T14:10:49.7402140Z   GIT_HTTP_LOW_SPEED_LIMIT: 1000000
+2026-12-26T14:10:49.7402411Z   GIT_HTTP_LOW_SPEED_TIME: 20
+2026-12-26T14:10:49.7402664Z ##[endgroup]
+2026-12-26T14:10:49.9940679Z With the provided path, there will be 1 file uploaded
+2026-12-26T14:10:50.1671601Z Artifact name is valid!
+2026-12-26T14:10:50.1672141Z Root directory input is valid!
+2026-12-26T14:10:50.4214839Z Uploading artifact: judged-2a7abdff153031da66a9cfecf23a34058746e6d6.zip
+2026-12-26T14:10:50.4237807Z Beginning upload of artifact content to blob storage
+2026-12-26T14:10:50.5711955Z Uploaded bytes 191
+2026-12-26T14:10:50.6085491Z Finished uploading artifact content to blob storage!
+2026-12-26T14:10:50.6087043Z SHA256 digest of uploaded artifact is 61a32a5206761c01c70d8a06547af623b651d5a782170f80da3406268295596b
+2026-12-26T14:10:50.6088180Z Finalizing artifact upload
+2026-12-26T14:10:50.9927513Z Artifact judged-2a7abdff153031da66a9cfecf23a34058746e6d6 successfully finalized. Artifact ID 17916566458
+2026-12-26T14:10:50.9928997Z Artifact judged-2a7abdff153031da66a9cfecf23a34058746e6d6 has been successfully uploaded! Final size is 191 bytes. Artifact ID is 17916566458
+2026-12-26T14:10:50.9930340Z Artifact download URL: https://github.com/exgrid/ex-grid/actions/runs/51956203801/artifacts/17916566458
+2026-12-26T14:10:51.0123392Z Cleaning up orphan processes

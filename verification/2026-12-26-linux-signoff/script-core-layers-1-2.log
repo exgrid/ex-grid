@@ -1,0 +1,179 @@
+node v26.12.1, dotnet 11.0.100-rc.1.26425.128
+
+> ex-grid@0.0.0 typecheck
+> npm run typecheck -w packages && npm run typecheck -w starters/create && npm run typecheck -w samples/ExBoard.Chat
+
+
+> @ex-grid/data@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/data-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/core@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-engine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-chart@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-engine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-xlsx@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/pivot-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/chart-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board-react@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/board-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-blazor@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-mantine@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/sheet-mui@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/mcp@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @ex-grid/create@0.0.0-dev typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> exboard-chat@0.0.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> ex-grid@0.0.0 lint
+> node tools/lint/check.mjs
+
+
+> ex-grid@0.0.0 test
+> vitest run --config tools/test/vitest.config.mjs && node --test tools/scripts/judged-by.test.mjs
+
+
+ RUN  v5.1.2 /home/claude/ex-grid
+
+
+ Test Files  406 passed (406)
+      Tests  26052 passed | 1 skipped (26053)
+   Start at  12:10:24
+   Duration  177.89s (tests 62%, import 22%, environment 8%, transform 7%)
+
+    Isolate  406 workers spawned · ~266ms startup each (spawn + environment, per file)
+             at least ~26.76s faster with isolate: false — reuses workers across files instead of one per file
+
+✔ ADR-0920: a stack is judged once in the queue, at its top, and not at all where a run has judged the top already (22.169766ms)
+✔ ADR-0920: nothing of a stack reaches main where its top is red (5.934613ms)
+✔ ADR-0920: a stack of which one conflicts with what is in front of it is red at once, and says which one and where (109.258895ms)
+✔ ADR-0920: whether a pull request merges is asked of git as the queue asks it: what it changes over the one under it (193.266552ms)
+✔ ADR-0920: where one of a stack is taken out, those under it reach main only if one of them was judged for all (398.162942ms)
+✔ ADR-0920: whatever joins the queue and leaves it, nothing reaches main that no run has judged, and nothing stands still (1199.294482ms)
+✔ ADR-0920: a pull request on its own branch is judged by the highest of its stack whose branch holds it (0.589106ms)
+✔ ADR-0920: only a stack bound for main is judged at its top, and a fork is in none (0.156194ms)
+✔ ADR-0056: changed specs are repeated from the newest commit whose repeats passed, on the branch or on the nearest it stands on (0.303823ms)
+✔ ADR-0056: a run counts as having repeated its specs only where they passed, or it had none and had built the hosts (1.278939ms)
+✔ ADR-0056: a run that repeated what one push had changed says nothing of the other specs, however green it is (0.16175ms)
+✔ ADR-0920: the required check is left out, and so passed, only where the first job passed and gave the judging to another run (6.281132ms)
+✔ ADR-0920: what the top of a stack changes is counted from main, also where GitHub keeps the stack and calls main its base (280.772878ms)
+✔ ADR-0920: a group is named for its pull request and the commit it stands on, and nothing else is read as one (0.75966ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2316.246765
