@@ -68,7 +68,8 @@ internal sealed class ScriptMount(
     /// built-in words (ADR-0123). A <paramref name="refusal"/> is said in the chart's
     /// place, in a box of the chart's own <paramref name="width"/> and <paramref name="height"/> under its tokens, and
     /// the root is hidden beside it, as a spec its sources cannot answer is (ADR-0344): beside the root, whose children
-    /// are the Script Core's. <paramref name="busy"/> marks the root Busy while an answer is awaited.
+    /// are the Script Core's. <paramref name="busy"/> marks the root Busy while an answer is awaited. Until the script has
+    /// attached, the root is Busy whatever is awaited and says that it is mounting (A11Y-20's note of 2026-12-26).
     /// </summary>
     public void Render(RenderTreeBuilder builder, Action<ElementReference> capture, string? refusal = null, bool busy = false,
         double width = 0, double height = 0)
@@ -89,14 +90,18 @@ internal sealed class ScriptMount(
         if (Refused)
             builder.AddAttribute(8, "class", "ex-chart");
         builder.AddAttribute(9, "hidden", refusal is not null && !Refused);
-        builder.AddAttribute(10, "aria-busy", busy && !Refused ? "true" : null);
-        builder.AddElementReferenceCapture(11, capture);
+        // Written and lifted here alone, not by the script as the other products' are: a chart that reads a source is Busy
+        // before, during and after its attach, by the same attribute.
+        var mounting = _handle is null && !Refused;
+        builder.AddAttribute(10, "aria-busy", mounting || (busy && !Refused) ? "true" : null);
+        builder.AddAttribute(11, "data-ex-mounting", mounting ? "chart" : null);
+        builder.AddElementReferenceCapture(12, capture);
         if (Refused)
         {
-            builder.OpenElement(12, "p");
-            builder.AddAttribute(13, "class", "ex-chart-script-notice");
-            builder.AddAttribute(14, "role", "alert");
-            builder.AddContent(15, BuiltInCommandLabels.For(ReloadNoticeLabelIds.Script));
+            builder.OpenElement(13, "p");
+            builder.AddAttribute(14, "class", "ex-chart-script-notice");
+            builder.AddAttribute(15, "role", "alert");
+            builder.AddContent(16, BuiltInCommandLabels.For(ReloadNoticeLabelIds.Script));
             builder.CloseElement();
         }
         builder.CloseElement();
@@ -104,8 +109,8 @@ internal sealed class ScriptMount(
 
     /// <summary>
     /// Attaches the drawing with <paramref name="function"/>, handing it the state as it stands once the module is
-    /// loaded, and then whatever changed while the attach was on its way. True when the script was refused, and the
-    /// root must render again to say so.
+    /// loaded, and then whatever changed while the attach was on its way. True when the root must render again: the
+    /// drawing stands, so nothing is mounting any more, or the script was refused, which the root says.
     /// </summary>
     public async Task<bool> StartAsync(ResourceAssetCollection assets, ElementReference root, string function, Func<DrawingState> state)
     {
@@ -117,7 +122,7 @@ internal sealed class ScriptMount(
             await SendAsync(state());
         }
         Refused = mounted == Mounted.Refused;
-        return Refused;
+        return mounted != Mounted.Gone;
     }
 
     /// <summary>Hands the browser the options if they changed since it last heard them, and the definition if the

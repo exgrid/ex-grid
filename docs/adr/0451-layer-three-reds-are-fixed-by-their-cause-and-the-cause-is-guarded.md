@@ -530,6 +530,9 @@ widened run, and both reds were the products'.
    has .NET stop a Board it knows of before the next page is drawn: of 120 departures the moment the page said it was ready, at a quarter of the
    CPU, none found anything. `board-sheet.spec.mjs` holds the script back and reads the page.
 
+   ExChart's and ExSurface's elements said nothing either, though no test had been red for it. They carry both marks too, so every element a script
+   of the family's draws in on Blazor says when it is there.
+
 2. **A key held on a chart was told before it was let go** (`chart-navigator.spec.mjs`, CH-73, React host, Chrome): "Told 1 times" where the key was still
    down. ADR-0933 has a key over when it is let go, a key held down too, and the wheel, whose end no browser tells, over once it has rested for
    200 ms. The keys went through the wheel's rest as well. The test held its key at machine speed, and only a slow runner took 200 ms between two

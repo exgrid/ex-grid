@@ -108,6 +108,11 @@
             for its pixels, asked again when the range narrows, and what it answers crosses to the browser as a
             definition.
         </p>
+        <p>
+            Until their script has attached, the element each is drawn in is empty and marked <code>aria-busy="true"</code> and
+            <code>data-ex-mounting="chart"</code>. A test or a macro waits until nothing on the page is mounting before it looks for a chart
+            (see <MudLink Href="exgrid/selection">the grid</MudLink>).
+        </p>
         <DocsExample Builtin="typeof(ScriptCoreChart)" Mud="typeof(ScriptCoreChartMud)" Files="@(["Examples/Chart/ChartData.cs"])" />
         <p>
             Its <code>Chrome</code> draws the toolbar and the context menu in Razor.
