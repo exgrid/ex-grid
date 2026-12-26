@@ -16,6 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { dealt, listed, source } from './listing.mjs';
 
 const LANES = 4;
 /** What another lane pays to join a file whose tests are dealt out: the app's boot, in seconds. */
@@ -33,9 +34,7 @@ if (runs.length === 0 || !asked.every((each) => /^(react|wasm|server)=[1-9]\d*$/
 /** How many of a host's tests each of its shards takes. */
 const shardsOf = JSON.parse(fs.readFileSync(SHARDS, 'utf8'));
 
-const read = (command, args, env = {}) => execFileSync(command, args, {
-    cwd: import.meta.dirname, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...env },
-});
+const fromGitHub = (address) => execFileSync('gh', ['api', address], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
 const seconds = (number, unit) => Number(number) * { ms: 0.001, s: 1, m: 60 }[unit];
 /** A test's name without the tags at its end: the log writes there those its title does not. */
 const untagged = (name) => name.replace(/( @[\w-]+)+$/, '');
@@ -55,10 +54,6 @@ function ranIn(log) {
     });
 }
 
-/** What a file of this checkout says, read once. */
-const sources = new Map();
-const source = (file) => sources.get(file) ?? sources.set(file, fs.readFileSync(path.join(import.meta.dirname, file), 'utf8')).get(file);
-
 /** What each file's beforeAll took in a shard: how long the lane that ran the file's first test had stood without one. */
 function waitsIn(ran) {
     const starts = ran.map((test) => ({ ...test, start: test.end - test.took })).toSorted((a, b) => a.start - b.start);
@@ -76,17 +71,8 @@ function waitsIn(ran) {
 }
 
 /** This checkout's tests on a host, in the order the shards are cut from: project by project, file by file. */
-function listed(host) {
-    const listing = JSON.parse(read('npx', ['playwright', 'test', '--list', '--reporter=json', '--project=chrome', '--project=chrome-150'], { EXGRID_HOSTING: host }));
-    if (listing.errors?.length > 0) throw new Error(listing.errors.map((error) => error.message).join('\n'));
-    const tests = [];
-    const walk = (suite, titles) => {
-        for (const spec of suite.specs ?? []) {
-            for (const { projectName } of spec.tests) tests.push({ project: projectName, file: spec.file, line: spec.line, name: untagged([...titles, spec.title].join(' › ')) });
-        }
-        for (const inner of suite.suites ?? []) walk(inner, inner.title === '' ? titles : [...titles, inner.title]);
-    };
-    for (const file of listing.suites) walk(file, []);
+async function testsOf(host) {
+    const tests = (await listed(['--project=chrome', '--project=chrome-150'], { EXGRID_HOSTING: host })).map((test) => ({ ...test, name: untagged(test.name) }));
     const files = [...new Set(tests.map((test) => test.file))];
     return tests.toSorted((a, b) => Number(a.project !== 'chrome') - Number(b.project !== 'chrome') || files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line);
 }
@@ -97,12 +83,11 @@ function grouped(tests) {
     for (const test of tests) {
         const file = `${test.project} ${test.file}`;
         const last = groups.at(-1);
-        const dealt = source(test.file).includes("\ntest.describe.configure({ mode: 'parallel' });");
-        if (last?.file === file && !dealt) {
+        if (last?.file === file && !dealt(test.file)) {
             last.tests += 1;
             last.took += test.took;
         } else {
-            groups.push({ file, dealt, tests: 1, took: test.took + (last?.file === file ? 0 : test.wait) });
+            groups.push({ file, dealt: dealt(test.file), tests: 1, took: test.took + (last?.file === file ? 0 : test.wait) });
         }
     }
     return groups;
@@ -131,13 +116,13 @@ function cut(groups, limit) {
     return shards;
 }
 
-const jobsOf = new Map(runs.map((run) => [run, JSON.parse(read('gh', ['api', `repos/${REPOSITORY}/actions/runs/${run}/jobs?per_page=100`])).jobs]));
+const jobsOf = new Map(runs.map((run) => [run, JSON.parse(fromGitHub(`repos/${REPOSITORY}/actions/runs/${run}/jobs?per_page=100`)).jobs]));
 for (const host of Object.keys(shardsOf)) {
     const ran = runs.flatMap((run) => {
         const shards = jobsOf.get(run).map((job) => ({ job, name: /^Layer 3 against the (\w+) host on chrome, shard (\d+)\/(\d+) /.exec(job.name) }))
             .filter(({ name }) => name?.[1] === host).toSorted((a, b) => Number(a.name[2]) - Number(b.name[2]));
         if (shards.length === 0) throw new Error(`Run ${run} has no Chrome shard of the ${host} host.`);
-        const inRun = shards.map(({ job }) => ranIn(read('gh', ['api', `repos/${REPOSITORY}/actions/jobs/${job.id}/logs`])));
+        const inRun = shards.map(({ job }) => ranIn(fromGitHub(`repos/${REPOSITORY}/actions/jobs/${job.id}/logs`)));
         const spans = inRun.map((shard) => Math.max(...shard.map((test) => test.end)) - Math.min(...shard.map((test) => test.end - test.took)));
         console.log(`${host}, run ${run}: ${spans.length} shards took ${spans.map((span) => span.toFixed(0)).join(', ')} s from the first test to the last.`);
         return inRun;
@@ -147,7 +132,7 @@ for (const host of Object.keys(shardsOf)) {
     const byFile = Map.groupBy(ran.flat(), (test) => test.file);
     const times = (tests) => tests.map((test) => test.took);
     const all = average(times(ran.flat()));
-    const tests = listed(host).map((test) => {
+    const tests = (await testsOf(host)).map((test) => {
         const [mine, file, wait] = [took.get(`${test.project} ${test.file} ${test.name}`), byFile.get(test.file), waits.get(`${test.project} ${test.file}`)];
         return {
             ...test,

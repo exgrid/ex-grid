@@ -50,8 +50,8 @@
     "api": "npm run api -w packages",
     "lint": "node tools/lint/check.mjs",
     "compat": "node tools/compat/check.mjs",
-    "test": "npm run test -w packages && npm run test -w starters/create && node --test tools/scripts/judged-by.test.mjs",
-    "coverage": "vitest run --config tools/coverage/vitest.config.mjs --coverage --testTimeout=30000",
+    "test": "vitest run --config tools/test/vitest.config.mjs && node --test tools/scripts/judged-by.test.mjs",
+    "coverage": "vitest run --config tools/coverage/vitest.config.mjs --coverage",
     "typecheck": "npm run typecheck -w packages && npm run typecheck -w starters/create && npm run typecheck -w samples/ExBoard.Chat"
   },
   "devDependencies": {

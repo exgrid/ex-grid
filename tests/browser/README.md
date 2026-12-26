@@ -96,22 +96,21 @@ tree, kept for three days; the merge queue's group, `main`'s push and a pull req
 tree skip every job and name the run that judged it. **A stack of pull requests is judged once, at its top**, whose
 tree holds those under it (section 8): their runs judge nothing and name the one that does.
 
-CI does not start the hosts with `dotnet run`. One job publishes the WebAssembly DemoHost, the
-Server host and the demo API server with `dotnet publish -c Release`, once, and every runner
-takes those files. `EXGRID_HOSTS` names the directory that holds them, as `wasm`, `server` and
-`api`. Then the config starts the published Server host and demo API server from their own
-directories, under `ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves
-the published WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does
-(the app for a path that names no file, a 404 for a missing file, `Blazor-Environment:
-Development`). Unset, the config runs the projects, which is the edit-and-rerun loop.
+CI does not start the hosts with `dotnet run`. One job publishes the React host, the WebAssembly
+DemoHost, the Server host and the demo API server once (`publish-hosts.sh`), sees that a page of each
+paints a grid (`hosts-start.sh`), and every runner takes those files. `EXGRID_HOSTS` names the
+directory that holds them, as `react`, `wasm`, `server` and `api`. Then the config starts the
+published Server host and demo API server from their own directories, under
+`ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves the published
+WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does (the app for a
+path that names no file, a 404 for a missing file, `Blazor-Environment: Development`). Unset, the
+config runs the projects, which is the edit-and-rerun loop.
 
 To run one job as CI does:
 
 ```sh
-for h in wasm:ExGrid.DemoHost server:ExGrid.DemoHost.Server api:ExGrid.DemoApi; do
-  (cd ../../dotnet && dotnet publish samples/${h#*:} -c Release -o /tmp/exgrid-hosts/${h%%:*})
-done
-EXGRID_HOSTS=/tmp/exgrid-hosts ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
+./publish-hosts.sh
+EXGRID_HOSTS=$(realpath ../../hosts) ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
 ```
 
 ## Lanes: several tests at once on one machine
@@ -490,7 +489,9 @@ or changes three times, against each host on Chrome and on Edge, until each has 
 commit whose repeats passed, on its own branch or on the nearest one it stands on: a run that the next
 push replaced, or whose repeats were red, leaves its files to the next. They take the files themselves,
 not those that import a helper the pull request changed: the full run covers those. A push with nothing
-left to repeat starts none of these jobs, and says so in the summary of the `changes` job.
+left to repeat starts none of these jobs, and says so in the summary of the `changes` job. Up to three
+runners a host share the files (`repeat-shards.mjs`, ADR-0920 section 9), cut as the hunt's shards are,
+below; a host that has no test in them has none.
 
 ### Every repetition counted, and the daily hunt
 
@@ -504,9 +505,9 @@ so does the daily hunt, `.github/workflows/hunt.yml`, which gates nothing:
   to re-run. A shard is a list of tests, chosen by `shard-files.mjs` from Playwright's own listing and
   handed to it as `--test-list`, never Playwright's `--shard`: that one cuts the tests after
   `--repeat-each` has multiplied them, and the hunt's first run took a third of a shard's repetitions
-  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except a file whose test
-  is tagged `SPREAD` (`{ tag: SPREAD }`, from `tags.mjs`, which `fixtures.mjs` passes on), whose tests go round the shards one at a
-  time: the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
+  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except where the file deals
+  them out (`test.describe.configure({ mode: 'parallel' })` at its top): those go round the shards one at a
+  time, among them the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
   stops its run with `--global-timeout` about half an hour before the job's own limit, and
   `counted-run.sh` writes the time each spec file took to the summary, so a shard that outgrows its job
   says which file took the time. To see what a night's shard took, with the seed that night's run drew

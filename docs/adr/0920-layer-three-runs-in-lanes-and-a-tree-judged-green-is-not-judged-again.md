@@ -264,8 +264,8 @@ costs next to no runner time, and what runs beside the chain is cut to end befor
 from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minutes.
 
 - **Layer 3 is twelve shards in Chrome, each of about two and a half minutes of tests**: three for the React host, four for
-  WebAssembly, five for the Server host. A shard costs some 40 seconds besides its tests, for the checkout, .NET and the
-  hosts.
+  WebAssembly, five for the Server host. A shard costs some 30 seconds besides its tests, for the checkout, .NET, the npm
+  workspace and the hosts.
 - **A shard is cut by how long its tests take, not by how many they are.** `.github/layer3-shards.json` says how many of a
   host's tests each shard takes, and `node tests/browser/shard-weights.mjs <run id>... --write` writes it from the times of
   the runs it is given: several, because one runner can be a third slower than another. The suite grows, one shard
@@ -294,10 +294,52 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **A download cut off half way is tried again**, in the .NET action and the Upstream Watch, and the check that installs
   the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
   and green when it was run again.
-- **A checkout that goes silent is given up after half a minute and tried again** (added after 0.7.0). Git waits for a
-  server without an end: three checkouts of 2026-12-25 stood for ten minutes or more without a word, and each held up its
-  whole run. A sound one takes two to fifteen seconds. `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top
-  of the workflow, end such a transfer, and actions/checkout tries three times by itself.
+- **A checkout on a slow connection is given up after twenty seconds and tried again on another.** Of 2,960 checkouts of
+  2026-12-25 ten took three to sixteen minutes, where ten seconds do, and each held up its whole run. They came at 0.18 to
+  0.30 megabytes a second, and what the same job downloaded next came at its usual speed.
+  `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top of the workflow, end a transfer that stays under a
+  megabyte a second for twenty seconds, and actions/checkout then tries again, three times in all, what it fetches. What
+  the checkout itself still has to fetch it asks for once, which is every file of a job that leaves some out; so such a
+  job fetches them all with the rest (`filter`), in the same 8 to 10 seconds. Tried on a scratch branch behind a proxy
+  whose first connection passed a quarter of a megabyte a second, a checkout was done after 43 and 51 seconds
+  ([run 51812100864](https://github.com/exgrid/ex-grid/actions/runs/51812100864)).
+  *This bullet first said that such a checkout went silent, and gave up what stayed under a thousand bytes a second. None
+  had gone silent, so that limit would have ended none of the ten.*
+- **Changed specs are repeated on up to three runners a host** (`tests/browser/repeat-shards.mjs`; ADR-0056 rule 4). On
+  one, five of the 34 runs of 2026-12-25 that repeated any had a job of 17 to 20 minutes for it, each for a stack that
+  changed 13 to 31 spec files. A runner takes some four minutes of them, 70 tests of the React host's or 40 of a Blazor
+  host's, so most pushes ask for as many as before; and for fewer where a host has no test in the files, as one in seven
+  of these jobs had none. The files are cut as the Hunt's are, and a file whose tests are dealt out to the lanes is now
+  dealt out to the shards as well: those are the longest, and kept whole they would leave one shard at nine minutes where
+  the others end at six. Thirteen files that had taken the three hosts 12.6, 14.8 and 17.1 minutes took 6.2, 8.1 and 9.2
+  ([run 51814655522](https://github.com/exgrid/ex-grid/actions/runs/51814655522)). More than three a host end no sooner
+  while there are twenty runners.
+- **What a job takes before it begins, it takes side by side** (2026-12-25). Every job that runs .NET spent some 25 seconds
+  on the SDK, the older runtime, Node and the npm workspace, one after the other, and layer 3's then fetched the hosts.
+  None of these asks anything of another, so they are one `parallel` group of steps, which GitHub has had since June:
+  12 to 17 seconds for all of them. An action cannot hold such a group, so what was one is two, `.github/actions/sdk` and
+  `.github/actions/npm`; `.github/actions/dotnet` is still both, for the workflows nobody waits for. The older runtime was
+  two downloads and is one, because ASP.NET Core's archive holds .NET's own as well.
+- **The hosts are built and published by one run of MSBuild** (`tests/browser/publish-hosts.sh`). Each was a `dotnet
+  publish` of its own after the one before, though the three share nearly every project, and each ran the analyzers that
+  the jobs beside it run on the whole solution. One run without them makes all three while Vite builds the React host.
+  Built both ways from nothing and compared by content, every file is the same but the lists of endpoints, which differ in
+  the times they give and, for the demo API server, in what they say of its compressed copies.
+- **A published host is started before it is handed on** (`tests/browser/hosts-start.sh`), beside the upload: one page of
+  each paints a grid's rows. The first `publish-hosts.sh` built the hosts and then published them with `--no-build`, and
+  the WebAssembly host's page kept the placeholders for the names of the scripts it starts, so nothing started it. The
+  comparison made then was of the files' names and the assemblies, and did not show it. On its pull request
+  ([run 51819085179](https://github.com/exgrid/ex-grid/actions/runs/51819085179)) thirteen runners sat for up to twelve
+  minutes without a line, each in the 150 seconds a worker gives the first page and then in a test's own five minutes, and
+  would have until their time was up, 45 minutes and more. A change to the product that keeps it from starting would have
+  held all of layer 3 so. It is one red job now, a minute after the build, and says what the page said.
+- **The packages' tests are one run under one configuration** (`tools/test/vitest.config.mjs`). They were a Vitest run a
+  package, thirty-two in a row, of which most hold one to three test files and keep one processor of four busy, and each
+  transformed the core's sources again. One run with a project a package was no quicker, for it transforms them again too.
+  Under one configuration, put together from the packages' own, each source is transformed once: the 24,207 tests, the
+  same by name, take 2.4 to 3.7 minutes, as fast as the runner is, where they took 3.9 to 5.6
+  ([run 51818451750](https://github.com/exgrid/ex-grid/actions/runs/51818451750)). A test has thirty seconds now, as under
+  coverage, because it no longer has the machine to itself.
 
 **What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten, and for
 some ten runner minutes more. Two that start together therefore wait for each other, and the pair ends about when it did

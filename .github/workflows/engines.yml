@@ -55,28 +55,22 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
-      - name: Publish the WebAssembly DemoHost
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
 
-      - name: Publish the demo API server
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
-
-      - name: Build the React DemoHost
-        working-directory: samples/ExGrid.DemoHost.React
-        run: |
-          npm run build
-          cp -r dist ../../hosts/react
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: engines-hosts
-          path: hosts/
-          if-no-files-found: error
-          retention-days: 3
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: engines-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 3
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
 
   layer3:
     name: ${{ matrix.project }} against ${{ matrix.hosting }}, shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 2 }} (Linux)
@@ -105,17 +99,18 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: engines-hosts
+              path: hosts
 
       # The build the workspace's Playwright drives, and what it needs of the system.
       - name: Playwright's build of the engine
         working-directory: tests/browser
         run: npx playwright install --with-deps ${{ matrix.project }}
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: engines-hosts
-          path: hosts
 
       - name: Which tests this shard takes
         id: shard

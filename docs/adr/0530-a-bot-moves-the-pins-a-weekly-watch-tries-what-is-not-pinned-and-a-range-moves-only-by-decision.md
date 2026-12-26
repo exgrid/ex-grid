@@ -51,13 +51,16 @@ the Actions, once a week.
   its own. Every pull request runs the whole of CI, so one a week per ecosystem is what the runners are
   spent on, and a major that fails is not mixed with twenty updates that pass.
 - **It never rewrites a range.** On npm it moves an exact pin and leaves a range the new version satisfies
-  as written (`increase-if-necessary`; the default would rewrite `^9.7.0` to the new version). On NuGet
-  `dotnet/src`, which holds only floors and ranges, is outside what it reads.
+  as written (`increase-if-necessary`; the default would rewrite `^9.7.0` to the new version). On NuGet what
+  `dotnet/src` declares a floor or a range of is named, and no version of it is proposed anywhere: ASP.NET Core's
+  components, MudBlazor and Apache Arrow *(2026-12-25: this said that `dotnet/src` is outside what the bot reads, and its
+  NuGet updater cannot be told that; see Consequences)*.
 - **It does not propose the major of anything a package declares a range of**: React, Mantine, MUI,
   Emotion, MudBlazor, Apache Arrow, nor ASP.NET Core's packages of the next .NET for the tests and the
   hosts, which target the .NET the repository runs them on. The Upstream Watch tries those (3), and a person widens the range (2).
 - **A family that must be one version arrives in one pull request** (2026-12-12, after the bot's first run): React
-  with React DOM and their types, Mantine's packages, MUI with Emotion. The first run opened them one package to
+  with React DOM and their types, Mantine's packages, MUI with Emotion, and xunit.v3 with what stands on its test
+  platform (2026-12-25). The first run opened them one package to
   a pull request, because a Starter's templates, which name the same versions, were read as directories beside the
   root and a pull request across directories can only be made one dependency at a time (`group-by:
   dependency-name`); `react` came without `react-dom`, `@mantine/core` without `@mantine/hooks`, and each was
@@ -251,12 +254,25 @@ seen on the hosts, which CI does not run on it.
   *(2026-12-25. **Nobody had read them, and the NuGet updater had moved nothing.** Each of its six runs since
   2026-12-12 ended with "Missing SDK". It downloads exactly the SDK `global.json` names, and `11.0.100-rc.1` is the
   name of a release, which the download server has under its build only. `global.json` names the same SDK by its build
-  now, `11.0.100-rc.1.26425.128`, the one the flake carries, and `.github/actions/dotnet` refuses the other kind of
+  now, `11.0.100-rc.1.26425.128`, the one the flake carries, and `.github/actions/sdk` refuses the other kind of
   name in every job. The same log says that there is no tool manifest: the updater looks for `.config/dotnet-tools.json`
   alone, so the manifest moves there from beside the solution, where `dotnet` finds it as well. What the updater makes
   of the solution and of `dotnet/starters` is read from its first run after this. A bot's failed run is no check of any
   pull request, so the morning reading takes it in
   ([ADR-0451](./0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md) section 4).)*
+  *(2026-12-25, later. **Its first run after that took 41 minutes and did most of what is asked here**
+  ([run 51810392450](https://github.com/exgrid/ex-grid/actions/runs/51810392450)): the minor and patch updates in one
+  pull request (#896), four majors alone (#897 to #900). Three things it did not do as this ADR has them. **It moved a
+  declared range**, the Wrappers' `[9.6.0,10.0.0)` of MudBlazor to `[9.16.0, 10.0.0)`, and two jobs of CI refused it, as
+  (1) says they do. `exclude-paths` was to keep it out of `dotnet/src`, and the NuGet updater does not read that key: it
+  moves a package in every project that one of its projects refers to, whatever directory the entry names. What a shipped
+  package declares a floor or a range of is therefore left out by its name, in the samples and the tests too, where a
+  person moves it. **It proposed the test runner and its coverage apart**, xunit.v3 4 (#900) and
+  Microsoft.Testing.Extensions.CodeCoverage 18 (#899). Both stand on major 2 of Microsoft's test platform, where the
+  repository's xunit.v3 stands on major 1, so they are one group now. A person finishes its pull request: that major
+  does not run under `dotnet test` until `global.json` opts in to it, and `dotnet test` is then called otherwise. **It
+  does not reach `dotnet/starters`**, which the solution leaves out, so the Blazor template's MudBlazor moves by hand,
+  with the samples'.)*
 - A new family of npm packages with a peer of its own (a third design system) adds its upstream to
   `upstream.mjs` and its ranges to `check.mjs`; a package that declares a peer no upstream there names
   refuses the package check.

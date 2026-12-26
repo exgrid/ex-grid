@@ -1,0 +1,17 @@
+name: The npm workspace
+description: >-
+  Node, and the dependencies of the npm workspace at the repository's root. ExGrid's build bundles the Script Core's
+  module from packages/ (ADR-0350 section 7), so every job that builds .NET builds TypeScript too, and takes this,
+  installed once ahead of a build that would otherwise install it itself: ../dotnet installs both.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: npm
+        cache-dependency-path: package-lock.json
+    - name: The npm workspace's dependencies
+      shell: bash
+      run: npm ci --no-audit --no-fund

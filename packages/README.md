@@ -41,10 +41,10 @@ nix develop .#browser -c bash -c 'npm test'            # Vitest: layers 1 and 2
 nix develop .#browser -c bash -c 'npm run coverage && node tools/coverage/summary.mjs'   # the same, with coverage
 ```
 
-`npm run coverage` is what CI's coverage job runs, beside the `npm test` that gates: every package's tests in one Vitest run, with V8's coverage of each package's
-`src/` written to `coverage/ts/` (an HTML report among it), and `tools/coverage/summary.mjs` turns it into the table
-per product that CI puts into the run's summary and the README's badge reads (ADR-0041). Coverage slows the
-CPU-bound property tests, so that run gives each test 30 seconds where `npm test` gives Vitest's five.
+`npm test` runs every package's tests in one Vitest run (`tools/test/vitest.config.mjs`), and `npm test -w packages/core`
+one package's. `npm run coverage` is what CI's coverage job runs, beside the `npm test` that gates: the same run, with V8's
+coverage of each package's `src/` written to `coverage/ts/` (an HTML report among it), and `tools/coverage/summary.mjs`
+turns it into the table per product that CI puts into the run's summary and the README's badge reads (ADR-0041).
 
 - **How the code is written, and what the lint refuses, is [CONVENTIONS.md](CONVENTIONS.md).** Above
   all: a missing value or a failure is never replaced by a value nobody chose.

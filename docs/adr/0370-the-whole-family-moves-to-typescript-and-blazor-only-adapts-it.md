@@ -680,7 +680,7 @@ tools/            the workspace's lint and build scripts, the asset minifier, th
   so a command run from the root would take whichever SDK is installed *(the tool manifest is in
   `dotnet/.config/` since 2026-12-25: `dotnet` finds it from the same directory, and Dependabot looks for it
   nowhere else, [ADR-0530](./0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md))*.
-  Every dotnet command therefore runs in `dotnet/`: CI's working directory, the path `.github/actions/dotnet`
+  Every dotnet command therefore runs in `dotnet/`: CI's working directory, the path `.github/actions/sdk`
   reads `global.json` from, the directory layer 3 starts the Blazor hosts in, and the commands in `CLAUDE.md`. Today's
   `src/Directory.Build.props`, which turns packing back on, moves to `dotnet/src/`, so only `dotnet/src`
   packs (ADR-0042), as only `packages/` publishes.
