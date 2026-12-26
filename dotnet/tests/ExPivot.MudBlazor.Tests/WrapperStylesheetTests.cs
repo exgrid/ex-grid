@@ -68,7 +68,7 @@ public class WrapperStylesheetTests
         Assert.Contains("mud-ex-pivot-pane", classes);
         Assert.DoesNotContain(classes, c => c.StartsWith("ex-", StringComparison.Ordinal));
         Assert.All(classes, c => Assert.True(
-            c == "mud-ex-grid" || c.StartsWith("mud-ex-pivot-", StringComparison.Ordinal) || c.StartsWith("mud-button-", StringComparison.Ordinal),
+            c == "mud-ex-grid" || c.StartsWith("mud-ex-pivot-", StringComparison.Ordinal) || c.StartsWith("mud-button-", StringComparison.Ordinal) || c == "mud-alert",
             $"'.{c}' is neither the paper, this package's own, nor MudBlazor's"));
     }
 

@@ -1258,9 +1258,9 @@ test('ADR-0062/0030: the palette reaches the pane, the entries and the − butto
     await open(page, 'mud');
     const colours = () => page.evaluate(() => {
         const paper = document.querySelector('.mud-ex-grid');
-        const palette = (name) => {
+        const palette = (value) => {
             const probe = document.createElement('span');
-            probe.style.color = `var(${name})`;
+            probe.style.color = value;
             paper.append(probe);
             const colour = getComputedStyle(probe).color;
             probe.remove();
@@ -1268,22 +1268,23 @@ test('ADR-0062/0030: the palette reaches the pane, the entries and the − butto
         };
         return {
             pane: getComputedStyle(document.querySelector('.ex-pivot-field-list')).backgroundColor,
-            surface: palette('--mud-palette-surface'),
+            surface: palette('var(--mud-palette-surface)'),
             toggle: getComputedStyle(document.querySelector('.ex-pivot-toggle')).color,
-            secondary: palette('--mud-palette-text-secondary'),
+            // The palette's text mixed into its surface: its secondary text is too faint to read (ADR-1010).
+            quiet: palette('color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface))'),
         };
     });
 
     const light = await colours();
     expect(light.pane).toBe(light.surface);
-    expect(light.toggle).toBe(light.secondary);
+    expect(light.toggle).toBe(light.quiet);
 
     await page.locator('#toggle-dark').click();
     await expect(page.locator('#dark-status')).toHaveText('Dark: True');
     await expect.poll(async () => (await colours()).pane).not.toBe(light.pane);
     const dark = await colours();
     expect(dark.pane).toBe(dark.surface);
-    expect(dark.toggle).toBe(dark.secondary);
+    expect(dark.toggle).toBe(dark.quiet);
 });
 
 test('PV-18 / ADR-0062/0030: every Visual Token ExPivot reads is the palette entry the Wrapper maps it to, inside the report, light and dark @blazor', async ({ page }) => {

@@ -8,11 +8,11 @@
    the grid's, ADR-0027), and no rule against a class of ExPivot's or ExGrid's own (ADR-0029/0030). */
 .mantine-ex-pivot {
     --ex-pivot-color: var(--mantine-color-text);
-    --ex-pivot-muted-color: var(--mantine-color-dimmed);
+    --ex-pivot-muted-color: var(--mantine-ex-quiet, var(--mantine-color-dimmed));
     --ex-pivot-rule-color: var(--mantine-ex-rule);
     --ex-pivot-accent-color: var(--mantine-primary-color-filled);
     --ex-pivot-drop-color: var(--mantine-primary-color-filled);
-    --ex-pivot-refusal-color: var(--mantine-color-error);
+    --ex-pivot-refusal-color: var(--mantine-ex-loss, var(--mantine-color-error));
     --ex-pivot-pane-background: var(--mantine-color-body);
     --ex-pivot-pane-color: var(--mantine-color-text);
     --ex-pivot-area-background: var(--mantine-color-default-hover);
@@ -28,7 +28,7 @@
     --ex-pivot-entry-border-color: var(--mantine-color-default-border);
     /* The ± button in a label cell stays ExPivot's plain markup (ADR-0062): a component there would be one in every
        painted row. Only its colours are the theme's. */
-    --ex-pivot-toggle-color: var(--mantine-color-dimmed);
+    --ex-pivot-toggle-color: var(--mantine-ex-quiet, var(--mantine-color-dimmed));
     --ex-pivot-toggle-background: transparent;
     --ex-pivot-toggle-border-color: var(--mantine-color-default-border);
     /* An Area a drop would take past the cap (ADR-0370 section 3): the theme's error, as a refusal is painted. */
@@ -64,7 +64,7 @@
 .mantine-ex-pivot-menu .mantine-ex-pivot-menu-item .mantine-Button-inner { justify-content: flex-start; }
 .mantine-ex-pivot-menu .mantine-ex-pivot-menu-item .mantine-Button-label { white-space: normal; text-align: start; }
 /* A command that changes nothing is disabled as Mantine's Menu disables an item: dimmed, on no shade of its own. */
-.mantine-ex-pivot-menu .mantine-ex-pivot-menu-item:disabled { background: transparent; }
+.mantine-ex-pivot-menu .mantine-ex-pivot-menu-item:disabled { background: transparent; color: var(--mantine-color-disabled-color); }
 .mantine-ex-pivot-menu-mark { display: inline-block; width: 1em; text-align: center; }
 .mantine-ex-pivot-menu-item[aria-checked='true'] .mantine-ex-pivot-menu-mark::before { content: '✓'; }
 /* A group's heading in the Layout menu: Subtotals, Grand Totals, Report Layout. */
@@ -75,7 +75,7 @@
 .mantine-ex-pivot-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .mantine-ex-pivot-items { display: flex; flex-direction: column; gap: 4px; max-height: 240px; min-height: 48px; overflow-y: auto; }
 .mantine-ex-pivot-loading { display: flex; align-items: center; gap: 8px; }
-.mantine-ex-pivot-sample { color: var(--mantine-color-dimmed); }
+.mantine-ex-pivot-sample { color: var(--mantine-ex-quiet, var(--mantine-color-dimmed)); }
 .mantine-ex-pivot-units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
 /* Conditional Formatting… (ADR-0913): the rules in a list of their own, and the selected one's controls, a line at a time. */
 .mantine-ex-pivot-format-rules { display: flex; flex-direction: column; gap: 2px; max-height: 152px; overflow-y: auto; }
@@ -153,7 +153,7 @@
 /* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
    so no style is written inline. */
 .mantine-ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
-.mantine-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mantine-color-default-hover); }
+.mantine-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mantine-color-default-hover); color: inherit; }
 .mantine-ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
 .mantine-ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
 .mantine-ex-pivot-folder-button[aria-expanded="true"] > .mantine-ex-pivot-folder-arrow { transform: rotate(90deg); }
@@ -168,7 +168,7 @@
 
 /* The four Areas, two by two as Excel's pane has them, one above another when narrow. */
 .mantine-ex-pivot-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-.mantine-ex-pivot-area { display: flex; flex-direction: column; min-height: 64px; background: var(--mantine-color-default-hover); }
+.mantine-ex-pivot-area { display: flex; flex-direction: column; min-height: 64px; background: var(--mantine-color-default-hover); color: var(--mantine-color-text); }
 .mantine-ex-pivot-area.mantine-ex-pivot-drop-target { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: -2px; }
 .mantine-ex-pivot-area-title { padding: 2px 8px; border-bottom: 1px solid var(--mantine-color-default-border); }
 .mantine-ex-pivot-entries { display: flex; flex-direction: column; gap: 4px; padding: 4px; flex: 1 1 auto; }

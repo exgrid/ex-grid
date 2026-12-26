@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { BASE_URL, HOSTING, HOST_LOG, HOST_PORT, LATENCY_CONTROL_URL, REACT, SERVER } from './hosting.mjs';
+import { readTextContrast } from './text-contrast.mjs';
 
 // What every spec shares: the console capture that CON-1/2/3/6 are read from, the two
 // records a run writes — console.json and metrics.json — under one directory, and the app a
@@ -269,7 +270,9 @@ const NEVER_ASKED = {
 async function newContext(browser, options) {
     const engine = browser.browserType().name();
     if (engine === 'chromium') {
-        return await browser.newContext(options);
+        const context = await browser.newContext(options);
+        await readTextContrast(context);
+        return context;
     }
     const asked = (permissions) => permissions.filter((name) => !NEVER_ASKED[engine].includes(name));
     const context = await browser.newContext({ ...options, ...(options?.permissions ? { permissions: asked(options.permissions) } : {}) });

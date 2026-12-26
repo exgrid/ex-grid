@@ -9,11 +9,12 @@
    ExGrid's own (ADR-0029/0030). */
 .mud-ex-grid {
     --ex-pivot-color: var(--mud-palette-text-primary);
-    --ex-pivot-muted-color: var(--mud-palette-text-secondary);
+    --ex-pivot-muted-color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
     --ex-pivot-rule-color: var(--mud-palette-lines-default);
     --ex-pivot-accent-color: var(--mud-palette-primary);
     --ex-pivot-drop-color: var(--mud-palette-primary);
-    --ex-pivot-refusal-color: var(--mud-palette-error);
+    /* As text, which the palette's own error is too light for (ADR-1010). */
+    --ex-pivot-refusal-color: var(--mud-ex-loss, var(--mud-palette-error));
     --ex-pivot-pane-background: var(--mud-palette-surface);
     --ex-pivot-pane-color: var(--mud-palette-text-primary);
     --ex-pivot-area-background: var(--mud-palette-background-gray);
@@ -29,7 +30,7 @@
     --ex-pivot-entry-border-color: var(--mud-palette-lines-inputs);
     /* The ± button in a label cell stays ExPivot's plain markup (ADR-0062): a component there
        would be one in every painted row. Only its colours are the palette's. */
-    --ex-pivot-toggle-color: var(--mud-palette-text-secondary);
+    --ex-pivot-toggle-color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
     --ex-pivot-toggle-background: transparent;
     --ex-pivot-toggle-border-color: var(--mud-palette-lines-inputs);
     /* An Area a drop would take past the cap (ADR-0370 section 3): the palette's error, as a
@@ -80,7 +81,7 @@
 .mud-ex-pivot-pane-heading { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 12px; }
 .mud-ex-pivot-pane .mud-ex-pivot-pane-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mud-ex-pivot-pane .mud-ex-pivot-pane-close { flex: none; }
-.mud-ex-pivot-pane .mud-ex-pivot-pane-caption { color: var(--mud-palette-text-secondary); }
+.mud-ex-pivot-pane .mud-ex-pivot-pane-caption { color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface))); }
 
 /* Defer Layout Update and Update at the pane's foot (ADR-0061). */
 .mud-ex-pivot-defer {
@@ -112,7 +113,7 @@
 /* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
    so no style is written inline. */
 .mud-ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
-.mud-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mud-palette-action-default-hover); }
+.mud-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mud-palette-action-default-hover); color: inherit; }
 .mud-ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
 .mud-ex-pivot-folder-arrow { flex: none; }
 .mud-ex-pivot-folder-button[aria-expanded="true"] > .mud-ex-pivot-folder-arrow { transform: rotate(90deg); }
@@ -141,6 +142,7 @@
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: var(--mud-default-borderradius, 4px);
     background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
 }
 .mud-ex-pivot-area.mud-ex-pivot-drop-target {
     outline: 2px solid var(--mud-palette-primary);
@@ -151,7 +153,7 @@
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
     border-bottom: 1px solid var(--mud-palette-lines-default);
 }
 .mud-ex-pivot-area-entries {
@@ -169,7 +171,7 @@
 .mud-ex-pivot-menu-item {
     text-transform: none;
 }
-.mud-ex-pivot-entry-button { background: var(--mud-palette-surface); }
+.mud-ex-pivot-entry-button { background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
 .mud-ex-pivot-entry-button .mud-button-label { justify-content: flex-start; min-width: 0; }
 .mud-ex-pivot-entry-caption,
 .mud-ex-pivot-filter-summary {
@@ -196,7 +198,7 @@
 /* A group's heading in the Layout menu: Subtotals, Grand Totals, Report Layout. */
 .mud-ex-pivot-menu .mud-ex-pivot-menu-heading {
     padding: 6px 8px 2px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
 }
 
 /* The panels: MudBlazor's controls in a column, the Item list scrolling on its own and the
@@ -224,7 +226,7 @@
 .mud-ex-pivot-panel .mud-ex-pivot-note,
 .mud-ex-pivot-panel .mud-ex-pivot-sample,
 .mud-ex-pivot-panel .mud-ex-pivot-label-hint {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
 }
 .mud-ex-pivot-panel-actions {
     display: flex;
@@ -285,7 +287,7 @@
 .mud-ex-pivot-native-label {
     font-family: var(--mud-typography-caption-family);
     font-size: var(--mud-typography-caption-size);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
 }
 .mud-ex-pivot-native-select {
     font: inherit;
@@ -306,6 +308,10 @@
 /* The Stale Report's notice under the Pivot Toolbar (ADR-0067): a MudAlert whose sentence and Retry
    share a line while they fit, Retry wrapping under the sentence when they do not. */
 .mud-ex-pivot-stale-notice { margin: 0 0 8px; }
+/* MudBlazor writes an outlined alert in its severity's colour, a warning 3:1 on the surface: the edge and the icon keep
+   it, and the words and Retry are the text's own colour (ADR-1010). */
+.mud-ex-pivot-stale-notice.mud-alert,
+.mud-ex-pivot-refusal-notice.mud-alert { color: var(--mud-palette-text-primary); }
 .mud-ex-pivot-stale-content {
     display: flex;
     flex-wrap: wrap;
@@ -339,9 +345,20 @@
 }
 .mud-ex-pivot-toolbar-button { text-transform: none; }
 /* The toggle while the pane is shown: pressed, as a selected toolbar button is shaded. */
-.mud-ex-pivot-toolbar-button.mud-ex-pivot-pressed { background-color: rgba(var(--mud-palette-primary-rgb), 0.12); }
+.mud-ex-pivot-toolbar-button.mud-ex-pivot-pressed { background-color: rgba(var(--mud-palette-primary-rgb), 0.12); color: var(--mud-palette-text-primary); }
 /* What the report could not do with the last change, under the Pivot Toolbar. */
 .mud-ex-pivot-refusal-notice { margin: 0 0 8px; }
+
+/* A refusal, as text: the palette's own error is 3.7:1 on the surface (ADR-1010). The paper says it for its scheme; with
+   no paper the scheme is read as the paper reads it. */
+.mud-ex-pivot-refusal,
+.mud-ex-pivot-unavailable,
+.mud-ex-pivot-over-cap { color: var(--mud-ex-loss, oklch(from var(--mud-palette-error) min(l, 0.44) c h)); }
+@container style(--mud-native-html-color-scheme: dark) {
+    .mud-ex-pivot-refusal,
+    .mud-ex-pivot-unavailable,
+    .mud-ex-pivot-over-cap { color: var(--mud-ex-loss, oklch(from var(--mud-palette-error) max(l, 0.86) min(c, 0.12) h)); }
+}
 
 /* The report filter band, on the Pivot Toolbar's left: the wrapper around each button is
    positioned, so ExPivot's Filter… frame opens under it (ADR-0061). */
@@ -412,7 +429,7 @@
    frame the pivot places there takes the pane's width; the sheet tabs are text buttons in a tab list. */
 .mud-ex-pivot-entry-anchor { display: block; }
 .mud-ex-pivot-script-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 4px; }
-.mud-ex-pivot-script-tabs .mud-ex-pivot-tab-selected { background: var(--ex-pivot-tab-selected-background); }
+.mud-ex-pivot-script-tabs .mud-ex-pivot-tab-selected { background: var(--ex-pivot-tab-selected-background); color: var(--mud-palette-text-primary); }
 .mud-ex-pivot-update[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 /* Forced colors (ADR-0582): what this stylesheet marks by a shadow or a ground, which forced colours

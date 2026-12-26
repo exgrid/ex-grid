@@ -209,7 +209,7 @@ test('UX-19/UX-9: among several ranges the Focus\'s thin border is the Focus out
     }
 });
 
-test('a loss is painted in the palette\'s error colour by the Consumer\'s tone rule, and only there (ADR-0006, FN-7a) @blazor', async ({ page }) => {
+test('a loss is painted in the palette\'s error colour, darkened until it reads as text, by the Consumer\'s tone rule, and only there (ADR-0006, ADR-1010, FN-7a) @blazor', async ({ page }) => {
     await open(page);
     // Every fifth trade is negative in the fixture; the rule marks it, the Wrapper's
     // token colours it, and a gain the rule says nothing about stays the ink colour.
@@ -220,7 +220,7 @@ test('a loss is painted in the palette\'s error colour by the Consumer\'s tone r
     const colours = await gridA(page).evaluate((g, [lossIdx, gainIdx]) => {
         const cell = (r) => g.querySelectorAll('.ex-row')[r].querySelectorAll('.ex-cell')[2];
         const probe = document.createElement('span');
-        probe.style.color = 'var(--mud-palette-error)';
+        probe.style.color = 'oklch(from var(--mud-palette-error) min(l, 0.44) c h)';
         g.appendChild(probe);
         const error = getComputedStyle(probe).color;
         probe.remove();

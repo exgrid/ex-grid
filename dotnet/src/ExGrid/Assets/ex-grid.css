@@ -438,6 +438,11 @@
    one tier up: a group is entirely pinned or entirely scrollable (ADR-0032). */
 .ex-header-groups-pinned { position: sticky; left: 0; width: 0; height: 0; z-index: 6; }
 .ex-header-groups-pinned .ex-header-group { pointer-events: none; }
+/* A button drawn on a ground of the grid's keeps it while it is hovered, focused or pressed, letters and ground together
+   (ADR-1010): a page's own `button:hover` outranks one class, and would lay its ground under letters the class still says.
+   Before every rule of such a button, so that a state of its own, a hover shade among them, still paints over it. */
+:is(.ex-header-group-toggle, .ex-row-toggle, .ex-menu-button, .ex-cross, .ex-group-chip-remove, .ex-builder-open, .ex-calendar-turn,
+.ex-copy-notice-cancel, .ex-empty-clear):is(:hover, :focus, :active) { background: transparent; color: inherit; }
 /* A Header Group's toggle (ADR-0400 section 7): a button of the grid's own at the rectangle's
    left, as tall as the tier, its box the --ex-header-group-toggle-width Geometry Token the core
    emits, so the label's room is the rectangle less it. Its picture is a token: a CSS image
@@ -589,6 +594,7 @@
     cursor: pointer;
     pointer-events: auto;
 }
+.ex-cell-button:is(:hover, :focus, :active) { background: var(--ex-cell-button-background, var(--ex-background, Canvas)); color: var(--ex-cell-button-color, var(--ex-color, CanvasText)); }
 /* One that stands beside the Focus (ADR-0774) is a piece of the selection layers: its place arrives inline, and it
    takes its press for itself out of a layer that takes none. */
 .ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
@@ -641,8 +647,8 @@
 }
 .ex-hidden-mark-modified { background: var(--ex-state-modified-mark, rgba(106, 68, 166, 0.9)); }
 .ex-hidden-mark-generated { background: var(--ex-state-generated-mark, rgba(0, 121, 140, 0.95)); }
-.ex-hidden-mark-error { background: var(--ex-state-error-color, #b3261e); }
-.ex-hidden-mark-stale { background: var(--ex-state-stale-color, #8a6d1f); }
+.ex-hidden-mark-error { background: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
+.ex-hidden-mark-stale { background: var(--ex-state-stale-color, light-dark(#8a6d1f, color-mix(in srgb, #8a6d1f 55%, white))); }
 /* A missing cell's token is a faint tint, which on a 6px corner of the header cannot be seen: the
    mark takes the token's colour at full strength, so a closed group never looks like one hiding
    nothing (principle 1). */
@@ -677,6 +683,7 @@
     color: inherit;
     cursor: pointer;
 }
+.ex-mark:is(:hover, :focus, :active) { background: var(--ex-mark-background, Canvas); color: inherit; }
 .ex-mark[aria-checked="true"], .ex-mark[aria-checked="mixed"] { background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
 .ex-mark::before { content: "\200B"; }
 .ex-mark[aria-checked="true"]::after { content: "\2713"; }
@@ -784,7 +791,7 @@
    in, and the tone of its value. A state is something the grid was explicitly told; a role
    is something about its neighbours, a tone something a rule derived, and it is the state
    that must never be the one that disappears. */
-.ex-cell.ex-state-stale { color: var(--ex-state-stale-color, #8a6d1f); font-style: var(--ex-state-stale-style, italic); }
+.ex-cell.ex-state-stale { color: var(--ex-state-stale-color, light-dark(#8a6d1f, color-mix(in srgb, #8a6d1f 55%, white))); font-style: var(--ex-state-stale-style, italic); }
 /* Missing's tint is a cell's tint like a stripe's or a role's: named here, after them, so it
    wins, and painted beneath the lines by .ex-lined, which is declared before this block and
    would otherwise lose every layer it paints to this one. Over the row's rule a Pinned Column's
@@ -795,7 +802,7 @@
 .ex-cell.ex-state-missing:not(.ex-lined) { background-image: var(--ex-tint), var(--ex-row-rule, none), var(--ex-split, none); }
 /* The prefix is how Safari has a wave before 26.2: without it an Error is told by its colour alone. */
 .ex-cell.ex-state-error {
-    color: var(--ex-state-error-color, #b3261e);
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
     -webkit-text-decoration: var(--ex-state-error-decoration, underline wavy);
     text-decoration: var(--ex-state-error-decoration, underline wavy);
     text-decoration-skip-ink: none;
@@ -1029,6 +1036,7 @@
     box-sizing: border-box;
     padding: 0 var(--ex-cell-padding-x, 8px);
     background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
     background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
 }
 .ex-search-glass {
@@ -1093,6 +1101,7 @@
     box-sizing: border-box;
     padding: 0 var(--ex-cell-padding-x, 8px);
     background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
     background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
 }
 .ex-search-box + .ex-builder-band { box-shadow: inset var(--ex-rule-width, 1px) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)); }
@@ -1135,12 +1144,12 @@
 .ex-builder select { padding: 2px; }
 .ex-builder option, .ex-builder optgroup { color: CanvasText; background: Canvas; }
 .ex-builder :is(select, input, button):focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
-.ex-builder [aria-invalid] { border-color: var(--ex-state-error-color, #b3261e); }
+.ex-builder [aria-invalid] { border-color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-builder .ex-builder-combinator { font-weight: 600; }
 .ex-builder .ex-builder-value { flex: 1 1 8em; }
 .ex-builder-kept { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-builder .ex-cross { margin-left: auto; padding: 0; height: 1.6em; align-self: auto; }
-.ex-builder-message { flex: 1 0 100%; contain: inline-size; margin: 0; color: var(--ex-state-error-color, #b3261e); }
+.ex-builder-message { flex: 1 0 100%; contain: inline-size; margin: 0; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 /* The Column Panel (ADR-0856): the list scrolls and not the popover, so OK and Cancel stay in sight. */
 .ex-popover-body:has(> .ex-builder, > .ex-column-panel) { display: flex; flex-direction: column; min-height: 0; }
 .ex-column-panel { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 4px; width: 20em; max-width: 100%; box-sizing: border-box; }
@@ -1174,7 +1183,7 @@
 .ex-column-panel-handle { flex: 0 0 auto; align-self: stretch; width: 18px; cursor: grab; touch-action: none; opacity: 0.55; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) center / 5px 5px content-box; padding: 6px 4px; box-sizing: border-box; }
 .ex-column-panel-still .ex-column-panel-handle { visibility: hidden; }
 .ex-column-panel .ex-column-panel-move { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; margin: 0; border: 0; background: none; color: inherit; display: flex; align-items: center; justify-content: center; }
-.ex-column-panel .ex-column-panel-move:hover:not(:disabled) { background: var(--ex-row-hover-background, rgba(128, 128, 128, 0.06)); }
+.ex-column-panel .ex-column-panel-move:hover:not(:disabled) { background: var(--ex-row-hover-background, rgba(128, 128, 128, 0.06)); color: inherit; }
 .ex-column-panel .ex-column-panel-move:disabled { opacity: 0.25; }
 .ex-column-panel-move::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: translateY(2px) rotate(45deg); }
 .ex-column-panel-down::before { transform: translateY(-2px) rotate(225deg); }
@@ -1215,7 +1224,7 @@ select.ex-filter-field { padding: 0; }
 .ex-filter-field[hidden] { display: none; }
 .ex-filter-field:read-only:not(select) { cursor: pointer; opacity: 0.8; }
 .ex-filter-field:focus { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
-.ex-filter-field[aria-invalid] { border-color: var(--ex-state-error-color, #b3261e); outline: 1px solid var(--ex-state-error-color, #b3261e); outline-offset: -1px; }
+.ex-filter-field[aria-invalid] { border-color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); outline: 1px solid var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); outline-offset: -1px; }
 .ex-filter-field option { color: CanvasText; background: Canvas; }
 /* The text field's padding is the coloured text's beside it too (ADR-0057): one rule, so the
    two cannot drift. */
@@ -1252,6 +1261,7 @@ select.ex-filter-field { padding: 0; }
     white-space: nowrap;
     user-select: none;
     background: var(--ex-group-panel-background, var(--ex-header-background, Canvas));
+    color: var(--ex-header-color, inherit);
     box-shadow: inset 0 calc(0px - var(--ex-rule-width, 1px)) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
 .ex-group-panel-empty { opacity: 0.7; }
@@ -1265,6 +1275,7 @@ select.ex-filter-field { padding: 0; }
     border: var(--ex-rule-width, 1px) solid var(--ex-group-chip-border-color, rgba(128, 128, 128, 0.45));
     border-radius: var(--ex-group-chip-radius, 4px);
     background: var(--ex-group-chip-background, transparent);
+    color: inherit;
     cursor: grab;
 }
 /* The one before stands outside it. */
@@ -1463,7 +1474,8 @@ select.ex-filter-field { padding: 0; }
    The line remains one overlay rectangle per run, above the Headings.
    The marked letters are text, which needs 4.5:1 where a line needs 3:1, so they read their own token,
    --ex-heading-mark-color, before the line's (ADR-0029's note of 2026-11-09): a Wrapper whose Focus
-   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. */
+   outline is a theme's primary gives the letters a shade of it that reads as text, and leaves the line. Where
+   nothing names a mark's colour they are the header's, whose ground is under their shade (ADR-1010). */
 .ex-heading-state { display: none; }
 /* Rows or columns the Consumer leaves out beside a heading (ADR-0731) are marked on that edge with a
    rule twice a heading rule's width, as Excel's double line marks hidden rows and columns. The edges
@@ -1482,11 +1494,11 @@ select.ex-filter-field { padding: 0; }
 }
 .ex-header-cell.ex-heading-marked {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-header-background, Canvas)));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-row:where(:has(+ .ex-heading-state.ex-heading-marked)) > .ex-row-heading {
     background-color: var(--ex-heading-mark-background, color-mix(in srgb, CanvasText 12%, var(--ex-heading-background, var(--ex-header-background, Canvas))));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, var(--ex-header-color, CanvasText))));
 }
 .ex-header-cell.ex-heading-whole {
     background-color: var(--ex-heading-mark-whole-background, color-mix(in srgb, var(--ex-heading-mark, var(--ex-focus-outline, CanvasText)) 20%, var(--ex-header-background, Canvas)));
@@ -1649,7 +1661,7 @@ select.ex-filter-field { padding: 0; }
     line-height: 1.4;
 }
 .ex-copy-notice-words { min-width: 0; font-variant-numeric: tabular-nums; }
-.ex-copy-notice-refused .ex-copy-notice-box { color: var(--ex-state-error-color, light-dark(#b3261e, #ff8a80)); }
+.ex-copy-notice-refused .ex-copy-notice-box { color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-copy-notice-cancel {
     flex: none;
     display: flex;
@@ -1665,8 +1677,8 @@ select.ex-filter-field { padding: 0; }
     pointer-events: auto;
 }
 .ex-copy-notice-cancel[hidden] { display: none; }
-.ex-copy-notice-cancel:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-.ex-copy-notice-cancel > kbd { font: inherit; font-size: 0.85em; opacity: 0.75; }
+.ex-copy-notice-cancel:hover { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; }
+.ex-copy-notice-cancel > kbd { font: inherit; font-size: 0.85em; background: none; color: inherit; }
 /* A finger has no Escape to press, and wants a taller button (ADR-0700). */
 @media (pointer: coarse) {
     .ex-copy-notice-cancel { min-height: 44px; min-width: 44px; padding-left: 16px; padding-right: 16px; justify-content: center; }
@@ -1829,7 +1841,7 @@ select.ex-filter-field { padding: 0; }
     flex-direction: column;
     gap: 4px;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
 /* The editing dialog (ADR-0045 Q11, ADR-0700 section 9): an edit begun by touch is typed here rather than over its
@@ -1849,7 +1861,7 @@ select.ex-filter-field { padding: 0; }
     flex-direction: column;
     gap: 8px;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
     user-select: text;
@@ -1877,7 +1889,7 @@ select.ex-filter-field { padding: 0; }
 /* Drawn whole here, so that a page's reset of its own buttons does not leave two bare words. */
 .ex-edit-dialog-button {
     font: inherit;
-    color: inherit;
+    color: var(--ex-color, inherit);
     background: var(--ex-background, ButtonFace);
     border: var(--ex-rule-width, 1px) solid color-mix(in srgb, currentColor 60%, transparent);
     min-height: 44px;
@@ -1885,6 +1897,7 @@ select.ex-filter-field { padding: 0; }
     padding: 0 16px;
     cursor: pointer;
 }
+.ex-edit-dialog-button:is(:hover, :focus, :active) { background: var(--ex-background, ButtonFace); color: var(--ex-color, inherit); }
 /* Apply on a Fill by touch, before the handle has reached past the source (ADR-0700 section 11). */
 .ex-edit-dialog-button:disabled { opacity: 0.5; cursor: default; }
 /* A cell's message (ADR-0034): the same popover machinery, carrying a sentence rather
@@ -1938,7 +1951,7 @@ select.ex-filter-field { padding: 0; }
 /* While a Formula elsewhere is pointed at this grid, a press clears no filter of it (ADR-0058). */
 .ex-pointed-at > .ex-empty > .ex-empty-clear { pointer-events: none; }
 .ex-pointed-at > .ex-copy-notice .ex-copy-notice-cancel { pointer-events: none; }
-.ex-empty-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ex-empty-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; }
 /* An error's message: what an editor is held with, a Reject or a refusal, and what a
    cell in the Error state says (ADR-0034's note of 2026-12-08). The core says which
    with this class; the error token colours it, as it colours the cell. Its ground is a frame's and
@@ -1963,8 +1976,8 @@ select.ex-filter-field { padding: 0; }
     padding: 0 var(--ex-cell-padding-x, 8px);
     line-height: var(--ex-row-height, 28px);
     background: var(--ex-background, Canvas);
-    color: var(--ex-state-error-color, #b3261e);
-    outline: 1px solid var(--ex-state-error-color, #b3261e);
+    color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
+    outline: 1px solid var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white)));
     outline-offset: -1px;
     user-select: text;
 }
@@ -2002,8 +2015,11 @@ select.ex-filter-field { padding: 0; }
     padding-top: 4px;
     border-top: var(--ex-rule-width, 1px) solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
-.ex-popover button { font: inherit; text-align: left; padding: 2px var(--ex-action-padding-x, 6px); cursor: pointer; }
-.ex-popover button:disabled { cursor: default; opacity: 0.5; }
+/* A page's reset may lay its buttons out as flex boxes and centre them (MudBlazor's is one), where text-align says nothing. */
+.ex-popover button { font: inherit; text-align: left; justify-content: flex-start; padding: 2px var(--ex-action-padding-x, 6px); cursor: pointer; }
+/* A command that cannot be taken is the popover's own text at half strength on the popover's own ground: thinned over the
+   browser's face for a disabled button, or a page's, it read 1.4:1 (ADR-1010). */
+.ex-popover button:disabled { cursor: default; opacity: 0.5; background: transparent; color: inherit; }
 /* In a bounded popover the value list is what gives (ADR-0040): it shrinks, to a floor
    that still shows a couple of entries, and scrolls, so the search above it and the
    actions below stay in view. The floor is the panel's own layout, not the grid's geometry:
@@ -2020,6 +2036,10 @@ select.ex-filter-field { padding: 0; }
 .ex-select-all[aria-checked="false"]::before { content: "\2610"; }
 .ex-select-all[aria-checked="mixed"]::before { content: "\25A3"; }
 .ex-popover-join { display: flex; gap: 12px; }
+/* The words beside a control are the popover's text on the popover's ground, whatever colour the page gives its own labels
+   (ADR-1010). Named one by one, so that what a Consumer or a Chrome puts in a popover keeps the page's. */
+.ex-popover-list > label, .ex-popover-join > label, .ex-popover-form > label, .ex-popover-find-body > label,
+.ex-width-form-label, .ex-column-panel-label, .ex-column-panel-all { color: inherit; }
 /* The popover's Tab-wrap sentinels (ADR-0039/0044): focusable, and nothing else. Absolute,
    so they take no place in the popover's flex column and add no gap to it. */
 .ex-focus-wrap { position: absolute; width: 0; height: 0; overflow: hidden; outline: none; }
@@ -2036,9 +2056,9 @@ select.ex-filter-field { padding: 0; }
     padding: 2px 4px;
     border: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
 }
-.ex-width-form-message { margin: 0; color: var(--ex-state-error-color, #b3261e); }
+.ex-width-form-message { margin: 0; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-width-form-actions { display: flex; gap: 4px; justify-content: flex-end; }
-.ex-popover .ex-width-form-actions button { text-align: center; }
+.ex-popover .ex-width-form-actions button { text-align: center; justify-content: center; }
 /* The form of a Computed Column (ADR-0894): the width form, wider, its fields the whole of it, and a button for each column
    a formula may read, in as many lines as they take, up to a few. */
 .ex-computed-form { width: 22em; max-width: 100%; }
@@ -2083,7 +2103,7 @@ select.ex-filter-field { padding: 0; }
 }
 .ex-find-all-where { flex: 0 0 auto; }
 .ex-find-all-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-.ex-find-all-active { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-find-all-active { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
 /* The Cell Editor (ADR-0010): one input floated over the focused cell, never inside a
    row. Its box is the cell's exactly (ADR-0028); font and line height come from the
    same tokens the cells read, so the text does not jump when editing starts. The coloured
@@ -2303,7 +2323,7 @@ textarea.ex-editor, .ex-editor textarea {
     display: flex;
     flex-direction: column;
     background: var(--ex-header-background, Canvas);
-    color: inherit;
+    color: var(--ex-header-color, inherit);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
 /* A column's choices in the editing dialog (ADR-0850), under its field: as tall as the field is made for a finger, and
@@ -2321,10 +2341,11 @@ textarea.ex-editor, .ex-editor textarea {
 .ex-calendar-name, .ex-calendar-day { height: var(--ex-calendar-day); line-height: var(--ex-calendar-day); text-align: center; white-space: nowrap; }
 .ex-calendar-name { font-size: 0.8em; overflow: hidden; }
 .ex-calendar-day { cursor: pointer; }
-.ex-calendar-other, .ex-calendar-day[aria-disabled="true"] { opacity: 0.45; }
+.ex-calendar-other { opacity: 0.6; }
+.ex-calendar-day[aria-disabled="true"] { opacity: 0.45; }
 .ex-calendar-day[aria-disabled="true"] { cursor: default; text-decoration: line-through; }
 .ex-calendar-day[aria-current="date"] { outline: 1px solid currentColor; outline-offset: -3px; }
-.ex-calendar-day[data-ex-day]:not([aria-disabled="true"]):hover, .ex-calendar-turn:hover { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-calendar-day[data-ex-day]:not([aria-disabled="true"], [aria-selected="true"]):hover, .ex-calendar-turn:hover { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
 .ex-calendar-day[aria-selected="true"] { opacity: 1; background: var(--ex-mark-checked-background, Highlight); color: var(--ex-mark-checked-color, HighlightText); }
 .ex-completion-list { display: flex; flex-direction: column; }
 .ex-completion-item {
@@ -2335,7 +2356,7 @@ textarea.ex-editor, .ex-editor textarea {
     text-overflow: ellipsis;
     cursor: default;
 }
-.ex-completion-selected { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); }
+.ex-completion-selected { background: var(--ex-selection-fill, rgba(60, 120, 216, 0.18)); color: inherit; }
 .ex-completion-hint {
     padding: 0 var(--ex-cell-padding-x, 8px);
     line-height: var(--ex-row-height);
@@ -2379,7 +2400,8 @@ textarea.ex-editor, .ex-editor textarea {
 /* The Error Count (ADR-0381 section 3's note of 2026-11-01): a button in the status line, pressed
    to step to the next error, in the error colour while it counts any. */
 .ex-error-count { white-space: nowrap; }
-.ex-error-count-some { color: var(--ex-state-error-color, #b3261e); }
+/* On the strip's own ground, not on the face a page gives its buttons, which the red cannot be read against (ADR-1010). */
+.ex-error-count-some, .ex-error-count-some:is(:hover, :focus, :active) { background: transparent; color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-summary-menu { display: flex; flex-direction: column; align-items: stretch; min-width: 12em; }
 .ex-summary-menu-item {
     font: inherit;

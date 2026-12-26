@@ -21,7 +21,9 @@ public static class DocsTheme
         PaletteDark = new PaletteDark
         {
             Primary = "#6ea8ff",
+            PrimaryContrastText = "#10233f",
             Secondary = "#4fd1a5",
+            SecondaryContrastText = "#0b2a20",
             AppbarBackground = "#1b1e23",
             DrawerBackground = "#1b1e23",
             Background = "#15171b",

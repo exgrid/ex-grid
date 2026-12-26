@@ -156,7 +156,7 @@
                                aria-invalid="@(number.CodeRefusal is null ? "false" : "true")" />
                         @if (number.CodeRefusal is { } refusal)
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Error">@refusal</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-ex-sheet-refusal">@refusal</MudText>
                         }
                     </label>
                 }
@@ -223,7 +223,7 @@
             </select>
             @if (refusal is not null)
             {
-                <MudText Typo="Typo.caption" Color="Color.Error">@refusal</MudText>
+                <MudText Typo="Typo.caption" Class="mud-ex-sheet-refusal">@refusal</MudText>
             }
         </div>
     };

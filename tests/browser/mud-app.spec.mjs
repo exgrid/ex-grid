@@ -454,7 +454,7 @@ test('WR-5 (setup): /features?chrome=mud runs its grids under MudGridChrome, and
     await expect(popover).toHaveCount(0);
 });
 
-test("WR-6: Striped paints the palette's table-stripe colour in both schemes, and a switch re-renders no row (ADR-0038/0030, RR-1) @blazor", async ({ page }) => {
+test("WR-6: Striped paints the palette's table-stripe colour in both schemes, at most 8% of it in the dark, and a switch re-renders no row (ADR-0038/0030/1010, RR-1) @blazor", async ({ page }) => {
     await open(page);
 
     // The stripe the grid paints and the colour MudBlazor's own striped tables paint,
@@ -516,7 +516,9 @@ test("WR-6: Striped paints the palette's table-stripe colour in both schemes, an
     await expect(page.locator('#dark-status')).toHaveText('Dark: True');
 
     const dark = await colours();
-    expect(dark.token).toBe(dark.palette);
+    // MudBlazor's own dark stripe is white at 20%, on which its text reads 4.1 to 1: at most 8% of it is taken (ADR-1010).
+    expect(dark.palette).toBe('rgba(255, 255, 255, 0.2)');
+    expect(dark.token).toBe('color(srgb 1 1 1 / 0.08)');
     expect(dark.token, 'the stripe recoloured with the scheme').not.toBe(light.token);
     expect(dark.rowImage).toContain(dark.token);
     const after = await positions(page).evaluate((root) => [...root.querySelectorAll('.ex-row')]

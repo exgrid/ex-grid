@@ -50,14 +50,18 @@
     --ex-size-tip-background: var(--mantine-ex-tooltip-background);
     --ex-size-tip-color: var(--mantine-ex-tooltip-color);
     --ex-size-tip-outline: none;
-    /* Tone (ADR-0006): a loss in the theme's error, a gain in its success. */
-    --ex-tone-negative-color: var(--mantine-color-error);
-    --ex-tone-positive-color: var(--mantine-color-success);
-    /* Cell State (ADR-0006): the theme's error, and the primary for a Modified mark. */
-    --ex-state-error-color: var(--mantine-color-error);
+    /* Tone (ADR-0006): a loss in the theme's error, a gain in its success, each held to 4.5:1 as text in each scheme
+       (--mantine-ex-loss and --mantine-ex-gain, below; ADR-1010). */
+    --ex-tone-negative-color: var(--mantine-ex-loss);
+    --ex-tone-positive-color: var(--mantine-ex-gain);
+    /* Quiet text, a caption, a hint or a Stale figure: the text mixed 82% into the body. Mantine's own dimmed reads
+       3.3:1 on a light body (ADR-1010). */
+    --mantine-ex-quiet: color-mix(in srgb, var(--mantine-color-text) 82%, var(--mantine-color-body));
+    /* Cell State (ADR-0006): the theme's error, as text, and the primary for a Modified mark. */
+    --ex-state-error-color: var(--mantine-ex-loss);
     --ex-state-modified-mark: var(--mantine-primary-color-filled);
     --ex-state-generated-mark: var(--mantine-color-teal-filled);
-    --ex-state-stale-color: var(--mantine-color-dimmed);
+    --ex-state-stale-color: var(--mantine-ex-quiet);
     --ex-state-missing-background: var(--mantine-color-default-hover);
     /* A Header Group's toggle (ADR-0400 section 7): the chevron Mantine's own Accordion draws, pointing right while
        the group is collapsed and down while it is open, in the text's colour. */
@@ -103,6 +107,11 @@
        of 0.42, hue and chroma kept, which holds 4.5:1 against the Heading Mark's shades for every Mantine colour at
        every shade, and for any hue at any lightness. */
     --mantine-ex-ink: oklch(from var(--mantine-primary-color-filled) min(l, 0.42) c h);
+    /* A loss and a gain (ADR-1010): a figure is text, and Mantine's own red and green, made to be filled, read 3.3:1
+       and 2.6:1 on the body. Darkened to at most 0.44, hue and chroma kept, which holds 4.5:1 for any hue at any
+       lightness on the body, on a stripe, and on either under the Change Highlight or the selection. */
+    --mantine-ex-loss: oklch(from var(--mantine-color-error) min(l, 0.44) c h);
+    --mantine-ex-gain: oklch(from var(--mantine-color-success) min(l, 0.44) c h);
 }
 :where([data-mantine-color-scheme='dark']) .mantine-ex-grid {
     --mantine-ex-rule: var(--mantine-color-dark-4);
@@ -120,6 +129,9 @@
     /* Lightened to at least 0.87, its chroma held to 0.1, which the browser's gamut would otherwise clip back toward
        the dark (a full red at 0.78 painted 4.4:1). */
     --mantine-ex-ink: oklch(from var(--mantine-primary-color-filled) max(l, 0.87) min(c, 0.1) h);
+    /* A loss and a gain: at least 0.78, the chroma held to 0.12 for the same reason, on the same grounds. */
+    --mantine-ex-loss: oklch(from var(--mantine-color-error) max(l, 0.78) min(c, 0.12) h);
+    --mantine-ex-gain: oklch(from var(--mantine-color-success) max(l, 0.78) min(c, 0.12) h);
 }
 /* A Stretch grid's Paper (ADR-0045): as wide as the container, so the grid inside it takes the container's width, not
    its columns'. */
@@ -144,8 +156,17 @@
     border-style: solid;
     border-color: var(--mantine-color-default-border);
 }
-:where(.mantine-ex-grid .ex-action:hover) { background-color: var(--mantine-color-default-hover); }
+:where(.mantine-ex-grid .ex-action:hover) { background-color: var(--mantine-color-default-hover); color: var(--mantine-color-default-color); }
 
+/* A popover stands on the theme's body, whatever the header is painted (ADR-1010). The grid gives it the header's ground and
+   colour, and Mantine's controls inside write the theme's own colours, which are made for the theme's body: beside a header in the
+   primary a menu's letters read 1.0 to 1.7 to 1. The second selector is a grid that takes the Chrome with no Paper
+   around it. */
+.mantine-ex-grid .ex-popover,
+.ex-popover:has(.mantine-ex-grid-menu, .mantine-ex-grid-filter, .mantine-ex-grid-find) {
+    --ex-header-background: var(--mantine-color-body);
+    --ex-header-color: var(--mantine-color-text);
+}
 /* The menus' items (ADR-0010/0036): Mantine's subtle buttons laid out as its Menu's items, each label at the
    start. Scoped to the menu's own element, which stands inside the core's popover; the popover, its place and its
    box stay the core's. */
@@ -234,7 +255,7 @@
     text-overflow: ellipsis;
 }
 .mantine-ex-grid .ex-formula-bar-text .mantine-ex-formula-bar-text[data-borrowed] {
-    color: var(--mantine-color-dimmed);
+    color: var(--mantine-ex-quiet);
 }
 .mantine-ex-grid .ex-formula-bar-text .mantine-ex-formula-bar-text:not([readonly]):focus {
     box-shadow: inset 0 -2px 0 var(--mantine-ex-strong);
@@ -252,7 +273,7 @@
     text-overflow: ellipsis;
 }
 .mantine-ex-grid .mantine-ex-grid-completion-item { cursor: pointer; }
-.mantine-ex-grid .mantine-ex-grid-completion-hint { color: var(--mantine-color-dimmed); }
+.mantine-ex-grid .mantine-ex-grid-completion-hint { color: var(--mantine-ex-quiet); }
 .mantine-ex-grid .mantine-ex-grid-completion-item[aria-selected='true'] {
     background: var(--mantine-primary-color-filled);
     color: var(--mantine-primary-color-contrast);
@@ -263,7 +284,7 @@
 
 /* The grid's own forms, Column width (ADR-0581) and a Computed Column's (ADR-0894), in the theme's fields and buttons. */
 .mantine-ex-grid .ex-width-form { padding: 4px; }
-.mantine-ex-grid .ex-width-form-label { font-size: 0.85em; color: var(--mantine-color-dimmed); }
+.mantine-ex-grid .ex-width-form-label { font-size: 0.85em; color: var(--mantine-ex-quiet); }
 .mantine-ex-grid .ex-width-form-field {
     padding: 5px 8px;
     color: inherit;
@@ -273,20 +294,20 @@
 }
 .mantine-ex-grid .ex-width-form-field:focus-visible { outline: 2px solid var(--mantine-ex-strong); outline-offset: -1px; }
 .mantine-ex-grid .ex-width-form-field[aria-invalid='true'] { border-color: var(--mantine-color-error); }
-.mantine-ex-grid .ex-width-form-message { font-size: 0.85em; color: var(--mantine-color-error); }
+.mantine-ex-grid .ex-width-form-message { font-size: 0.85em; color: var(--mantine-ex-loss); }
 .mantine-ex-grid .ex-width-form-actions button {
     padding: 5px 10px;
     font: inherit;
     font-weight: 600;
-    color: var(--mantine-ex-strong);
+    color: var(--mantine-ex-ink);
     background: none;
     border: 0;
     border-radius: var(--mantine-radius-default);
     cursor: pointer;
 }
-.mantine-ex-grid .ex-width-form-actions button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); }
+.mantine-ex-grid .ex-width-form-actions button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); color: var(--mantine-ex-ink); }
 .mantine-ex-grid .ex-popover .ex-computed-form-columns button { font: inherit; font-size: 0.85em; color: inherit; background: none; border-color: var(--mantine-color-default-border); cursor: pointer; }
-.mantine-ex-grid .ex-popover .ex-computed-form-columns button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); }
+.mantine-ex-grid .ex-popover .ex-computed-form-columns button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); color: inherit; }
 
 /* Forced colours (ADR-0583): the chosen completion candidate is told by a filled ground, which forced colours
    discard, so it is outlined in the system's Highlight instead, as the core's own list's is (ADR-0582). The menu's

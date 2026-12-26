@@ -73,7 +73,7 @@
                     </div>
                     @if (area.OverCap is { } overCap)
                     {
-                        <MudText Typo="Typo.caption" Color="Color.Error" Class="mud-ex-pivot-over-cap" role="status">@overCap</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-ex-pivot-over-cap" role="status">@overCap</MudText>
                     }
                     <div class="mud-ex-pivot-area-entries" role="list" aria-label="@area.Title">
                         @foreach (var entry in area.Entries)

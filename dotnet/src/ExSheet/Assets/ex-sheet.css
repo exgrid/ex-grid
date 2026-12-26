@@ -201,10 +201,11 @@
    core's restatement is made again here for the same reason. */
 .ex-sheet .ex-heading-mark { border-color: var(--ex-heading-mark, var(--ex-focus-outline, #217346)); }
 /* D1's light-frame colours; the dark frame follows the system scheme, and a Theme or
-   Wrapper token wins in either. Original Row Headings retain the frame's colour scheme. */
+   Wrapper token wins in either. Original Row Headings retain the frame's colour scheme. The letters are the line's
+   green held to 4.5:1 on both grounds: a shade darker than it in the light frame, lighter in the dark (ADR-1010). */
 .ex-sheet .ex-header-cell.ex-heading-marked, .ex-sheet .ex-row:where(:has(+ .ex-heading-state.ex-heading-marked)) > .ex-row-heading {
     background-color: var(--ex-heading-mark-background, light-dark(#e1e1e1, color-mix(in srgb, CanvasText 12%, Canvas)));
-    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, #217346)));
+    color: var(--ex-heading-mark-color, var(--ex-heading-mark, var(--ex-focus-outline, light-dark(#1e6b41, color-mix(in srgb, #217346 45%, white)))));
 }
 .ex-sheet .ex-header-cell.ex-heading-whole, .ex-sheet .ex-row:where(:has(+ .ex-heading-state.ex-heading-whole)) > .ex-row-heading {
     background-color: var(--ex-heading-mark-whole-background, light-dark(#d3f0e0, color-mix(in srgb, var(--ex-heading-mark, var(--ex-focus-outline, #217346)) 20%, Canvas)));
@@ -237,6 +238,15 @@
    classes are implementation detail (ADR-0029): a Consumer restyles Format Cells by substituting
    its Chrome, not by writing against these. No geometry here is arithmetic the grid reads: the
    frame's place and bound arrive inline from the core (ADR-0040). */
+/* The words of the built-in dialogs are the popover's text on the popover's ground, whatever colour the page gives its own
+   labels, legends and paragraphs (ADR-1010). No more specific than one class, so a reason or a refusal below keeps its own. */
+:is(.ex-format-cells, .ex-sheet-sort, .ex-sheet-rule, .ex-sheet-rules, .ex-sheet-annotation, .ex-sheet-filter) :where(label, legend, p, li, time),
+.ex-sheet-find-within, .ex-sheet-find-within :where(label, legend) { color: inherit; }
+.ex-format-cells :where(code) { background: none; color: inherit; }
+/* A button drawn on a ground of the Sheet's keeps it while it is hovered, focused or pressed, letters and ground together, as
+   the grid's do. Before every state of such a button's own, so that each paints over it. */
+:is(.ex-sheet-rule-button, .ex-sheet-filter-command, .ex-sheet-tab, .ex-sheet-tab-add, .ex-sheet-toolbar-face, .ex-sheet-toolbar-arrow):is(:hover, :focus, :active),
+.ex-sheet-toolbar-item:not(.ex-sheet-toolbar-pressed):is(:hover, :focus, :active) { background: none; color: inherit; }
 .ex-format-cells {
     display: flex;
     flex-direction: column;
@@ -260,6 +270,7 @@
 .ex-popover .ex-format-cells-tab[aria-selected="true"] {
     border-color: GrayText;
     background: var(--ex-header-background, Canvas);
+    color: var(--ex-header-color, inherit);
     font-weight: 600;
     margin-bottom: -1px;
 }
@@ -306,7 +317,7 @@
 }
 .ex-format-cells-reason {
     margin-left: 1.6em;
-    color: GrayText;
+    color: color-mix(in srgb, currentColor 75%, transparent);
 }
 .ex-format-cells-refusal { color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 /* What the Protection tab's Locked does, said under it (ADR-0650 section 9). */
@@ -413,7 +424,7 @@
     gap: 8px;
     padding: 3px 6px;
 }
-.ex-sheet-sort-level[aria-current="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-sort-level[aria-current="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); color: inherit; }
 .ex-sheet-sort-level select { font: inherit; min-width: 0; }
 .ex-sheet-sort-check {
     display: inline-flex;
@@ -523,6 +534,7 @@
     margin: 0 -4px -4px;
     padding: 4px;
     background: var(--ex-header-background, Canvas);
+    color: var(--ex-header-color, inherit);
 }
 .ex-sheet-rule-refusal:not(:empty) {
     display: block;
@@ -614,9 +626,9 @@
     cursor: pointer;
 }
 .ex-sheet-list-widest { height: 0; overflow: hidden; visibility: hidden; white-space: pre; padding: 0 24px 0 8px; }
-.ex-sheet-list-line:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ex-sheet-list-line:hover { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; }
 .ex-sheet-list-line[aria-selected="true"] { font-weight: 600; }
-.ex-sheet-list-line[data-ex-active] { background: color-mix(in srgb, currentColor 16%, transparent); }
+.ex-sheet-list-line[data-ex-active] { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 
 /* An Input Message and an Error Alert keep their title on a line of its own, and the lines their writer gave them (ADR-0773). */
 .ex-sheet .ex-message { white-space: pre-line; }
@@ -648,7 +660,7 @@
     max-width: calc(100% - 16px);
     margin: 8px;
     padding: 14px;
-    color: var(--ex-color, CanvasText);
+    color: var(--ex-header-color, var(--ex-color, CanvasText));
     background: var(--ex-header-background, Canvas);
     outline: 1px solid GrayText;
     border-radius: 4px;
@@ -667,6 +679,7 @@
     padding: 4px 12px;
     cursor: pointer;
 }
+.ex-sheet-alert-box button:is(:hover, :focus, :active) { color: inherit; background: transparent; }
 .ex-sheet-alert-box button:focus { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }
 /* The style is told by its shape: a triangle for a Warning, a circle for an Information. */
 .ex-sheet-alert-picture { width: 28px; height: 28px; background: center / contain no-repeat; }
@@ -692,12 +705,12 @@
     padding: 4px 8px;
     cursor: default;
 }
-.ex-sheet-rules-row[aria-selected="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-rules-row[aria-selected="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); color: inherit; }
 .ex-sheet-rules-row:focus-visible { outline: 2px solid var(--ex-focus-color, Highlight); outline-offset: -2px; }
 .ex-sheet-rules-says,
 .ex-sheet-rules-ranges { overflow-wrap: anywhere; }
 .ex-sheet-rules-stop { font-size: 0.85em; }
-.ex-sheet-rules-none { padding: 8px; color: GrayText; }
+.ex-sheet-rules-none { padding: 8px; color: color-mix(in srgb, currentColor 75%, transparent); }
 
 /* A column's AutoFilter popover under the built-in Chrome (ADR-0733 section 4), in the popover a Cell
    Button's press opens (ADR-0734): Excel's Sort and Clear commands above the filter, which is drawn in
@@ -728,7 +741,7 @@
     cursor: pointer;
 }
 .ex-sheet-filter-command:hover:not(:disabled),
-.ex-sheet-filter-command:focus-visible { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-filter-command:focus-visible { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); color: inherit; }
 .ex-sheet-filter-command:disabled { color: GrayText; cursor: default; }
 /* Block, so a page's own button reset (MudBlazor's centres a button's content in a flex box) leaves the commands and
    (Select All) reading from the start, as the grid's column menu does. */
@@ -770,7 +783,7 @@
     font-family: var(--ex-font-family, system-ui, sans-serif);
     font-size: var(--ex-font-size, 14px);
     background: var(--ex-header-background, Canvas);
-    color: var(--ex-color, CanvasText);
+    color: var(--ex-header-color, var(--ex-color, CanvasText));
     border: 1px solid var(--ex-column-rule-color, GrayText);
     border-bottom: 0;
     user-select: none;
@@ -790,7 +803,7 @@
     font-family: var(--ex-font-family, system-ui, sans-serif);
     font-size: var(--ex-font-size, 14px);
     background: var(--ex-header-background, Canvas);
-    color: var(--ex-color, CanvasText);
+    color: var(--ex-header-color, var(--ex-color, CanvasText));
     border: 1px solid var(--ex-column-rule-color, GrayText);
     border-top: 0;
 }
@@ -826,6 +839,7 @@
 }
 .ex-sheet-tab[aria-selected="true"] {
     background: var(--ex-background, Canvas);
+    color: var(--ex-color, CanvasText);
     font-weight: 600;
     border-bottom-color: var(--ex-focus-outline, #217346);
 }
@@ -871,12 +885,12 @@
     margin: 2px 0;
     padding: 0 4px;
     font: inherit;
-    color: inherit;
+    color: var(--ex-color, CanvasText);
     background: var(--ex-background, Canvas);
     border: 1px solid var(--ex-focus-outline, #217346);
     outline: none;
 }
-.ex-sheet-tab-name[aria-invalid="true"] { border-color: var(--ex-state-error-color, #c00); }
+.ex-sheet-tab-name[aria-invalid="true"] { border-color: var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))); }
 .ex-sheet-tab-add {
     flex: none;
     min-width: 28px;
@@ -887,7 +901,7 @@
     font: inherit;
     cursor: pointer;
 }
-.ex-sheet-tab-add:hover { background: var(--ex-background, Canvas); }
+.ex-sheet-tab-add:hover { background: var(--ex-background, Canvas); color: var(--ex-color, CanvasText); }
 /* Past the last tab: the rest of the strip, where a tab released goes last. */
 .ex-sheet-tab-end { flex: 1 1 auto; min-width: 0; }
 .ex-sheet-tab-area[data-ex-dragging] .ex-sheet-tab-end:hover,
@@ -900,7 +914,7 @@
     min-width: 10em;
     padding: 4px 0;
     background: var(--ex-header-background, Canvas);
-    color: var(--ex-color, CanvasText);
+    color: var(--ex-header-color, var(--ex-color, CanvasText));
     border: 1px solid var(--ex-column-rule-color, GrayText);
     outline: var(--ex-grid-focus-outline, 1px solid Highlight);
 }
@@ -910,9 +924,9 @@
     white-space: nowrap;
 }
 .ex-sheet-tab-command:hover,
-.ex-sheet-tab-command-active { background: color-mix(in srgb, var(--ex-focus-outline, #217346) 18%, transparent); }
+.ex-sheet-tab-command-active { background: color-mix(in srgb, var(--ex-focus-outline, #217346) 18%, transparent); color: inherit; }
 .ex-sheet-tab-command[aria-disabled="true"] { opacity: 0.5; }
-.ex-sheet-tab-command[aria-disabled="true"]:hover { background: none; }
+.ex-sheet-tab-command[aria-disabled="true"]:hover { background: none; color: inherit; }
 .ex-sheet-toolbar:focus-visible {
     outline: 2px solid var(--ex-focus-color, Highlight);
     outline-offset: -2px;
@@ -972,10 +986,12 @@
 .ex-sheet-toolbar-face:hover:not(:disabled),
 .ex-sheet-toolbar-arrow:hover:not(:disabled) {
     background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit;
 }
 .ex-sheet-toolbar-pressed,
 .ex-sheet-toolbar-item[aria-pressed="true"] {
     background: color-mix(in srgb, var(--ex-focus-color, Highlight) 20%, transparent);
+    color: inherit;
     border-color: color-mix(in srgb, var(--ex-focus-color, Highlight) 60%, transparent);
 }
 .ex-sheet-toolbar-active { outline: 2px solid var(--ex-focus-color, Highlight); outline-offset: -1px; }
@@ -1071,8 +1087,8 @@
 .ex-sheet-choice-strip { flex: none; width: 5em; height: 1.1em; border: 1px solid GrayText; box-sizing: border-box; }
 .ex-popover .ex-sheet-choice[aria-disabled="true"] { color: GrayText; cursor: default; }
 .ex-popover .ex-sheet-choice:hover:not([aria-disabled="true"]),
-.ex-popover .ex-sheet-choice:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }
-.ex-sheet-choice-reason { font-size: 0.85em; color: GrayText; max-width: 24em; white-space: normal; }
+.ex-popover .ex-sheet-choice:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; }
+.ex-sheet-choice-reason { font-size: 0.85em; color: color-mix(in srgb, currentColor 75%, transparent); max-width: 24em; white-space: normal; }
 .ex-popover .ex-sheet-swatch-choice {
     width: 18px;
     height: 18px;

@@ -15,7 +15,7 @@
 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mud-ex-pivot-stale-notice">
     <div class="mud-ex-pivot-stale-content">
         <span class="mud-ex-pivot-stale-message">@View.Message</span>
-        <MudButton Variant="Variant.Text" Color="Color.Warning" Size="Size.Small" Class="mud-ex-pivot-retry"
+        <MudButton Variant="Variant.Text" Color="Color.Inherit" Size="Size.Small" Class="mud-ex-pivot-retry"
                    StartIcon="@Chrome.IconFor(PivotCommandIds.Retry)" Disabled="@(!View.RetryEnabled)"
                    UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, "retry", PivotScriptSlotAttributes.Control, "retry")">@View.RetryLabel</MudButton>
     </div>
