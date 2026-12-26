@@ -1,0 +1,72 @@
+@using System.Globalization
+@using ExGrid.Cells
+@using ExGrid.Columns
+
+@* A small chart in a cell, beside its number (ADR-0956). The grid draws what the delegate answers: which numbers it is of,
+   its scale and its words are yours. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudSwitch T="bool" @bind-Value="_one" Label="One scale for every desk" Color="Color.Primary" />
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="DeskYear" Source="_source" Columns="_columns" CellAppearance="_one ? OneScale : OwnScale" Chrome="_chrome"
+                ViewportHeight="310" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private static readonly DeskYear[] Years = DeskYear.Sample();
+
+    private readonly InMemoryGridSource<DeskYear> _source = GridSource.From(Years);
+    private bool _one;
+
+    private readonly GridColumn<DeskYear>[] _columns =
+    [
+        new("Desk", ColumnType.Text, year => year.Desk, width: new(ColumnWidth.Fixed(160))),
+        new("December", ColumnType.Number, year => year.Months[11], format: Whole),
+        new("Year", ColumnType.Number, year => year.Figures.Sum(), format: Whole),
+        new("Months up", ColumnType.Number, year => year.Figures.Count(figure => figure > 0)),
+    ];
+
+    // The colours are the Consumer's, in tones that show on either scheme.
+    private static readonly RgbColour Blue = RgbColour.FromRgb(0x4f7fc4);
+    private static readonly RgbColour Red = RgbColour.FromRgb(0xd0504a);
+    private static readonly RgbColour Green = RgbColour.FromRgb(0x3f9160);
+    private static readonly RgbColour Grey = RgbColour.FromRgb(0x808080);
+
+    // The lowest and the highest month of all the desks: worked out once, over every row and not over those in sight.
+    private static readonly double Lowest = Years.Min(year => year.Figures.Min());
+    private static readonly double Highest = Years.Max(year => year.Figures.Max());
+
+    // Each desk between its own lowest and highest month shows its shape; every desk on one scale shows their sizes. Kept in
+    // fields, so the grid sees the same delegate on every render.
+    private static readonly CellAppearanceOf<DeskYear> OwnScale = Drawn(null, null);
+    private static readonly CellAppearanceOf<DeskYear> OneScale = Drawn(Lowest, Highest);
+
+    // Each row's drawings are made once: the grid asks again whenever it paints the row. Each has a width of its own beside its
+    // number, and the column, whose width is Auto, makes room for both.
+    private static CellAppearanceOf<DeskYear> Drawn(double? low, double? high)
+    {
+        var made = Years.ToDictionary(year => year, year => new Dictionary<string, CellAppearance>
+        {
+            ["December"] = Of(year, new(InWords(year), Blue) { Marks = new() { Lowest = Red, Highest = Green }, Low = low, High = high, WidthPx = 150 }),
+            ["Year"] = Of(year, new(InWords(year), Blue)
+            {
+                Kind = CellSparklineKind.Columns, NegativeColour = Red, AxisColour = Grey, Low = low, High = high, WidthPx = 150,
+            }),
+            ["Months up"] = Of(year, new($"of {year.Figures.Count()}", Green) { Kind = CellSparklineKind.WinLoss, NegativeColour = Red, WidthPx = 120 }),
+        });
+        return (year, column) => made[year].GetValueOrDefault(column.Name, CellAppearance.None);
+    }
+
+    private static CellAppearance Of(DeskYear year, CellSparklineOptions options) => new() { Sparkline = CellSparkline.Of(year.Months, options) };
+
+    // What a reader is told in place of the drawing. Only you know what matters about it.
+    private static string InWords(DeskYear year) =>
+        $"from {Whole(year.Figures.First())} in January, between {Whole(year.Figures.Min())} and {Whole(year.Figures.Max())}";
+
+    private static string Whole(object figure) => ((double)figure).ToString("N0", Invariant);
+}

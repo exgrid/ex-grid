@@ -3,7 +3,7 @@
 // breach is the user's choice and reads as chosen, so it is the one kind of colour that reaches the paint
 // from the Consumer, and it reaches it only as the six hex digits of a class the core generates.
 
-import type { CellBar, CellIcon, CellMark } from './cell-drawing';
+import type { CellBar, CellIcon, CellMark, CellSparkline } from './cell-drawing';
 
 import type { GridFont } from '../columns/measured-font';
 
@@ -22,7 +22,7 @@ export interface CellBorder {
 
 /**
  * A cell's appearance (ADR-0050, item 15): its Font, its Fill, the Border on each side, a Cell Bar and a Cell
- * Icon (ADR-0771), and a Cell Mark (ADR-0775). A part not given paints as a grid without the declaration does. A Fill may be split diagonally
+ * Icon (ADR-0771), a Cell Sparkline (ADR-0956), and a Cell Mark (ADR-0775). A part not given paints as a grid without the declaration does. A Fill may be split diagonally
  * between two colours (ADR-0490).
  *
  * Each part is painted as Excel paints it (ADR-0071). The Font gives way on a Stale or Error cell, whose
@@ -67,6 +67,9 @@ export interface CellAppearance {
     readonly bar?: CellBar;
     /** A small drawing at the text's left, which takes room from the text (ADR-0771); none unless given. */
     readonly icon?: CellIcon;
+    /** A small chart, over the Fill and the bar (ADR-0956); none unless given, or where `cellSparkline` had no
+     * number to draw. */
+    readonly sparkline?: CellSparkline | undefined;
     /** A small triangle in the top-right corner, which takes no room (ADR-0775); none unless given. */
     readonly mark?: CellMark;
 }

@@ -120,8 +120,8 @@ public readonly record struct Border
 /// <summary>
 /// A cell's appearance, as a Consumer supplies it (ADR-0050, item 15): its Font (a colour, bold,
 /// italic, underline and strikethrough), its Fill, the Border on each of its four sides, a
-/// <see cref="CellBar"/> and a <see cref="CellIcon"/> drawn beside its text (ADR-0771), and a <see cref="CellMark"/> in its
-/// corner (ADR-0775). The default value is <see cref="None"/>, which paints the cell exactly as a grid without the
+/// <see cref="CellBar"/> and a <see cref="CellIcon"/> drawn beside its text (ADR-0771), a <see cref="CellSparkline"/> behind it
+/// (ADR-0956), and a <see cref="CellMark"/> in its corner (ADR-0775). The default value is <see cref="None"/>, which paints the cell exactly as a grid without the
 /// declaration does.
 ///
 /// <para>Each part is painted as Excel paints it (ADR-0071). The Font gives way on a Stale or Error
@@ -191,6 +191,9 @@ public readonly record struct CellAppearance
 
     /// <summary>A small triangle in the top-right corner, which takes no room, or null for none (ADR-0775).</summary>
     public CellMark? Mark { get; init; }
+
+    /// <summary>A small chart behind the text, over the Fill and the bar, or null for none (ADR-0956).</summary>
+    public CellSparkline? Sparkline { get; init; }
 }
 
 /// <summary>

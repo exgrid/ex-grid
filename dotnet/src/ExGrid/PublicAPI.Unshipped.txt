@@ -1,4 +1,67 @@
 #nullable enable
+ExGrid.Cells.CellAppearance.Sparkline.get -> ExGrid.Cells.CellSparkline?
+ExGrid.Cells.CellAppearance.Sparkline.init -> void
+ExGrid.Cells.CellColourPoint
+ExGrid.Cells.CellColourPoint.At.get -> double
+ExGrid.Cells.CellColourPoint.At.init -> void
+ExGrid.Cells.CellColourPoint.CellColourPoint() -> void
+ExGrid.Cells.CellColourPoint.CellColourPoint(double At, ExGrid.Cells.RgbColour Colour) -> void
+ExGrid.Cells.CellColourPoint.Colour.get -> ExGrid.Cells.RgbColour
+ExGrid.Cells.CellColourPoint.Colour.init -> void
+ExGrid.Cells.CellColourPoint.Deconstruct(out double At, out ExGrid.Cells.RgbColour Colour) -> void
+ExGrid.Cells.CellColourPoint.Equals(ExGrid.Cells.CellColourPoint other) -> bool
+ExGrid.Cells.CellColourScale
+ExGrid.Cells.CellColourScale.CellColourScale(params System.Collections.Generic.IEnumerable<ExGrid.Cells.CellColourPoint>! points) -> void
+ExGrid.Cells.CellColourScale.Of(double? value) -> ExGrid.Cells.CellAppearance
+ExGrid.Cells.CellSparkline
+ExGrid.Cells.CellSparkline.<Clone>$() -> ExGrid.Cells.CellSparkline!
+ExGrid.Cells.CellSparkline.CellSparkline(string! label, params System.Collections.Generic.IEnumerable<ExGrid.Cells.CellIconPath!>! paths) -> void
+ExGrid.Cells.CellSparkline.Equals(ExGrid.Cells.CellSparkline? other) -> bool
+ExGrid.Cells.CellSparkline.Label.get -> string!
+ExGrid.Cells.CellSparkline.Paths.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Cells.CellIconPath!>!
+ExGrid.Cells.CellSparkline.WidthPx.get -> double?
+ExGrid.Cells.CellSparkline.WidthPx.init -> void
+ExGrid.Cells.CellSparklineKind
+ExGrid.Cells.CellSparklineKind.Columns = 1 -> ExGrid.Cells.CellSparklineKind
+ExGrid.Cells.CellSparklineKind.Line = 0 -> ExGrid.Cells.CellSparklineKind
+ExGrid.Cells.CellSparklineKind.WinLoss = 2 -> ExGrid.Cells.CellSparklineKind
+ExGrid.Cells.CellSparklineMarks
+ExGrid.Cells.CellSparklineMarks.<Clone>$() -> ExGrid.Cells.CellSparklineMarks!
+ExGrid.Cells.CellSparklineMarks.CellSparklineMarks() -> void
+ExGrid.Cells.CellSparklineMarks.Equals(ExGrid.Cells.CellSparklineMarks? other) -> bool
+ExGrid.Cells.CellSparklineMarks.First.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineMarks.First.init -> void
+ExGrid.Cells.CellSparklineMarks.Highest.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineMarks.Highest.init -> void
+ExGrid.Cells.CellSparklineMarks.Last.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineMarks.Last.init -> void
+ExGrid.Cells.CellSparklineMarks.Lowest.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineMarks.Lowest.init -> void
+ExGrid.Cells.CellSparklineOptions
+ExGrid.Cells.CellSparklineOptions.<Clone>$() -> ExGrid.Cells.CellSparklineOptions!
+ExGrid.Cells.CellSparklineOptions.AxisColour.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineOptions.AxisColour.init -> void
+ExGrid.Cells.CellSparklineOptions.CellSparklineOptions(string! Label, ExGrid.Cells.RgbColour Colour) -> void
+ExGrid.Cells.CellSparklineOptions.Colour.get -> ExGrid.Cells.RgbColour
+ExGrid.Cells.CellSparklineOptions.Colour.init -> void
+ExGrid.Cells.CellSparklineOptions.Deconstruct(out string! Label, out ExGrid.Cells.RgbColour Colour) -> void
+ExGrid.Cells.CellSparklineOptions.Equals(ExGrid.Cells.CellSparklineOptions? other) -> bool
+ExGrid.Cells.CellSparklineOptions.High.get -> double?
+ExGrid.Cells.CellSparklineOptions.High.init -> void
+ExGrid.Cells.CellSparklineOptions.Kind.get -> ExGrid.Cells.CellSparklineKind
+ExGrid.Cells.CellSparklineOptions.Kind.init -> void
+ExGrid.Cells.CellSparklineOptions.Label.get -> string!
+ExGrid.Cells.CellSparklineOptions.Label.init -> void
+ExGrid.Cells.CellSparklineOptions.LineWidth.get -> double?
+ExGrid.Cells.CellSparklineOptions.LineWidth.init -> void
+ExGrid.Cells.CellSparklineOptions.Low.get -> double?
+ExGrid.Cells.CellSparklineOptions.Low.init -> void
+ExGrid.Cells.CellSparklineOptions.Marks.get -> ExGrid.Cells.CellSparklineMarks?
+ExGrid.Cells.CellSparklineOptions.Marks.init -> void
+ExGrid.Cells.CellSparklineOptions.NegativeColour.get -> ExGrid.Cells.RgbColour?
+ExGrid.Cells.CellSparklineOptions.NegativeColour.init -> void
+ExGrid.Cells.CellSparklineOptions.WidthPx.get -> double?
+ExGrid.Cells.CellSparklineOptions.WidthPx.init -> void
 const ExGrid.Chrome.ColumnEditorLabelIds.ChoicesNotArrived = "column-editor-choices-not-arrived" -> string!
 const ExGrid.Chrome.GridCommandIds.GroupBy = "group-by" -> string!
 const ExGrid.Chrome.GridCommandIds.Ungroup = "ungroup" -> string!
@@ -399,6 +462,16 @@ ExGrid.Rows.UnsavedRows<TRow>.Changed.get -> System.Collections.Generic.IReadOnl
 ExGrid.Rows.UnsavedRows<TRow>.Count.get -> int
 ExGrid.Rows.UnsavedRows<TRow>.Deleted.get -> System.Collections.Generic.IReadOnlyList<TRow>!
 ExGrid.Rows.UnsavedRows<TRow>.Lost.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+override ExGrid.Cells.CellColourPoint.GetHashCode() -> int
+override ExGrid.Cells.CellSparkline.Equals(object? obj) -> bool
+override ExGrid.Cells.CellSparkline.GetHashCode() -> int
+override ExGrid.Cells.CellSparkline.ToString() -> string!
+override ExGrid.Cells.CellSparklineMarks.Equals(object? obj) -> bool
+override ExGrid.Cells.CellSparklineMarks.GetHashCode() -> int
+override ExGrid.Cells.CellSparklineMarks.ToString() -> string!
+override ExGrid.Cells.CellSparklineOptions.Equals(object? obj) -> bool
+override ExGrid.Cells.CellSparklineOptions.GetHashCode() -> int
+override ExGrid.Cells.CellSparklineOptions.ToString() -> string!
 override ExGrid.Components.GridRefusal<TRow>.Rows.Equals(object? obj) -> bool
 override ExGrid.Components.GridRefusal<TRow>.Rows.GetHashCode() -> int
 override ExGrid.Components.GridRefusal<TRow>.Rows.ToString() -> string!
@@ -406,6 +479,15 @@ override ExGrid.Rows.UnsavedRow<TRow>.Equals(object? obj) -> bool
 override ExGrid.Rows.UnsavedRow<TRow>.GetHashCode() -> int
 override ExGrid.Rows.UnsavedRow<TRow>.ToString() -> string!
 override sealed ExGrid.Components.GridRefusal<TRow>.Rows.Equals(ExGrid.Components.GridRefusal<TRow!>? other) -> bool
+static ExGrid.Cells.CellColourPoint.operator !=(ExGrid.Cells.CellColourPoint left, ExGrid.Cells.CellColourPoint right) -> bool
+static ExGrid.Cells.CellColourPoint.operator ==(ExGrid.Cells.CellColourPoint left, ExGrid.Cells.CellColourPoint right) -> bool
+static ExGrid.Cells.CellSparkline.Of(System.Collections.Generic.IEnumerable<double?>! values, ExGrid.Cells.CellSparklineOptions! options) -> ExGrid.Cells.CellSparkline?
+static ExGrid.Cells.CellSparkline.operator !=(ExGrid.Cells.CellSparkline? left, ExGrid.Cells.CellSparkline? right) -> bool
+static ExGrid.Cells.CellSparkline.operator ==(ExGrid.Cells.CellSparkline? left, ExGrid.Cells.CellSparkline? right) -> bool
+static ExGrid.Cells.CellSparklineMarks.operator !=(ExGrid.Cells.CellSparklineMarks? left, ExGrid.Cells.CellSparklineMarks? right) -> bool
+static ExGrid.Cells.CellSparklineMarks.operator ==(ExGrid.Cells.CellSparklineMarks? left, ExGrid.Cells.CellSparklineMarks? right) -> bool
+static ExGrid.Cells.CellSparklineOptions.operator !=(ExGrid.Cells.CellSparklineOptions? left, ExGrid.Cells.CellSparklineOptions? right) -> bool
+static ExGrid.Cells.CellSparklineOptions.operator ==(ExGrid.Cells.CellSparklineOptions? left, ExGrid.Cells.CellSparklineOptions? right) -> bool
 static ExGrid.ColumnsChosen.operator ==(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 static ExGrid.ColumnsChosen.operator !=(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 override ExGrid.ColumnsChosen.ToString() -> string!
@@ -984,6 +1066,8 @@ virtual ExGrid.FilterCondition.Equals(ExGrid.FilterCondition? other) -> bool
 virtual ExGrid.FilterCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~ExGrid.Components.GridRefusal<TRow>.Rows.Equals(ExGrid.Components.GridRefusal<TRow>.Rows? other) -> bool
 ~ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow>.RowToggle? other) -> bool
+~override ExGrid.Cells.CellColourPoint.Equals(object obj) -> bool
+~override ExGrid.Cells.CellColourPoint.ToString() -> string
 ~override ExGrid.Components.GridRefusal<TRow>.Rows.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.Rows!
 ~override ExGrid.Components.GridRefusal<TRow>.RowToggle.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.RowToggle!
 ~override ExGrid.GridGroupSpan<TRow>.Equals(object obj) -> bool

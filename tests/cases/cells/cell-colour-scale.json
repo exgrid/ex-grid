@@ -1,0 +1,16 @@
+{
+  "about": "The paint cellColourScale answers for a number (ADR-0957; ExGrid's CellColourScale.Of): each entry of 'of' is a number, its Fill and its text's colour, null for a missing number and for none.",
+  "kind": "cellColourScale",
+  "cases": [
+    {"name": "ADR-0957: a number is as far between the colours of the two points around it as it is between them, each part rounded to the nearest", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": 100, "colour": "#5A8AC6"}], "of": [[0, "#FFFFFF", "#000000"], [25, "#D6E2F1", "#000000"], [50, "#ADC5E3", "#000000"], [100, "#5A8AC6", "#000000"]]},
+    {"name": "ADR-0957: beyond the first and the last point it is that point's colour", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": 100, "colour": "#5A8AC6"}], "of": [[-5, "#FFFFFF", "#000000"], [1000, "#5A8AC6", "#000000"]]},
+    {"name": "ADR-0957: between three points only the two around it count", "points": [{"at": -10, "colour": "#F8696B"}, {"at": 0, "colour": "#FFEB84"}, {"at": 10, "colour": "#63BE7B"}], "of": [[-10, "#F8696B", "#000000"], [-5, "#FCAA78", "#000000"], [0, "#FFEB84", "#000000"], [5, "#B1D580", "#000000"], [10, "#63BE7B", "#000000"]]},
+    {"name": "ADR-0957: the text is white where that reads better on the colour", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": 1, "colour": "#000080"}], "of": [[0, "#FFFFFF", "#000000"], [0.5, "#8080C0", "#000000"], [0.75, "#4040A0", "#FFFFFF"], [1, "#000080", "#FFFFFF"]]},
+    {"name": "ADR-0957: a missing number has no colour", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": 1, "colour": "#5A8AC6"}], "of": [[null, null, null]]},
+    {"name": "ADR-0957: one point is no scale", "points": [{"at": 0, "colour": "#FFFFFF"}], "refused": "outOfRange"},
+    {"name": "ADR-0957: points out of order are refused", "points": [{"at": 1, "colour": "#FFFFFF"}, {"at": 0, "colour": "#5A8AC6"}], "refused": "outOfRange"},
+    {"name": "ADR-0957: and two at one number", "points": [{"at": 1, "colour": "#FFFFFF"}, {"at": 1, "colour": "#5A8AC6"}], "refused": "outOfRange"},
+    {"name": "ADR-0957: and one at no finite number", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": "Infinity", "colour": "#5A8AC6"}], "refused": "outOfRange"},
+    {"name": "ADR-0957: a number that is not finite has no place on a scale", "points": [{"at": 0, "colour": "#FFFFFF"}, {"at": 1, "colour": "#5A8AC6"}], "asked": "NaN", "refused": "outOfRange"}
+  ]
+}

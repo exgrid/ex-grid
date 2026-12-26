@@ -445,6 +445,69 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Small charts in cells">
+        <p>
+            A row's own history reads best beside its figures: twelve months of a desk next to its December. A
+            <strong>Cell Sparkline</strong> (<code>Sparkline</code>, <code>sparkline</code> in React) is one more part of the
+            cell's appearance, a small chart beside the text or behind it. <code>CellSparkline.Of</code> (<code>cellSparkline</code> in
+            React) makes one from a row's numbers:
+        </p>
+        <ul>
+            <li>
+                <strong>A line</strong>, with a dot in a colour of yours at the first, the last, the lowest or the highest
+                number. It lies between the row's own lowest and highest number, so two rows show their shapes and are not to
+                be compared by height. To compare them, give every row the same <code>Low</code> and <code>High</code>
+                (<code>low</code> and <code>high</code>), worked out once over all the rows.
+            </li>
+            <li>
+                <strong>Columns</strong>, one a number, always from zero: a figure of 98 stands nearly as high as one of 100.
+            </li>
+            <li><strong>Wins and losses</strong>: a column of one height, up or down by the number's sign.</li>
+        </ul>
+        <p>
+            A missing number (<code>null</code>) is a gap, never a zero, and a line is not drawn over it. A number outside the
+            ends you give is refused, not drawn at the edge as if it stood there. A line of more than 200 numbers keeps the
+            lowest and the highest of each stretch, so that no spike is lost.
+        </p>
+        <p>
+            Give it a width with <code>WidthPx</code> (<code>widthPx</code>) and it stands at the cell's left, out of the
+            text's way: an Auto width makes room for both, and a number that does not fit beside it shows <code>####</code>.
+            Without one it is stretched over the whole cell, behind the text; paint no text to show it alone. The label is
+            asked for, and a screen reader is told it after the cell's value: say what matters, "from 680 in January, between
+            220 and 1,940". There is no tooltip on a point. What is to be read exactly belongs in a <a href="exchart">chart</a>.
+        </p>
+        <DocsExample Title="A year in a cell" Builtin="typeof(SmallCharts)" Mud="typeof(SmallChartsMud)"
+                     Files="@(["Examples/Grid/DeskYear.cs"])">
+            Each desk's twelve months as a line, as columns and as wins and losses. On its own scale each line shows its
+            shape; on one scale for every desk their sizes show. Emerging markets has no figure for April.
+        </DocsExample>
+        <p>
+            A few columns of small charts cost what as many columns of bars cost, and the grid scrolls as before. The drawing
+            is made by you: keep it by its row, as the Example does, because the grid asks for a cell's appearance each time
+            it paints the row.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Cells coloured by their numbers">
+        <p>
+            <code>CellColourScale</code> (<code>cellColourScale</code> in React) turns a number into a cell's fill, as
+            Excel's colour scales do: name two points or more, each a number and its colour, and a number between two of them
+            has a colour between theirs. It also answers the text's colour, black or white, whichever reads better on that
+            fill, so a dark page does not write pale text on a pale cell. A missing number has no colour.
+        </p>
+        <p>
+            The points are yours to work out, once and over every row. The grid holds only the rows it shows, and a scale
+            taken from those would change a cell's colour as the user scrolls. The number stays in the cell: a reader who
+            does not tell the colours apart still has it. In ExSheet a
+            <a href="exsheet/formatting#conditional-formatting">colour scale</a> is one of its conditional formats, and
+            ExPivot has them on a value field.
+        </p>
+        <DocsExample Title="Months in colour" Builtin="typeof(MonthsInColour)" Mud="typeof(MonthsInColourMud)"
+                     Files="@(["Examples/Grid/DeskYear.cs"])">
+            Losses in red and gains in blue, on one scale that has zero in its middle.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A mark in a cell's corner">
         <p>
             A cell that has something said about it, a question, a note, a warning of yours, can wear a small triangle in its

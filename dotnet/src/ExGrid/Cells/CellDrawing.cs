@@ -75,7 +75,8 @@ public sealed record CellBar
         : throw new ArgumentOutOfRangeException(name, value, "A share of the cell's width is 0 to 1 (ADR-0771).");
 }
 
-/// <summary>One shape of a <see cref="CellIcon"/> (ADR-0771), in a box of 16 by 16.</summary>
+/// <summary>One shape of a <see cref="CellIcon"/> (ADR-0771), in a box of 16 by 16, or of a <see cref="CellSparkline"/>
+/// (ADR-0956), in its box of 100 by 100.</summary>
 public sealed record CellIconPath
 {
     /// <summary>The shape <paramref name="data"/> draws, an SVG path's <c>d</c>.</summary>
@@ -95,7 +96,8 @@ public sealed record CellIconPath
     /// <summary>The colour of its line, or null for no line.</summary>
     public RgbColour? Stroke { get; init; }
 
-    /// <summary>How thick its line is, in the box's units; 1 unless given.</summary>
+    /// <summary>How thick its line is, in the box's units, and in a <see cref="CellSparkline"/> in CSS pixels; 1 unless
+    /// given.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number above 0.</exception>
     public double StrokeWidth
     {

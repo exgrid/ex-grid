@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-// Layer 2 (ADR-0350 section 13): a Cell Bar and a Cell Icon (ADR-0771), and a Cell Mark (ADR-0775). The Consumer says where a bar lies and what an icon
-// looks like; the grid draws both, charges the icon's room to the text and tells a reader the icon's words.
+// Layer 2 (ADR-0350 section 13): a Cell Bar and a Cell Icon (ADR-0771), a Cell Mark (ADR-0775) and a Cell Sparkline (ADR-0956). The
+// Consumer says where a bar lies and what an icon looks like; the grid draws both, charges the icon's room to the text and tells a
+// reader the icon's words.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
-import type { CellBar, CellIcon, CellMark } from '../src/cells/cell-drawing';
+import type { CellBar, CellIcon, CellMark, CellSparkline } from '../src/cells/cell-drawing';
 import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridOptions } from '../src/dom/grid-options';
@@ -44,6 +45,8 @@ const part = (cell: HTMLElement, name: string): Element => {
 
 // A grid whose cell is given `mark`, as an untyped caller may hand one.
 const gridMarked = (mark: unknown): unknown => gridOf(onAmount({ mark: mark as CellMark }));
+// And one whose cell is given `sparkline`.
+const gridDrawn = (sparkline: unknown): unknown => gridOf(onAmount({ sparkline: sparkline as CellSparkline }));
 
 describe('a Cell Bar', () => {
     it('ADR-0771: lies between the shares it is given, told to no reader, and the cell keeps its text and its name', async () => {
@@ -238,5 +241,68 @@ describe('a Cell Mark', () => {
         expect(() => gridMarked({ colour: 0xC00000, label: ' ' })).toThrow('its label is not empty');
         expect(() => gridMarked({ colour: -1, label: 'x' })).toThrow('A Cell Mark\'s colour is an RGB number');
         expect(() => gridMarked('red')).toThrow('A Cell Mark is { colour, label }');
+    });
+});
+
+describe('a Cell Sparkline', () => {
+    const trend: CellSparkline = { label: 'up from 1 to 3', paths: [{ d: 'M0 100L100 0', stroke: 0x4F7FC4, strokeWidth: 1.5 }, { d: 'M100 0h0', stroke: 0xD0504A, strokeWidth: 4.5 }] };
+
+    it('ADR-0956: is drawn over the bar and beneath the text, told to no reader, and the cell is named by its value and the words', async () => {
+        const { root } = gridOf(onAmount({ sparkline: trend, bar, icon: up, mark: { colour: 0xFF0000, label: 'has a note' } }));
+        await painted();
+        const cell = cellAt(root, 1, 1);
+        const drawn = part(cell, 'ex-cell-sparkline');
+        expect([drawn.getAttribute('viewBox'), drawn.getAttribute('preserveAspectRatio'), drawn.getAttribute('aria-hidden'), drawn.getAttribute('style')]).toEqual(['0 0 100 100', 'none', 'true', null]);
+        expect([...drawn.children].map(path => ['d', 'fill', 'stroke', 'stroke-width'].map(name => path.getAttribute(name))))
+            .toEqual([['M0 100L100 0', 'none', '#4f7fc4', '1.5'], ['M100 0h0', 'none', '#d0504a', '4.5']]);
+        expect(part(cell, 'ex-cell-bar').compareDocumentPosition(drawn) & 4).toBe(4);
+        expect(cell.getAttribute('aria-label')).toBe('1234567, up arrow, up from 1 to 3, has a note');
+        expect(cellAt(root, 0, 0).childElementCount).toBe(0);
+    });
+
+    it('ADR-0956, ADR-0016: over the whole cell it takes no room, and in a width of its own the text keeps out of it', async () => {
+        const { root } = gridOf(onAmount({ sparkline: trend }));
+        const beside = gridOf(onAmount({ sparkline: { ...trend, widthPx: 30 } }));
+        const both = gridOf(onAmount({ sparkline: { ...trend, widthPx: 30 }, icon: up }));
+        await painted();
+        expect(cellAt(root, 1, 1).textContent).toBe('1234567');
+        // The number of seven digits that fitted its cell does not fit beside the drawing, and the 5 does.
+        expect(cellAt(beside.root, 1, 1).textContent).toMatch(/^#+$/u);
+        expect(cellAt(beside.root, 0, 1).textContent).toBe('5');
+        expect(cellAt(beside.root, 0, 1).style.getPropertyValue('--ex-cell-drawn-room')).toBe('38px');
+        expect(part(cellAt(beside.root, 0, 1), 'ex-cell-sparkline-beside').getAttribute('style')).toBe('--ex-cell-sparkline-width: 30px; --ex-cell-sparkline-left: 0px;');
+        // After an icon, whose room it adds to.
+        expect(cellAt(both.root, 0, 1).style.getPropertyValue('--ex-cell-drawn-room')).toBe('58px');
+        expect(part(cellAt(both.root, 0, 1), 'ex-cell-sparkline-beside').getAttribute('style')).toBe('--ex-cell-sparkline-width: 30px; --ex-cell-sparkline-left: 20px;');
+    });
+
+    it('ADR-0956: alone where no text is painted, the cell is still told its value', async () => {
+        const { root } = gridOf(onAmount({ sparkline: trend }), { paintedText: (_, { name }) => (name === 'Amount' ? '' : undefined) });
+        await painted();
+        const cell = cellAt(root, 0, 1);
+        expect(cell.textContent).toBe('');
+        expect(cell.getAttribute('aria-label')).toBe('5, up from 1 to 3');
+    });
+
+    it('ADR-0956, ADR-0003: a row is painted again only where its drawing changed', async () => {
+        // A drawing made anew for each answer, as a Consumer that holds none makes it.
+        const drawn = (line: Line, column: GridColumn<Line>): CellAppearance => (column === amount ? { sparkline: { ...trend, paths: [{ d: `M0 ${line.amount}h0`, stroke: 0x4F7FC4 }] } } : {});
+        const [first, second]: readonly [Line, Line] = [{ id: '1', desk: 'Credit', amount: 5 }, { id: '2', desk: 'Rates', amount: 7 }];
+        const { root, view } = mount<Line>({ ...sized, rows: [first, second], cellAppearance: drawn });
+        await painted();
+        const [above, below] = [cellAt(root, 0, 1), cellAt(root, 1, 1)];
+        view.update({ ...sized, rows: [{ ...first, amount: 6 }, second], cellAppearance: drawn });
+        await painted();
+        expect(cellAt(root, 0, 1)).not.toBe(above);
+        expect(part(cellAt(root, 0, 1), 'ex-cell-sparkline').innerHTML).toContain('M0 6h0');
+        expect(cellAt(root, 1, 1)).toBe(below);
+    });
+
+    it('ADR-0956, ADR-0033: one with no words, no path, a colour that is no RGB or a width that is none is refused by name', () => {
+        expect(() => gridDrawn({ ...trend, label: ' ' })).toThrow('ADR-0956');
+        expect(() => gridDrawn({ ...trend, paths: [] })).toThrow('ADR-0956');
+        expect(() => gridDrawn({ ...trend, paths: [{ d: 'M0 0', stroke: -1 }] })).toThrow('ADR-0956');
+        expect(() => gridDrawn({ ...trend, widthPx: 0 })).toThrow('ADR-0956');
+        expect(() => gridDrawn(null)).toThrow('ADR-0956');
     });
 });

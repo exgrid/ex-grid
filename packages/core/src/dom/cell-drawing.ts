@@ -1,7 +1,7 @@
-// The elements of a Cell Bar and a Cell Icon (ADR-0771) and of a Cell Mark (ADR-0775): out of flow in the cell, told to no
+// The elements of a Cell Bar and a Cell Icon (ADR-0771), of a Cell Sparkline (ADR-0956) and of a Cell Mark (ADR-0775): out of flow in the cell, told to no
 // reader (the cell's name says what the icon and the mark do), with no listener. Colours and shares are the Consumer's data, written through the CSSOM (ADR-0590).
 
-import type { CellBar, CellIcon, CellMark } from '../cells/cell-drawing';
+import type { CellBar, CellIcon, CellIconPath, CellMark, CellSparkline } from '../cells/cell-drawing';
 import { writeStyle } from './own-styles';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -35,16 +35,30 @@ export function iconElement(document: Document, icon: CellIcon): SVGSVGElement {
     svg.setAttribute('class', 'ex-cell-icon');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
-    for (const { d, fill, stroke, strokeWidth } of icon.paths) {
-        const path = document.createElementNS(svgNamespace, 'path');
-        path.setAttribute('d', d);
-        path.setAttribute('fill', fill !== undefined ? hex(fill) : stroke === undefined ? 'currentColor' : 'none');
-        if (stroke !== undefined) {
-            path.setAttribute('stroke', hex(stroke));
-            if (strokeWidth !== undefined) path.setAttribute('stroke-width', String(strokeWidth));
-        }
-        svg.append(path);
+    svg.append(...icon.paths.map(path => pathElement(document, path)));
+    return svg;
+}
+
+function pathElement(document: Document, { d, fill, stroke, strokeWidth }: CellIconPath): SVGPathElement {
+    const path = document.createElementNS(svgNamespace, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', fill !== undefined ? hex(fill) : stroke === undefined ? 'currentColor' : 'none');
+    if (stroke !== undefined) {
+        path.setAttribute('stroke', hex(stroke));
+        if (strokeWidth !== undefined) path.setAttribute('stroke-width', String(strokeWidth));
     }
+    return path;
+}
+
+/** The drawing of `sparkline`, its box stretched over the cell, or over the width it names `leftPx` from where the text would begin. */
+export function sparklineElement(document: Document, { paths, widthPx }: CellSparkline, leftPx: number): SVGSVGElement {
+    const svg = document.createElementNS(svgNamespace, 'svg');
+    svg.setAttribute('class', widthPx === undefined ? 'ex-cell-sparkline' : 'ex-cell-sparkline ex-cell-sparkline-beside');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    if (widthPx !== undefined) writeStyle(svg, `--ex-cell-sparkline-width: ${widthPx}px; --ex-cell-sparkline-left: ${leftPx}px`);
+    svg.append(...paths.map(path => pathElement(document, path)));
     return svg;
 }
 

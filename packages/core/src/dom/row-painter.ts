@@ -548,7 +548,7 @@ export class RowPainter<Row> {
             columns, geometry: this.#grid.columnWidths.styles.geometry, cellPaint, widths: this.#grid.textFit.widths,
             staysIn: (at, resolved, column) => this.#grid.state.mergedCells?.at({ row: index, column }) !== undefined
                 || this.#grid.textFit.fitting?.wrapsCell(at, resolved.column.name) === true || this.#grid.options.rowToggle?.column === resolved.column.name
-                || this.#grid.buttons.roomPx(at, resolved) > 0 || this.#grid.columnWidths.cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
+                || this.#grid.buttons.roomPx(at, resolved) > 0 || this.#grid.columnWidths.cellDrawnRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
                 || (cellPaint.cellState !== undefined && cellPaint.cellState(at, resolved.column) !== 'normal'),
         });
     }
