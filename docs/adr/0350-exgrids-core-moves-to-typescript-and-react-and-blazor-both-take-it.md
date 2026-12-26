@@ -180,6 +180,12 @@ in `packages/sheet-react/src/toolbar-item.ts` and `packages/sheet-blazor/src/raz
 only while the list is open, and ExPivot's keyboard hand-off in `packages/pivot/src/parts.ts`, which listened for the
 pivot's whole life and now listens only while a control is owed the keyboard.)*
 
+*(2026-12-26: a copy the grid writes on an event of its own making
+([ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 2) listens on the document for `copy` for the length of that one synchronous call, because where the browser
+aims the event depends on what holds the keyboard. It answers the event the call made and no other, and is gone before
+the call returns, so no other instance and no copy of the user's meets it.)*
+
 ### 7. Blazor's ExGrid moves onto the Script Core in 0.3.0, once React's holds
 
 Blazor's ExGrid becomes a Framework Adapter over the Script Core in the same version. The order inside

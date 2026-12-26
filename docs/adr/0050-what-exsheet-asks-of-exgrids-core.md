@@ -326,6 +326,14 @@ HTML flavours to write, or a refusal carrying the Consumer's own sentence.
   the page it lands, rather than turn a Refused Formula into an Error Value a Formula can catch
   (ADR-0047).)*
 
+- *(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+  sections 5 and 7: a Consumer may give both answers, the synchronous one (`copyAnswer`) and the one that comes
+  later (`copyAnswerAsync`). The first is asked for a copy of at most 20,000 cells, on the copy event, and the second
+  for a larger one, which may tell how much of itself it has made. ExSheet gives both. Until then the second was
+  refused beside the first. ExSheet copies at most one column whole, 1,048,576 cells, the number one edit of it writes
+  (item 10); the grid's own 1,000,000 had refused exactly that column. What one paste reads goes from 16 MB to 64 MB in
+  a Sheet, so that it takes back the column it copied.)*
+
 **10. A paste says where each field came from.** The paste notification marks each field as an
 invariant number (Excel's `x:num` attribute, or ExGrid's own unformatted HTML) or as shown text.
 ExSheet reads an invariant number as a number, and reads shown text as typed under the Sheet's

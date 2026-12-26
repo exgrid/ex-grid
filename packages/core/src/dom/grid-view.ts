@@ -546,7 +546,7 @@ export class GridView<Row> implements GridHost<Row> {
         this.#periods.giveUp();
         this.edgeScroll.stop();
         this.highlights.stop();
-        this.copies.giveUp();
+        this.copies.dispose();
         this.writeKeys.abandon();
         this.errorStep.giveUp();
         this.find.giveUpStep();

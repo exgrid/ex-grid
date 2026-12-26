@@ -110,6 +110,16 @@ export type DistinctValues =
     | { readonly kind: 'values'; readonly values: readonly unknown[] }
     | { readonly kind: 'tooMany' };
 
+/** What a reader of a source's rows says of its reading (ADR-0980): a hint, which a source may leave aside. */
+export interface GridRowsReading {
+    /** The names of the only columns whose values are read of the rows, or every column where absent. A source that fetches
+     * its rows may leave the others out of them. */
+    readonly columns?: readonly string[];
+    /** Hears how many of the rows asked for have come so far, from a source they come to a part at a time: what a copy's
+     * progress is drawn from. A source that has every row at once tells nothing. */
+    readonly onProgress?: (rows: number) => void;
+}
+
 /** Where a grid's rows come from. */
 export interface GridSource<Row> {
     /** Hears every change to the snapshot; the answer stops hearing. */
@@ -124,8 +134,9 @@ export interface GridSource<Row> {
     setFilter(filter: GridFilter | undefined): void;
     /** Says the grid is about to show these rows of the result. */
     needRange(range: RowRange): Promise<void>;
-    /** The rows of the result in the range, for a copy that reaches past the Window (ADR-0005). */
-    rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
+    /** The rows of the result in the range, for a copy that reaches past the Window (ADR-0005). `reading` says what is read of
+     * them, for a source whose rows are elsewhere; one that has them in hand may take no notice of it. */
+    rows(range: RowRange, signal: AbortSignal, reading?: GridRowsReading): Promise<readonly Row[]>;
     /** A column's distinct values, for the filter's value list (ADR-0009). */
     distinctValues(column: string, signal: AbortSignal): Promise<DistinctValues>;
     /** The Row Key the source names its rows by (ADR-0140), where it has one: the grid pairs a row's next

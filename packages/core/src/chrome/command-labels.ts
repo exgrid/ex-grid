@@ -2,6 +2,7 @@ import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './command-id
 import { columnEditorWords } from './column-editor-words';
 import { columnWidthWords } from './column-width-words';
 import { computedColumnWords } from './computed-column-words';
+import { copyNoticeWords } from './copy-words';
 import { columnPanelWords } from './column-panel-words';
 import { filterBuilderWords } from './filter-builder-words';
 import { errorCountWords } from './error-count-words';
@@ -92,6 +93,7 @@ const words: ReadonlyMap<string, string> = new Map([
     ...selectionWords,
     ...rowWords,
     ...emptyWords,
+    ...copyNoticeWords,
     ...summaryWords,
     ...errorCountWords,
     ...columnWidthWords,

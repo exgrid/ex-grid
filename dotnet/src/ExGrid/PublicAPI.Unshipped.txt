@@ -1,4 +1,11 @@
 #nullable enable
+const ExGrid.Chrome.CopyNoticeLabelIds.Cancel = "copy-cancel" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.Cancelled = "copy-cancelled" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.Landed = "copy-landed" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.LandedOne = "copy-landed-one" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.Progress = "copy-progress" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.Started = "copy-started" -> string!
+const ExGrid.Chrome.CopyNoticeLabelIds.UnderWay = "copy-under-way" -> string!
 ExGrid.Cells.CellAppearance.Sparkline.get -> ExGrid.Cells.CellSparkline?
 ExGrid.Cells.CellAppearance.Sparkline.init -> void
 ExGrid.Cells.CellColourPoint
@@ -68,6 +75,7 @@ const ExGrid.Chrome.GridCommandIds.Ungroup = "ungroup" -> string!
 const ExGrid.Chrome.GridLabelIds.GroupPanel = "group-panel" -> string!
 const ExGrid.Chrome.GridLabelIds.GroupPanelEmpty = "group-panel-empty" -> string!
 const ExGrid.Chrome.GridLabelIds.GroupPanelRemove = "group-panel-remove" -> string!
+ExGrid.Chrome.CopyNoticeLabelIds
 ExGrid.Components.ExGrid<TRow>.GroupedBy.get -> System.Collections.Generic.IReadOnlyList<string!>?
 ExGrid.Components.ExGrid<TRow>.GroupedBy.set -> void
 ExGrid.Components.ExGrid<TRow>.OnGroupedByChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>

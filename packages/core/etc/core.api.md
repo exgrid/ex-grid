@@ -44,6 +44,9 @@ export function applyQuery<Row>(rows: readonly Row[], columns: readonly QueryCol
 export function assembleCopy(plan: CopyPlan, values: CopyValues): CopyFlavours;
 
 // @public
+export function assembleCopySteps(plan: CopyPlan, values: CopyValues): Generator<number, CopyFlavours>;
+
+// @public
 export interface AutoColumnWidth {
     readonly auto: true;
     readonly maxPx?: number;
@@ -532,6 +535,17 @@ export interface CopyFlavours {
     readonly html: string;
     readonly text: string;
 }
+
+// @public
+export const copyNoticeLabelIds: Readonly<{
+    readonly underWay: 'copy-under-way';
+    readonly progress: 'copy-progress';
+    readonly started: 'copy-started';
+    readonly cancel: 'copy-cancel';
+    readonly landed: 'copy-landed';
+    readonly landedOne: 'copy-landed-one';
+    readonly cancelled: 'copy-cancelled';
+}>;
 
 // @public
 export type CopyOrientation = 'vertical' | 'horizontal';
@@ -1861,7 +1875,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly completeEditorText?: CompleteEditorText;
     readonly contextCommands?: (context: GridContextMenuContext<Row>) => readonly GridCommand[] | PromiseLike<readonly GridCommand[]>;
     readonly copyAnswer?: (request: GridCopyRequest) => GridCopyAnswer;
-    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal) => Promise<GridCopyAnswer>;
+    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal, tell: (share: number) => void) => Promise<GridCopyAnswer>;
     readonly copyCellCap?: number;
     readonly countErrors?: (request: GridErrorCountRequest, signal: AbortSignal) => GridErrorCount | PromiseLike<GridErrorCount>;
     readonly cycleReference?: (text: string, start: number, end: number) => GridEditorRewrite | undefined;
@@ -1963,6 +1977,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly viewportHeight?: ViewportSize;
     readonly viewportWidth?: ViewportSize;
     readonly virtualiseColumns?: boolean;
+    readonly writeReadCellCap?: number;
 }
 
 // @public
@@ -2376,6 +2391,12 @@ export interface GridRowPlace<Row> {
 }
 
 // @public
+export interface GridRowsReading {
+    readonly columns?: readonly string[];
+    readonly onProgress?: (rows: number) => void;
+}
+
+// @public
 export interface GridRowToggled<Row> {
     readonly open: boolean;
     readonly row: Row;
@@ -2447,7 +2468,7 @@ export interface GridSource<Row> {
     needRange(range: RowRange): Promise<void>;
     publishGathered?(): void;
     readonly rowKey?: RowKeyOf<Row> | undefined;
-    rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
+    rows(range: RowRange, signal: AbortSignal, reading?: GridRowsReading): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
     setPinnedRows?(leading: number, trailing: number): void;

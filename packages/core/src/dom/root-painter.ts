@@ -78,7 +78,7 @@ export class RootPainter<Row> {
         // ex-loading while rows are on their way, and ex-editing while the Cell Editor stands (ADR-0029).
         attributes.write(root, 'root', 'class',
             `ex-grid${this.#grid.state.loading ? ' ex-loading' : ''}${this.#grid.editor.open === undefined ? '' : ' ex-editing'}${this.#grid.pointed.now() ? ' ex-pointed-at' : ''}`
-            + (this.#grid.inputOrder.underWay ? ' ex-pasting' : ''));
+            + (this.#grid.inputOrder.underWay ? ' ex-pasting' : '') + (this.#grid.copies.underWay ? ' ex-copying' : ''));
         attributes.write(root, 'root', 'style', `--ex-row-height: ${metrics.rowHeightPx}px; --ex-header-height: ${metrics.headerHeightPx}px; `
             + `--ex-font-size: ${metrics.fontSizePx}px; --ex-cell-padding-x: ${metrics.cellPaddingXPx}px; `
             // A grid given a font paints its text as the font was read, whatever the page around it sets: a spacing, a
@@ -135,18 +135,18 @@ export class RootPainter<Row> {
     }
 
     // The core's half of the Settled Mark: the inputs answered (ADR-0220), and whether an Escape on the root would leave the
-    // grid now: not while it would leave an Interactive cell or peel the Copied Range (ADR-0230 section 1, ADR-0037,
-    // ADR-0170). Cancellable work placed is what an Escape cancels, named by the latest placed (ADR-0240 section 12); under
-    // way, the root is busy and painted as a paste under way is.
+    // grid now: not while it would leave an Interactive cell, cancel a copy, take away what is said of one or peel the Copied
+    // Range (ADR-0230 section 1, ADR-0037, ADR-0170, ADR-0980). Cancellable work placed is what an Escape cancels, named by the
+    // latest placed (ADR-0240 section 12); under way, the root is busy and painted as a paste under way is.
     #paintStamp(choice: ChosenAction | undefined): void {
         const { attributes, copies, editor, inputOrder, popovers, root, stamp } = this.#grid;
         const { cancellable, underWay } = this.#grid.works;
         attributes.write(stamp, 'stamp', 'data-ex-answered', String(inputOrder.answered));
         attributes.write(stamp, 'stamp', 'data-ex-work-placed', cancellable === undefined ? undefined : String(cancellable.id));
         attributes.write(root, 'root', 'data-ex-work', underWay === undefined ? undefined : String(underWay.id));
-        attributes.write(root, 'root', 'aria-busy', underWay === undefined && !inputOrder.underWay ? undefined : 'true');
+        attributes.write(root, 'root', 'aria-busy', underWay === undefined && !inputOrder.underWay && !copies.underWay ? undefined : 'true');
         attributes.write(stamp, 'stamp', 'data-ex-escape-leaves',
-            choice === undefined && copies.outline === undefined && editor.open === undefined && popovers.kind === undefined && cancellable === undefined ? '' : undefined);
+            choice === undefined && !copies.takesEscape && editor.open === undefined && popovers.kind === undefined && cancellable === undefined ? '' : undefined);
     }
 
     // The scroller's box and its content's.
@@ -178,6 +178,8 @@ export class RootPainter<Row> {
         this.#grid.grouping.paint();
         this.#grid.filterBands.paint();
         this.#grid.help.paint();
+        // Under the header, over the first rows (ADR-0980).
+        this.#grid.copies.notice.place(this.#grid.barPx + this.#grid.bandHeightPx);
         this.#grid.popovers.place();
         this.#grid.columnDrag.placeHandle();
     }

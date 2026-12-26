@@ -8,7 +8,7 @@
 import type { CopyPlan } from '../clipboard/clipboard-rules';
 import type { CopyValues } from '../clipboard/clipboard-data';
 import { rawText, textFor } from '../cells/display-text';
-import { itemAt } from '../must';
+import { defined, itemAt } from '../must';
 import { bottomRow } from '../selection/range';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import type { ResolvedColumn } from './grid-column';
@@ -40,26 +40,48 @@ export function windowRowAt<Row>(state: GridSourceState<Row>): (row: number) => 
 
 /**
  * The rows the plan reads, by their position in the result: from the Window where it holds a run whole,
- * otherwise asked of the source, every run at once. Side-by-side segments share their rows, which are asked
- * for once. `undefined` when a run came back short, or `moved` says the order or the columns changed while
- * the rows were asked for: either refuses the copy whole.
+ * otherwise asked of the source, every run at once, for the columns the copy carries. Side-by-side segments share their
+ * rows, which are asked for once. `undefined` when a run came back short, or `moved` says the order or the columns changed
+ * while rows were asked for: either refuses the copy whole. Rows in hand are the ones the user copied, whatever moves
+ * later (ADR-0980). `tell` hears the share of the rows that have come, from 0 to 1, where the source tells of any.
  */
 export async function gatherRows<Row>(
-    plan: CopyPlan, state: GridSourceState<Row>, source: GridSource<Row>, signal: AbortSignal, moved: () => boolean,
-): Promise<ReadonlyMap<number, Row> | undefined> {
+    plan: CopyPlan, state: GridSourceState<Row>, columns: readonly ResolvedColumn<Row>[], source: GridSource<Row>, signal: AbortSignal,
+    moved: () => boolean, tell: (share: number) => void,
+): Promise<((row: number) => Row) | undefined> {
+    if (windowCovers(plan, state)) return windowRowAt(state);
     const runs = plan.orientation === 'horizontal' ? plan.segments.slice(0, 1) : plan.segments;
-    const answers = await Promise.all(runs.map(async ({ topRow: start, rowCount: count }) => {
-        const held = start >= state.windowStart && start + count <= state.windowStart + state.window.length;
-        const rows = held
-            ? state.window.slice(start - state.windowStart, start - state.windowStart + count)
-            : await source.rows({ start, count }, signal);
-        return { start, count, rows };
+    const names = copiedColumns(plan, columns);
+    const heard = new Map<object, number>();
+    let toCome = 0;
+    const answers = await Promise.all(runs.map(async run => {
+        const { topRow: start, rowCount: count } = run;
+        if (start >= state.windowStart && start + count <= state.windowStart + state.window.length) {
+            return { start, rows: state.window.slice(start - state.windowStart, start - state.windowStart + count), count };
+        }
+        toCome += count;
+        const rows = await source.rows({ start, count }, signal, {
+            columns: names,
+            onProgress: come => {
+                heard.set(run, come);
+                tell(Math.min(1, [...heard.values()].reduce((sum, each) => sum + each, 0) / toCome));
+            },
+        });
+        return { start, rows, count };
     }));
     if (moved()) return undefined;
+    if (answers.some(({ rows, count }) => rows.length < count)) return undefined;
+    const [only] = answers;
+    if (only !== undefined && answers.length === 1) return row => itemAt(only.rows, row - only.start);
     const rows = new Map<number, Row>();
     for (const { start, count, rows: answered } of answers) {
-        if (answered.length < count) return undefined;
         for (let i = 0; i < count; i++) rows.set(start + i, itemAt(answered, i));
     }
-    return rows;
+    return row => defined(rows.get(row), 'a gathered row');
+}
+
+// The names of the columns the plan reads, each once.
+function copiedColumns<Row>(plan: CopyPlan, columns: readonly ResolvedColumn<Row>[]): readonly string[] {
+    const spans = plan.orientation === 'vertical' ? plan.segments.slice(0, 1) : plan.segments;
+    return Object.freeze(spans.flatMap(({ leftColumn, columnCount }) => columns.slice(leftColumn, leftColumn + columnCount).map(({ column }) => column.name)));
 }

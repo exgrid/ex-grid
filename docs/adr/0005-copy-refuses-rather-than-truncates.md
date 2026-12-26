@@ -229,6 +229,12 @@ new JavaScript use is needed — the clipboard is already on the allowlist
 synthesising a `copy` event with `document.execCommand('copy')` inside the click handler, buys
 the prompt-free property with a deprecated API this component would then depend on.
 
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 2: a copy whose HTML is long is written on an event made so, where the browser makes one, after its
+asynchronous write has begun in the gesture. That saves Chrome's second reading of the HTML, about a second per
+million cells with the page standing still. The component does not depend on it: with no event, the write already
+begun is the copy.)*
+
 **Whether a prompt actually appears is not asserted here.** This ADR's caution about prompts was
 written before [ADR-0017](./0017-target-chromium-browsers-only.md) narrowed the target, and
 Chromium grants `clipboard-write` to the active tab — so the answer for the browsers this

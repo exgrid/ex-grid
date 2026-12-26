@@ -1133,6 +1133,13 @@ public static class PivotWords
         ["refused-paste-source-unavailable"] = "フィルできませんでした: 元になるセルをすべて読み取ることができませんでした。",
         ["refused-paste-order-moved"] = "何も変更されませんでした: セルを選択した後に行が移動しました。もう一度セルを選択してください。",
         ["refused-paste-source-changed"] = "何も変更されませんでした: セルを選択した後にデータが置き換えられました。もう一度セルを選択してください。",
+        ["copy-under-way"] = "コピー中…",
+        ["copy-progress"] = "コピー中… {percent}%",
+        ["copy-started"] = "コピーしています。Escape キーで中止できます。",
+        ["copy-cancel"] = "中止",
+        ["copy-landed"] = "{count} セルをコピーしました。",
+        ["copy-landed-one"] = "1 セルをコピーしました。",
+        ["copy-cancelled"] = "コピーを中止しました。クリップボードの内容は変わっていません。",
         ["refused-copy-empty-selection"] = "コピーされませんでした: セルが選択されていません。コピーするセルを選択してください。",
         ["refused-copy-misaligned-shape"] =
             "コピーされませんでした: 選択した範囲が 1 つの範囲にまとまりません。行または列が共通する範囲を選択してください。",

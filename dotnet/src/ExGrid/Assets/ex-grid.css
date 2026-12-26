@@ -1625,7 +1625,53 @@ select.ex-filter-field { padding: 0; }
    (ADR-0330 section 10) — is painted the same way while the root names it (data-ex-work): it, too,
    holds every input behind it, and an Escape cancels it. */
 .ex-pasting, .ex-grid[data-ex-work] { cursor: var(--ex-pasting-cursor, progress); }
-.ex-pasting::after, .ex-grid[data-ex-work]::after { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: var(--ex-pasting-bar, Highlight); pointer-events: none; z-index: 10; }
+.ex-pasting::after, .ex-grid[data-ex-work]::after { content: ""; position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))); pointer-events: none; z-index: 10; }
+/* A copy under way (ADR-0980): the same pointer, and a bar along the same edge, filled as far as the copy has come and
+   left as its bare track where nobody can say how far that is. */
+.ex-copying { cursor: var(--ex-pasting-cursor, progress); }
+.ex-copy-bar { position: absolute; inset: 0 0 auto 0; height: var(--ex-pasting-bar-height, 3px); background: color-mix(in srgb, var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))) 30%, transparent); pointer-events: none; z-index: 10; }
+.ex-copy-bar-done { width: 0; height: 100%; background: var(--ex-pasting-bar, var(--ex-focus-outline, light-dark(Highlight, color-mix(in srgb, Highlight 45%, CanvasText)))); }
+/* The Copy Notice: under the header, over the first rows, whose place it does not move. It says how far a copy has come and
+   what became of it, in a message's own tokens. Nothing in it moves (ADR-0027 P8). Its place from the top arrives inline
+   from the core. Only its button takes a press; the rest lets it through to the cell below. */
+.ex-copy-notice { position: absolute; left: 0; right: 0; z-index: 12; display: flex; justify-content: center; padding: 0 16px; box-sizing: border-box; pointer-events: none; cursor: default; }
+.ex-copy-notice-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 6px 12px;
+    background: var(--ex-copy-notice-background, var(--ex-header-background, Canvas));
+    color: var(--ex-copy-notice-color, var(--ex-header-color, inherit));
+    outline: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+    line-height: 1.4;
+}
+.ex-copy-notice-words { min-width: 0; font-variant-numeric: tabular-nums; }
+.ex-copy-notice-refused .ex-copy-notice-box { color: var(--ex-state-error-color, light-dark(#b3261e, #ff8a80)); }
+.ex-copy-notice-cancel {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 3px;
+    padding: 1px 8px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.ex-copy-notice-cancel[hidden] { display: none; }
+.ex-copy-notice-cancel:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.ex-copy-notice-cancel > kbd { font: inherit; font-size: 0.85em; opacity: 0.75; }
+/* A finger has no Escape to press, and wants a taller button (ADR-0700). */
+@media (pointer: coarse) {
+    .ex-copy-notice-cancel { min-height: 44px; min-width: 44px; padding-left: 16px; padding-right: 16px; justify-content: center; }
+    .ex-copy-notice-cancel > kbd { display: none; }
+}
 /* The scrollbar's look, by token rather than by reaching the internal element
    (ADR-0029). The grid always draws its own bar: in Chrome and Edge any rule on
    ::-webkit-scrollbar makes the bar a custom one, and a custom bar paints no native
@@ -1891,6 +1937,7 @@ select.ex-filter-field { padding: 0; }
 }
 /* While a Formula elsewhere is pointed at this grid, a press clears no filter of it (ADR-0058). */
 .ex-pointed-at > .ex-empty > .ex-empty-clear { pointer-events: none; }
+.ex-pointed-at > .ex-copy-notice .ex-copy-notice-cancel { pointer-events: none; }
 .ex-empty-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 /* An error's message: what an editor is held with, a Reject or a refusal, and what a
    cell in the Error state says (ADR-0034's note of 2026-12-08). The core says which
@@ -2475,6 +2522,12 @@ textarea.ex-editor, .ex-editor textarea {
     .ex-focus-row { outline: 1px dotted Highlight; outline-offset: -1px; }
     .ex-focus-column { outline: 1px dotted Highlight; outline-offset: -1px; }
     .ex-hover-row { outline: 1px dotted GrayText; outline-offset: -1px; }
+    /* How far a copy has come stays told from how far it has to go (ADR-0980): the track is a line's ground, the done part
+       the system's own mark. The notice's edge is a border, its shadow being discarded. */
+    .ex-copy-bar { background: Canvas; }
+    .ex-copy-bar-done { background: Highlight; }
+    .ex-copy-notice-box { background: Canvas; color: CanvasText; outline-color: CanvasText; }
+    .ex-copy-notice-refused .ex-copy-notice-box { color: LinkText; }
     /* The chosen action stays tellable from its neighbours, which keep their own
        ButtonBorder (ADR-0037). */
     .ex-action-chosen { outline-color: Highlight; }

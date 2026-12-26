@@ -110,6 +110,8 @@ interface Placed {
     readonly version: number;
 }
 
+/** Hears how far a copy has come, and does nothing with it. */
+const untold = (): void => undefined;
 const askedMore = (): never => { throw new Error('The pivot asks a Selection nothing but its Focus.'); };
 
 /** A Selection of the Focus's cell alone, or an empty one. */
@@ -988,7 +990,7 @@ describe('ExPivot\'s copy (ADR-0152)', () => {
         await settled();
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
-        const copied = await answer({ plan: across(3), withHeaders: true, rowSequenceVersion: version }, new AbortController().signal);
+        const copied = await answer({ plan: across(3), withHeaders: true, rowSequenceVersion: version }, new AbortController().signal, untold);
         if (copied.kind !== 'write') throw new Error(copied.sentence);
         expect(copied.text.split('\r\n')[0]).toBe('1.23456789\t1.23457E+11\tGrand Total');
         expect(copied.html).toContain('<th>1.23456789012345</th><th>123456789012.345</th><th>Grand Total</th>');
@@ -1000,7 +1002,7 @@ describe('ExPivot\'s copy (ADR-0152)', () => {
         await settled();
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
-        expect(await answer({ plan: across(1), withHeaders: false, rowSequenceVersion: version + 1 }, new AbortController().signal))
+        expect(await answer({ plan: across(1), withHeaders: false, rowSequenceVersion: version + 1 }, new AbortController().signal, untold))
             .toEqual({ kind: 'refuse', sentence: 'The data has changed — refresh.' });
     });
 });
@@ -1211,7 +1213,7 @@ describe('ExPivot\'s live data (ADR-0067)', () => {
         const answer = defined(grid.current.copyAnswerAsync, 'the copy answer');
         const version = defined(grid.current.source, 'the report rows').snapshot().rowSequenceVersion;
         const plan = Object.freeze({ segments: [{ topRow: 0, leftColumn: 1, rowCount: 1, columnCount: 1 }], orientation: 'vertical', totalRows: 1, totalColumns: 1 } as const);
-        const copied = await answer({ plan, withHeaders: false, rowSequenceVersion: version }, new AbortController().signal);
+        const copied = await answer({ plan, withHeaders: false, rowSequenceVersion: version }, new AbortController().signal, untold);
         expect(copied.kind === 'refuse' ? copied.sentence : copied.text).toMatch(/^The report shows the data as of .+: Retry before copying\.$/u);
 
         // The data comes back under the cap with no notice: Retry asks for it.

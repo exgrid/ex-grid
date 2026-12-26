@@ -4,6 +4,7 @@
 import { pasteShape, planPaste, type PastePlan } from '../clipboard/clipboard-rules';
 import { parseClipboardBlock, type ClipboardBlock } from '../clipboard/clipboard-parse';
 import { GridPasteIntent } from '../clipboard/paste-intent';
+import type { CopyFlavours } from '../clipboard/clipboard-data';
 import { itemAt } from '../must';
 import { cell as cellPosition } from '../selection/cell';
 import { bottomRow, sameRange as sameSelectionRange } from '../selection/range';
@@ -13,8 +14,8 @@ import type { GridHost } from './grid-host';
 
 /** What pasting asks of the grid. */
 export type PastesHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'keyboard' | 'live' | 'options'
-    | 'reports' | 'root' | 'sequence' | 'source' | 'writeKeys'>;
+    'copies' | 'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'live'
+    | 'options' | 'reports' | 'root' | 'sequence' | 'source' | 'writeKeys'>;
 
 /** Reads a paste, plans it onto the Selection and raises its one intent. */
 export class Pastes<Row> {
@@ -29,6 +30,11 @@ export class Pastes<Row> {
      * Order, so what is typed meanwhile is taken against what the paste left. A read the browser refuses is a paste
      * refused as unreadable. */
     command(): Promise<void> {
+        const landing = this.#grid.copies.landing;
+        if (landing !== undefined) {
+            this.#once(landing);
+            return Promise.resolve();
+        }
         return this.#grid.reports.readClipboard(this.#grid.root).then(read => {
             if (this.#grid.destroyed) return;
             if (read === undefined) {
@@ -56,8 +62,37 @@ export class Pastes<Row> {
         this.flavours(data.getData('text/plain'), data.getData('text/html'));
     };
 
-    /** A paste's two flavours, read in its event, or kept from it while a commit was pending (ADR-0380). */
+    /** A paste's two flavours, read in its event, or kept from it while a commit was pending (ADR-0380). Made while a copy of
+     * this grid's is still being written, they are what the clipboard held before that copy: the paste waits for the copy
+     * and takes what it wrote (ADR-0980). */
     flavours(text: string, html: string): void {
+        const landing = this.#grid.copies.landing;
+        if (landing === undefined) this.#flavours(text, html);
+        else this.#once(landing);
+    }
+
+    // A paste that waits for the copy it was made behind, pending as a write that waits for its rows is (ADR-0520): the inputs
+    // made meanwhile are held, and an Escape cancels the copy and the paste with it. A copy that landed nothing leaves the
+    // clipboard as it was, which is not what the user pasted: nothing is pasted, and that is said.
+    #once(landing: Promise<CopyFlavours | undefined>): void {
+        const cancelled = (): void => { this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' }); };
+        this.#grid.inputOrder.pend(landing, {
+            controller: new AbortController(), edit: undefined, phase: 'rows',
+            cancelled: () => {
+                this.#grid.copies.cancel();
+                cancelled();
+            },
+        }, false, flavours => {
+            if (flavours === undefined) {
+                cancelled();
+                return false;
+            }
+            this.#flavours(flavours.text, flavours.html);
+            return true;
+        });
+    }
+
+    #flavours(text: string, html: string): void {
         if (exceedsUtf8([text, html], this.#grid.options.pasteByteCap)) {
             this.#grid.live.refuse({ kind: 'paste', reason: 'tooLarge' });
             return;

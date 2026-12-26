@@ -67,6 +67,7 @@ export interface TakenOptions<Row> extends AsGiven<Row> {
     readonly headerGroups: readonly HeaderGroup[];
     readonly headerLayout: HeaderGroupLayout;
     readonly copyCellCap: number;
+    readonly writeReadCellCap: number;
     /** Who holds the marks of the Mark Column, while one is declared. */
     readonly marks: RowMarks<Row> | undefined;
     readonly pasteMaySpill: boolean;
@@ -258,7 +259,8 @@ export function takenOptions<Row>(options: GridOptions<Row>, was: TakenOptions<R
         point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
         highlightHoverRow: (options.highlightHoverRow ?? options.presentationDefaults?.highlightHoverRow) === true,
         stripeRows: (options.stripeRows ?? options.presentationDefaults?.stripeRows) === true,
-        copyCellCap: cellCapOf(options), pasteByteCap: byteCapOf(options),
+        copyCellCap: cellCapOf('copyCellCap', options.copyCellCap),
+        writeReadCellCap: cellCapOf('writeReadCellCap', options.writeReadCellCap === undefined ? options.copyCellCap : options.writeReadCellCap), pasteByteCap: byteCapOf(options),
         // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0183: the margin is 0 until whoever reads ahead sets it
         rangeRequestMargin: options.rangeRequestMargin ?? 0,
         rowHeightUnit: options.rowHeightUnit === 'pt' ? 'pt' : 'px',
@@ -512,12 +514,12 @@ function checkFigures<Row>(options: GridOptions<Row>): void {
 }
 
 // How many cells a copy takes at most.
-function cellCapOf<Row>({ copyCellCap = defaultCellCap }: GridOptions<Row>): number {
-    if (!Number.isSafeInteger(copyCellCap) || copyCellCap < 1) {
-        throw new RangeError(`copyCellCap is a whole number of at least one cell, not ${copyCellCap}: the cap may be raised, `
+function cellCapOf(name: string, cap = defaultCellCap): number {
+    if (!Number.isSafeInteger(cap) || cap < 1) {
+        throw new RangeError(`${name} is a whole number of at least one cell, not ${cap}: the cap may be raised, `
             + 'not used to switch copying off (ADR-0005).');
     }
-    return copyCellCap;
+    return cap;
 }
 
 // How many bytes a paste takes at most.

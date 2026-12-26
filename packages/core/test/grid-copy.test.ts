@@ -248,9 +248,11 @@ describe('a copy from the grid', () => {
         press(root, 210, rowY(1), { ctrlKey: true });
         await painted();
         copy(root);
+        await painted();
         const words = 'Nothing was copied: the selected ranges do not line up into one block. Select ranges that share their rows or their columns.';
         // The description of the two ranges, owed after the settle delay, never says over the refusal.
         told.clock.advance(1000);
+        await settle();
         expect(q(root, '.ex-announce').textContent).toBe(words);
         copy(root);
         expect([q(root, '.ex-announce').textContent, root.hasAttribute('data-ex-settled')]).toEqual(['', false]);

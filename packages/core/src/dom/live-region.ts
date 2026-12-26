@@ -125,10 +125,12 @@ export class LiveRegion<Row> {
 
     /** A refused copy or write is said and raised by name (ADR-0005, ADR-0203). `column`, for a paste refused over a column
      * that is not Editable, is the column its words name; with `row`, the cell of one refused because its row answers no
-     * (ADR-0520). */
-    refuse(refusal: WordedRefusal, column?: number, row?: number): void {
-        this.sayRefusal(this.#wordsFor(refusal, column, row));
+     * (ADR-0520). Answers the words, for a refusal the screen says too (ADR-0980). */
+    refuse(refusal: WordedRefusal, column?: number, row?: number): string {
+        const words = this.#wordsFor(refusal, column, row);
+        this.sayRefusal(words);
         this.#grid.options.onRefused?.(refusal);
+        return words;
     }
 
     // The words a refusal is said in (ADR-0203): the Consumer's through `commandLabel` by the reason's id, else the

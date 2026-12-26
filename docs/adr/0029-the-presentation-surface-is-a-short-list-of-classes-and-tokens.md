@@ -724,3 +724,18 @@ by the beginning a family shares, in the words "begins `ex-…-`".
 
 UX-4's walk reads the same names from here, and keeps what only a browser shows: the names made as the grid runs, from a state or from
 a Sheet's data, and that nothing else is worn under the root.
+
+## Added by ADR-0980 *(2026-12-26)*
+
+What the grid shows of a copy that takes time, and of one refused
+([ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md) section 1). All of it is **internal**; a Consumer styles it by the tokens.
+
+- **Classes.** `ex-copying`, the root's while the copy the notice shows is under way; `ex-copy-bar`, the track across the top edge, and
+  `ex-copy-bar-done`, the part of it that is done; `ex-copy-notice`, the line under the header, and every class
+  that begins `ex-copy-notice-`: its box, its words, its button and what became of the copy.
+- **Visual Tokens.** `--ex-copy-notice-background` and `--ex-copy-notice-color`, the line's ground and letters, the header's unless set. The
+  bar and the pointer are the paste's (`--ex-pasting-bar`, `--ex-pasting-bar-height`, `--ex-pasting-cursor`), and a refusal is written in
+  `--ex-state-error-color`.
+- **`--ex-pasting-bar` unset is `--ex-focus-outline` now**, which every Wrapper maps, and only then `Highlight`, lightened in a dark scheme. It was
+  `Highlight` alone, which Chrome paints 1.7:1 on a Wrapper's dark ground: the pictures of a copy there showed no bar.
+- **No Geometry Token.** Where the line stands is written inline, under the header as it is.

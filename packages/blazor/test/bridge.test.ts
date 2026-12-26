@@ -494,7 +494,7 @@ describe('rows let go', () => {
             if (method !== 'Rows') return null;
             asked += 1;
             // The first answer was read by the columns before the second declaration.
-            return asked === 1 ? JSON.stringify({ seq: 1, cv: 1, rows: [rates] }) : JSON.stringify({ seq: 2, cv: 2, rows: [{ i: 1, c: ['Rates'] }] });
+            return asked === 1 ? JSON.stringify({ seq: 1, cv: 1, of: 1, rows: [rates] }) : JSON.stringify({ seq: 2, cv: 2, of: 1, rows: [{ i: 1, c: ['Rates'] }] });
         };
         const answered = source.rows({ start: 0, count: 1 }, new AbortController().signal);
         columns.take([book], 2);
@@ -591,7 +591,7 @@ describe('questions', () => {
         columns.take([book, notional], 1);
         const source = new DotNetSource(dotnet, new RowSet(new FakeCollector().make, () => { /* collected rows are not this test's */ }), columns,
             { generation: 1, rowKey: false, vouchesDistinctRows: false, finds: false }, noFind);
-        dotnet.answer = method => (method === 'Rows' ? JSON.stringify({ seq: 1, cv: 2, rows: [{ i: 1, c: ['Rates'] }] }) : null);
+        dotnet.answer = method => (method === 'Rows' ? JSON.stringify({ seq: 1, cv: 2, of: 1, rows: [{ i: 1, c: ['Rates'] }] }) : null);
         const answered = source.rows({ start: 0, count: 1 }, new AbortController().signal);
         await new Promise(resolve => { setTimeout(resolve, 0); });
         columns.take([book], 2);
@@ -779,7 +779,7 @@ describe('the grid', () => {
         const asked = new AbortController();
         const rows = source.rows({ start: 0, count: 2 }, asked.signal);
         asked.abort(new Error('Given up.'));
-        for (const answer of answers) answer(JSON.stringify({ seq: 2, cv: 1, rows: [rates, credit] }));
+        for (const answer of answers) answer(JSON.stringify({ seq: 2, cv: 1, of: 2, rows: [rates, credit] }));
         await expect(rows).rejects.toThrow(/Given up/);
         const cancel = dotnet.calls.find(call => call.method === 'Cancel');
         const ask = dotnet.calls.find(call => call.method === 'Rows');

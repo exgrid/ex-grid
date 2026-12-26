@@ -106,7 +106,11 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
     public Task SetRowFit(int generation, JsonElement terms) => Calls.InOrder(() => grid.SetRowFitAsync(generation, terms));
 
     [JSInvokable]
-    public Task<string> Rows(int generation, long id, int start, int count) => Calls.InOrder(() => grid.RowsAsync(generation, id, start, count));
+    public Task<string> Rows(int generation, long id, int start, int count, int[]? columns, int columnsVersion)
+        => Calls.InOrder(() => grid.RowsAsync(generation, id, start, count, columns, columnsVersion));
+
+    [JSInvokable]
+    public Task<string> MoreRows(long id) => Calls.InOrder(() => grid.MoreRowsAsync(id));
 
     [JSInvokable]
     public Task<string> DistinctValues(int generation, long id, string column) => Calls.InOrder(() => grid.DistinctValuesAsync(generation, id, column));

@@ -177,6 +177,10 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * rather than copy a part. A million unless given; at least one, since the cap may be raised but not
      * used to switch copying off. */
     readonly copyCellCap?: number;
+    /** The most cells the grid reads of its rows for a write: the row or the column a fill key copies (ADR-0035), and the rows
+     * it asks whether a cell takes the write (ADR-0520). Past it the write is refused by name. As many as `copyCellCap`
+     * unless given. */
+    readonly writeReadCellCap?: number;
     /**
      * Answers each copy the grid's own rules approved, in place of the grid's assembly (ADR-0050, item 9): the two
      * flavours to write, exactly as given, or a refusal in the Consumer's own sentence, which the grid says, raising
@@ -191,9 +195,12 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * awaits, and the grid never puts the rows in hand in place of an answer. The signal aborts when a newer copy
      * supersedes this one or the grid is destroyed; the answer is then written nowhere. A promise that rejects
      * with an `AbortError` is given up by whoever answers, who says why itself: nothing is written and nothing
-     * said. `copyAnswer` takes precedence where both are given.
+     * said. Where both are given, `copyAnswer` answers a copy of no more than 20,000 cells and this a larger one, a part
+     * at a time, so the grid goes on answering (ADR-0980). `tell` says how much of the copy is done, as a share from 0 to 1,
+     * which the grid shows; without it the grid shows that a copy is under way and not how far it has come. The signal
+     * aborts when the user cancels the copy too.
      */
-    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal) => Promise<GridCopyAnswer>;
+    readonly copyAnswerAsync?: (request: GridCopyRequest, signal: AbortSignal, tell: (share: number) => void) => Promise<GridCopyAnswer>;
     /** Hears every gesture the grid refused, by kind and reason (ADR-0005): nothing it would have done was
      * done, and the grid has said why through its live region. */
     readonly onRefused?: (refusal: GridRefusal<Row>) => void;

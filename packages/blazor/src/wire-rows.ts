@@ -334,6 +334,15 @@ export class ColumnSet {
         }
     }
 
+    /** The columns at `places`, each with the texts it keeps, where .NET formats it. */
+    textsAt(places: readonly number[]): readonly { readonly name: string; readonly texts: FormatTexts | undefined }[] {
+        return places.map(place => {
+            const held = this.#held[place];
+            if (held === undefined) throw new Error(`Internal: a copy reads column ${place} of the ${this.#held.length} .NET declared.`);
+            return { name: held.column.name, texts: held.texts };
+        });
+    }
+
     /** Holds the texts of a column's values, sent without their rows (the filter's value list), in place of the
      * list before it: the filter panel shows one list of a column at a time. */
     holdColumnTexts(name: string, values: readonly unknown[], texts: readonly unknown[]): void {
@@ -433,14 +442,101 @@ function toneOf(text: string): CellTone {
 }
 
 function cellOf(row: BlazorRow, index: number): unknown {
+    if (row instanceof CopiedRow) return row.valueAt(index);
     if (index >= row.cells.length) throw new Error(`Internal: a row of ${row.cells.length} cells was read at column ${index}.`);
     return row.cells[index];
 }
 
+/**
+ * A row read for a copy (ADR-0980): the values of the copied columns and nothing else, since a copy may read a million rows and
+ * reads nothing more of any. .NET sent no id with it, so it names no row back, and anything else asked of it is a defect said by
+ * name rather than an absence that would read as an answer.
+ */
+class CopiedRow implements BlazorRow {
+    readonly #answer: CopiedCells;
+    readonly #at: number;
+
+    constructor(answer: CopiedCells, at: number) {
+        this.#answer = answer;
+        this.#at = at;
+    }
+
+    valueAt(column: number): unknown {
+        return this.#answer.valueAt(this.#at, column);
+    }
+
+    get id(): number { return this.#unread('id'); }
+    get key(): RowKey | undefined { return this.#unread('Row Key'); }
+    get cells(): readonly unknown[] { return this.#unread('whole row'); }
+    get states(): readonly CellState[] | undefined { return this.#unread('Cell States'); }
+    get withheld(): BlazorRow['withheld'] { return this.#unread('withheld actions'); }
+    get table(): readonly unknown[] | undefined { return this.#unread('Linked Table row'); }
+    get kind(): RowKind | undefined { return this.#unread('Row Kind'); }
+    get marked(): boolean | undefined { return this.#unread('Row Mark'); }
+    get open(): boolean | undefined { return this.#unread('toggle'); }
+    get depth(): number | undefined { return this.#unread('depth'); }
+    get toggleLabel(): string | undefined { return this.#unread('toggle\'s name'); }
+    get appearances(): BlazorRow['appearances'] { return this.#unread('appearances'); }
+    get changedAt(): BlazorRow['changedAt'] { return this.#unread('change times'); }
+    get notEditable(): readonly number[] | undefined { return this.#unread('columns that take no write'); }
+
+    #unread(what: string): never {
+        throw new Error(`Internal: the ${what} of a row was read, and .NET sent the row for a copy, the values of the copied columns alone.`);
+    }
+}
+
+/** The rows of one copy's question (ADR-0980), as .NET sends them, a part at a time: the values of the copied columns, one row
+ * after another, each formatted column's value followed by its text. */
+export class CopiedCells {
+    readonly #columns: readonly { readonly name: string; readonly texts: FormatTexts | undefined }[];
+    // The place of each copied column among the values of a row, by its place among the grid's columns.
+    readonly #places: ReadonlyMap<number, number>;
+    readonly #values: unknown[] = [];
+    readonly #rows: BlazorRow[] = [];
+    readonly #holding: TextHolding;
+
+    constructor(columns: readonly { readonly name: string; readonly texts: FormatTexts | undefined }[], asked: readonly number[], holding: TextHolding) {
+        this.#columns = columns;
+        this.#places = new Map(asked.map((column, place) => [column, place]));
+        this.#holding = holding;
+    }
+
+    /** Takes the next rows .NET sent. */
+    take(cells: readonly unknown[]): void {
+        let at = 0;
+        while (at < cells.length) {
+            for (const { name, texts } of this.#columns) {
+                if (at >= cells.length) throw new TypeError('.NET sent a part of a row for a copy.');
+                const value = valueOf(cells[at]);
+                at += 1;
+                this.#values.push(value);
+                if (texts === undefined) continue;
+                const text = cells[at];
+                at += 1;
+                if (text === null && value === null) continue;
+                if (typeof text !== 'string' || value === null) throw new TypeError(`.NET sent a value of column '${name}' for a copy without its text, or a text for a Blank.`);
+                this.#holding.hold(texts, value, text);
+            }
+            this.#rows.push(new CopiedRow(this, this.#rows.length));
+        }
+    }
+
+    /** The rows taken so far. */
+    get rows(): readonly BlazorRow[] {
+        return this.#rows;
+    }
+
+    valueAt(row: number, column: number): unknown {
+        const place = this.#places.get(column);
+        if (place === undefined) throw new Error(`Internal: column ${column} of a row was read, which the copy .NET sent it for does not carry.`);
+        return this.#values[(row * this.#columns.length) + place];
+    }
+}
+
 /** What the bridge needs of the browser to let rows go: a registry that says when one was collected. */
 export interface RowCollector {
-    /** Registers `row`, made as the bridge's object number `held`. */
-    register(row: BlazorRow, held: number): void;
+    /** Registers a row, or the rows of a copy as one, made as the bridge's object number `held`. */
+    register(object: BlazorRow | CopiedCells, held: number): void;
 }
 
 interface HeldRow {
@@ -468,8 +564,9 @@ export class RowSet {
     #pending: number[] = [];
     #seen = 0;
     #stopped = false;
-    // Each row object made, by the number the collector says it by: the row it is, and the texts it holds.
-    readonly #objects = new Map<number, { readonly id: number; readonly holding: TextHolding }>();
+    // Each row object made, by the number the collector says it by: the row it is, and the texts it holds. The rows of a copy
+    // are one object, whose rows have no id.
+    readonly #objects = new Map<number, { readonly id: number | undefined; readonly holding: TextHolding }>();
     readonly #holdings = new WeakMap<BlazorRow, TextHolding>();
     #made = 0;
 
@@ -514,6 +611,17 @@ export class RowSet {
             });
             return wire;
         }), sequence, columns, clockOffset);
+    }
+
+    /** The rows of a copy about to be read (ADR-0980), whose `asked` columns .NET sends, by their places. Their texts are kept
+     * for as long as any of them is. */
+    copied(asked: readonly number[], columns: ColumnSet): CopiedCells {
+        const holding = new TextHolding();
+        const cells = new CopiedCells(columns.textsAt(asked), asked, holding);
+        this.#made += 1;
+        this.#objects.set(this.#made, { id: undefined, holding });
+        this.#collector.register(cells, this.#made);
+        return cells;
     }
 
     /** Takes .NET's answer to the rows the bridge let go: those it let go too, which no message names again. */
@@ -604,6 +712,7 @@ export class RowSet {
         this.#objects.delete(made);
         object.holding.letGo();
         const { id } = object;
+        if (id === undefined) return;
         const live = this.#live.get(id);
         if (live === undefined) throw new Error(`Internal: row ${id} was collected without being counted.`);
         if (live > 1) {

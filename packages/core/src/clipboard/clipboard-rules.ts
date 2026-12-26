@@ -174,6 +174,10 @@ export type FillDecision =
     | { readonly refused: true; readonly reason: 'targetNotEditable'; readonly column: number }
     | { readonly refused: true; readonly reason: Exclude<PasteRefusalReason, 'targetNotEditable'> };
 
+/** The most cells of rows in hand a copy writes at once, on the browser's own copy event (ADR-0980): about a tenth of a second
+ * on a slow machine. A copy of more is a Large Copy, made a part at a time, so the grid goes on answering. */
+export const mostCellsAtOnce = 20_000;
+
 /**
  * The default copy cap, in cells, the unit of the status display's count (ADR-0014). A safety valve, not
  * a daily path (ADR-0005); exactly at the cap still copies.

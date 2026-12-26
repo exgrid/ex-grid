@@ -400,7 +400,8 @@ export class RootKeys<Row> {
     }
 
     // Escape on the grid itself. The Interactive layer comes first (ADR-0037, ADR-0012's layering): Escape leaves the cell, and the
-    // Focus and the keyboard stay. The Copied Range is the last layer before the way out (ADR-0170): with
+    // Focus and the keyboard stay. Then the Copy Notice: a copy under way is cancelled, and what is said of one that ended goes
+    // (ADR-0980). The Copied Range is the last layer before the way out (ADR-0170): with
     // a copy outlined, Escape removes the outline and does nothing else. With nothing left to dismiss it
     // is the way out of Enter and Tab cycling: the keyboard stays and the next Tab leaves the grid.
     // An edit still open, reached by an Escape on the root rather than in the editor, is a layer too, and
@@ -410,6 +411,7 @@ export class RootKeys<Row> {
         this.#grid.kept.reconcile();
         if (this.#grid.editor.open !== undefined) this.#grid.editor.end(undefined);
         else if (this.#grid.buttons.choice() !== undefined) this.#grid.buttons.leaveCell();
+        else if (this.#grid.copies.answerEscape()) return;
         else if (this.#grid.copies.outline === undefined) this.#leave();
         else this.#grid.copies.dropOutline();
     }

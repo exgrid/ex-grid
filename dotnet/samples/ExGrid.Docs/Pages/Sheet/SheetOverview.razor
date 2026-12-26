@@ -152,6 +152,13 @@
                 A large paste on Blazor Server says it is under way while it is read, and <kbd>Escape</kbd> then
                 cancels it, as <a href="exgrid/clipboard#a-paste-under-way-and-escape">ExGrid's does</a>.
             </li>
+            <li>
+                One whole column copies, all 1,048,576 cells of it, however few hold anything: select it by its letter and
+                press <kbd>Ctrl</kbd>+<kbd>C</kbd>. The copy says how far it has come and <kbd>Escape</kbd> cancels it, as
+                <a href="exgrid/clipboard#a-copy-that-takes-time">ExGrid's does</a>, and it pastes back into a Sheet with its
+                Formulas. It holds the Sheet as it stood when you copied, though you go on editing. Two whole columns are more
+                than one copy takes, and are refused in words.
+            </li>
         </ul>
     </DocsSection>
 
