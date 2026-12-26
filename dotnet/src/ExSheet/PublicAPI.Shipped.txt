@@ -14,23 +14,8 @@ ExSheet.AlignRightItem
 ExSheet.AlignRightItem.AlignRightItem() -> void
 ExSheet.BoldItem
 ExSheet.BoldItem.BoldItem() -> void
-ExSheet.BorderEdge
-ExSheet.BorderEdge.Bottom = 2 -> ExSheet.BorderEdge
-ExSheet.BorderEdge.InsideHorizontal = 1 -> ExSheet.BorderEdge
-ExSheet.BorderEdge.InsideVertical = 4 -> ExSheet.BorderEdge
-ExSheet.BorderEdge.Left = 3 -> ExSheet.BorderEdge
-ExSheet.BorderEdge.Right = 5 -> ExSheet.BorderEdge
-ExSheet.BorderEdge.Top = 0 -> ExSheet.BorderEdge
-ExSheet.BorderPreset
-ExSheet.BorderPreset.Inside = 2 -> ExSheet.BorderPreset
-ExSheet.BorderPreset.None = 0 -> ExSheet.BorderPreset
-ExSheet.BorderPreset.Outline = 1 -> ExSheet.BorderPreset
 ExSheet.BordersItem
 ExSheet.BordersItem.BordersItem() -> void
-ExSheet.ColourTarget
-ExSheet.ColourTarget.Border = 2 -> ExSheet.ColourTarget
-ExSheet.ColourTarget.Fill = 1 -> ExSheet.ColourTarget
-ExSheet.ColourTarget.Font = 0 -> ExSheet.ColourTarget
 ExSheet.CommaItem
 ExSheet.CommaItem.CommaItem() -> void
 ExSheet.Components.ExSheet
@@ -64,7 +49,6 @@ ExSheet.Components.ExSheet.OnPointingRefused.set -> void
 ExSheet.Components.ExSheet.OnSelectionSummaryChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Summarizing.SelectionSummary!>
 ExSheet.Components.ExSheet.OnSelectionSummaryChanged.set -> void
 ExSheet.Components.ExSheet.OpenFormatCellsAsync() -> System.Threading.Tasks.Task<bool>!
-ExSheet.Components.ExSheet.PinnedColumnCount.get -> int
 ExSheet.Components.ExSheet.PinnedColumnCount.set -> void
 ExSheet.Components.ExSheet.PointingScope.get -> ExSheet.PointingScope?
 ExSheet.Components.ExSheet.PointingScope.set -> void
@@ -115,68 +99,8 @@ ExSheet.FillItem
 ExSheet.FillItem.FillItem() -> void
 ExSheet.FontColourItem
 ExSheet.FontColourItem.FontColourItem() -> void
-ExSheet.FontStyle
-ExSheet.FontStyle.Bold = 2 -> ExSheet.FontStyle
-ExSheet.FontStyle.BoldItalic = 3 -> ExSheet.FontStyle
-ExSheet.FontStyle.Italic = 1 -> ExSheet.FontStyle
-ExSheet.FontStyle.Regular = 0 -> ExSheet.FontStyle
-ExSheet.FormatCellsDraft
-ExSheet.FormatCellsDraft.Alignment.get -> ExSheet.Engine.HorizontalAlignment
-ExSheet.FormatCellsDraft.ApplyPreset(ExSheet.BorderPreset preset) -> void
-ExSheet.FormatCellsDraft.CanApply(ExSheet.BorderPreset preset) -> bool
-ExSheet.FormatCellsDraft.CanSet(ExSheet.BorderEdge edge) -> bool
-ExSheet.FormatCellsDraft.Category.get -> ExSheet.NumberFormatCategory
-ExSheet.FormatCellsDraft.Change.get -> ExSheet.Engine.CellFormatChange!
-ExSheet.FormatCellsDraft.ColourText(ExSheet.ColourTarget target) -> string!
-ExSheet.FormatCellsDraft.CurrencySymbol.get -> string!
-ExSheet.FormatCellsDraft.DecimalPlaces.get -> int
-ExSheet.FormatCellsDraft.EdgeLine(ExSheet.BorderEdge edge) -> ExSheet.Engine.BorderLine?
-ExSheet.FormatCellsDraft.Fill.get -> ExSheet.Engine.CellFill
-ExSheet.FormatCellsDraft.FontColour.get -> ExSheet.Engine.CellColour
-ExSheet.FormatCellsDraft.FontStyle.get -> ExSheet.FontStyle?
-ExSheet.FormatCellsDraft.HasInsideHorizontal.get -> bool
-ExSheet.FormatCellsDraft.HasInsideVertical.get -> bool
-ExSheet.FormatCellsDraft.IsNormalFont.get -> bool
-ExSheet.FormatCellsDraft.IsTouched.get -> bool
-ExSheet.FormatCellsDraft.LineColour.get -> ExSheet.Engine.CellColour
-ExSheet.FormatCellsDraft.LineStyle.get -> ExSheet.Engine.BorderLineStyle
-ExSheet.FormatCellsDraft.NegativeNumber.get -> int
-ExSheet.FormatCellsDraft.NegativeNumbers.get -> System.Collections.Generic.IReadOnlyList<string!>!
-ExSheet.FormatCellsDraft.NumberFormatCode.get -> string!
-ExSheet.FormatCellsDraft.NumberFormatRefusal.get -> string?
-ExSheet.FormatCellsDraft.Opening.get -> ExSheet.Engine.CellFormat!
-ExSheet.FormatCellsDraft.Refusal.get -> string?
-ExSheet.FormatCellsDraft.SelectCategory(ExSheet.NumberFormatCategory category) -> void
-ExSheet.FormatCellsDraft.SetAlignment(ExSheet.Engine.HorizontalAlignment alignment) -> void
-ExSheet.FormatCellsDraft.SetColourText(ExSheet.ColourTarget target, string! text) -> void
-ExSheet.FormatCellsDraft.SetDecimalPlaces(int places) -> void
-ExSheet.FormatCellsDraft.SetFill(ExSheet.Engine.CellFill fill) -> void
-ExSheet.FormatCellsDraft.SetFontColour(ExSheet.Engine.CellColour colour) -> void
-ExSheet.FormatCellsDraft.SetFontStyle(ExSheet.FontStyle style) -> void
-ExSheet.FormatCellsDraft.SetLineColour(ExSheet.Engine.CellColour colour) -> void
-ExSheet.FormatCellsDraft.SetLineStyle(ExSheet.Engine.BorderLineStyle style) -> void
-ExSheet.FormatCellsDraft.SetNegativeNumber(int index) -> void
-ExSheet.FormatCellsDraft.SetNormalFont() -> void
-ExSheet.FormatCellsDraft.SetStrikethrough(bool strikethrough) -> void
-ExSheet.FormatCellsDraft.SetThousandsSeparator(bool separator) -> void
-ExSheet.FormatCellsDraft.SetType(string! code) -> void
-ExSheet.FormatCellsDraft.SetUnderline(bool underline) -> void
-ExSheet.FormatCellsDraft.Strikethrough.get -> bool
-ExSheet.FormatCellsDraft.TakesDecimalPlaces.get -> bool
-ExSheet.FormatCellsDraft.ThousandsSeparator.get -> bool
-ExSheet.FormatCellsDraft.ToggleEdge(ExSheet.BorderEdge edge) -> void
-ExSheet.FormatCellsDraft.TypeCode.get -> string!
-ExSheet.FormatCellsDraft.Types.get -> System.Collections.Generic.IReadOnlyList<string!>!
-ExSheet.FormatCellsDraft.Underline.get -> bool
 ExSheet.FormatCellsItem
 ExSheet.FormatCellsItem.FormatCellsItem() -> void
-ExSheet.FormatCellsOffer
-ExSheet.FormatCellsTab
-ExSheet.FormatCellsTab.Alignment = 1 -> ExSheet.FormatCellsTab
-ExSheet.FormatCellsTab.Border = 3 -> ExSheet.FormatCellsTab
-ExSheet.FormatCellsTab.Fill = 4 -> ExSheet.FormatCellsTab
-ExSheet.FormatCellsTab.Font = 2 -> ExSheet.FormatCellsTab
-ExSheet.FormatCellsTab.Number = 0 -> ExSheet.FormatCellsTab
 ExSheet.ISheetChrome
 ExSheet.ItalicItem
 ExSheet.ItalicItem.ItalicItem() -> void
@@ -193,40 +117,8 @@ ExSheet.LinkedColumnColours
 ExSheet.LinkedColumnColours.Count.get -> int
 ExSheet.LinkedColumnColours.GetEnumerator() -> System.Collections.Generic.IEnumerator<ExSheet.LinkedColumnColour!>!
 ExSheet.LinkedColumnColours.this[int index].get -> ExSheet.LinkedColumnColour!
-ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Accounting = 3 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Currency = 2 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Custom = 11 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Date = 4 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Fraction = 7 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.General = 0 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Number = 1 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Percentage = 6 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Scientific = 8 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Special = 10 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Text = 9 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategory.Time = 5 -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategoryOffer
-ExSheet.NumberFormatCategoryOffer.<Clone>$() -> ExSheet.NumberFormatCategoryOffer!
-ExSheet.NumberFormatCategoryOffer.Category.get -> ExSheet.NumberFormatCategory
-ExSheet.NumberFormatCategoryOffer.Category.init -> void
-ExSheet.NumberFormatCategoryOffer.Deconstruct(out ExSheet.NumberFormatCategory Category, out string? DisabledReason) -> void
-ExSheet.NumberFormatCategoryOffer.DisabledReason.get -> string?
-ExSheet.NumberFormatCategoryOffer.DisabledReason.init -> void
-ExSheet.NumberFormatCategoryOffer.Enabled.get -> bool
-ExSheet.NumberFormatCategoryOffer.Equals(ExSheet.NumberFormatCategoryOffer? other) -> bool
-ExSheet.NumberFormatCategoryOffer.NumberFormatCategoryOffer(ExSheet.NumberFormatCategory Category, string? DisabledReason) -> void
 ExSheet.NumberFormatItem
 ExSheet.NumberFormatItem.NumberFormatItem() -> void
-ExSheet.PaletteSwatch
-ExSheet.PaletteSwatch.<Clone>$() -> ExSheet.PaletteSwatch!
-ExSheet.PaletteSwatch.Colour.get -> ExSheet.Engine.CellColour
-ExSheet.PaletteSwatch.Colour.init -> void
-ExSheet.PaletteSwatch.Deconstruct(out string! Name, out ExSheet.Engine.CellColour Colour) -> void
-ExSheet.PaletteSwatch.Equals(ExSheet.PaletteSwatch? other) -> bool
-ExSheet.PaletteSwatch.Name.get -> string!
-ExSheet.PaletteSwatch.Name.init -> void
-ExSheet.PaletteSwatch.PaletteSwatch(string! Name, ExSheet.Engine.CellColour Colour) -> void
 ExSheet.PercentItem
 ExSheet.PercentItem.PercentItem() -> void
 ExSheet.PointingRefusal
@@ -310,40 +202,14 @@ override ExSheet.DefaultToolbarRow.OnInitialized() -> void
 override ExSheet.LinkedColumnColour.Equals(object? obj) -> bool
 override ExSheet.LinkedColumnColour.GetHashCode() -> int
 override ExSheet.LinkedColumnColour.ToString() -> string!
-override ExSheet.NumberFormatCategoryOffer.Equals(object? obj) -> bool
-override ExSheet.NumberFormatCategoryOffer.GetHashCode() -> int
-override ExSheet.NumberFormatCategoryOffer.ToString() -> string!
-override ExSheet.PaletteSwatch.Equals(object? obj) -> bool
-override ExSheet.PaletteSwatch.GetHashCode() -> int
-override ExSheet.PaletteSwatch.ToString() -> string!
 override ExSheet.PointingRefusal.Equals(object? obj) -> bool
 override ExSheet.PointingRefusal.GetHashCode() -> int
 override ExSheet.PointingRefusal.ToString() -> string!
 override ExSheet.ToolbarRow.OnInitialized() -> void
 override ExSheet.ToolbarRow.OnParametersSet() -> void
-static ExSheet.FormatCellsDraft.TryReadHex(string! text, out ExSheet.Engine.CellColour colour) -> bool
-static ExSheet.FormatCellsOffer.Alignments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.HorizontalAlignment>!
-static ExSheet.FormatCellsOffer.Categories.get -> System.Collections.Generic.IReadOnlyList<ExSheet.NumberFormatCategoryOffer!>!
-static ExSheet.FormatCellsOffer.Edges.get -> System.Collections.Generic.IReadOnlyList<ExSheet.BorderEdge>!
-static ExSheet.FormatCellsOffer.FontStyles.get -> System.Collections.Generic.IReadOnlyList<ExSheet.FontStyle>!
-static ExSheet.FormatCellsOffer.LineStyleColumns.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.BorderLineStyle>!>!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.BorderEdge edge) -> string!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.Engine.BorderLineStyle style) -> string!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.Engine.HorizontalAlignment alignment) -> string!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.FontStyle style) -> string!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.FormatCellsTab tab) -> string!
-static ExSheet.FormatCellsOffer.NameOf(ExSheet.NumberFormatCategory category) -> string!
-static ExSheet.FormatCellsOffer.Presets.get -> System.Collections.Generic.IReadOnlyList<ExSheet.BorderPreset>!
-static ExSheet.FormatCellsOffer.StandardColours.get -> System.Collections.Generic.IReadOnlyList<ExSheet.PaletteSwatch!>!
-static ExSheet.FormatCellsOffer.Tabs.get -> System.Collections.Generic.IReadOnlyList<ExSheet.FormatCellsTab>!
-static ExSheet.FormatCellsOffer.ThemeColours.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.PaletteSwatch!>!>!
 static ExSheet.LinkedColumnColour.operator !=(ExSheet.LinkedColumnColour? left, ExSheet.LinkedColumnColour? right) -> bool
 static ExSheet.LinkedColumnColour.operator ==(ExSheet.LinkedColumnColour? left, ExSheet.LinkedColumnColour? right) -> bool
 static ExSheet.LinkedColumnColours.None.get -> ExSheet.LinkedColumnColours!
-static ExSheet.NumberFormatCategoryOffer.operator !=(ExSheet.NumberFormatCategoryOffer? left, ExSheet.NumberFormatCategoryOffer? right) -> bool
-static ExSheet.NumberFormatCategoryOffer.operator ==(ExSheet.NumberFormatCategoryOffer? left, ExSheet.NumberFormatCategoryOffer? right) -> bool
-static ExSheet.PaletteSwatch.operator !=(ExSheet.PaletteSwatch? left, ExSheet.PaletteSwatch? right) -> bool
-static ExSheet.PaletteSwatch.operator ==(ExSheet.PaletteSwatch? left, ExSheet.PaletteSwatch? right) -> bool
 static ExSheet.PointingRefusal.operator !=(ExSheet.PointingRefusal? left, ExSheet.PointingRefusal? right) -> bool
 static ExSheet.PointingRefusal.operator ==(ExSheet.PointingRefusal? left, ExSheet.PointingRefusal? right) -> bool
 static ExSheet.SheetCommandIds.EnglishFor(string! id) -> string?
@@ -767,3 +633,157 @@ ExSheet.SheetFormatCellsLabels.LockedHint.get -> string!
 ExSheet.SheetFormatCellsLabels.LockedHint.init -> void
 ExSheet.SheetFormatCellsView.Locked.get -> bool?
 ExSheet.SheetFormatCellsView.Locked.init -> void
+const ExSheet.SheetCommandIds.CustomSort = "exsheet.custom-sort" -> string!
+const ExSheet.SheetCommandIds.DeleteComment = "exsheet.delete-comment" -> string!
+const ExSheet.SheetCommandIds.DeleteNote = "exsheet.delete-note" -> string!
+const ExSheet.SheetCommandIds.EditNote = "exsheet.edit-note" -> string!
+const ExSheet.SheetCommandIds.HideColumns = "exsheet.hide-columns" -> string!
+const ExSheet.SheetCommandIds.HideRows = "exsheet.hide-rows" -> string!
+const ExSheet.SheetCommandIds.NewComment = "exsheet.new-comment" -> string!
+const ExSheet.SheetCommandIds.NewNote = "exsheet.new-note" -> string!
+const ExSheet.SheetCommandIds.ReplyToComment = "exsheet.reply-to-comment" -> string!
+const ExSheet.SheetCommandIds.MergeCells = "exsheet.merge-cells" -> string!
+const ExSheet.SheetCommandIds.SortAscending = "exsheet.sort-ascending" -> string!
+const ExSheet.SheetCommandIds.SortDescending = "exsheet.sort-descending" -> string!
+const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string!
+const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
+ExSheet.CommentsItem
+ExSheet.CommentsItem.CommentsItem() -> void
+const ExSheet.SheetCommandIds.UnmergeCells = "exsheet.unmerge-cells" -> string!
+ExSheet.AlignBottomItem
+ExSheet.AlignBottomItem.AlignBottomItem() -> void
+ExSheet.AlignMiddleItem
+ExSheet.AlignMiddleItem.AlignMiddleItem() -> void
+ExSheet.AlignTopItem
+ExSheet.AlignTopItem.AlignTopItem() -> void
+ExSheet.Components.ExSheet.ClearAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.CommentAuthor.get -> ExSheet.Engine.CommentAuthor?
+ExSheet.Components.ExSheet.CommentAuthor.set -> void
+ExSheet.Components.ExSheet.FilterColumnAsync(int column, ExSheet.Engine.AutoFilterCriterion? criterion, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.FontNames.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExSheet.Components.ExSheet.FontNames.set -> void
+ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.Functions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFunction!>!
+ExSheet.Components.ExSheet.Functions.set -> void
+ExSheet.Components.ExSheet.HideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.HideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.HideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.OnFunctionFailed.get -> Microsoft.AspNetCore.Components.EventCallback<ExSheet.SheetFunctionFailure!>
+ExSheet.Components.ExSheet.OnFunctionFailed.set -> void
+ExSheet.Components.ExSheet.PinnedColumnCount.get -> int?
+ExSheet.Components.ExSheet.PinnedRowCount.get -> int?
+ExSheet.Components.ExSheet.PinnedRowCount.set -> void
+ExSheet.Components.ExSheet.ReapplyAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.RecalculateFunctionsAsync(params System.Collections.Generic.IReadOnlyList<string!>! names) -> System.Threading.Tasks.Task!
+ExSheet.Components.ExSheet.SetAutoFilterAsync(ExSheet.Engine.CellRange? range, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.SetTabColourAsync(string? colour, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.UnhideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
+ExSheet.ConditionalFormatItem
+ExSheet.ConditionalFormatItem.ConditionalFormatItem() -> void
+ExSheet.DataValidationItem
+ExSheet.DataValidationItem.DataValidationItem() -> void
+ExSheet.DecreaseFontSizeItem
+ExSheet.DecreaseFontSizeItem.DecreaseFontSizeItem() -> void
+ExSheet.DecreaseIndentItem
+ExSheet.DecreaseIndentItem.DecreaseIndentItem() -> void
+ExSheet.FilterItem
+ExSheet.FilterItem.FilterItem() -> void
+ExSheet.FontNameItem
+ExSheet.FontNameItem.FontNameItem() -> void
+ExSheet.FontSizeItem
+ExSheet.FontSizeItem.FontSizeItem() -> void
+ExSheet.FreezePanesItem
+ExSheet.FreezePanesItem.FreezePanesItem() -> void
+ExSheet.SheetFunction
+ExSheet.SheetFunction.<Clone>$() -> ExSheet.SheetFunction!
+ExSheet.SheetFunction.Arguments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>!
+ExSheet.SheetFunction.Arguments.init -> void
+ExSheet.SheetFunction.Deconstruct(out string! Name, out string! Description, out System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, out ExGrid.Data.ScriptFunction! Script) -> void
+ExSheet.SheetFunction.Description.get -> string!
+ExSheet.SheetFunction.Description.init -> void
+ExSheet.SheetFunction.Equals(ExSheet.SheetFunction? other) -> bool
+ExSheet.SheetFunction.Name.get -> string!
+ExSheet.SheetFunction.Name.init -> void
+ExSheet.SheetFunction.Repeats.get -> bool
+ExSheet.SheetFunction.Repeats.init -> void
+ExSheet.SheetFunction.Script.get -> ExGrid.Data.ScriptFunction!
+ExSheet.SheetFunction.Script.init -> void
+ExSheet.SheetFunction.SheetFunction(string! Name, string! Description, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomArgument!>! Arguments, ExGrid.Data.ScriptFunction! Script) -> void
+ExSheet.SheetFunction.Volatile.get -> bool
+ExSheet.SheetFunction.Volatile.init -> void
+ExSheet.SheetFunctionFailure
+ExSheet.SheetFunctionFailure.<Clone>$() -> ExSheet.SheetFunctionFailure!
+ExSheet.SheetFunctionFailure.Cell.get -> ExSheet.Engine.CellAddress
+ExSheet.SheetFunctionFailure.Cell.init -> void
+ExSheet.SheetFunctionFailure.Deconstruct(out string! Name, out string! Sheet, out ExSheet.Engine.CellAddress Cell, out string! Message) -> void
+ExSheet.SheetFunctionFailure.Equals(ExSheet.SheetFunctionFailure? other) -> bool
+ExSheet.SheetFunctionFailure.Message.get -> string!
+ExSheet.SheetFunctionFailure.Message.init -> void
+ExSheet.SheetFunctionFailure.Name.get -> string!
+ExSheet.SheetFunctionFailure.Name.init -> void
+ExSheet.SheetFunctionFailure.Sheet.get -> string!
+ExSheet.SheetFunctionFailure.Sheet.init -> void
+ExSheet.SheetFunctionFailure.SheetFunctionFailure(string! Name, string! Sheet, ExSheet.Engine.CellAddress Cell, string! Message) -> void
+ExSheet.IncreaseFontSizeItem
+ExSheet.IncreaseFontSizeItem.IncreaseFontSizeItem() -> void
+ExSheet.IncreaseIndentItem
+ExSheet.IncreaseIndentItem.IncreaseIndentItem() -> void
+ExSheet.MergeCellsItem
+ExSheet.MergeCellsItem.MergeCellsItem() -> void
+ExSheet.SheetFormatCellsFont.NameRefusal.get -> string?
+ExSheet.SheetFormatCellsFont.NameRefusal.init -> void
+ExSheet.SheetFormatCellsFont.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.SheetFormatCellsFont.Names.init -> void
+ExSheet.SheetFormatCellsFont.SizeRefusal.get -> string?
+ExSheet.SheetFormatCellsFont.SizeRefusal.init -> void
+ExSheet.SheetFormatCellsFont.Sizes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.SheetFormatCellsFont.Sizes.init -> void
+ExSheet.SheetFormatCellsLabels.FontName.get -> string!
+ExSheet.SheetFormatCellsLabels.FontName.init -> void
+ExSheet.SheetFormatCellsLabels.FontNames.get -> string!
+ExSheet.SheetFormatCellsLabels.FontNames.init -> void
+ExSheet.SheetFormatCellsLabels.FontSize.get -> string!
+ExSheet.SheetFormatCellsLabels.FontSize.init -> void
+ExSheet.SheetFormatCellsLabels.FontSizes.get -> string!
+ExSheet.SheetFormatCellsLabels.FontSizes.init -> void
+ExSheet.SheetFormatCellsLabels.Indent.get -> string!
+ExSheet.SheetFormatCellsLabels.Indent.init -> void
+ExSheet.SheetFormatCellsLabels.Merge.get -> string!
+ExSheet.SheetFormatCellsLabels.Merge.init -> void
+ExSheet.SheetFormatCellsLabels.Vertical.get -> string!
+ExSheet.SheetFormatCellsLabels.Vertical.init -> void
+ExSheet.SheetFormatCellsLabels.Wrap.get -> string!
+ExSheet.SheetFormatCellsLabels.Wrap.init -> void
+ExSheet.SheetFormatCellsView.Indent.get -> int
+ExSheet.SheetFormatCellsView.Indent.init -> void
+ExSheet.SheetFormatCellsView.Merged.get -> bool?
+ExSheet.SheetFormatCellsView.Merged.init -> void
+ExSheet.SheetFormatCellsView.VerticalAlignments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFormatCellsChoice!>!
+ExSheet.SheetFormatCellsView.VerticalAlignments.init -> void
+ExSheet.SheetFormatCellsView.Wrap.get -> bool?
+ExSheet.SheetFormatCellsView.Wrap.init -> void
+ExSheet.SortItem
+ExSheet.SortItem.SortItem() -> void
+override ExSheet.SheetFunction.Equals(object? obj) -> bool
+override ExSheet.SheetFunction.GetHashCode() -> int
+override ExSheet.SheetFunction.ToString() -> string!
+override ExSheet.SheetFunctionFailure.Equals(object? obj) -> bool
+override ExSheet.SheetFunctionFailure.GetHashCode() -> int
+override ExSheet.SheetFunctionFailure.ToString() -> string!
+static ExSheet.SheetFunction.operator !=(ExSheet.SheetFunction? left, ExSheet.SheetFunction? right) -> bool
+static ExSheet.SheetFunction.operator ==(ExSheet.SheetFunction? left, ExSheet.SheetFunction? right) -> bool
+static ExSheet.SheetFunctionFailure.operator !=(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool
+static ExSheet.SheetFunctionFailure.operator ==(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool
+ExSheet.ToolbarIcon.AlignBottom = 16 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.AlignMiddle = 15 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.AlignTop = 14 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.DecreaseFontSize = 21 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.DecreaseIndent = 17 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.IncreaseFontSize = 20 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.IncreaseIndent = 18 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.MergeCells = 22 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.WrapText = 19 -> ExSheet.ToolbarIcon
+ExSheet.WrapTextItem
+ExSheet.WrapTextItem.WrapTextItem() -> void

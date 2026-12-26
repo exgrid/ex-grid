@@ -424,3 +424,120 @@ ExChart.GridChartDeclarations<TRow>.FromZeroOf.get -> System.Func<string!, bool?
 ExChart.GridChartDeclarations<TRow>.FromZeroOf.init -> void
 ExChart.Components.ExChart.SanitizeFormulas.get -> bool
 ExChart.Components.ExChart.SanitizeFormulas.set -> void
+ExChart.ChartMotion
+ExChart.ChartMotion.<Clone>$() -> ExChart.ChartMotion!
+ExChart.ChartMotion.ChartMotion() -> void
+ExChart.ChartMotion.Duration.get -> System.TimeSpan
+ExChart.ChartMotion.Duration.init -> void
+ExChart.ChartMotion.Equals(ExChart.ChartMotion? other) -> bool
+ExChart.ChartMotion.Opening.get -> bool
+ExChart.ChartMotion.Opening.init -> void
+ExChart.ChartRange.Period.get -> ExChart.Engine.ChartPeriod?
+ExChart.ChartRange.Period.init -> void
+ExChart.ChartSelection
+ExChart.ChartSelection.<Clone>$() -> ExChart.ChartSelection!
+ExChart.ChartSelection.ChartSelection(ExChart.Engine.EquatableList<ExChart.SelectedPoint!>! Points) -> void
+ExChart.ChartSelection.Deconstruct(out ExChart.Engine.EquatableList<ExChart.SelectedPoint!>! Points) -> void
+ExChart.ChartSelection.Equals(ExChart.ChartSelection? other) -> bool
+ExChart.ChartSelection.Points.get -> ExChart.Engine.EquatableList<ExChart.SelectedPoint!>!
+ExChart.ChartSelection.Points.init -> void
+ExChart.ChartSync
+ExChart.ChartSync.ChartSync() -> void
+ExChart.ChartZoom
+ExChart.ChartZoom.None = 2 -> ExChart.ChartZoom
+ExChart.ChartZoom.Wheel = 1 -> ExChart.ChartZoom
+ExChart.ChartZoom.WithCtrl = 0 -> ExChart.ChartZoom
+ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
+ExChart.Chrome.ChartCommandView.Pressed.init -> void
+ExChart.Chrome.ChartToolbarWords.Periods.get -> string!
+ExChart.Chrome.ChartToolbarWords.Periods.init -> void
+ExChart.Chrome.ChartToolbarWords.Views.get -> string!
+ExChart.Chrome.ChartToolbarWords.Views.init -> void
+ExChart.Components.ExChart.FollowedSeries.get -> string?
+ExChart.Components.ExChart.FollowedSeries.set -> void
+ExChart.Components.ExChart.FollowsSeries.get -> bool
+ExChart.Components.ExChart.FollowsSeries.set -> void
+ExChart.Components.ExChart.MarksUpdates.get -> bool
+ExChart.Components.ExChart.MarksUpdates.set -> void
+ExChart.Components.ExChart.Motion.get -> ExChart.ChartMotion?
+ExChart.Components.ExChart.Motion.set -> void
+ExChart.Components.ExChart.OnFollowedSeriesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string?>
+ExChart.Components.ExChart.OnFollowedSeriesChanged.set -> void
+ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
+ExChart.Components.ExChart.OnOpenedChanged.set -> void
+ExChart.Components.ExChart.OnSelectionChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.ChartSelection!>
+ExChart.Components.ExChart.OnSelectionChanged.set -> void
+ExChart.Components.ExChart.OnSketchesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.Engine.ChartSketches!>
+ExChart.Components.ExChart.OnSketchesChanged.set -> void
+ExChart.Components.ExChart.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExChart.Components.ExChart.Opened.set -> void
+ExChart.Components.ExChart.Selected.get -> ExChart.ChartSelection?
+ExChart.Components.ExChart.Selected.set -> void
+ExChart.Components.ExChart.Sketches.get -> ExChart.Engine.ChartSketches?
+ExChart.Components.ExChart.Sketches.set -> void
+ExChart.Components.ExChart.Sync.get -> ExChart.ChartSync?
+ExChart.Components.ExChart.Sync.set -> void
+ExChart.Components.ExChart.Zoom.get -> ExChart.ChartZoom
+ExChart.Components.ExChart.Zoom.set -> void
+ExChart.Components.ExSurface.Chrome.get -> ExChart.Chrome.IChartChrome?
+ExChart.Components.ExSurface.Chrome.set -> void
+ExChart.Components.ExSurface.OnSlicesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.Engine.SurfaceSlices!>
+ExChart.Components.ExSurface.OnSlicesChanged.set -> void
+ExChart.Components.ExSurface.Slices.get -> ExChart.Engine.SurfaceSlices?
+ExChart.Components.ExSurface.Slices.set -> void
+ExChart.SelectedPoint
+ExChart.SelectedPoint.<Clone>$() -> ExChart.SelectedPoint!
+ExChart.SelectedPoint.Deconstruct(out string! SeriesId, out double Position, out object? Row) -> void
+ExChart.SelectedPoint.Equals(ExChart.SelectedPoint? other) -> bool
+ExChart.SelectedPoint.Position.get -> double
+ExChart.SelectedPoint.Position.init -> void
+ExChart.SelectedPoint.Row.get -> object?
+ExChart.SelectedPoint.Row.init -> void
+ExChart.SelectedPoint.SelectedPoint(string! SeriesId, double Position, object? Row = null) -> void
+ExChart.SelectedPoint.SeriesId.get -> string!
+ExChart.SelectedPoint.SeriesId.init -> void
+const ExChart.Chrome.ChartCommandIds.ClearDrawings = "exchart.draw.clear" -> string!
+const ExChart.Chrome.ChartCommandIds.ClearSelection = "exchart.clear-selection" -> string!
+const ExChart.Chrome.ChartCommandIds.CompareSlices = "exchart.surface.compare-slices" -> string!
+const ExChart.Chrome.ChartCommandIds.ContourMap = "exchart.surface.contour-map" -> string!
+const ExChart.Chrome.ChartCommandIds.DeleteDrawing = "exchart.draw.delete" -> string!
+const ExChart.Chrome.ChartCommandIds.Difference = "exchart.surface.difference" -> string!
+const ExChart.Chrome.ChartCommandIds.Draw = "exchart.draw" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawArea = "exchart.draw.area" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawArrow = "exchart.draw.arrow" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawLevel = "exchart.draw.level" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawLine = "exchart.draw.line" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawMeasure = "exchart.draw.measure" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawNote = "exchart.draw.note" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawRetracement = "exchart.draw.retracement" -> string!
+const ExChart.Chrome.ChartCommandIds.DrawUpright = "exchart.draw.upright" -> string!
+const ExChart.Chrome.ChartCommandIds.EditDrawingText = "exchart.draw.text.edit" -> string!
+const ExChart.Chrome.ChartCommandIds.MarkDrawingNegative = "exchart.draw.tone.negative" -> string!
+const ExChart.Chrome.ChartCommandIds.MarkDrawingNone = "exchart.draw.tone.none" -> string!
+const ExChart.Chrome.ChartCommandIds.MarkDrawingPositive = "exchart.draw.tone.positive" -> string!
+const ExChart.Chrome.ChartCommandIds.PeriodPrefix = "exchart.period." -> string!
+const ExChart.Chrome.ChartCommandIds.ResetView = "exchart.surface.reset-view" -> string!
+const ExChart.Chrome.ChartCommandIds.Select = "exchart.select" -> string!
+const ExChart.Chrome.ChartCommandIds.ViewAbove = "exchart.surface.view.above" -> string!
+const ExChart.Chrome.ChartCommandIds.ViewFront = "exchart.surface.view.front" -> string!
+const ExChart.Chrome.ChartCommandIds.ViewPrefix = "exchart.surface.view." -> string!
+const ExChart.Chrome.ChartCommandIds.ViewSide = "exchart.surface.view.side" -> string!
+override ExChart.ChartMotion.Equals(object? obj) -> bool
+override ExChart.ChartMotion.GetHashCode() -> int
+override ExChart.ChartMotion.ToString() -> string!
+override ExChart.ChartSelection.Equals(object? obj) -> bool
+override ExChart.ChartSelection.GetHashCode() -> int
+override ExChart.ChartSelection.ToString() -> string!
+override ExChart.SelectedPoint.Equals(object? obj) -> bool
+override ExChart.SelectedPoint.GetHashCode() -> int
+override ExChart.SelectedPoint.ToString() -> string!
+static ExChart.ChartMotion.operator !=(ExChart.ChartMotion? left, ExChart.ChartMotion? right) -> bool
+static ExChart.ChartMotion.operator ==(ExChart.ChartMotion? left, ExChart.ChartMotion? right) -> bool
+static ExChart.ChartRange.Last(ExChart.Engine.ChartPeriod! period) -> ExChart.ChartRange!
+static ExChart.ChartRange.Times(System.DateTime? from, System.DateTime? to) -> ExChart.ChartRange!
+static ExChart.ChartSelection.None.get -> ExChart.ChartSelection!
+static ExChart.ChartSelection.operator !=(ExChart.ChartSelection? left, ExChart.ChartSelection? right) -> bool
+static ExChart.ChartSelection.operator ==(ExChart.ChartSelection? left, ExChart.ChartSelection? right) -> bool
+static ExChart.Chrome.ChartCommandIds.Period(ExChart.Engine.ChartPeriod! period) -> string!
+static ExChart.SelectedPoint.operator !=(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool
+static ExChart.SelectedPoint.operator ==(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool
