@@ -5,7 +5,8 @@
 // Every glyph is half the em wide, 7px at the Sheet's 14: a default column of 99px holds eleven characters.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellColour, CellFill, CellFormatChange, CellRange, Culture, NumberFormat, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { fontsLikeABrowser } from './fonts-like-a-browser';
 
 const mounted: SheetHandle[] = [];

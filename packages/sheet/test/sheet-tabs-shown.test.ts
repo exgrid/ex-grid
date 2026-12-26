@@ -5,7 +5,8 @@
 // not drawn and the keys, the Name Box and Find pass it by, that an undo on it leaves the Sheet shown, and the handle.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 
 const mounted: SheetHandle[] = [];
 

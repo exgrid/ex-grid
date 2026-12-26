@@ -3,6 +3,8 @@
 // refuse by: a number's spelling, from which C# reads an integer (1.0 is not one), and a member written twice.
 // (The pivot engine's reader of its own documents is the same reading, kept in its package for now.)
 
+import { messageOf } from './must';
+
 /** A number as the document spells it: C# reads an integer from its spelling, so 1.0 is not one. */
 export class JsonNumber {
     /** The number as the document spells it. */
@@ -133,7 +135,7 @@ export function readJsonText(text: string): JsonValue {
     try {
         JSON.parse(text);
     } catch (error) {
-        throw new JsonTextError(error instanceof Error ? error.message : String(error), { cause: error });
+        throw new JsonTextError(messageOf(error), { cause: error });
     }
     let at = 0;
     const skip = (): void => {

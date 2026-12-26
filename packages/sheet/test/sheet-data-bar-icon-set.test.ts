@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     CellAddress, CellColour, CellRange, ConditionalFormat, Culture, DataBar, IconSet, iconSetNames, SheetEdit, Workbook, type FormatCondition, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { everyIcon, iconName, iconSetGroups, iconsOf } from '../src/sheet-icons';
 import { SheetRuleDraft } from '../src/sheet-rules';
 import { SheetWords, sheetWords } from '../src/sheet-words';

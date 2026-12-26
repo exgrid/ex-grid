@@ -4,6 +4,7 @@
 
 import { PivotFormatError } from '../errors';
 import { isObject, jsonDouble, JsonNumber, jsonObject, jsonString, member, type Json } from '../json/json-text';
+import { messageOf } from '../must';
 import { pivotDateUnits, pivotFieldGroup, type PivotFieldGroup } from './field-group';
 
 /** A group as JSON, its members in the C# writer's order. */
@@ -60,6 +61,6 @@ export function readFieldGroup(json: Json): PivotFieldGroup {
         });
     } catch (error) {
         if (error instanceof PivotFormatError) throw error;
-        throw new PivotFormatError(`A Field Group that cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A Field Group that cannot be: ${messageOf(error)}`, { cause: error });
     }
 }

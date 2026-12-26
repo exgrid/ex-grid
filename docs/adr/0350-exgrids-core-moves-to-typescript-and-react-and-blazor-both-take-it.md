@@ -397,6 +397,19 @@ pass, and the methods its handle calls.*
 *Nothing a Consumer sees changed: 1,859 scenes driven through the code before and after gave the same markup, calls
 and refusals.)*
 
+*(2026-12-26, the Sheet and its parts: `SheetView`, the class that drew a Sheet, had come to 4,822 lines, and is split
+by the same rules. It stands with its parts in `packages/sheet/src/view/`, and what a part may ask of it is `SheetHost`
+(`sheet-host.ts`). It keeps the Workbook, the Sheet shown, the grid and the Selection, and what a change of any of them
+brings about.*
+
+- *One thing differs from the grid. Most commands of a Sheet's handle are about one feature, a filter, a frozen pane or a
+  file, so such a command is a method of that feature's part, and the handle `createSheet` makes calls it there. Only a
+  command of no one feature is a method of `SheetView`. Passed through `SheetView`, each would be written three times: in
+  the handle, in the view and in the part.*
+
+*Nothing a Consumer sees changed here either: 940 sessions of random gestures and commands, 79,064 steps, gave the
+same markup, callbacks, notice, keyboard and document after every step in the code before and after.)*
+
 ### 14. Blazor's surface is designed afresh, from the Script Core's
 
 No Consumer depends on the current surface yet (the user, 2026-10-24), so Blazor's ExGrid does not

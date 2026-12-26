@@ -8,7 +8,8 @@ import {
     CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, NumberFormat, SheetEdit, Workbook, type FormatCondition,
     type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { operandText, rangesText, ruleDescription, SheetRuleDraft } from '../src/sheet-rules';
 import { sheetWords } from '../src/sheet-words';
 

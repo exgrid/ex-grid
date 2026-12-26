@@ -8,7 +8,8 @@ import {
     BorderChange, BorderLine, CellAddress, CellColour, CellFill, CellFormatChange, CellRange, Culture, HiddenPositions, NumberFormat, SheetEdit, Workbook, type CellNote, type MergeOptions, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
 import type { GridSelection } from '@ex-grid/core';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { SheetEdges } from '../src/sheet-edges';
 import { SheetMarks } from '../src/sheet-annotations';
 import { SheetFonts } from '../src/sheet-fonts';

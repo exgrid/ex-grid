@@ -5,7 +5,8 @@
 // Cancel, Escape and a moved Selection set nothing.
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CellAddress, Culture, SheetEdit, Workbook } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { SheetWords } from '../src/sheet-words';
 import { fontsLikeABrowser } from './fonts-like-a-browser';
 

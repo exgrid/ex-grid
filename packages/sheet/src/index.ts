@@ -7,9 +7,10 @@
  *
  * @packageDocumentation
  */
-export {
-    createSheet, type FocusFormatReading, type SheetCellMark, type SheetChrome, type SheetHandle, type SheetHistoryState, type SheetOptions, type SheetsChange, type SheetSizeOptions, type SheetToolbarButton, type SheetToolbarEntry, type SheetToolbarRowOptions, type SheetTurn,
-} from './create-sheet';
+export { createSheet, type SheetHandle } from './create-sheet';
+export type {
+    FocusFormatReading, SheetCellMark, SheetChrome, SheetHistoryState, SheetOptions, SheetsChange, SheetSizeOptions, SheetToolbarButton, SheetToolbarEntry, SheetToolbarRowOptions, SheetTurn,
+} from './sheet-options';
 export type {
     SheetFormatCellsSlot, SheetFormatCellsSlotContext, SheetTabAddSlot, SheetTabSlot, SheetTabSlotContext,
 } from './sheet-chrome-slots';

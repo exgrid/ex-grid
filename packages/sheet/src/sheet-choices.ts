@@ -5,6 +5,8 @@
 // press makes one. A choice that cannot be made says why beside it. The elements wear the C# Sheet's classes, so one
 // stylesheet lays out both. What a choice means is the Sheet's: this draws, and reports what was chosen.
 
+import type { CellColour } from '@ex-grid/sheet-engine';
+import { paintOf } from './cell-colour';
 import { setAttr } from './dom-attributes';
 import { isImeKey } from './ime-key';
 
@@ -26,6 +28,23 @@ export interface SheetToolbarChoice {
     /** Whether it opens a popover in the list's place, as More Number Formats… opens Format Cells. */
     readonly opensPopover: boolean;
     readonly choose: () => void;
+}
+
+/** What a choice of a Toolbar Item's list is besides its label and what it does. */
+export interface ChoiceParts {
+    readonly swatch?: CellColour;
+    readonly strip?: readonly CellColour[];
+    readonly picture?: (doc: Document) => Element;
+    readonly heading?: string;
+    readonly selected?: boolean;
+    readonly disabledReason?: string;
+    readonly opensPopover?: boolean;
+}
+
+/** A choice of a Toolbar Item's list, its colours as CSS paints them. */
+export function choiceOf(label: string, choose: () => void,
+    { swatch, strip, picture, heading, selected = false, disabledReason, opensPopover = false }: ChoiceParts = {}): SheetToolbarChoice {
+    return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), strip: strip?.map(paintOf), picture, heading, selected, disabledReason, opensPopover, choose };
 }
 
 /** What the list tells the Sheet. */
