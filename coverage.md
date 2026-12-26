@@ -5,13 +5,13 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 95.2% | 87.4% | 89.3% | 76.2% |
+| ExGrid | 95.2% | 87.4% | 89.3% | 76.1% |
 | ExSheet | 95.9% | 86.6% | 92.1% | 86.2% |
 | ExPivot | 92.9% | 84.2% | 84.8% | 82.3% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
 | ExBoard | 94.4% | 84% | 74.3% | 73.8% |
-| Data | 96.5% | 88.5% | 95.9% | 91.4% |
-| **Total** | **95.3%** | **87.5%** | **90.5%** | **86%** |
+| Data | 96.7% | 89% | 95.8% | 91.5% |
+| **Total** | **95.3%** | **87.5%** | **90.6%** | **86%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
@@ -45,7 +45,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/board` | ExBoard | 94.9% | 84.7% | 5928 |
 | `packages/board-react` | ExBoard | 92.6% | 73.6% | 41 |
 | `packages/board-blazor` | ExBoard | 86% | 67.9% | 344 |
-| `packages/data` | Data | 97.2% | 89.5% | 5103 |
+| `packages/data` | Data | 97.5% | 90.3% | 6481 |
 | `packages/data-xlsx` | Data | 95.7% | 87.7% | 4666 |
 | `packages/shared` | Data | 95.5% | 86% | 471 |
 
@@ -56,19 +56,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 08:05:30 |
+| Generated on: | 12/26/2026 - 08:19:53 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 2185 |
-| Files: | 803 |
-| **Line coverage:** | 90.5% (123398 of 136238) |
-| Covered lines: | 123398 |
-| Uncovered lines: | 12840 |
-| Coverable lines: | 136238 |
-| Total lines: | 188300 |
-| **Branch coverage:** | 86% (92976 of 108073) |
-| Covered branches: | 92976 |
-| Total branches: | 108073 |
+| Classes: | 2219 |
+| Files: | 819 |
+| **Line coverage:** | 90.6% (125335 of 138269) |
+| Covered lines: | 125335 |
+| Uncovered lines: | 12934 |
+| Coverable lines: | 138269 |
+| Total lines: | 191001 |
+| **Branch coverage:** | 86% (94019 of 109208) |
+| Covered branches: | 94019 |
+| Total branches: | 109208 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|93.7%||
-|ExBoard.BoardDiff|98.1%|92.2%|
+|ExBoard.BoardDiff|98.1%|92.1%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -113,7 +113,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardSheetView|88.8%||
 |ExBoard.BoardSight|95.8%|92.3%|
 |ExBoard.BoardSource|95.8%|80%|
-|ExBoard.BoardSpec|96.1%|92.1%|
+|ExBoard.BoardSpec|96.1%|92%|
 |ExBoard.BoardSpec.DeclaredColumns|75%|100%|
 |ExBoard.BoardSpec.Reset|100%||
 |ExBoard.BoardSpec.ResetCells|100%||
@@ -950,10 +950,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ComputedColumnRefusal|100%||
 |ExGrid.ComputedColumnRemoved|100%||
 |ExGrid.ComputedColumns|90%|72.2%|
-|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker.Made<TRow>|100%||
-|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
+|ExGrid.ComputedColumns.Maker.Made<TRow>|0%||
 |ExGrid.ComputedColumns.Maker<TRow>|97.5%|86.9%|
+|ExGrid.ComputedColumns.Maker<TRow>|72.5%|54.1%|
 |ExGrid.ConditionDocument|100%||
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
@@ -1106,7 +1106,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Selection.SelectionRange|95.6%|70%|
 |ExGrid.ShapedColumn|100%||
 |ExGrid.ShapedFigure|82.3%|78.5%|
-|ExGrid.ShapedGrid|98.1%|89.9%|
+|ExGrid.ShapedGrid|98.1%|89.4%|
 |ExGrid.ShapedPage|93.3%|100%|
 |ExGrid.ShapedRow|100%|100%|
 |ExGrid.SortDocument|100%||
@@ -1155,11 +1155,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ViewStateDocument|100%||
 
 </details>
-<details><summary>ExGrid.Data - 96.6%</summary>
+<details><summary>ExGrid.Data - 96.5%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid.Data**|**96.6%**|**93.3%**|
+|**ExGrid.Data**|**96.5%**|**93.4%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|98.3%|97%|
 |ExGrid.Cultures.CulturesWithConventions.Carried|100%||
@@ -1173,7 +1173,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.AggregateAccumulator|93%|92.1%|
 |ExGrid.Data.AggregateArithmetic|97.8%|95.7%|
 |ExGrid.Data.AggregateResult|86.2%|55.5%|
-|ExGrid.Data.BoardInput|96.7%|88.8%|
+|ExGrid.Data.BoardInput|97%|90.2%|
 |ExGrid.Data.BoardRefusedException|100%||
 |ExGrid.Data.BooleanColumn|100%||
 |ExGrid.Data.BooleanColumnBuilder|100%|100%|
@@ -1187,30 +1187,36 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.ComputedSnapshot|100%||
 |ExGrid.Data.Csv.BooleanFieldReader|97.9%|96.5%|
 |ExGrid.Data.Csv.ByteTextCache|84.6%|86.3%|
-|ExGrid.Data.Csv.CsvLoad|95.7%|100%|
-|ExGrid.Data.Csv.CsvPlan|94.8%|90.1%|
-|ExGrid.Data.Csv.CsvRead|100%|99.1%|
+|ExGrid.Data.Csv.CsvBytes|92.4%|90%|
+|ExGrid.Data.Csv.CsvForm|100%|97.5%|
+|ExGrid.Data.Csv.CsvLoad|95.1%|100%|
+|ExGrid.Data.Csv.CsvPlan|94%|89.5%|
+|ExGrid.Data.Csv.CsvRead|99.6%|98.5%|
 |ExGrid.Data.Csv.CsvRecords|100%||
-|ExGrid.Data.Csv.CsvSuggester|98.8%|96.6%|
+|ExGrid.Data.Csv.CsvSuggester|98.3%|95.5%|
+|ExGrid.Data.Csv.CsvSuggester.CutRecord|100%||
+|ExGrid.Data.Csv.CsvSuggester.Cutting|100%|100%|
 |ExGrid.Data.Csv.CsvSuggester.Proposal|100%||
 |ExGrid.Data.Csv.CsvText|90.9%|100%|
-|ExGrid.Data.Csv.CsvTokenizer|99%|95.3%|
+|ExGrid.Data.Csv.CsvTokenizer|99.2%|96%|
 |ExGrid.Data.Csv.DateFieldReader|97.9%|96.1%|
 |ExGrid.Data.Csv.DateFormat|97.5%|92.5%|
 |ExGrid.Data.Csv.DateFormat.Piece|100%||
 |ExGrid.Data.Csv.DecimalFieldReader|100%|100%|
 |ExGrid.Data.Csv.DoubleFieldReader|96%|91.6%|
-|ExGrid.Data.Csv.FieldReader|98.4%|97.1%|
+|ExGrid.Data.Csv.FieldReader|98.2%|96.7%|
 |ExGrid.Data.Csv.IntegerFieldReader|100%|100%|
 |ExGrid.Data.Csv.NumberReading|96.7%|96.1%|
 |ExGrid.Data.Csv.NumberText|96.2%|90.7%|
 |ExGrid.Data.Csv.ParsedNumber|100%|100%|
 |ExGrid.Data.Csv.TextFieldReader|100%|93.7%|
+|ExGrid.Data.Csv.Utf8Stream|95.8%|83.3%|
+|ExGrid.Data.Csv.Utf8Text|100%|100%|
 |ExGrid.Data.CsvColumn|97.3%|93.7%|
 |ExGrid.Data.CsvColumnSuggestion|100%||
 |ExGrid.Data.CsvEncoding|100%|87.5%|
 |ExGrid.Data.CsvMark|100%||
-|ExGrid.Data.CsvSchema|84.8%|81.8%|
+|ExGrid.Data.CsvSchema|87.8%|91.1%|
 |ExGrid.Data.CsvSuggestion|100%|100%|
 |ExGrid.Data.CsvSuggestionOptions|100%||
 |ExGrid.Data.CultureConventions|100%||
@@ -1239,6 +1245,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.ExportHeader|100%||
 |ExGrid.Data.ExportProgress|100%||
 |ExGrid.Data.ExportTable<TRow>|100%|85.7%|
+|ExGrid.Data.FileBytes|100%|100%|
 |ExGrid.Data.FormatCode|95.4%|90.3%|
 |ExGrid.Data.FormulaColumn|100%||
 |ExGrid.Data.FormulaNode|100%||
@@ -1249,7 +1256,22 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.HeldCultures|100%||
 |ExGrid.Data.IntegerColumn|100%||
 |ExGrid.Data.IntegerColumnBuilder|100%|100%|
+|ExGrid.Data.JsonTableColumn|96.1%|100%|
+|ExGrid.Data.JsonTables.JsonColumnReader|97.8%|92%|
+|ExGrid.Data.JsonTables.JsonColumnReader.BooleanReader|100%|100%|
+|ExGrid.Data.JsonTables.JsonColumnReader.DateNumberReader|100%|100%|
+|ExGrid.Data.JsonTables.JsonColumnReader.DateTextReader|96%|93.7%|
+|ExGrid.Data.JsonTables.JsonColumnReader.DecimalReader|100%|100%|
+|ExGrid.Data.JsonTables.JsonColumnReader.DoubleReader|91.6%|70%|
+|ExGrid.Data.JsonTables.JsonColumnReader.IntegerReader|100%|66.6%|
+|ExGrid.Data.JsonTables.JsonColumnReader.TextReader|100%|90%|
+|ExGrid.Data.JsonTables.JsonLoad|97.6%|95%|
+|ExGrid.Data.JsonTables.JsonPlan|94.5%|89.5%|
+|ExGrid.Data.JsonTables.JsonRead|94.1%|93.8%|
+|ExGrid.Data.JsonTableSchema|100%|71.4%|
+|ExGrid.Data.JsonValues|96.2%|83.3%|
 |ExGrid.Data.NumberConventions|100%||
+|ExGrid.Data.ReadOnlyStream|7.6%||
 |ExGrid.Data.RowFormula|96.3%|90.9%|
 |ExGrid.Data.RowFormula.RefusedException|100%||
 |ExGrid.Data.ScriptFunction|93.3%|100%|
@@ -1264,7 +1286,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.SnapshotDataReaderBuilder|98.7%|90.8%|
 |ExGrid.Data.SnapshotDataReaderBuilder.Declared|100%||
 |ExGrid.Data.SnapshotDataReaderBuilder<TField>|98.7%|90.8%|
-|ExGrid.Data.SnapshotException|87.5%|100%|
+|ExGrid.Data.SnapshotException|100%|100%|
 |ExGrid.Data.SnapshotLoadOptions|100%||
 |ExGrid.Data.SnapshotProgress|100%||
 |ExGrid.Data.SnapshotRow|100%||
@@ -1327,6 +1349,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.TextColumn|100%||
 |ExGrid.Data.TextColumnBuilder|100%|100%|
 |ExGrid.Data.TextDictionary|90.9%|75%|
+|ExGrid.Data.UnpackedStream|93.7%|100%|
 |ExGrid.Exports.ExportDate|100%|100%|
 |ExGrid.Exports.ExportSlices|100%|100%|
 |ExGrid.Exports.ExportValue|97%|95%|
@@ -1335,11 +1358,21 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Readings.FifteenDigits|0%|0%|
 
 </details>
-<details><summary>ExGrid.Data.Arrow - 93.8%</summary>
+<details><summary>ExGrid.Data.Arrow - 94.1%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid.Data.Arrow**|**93.8%**|**88.7%**|
+|**ExGrid.Data.Arrow**|**94.1%**|**88.9%**|
+|ExGrid.Compression.BrokenCompressionException|100%||
+|ExGrid.Compression.Lz4|96%|91.6%|
+|ExGrid.Compression.XxHash|87.5%|83.3%|
+|ExGrid.Compression.Zstd|95.1%|89.1%|
+|ExGrid.Compression.Zstd.BackwardBits|95.8%|83.3%|
+|ExGrid.Compression.Zstd.Carried|88.2%|80%|
+|ExGrid.Compression.Zstd.FrameHeader|100%||
+|ExGrid.Compression.Zstd.FseTable|98%|92.8%|
+|ExGrid.Compression.Zstd.HuffmanTable|100%|100%|
+|ExGrid.Compression.Zstd.LengthCodes|100%|100%|
 |ExGrid.Data.Arrow.ArrowSnapshotReader|94.7%|92.5%|
 |ExGrid.Data.Arrow.ArrowSnapshotReader<T>|94.7%|92.5%|
 |ExGrid.Data.Arrow.ArrowSnapshotWriter|97.6%|91.6%|
@@ -1364,7 +1397,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Arrow.IpcMessage|100%||
 |ExGrid.Data.Arrow.ManagedMemory|100%||
 |ExGrid.Data.Arrow.ManagedMemory.Owner|100%||
-|ExGrid.Data.Arrow.MissingCodecs|81.8%|75%|
+|ExGrid.Data.Arrow.PackageCodecs|81.8%|87.5%|
+|ExGrid.Data.Arrow.PackageCodecs.Codec|92.3%||
 |ExGrid.Data.Arrow.Piece|100%||
 |ExGrid.Data.Arrow.ReadScratch|100%||
 |ExGrid.Data.Arrow.RowOrder|100%|100%|
@@ -2145,7 +2179,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
