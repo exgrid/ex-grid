@@ -30,7 +30,7 @@
   <!-- The Keyboard reference held against the keys the products take (ADR-0110): ExGrid's key table, and
        the keys ExSheet and ExPivot declare to their grids, read from the components as bUnit renders them. -->
   <ItemGroup>
-    <PackageReference Include="bunit" Version="2.9.0" />
+    <PackageReference Include="bunit" Version="2.15.2" />
     <ProjectReference Include="..\..\src\ExSheet\ExSheet.csproj" />
     <ProjectReference Include="..\..\src\ExPivot\ExPivot.csproj" />
   </ItemGroup>
