@@ -245,6 +245,7 @@ test('a ten-minute scripted scroll does not grow the JS heap (MEM-5, MEM-6) @bla
         await page.waitForTimeout(sampleEveryMs);
         samples.push((await counters(client)).jsHeap);
     }
+    // spec-lint: early-read: the soak's own count of its frames, which no answer of the grid's changes
     const frames = await page.evaluate(() => {
         window.__soak.running = false;
         return window.__soak.frames;

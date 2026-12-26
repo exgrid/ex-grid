@@ -94,12 +94,13 @@ test('SH-173: a Comment changed at the edge of a long thread has its field in vi
     const list = panel(page).getByRole('list', { name: 'Comments' });
     const third = panel(page).getByRole('listitem').nth(2);
     await expect(panel(page).getByRole('textbox', { name: 'Reply' })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+    const stood = await page.evaluate(() => [scrollX, scrollY]);
     // The third Comment's name and Edit alone stand at the list's lower edge, its text past it.
     await list.evaluate((element, edit) => {
         element.scrollTop += edit.getBoundingClientRect().bottom + 2 - (element.getBoundingClientRect().top + element.clientTop + element.clientHeight);
     }, await third.getByRole('button', { name: /^Edit/ }).elementHandle());
-    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
-    const stood = await page.evaluate(() => [scrollX, scrollY]);
+    // spec-lint: early-read: the list of Comments is no grid: nothing answers its scroll, and layout holds the place at once
     const at = await third.getByRole('button', { name: /^Edit/ }).boundingBox();
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     const field = third.getByRole('textbox');

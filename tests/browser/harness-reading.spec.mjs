@@ -1,11 +1,12 @@
-import { test, expect, alterPage, circuitQuiet, holdAnswers, setRoundTrip } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, holdAnswers, scrollRowToTop, setRoundTrip, settled } from './fixtures.mjs';
 import { BASE_URL, LATENCY_CONTROL_URL, SERVER } from './hosting.mjs';
 import { blend, offDevicePixels, onDeviceGrid, paints, pixelsApart, stillPictures, wholePixelCentres } from './pixels.mjs';
 
 // The harness's tools for reading what the page shows (ADR-0056; README.md, "Waiting on the
 // Server host" and "Reading pixels"): circuitQuiet, which waits until the browser and the
 // Server host have stopped talking; stillPictures, which takes pictures to compare only while
-// nothing but the test changed the page; and the one allowance for rounding a painted colour.
+// nothing but the test changed the page; scrollRowToTop, which waits until the rows it brought are
+// the ones that stay; and the one allowance for rounding a painted colour.
 // Each is pinned here both ways: it waits, retakes or refuses when it should, and its answer
 // would have been wrong without it.
 
@@ -67,6 +68,22 @@ test('circuitQuiet says what kept the wire busy rather than waiting for ever @bl
         await holdAnswers(false);
         await asked;
     }
+});
+
+test('scrollRowToTop returns once the rows it flung to are the ones that stay, never their Placeholders (ADR-0004, ADR-0451) @behaviour', async ({ page }) => {
+    await page.goto('/repeated-values');
+    const grid = page.locator('.ex-grid');
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await settled(grid);
+
+    await scrollRowToTop(grid, 95);
+
+    // One reading, no retry. Desk is pinned, so its cell stands in a Placeholder too, and is built again with the row.
+    expect(await grid.evaluate((root) => ({
+        desk: root.querySelector("[id$='r97c0']") !== null,
+        placeholders: root.querySelectorAll('.ex-placeholder').length,
+        settled: root.hasAttribute('data-ex-settled'),
+    }))).toEqual({ desk: true, placeholders: 0, settled: true });
 });
 
 // The index, which has no grid, with a box and a field of the test's own on it: nothing on the

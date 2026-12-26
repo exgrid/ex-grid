@@ -1751,6 +1751,11 @@ export async function compressionOf(grid) {
 // Until it has, a row stands where the old slice put it: a box read in that moment and a picture
 // taken after it were rows apart, and at 150% on the Server host the Sheet's lines read nothing
 // where they were (CI, 2026-10-01; locally behind an 80 ms round trip, 22 of 26 line tests).
+//
+// And once that paint is the last of the scroll. A jump past the painted slice is a fling (ADR-0004): its rows are
+// Placeholders until the scroll has stood still for 150 ms, and are then built again, every cell a new element. A
+// Pinned Column's cell stands in a Placeholder too, so its box was read as the row went, and there was none (VZ-83,
+// ADR-0451, the hunt of 2026-12-25).
 export async function scrollRowToTop(grid, row) {
     const { k, rowHeight } = await compressionOf(grid);
     const headerRows = await headerRowsOf(grid);
@@ -1777,5 +1782,6 @@ export async function scrollRowToTop(grid, row) {
         const s = scroller.scrollTop;
         return Math.abs(Number(written[1]) + inside - (row * rowHeight - s * k + s)) < 0.1;
     }, { row, k: scrolled.k, headerRows }), { message: `the grid never painted row ${row} for the offset the browser holds (ADR-0053)`, timeout: 10_000 }).toBe(true);
+    await settled(grid);
     return scrolled;
 }

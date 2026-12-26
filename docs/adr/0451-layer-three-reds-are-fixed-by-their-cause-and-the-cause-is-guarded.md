@@ -482,6 +482,35 @@ everything and a quarter of the CPU, now with four tests at once on a runner. On
    of the row above was still in view and counted as the first row. The test stops half a row further down since #877,
    which was in `main` before this was read.
 
+## The hunt of 2026-12-25, begun at 20:39 UTC
+
+Run 51844844730, of `main` at 431ed5ee, had one test red, in the widened run on the React host, in Edge: VZ-83
+(`repeated-values.spec.mjs`), "Cannot read properties of null (reading 'x')", a cell whose box was read and that had
+none. The browser had no part in it: Chrome gives the same error below.
+
+1. **`scrollRowToTop` answered while the rows it had brought were still Placeholders.** A jump past the painted slice is a
+   fling: its rows are Placeholders until the scroll has stood still for 150 ms, and are then built again, every cell a
+   new element (ADR-0004). The helper returned at the first paint of the row asked for, which is a Placeholder's, and a
+   Pinned Column's cell stands in a Placeholder too. So the test found the cell, the row was built again, and the browser
+   was asked for the box of an element that had gone. The helper handed back a grid of twelve Placeholders in five runs of
+   five with nothing slowed; to fail, the settle has to fall between the two halves of one reading, which a slow machine
+   makes likelier. At a sixth of the CPU with four lanes on this session's machine it was the hunt's own error in 1 run of
+   25, and in none of 25 since.
+
+   The helper now ends with the Settled Mark, which a fling keeps off until its rows have come, so every test that goes
+   through it reads rows that stay. Several had met this before and waited each on their own (DC-59, DC-65, MK-6).
+   `harness-reading.spec.mjs` holds the helper to it with one reading and no retry: red in 23 runs of 25 before, green in
+   25 of 25 since.
+
+2. **The other half of the same reading: a scroll the grid had not been told of yet.** The browser tells a page of a
+   script's scroll in its next frame, and until then the grid's mark is the one from before it, so `settled` straight after
+   `scrollTop = …` waits for nothing. Six scrolls in four specs read so (`page-follow`, `pinned-rows`, `search`,
+   `trailing-columns`); none had been red. Each waits two frames first now.
+
+**The guard.** The spec lint named `scrollRowToTop` among the helpers that wait for the grid's answer, which was not true
+of it until now, and did not know a script's scroll for an input. It is one now: a single reading after it is refused
+until something waits, and so is the Settled Mark until two frames have passed.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

@@ -16,8 +16,8 @@ namespace ExGrid.Components.Tests.Support;
 /// It reads a spec as statements, not lines: the text is cut at every <c>;</c>, <c>{</c> and <c>}</c>
 /// outside a string, a template, a regular expression and a comment, so a call written over several
 /// lines is one statement, and a callback's body is statements of its own. Walking a test's statements
-/// in order, an input leaves the grid owing an answer until a statement that settles it, and a read
-/// while it is owed is an early read. A test, a hook or a function starts afresh.
+/// in order, an input, a scroll a script makes among them, leaves the grid owing an answer until a statement
+/// that settles it, and a read while it is owed is an early read. A test, a hook or a function starts afresh.
 /// </para>
 /// <para>
 /// A statement the lint cannot judge is allowed by a comment on it, or in the comment block straight
@@ -55,6 +55,15 @@ public static class SpecLint
         @"^await\s+(?:pressCell|goTo|typeIntoNameBox|enter|openSheet|scrollRowToTop|typeSteadily|[\w$]+\.goto|[\w$]+\.reload)\(",
         RegexOptions.CultureInvariant);
 
+    // A scroll a script makes of a grid, inside an evaluate, whose body is statements of its own. It is an input: a jump
+    // is a fling, whose rows are Placeholders until it settles (ADR-0004). And the browser tells the grid of it in its
+    // next frame, so until two have passed the Settled Mark may be the one from before it (ADR-0451, 2026-12-26). The
+    // page's own scroll is no grid's.
+    private static readonly Regex Scroll = new(
+        @"(?<!\bwindow)\.(?:scroll(?:Top|Left)\s*[-+]?=(?!=)|scroll(?:By|To)\()", RegexOptions.CultureInvariant);
+    private static readonly Regex SettledMark = new(@"\bawait\s+settled\(", RegexOptions.CultureInvariant);
+    private static readonly Regex Frames = new(@"\bawait\s+twoFrames\(", RegexOptions.CultureInvariant);
+
     // What waits for the grid: Playwright's retrying assertions (awaited, with a matcher that retries),
     // expect.poll, the circuit's quiet, the Settled Mark, a picture that waits to be still, and the
     // helpers that wait through one of those.
@@ -63,7 +72,7 @@ public static class SpecLint
         @"expect(?:\.soft)?\((?!\s*await\b)(?:(?!\bawait\b)[^;])*?\)\s*(?:\.not)?\s*\.(?:toHave\w*|toContainText|toPass|toBe(?:Visible|Hidden|Attached|Focused|Enabled|Disabled|Checked|Editable|Empty|InViewport))\(" +
         @"|expect(?:\.soft)?\.poll\(|expect\(\s*async\b" +
         @"|circuitQuiet\(|settled\(|stillPictures\(|revealRepainted\(|layoutCeilingTold\(" +
-        @"|expect(?:FocusAt|ActiveDescendant|KeyboardOn|Covers|SelectionIsCell|CaretShown|TabStopTaken|CommandsGreyedOut|CommandsOffered)\(" +
+        @"|expect(?:FocusAt|ActiveDescendant|KeyboardOn|Covers|SelectionIsCell|CaretShown|TabStopTaken|CommandsGreyedOut|CommandsOffered|RowPainted)\(" +
         @"|(?:(?!\bawait\b)[^;])*?\.waitFor(?:Function|Selector|Event|URL|LoadState|Response|Request)?\()",
         RegexOptions.CultureInvariant);
 
@@ -134,6 +143,8 @@ public static class SpecLint
         }
 
         int? owed = null;
+        // A script's scroll the grid may not have been told of yet.
+        int? unheard = null;
         // The round-trip rule: the first key typed while the round trip is up, the answers flow and its
         // landing is watched; it is a finding once the test asserts where its keys landed.
         bool slowed = false, held = false, said = false;
@@ -187,13 +198,22 @@ public static class SpecLint
             }
             if (Starts.IsMatch(s))
             {
-                owed = null;
+                owed = unheard = null;
                 continue;
+            }
+            if (unheard is { } scroll && SettledMark.IsMatch(s) && !Allowed(statement, "early-read", lines, comments))
+            {
+                findings.Add(new(Rule.EarlyRead, statement.FirstLine, s,
+                    $"the Settled Mark read straight after the scroll on line {scroll}, which the browser tells the grid of in its next frame: await twoFrames(page) first (ADR-0451)"));
             }
             if (Settles.IsMatch(s) || SettledInput.IsMatch(s))
             {
-                owed = null;
+                owed = unheard = null;
                 continue;
+            }
+            if (Frames.IsMatch(s))
+            {
+                unheard = null;
             }
             if (owed is { } input && Read.IsMatch(s) && !Allowed(statement, "early-read", lines, comments))
             {
@@ -203,6 +223,10 @@ public static class SpecLint
             if (Input.IsMatch(s))
             {
                 owed = statement.FirstLine;
+            }
+            if (Scroll.IsMatch(s))
+            {
+                owed = unheard = statement.FirstLine;
             }
         }
         return [.. findings.OrderBy((f) => f.Line)];

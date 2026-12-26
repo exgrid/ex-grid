@@ -358,7 +358,10 @@ A layer-2 test reads every spec here and refuses five things (ADR-0220 §6, ADR-
   test needs instead.
 - **A read straight after an input**: the DOM, a scroll offset or a picture read (`textContent`,
   `inputValue`, `boundingBox`, `evaluate`, `count`, `screenshot`, `boxOf`, `readClipboard`, …) after
-  a key, a press, a fill or a resize, with nothing between them that waits for the grid's answer.
+  a key, a press, a fill, a resize or a scroll the test's script makes (`scrollTop = …`, `scrollBy`), with nothing
+  between them that waits for the grid's answer. The browser tells the grid of a scroll in its next frame, and until
+  then the grid is settled where it was: `settled(…)` straight after a script's scroll is refused too, until
+  `twoFrames(page)` stands between them. `scrollRowToTop` and `scrollToShare` wait for both.
   What waits is an awaited assertion that retries (`await expect(locator).toHaveText(…)` and the
   other `toHave…`/`toBe…` matchers of a locator), `expect.poll`, `circuitQuiet()`, `settled(…)`
   once the Settled Mark is in, and the helpers that wait through one of those (`pressCell`, `goTo`,

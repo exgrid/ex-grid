@@ -1,4 +1,4 @@
-import { test, expect, circuitQuiet, scrollRowToTop, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED } from './fixtures.mjs';
+import { test, expect, circuitQuiet, scrollRowToTop, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED, twoFrames } from './fixtures.mjs';
 import { expectKeyboardOn, activeDescendant, expectTabStopTaken } from './keyboard.mjs';
 import { journalPress, pressFirstCell } from './press-journal.mjs';
 import { openSheet, sheet, pressCell, editor, cell, expectFocusAt, bar, clickBarEnd, clickCell } from './sheet-helpers.mjs';
@@ -327,6 +327,8 @@ test('KB-45b: typing in a Cell Editor over a Pinned Column scrolls no column und
     await scroller.evaluate((element) => { element.scrollBy(300, 0); });
     const left = () => scroller.evaluate((element) => element.scrollLeft);
     await expect.poll(left).toBe(300);
+    // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+    await twoFrames(page);
     await gridSettled(grid);
 
     await page.keyboard.press('F2');
