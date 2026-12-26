@@ -572,8 +572,10 @@ public static partial class BoardSpec
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
                     .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
-                var highlighted = string.Concat(GridHighlighting.Said(((BoardGridView)grid.View).Highlight, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot).Select(said => $"; {said}"));
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{highlighted}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
+                var shown0 = (BoardGridView)grid.View;
+                var drawn = string.Concat(GridTrends.Said(shown0.Trends, grid.Spec, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot)
+                    .Concat(GridHighlighting.Said(shown0.Highlight, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot)).Select(said => $"; {said}"));
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{drawn}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -608,7 +610,7 @@ public static partial class BoardSpec
                 var said = new List<string> { SayPart(figure) + tone };
                 said.AddRange(figure.Compare.Select(one => $"compared with {one.Label}, {SayPart(one)}{(one.Tone is { } rise ? $", the difference {Toned(rise)}" : "")}"));
                 if (figure.Trend is { } trend)
-                    said.Add($"its trend along {FigureSpec.TrendAxis(trend)}, {SayPart(trend)}");
+                    said.Add($"its trend along {FigureSpec.TrendAxis(trend.By, trend.Every)}, {SayPart(trend)}");
                 return $"{named} is a figure: {string.Join("; ", said)}.";
             case BoundSheetView sheet:
                 return $"{named} is {SheetSaid.Say(sheet)}";

@@ -12,6 +12,7 @@ import { readChartView, type BoardChartSeries } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { readHighlight, withoutHighlight, type GridHighlight } from './grid-highlight';
+import { readTrends, withoutTrends, type GridTrend } from './grid-trend';
 import { whereAsFilter } from './grid-where';
 import { members, optionalText } from './json-members';
 import { defined, elementAt } from './must';
@@ -31,6 +32,8 @@ export interface BoardGridView {
     readonly grid: GridViewSpecReading;
     /** What it highlights by value (ADR-0896), in the order written; empty where nothing is. */
     readonly highlight: readonly GridHighlight[];
+    /** The small lines and columns it draws beside its numbers (ADR-0958), in its columns' order; empty where none is. */
+    readonly trends: readonly GridTrend[];
     /** The inputs the view reads: the grid's one. */
     readonly data: readonly string[];
 }
@@ -544,9 +547,10 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
     const spec = member(view, kind);
     switch (kind) {
         case 'grid': {
-            const grid = readGridViewSpec(withoutHighlight(whereAsFilter(spec, shape, at)), shape, at);
-            const highlight = readHighlight(spec, grid, declared(shape, grid.data), at);
-            return Object.freeze({ kind, id, title, grid, highlight, data: Object.freeze([grid.data]) });
+            const grid = readGridViewSpec(withoutTrends(withoutHighlight(whereAsFilter(spec, shape, at))), shape, at);
+            const input = declared(shape, grid.data);
+            const highlight = readHighlight(spec, grid, input, at);
+            return Object.freeze({ kind, id, title, grid, highlight, trends: readTrends(spec, grid, highlight, input, at), data: Object.freeze([grid.data]) });
         }
         case 'pivot': return readPivot(id, title, spec, at, shape);
         case 'chart': {

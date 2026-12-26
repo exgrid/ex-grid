@@ -108,7 +108,7 @@ public static partial class BoardSpec
         {
             case BoardGridView grid:
                 json.WritePropertyName("grid");
-                WriteGrid(json, grid.Grid, grid.Highlight);
+                WriteGrid(json, grid.Grid, grid.Highlight, grid.Trends);
                 break;
             case BoardPivotView pivot:
                 json.WriteStartObject("pivot");
@@ -278,7 +278,7 @@ public static partial class BoardSpec
 
     // A grid as a Board writes it: each column's header and format beside the width and pinning its View State holds,
     // and the View State's sorts and filter, as its own writer writes them.
-    private static void WriteGrid(Utf8JsonWriter json, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight)
+    private static void WriteGrid(Utf8JsonWriter json, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight, IReadOnlyList<GridTrend> trends)
     {
         var state = JsonNode.Parse(GridViewStateJson.Write(grid.ViewState)) as JsonObject
             ?? throw new InvalidOperationException("Internal: the View State's writer wrote no object.");
@@ -303,6 +303,8 @@ public static partial class BoardSpec
                 json.WriteString("tone", tone == ShapedTone.Sign ? "sign" : "negative");
             if (column.Aggregation is { } aggregation)
                 json.WriteString("aggregation", GridAggregations.Written(aggregation));
+            if (trends.FirstOrDefault(trend => trend.Column == column.Column) is { } drawn)
+                WriteTrend(json, drawn);
             json.WritePropertyName("width");
             Member(held, "width").WriteTo(json);
             json.WritePropertyName("pinned");
@@ -332,6 +334,26 @@ public static partial class BoardSpec
                 WriteHighlight(json, entry);
             json.WriteEndArray();
         }
+        json.WriteEndObject();
+    }
+
+    private static void WriteTrend(Utf8JsonWriter json, GridTrend trend)
+    {
+        json.WriteStartObject("trend");
+        switch (trend)
+        {
+            case GridTrendAlong along:
+                json.WriteString("by", along.By);
+                if (along.Every is { } every)
+                    json.WriteString("every", FigureSpec.Written(every));
+                break;
+            case GridTrendOfColumns { Of: var of }:
+                WriteNames(json, "of", of);
+                break;
+            default:
+                throw new InvalidOperationException($"Internal: a trend of the type {trend.GetType().Name}.");
+        }
+        json.WriteString("as", GridTrends.Written(trend.Drawing));
         json.WriteEndObject();
     }
 

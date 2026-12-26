@@ -321,13 +321,12 @@ export function rowsOptions(spec: GridViewSpecReading, columns: readonly GridCol
     const figured = spec.columns.flatMap(shown => (shown.aggregation === undefined ? [] : [{
         column: shown.column, computed: shown.computed, aggregation: shown.aggregation,
         // A count is a count whatever it counts, and is written as one.
-        code: parsed(shown, shown.aggregation === 'count' ? integerFormat : codeOf(shown, false)),
+        code: figureCode(shown, shown.aggregation),
     }]));
     const figuresOf = (rows: readonly ShapedDetailRow[]): ReadonlyMap<string, ShapedFigure> => new Map(figured.flatMap(({ column, computed, aggregation, code }) => {
         const [first] = rows;
         if (first === undefined) return [];
-        const { snapshot } = first;
-        const result = aggregation === 'ratioOfSums' ? ratioOf(defined(computed, `the formula of '${column}'`), snapshot, rows) : folded(snapshot.column(column), aggregation, rows);
+        const result = aggregated(column, computed, aggregation, first.snapshot, rows);
         return result.kind === 'empty' ? [] : [[column, new ShapedFigure(aggregation, result, code)] as const];
     }));
     const figures = new WeakMap<GridRowGroup<ShapedRow>, ReadonlyMap<string, ShapedFigure>>();
@@ -358,6 +357,11 @@ export function rowsOptions(spec: GridViewSpecReading, columns: readonly GridCol
         } : {}),
         ...(by.length === 0 ? {} : { grouping: { by, groupRow, openLevels, orderValue: (group, column) => orderOf(figures.get(group)?.get(column)) } }),
     };
+}
+
+/** @internal What `aggregation` answers of `column`, which `computed` computes where the Board does, over `rows` of `snapshot`. */
+export function aggregated(column: string, computed: ComputedColumn | undefined, aggregation: ShapedAggregation, snapshot: Snapshot, rows: readonly ShapedDetailRow[]): AggregateResult {
+    return aggregation === 'ratioOfSums' ? ratioOf(defined(computed, `the formula of '${column}'`), snapshot, rows) : folded(snapshot.column(column), aggregation, rows);
 }
 
 function folded(held: SnapshotColumn, aggregation: Aggregation, rows: readonly ShapedDetailRow[]): AggregateResult {
@@ -565,6 +569,11 @@ function codeOf({ column, kind, format }: ShapedColumn, withTime: boolean): stri
     if (kind === 'integer') return integerFormat;
     if (kind === 'date') return withTime ? dateTimeFormat : dateFormat;
     throw new Error(`Internal: the spec's reader lets column '${column}' through without a format.`);
+}
+
+/** @internal The code a figure of `shown` by `aggregation` is written through, or, without one, a value of it. */
+export function figureCode(shown: ShapedColumn, aggregation: ShapedAggregation | undefined): FormatCode {
+    return parsed(shown, aggregation === 'count' ? integerFormat : codeOf(shown, false));
 }
 
 function parsed(shown: ShapedColumn, code: string): FormatCode {

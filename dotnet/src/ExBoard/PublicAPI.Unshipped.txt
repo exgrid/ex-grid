@@ -1,4 +1,21 @@
 #nullable enable
+ExBoard.BoardGridView.Trends.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridTrend!>!
+ExBoard.GridTrend
+ExBoard.GridTrend.Column.get -> string!
+ExBoard.GridTrend.Drawing.get -> ExBoard.GridTrendDrawing
+ExBoard.GridTrend.GridTrend(ExBoard.GridTrend! original) -> void
+ExBoard.GridTrendAlong
+ExBoard.GridTrendAlong.By.get -> string!
+ExBoard.GridTrendAlong.Equals(ExBoard.GridTrendAlong? other) -> bool
+ExBoard.GridTrendAlong.Every.get -> ExBoard.TrendPeriod?
+ExBoard.GridTrendAlong.Kind.get -> ExGrid.Data.SnapshotKind
+ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.Columns = 1 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.Line = 0 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendDrawing.WinLoss = 2 -> ExBoard.GridTrendDrawing
+ExBoard.GridTrendOfColumns
+ExBoard.GridTrendOfColumns.Equals(ExBoard.GridTrendOfColumns? other) -> bool
+ExBoard.GridTrendOfColumns.Of.get -> System.Collections.Generic.IReadOnlyList<string!>!
 abstract ExBoard.GridHighlight.<Clone>$() -> ExBoard.GridHighlight!
 ExBoard.BoardAi
 ExBoard.BoardAi.Ask.get -> System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>!
@@ -366,6 +383,7 @@ ExBoard.TrendPeriod.Day = 0 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Month = 1 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Quarter = 2 -> ExBoard.TrendPeriod
 ExBoard.TrendPeriod.Year = 3 -> ExBoard.TrendPeriod
+abstract ExBoard.GridTrend.<Clone>$() -> ExBoard.GridTrend!
 override ExBoard.BoardAsk.Equals(object? obj) -> bool
 override ExBoard.BoardAsk.GetHashCode() -> int
 override ExBoard.BoardAsk.ToString() -> string!
@@ -425,6 +443,17 @@ override ExBoard.GridPaintHighlight.<Clone>$() -> ExBoard.GridPaintHighlight!
 override ExBoard.GridPaintHighlight.Equals(object? obj) -> bool
 override ExBoard.GridPaintHighlight.GetHashCode() -> int
 override ExBoard.GridPaintHighlight.ToString() -> string!
+override ExBoard.GridTrend.Equals(object? obj) -> bool
+override ExBoard.GridTrend.GetHashCode() -> int
+override ExBoard.GridTrend.ToString() -> string!
+override ExBoard.GridTrendAlong.<Clone>$() -> ExBoard.GridTrendAlong!
+override ExBoard.GridTrendAlong.Equals(object? obj) -> bool
+override ExBoard.GridTrendAlong.GetHashCode() -> int
+override ExBoard.GridTrendAlong.ToString() -> string!
+override ExBoard.GridTrendOfColumns.<Clone>$() -> ExBoard.GridTrendOfColumns!
+override ExBoard.GridTrendOfColumns.Equals(object? obj) -> bool
+override ExBoard.GridTrendOfColumns.GetHashCode() -> int
+override ExBoard.GridTrendOfColumns.ToString() -> string!
 override ExBoard.SheetReadingAnswer.Equals(object? obj) -> bool
 override ExBoard.SheetReadingAnswer.GetHashCode() -> int
 override ExBoard.SheetReadingAnswer.ToString() -> string!
@@ -433,6 +462,8 @@ override sealed ExBoard.BoardPivotChartView.Equals(ExBoard.BoardView? other) -> 
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.GridLookHighlight.Equals(ExBoard.GridHighlight? other) -> bool
 override sealed ExBoard.GridPaintHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+override sealed ExBoard.GridTrendAlong.Equals(ExBoard.GridTrend? other) -> bool
+override sealed ExBoard.GridTrendOfColumns.Equals(ExBoard.GridTrend? other) -> bool
 static ExBoard.BoardAsk.operator !=(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardAsk.operator ==(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
@@ -475,8 +506,17 @@ static ExBoard.GridLookHighlight.operator !=(ExBoard.GridLookHighlight? left, Ex
 static ExBoard.GridLookHighlight.operator ==(ExBoard.GridLookHighlight? left, ExBoard.GridLookHighlight? right) -> bool
 static ExBoard.GridPaintHighlight.operator !=(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
 static ExBoard.GridPaintHighlight.operator ==(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
+static ExBoard.GridTrend.operator !=(ExBoard.GridTrend? left, ExBoard.GridTrend? right) -> bool
+static ExBoard.GridTrend.operator ==(ExBoard.GridTrend? left, ExBoard.GridTrend? right) -> bool
+static ExBoard.GridTrendAlong.operator !=(ExBoard.GridTrendAlong? left, ExBoard.GridTrendAlong? right) -> bool
+static ExBoard.GridTrendAlong.operator ==(ExBoard.GridTrendAlong? left, ExBoard.GridTrendAlong? right) -> bool
+static ExBoard.GridTrendOfColumns.operator !=(ExBoard.GridTrendOfColumns? left, ExBoard.GridTrendOfColumns? right) -> bool
+static ExBoard.GridTrendOfColumns.operator ==(ExBoard.GridTrendOfColumns? left, ExBoard.GridTrendOfColumns? right) -> bool
 static ExBoard.SheetReadingAnswer.operator !=(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
 static ExBoard.SheetReadingAnswer.operator ==(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
 virtual ExBoard.GridHighlight.EqualityContract.get -> System.Type!
 virtual ExBoard.GridHighlight.Equals(ExBoard.GridHighlight? other) -> bool
 virtual ExBoard.GridHighlight.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual ExBoard.GridTrend.EqualityContract.get -> System.Type!
+virtual ExBoard.GridTrend.Equals(ExBoard.GridTrend? other) -> bool
+virtual ExBoard.GridTrend.PrintMembers(System.Text.StringBuilder! builder) -> bool

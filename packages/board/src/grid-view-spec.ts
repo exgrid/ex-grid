@@ -246,8 +246,8 @@ export function isNumberKind(kind: SnapshotKind): boolean {
     return kind === 'decimal' || kind === 'integer' || kind === 'double';
 }
 
-// A column's aggregation (ADR-0801): a value that is no number is counted, and never read as one (ADR-0060).
-function aggregationOf({ name, kind, computed }: DataShapeColumn, value: JsonValue | undefined, path: string): ShapedAggregation | undefined {
+/** @internal A column's aggregation as `value` writes it at `path` (ADR-0801): a value that is no number is counted, and never read as one (ADR-0060). */
+export function aggregationOf({ name, kind, computed }: DataShapeColumn, value: JsonValue | undefined, path: string): ShapedAggregation | undefined {
     if (value === undefined) return undefined;
     const aggregation = gridAggregations.find(one => one === value);
     if (aggregation === undefined) throw new BoardRefusedError(path, `Column '${name}' is aggregated by sum, count, average, max, min or ratioOfSums.`);

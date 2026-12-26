@@ -108,6 +108,17 @@
                             "enum": ["sum", "count", "average", "max", "min", "ratioOfSums"],
                             "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone. A computed column that divides by a column takes ratioOfSums, the sums divided: a margin's total, never a sum of margins."
                           },
+                          "trend": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "A small line in the cell beside its number: how each row got there. Each row has a scale of its own, so it shows a shape and never which row is larger. Give 'by' or 'of'.",
+                            "properties": {
+                              "by": { "type": "string", "description": "Rows of the data over time: the input's column it runs along, a date, a number or text, drawn beside each group's figure and the grand total, so the column has an 'aggregation'." },
+                              "every": { "enum": ["day", "month", "quarter", "year"], "description": "With 'by': groups a date column; day when left out." },
+                              "of": { "type": "array", "minItems": 2, "items": { "type": "string" }, "description": "A column a period: the input's number columns, from left to right, shown in the grid or not." },
+                              "as": { "enum": ["line", "columns", "winLoss"], "description": "line when left out; columns, a column a number from zero, for amounts of each period; winLoss, up or down by sign alone. At most 60 columns." }
+                            }
+                          },
                           "width": { "type": "number" },
                           "pinned": { "type": "boolean" }
                         }

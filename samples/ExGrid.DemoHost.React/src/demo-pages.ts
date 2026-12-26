@@ -362,4 +362,8 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         route: 'board-click', title: 'A Board narrowed from its charts', group: 'ExBoard',
         description: 'Bars by desk, a stack a month and a histogram over the trades beneath: a click on a bar, or a box over a few, narrows the views its link reaches to the rows it was read from (ADR-0936).',
     },
+    {
+        route: 'board-trend', title: 'A trend beside each number on a Board', group: 'ExBoard',
+        description: 'A small line, or small columns, beside each group\'s figure and the grand total by month, and beside a client\'s from its own columns (ADR-0958).',
+    },
 ]);

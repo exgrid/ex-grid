@@ -23,6 +23,7 @@ import {
 } from './figure-spec';
 import { saySight } from './board-sight';
 import { sayHighlight } from './grid-highlight';
+import { sayTrends } from './grid-trend';
 import { specColumn, type GridViewSpecReading } from './grid-view-spec';
 import { plainHeader } from './entered-text';
 import { defined, elementAt, unreachable } from './must';
@@ -629,8 +630,11 @@ function sayView(view: BoundView): string {
             // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
             const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
                 : [`${column.header} ${toned(column.tone)}`]);
-            const highlighted = sayHighlight(view.view.highlight, name => headerOf(view.view.grid, name), view.snapshot);
-            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}${highlighted.length === 0 ? '' : `; ${highlighted.join('; ')}`}${openedOn(view.view.grid)}${gathered(view)}.`;
+            const said = [
+                ...sayTrends(view.view.trends, view.view.grid, name => headerOf(view.view.grid, name), view.snapshot),
+                ...sayHighlight(view.view.highlight, name => headerOf(view.view.grid, name), view.snapshot),
+            ];
+            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}${said.length === 0 ? '' : `; ${said.join('; ')}`}${openedOn(view.view.grid)}${gathered(view)}.`;
         }
         case 'pivot': {
             const layout = view.layout;

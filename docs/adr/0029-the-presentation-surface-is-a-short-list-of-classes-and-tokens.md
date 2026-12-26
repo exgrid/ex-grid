@@ -677,7 +677,9 @@ feature's tokens.
 - Beside and in place of a cell's text: the Cell Button's `ex-cell-button`, `ex-cell-button-cell` and `ex-cell-button-at-focus`
   ([ADR-0734](./0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)); the bar's `ex-cell-bar`,
   `ex-cell-bar-axis` and `ex-cell-bar-cell`, and the icon's `ex-cell-icon`, `ex-cell-icon-cell` and `ex-cell-icon-alone`
-  ([ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)); the mark's
+  ([ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)); the small
+  chart's `ex-cell-sparkline` and `ex-cell-sparkline-beside`
+  ([ADR-0956](./0956-a-consumer-declares-a-small-chart-in-a-cell-and-the-grid-draws-it.md)); the mark's
   `ex-cell-mark` and `ex-cell-mark-cell` ([ADR-0775](./0775-a-consumer-declares-a-mark-in-a-cells-corner-and-the-grid-draws-it.md));
   an accounting cell's `ex-filled`, `ex-filled-text` and `ex-filled-run`
   ([ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)); and
