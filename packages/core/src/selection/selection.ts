@@ -885,7 +885,7 @@ function extentOf(range: SelectionRange, focus: CellPosition, span: SelectionRan
 }
 
 /** The Merged Cell the cell is part of, or the cell itself. */
-function spanOf(position: CellPosition, extent: GridExtent): SelectionRange {
+export function spanOf(position: CellPosition, extent: GridExtent): SelectionRange {
     return extent.mergedCells?.at(position) ?? selectionRange(position.row, position.column, 1, 1);
 }
 

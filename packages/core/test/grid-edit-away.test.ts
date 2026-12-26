@@ -9,7 +9,7 @@ import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridRefusal } from '../src/dom/grid-refusal';
-import type { GridOptions, GridViewRead } from '../src/dom/grid-view';
+import type { GridOptions, GridViewRead } from '../src/dom/grid-options';
 import type { SelectionRange } from '../src/selection/range';
 import type { GridSelection } from '../src/selection/selection';
 import type { GridSource, GridSourceState } from '../src/source/grid-source';

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridRowHeightChange } from '../src/dom/row-gestures';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { columns, mount, painted, q, styleOf, trades, unmountAll, type Trade } from './grid-harness';
 

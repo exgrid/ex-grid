@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridRefusal } from '../src/dom/grid-refusal';
-import type { GridOptions, GridView } from '../src/dom/grid-view';
+import type { GridView } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridDeleteRowsIntent, GridInsertRowsIntent } from '../src/rows/row-intents';
 import { GridSource } from '../src/source/grid-source';
 import type { InMemoryGridSource } from '../src/source/in-memory-source';

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import { WrapGeometry } from '../src/columns/wrapped-text';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import type { GridRowFit } from '../src/source/row-fit';
 import type { InMemoryGridSource, InMemorySourceOptions } from '../src/source/in-memory-source';

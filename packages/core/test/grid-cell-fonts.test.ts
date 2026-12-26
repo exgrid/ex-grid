@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
 import type { GridCellLayout } from '../src/dom/cell-paint';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { FontProblem, GridOptions } from '../src/dom/grid-view';
+import type { FontProblem, GridOptions } from '../src/dom/grid-options';
 import { cell } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';
 import { GridSource } from '../src/source/grid-source';

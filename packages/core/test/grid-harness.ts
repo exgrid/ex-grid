@@ -6,7 +6,8 @@ import type { BrowserReports, FontLoadReport, ViewportReport } from '../src/dom/
 import type { VisualRect } from '../src/dom/menu-popover';
 import { measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont } from '../src/columns/measured-font';
 import type { GridColumn } from '../src/dom/grid-column';
-import { GridView, type GridOptions } from '../src/dom/grid-view';
+import { GridView } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { FakeClock } from './fake-clock';
 
 export interface Trade {

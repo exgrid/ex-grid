@@ -3,7 +3,7 @@
 // them shows the value as the rows scroll, and that every row still holds its own. How the joined cells look is layer 3's.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { mount, painted, q, scrollTo, unmountAll } from './grid-harness';
 

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { MergedRanges } from '../src/selection/merged-ranges';
 import { selectionRange } from '../src/selection/range';
 import { GridSource, type GridSourceState } from '../src/source/grid-source';

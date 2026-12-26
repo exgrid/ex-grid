@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CellAppearance } from '../src/cells/cell-appearance';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSelection } from '../src/selection/selection';
 import { AppearanceStyles } from '../src/paint/appearance-styles';
 import { checkedAppearance } from '../src/paint/row-appearances';

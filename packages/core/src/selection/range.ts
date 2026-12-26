@@ -1,4 +1,5 @@
 import type { CellPosition, GridExtent } from './cell';
+import { itemAt } from '../must';
 
 /**
  * One selected rectangle in position space, with normalised bounds (ADR-0011). Orientation lives on
@@ -136,4 +137,9 @@ export function subtractArea(range: SelectionRange, area: SelectionRange): reado
         pieces.push(selectionRange(range.topRow, range.leftColumn, top - range.topRow, range.columnCount));
     }
     return pieces;
+}
+
+/** Whether two lists hold the same ranges, in order. */
+export function sameRanges(a: readonly SelectionRange[], b: readonly SelectionRange[]): boolean {
+    return a.length === b.length && a.every((range, i) => sameRange(range, itemAt(b, i)));
 }

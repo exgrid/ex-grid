@@ -40,3 +40,17 @@ export function rowMark(run: RowRange, painted: RowRange, placement: RowPlacemen
     if (bottom < top) return undefined;
     return `left: 0; top: ${placement.spanPx(painted.start, top)}px; width: ${leadWidthPx}px; height: ${placement.throughPx(top, bottom)}px`;
 }
+
+/** Where the marks of `runs` stand in one layer of the header band, as {@link columnMark} says of each: none for a run the
+ * layer holds no part of. */
+export function columnMarkStyles(runs: readonly ColumnRange[], columns: ColumnGeometry, band: ColumnBand, topPx: number, heightPx: number): readonly string[] {
+    return runs.flatMap(run => standing(columnMark(run, columns, band, topPx, heightPx)));
+}
+
+/** Where the marks of `runs` stand over the painted rows, as {@link rowMark} says of each: none for a run that shares none
+ * of them. */
+export function rowMarkStyles(runs: readonly RowRange[], painted: RowRange, placement: RowPlacement, leadWidthPx: number): readonly string[] {
+    return runs.flatMap(run => standing(rowMark(run, painted, placement, leadWidthPx)));
+}
+
+const standing = (style: string | undefined): readonly string[] => (style === undefined ? [] : [style]);

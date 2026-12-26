@@ -8,7 +8,7 @@ import { defined } from '../src/must';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { CellEditorView, GridCellEditorSlotContext, GridChromeSlot } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { cell } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';
 import { editorFieldAttribute, wireCellEditor } from '../src/dom/slot-wiring';

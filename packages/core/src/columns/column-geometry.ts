@@ -10,6 +10,11 @@ export interface ColumnRange {
     readonly count: number;
 }
 
+/** Whether two runs of columns are the same run, or both none. */
+export function sameColumnRange(a: ColumnRange | undefined, b: ColumnRange | undefined): boolean {
+    return a === b || (a !== undefined && b !== undefined && a.start === b.start && a.count === b.count);
+}
+
 /**
  * Which part of the Viewport a column is painted in: `leading`, the Pinned Columns held at its left edge;
  * `trailing`, the Pinned Columns held at its right edge (ADR-0857); `scrollable`, everything between, which

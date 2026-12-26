@@ -7,6 +7,7 @@
 
 import { errorCountLabelIds } from '../chrome/error-count-words';
 import type { GridErrorCount, GridErrorCountRequest } from '../cells/grid-ruleset';
+import { sameItems } from '../same-items';
 
 /** Whoever answers the Error Count: the Consumer's `countErrors`. */
 export type ErrorCounter = (request: GridErrorCountRequest, signal: AbortSignal) => GridErrorCount | PromiseLike<GridErrorCount>;
@@ -22,10 +23,6 @@ export interface ErrorCountQuestion {
      * inline, another function on every render, does not ask again on every render. */
     readonly cellState: unknown;
     readonly cellMessage: unknown;
-}
-
-function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
-    return a.length === b.length && a.every((item, at) => item === b[at]);
 }
 
 function sameQuestion(a: ErrorCountQuestion, b: ErrorCountQuestion): boolean {

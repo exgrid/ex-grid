@@ -550,3 +550,13 @@ function specOf<Row>(column: GridColumn<Row>): ColumnWidthSpec {
     }
     return spec;
 }
+
+/** A column as the find panel names it: its header, or its name where the header is blank (ADR-0332 §2). */
+export function headerOf<Row>(column: ResolvedColumn<Row>): string {
+    return column.header.trim() === '' ? column.column.name : column.header;
+}
+
+// The columns a Search of the grid's own names (ADR-0852): those shown that a source may be asked about.
+export function searchedColumnsOf<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
+    return columns.filter(({ column }) => column.queryable !== false).map(({ column }) => column.name);
+}

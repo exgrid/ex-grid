@@ -8,7 +8,7 @@ import type { EditDiscardReason, GridEditIntent } from '../src/cells/edit-intent
 import { japaneseGridWords } from '../src/chrome/japanese-grid-words';
 import { typingNotTakenId } from '../src/chrome/refusal-words';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { defined } from '../src/must';
 import type { CellPosition } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';

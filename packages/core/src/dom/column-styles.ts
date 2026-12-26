@@ -1,4 +1,5 @@
 import type { ColumnGeometry, ColumnRange } from '../columns/column-geometry';
+import { writeStyle } from './own-styles';
 
 /** What the trailing block's first cell names, and the stylesheet draws: the rule on the edge the scrolling
  * columns pass beneath, so a figure cut there is seen to be cut (ADR-0857). */
@@ -56,4 +57,32 @@ export class ColumnStyles {
     hasGap(firstScrollable: number): boolean {
         return this.geometry.offsetPxOf(firstScrollable) > this.geometry.pinnedWidthPx;
     }
+}
+
+/**
+ * Lays out a line of the grid, the header's or a row's: hands `place` each of its elements in the order they stand
+ * (ADR-0004, ADR-0857). The Pinned Columns held at the left come first, then a gap for what is virtualised away to the
+ * left, the scrollable columns on screen, a gap for those to the right, and the Pinned Columns held at the right.
+ */
+export function layLine(doc: Document, styles: ColumnStyles, scrollable: ColumnRange | undefined,
+    cell: (column: number, pinned: boolean) => HTMLElement, place: (element: HTMLElement) => void): void {
+    const { geometry } = styles;
+    for (let c = 0; c < geometry.pinnedCount; c++) place(cell(c, true));
+    if (scrollable !== undefined) {
+        if (styles.hasGap(scrollable.start)) place(gapElement(doc, styles.gap(scrollable.start)));
+        for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) place(cell(c, false));
+    }
+    const trailingGap = styles.gapBeforeTrailing(scrollable);
+    if (trailingGap !== undefined) place(gapElement(doc, trailingGap));
+    for (let c = geometry.firstTrailing; c < geometry.count; c++) place(cell(c, true));
+}
+
+// The element standing for scrollable columns that are not painted: in the flow, and nothing to assistive technology,
+// which counts the columns by their index (ADR-0033).
+function gapElement(doc: Document, style: string): HTMLElement {
+    const gap = doc.createElement('div');
+    gap.className = 'ex-gap';
+    writeStyle(gap, style);
+    gap.setAttribute('aria-hidden', 'true');
+    return gap;
 }

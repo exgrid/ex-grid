@@ -15,6 +15,7 @@ import { numberRefusal } from '../query/numbers';
 import { identityOf, isBlank, rowOrder, valueIdentity } from '../query/query-engine';
 import type { SortSpec } from '../query/sort';
 import type { GroupSpans } from './grid-source';
+import { sameItems } from '../same-items';
 import { foldValue } from '../summary/summary-accumulator';
 
 /** One group of the rows a grouped source holds (ADR-0710): what a group row and a subtotal row are made from. */
@@ -415,8 +416,4 @@ function named<Row>(group: GridRowGroup<Row>): string {
 
 function isObject(value: unknown): value is object {
     return typeof value === 'object' && value !== null;
-}
-
-function sameItems<Row>(a: readonly Row[], b: readonly Row[]): boolean {
-    return a.length === b.length && a.every((row, at) => row === b[at]);
 }

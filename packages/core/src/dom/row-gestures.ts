@@ -3,6 +3,7 @@
 // elements are the grid's.
 
 import type { RowRange } from '../viewport/row-range';
+import type { OrderTaken } from './order-taken';
 
 /** What `onRowHeightChanged` hears (ADR-0871): the height the user asked for, and for which rows. The grid changes
  * nothing; a row moves when its source names another height for it (ADR-0870). */
@@ -23,7 +24,7 @@ export interface RowResizeGesture {
     readonly row: number;
     readonly startClientY: number;
     readonly startHeightPx: number;
-    readonly against: { readonly version: number; readonly source: unknown };
+    readonly against: OrderTaken;
 }
 
 /** The least a drag or a typed height makes a row: under it the edge would leave nothing to press the row, or drag it

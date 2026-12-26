@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridHeaderGroup } from '../src/dom/grid-view';
+import type { GridHeaderGroup } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { mount, painted, q, rowsOf, trades, type Trade, styleOf } from './grid-harness';
 

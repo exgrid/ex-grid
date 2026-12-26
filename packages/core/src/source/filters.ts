@@ -115,6 +115,11 @@ function operandOf(value: unknown): unknown {
     return isBlank(value) ? undefined : value;
 }
 
+/** One column's own condition in the Filter; `undefined` where it has none. */
+export function filterOf(filter: GridFilter | undefined, column: string): FilterSpec | undefined {
+    return filter !== undefined && Object.hasOwn(filter.columns, column) ? filter.columns[column] : undefined;
+}
+
 /** The Filter without one column's own condition; `undefined` when nothing is left. */
 export function filterWithout(filter: GridFilter | undefined, column: string): GridFilter | undefined {
     return filterWith(filter, column, undefined);

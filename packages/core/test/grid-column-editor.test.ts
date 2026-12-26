@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { EditVerdict, GridEditIntent } from '../src/cells/edit-intent';
 import type { ColumnEditor } from '../src/dom/column-editor';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { defined } from '../src/must';
 import { mount, painted, q, unmountAll } from './grid-harness';
 

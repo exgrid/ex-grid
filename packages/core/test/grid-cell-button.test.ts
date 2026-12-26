@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridCellButton } from '../src/dom/cell-paint';
 import type { GridCellButtonPress, GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { cell } from '../src/selection/cell';
 import { GridSource } from '../src/source/grid-source';

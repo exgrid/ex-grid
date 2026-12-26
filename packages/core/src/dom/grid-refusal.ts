@@ -79,3 +79,6 @@ export type GridRefusal<Row = unknown> =
         readonly kind: 'history'; readonly reason: HistoryRefusalReason; readonly direction: GridStepDirection;
         readonly row: Row | undefined; readonly column: string | undefined; readonly message: string | undefined;
     };
+
+/** The refusals the grid words itself (ADR-0203); a commit's is the Consumer's to word (A11Y-16). */
+export type WordedRefusal = Extract<GridRefusal, { readonly kind: 'copy' | 'paste' }>;

@@ -2,7 +2,7 @@
 // Layer 2 (ADR-0350 section 13): the columns pinned at the Viewport's right edge (ADR-0857), in the DOM. Where they are held is
 // `tests/cases/columns/trailing-geometry.json`'s; here is what the grid writes for the browser to hold them by.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
 
 const rows = trades(20);

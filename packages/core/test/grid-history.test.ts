@@ -4,7 +4,8 @@
 // view and says what the source says a step put back.
 import { afterEach, describe, expect, it } from 'vitest';
 import { actionColumn, type GridColumn } from '../src/dom/grid-column';
-import type { GridOptions, GridView } from '../src/dom/grid-view';
+import type { GridView } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRestored, GridRestoredCells } from '../src/history/restored';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { japaneseGridWords } from '../src/chrome/japanese-grid-words';

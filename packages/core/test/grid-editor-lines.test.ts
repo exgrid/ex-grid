@@ -8,7 +8,7 @@ import type { GridEditIntent } from '../src/cells/edit-intent';
 import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import type { GridCellEditorSlotContext, GridChromeSlot, GridFormulaBarTextSlotContext } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { keyDefault } from '../src/dom/pending-commit';
 import { cell } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';

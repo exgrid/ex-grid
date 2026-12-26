@@ -3,7 +3,7 @@
 // of its own until OK, and answers once.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ColumnChoice, ColumnsChosen } from '../src/dom/column-choice';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 
 const everyName = ['Id', 'Book', 'Notional', 'Price'];

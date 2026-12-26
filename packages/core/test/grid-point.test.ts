@@ -5,7 +5,7 @@
 // a Consumer pointing from outside writes and takes back its own text (ADR-0058).
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridPointState } from '../src/dom/point-mode';
 import type { SelectionRange } from '../src/selection/range';
 import type { GridSelection } from '../src/selection/selection';

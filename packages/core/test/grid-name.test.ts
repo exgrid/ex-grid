@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { gridLabelIds } from '../src/chrome/command-ids';
 import { japaneseGridWords } from '../src/chrome/japanese-grid-words';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { mount, painted, q, trades, type Trade } from './grid-harness';
 
 let valuesRead = 0;

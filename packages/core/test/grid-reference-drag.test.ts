@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridEditorReference } from '../src/cells/reference-colouring';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { selectionRange, type SelectionRange } from '../src/selection/range';
 import { mount, painted, q, trades, unmountAll, type Trade, styleOf } from './grid-harness';
 

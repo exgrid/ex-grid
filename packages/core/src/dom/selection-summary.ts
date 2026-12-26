@@ -12,6 +12,7 @@ import type { QueryColumn } from '../query/columns';
 import { sameCell, type CellPosition } from '../selection/cell';
 import { sameRange, type SelectionRange } from '../selection/range';
 import { answeredSummary, declinedSummary, summaryFigureText, type GridSummaryRequest, type GridSummaryResult } from '../summary/grid-summary';
+import { sameItems } from '../same-items';
 import { decimalCompare, decimalOf, decimalRound } from '../summary/exact-decimal';
 import { isCountFigure, summaryFigureOrder, type AggregateResult, type SummaryFigure } from '../summary/summary-accumulator';
 import { ShownSlot, type GridChromeSlot, type GridSelectionSummarySlotContext } from './grid-chrome';
@@ -94,10 +95,6 @@ function sameQuestion(a: SummaryQuestion, b: SummaryQuestion): boolean {
             const other = b.ranges[i];
             return other !== undefined && sameRange(range, other);
         })));
-}
-
-function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
-    return a === b || (a.length === b.length && a.every((item, i) => item === b[i]));
 }
 
 /** The question in force and where its answer stands; asks it, and keeps only the answer to it. */
