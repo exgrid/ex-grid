@@ -518,6 +518,9 @@ tell a click from the start of a drag, and here it differs from a Heading:
 a cell and an Interactive cell, and before the way out: with a copy outlined, Escape removes the
 outline and does nothing else, and the next Escape releases Tab and raises `OnLeave` as before.
 Excel's Escape ends copy mode in the same place.
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+section 3: the Copy Notice is a layer above that one. While a copy is under way Escape cancels it; once the notice says what
+became of the copy, Escape takes the notice away. Either does nothing else.)*
 
 ## Added after a run under Citrix: a reveal is repainted *(2026-10-08, decided with the user)*
 

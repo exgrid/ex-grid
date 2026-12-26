@@ -163,6 +163,33 @@ export class Told implements BrowserReports {
         return Promise.resolve(this.readable);
     }
 
+    /** Whether the page may write the clipboard without a copy event, as one served over plain HTTP may not (ADR-0980). */
+    clipboardWritable = true;
+
+    writesClipboard(_element: HTMLElement): boolean {
+        return this.clipboardWritable;
+    }
+
+    // Where a test holds the parts of a Large Copy, what lets the next one run.
+    #parts: { waiting: (() => void)[] } | undefined;
+
+    /** Holds the parts a Large Copy is made in, so a test stops between two of them (ADR-0980). */
+    holdParts(): void {
+        this.#parts = { waiting: [] };
+    }
+
+    /** Lets the parts held so far run, and every one after them. */
+    letPartsRun(): void {
+        const parts = this.#parts;
+        this.#parts = undefined;
+        parts?.waiting.forEach(run => { run(); });
+    }
+
+    nextTask(): Promise<void> {
+        const parts = this.#parts;
+        return parts === undefined ? new Promise(resolve => { setTimeout(resolve, 0); }) : new Promise(resolve => { parts.waiting.push(resolve); });
+    }
+
     async writeClipboard(_element: HTMLElement, flavours: Promise<CopyFlavours | undefined>): Promise<boolean> {
         this.writing += 1;
         const held = this.#held;

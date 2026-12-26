@@ -333,3 +333,84 @@ describe('the font reports (ADR-0630)', () => {
         }
     });
 });
+
+/** A page whose asynchronous write settles as its item does, and whose execCommand answers `commands`. */
+function page(commands: (doc: Document) => boolean): { readonly element: HTMLElement; readonly items: string[] } {
+    const items: string[] = [];
+    vi.stubGlobal('ClipboardItem', class {
+        readonly flavours: Readonly<Record<string, Promise<Blob>>>;
+        constructor(flavours: Readonly<Record<string, Promise<Blob>>>) { this.flavours = flavours; }
+    });
+    vi.spyOn(navigator.clipboard, 'write').mockImplementation(async given => {
+        const [item] = given as unknown as readonly { readonly flavours: Readonly<Record<string, Promise<Blob>>> }[];
+        const blobs = await Promise.all(Object.values(item?.flavours ?? {})); // oxlint-disable-line ex-grid/no-stand-in-default -- an item the test was not given has nothing to write
+        for (const blob of blobs) items.push(await blob.text());
+    });
+    const element = document.createElement('div');
+    document.body.append(element);
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => commands(document) });
+    return { element, items };
+}
+
+/** A copy event as execCommand makes it, writing to `data`. */
+function copyEvent(doc: Document, data: Map<string, string>): boolean {
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, value: string) => { data.set(type, value); } } });
+    doc.body.dispatchEvent(event);
+    return true;
+}
+
+describe('the write of a Large Copy (ADR-0980 CP-38)', () => {
+    const long = { text: 'T'.repeat(10), html: 'x'.repeat(500_001) };
+
+    afterEach(() => {
+        Reflect.deleteProperty(document, 'execCommand');
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        document.body.replaceChildren();
+    });
+
+    it('ADR-0980: a long one is set on a copy event made for it, which nothing else hears, and the asynchronous write is given up', async () => {
+        const data = new Map<string, string>();
+        const heard = vi.fn<() => void>();
+        const { element, items } = page(doc => copyEvent(doc, data));
+        document.body.addEventListener('copy', heard);
+        expect(await browserReports.writeClipboard(element, Promise.resolve(long))).toBe(true);
+        document.body.removeEventListener('copy', heard);
+        expect([...data]).toEqual([['text/plain', long.text], ['text/html', long.html]]);
+        expect([items, heard.mock.calls]).toEqual([[], []]);
+        // The listeners went with the call: the page's next copy is its own.
+        data.clear();
+        copyEvent(document, data);
+        expect(data.size).toBe(0);
+    });
+
+    it.each([
+        ['makes no event', () => false],
+        ['says it did and made none', () => true],
+    ])('ADR-0980: where the browser %s, the asynchronous write writes it', async (_, commands) => {
+        const { element, items } = page(commands);
+        expect(await browserReports.writeClipboard(element, Promise.resolve(long))).toBe(true);
+        expect(items).toEqual([long.text, long.html]);
+    });
+
+    it('ADR-0980: a short one is the asynchronous write\'s, and a copy that came to nothing writes nothing', async () => {
+        const commands = vi.fn<() => boolean>(() => true);
+        const { element, items } = page(commands);
+        expect(await browserReports.writeClipboard(element, Promise.resolve({ text: 'a', html: '<table></table>' }))).toBe(true);
+        expect(items).toEqual(['a', '<table></table>']);
+        expect(await browserReports.writeClipboard(element, Promise.resolve(undefined))).toBe(false);
+        expect(commands).not.toHaveBeenCalled();
+    });
+
+    it('ADR-0980: one the browser has refused already is not written on an event after all', async () => {
+        const commands = vi.fn<() => boolean>(() => true);
+        const { element } = page(commands);
+        vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Write permission denied.', 'NotAllowedError'));
+        const gathered = new Promise<typeof long>(done => { setTimeout(() => { done(long); }, 5); });
+        const written = browserReports.writeClipboard(element, gathered);
+        await expect(written).rejects.toThrow('Write permission denied.');
+        await gathered;
+        expect(commands).not.toHaveBeenCalled();
+    });
+});

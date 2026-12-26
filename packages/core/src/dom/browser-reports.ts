@@ -13,6 +13,7 @@ import {
     type WeightReading,
 } from '../columns/measured-font';
 import { systemClock, type GridClock } from '../source/grid-clock';
+import { nextTask } from '../../../shared/src/in-slices';
 import { itemAt } from '../must';
 
 /** The Scrollbar Gutter and the scroller's content box, as one report. */
@@ -35,6 +36,16 @@ export interface FontLoadReport {
     readonly families: readonly string[];
     /** The browser's event, the same object for every grid that hears it: a ledger measures once per cause. */
     readonly cause: object;
+}
+
+/** What Chrome answers a document's Permissions Policy by. */
+interface FeaturePolicy {
+    features(): readonly string[];
+    allowsFeature(feature: string): boolean;
+}
+
+function isFeaturePolicy(policy: unknown): policy is FeaturePolicy {
+    return typeof policy === 'object' && policy !== null && typeof Reflect.get(policy, 'features') === 'function' && typeof Reflect.get(policy, 'allowsFeature') === 'function';
 }
 
 // One flavour of what the clipboard holds, read from the first item that carries it: an empty string where none does.
@@ -76,6 +87,11 @@ export interface BrowserReports {
      * it held; a write the browser refuses rejects with the browser's error.
      */
     writeClipboard(element: HTMLElement, flavours: Promise<CopyFlavours | undefined>): Promise<boolean>;
+    /** Whether a page here may write its clipboard without a copy event (ADR-0980): not one served over plain HTTP, which has no
+     * `navigator.clipboard`, nor one framed by a page of another origin that did not allow it `clipboard-write`. */
+    writesClipboard(element: HTMLElement): boolean;
+    /** Answers in a task of its own, once the browser has had its turn to paint and to hear the user (ADR-0980). */
+    nextTask(): Promise<void>;
     /**
      * Reads the clipboard by the asynchronous route, started now, inside the gesture that asked (a menu's Paste,
      * ADR-0700 section 5): its plain text and its HTML, an empty string for a flavour it does not hold. A read the
@@ -251,6 +267,39 @@ function fontBox(doc: Document, text: string): HTMLElement {
     return box;
 }
 
+// The characters of HTML past which the clipboard is written on a copy event of the grid's own where that can be: some 20,000
+// cells. Chrome reads the HTML of an asynchronous write through once more before it writes it, with the page standing still,
+// about a second and a half for a million cells; what a copy event sets it takes as it is (measured, ADR-0980 section 2).
+const longHtml = 500_000;
+
+// A beforecopy prevented says that there is something to copy where the page has nothing selected.
+const somethingToCopy = (event: Event): void => { event.preventDefault(); };
+
+// Writes `copy` on a copy event made for it, and says whether it was written. The browser makes one for some seconds after the
+// user's key or press, in the window that has the keyboard, and otherwise makes none: the asynchronous write, begun already, then
+// writes it. The listeners stand for the length of the call, on the document because the event goes to whatever holds the
+// keyboard by now, which hears nothing of it (ADR-0018, ADR-0350 section 6).
+function writtenOnEvent(doc: Document, copy: CopyFlavours): boolean {
+    if (typeof doc.execCommand !== 'function') return false;
+    let set = false;
+    const write = (event: ClipboardEvent): void => {
+        event.stopImmediatePropagation();
+        if (event.clipboardData === null) return;
+        event.preventDefault();
+        event.clipboardData.setData('text/plain', copy.text);
+        event.clipboardData.setData('text/html', copy.html);
+        set = true;
+    };
+    doc.addEventListener('copy', write, true);
+    doc.addEventListener('beforecopy', somethingToCopy, true);
+    try {
+        return doc.execCommand('copy') && set;
+    } finally {
+        doc.removeEventListener('copy', write, true);
+        doc.removeEventListener('beforecopy', somethingToCopy, true);
+    }
+}
+
 /** The browser's own reports. */
 export const browserReports: BrowserReports = Object.freeze({
     observeViewport(scroller: HTMLElement, tell: (report: ViewportReport) => void): () => void {
@@ -352,9 +401,27 @@ export const browserReports: BrowserReports = Object.freeze({
             throw error;
         });
     },
+    writesClipboard(element: HTMLElement): boolean {
+        const view = windowOf(element, 'it has no clipboard');
+        const clipboard = view.navigator.clipboard as Clipboard | undefined;
+        if (typeof clipboard?.write !== 'function' || typeof Reflect.get(view, 'ClipboardItem') !== 'function') return false;
+        // Chrome says what a frame's policy allows it. A browser that cannot say, or that knows no such feature, is asked by
+        // writing.
+        const policy: unknown = Reflect.get(view.document, 'featurePolicy');
+        if (!isFeaturePolicy(policy) || !policy.features().includes('clipboard-write')) return true;
+        return policy.allowsFeature('clipboard-write');
+    },
+    nextTask,
     writeClipboard(element: HTMLElement, flavours: Promise<CopyFlavours | undefined>): Promise<boolean> {
         const view = windowOf(element, 'it has no clipboard');
-        const flavour = (type: string, pick: (copy: CopyFlavours) => string): Promise<Blob> => flavours.then(copy => {
+        // Written on a copy event of the grid's own making, or the browser would write no more: either way, not by the item.
+        let onEvent = false;
+        let over = false;
+        const byItem = flavours.then(copy => {
+            onEvent = !over && copy !== undefined && copy.html.length > longHtml && writtenOnEvent(element.ownerDocument, copy);
+            return onEvent ? undefined : copy;
+        });
+        const flavour = (type: string, pick: (copy: CopyFlavours) => string): Promise<Blob> => byItem.then(copy => {
             // Nothing to write rejects the item, and with it the whole write: never a part of the copy.
             if (copy === undefined) throw new Error('The copy was refused.');
             return new view.Blob([pick(copy)], { type });
@@ -367,6 +434,8 @@ export const browserReports: BrowserReports = Object.freeze({
         // rejection is the browser's, and is the caller's to say.
         // oxlint-disable-next-line ex-grid/no-catch -- a copy refused while it was gathered answers false; anything else is rethrown
         return view.navigator.clipboard.write([item]).then(() => true, async (error: unknown) => {
+            if (onEvent) return true;
+            over = true;
             if (await flavours === undefined) return false;
             throw error;
         });

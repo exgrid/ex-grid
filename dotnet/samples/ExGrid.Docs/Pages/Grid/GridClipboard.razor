@@ -47,7 +47,9 @@
                 you must ask for first, such as a report a server computes, which is how ExPivot copies: the copy
                 then always takes the clipboard's asynchronous route, even when its cells are on screen. Note the
                 version of your data before you await, and answer from that version or refuse — the grid never fills
-                a gap with what it happens to hold now. When both are set, <code>CopyAnswer</code> is the one asked.
+                a gap with what it happens to hold now. Set one of the two in Blazor. In React you may give both:
+                <code>copyAnswer</code> is asked for a copy of 20,000 cells or fewer, and <code>copyAnswerAsync</code>
+                for a larger one.
             </li>
             <li>
                 <strong>What you copied stays outlined with dashes</strong> while the clipboard still holds it, as
@@ -71,6 +73,53 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A copy that takes time">
+        <p>
+            A copy of what is on the screen is over at once and shows nothing. A copy of <strong>more than 20,000
+            cells</strong>, or one that waits for rows the grid does not hold, says how far it has come: a bar across the
+            grid's top edge, as long as the part done, and a line under the header,
+            “@BuiltInCommandLabels.For(CopyNoticeLabelIds.Progress).Replace("{percent}", "45")” The grid goes on scrolling
+            and selecting meanwhile. When the clipboard holds the copy the line says so,
+            “@BuiltInCommandLabels.For(CopyNoticeLabelIds.Landed).Replace("{count}", "600,000")”, and it stays until your
+            next press, key or wheel. Until then the clipboard holds what it held before, so wait for that line before you
+            paste into another application. A paste into the same grid waits by itself.
+        </p>
+        <p>
+            <kbd>Escape</kbd>, or the line's <em>Cancel</em> button, <strong>cancels the copy</strong> and does nothing
+            else: “@BuiltInCommandLabels.For(CopyNoticeLabelIds.Cancelled)” A copy the grid refuses says why in the same
+            place, whatever its size.
+        </p>
+        <DocsExample Title="600,000 cells" Builtin="typeof(LargeCopy)" Mud="typeof(LargeCopyMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Press <kbd>Ctrl</kbd>+<kbd>A</kbd>, then <kbd>Ctrl</kbd>+<kbd>C</kbd>. Copy again and press
+            <kbd>Escape</kbd> before it is done.
+        </DocsExample>
+        <ul>
+            <li>
+                <strong>Where the rows come from decides whether a share is shown.</strong> Rows in memory, and any source
+                under Blazor, give one. <code>GridSource.fetch</code> under React asks your server once, so the line says
+                “@BuiltInCommandLabels.For(CopyNoticeLabelIds.UnderWay)” until the answer is there. A
+                <code>GridSource&lt;Row&gt;</code> of your own is told which columns the copy takes and may say how many rows
+                it has, through the third argument of <code>rows(range, signal, reading)</code>:
+                <code>reading.columns</code> and <code>reading.onProgress</code>. Your <code>copyAnswerAsync</code> may do
+                the same through its third argument, with a share from 0 to 1.
+            </li>
+            <li>
+                <strong>The words and the look are yours.</strong> <code>CommandLabel</code> (<code>commandLabel</code>) is
+                asked for each sentence by its id in <code>CopyNoticeLabelIds</code> (<code>copyNoticeLabelIds</code>), and
+                the empty string leaves one out. <code>{percent}</code> and <code>{count}</code> in your words are filled
+                in by the grid. The line's colours are <code>--ex-copy-notice-background</code> and
+                <code>--ex-copy-notice-color</code>, on <a href="exgrid/appearance">Appearance</a>.
+            </li>
+            <li>
+                <strong>A script that reads the clipboard waits for the grid to settle.</strong> A copy this large is not
+                on the clipboard as <kbd>Ctrl</kbd>+<kbd>C</kbd> returns: wait for <code>data-ex-settled</code> on the
+                grid's root first. On a page served over plain HTTP, where the browser lets no script write the clipboard,
+                the copy is written within the key press, and the page stands still until it is done.
+            </li>
+        </ul>
+    </DocsSection>
+
     <DocsSection Title="Why a copy refuses rather than truncates">
         <p>
             The everyday use of a blotter is to select rows, paste them into Excel and total them there. If a copy
@@ -80,6 +129,8 @@
             <code>GridRefusal.Copy</code> naming the reason:
             <code>TooLarge</code>, <code>MisalignedShape</code>, <code>EmptySelection</code>, and a few more. A
             selection of exactly the cap still copies.
+            Under React, <code>writeReadCellCap</code> is a cap of its own on how many cells a fill, or a write into
+            columns that ask the row, may read of your rows. It is the copy's cap unless you give it.
         </p>
     </DocsSection>
 
@@ -182,7 +233,8 @@
             Every refused copy and every refused paste, fill or <kbd>Delete</kbd> is <strong>announced</strong> as it
             happens, once, in the grid's own live region — politely, so a screen reader says it after what it is
             saying — in English sentences that say what to do next where there is something to do. Nothing needs
-            wiring, and nothing is drawn: the region is visually hidden. A few of them:
+            wiring. The region is visually hidden. A refused copy is <strong>also shown</strong>, in the same words, on the
+            line under the header, until your next input; of a refused paste, fill or clear nothing is drawn. A few of them:
         </p>
         <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
             <thead><tr><th style="width: 30%">Reason</th><th>What is announced</th></tr></thead>

@@ -97,6 +97,7 @@ internal static class KeyboardByHand
         new("Clipboard", "[Ctrl] + [V] / [Shift] + [Insert]", "Paste into the selection, under the shape rules, as one paste.", "exgrid/clipboard#paste",
             ["ADR-0014"], Canonical: ["Control+v", "Shift+Insert"]),
         new("Clipboard", "[Escape] after a copy", "Take away the dashed outline of what was copied.", "exgrid/clipboard#copy", ["ADR-0170"]),
+        new("Clipboard", "[Escape] while a copy or a paste is under way", "Cancel it: nothing is written, and the grid says so.", "exgrid/clipboard#a-copy-that-takes-time", ["ADR-0980", "ADR-0240"]),
         new("Find", "[Ctrl] + [F]",
             "Open the find panel. It searches the column headers and every row of the result, or the selection when several cells are selected.",
             "exgrid/sorting-filtering#with-gridsource-from", ["ADR-0055", "ADR-0333"], Canonical: ["Control+f"]),

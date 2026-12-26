@@ -18,7 +18,7 @@ import { inInputRoot, inProductSurface, joinedTo } from './input-root';
 
 /** What the Input Order asks of the grid. */
 export type InputOrderHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate' | 'keyField'
+    'aims' | 'copies' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate' | 'keyField'
     | 'labelOf' | 'live' | 'root' | 'rootKeys' | 'settled' | 'typing' | 'works'>;
 
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
@@ -270,6 +270,8 @@ export class InputOrder<Row> {
     #holds(event: Event): boolean {
         const { target } = event;
         if (!isA(target, 'Node')) return false;
+        // The button that cancels a copy is pressed while what waits for the copy holds every other input (ADR-0980).
+        if (this.#grid.copies.notice.holds(target)) return false;
         if (this.#grid.root.contains(target)) return true;
         if (!inProductSurface(this.#grid.root, this.#grid.inputRoot, target)) return false;
         if (!isA(event, 'MouseEvent')) return true;

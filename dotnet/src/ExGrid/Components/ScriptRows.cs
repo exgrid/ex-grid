@@ -161,6 +161,26 @@ internal sealed class ScriptRows<TRow>
         json.WriteEndObject();
     }
 
+    /// <summary>Writes the values <paramref name="row"/> has in the columns at <paramref name="copied"/>, for a copy
+    /// (ADR-0980): each formatted column's value is followed by its text. The row takes no id, because the browser reads
+    /// its values and hands it back to nobody, and a million rows held for that alone cost more than the copy.</summary>
+    internal static void WriteCopied(Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns, int[] copied)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        foreach (var place in copied)
+        {
+            var column = columns[place];
+            var value = column.Info.Value(row);
+            ScriptValues.Write(json, value, column.Name);
+            if (column.Format is not { } format)
+                continue;
+            if (value is null)
+                json.WriteNullValue();
+            else
+                json.WriteStringValue(format(value));
+        }
+    }
+
     // What the row paints, asked of the Consumer each time it is sent, and the row read as the table's row.
     private static void WritePaint(
         Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns, RowPaint<TRow>? paint, Func<TRow, string>? tableRow)

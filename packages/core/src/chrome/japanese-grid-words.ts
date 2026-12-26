@@ -230,6 +230,13 @@ export const japaneseGridWordTable: ReadonlyMap<string, string> = new Map([
     ['filter-operator-isBlank', '空白'],
     ['filter-operator-isNotBlank', '空白以外'],
 
+    ['copy-under-way', 'コピー中…'],
+    ['copy-progress', 'コピー中… {percent}%'],
+    ['copy-started', 'コピーしています。Esc キーで中止できます。'],
+    ['copy-cancel', '中止'],
+    ['copy-landed', '{count} セルをコピーしました。'],
+    ['copy-landed-one', '1 セルをコピーしました。'],
+    ['copy-cancelled', 'コピーを中止しました。クリップボードの内容は変わっていません。'],
     ['refused-copy-empty-selection', 'コピーされませんでした: セルが選択されていません。コピーするセルを選択してください。'],
     ['refused-copy-misaligned-shape', 'コピーされませんでした: 選択した範囲が 1 つの範囲にまとまりません。行または列が共通する範囲を選択してください。'],
     ['refused-copy-too-large', 'コピーされませんでした: 選択範囲のセルが、1 回のコピーで扱える数を超えています。代わりにデータをエクスポートしてください。'],

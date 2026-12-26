@@ -41,6 +41,10 @@ a Consumer may put in front of users without reading every page first.
 - **The core still holds no sentence.** The words are the built-in Chrome's, behind the same seam as
   its command labels, so a substituted Chrome brings its own (principle 4).
 
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md):
+a refused copy is also shown, in the same words, by the Copy Notice. Its ids resolve through the same seam, so a reason a
+Consumer silenced is neither said nor shown. Words of a copy's progress and landing are `CopyNoticeLabelIds`.)*
+
 ## Considered options
 
 - **Rewrite ERR-2 to match ADR-0035, and say in the Docs that an unbound refusal is silent.** No code,

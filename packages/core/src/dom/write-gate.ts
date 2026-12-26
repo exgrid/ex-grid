@@ -146,7 +146,7 @@ export class WriteGate<Row> {
             then();
             return;
         }
-        if (ask.cellCount > this.#grid.options.copyCellCap) {
+        if (ask.cellCount > this.#grid.options.writeReadCellCap) {
             this.#grid.live.refuse({ kind: 'paste', reason: 'tooLarge' });
             return;
         }

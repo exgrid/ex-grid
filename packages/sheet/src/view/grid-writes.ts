@@ -4,10 +4,11 @@
 import type {
     CellPosition, GridClearIntent, GridCopyAnswer, GridCopyRequest, GridEditIntent, GridFillIntent, GridPasteIntent, SelectionRange,
 } from '@ex-grid/core';
-import { CellAddress, CellRange, Entry, SheetEdit, Value, type FillDirection } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Entry, SheetEdit, Value, type FillDirection, type SheetRefusal } from '@ex-grid/sheet-engine';
+import { Finishable, inSlices } from '../../../shared/src/in-slices';
 import { elementAt } from '../must';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from '../sheet-clipboard';
-import { sheetCopyAnswer, type SheetOwnCopy } from '../sheet-copy';
+import { sheetCopyAnswer, sheetCopySteps, type SheetCopied, type SheetOwnCopy } from '../sheet-copy';
 import type { SheetRow } from '../sheet-row';
 import type { SheetHost } from './sheet-host';
 
@@ -125,7 +126,27 @@ export class GridWrites {
      * refused in the engine's words (ADR-0049). The Entries of a one-range copy are kept, so that a paste of exactly
      * this block back into the Sheet carries them. */
     readonly copyAnswer = (request: GridCopyRequest): GridCopyAnswer => {
-        const { answer, own } = sheetCopyAnswer(this.#sheet.source.sheet, request, refusal => this.#sheet.refusals.words(refusal), this.#sheet.source.places);
+        return this.#copied(sheetCopyAnswer(this.#sheet.source.sheet, request, this.#refusedWords, this.#sheet.source.places));
+    };
+
+    /** A copy of more cells than one task writes, made a part at a time while the Sheet goes on answering (ADR-0980). What is
+     * copied is the Sheet as it stood when the copy was asked for: before anything of the Workbook changes, an edit or a
+     * Linked Table's push, the rest is made at once. */
+    readonly copyAnswerAsync = async (request: GridCopyRequest, signal: AbortSignal, tell: (share: number) => void): Promise<GridCopyAnswer> => {
+        const copying = new Finishable(sheetCopySteps(this.#sheet.source.sheet, request, this.#refusedWords, this.#sheet.source.places));
+        const stop = this.#sheet.workbook.beforeChange(() => {
+            if (!signal.aborted) copying.finish();
+        });
+        try {
+            return this.#copied(await inSlices(copying.steps(), signal, tell));
+        } finally {
+            stop();
+        }
+    };
+
+    readonly #refusedWords = (refusal: SheetRefusal): string => this.#sheet.refusals.words(refusal);
+
+    #copied({ answer, own }: SheetCopied): GridCopyAnswer {
         if (answer.kind === 'refuse') {
             // The clipboard still holds the last copy, so the Entries kept for it still stand.
             this.#sheet.refusals.copyRefusedAs(answer.sentence);
@@ -133,7 +154,7 @@ export class GridWrites {
         }
         this.#ownCopy = own;
         return answer;
-    };
+    }
 
     /** What the grid asks to be written over ranges: a range copied into the next (Ctrl+D, Ctrl+R), one text into every
      * cell (Ctrl+Enter), or the block a paste carries. */

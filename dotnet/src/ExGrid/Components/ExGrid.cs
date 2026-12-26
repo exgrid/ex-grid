@@ -559,6 +559,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// its own among them (ADR-0005, as amended 2026-10-20).</summary>
     internal HeldCalls Calls { get; } = new();
     private readonly Dictionary<long, CancellationTokenSource> _asked = [];
+    // The rows a question was answered with that the browser has yet to ask for, by the question's id (ADR-0980).
+    private readonly Dictionary<long, RowsOwed<TRow>> _rowsOwed = [];
     private readonly Queue<Heard> _heard = new();
     private readonly Dictionary<long, CancellationTokenSource> _answers = [];
     // The highest answer registered yet, and the answers cancelled before their call was taken in: a held call's
@@ -2139,25 +2141,27 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
     }
 
-    internal async Task<string> RowsAsync(int generation, long id, int start, int count)
+    /// <summary>The rows the source answers for a range, a part of them now and the rest as the browser asks for more
+    /// (<see cref="MoreRowsAsync"/>, ADR-0980). <paramref name="columns"/> are the only columns a copy reads, by their places
+    /// in the columns numbered <paramref name="columnsVersion"/>; without them a row crosses whole and may be handed back.</summary>
+    internal async Task<string> RowsAsync(int generation, long id, int start, int count, int[]? columns, int columnsVersion)
     {
         var source = SourceOf(generation) ?? throw new OperationCanceledException("The source asked was replaced.");
         using var asked = Ask(id);
         try
         {
             var rows = await source.GetRowsAsync(new RowRange(start, count), asked.Token);
-            return _rows.Sending(sequence => Json(json =>
-            {
-                json.WriteStartObject();
-                json.WriteNumber("seq", sequence);
-                json.WriteNumber("cv", _columnsVersion);
-                json.WriteStartArray("rows");
-                foreach (var row in rows)
-                    // Read for a copy or a find, never painted: what a row paints is not asked.
-                    _rows.Write(json, row, TakenColumns, source.RowKey, paint: null, _pointedAt?.TableRow);
-                json.WriteEndArray();
-                json.WriteEndObject();
-            }));
+            // Called off while a source that hears no cancel answered: nobody asks for the rest of these.
+            asked.Token.ThrowIfCancellationRequested();
+            // Places among columns replaced meanwhile name others: the browser asks again once it has the columns of now.
+            if (columns is not null && columnsVersion != _columnsVersion)
+                return new RowsOwed<TRow>([], TakenColumns, _columnsVersion, columns, source.RowKey).Moved();
+            // Held as the source answered it, whatever the list it answered with comes to hold.
+            var owed = new RowsOwed<TRow>([.. rows], TakenColumns, _columnsVersion, columns, source.RowKey);
+            var part = owed.Next(_rows, _pointedAt?.TableRow);
+            if (!owed.Sent)
+                _rowsOwed[id] = owed;
+            return part;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -2169,6 +2173,27 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         finally
         {
             _asked.Remove(id);
+        }
+    }
+
+    /// <summary>The next part of the rows question <paramref name="id"/> was answered with (ADR-0980).</summary>
+    internal async Task<string> MoreRowsAsync(long id)
+    {
+        if (!_rowsOwed.TryGetValue(id, out var owed))
+            throw new OperationCanceledException("The rows asked for were called off.");
+        try
+        {
+            var part = owed.Next(_rows, _pointedAt?.TableRow);
+            if (owed.Sent)
+                _rowsOwed.Remove(id);
+            return part;
+        }
+        catch (Exception ex)
+        {
+            // As RowsAsync: a value refused as it crossed fails the component, and the browser's question too.
+            _rowsOwed.Remove(id);
+            await DispatchExceptionAsync(ex);
+            throw;
         }
     }
 
@@ -2252,6 +2277,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     internal void Cancel(long id)
     {
+        _rowsOwed.Remove(id);
         if (_asked.TryGetValue(id, out var asked))
             asked.Cancel();
     }
@@ -3149,6 +3175,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         // A question's continuation may run inside Cancel and take itself off the list.
         foreach (var asked in _asked.Values.ToArray())
             asked.Cancel();
+        _rowsOwed.Clear();
         foreach (var answering in _answers.Values.ToArray())
             answering.Cancel();
         CancelWorks();

@@ -59,6 +59,7 @@ export { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './chrome/com
 export { markLabelIds } from './chrome/mark-words';
 export { selectionLabelIds } from './chrome/selection-words';
 export { emptyLabelIds } from './chrome/empty-words';
+export { copyNoticeLabelIds } from './chrome/copy-words';
 export { rowLabelIds, rowsRefusalLabelIds } from './chrome/row-words';
 export { columnPanelLabelIds } from './chrome/column-panel-words';
 export type { ColumnChoice, ColumnPanelOptions, ColumnsChosen } from './dom/column-choice';
@@ -68,7 +69,7 @@ export { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRef
 export { columnPlaceholder as refusalColumnPlaceholder, rowPlaceholder as refusalRowPlaceholder, copyRefusalLabelIds, pasteRefusalLabelIds, shapeMismatchMaySpillLabelId } from './chrome/refusal-words';
 export { japaneseGridWords } from './chrome/japanese-grid-words';
 export type { CopyOrientation, CopyPlan, CopyRefusalReason, PastePlan, PasteRefusalReason, PasteShape, SourceCell } from './clipboard/clipboard-rules';
-export { assembleCopy, invariantMarker, markAttribute, type CopyFlavours, type CopyValues, type GridCopyAnswer, type GridCopyRequest } from './clipboard/clipboard-data';
+export { assembleCopy, assembleCopySteps, invariantMarker, markAttribute, type CopyFlavours, type CopyValues, type GridCopyAnswer, type GridCopyRequest } from './clipboard/clipboard-data';
 export { parseClipboard } from './clipboard/clipboard-parse';
 export type { PasteFieldOrigin } from './clipboard/clipboard-parse';
 export type { GridPasteIntent } from './clipboard/paste-intent';
@@ -84,7 +85,7 @@ export type {
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';
 export { readTypedValue, typedValueText, type ReadTypedValueOptions, type TypedValue } from './chrome/typed-value';
-export { GridSource } from './source/grid-source';
+export { GridSource, type GridRowsReading } from './source/grid-source';
 export type { ColumnType, DateType, QueryColumn } from './query/columns';
 export { foldCase } from '../../shared/src/text-casing';
 export type { CellAlign, CellState, CellTone } from './paint/cell-classes';

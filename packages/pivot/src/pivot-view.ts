@@ -18,7 +18,7 @@ import {
     type CellPosition, type GridCommand, type GridContextMenuContext,
     type CellAppearance, type FetchingGridSource, type GridColumn, type GridRefusal, type ViewportSize, type GridCopyAnswer, type GridCopyRequest, type HeaderGroupToggle, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace,
     type SelectionSummary, type SummaryFigure,
-    assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
+    assembleCopySteps, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, isPivotTimeline, localToday, pivotDay, setSlicer, layoutReadsToday, setEmptyCells, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
@@ -46,6 +46,7 @@ import { ItemListings, itemsProblemText, pendingFirst, searchItems, type FieldIt
 import { PivotMenuFrame, SlottedMenuFrame, type PivotMenu, type PivotMenuCommand, type PivotMenuPlace } from './menu';
 import { clearStyle, element, writeStyle } from './dom';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
+import { inSlices } from '../../shared/src/in-slices';
 import { defined, elementAt, unreachable } from './must';
 import { groupExtent } from './group-extent';
 import { groupPanel } from './group-panel';
@@ -2056,7 +2057,7 @@ export class PivotView {
     // and its locale-free form, and a number column Item's header in full in the HTML flavour (ADR-0005's note of
     // 2026-10-13). Every refusal is said in ExPivot's words, a source's own inside one (ADR-0060). Held in a field: its
     // identity reaches the grid.
-    readonly #copyReport = async (request: GridCopyRequest, signal: AbortSignal): Promise<GridCopyAnswer> => {
+    readonly #copyReport = async (request: GridCopyRequest, signal: AbortSignal, tell: (share: number) => void): Promise<GridCopyAnswer> => {
         // The whole question is captured before awaiting: a new Window never rebinds this gesture.
         const metadata = this.#shown.answer?.metadata;
         const source = this.#shownReportSource;
@@ -2123,7 +2124,9 @@ export class PivotView {
             if (index < 0) throw new Error('The copy header is outside the approved plan.');
             return index;
         };
-        const flavours = assembleCopy(plan, {
+        // Written a part at a time, so a report of a million cells leaves the page answering while it is copied (ADR-0980).
+        const cells = plan.totalRows * plan.totalColumns;
+        const flavours = await inSlices(assembleCopySteps(plan, {
             displayAt: (row, column) => cellAt(row, column).text,
             // A blank carries no raw form, and is written empty, as the Razor component writes it.
             // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0005: a blank cell's HTML flavour is empty
@@ -2138,7 +2141,7 @@ export class PivotView {
                     return elementAt(answer.blocks, index).headerRaws?.[column - elementAt(plan.segments, index).leftColumn];
                 },
             } : {}),
-        });
+        }), signal, done => { tell(done / cells); });
         return Object.freeze({ kind: 'write', text: flavours.text, html: flavours.html });
     };
 

@@ -85,6 +85,9 @@ export class Workbook {
 
     readonly #sheets: Sheet[] = [];
 
+    /** Who reads the Workbook a part at a time, told before it changes (ADR-0980). */
+    readonly #readers = new Set<() => void>();
+
     /** What a Workbook operation under way has changed on the Sheets it did not start on; `undefined` when none is under way. */
     #collected: Map<Sheet, SheetChange[]> | undefined;
 
@@ -243,6 +246,7 @@ export class Workbook {
             if (past !== undefined) throw new RangeError(Workbook.#pastSize(sheet.name, past, size));
             Workbook.#checkAnnotations(sheet, size);
         }
+        this.#tellReaders();
         this.#size = size;
         const anchors = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.anchors));
         return this.collectOn(shown, () => (anchors.size === 0 ? SheetChange.none : shown.recalculateCells(anchors)));
@@ -1013,6 +1017,7 @@ export class Workbook {
         const size = axis === 'rows' ? this.#size.rows : this.#size.columns;
         if (after.hasAll(0, size - 1)) throw new RangeError(`Every one of the Sheet's ${axis} would be hidden; a Sheet shows at least one (ADR-0731).`);
         const shown = this.#shown;
+        this.#tellReaders();
         if (!target.setHidden(axis, after) || axis === 'columns') return this.collectOn(shown, () => SheetChange.none);
         const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
         return this.#recalculateReaders(readers);
@@ -1085,6 +1090,7 @@ export class Workbook {
     #filter(target: Sheet, state: AutoFilterState): WorkbookChange {
         const shown = this.#shown;
         const before = target.filteredRows;
+        this.#tellReaders();
         if (!target.setAutoFilterState(state) || before.equals(state.filtered)) return this.collectOn(shown, () => SheetChange.none);
         const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
         return this.#recalculateReaders(readers);
@@ -1167,6 +1173,17 @@ export class Workbook {
         return found;
     }
 
+    /** Tells `reader`, which has read a part of the Workbook and has yet to read the rest, that it is about to change, before
+     * anything of it does: what is read then is still of the Workbook the reader began with (ADR-0980). The answer stops it. @internal */
+    beforeChange(reader: () => void): () => void {
+        this.#readers.add(reader);
+        return () => { this.#readers.delete(reader); };
+    }
+
+    #tellReaders(): void {
+        for (const reader of this.#readers) reader();
+    }
+
     /** Runs an operation on `sheet`, and reports what it changed there with what its recalculation changed on every other Sheet. @internal */
     collectOn(sheet: Sheet, operation: () => SheetChange): WorkbookChange {
         return this.collecting(() => ({ sheet, change: operation() }));
@@ -1179,6 +1196,7 @@ export class Workbook {
     collecting(operation: () => { sheet: Sheet; change: SheetChange }): WorkbookChange {
         if (this.#runningCustom) throw new Error('A Custom Function changes the Workbook while a Formula calls it, which its answer may not depend on (ADR-0843).');
         const outer = this.#collected;
+        if (outer === undefined) this.#tellReaders();
         const outerReshaped = this.#reshaped;
         const collected = new Map<Sheet, SheetChange[]>();
         this.#collected = collected;
@@ -1286,6 +1304,7 @@ export class Workbook {
         if (today !== undefined) checkDay(today);
         const shown = this.#shown;
         if (sameDay(today, this.#today)) return this.collectOn(shown, () => SheetChange.none);
+        this.#tellReaders();
         this.#today = today === undefined ? undefined : { year: today.year, month: today.month, day: today.day };
         const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.todayReaders));
         return this.#recalculateReaders(readers);
@@ -1426,6 +1445,7 @@ export class Workbook {
         if (!Number.isSafeInteger(changes) || changes < 0) throw new RangeError(`${String(changes)} is not a count of changes.`);
         const shown = this.#shown;
         if (seed === this.#seed && changes === this.#changes) return this.collectOn(shown, () => SheetChange.none);
+        this.#tellReaders();
         this.#seed = seed;
         this.#changes = changes;
         const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.randomReaders));

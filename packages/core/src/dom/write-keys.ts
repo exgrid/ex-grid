@@ -79,7 +79,7 @@ export class WriteKeys<Row> {
         const target = this.#grid.gate.target();
         const heard = this.#grid.options.onPaste;
         if (target === undefined || heard === undefined) return;
-        const decision = planFill(target, direction, column => this.#grid.gate.columnTakes(column, heard), { cellCap: this.#grid.options.copyCellCap });
+        const decision = planFill(target, direction, column => this.#grid.gate.columnTakes(column, heard), { cellCap: this.#grid.options.writeReadCellCap });
         if (decision.refused) {
             this.#grid.live.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
             return;

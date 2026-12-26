@@ -620,6 +620,8 @@
 
 /* An Input Message and an Error Alert keep their title on a line of its own, and the lines their writer gave them (ADR-0773). */
 .ex-sheet .ex-message { white-space: pre-line; }
+/* A copy the Sheet refuses is said in the Sheet's own notice beneath the grid, so not over it as well (ADR-0980). */
+.ex-sheet .ex-copy-notice-refused { display: none; }
 
 /* The Sheet's box holds what stands over all of it; a Consumer's own position wins. */
 :where(.ex-sheet) { position: relative; }

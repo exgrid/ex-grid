@@ -6,9 +6,10 @@
 // Consumer's: it sorts, filters and answers in .NET, and the grid neither holds nor executes.
 
 import {
-    engineFilterOf, readGridQueryJson, RowHeights, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridRowFit, type GridRowFitTerms, type GridSource,
+    engineFilterOf, readGridQueryJson, RowHeights, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridRowFit, type GridRowFitTerms, type GridRowsReading, type GridSource,
     type GridSourceState, type GridRestoredRun, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowHeightRun, type RowKeyOf, type RowRange, type SortSpec,
 } from '@ex-grid/core';
+import { nextTask } from '../../shared/src/in-slices';
 import { LostCall } from './input-numbers';
 import { filterText, sortsText } from './wire-query';
 import type { BlazorRow, ColumnSet, RowSet, WireRow } from './wire-rows';
@@ -127,6 +128,12 @@ export type FindAllOf = (generation: number, request: GridFindAllRequest, signal
 /** A Selection Summary asked of .NET's source, the one numbered `generation`, or of the component's `OnSummarize` where
  * `generation` is undefined (ADR-0130). */
 export type SummarizeOf = (generation: number | undefined, request: GridSummaryRequest, signal: AbortSignal) => Promise<GridSummaryResult>;
+
+/** A part of the rows .NET answered a question with (ADR-0980), of the `of` it answered in all: whole rows in a message that
+ * carries rows, numbered `seq`, or for a copy the values of its columns alone. */
+type RowsPart = { readonly cv: number; readonly of: number } & (
+    | { readonly seq: number; readonly rows: readonly WireRow[]; readonly cells?: undefined }
+    | { readonly rows?: undefined; readonly cells: readonly unknown[] });
 
 let requests = 0;
 
@@ -399,18 +406,46 @@ export class DotNetSource implements GridSource<BlazorRow> {
     // Rows .NET read by columns it has since replaced are not the grid's rows: they are taken in and given up, and
     // the question is asked again of the columns the grid now has. Rows read by columns not yet here wait for them.
     // So what the grid shows never depends on which of the two messages crossed first (the spine's sixth rule).
-    async rows(range: RowRange, signal: AbortSignal): Promise<readonly BlazorRow[]> {
+    // A reader that names its columns, as a copy does, is sent the values of those and nothing else (ADR-0980).
+    async rows(range: RowRange, signal: AbortSignal, reading?: GridRowsReading): Promise<readonly BlazorRow[]> {
         for (;;) {
-            const answer = await this.#asked(signal, id => this.#dotnet.invokeMethodAsync('Rows', this.generation, id, range.start, range.count));
-            const { seq, cv, rows } = answer as { readonly seq: number; readonly cv: number; readonly rows: readonly WireRow[] }; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shape ScriptRows writes; RowSet checks each member it reads
-            await this.#columns.reached(cv, signal);
-            if (signal.aborted || cv !== this.#columns.version) {
-                this.#rows.discard(rows, seq);
-                signal.throwIfAborted();
-                continue;
-            }
-            return this.#rows.read(rows, seq, this.#columns);
+            const rows = await this.#rowsOnce(range, signal, reading);
+            if (rows !== undefined) return rows;
         }
+    }
+
+    // One question for rows, which .NET answers a part at a time (ADR-0980): it writes no more of them into one message than it
+    // can send, and between two parts the browser paints and hears the user, and so does .NET where it runs in the browser too.
+    // `undefined` where the columns moved meanwhile.
+    async #rowsOnce({ start, count }: RowRange, signal: AbortSignal, reading: GridRowsReading | undefined): Promise<readonly BlazorRow[] | undefined> {
+        const version = this.#columns.version;
+        const asked = reading?.columns?.map(name => this.#columns.indexNamed(name));
+        const copied = asked === undefined ? undefined : this.#rows.copied(asked, this.#columns);
+        const whole: BlazorRow[] = [];
+        return this.#asking(signal, async id => {
+            let answer = await this.#dotnet.invokeMethodAsync('Rows', this.generation, id, start, count, asked === undefined ? null : asked, version);
+            for (;;) {
+                const part = answerOf(answer) as RowsPart; // oxlint-disable-line typescript/no-unsafe-type-assertion -- the shape ScriptRows writes; RowSet and CopiedCells check each member they read
+                await this.#columns.reached(part.cv, signal);
+                // Read by the places it was asked of, a copy's part is of the columns the question was asked under, or of none.
+                if (signal.aborted || part.cv !== this.#columns.version || (part.cells !== undefined && part.cv !== version)) {
+                    if (part.rows !== undefined) this.#rows.discard(part.rows, part.seq);
+                    signal.throwIfAborted();
+                    this.#callOff(id);
+                    return undefined;
+                }
+                const before = copied === undefined ? whole.length : copied.rows.length;
+                if (part.rows !== undefined) for (const row of this.#rows.read(part.rows, part.seq, this.#columns)) whole.push(row);
+                else if (copied !== undefined) copied.take(part.cells);
+                const rows = copied === undefined ? whole : copied.rows;
+                reading?.onProgress?.(rows.length);
+                if (rows.length >= part.of) return Object.freeze(rows);
+                if (rows.length === before) throw new Error(`Internal: .NET sent ${rows.length} rows of ${part.of} and then none.`);
+                await nextTask();
+                signal.throwIfAborted();
+                answer = await this.#dotnet.invokeMethodAsync('MoreRows', id);
+            }
+        });
     }
 
     async distinctValues(column: string, signal: AbortSignal): Promise<DistinctValues> {
@@ -444,18 +479,25 @@ export class DotNetSource implements GridSource<BlazorRow> {
     // A question .NET answers later: given up, it is called off in .NET too. What an answer that still arrives
     // carries is the caller's to give up.
     async #asked(signal: AbortSignal, ask: (id: number) => Promise<unknown>): Promise<object> {
+        return this.#asking(signal, async id => answerOf(await ask(id)));
+    }
+
+    // The whole of one question, however many calls it is asked and answered in, called off in .NET as `signal` gives up.
+    async #asking<Answer>(signal: AbortSignal, ask: (id: number) => Promise<Answer>): Promise<Answer> {
         signal.throwIfAborted();
         requests += 1;
         const id = requests;
-        const callOff = (): void => { void this.#dotnet.invokeMethodAsync('Cancel', id); };
+        const callOff = (): void => { this.#callOff(id); };
         signal.addEventListener('abort', callOff, { once: true });
         try {
-            const answer = answerOf(await ask(id));
-            if (typeof answer !== 'object' || answer === null) throw new TypeError('.NET answered the source\'s question with no answer.');
-            return answer;
+            return await ask(id);
         } finally {
             signal.removeEventListener('abort', callOff);
         }
+    }
+
+    #callOff(id: number): void {
+        void this.#dotnet.invokeMethodAsync('Cancel', id);
     }
 }
 
@@ -470,9 +512,11 @@ async function givenUp(signal: AbortSignal): Promise<never> {
 }
 
 /** An answer .NET wrote as JSON text. */
-function answerOf(answer: unknown): unknown {
+function answerOf(answer: unknown): object {
     if (typeof answer !== 'string') throw new TypeError('.NET answered the source\'s question with something other than JSON text.');
-    return JSON.parse(answer);
+    const read: unknown = JSON.parse(answer);
+    if (typeof read !== 'object' || read === null) throw new TypeError('.NET answered the source\'s question with no answer.');
+    return read;
 }
 
 /** The runs .NET wrote as three numbers each: the rows between a run and the one before, its rows, and their height. */

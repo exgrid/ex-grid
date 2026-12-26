@@ -60,6 +60,7 @@ import type { UnreadMark } from './unread-formula';
 import { Value, type ErrorValue, type ValueKind } from './value';
 import { absoluteReference, cellsOf, columnIndexOf, overlaps, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
 import type { HeldNames, SheetRename, TableRoom, Workbook } from './workbook';
+import { atOnce } from '../../shared/src/in-slices';
 
 /** A typed text for a cell. */
 export type TypedCell = readonly [CellAddress, string];
@@ -541,6 +542,9 @@ const excelNamespace = 'xmlns:x="urn:schemas-microsoft-com:office:excel"';
 
 /** The format a number constant with `%` gives a Formula's result beside an unformatted operand: `0.0%`, as Excel was observed to give `=10+50%`. */
 const percentConstant = NumberFormat.parse('0.0%');
+
+/** How many cells a copy writes between two of its steps: a fraction of a millisecond's work. */
+const copiedCellsAStep = 500;
 
 const tableNamePattern = /^[A-Za-z_\\][A-Za-z0-9_.]{0,254}$/u;
 const rowColumnPattern = /^[Rr][0-9]*[Cc][0-9]*$|^[RrCc]$/u;
@@ -4247,9 +4251,18 @@ export class Sheet {
 
     /** Copies a rectangle (ADR-0048): its Entries for a paste inside ExSheet, and its Values for anywhere else. A rectangle holding a `#GETTING_DATA` Value is refused whole (ADR-0049). */
     copy(range: CellRange): SheetCopy {
+        return atOnce(this.copying(range));
+    }
+
+    /** Copies as `copy` does, a step at a time, for one too large for a single task (ADR-0980): each step answers how many of
+     * the range's cells are written. The Sheet must not change between two of them ({@link Workbook.beforeChange}). @internal */
+    *copying(range: CellRange): Generator<number, SheetCopy> {
         const area = new Area(range.first.row, range.first.column, range.last.row, range.last.column);
         let waiting: CellAddress | undefined;
+        let looked = 0;
         for (const address of this.cellsIn(area)) {
+            looked += 1;
+            if (looked % copiedCellsAStep === 0) yield 0;
             const value = this.getValue(address);
             if (value?.isError === true && value.error === '#GETTING_DATA' && (waiting === undefined || address.compareTo(waiting) < 0)) waiting = address;
         }
@@ -4267,6 +4280,7 @@ export class Sheet {
             for (let column = range.first.column; column <= range.last.column; column++) {
                 const address = new CellAddress(row, column);
                 states.push(this.#spilledState(address, range) ?? this.#carriedState(address));
+                if (states.length % copiedCellsAStep === 0) yield states.length;
                 if (column > range.first.column) text += '\t';
                 const value = this.getValue(address);
                 const raw = value?.toString() ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- a blank cell copies as no text, as Excel's does (ADR-0005)

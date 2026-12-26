@@ -1,3 +1,4 @@
+import { atOnce } from '../../../shared/src/in-slices';
 import { elementAt } from '../must';
 import { bottomRow, rightColumn, type SelectionRange } from '../selection/range';
 import type { CopyPlan } from './clipboard-rules';
@@ -88,13 +89,37 @@ export interface CopyFlavours {
 /** Both flavours of one approved copy: `text` the TSV of the displayed values, `html` a table of the raw
  * ones (ADR-0005). */
 export function assembleCopy(plan: CopyPlan, values: CopyValues): CopyFlavours {
+    return atOnce(assembleCopySteps(plan, values));
+}
+
+/** How many cells one step of a copy's work reads: a few milliseconds' worth, whatever the shape of the copy (ADR-0980). */
+export const cellsAStep = 1000;
+
+/** {@link assembleCopy} as steps, each answering how many cells are written so far, for a copy too large for one task: whoever
+ * runs them lets the browser have its turn between two (ADR-0980). The values are read as the assembly comes to them, so they
+ * are of rows that do not change meanwhile. */
+export function* assembleCopySteps(plan: CopyPlan, values: CopyValues): Generator<number, CopyFlavours> {
     const { displayAt, rawAt, headerAt, headerRawAt } = values;
-    const text: string[] = [];
-    const html: string[] = [`<table ${invariantMarker}>`];
-    const cell = (row: number, column: number, index: number) => {
+    // The parts of each flavour, joined at each step: a million cells are ten million strings otherwise, all held at once.
+    const texts: string[] = [];
+    const htmls: string[] = [];
+    let text: string[] = [];
+    let html: string[] = [`<table ${invariantMarker}>`];
+    let done = 0;
+    let stepped = 0;
+    const cell = (row: number, column: number, index: number): void => {
         if (index > 0) text.push('\t');
         text.push(quoteForTsv(textOf(displayAt(row, column), 'displayAt', row, column)));
         html.push('<td>', escapeHtml(textOf(rawAt(row, column), 'rawAt', row, column)), '</td>');
+        done += 1;
+    };
+    const step = (): number => {
+        texts.push(text.join(''));
+        htmls.push(html.join(''));
+        text = [];
+        html = [];
+        stepped = done;
+        return done;
     };
 
     if (headerAt !== undefined) {
@@ -112,28 +137,18 @@ export function assembleCopy(plan: CopyPlan, values: CopyValues): CopyFlavours {
         html.push('</tr>');
     }
 
-    if (plan.orientation === 'vertical') {
-        // Segments share a column span and stack in position order (ADR-0011).
-        for (const segment of plan.segments) {
-            for (let row = segment.topRow; row <= bottomRow(segment); row++) {
-                html.push('<tr>');
-                for (let column = segment.leftColumn; column <= rightColumn(segment); column++) {
-                    cell(row, column, column - segment.leftColumn);
-                }
-                text.push('\r\n');
-                html.push('</tr>');
-            }
-        }
-    } else {
-        // Segments share a row span and concatenate left to right; every segment has the same rows, so the
-        // first names them for all.
-        const first = elementAt(plan.segments, 0);
+    // Vertical segments share a column span and stack in position order (ADR-0011). Horizontal ones share a row span and
+    // concatenate left to right; every one has the same rows, so the first names them for all.
+    const stacked = plan.orientation === 'vertical' ? plan.segments.map(segment => [segment]) : [plan.segments];
+    for (const beside of stacked) {
+        const first = elementAt(beside, 0);
         for (let row = first.topRow; row <= bottomRow(first); row++) {
             html.push('<tr>');
             let index = 0;
-            for (const segment of plan.segments) {
+            for (const segment of beside) {
                 for (let column = segment.leftColumn; column <= rightColumn(segment); column++) {
                     cell(row, column, index++);
+                    if (done - stepped >= cellsAStep) yield step();
                 }
             }
             text.push('\r\n');
@@ -142,7 +157,8 @@ export function assembleCopy(plan: CopyPlan, values: CopyValues): CopyFlavours {
     }
 
     html.push('</table>');
-    return Object.freeze({ text: text.join(''), html: html.join('') });
+    step();
+    return Object.freeze({ text: texts.join(''), html: htmls.join('') });
 }
 
 /** The columns of the header row, whichever orientation the plan has. Vertical segments share a column

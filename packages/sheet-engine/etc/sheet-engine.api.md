@@ -1247,6 +1247,8 @@ export class Sheet {
     get conditionalFormats(): readonly ConditionalFormat[];
     copy(range: CellRange): SheetCopy;
     // @internal
+    copying(range: CellRange): Generator<number, SheetCopy>;
+    // @internal
     countChange(): void;
     // @internal
     coveredRefusal(cells: Iterable<CellAddress>): SheetRefusal | undefined;
@@ -2199,6 +2201,8 @@ export class Workbook {
         readonly values: readonly string[];
         readonly blanks: boolean;
     };
+    // @internal
+    beforeChange(reader: () => void): () => void;
     // @internal
     get calledAtEveryChange(): readonly string[];
     get changes(): number;

@@ -556,6 +556,11 @@ deliberately: a cancel exists to race the work it cancels. What keeps it honest 
 are said aloud, and which one happened is never left to be guessed. *Recommended against, and chosen:*
 progress alone, with no cancel.
 
+*(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)
+sections 3 and 4: a copy still being made is the third. An Escape cancels it on this section's terms, and what became of
+it is said aloud and on the screen. A paste into the same grid takes its place in the order behind that copy and waits
+for it, so it never pastes what the clipboard held before.)*
+
 *As built (2026-10-20, large-paste ticket 01):* the Escape is one call, `OnPasteCancelAsync(paste,
 input)`, naming the paste by its number; the core hears it on arrival and answers it in its own turn.
 A cancel that arrives while the paste still waits for its turn cancels it as that turn starts, and one

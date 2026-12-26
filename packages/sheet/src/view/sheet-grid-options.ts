@@ -4,7 +4,7 @@
 import {
     gridChromeSlotNames, type GridChrome, type GridColumn, type GridFindPattern, type GridOptions, type SelectionRange, type SummaryFigure,
 } from '@ex-grid/core';
-import { CellAddress } from '@ex-grid/sheet-engine';
+import { CellAddress, SheetEdit } from '@ex-grid/sheet-engine';
 import { sheetCellPaint } from '../sheet-columns';
 import type { SheetRow } from '../sheet-row';
 import { sheetCellMatches } from '../sheet-find';
@@ -109,7 +109,15 @@ export class SheetGridOptions {
             onReplace: this.#sheet.find.onReplace,
             pasteMaySpill: true,
             onEdit: this.#sheet.writes.onEdit,
+            // One column whole is the most one copy carries, as it is the most one paste writes (ADR-0980, ADR-0050 item 10).
+            copyCellCap: SheetEdit.mostCells,
+            // A fill reads fewer: past this it is refused before a million rows are read for a write the Sheet would refuse.
+            writeReadCellCap: 1_000_000,
+            // What one column whole takes as a copy writes it, a number in every cell: 59 MB, and 21 MB with nothing in it, so what
+            // the Sheet copies it also takes back.
+            pasteByteCap: 64 * 1024 * 1024,
             copyAnswer: this.#sheet.writes.copyAnswer,
+            copyAnswerAsync: this.#sheet.writes.copyAnswerAsync,
             onPaste: this.#sheet.writes.onPaste,
             showFillHandle: true,
             onFill: this.#sheet.writes.onFill,

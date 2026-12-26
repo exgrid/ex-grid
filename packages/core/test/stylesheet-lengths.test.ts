@@ -23,6 +23,7 @@ const outline = 'an outline is painted outside layout and moves no box the arith
 const rule = 'a rule\'s width is a Visual Token: a gradient or a shadow, painted, never laid out (ADR-0028/0029)';
 const devicePixelSteps = 'the --ex-dp fallback table, one Device Pixel per resolution step until the browser tells it (ADR-0090)';
 const popover = 'spacing inside a popover or menu, which stands outside the row flow and whose box no arithmetic reads (ADR-0018/0034)';
+const notice = 'the Copy Notice\'s spacing and edges: it stands over the rows, outside their flow, and no arithmetic reads its box (ADR-0980)';
 const strip = 'the pager\'s and status line\'s padding: a strip outside the scroller, whose height no arithmetic reads (ADR-0015)';
 const em = 'a glyph\'s box in the em of the emitted font size (--ex-font-size), so it follows that Geometry Token';
 const mark = 'a painted mark on a pseudo-element or a placeholder bar, positioned over its box and laid out nowhere (ADR-0006/0013)';
@@ -266,6 +267,24 @@ const bareLengths = new Map<string, string>([
 
     ['.ex-reference-outline | padding | 3px', referenceInset],
 
+    ['.ex-copy-notice | padding | 16px', notice],
+    ['.ex-copy-notice-box | gap | 12px', notice],
+    ['.ex-copy-notice-box | padding | 6px', notice],
+    ['.ex-copy-notice-box | padding | 12px', notice],
+    ['.ex-copy-notice-box | outline | 1px', outline],
+    ['.ex-copy-notice-box | border-radius | 4px', notice],
+    ['.ex-copy-notice-box | box-shadow | 2px', notice],
+    ['.ex-copy-notice-box | box-shadow | 8px', notice],
+    ['.ex-copy-notice-cancel | gap | 6px', notice],
+    ['.ex-copy-notice-cancel | border | 1px', notice],
+    ['.ex-copy-notice-cancel | border-radius | 3px', notice],
+    ['.ex-copy-notice-cancel | padding | 1px', notice],
+    ['.ex-copy-notice-cancel | padding | 8px', notice],
+    ['.ex-copy-notice-cancel > kbd | font-size | 0.85em', notice],
+    ['.ex-copy-notice-cancel | min-height | 44px', touchFrame],
+    ['.ex-copy-notice-cancel | min-width | 44px', touchFrame],
+    ['.ex-copy-notice-cancel | padding-left | 16px', touchFrame],
+    ['.ex-copy-notice-cancel | padding-right | 16px', touchFrame],
     ['.ex-edit-dialog | padding | 12px', touchFrame],
     ['.ex-edit-dialog | gap | 8px', touchFrame],
     ['.ex-edit-dialog | box-shadow | 4px', touchFrame],

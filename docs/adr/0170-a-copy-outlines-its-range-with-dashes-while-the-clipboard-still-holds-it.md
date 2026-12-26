@@ -157,6 +157,11 @@ tell one grid's write from another's.
   the coordinates and available painted-text fingerprints from when it was asked. Its eventual
   landing is checked against the current Window by the same rules; answering later cannot
   relabel changed coordinates or values as the contents of the clipboard.
+- *(2026-12-26, [ADR-0980](./0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md).)*
+  **A copy made from the rows the grid holds takes its fingerprints from those rows as it lands**, and reads none of
+  them a second time: a million rows read over again cost 0.4 seconds with the page standing still. And the outline
+  shows what the last copy left, whatever became of a later one: a Large Copy that is cancelled or refused leaves the
+  older outline standing, since the clipboard still holds it.
 - **What a `CopyAnswer` copies past the Window has no fingerprint** for the rows outside it, because
   the grid never held them. Those rows are not compared, and the other five rules still apply. A
   Sheet changes only through edits and pastes, and an edit already ends the outline.

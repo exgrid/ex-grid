@@ -1408,6 +1408,19 @@ clipboard changed shows none
 _Avoid_: marquee, marching ants (they move; this does not), copy mode, cut-copy mode (Excel's
 names for a state the grid does not have: its paste never reads from the outline)
 
+**Large Copy**:
+A copy of more cells than one task of the browser writes, 20,000. It is made a part at a time, so the page goes on
+answering, and written without the browser's own copy event
+([ADR-0980](./docs/adr/0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)).
+_Avoid_: big copy, background copy (nothing goes on once the tab is closed), export (a file, and the Consumer's)
+
+**Copy Notice**:
+What the grid shows of a copy that is not over at once: a bar across its top edge as long as the part done, and a line
+under the header that says how far the copy has come, holds the button that cancels it, and then says how many cells were
+copied or why none were. It goes at the user's next input. A copy that is over at once shows none; a refused one always
+does ([ADR-0980](./docs/adr/0980-a-large-copy-is-made-a-part-at-a-time-and-the-grid-says-how-far-it-has-come.md)).
+_Avoid_: toast, snackbar, progress dialog
+
 **Anchor** *(retired by ADR-0052)*:
 ADR-0012's name for the fixed end of range extension. Under ADR-0052 the fixed end is the
 **Focus** and the moving end is the **Extent**. It has left the code and the criteria; older ADRs
