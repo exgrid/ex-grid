@@ -841,11 +841,10 @@
    beside it, so that neither hides the other (ADR-0775). */
 .ex-cell.ex-cell-mark-cell:is(.ex-state-modified, .ex-state-generated)::after { right: calc(0.5em + 3px); }
 /* The Change Highlight (ADR-0068): the Consumer said the cell's shown value changed less than
-   ChangeHighlightDuration ago. One colour, whichever way the value moved: by default a 40%
-   tint of the system colour Mark over the cell's own ground (ADR-0029). Mark itself stays pure
-   yellow on a dark page while the text turns light, which leaves the value unreadable
-   (measured in Chromium, 2026-10-01); the tint reads at about 5:1 there and 20:1 on a light
-   page. The class comes and goes in one step and nothing here transitions or animates: rows
+   ChangeHighlightDuration ago. One colour, whichever way the value moved: by default a light
+   tint of the family's blue over the cell's own ground, a paler blue and more of it on a dark
+   page (ADR-0029, ADR-0068's note of 2026-12-26); black reads at 18:1 on the one over white, and
+   white at 13:1 on the other over #121212. The class comes and goes in one step and nothing here transitions or animates: rows
    are recycled, and a fade would run from another row's colour to this one's (ADR-0027 P8).
 
    A tint, so a background IMAGE over the Pinned Column's opaque ground, as every tint is
@@ -861,25 +860,25 @@
    and after .ex-lined, so at equal specificity each rule here wins the cell it names. The
    overlays paint above every cell, so no mark hides a selection, the Focus or a band. */
 .ex-cell.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-split, none);
 }
 .ex-row-stripe .ex-pinned.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-tint), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-tint), var(--ex-split, none);
 }
 .ex-row-group .ex-cell.ex-changed {
-    background-image: linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-tint), var(--ex-split, none);
+    background-image: linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-tint), var(--ex-split, none);
 }
 .ex-row-total .ex-cell.ex-changed {
-    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-split, none);
+    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-split, none);
 }
 .ex-cell.ex-state-missing.ex-changed:not(.ex-lined) {
-    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))), var(--ex-row-rule, none), var(--ex-split, none);
+    background-image: var(--ex-tint), linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))), var(--ex-row-rule, none), var(--ex-split, none);
 }
 /* A marked cell with lines paints .ex-lined's layers with the mark among them: one more layer,
    so one more size and position, whole and at the origin as the grounds are. */
 .ex-cell.ex-lined.ex-changed {
     background-image: var(--ex-line-t, none), var(--ex-line-r, none), var(--ex-line-b, none), var(--ex-line-l, none),
-        linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))),
+        linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))),
         var(--ex-tint, none), var(--ex-cover-r, none), var(--ex-cover-b, none),
         linear-gradient(to left, var(--ex-column-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent 0),
         var(--ex-row-rule, none), var(--ex-split, none);
@@ -891,7 +890,7 @@
 .ex-row-total .ex-cell.ex-lined.ex-changed, .ex-cell.ex-lined.ex-state-missing.ex-changed {
     background-image: var(--ex-line-t, none), var(--ex-line-r, none), var(--ex-line-b, none), var(--ex-line-l, none),
         var(--ex-tint, none),
-        linear-gradient(var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent)), var(--ex-change-highlight-background, color-mix(in srgb, Mark 40%, transparent))),
+        linear-gradient(var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22))), var(--ex-change-highlight-background, light-dark(rgba(27, 106, 201, 0.12), rgba(110, 168, 247, 0.22)))),
         var(--ex-cover-r, none), var(--ex-cover-b, none),
         linear-gradient(to left, var(--ex-column-rule-color, transparent) 0 var(--ex-rule-dp, 1px), transparent 0),
         var(--ex-row-rule, none), var(--ex-split, none);

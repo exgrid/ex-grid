@@ -70,9 +70,9 @@ apart across Windows, and the grid has none: Row Identity is a reference
 
 (Q59c) The mark is one colour, whichever way the value moved: `--ex-change-highlight-background`.
 
-- **Its default is a 40% tint of the system colour `Mark`** over the cell's own ground
-  ([ADR-0029](./0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md)). See
-  "Refined while building it" below for why it is a tint and not `Mark` itself.
+- **Its default is a light tint of the family's blue** over the cell's own ground
+  ([ADR-0029](./0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md)). It was a
+  40% tint of the system colour `Mark` until 2026-12-26: see that day's note below.
 - **The MudBlazor Wrapper maps the token onto its palette.**
 - **The forced-colors block restates the mark** in system colours, as it restates every state.
 
@@ -134,6 +134,20 @@ without it:
 CI's repeat of `grid-live.spec.mjs` found it: the unmarked cell beside a mark no longer painted
 nothing. Layer 2 now pins each marked rule's layers. Layer 3 reads a marked cell's layers against
 an unmarked cell of its kind, a Pinned Column's cell included.
+
+*(2026-12-26, decided with the user, who saw the default on the Docs Site's blotter.)* **The default is blue.**
+A blotter whose prices move marks a third of its cells at a time, and in a highlighter's yellow, or the Wrappers'
+amber, the marks were the loudest thing on a screen whose every other colour is a quiet one. It is now
+`rgba(27, 106, 201, 0.12)`, the blue of the family's mark, and `rgba(110, 168, 247, 0.22)` where the page's
+`color-scheme` is dark, since a tint that light all but vanishes there. Black reads at 18:1 on the one over white, and
+white at 13:1 on the other over `#121212`.
+
+- **The Wrappers map the token onto a blue of their palettes**: `info` at 16% in MudBlazor's and MUI's, `blue` in
+  Mantine's. Not the primary, which a theme makes any colour and which is the Selection's there.
+- **What it costs**: the core's Selection is a blue tint too. A Selection keeps its outline and its marked headings, a
+  marked cell inside one is the deeper of the two, and the mark lasts a second.
+- **It is still one token a theme replaces.** `--ex-change-highlight-background: color-mix(in srgb, Mark 40%, transparent)`
+  is the yellow as it was.
 
 ## ExPivot's marks are timed by ExPivot's clock *(2026-10-08)*
 

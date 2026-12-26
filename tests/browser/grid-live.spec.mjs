@@ -251,16 +251,16 @@ for (const chrome of ['builtin', 'mud']) {
         // A Pinned Column's cell keeps its row's rule beneath the mark.
         expect(paint.pinnedMarked, JSON.stringify(paint)).toEqual([markLayer, ...paint.pinnedPlain]);
         if (chrome === 'mud') {
-            // The Wrapper maps the token onto its palette: the warning colour at 25% (ADR-0068). The shipped stylesheet is minified (ADR-0123), which writes 0.25 as .25.
-            expect(paint.token, JSON.stringify(paint)).toMatch(/(^|[^0-9])0?\.25\)$/);
-            expect(markLayer, JSON.stringify(paint)).toContain(', 0.25)');
+            // The Wrapper maps the token onto its palette: the info colour at 16% (ADR-0068). The shipped stylesheet is minified (ADR-0123), which writes 0.16 as .16.
+            expect(paint.token, JSON.stringify(paint)).toMatch(/(^|[^0-9])0?\.16\)$/);
+            expect(markLayer, JSON.stringify(paint)).toContain(', 0.16)');
             // And turns the row's rule on, so the rule the mark keeps is one that shows.
             expect(paint.pinnedPlain[0], JSON.stringify(paint)).toMatch(/^linear-gradient\(to top, (?!rgba\(0, 0, 0, 0\))/);
         } else {
-            // The core's default: a 40% tint of the system colour Mark, never opaque, so the value
+            // The core's default: a 12% tint of the family's blue on a light page, never opaque, so the value
             // reads through it (ADR-0068).
             expect(paint.token).toBe('');
-            expect(markLayer, JSON.stringify(paint)).toMatch(/[/,] 0\.4\)/);
+            expect(markLayer, JSON.stringify(paint)).toContain('rgba(27, 106, 201, 0.12)');
         }
 
         // The live region said nothing while the marks came and went.

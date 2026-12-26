@@ -226,8 +226,9 @@
             when that cell's value last changed, or <code>null</code>. The grid compares nothing itself — it keeps no
             values between renders — so the answer comes from what you know, such as a feed naming the fields that
             changed. Cells that changed within <code>ChangeHighlightDuration</code> (one second by default) are marked
-            in one colour, <code>--ex-change-highlight-background</code>, without animation, and the grid takes the mark
-            away itself. The mark belongs to the row and column, not to the element, so it stays with its row as you scroll.
+            in one colour, a light tint of blue, without animation, and the grid takes the mark away itself. To mark them
+            in another, set the token on the grid's wrapper or your theme's root, as in
+            <code>--ex-change-highlight-background: rgb(255 193 7 / 0.25)</code>. The mark belongs to the row and column, not to the element, so it stays with its row as you scroll.
         </p>
         <p>
             Keep the delegate in a field. It is asked of each cell of a row as the row is sent to the browser, so it
