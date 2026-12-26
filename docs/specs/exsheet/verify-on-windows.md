@@ -19,7 +19,7 @@ Branch: `claude/exsheet-start-8cx3v1`. Commit what you record there, in English,
 - `git clone` the repository and check out `claude/exsheet-start-8cx3v1`.
 - **.NET SDK 10** (`winget install Microsoft.DotNet.SDK.10`). `nix` is not used on Windows; run
   `dotnet` directly, in `dotnet/`, wherever `AGENTS.md` writes `nix develop -c bash -c 'cd dotnet && dotnet …'`.
-- **Node 26.12.1** (the security release of 2026-10-21; `.node-version` names it; 22.23.4 or 24.22.1 also work), then `npm ci` at the repository's root, the npm workspace layer 3 is a member of.
+- **Node**, the version `.node-version` names (or one the `engines` range in the root `package.json` admits), then `npm ci` at the repository's root, the npm workspace layer 3 is a member of.
 - **Google Chrome and Microsoft Edge**, installed normally: the suite drives the installed
   browsers, not downloaded ones (ADR-0026).
 - **Excel desktop (Microsoft 365)**. Record its version and build (File → Account → About Excel),
