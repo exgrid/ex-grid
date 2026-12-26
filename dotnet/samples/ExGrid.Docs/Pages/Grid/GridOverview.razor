@@ -30,6 +30,12 @@
             <code>MudExGridPaper</code> handle their own roots.
         </p>
         <p>
+            In TypeScript, <code>createGrid(element, options)</code> takes the element over: the grid writes its
+            <code>class</code> and its inline <code>style</code> whole, so what stood in them before is gone, and
+            <code>destroy()</code> does not put it back. Give the grid an element of its own, and put a margin, a width or
+            a class of yours on the one around it.
+        </p>
+        <p>
             Narrowing keeps the columns, their widths, their order and Density. Scroll horizontally
             to reach the rest. Pinning is temporarily suspended when it leaves less than 40 pixels
             for scrolling, then restored on widening without changing saved View State. Columns

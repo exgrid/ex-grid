@@ -143,6 +143,9 @@ public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool H
 
     /// <summary>Whether its lines take their colour from a column and none is drawn in its own (ADR-0949), whose swatch has none either: it would be read as a value of the key.</summary>
     public bool ByColour { get; init; }
+
+    /// <summary>Whether it is of marks nothing joins, whose swatch is the marker alone: Observations (ADR-0290), unless their Interpolated curve shares the entry (ADR-0257).</summary>
+    public bool Unjoined { get; init; }
 }
 
 /// <summary>What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751).</summary>

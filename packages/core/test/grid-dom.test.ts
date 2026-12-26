@@ -157,6 +157,22 @@ describe('createGrid', () => {
         expect(staying.filter(row => removed.includes(row))).toEqual([]);
     });
 
+    it('ADR-0350 §16: a grid drawn on the root of one destroyed writes the root\'s style and class again, as React\'s StrictMode asks', async () => {
+        const root = document.body.appendChild(document.createElement('div'));
+        const drawn = async (): Promise<readonly (string | null)[]> => {
+            const view = new GridView(root, { columns, rows: trades(3), viewportWidth: 300, viewportHeight: 200 }, new Told());
+            await painted();
+            const shown = [root.getAttribute('style'), root.getAttribute('class')];
+            view.destroy();
+            expect([root.getAttribute('style'), root.getAttribute('class')], 'and takes both away as it goes').toEqual([null, null]);
+            return shown;
+        };
+        const first = await drawn();
+        expect(first[0]).toContain('--ex-row-height: ');
+        expect(await drawn()).toEqual(first);
+        root.remove();
+    });
+
     it('ADR-0018 MEM-4: destroying the grid removes every listener on its root and its Input Root, and stops every report it asked for', async () => {
         const inputRoot = document.createElement('div');
         inputRoot.setAttribute('data-ex-input-root', '');

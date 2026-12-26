@@ -20,7 +20,7 @@ const PANEL = {
         selectAll: (panel) => panel.locator('.ex-select-all'),
         entry: (panel, name) => panel.getByRole('checkbox', { name, exact: true }),
         search: (panel) => panel.locator('input[type=search]'),
-        greaterThan: (page, panel) => panel.locator('select').first().selectOption('GreaterThan'),
+        greaterThan: (page, panel) => panel.locator('select').first().selectOption('greaterThan'),
         operand: (panel) => panel.locator('input:not([type])'),
         apply: (panel) => panel.locator('.ex-popover-actions button', { hasText: 'OK' }),
         cancel: (panel) => panel.locator('.ex-popover-actions button', { hasText: 'Cancel' }),

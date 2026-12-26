@@ -537,6 +537,8 @@ ExChart.Engine.LegendEntry.Paired.get -> bool
 ExChart.Engine.LegendEntry.Paired.init -> void
 ExChart.Engine.LegendEntry.Stacked.get -> bool
 ExChart.Engine.LegendEntry.Stacked.init -> void
+ExChart.Engine.LegendEntry.Unjoined.get -> bool
+ExChart.Engine.LegendEntry.Unjoined.init -> void
 ExChart.Engine.MapDrawing
 ExChart.Engine.MapDrawing.<Clone>$() -> ExChart.Engine.MapDrawing!
 ExChart.Engine.MapDrawing.Centre.get -> double?

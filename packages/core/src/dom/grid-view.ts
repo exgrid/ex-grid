@@ -27,7 +27,7 @@ import { FormulaBar } from './formula-bar';
 import { RowAppearances } from '../paint/row-appearances';
 import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
 import { ReferenceOutlines } from './reference-outlines';
-import { writeStyle } from './own-styles';
+import { writeAttribute, writeStyle } from './own-styles';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import type { GridViewRead, ViewPlace, GridOptions } from './grid-options';
 import { noPinnedRows, headerRowsOf, bandHeightPxOf, takenOptions, type TakenOptions, type OptionsTaker } from './taken-options';
@@ -587,7 +587,8 @@ export class GridView<Row> implements GridHost<Row> {
         for (const name of ['tabindex', 'dir', 'id', 'role', 'aria-multiselectable', 'data-ex-reveal', 'data-ex-follow',
             'data-ex-follow-focus', 'aria-activedescendant', 'data-ex-settled', 'class', 'style', 'aria-rowcount', 'aria-colcount',
             'data-ex-focus-visible', 'data-ex-pending-commit']) {
-            this.root.removeAttribute(name);
+            // The style through what remembers it as written: another grid may be drawn on this root, with the same one.
+            writeAttribute(this.root, name, undefined);
         }
         if (failed !== undefined) throw failed.error;
     }

@@ -75,7 +75,7 @@ async function openNotionalPanel(page) {
 // dressed as MudBlazor's, which draws no Inner Popup (ADR-0410, note of 2026-10-28).
 const CONDITION = {
     builtin: {
-        choose: (page, panel) => panel.locator('select').first().selectOption('GreaterThan'),
+        choose: (page, panel) => panel.locator('select').first().selectOption('greaterThan'),
         operand: (panel) => panel.locator('input:not([type])'),
         apply: (panel) => panel.locator('button', { hasText: 'OK' }),
     },
