@@ -82,7 +82,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
             ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
-    parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
+    parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${scene.logarithmicX ? 'logarithmic, ' : ''}${shownRange(axis, scene)}.`);
     // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
     parts.push(...new Set(scene.panels.flatMap(p => p.referenceLines.filter(l => l.axis === 'positions').map(l => `${l.says}.`))));
     const events = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
@@ -102,7 +102,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
                 const ofShares = panel.volumeOf === null && definition.series.some(s => s.panel === panel.name && s.axis === v.side && s.share);
                 const [from, to] = ofShares ? [Math.max(v.min, v.backToBack ? -1 : 0), Math.min(v.max, 1)] : [v.min, v.max];
                 const without = v.leftOut.map(b => range(b.from, b.to, v.formatCode)).join(' and ');
-                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${v.backToBack ? lengths(from, to, v.formatCode) : range(from, to, v.formatCode)}${without === '' ? '' : `, leaving out ${without}`}.`);
+                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${v.logarithmic ? 'logarithmic, ' : ''}${v.backToBack ? lengths(from, to, v.formatCode) : range(from, to, v.formatCode)}${without === '' ? '' : `, leaving out ${without}`}.`);
             }
         }
         for (const line of panel.referenceLines.filter(l => l.axis !== 'positions')) {

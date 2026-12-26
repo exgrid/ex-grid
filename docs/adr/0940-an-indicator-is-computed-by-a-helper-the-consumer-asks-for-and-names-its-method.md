@@ -110,3 +110,5 @@ an AI asked for names its methods as any other. The spec holds no figure of the 
 
 An indicator of an indicator (an average of an RSI) by the helper: today a Consumer hands its points to a Level and asks for that. Indicators through a Chart Source,
 computed where the data lives.
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* an indicator also hands over the scale of its own panel, which is proportional whatever the price stands on.

@@ -27,6 +27,7 @@ public static class IndexIndicators
         {
             ReferenceLines = [.. shown.SelectMany(i => i.ReferenceLines)],
             PanelHeights = shown.SelectMany(i => i.PanelHeights).ToDictionary(),
+            PanelScales = shown.SelectMany(i => i.PanelScales).ToDictionary(),
             // What lies over the index keeps its colour, whichever of the others are chosen.
             FirstKeys = [Index.EffectiveKeys, .. All.SelectMany(i => i.Series).Where(s => s.Panel == Index.Panel).Select(s => s.EffectiveKeys)],
         };

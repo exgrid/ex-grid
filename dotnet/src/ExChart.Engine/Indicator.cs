@@ -12,7 +12,7 @@ namespace ExChart.Engine;
 public sealed class Indicator
 {
     private Indicator(string name, IReadOnlyList<ChartSeries> series, IReadOnlyList<ReferenceLine> referenceLines, IReadOnlyDictionary<string, double> panelHeights, string note) =>
-        (Name, Series, ReferenceLines, PanelHeights, Note) = (name, series, referenceLines, panelHeights, note);
+        (Name, Series, ReferenceLines, PanelHeights, PanelScales, Note) = (name, series, referenceLines, panelHeights, panelHeights.ToDictionary(p => p.Key, _ => AxisScale.Proportional), note);
 
     /// <summary>Its method and what it is computed over, as a dealer writes it: <c>SMA 20</c>, <c>MACD 12, 26, 9</c>.</summary>
     public string Name { get; }
@@ -25,6 +25,9 @@ public sealed class Indicator
 
     /// <summary>How high its panel stands against the price's, by the panel's name; none for one drawn over the series.</summary>
     public IReadOnlyDictionary<string, double> PanelHeights { get; }
+
+    /// <summary>That its panel is proportional whatever the price's axis is, by the panel's name (ADR-0964); none for one drawn over the series.</summary>
+    public IReadOnlyDictionary<string, AxisScale> PanelScales { get; }
 
     /// <summary>How it was computed and where it has no value, in one line of the chart's Notes.</summary>
     public string Note { get; }

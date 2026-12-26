@@ -35,3 +35,5 @@ held is handed to the block drawn in its place, or, where that takes none, to th
 the built-in toolbar, never to the page's body, as ADR-0271's note of the same day does for the legend.
 
 *(2026-12-25: a surface seen flat is said as "a contour map", with the values of its lines: "Its lines are at 9.5, 10, 10.5 and 11." ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)). Its table is the surface's.)*
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* the summary says which axes are logarithmic: "Left axis, logarithmic, 10 to 1000."

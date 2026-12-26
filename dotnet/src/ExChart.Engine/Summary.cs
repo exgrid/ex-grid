@@ -35,7 +35,7 @@ public static class ChartSummary
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
-        parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {Across(axis, scene)}.");
+        parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {(scene.LogarithmicX ? "logarithmic, " : "")}{Across(axis, scene)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
         if (EventMarks.Summary(definition, scene.EventStrip) is { } events) parts.Add(events);
@@ -55,7 +55,7 @@ public static class ChartSummary
                 var ofShares = panel.VolumeOf is null && definition.Series.Any(s => s.Panel == panel.Name && s.Axis == v.Side && s.Share);
                 var (from, to) = ofShares ? (Math.Max(v.Min, v.BackToBack ? -1 : 0), Math.Min(v.Max, 1)) : (v.Min, v.Max);
                 var without = string.Join(" and ", v.LeftOut.Select(b => TickWriting.Range(b.From, b.To, v.FormatCode)));
-                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {(v.BackToBack ? Lengths(from, to, v.FormatCode) : TickWriting.Range(from, to, v.FormatCode))}{(without.Length == 0 ? "" : $", leaving out {without}")}.");
+                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {(v.Logarithmic ? "logarithmic, " : "")}{(v.BackToBack ? Lengths(from, to, v.FormatCode) : TickWriting.Range(from, to, v.FormatCode))}{(without.Length == 0 ? "" : $", leaving out {without}")}.");
             }
             foreach (var line in panel.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions))
                 parts.Add($"{named}{line.Says}.");

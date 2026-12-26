@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskShapes.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskShapes.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs", "Examples/Chart/FortyYears.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -92,6 +92,19 @@
             Without a <code>box</code> one is chosen from the data, and <strong>the answer says which</strong>, so the model can tell its reader. Bricks and columns pack
             the axis by themselves. Indicators beside them are refused, since a brick has no place for a value a day; beside averaged candles they are computed of
             the prices themselves, and the notes say that too.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Prices read by their ratios">
+        <p>
+            Asked how an index grew over forty years, a model writes <code>"yScale": "logarithmic"</code> at the top of the spec (ADR-0964), and equal heights are
+            <a href="exchart/panels#prices-on-a-logarithmic-axis">equal ratios</a>. Each panel takes it that can: what was traded, which is drawn from zero, stays proportional, and so does the panel of an
+            indicator. <strong>The answer says which axes are logarithmic</strong>, and names the value that kept one from being so, since the model has not seen it. Where no panel could take the
+            scale, whatever the values are, the spec is refused by the series that is drawn from zero.
+        </p>
+        <p>
+            <code>"panelScales": {"Spread": "proportional"}</code> says it of one panel, and <code>"panelHeights": {"Traded": 0.4}</code> how high one stands against the others. The panel of the series that name
+            none is <code>""</code>. The "Forty years by their ratios" button above loads both.
         </p>
     </DocsSection>
 

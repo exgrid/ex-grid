@@ -233,6 +233,8 @@ export interface WireDefinition {
     readonly eventMarks: readonly WireEventMark[];
     readonly stackLabels: Required<PointLabels> | null;
     readonly panelHeights: Readonly<Record<string, number>>;
+    readonly panelScales: Readonly<Record<string, AxisScale>>;
+    readonly yScale: AxisScale | null;
     readonly round: RoundShape | null;
     readonly firstKeys: readonly NonNullable<WireSeries['keys']>[];
     readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
@@ -656,6 +658,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         eventMarks: wire.eventMarks.map(eventMark),
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
         panelHeights: wire.panelHeights,
+        panelScales: wire.panelScales, ...(wire.yScale === null ? {} : { yScale: wire.yScale }),
         ...(wire.round === null ? {} : { round: wire.round }),
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
         ...(wire.profiles === null ? {} : { profiles: profileDrawing(wire.profiles) }),

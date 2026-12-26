@@ -174,6 +174,14 @@ internal static class ChartWire
         foreach (var (name, height) in definition.PanelHeights)
             w.WriteNumber(name, height);
         w.WriteEndObject();
+        w.WriteStartObject("panelScales");
+        foreach (var (name, scale) in definition.PanelScales)
+            w.WriteString(name, Camel(scale));
+        w.WriteEndObject();
+        if (definition.YScale is { } yScale)
+            w.WriteString("yScale", Camel(yScale));
+        else
+            w.WriteNull("yScale");
         if (definition.Round is { } round)
             w.WriteString("round", Camel(round));
         else

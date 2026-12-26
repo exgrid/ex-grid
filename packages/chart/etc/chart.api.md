@@ -90,7 +90,7 @@ export interface Box {
 }
 
 // @public
-export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options?: SceneOptions): ChartScene;
+export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, asked?: SceneOptions): ChartScene;
 
 // @public
 export type CandlePeriod = 'row' | 'minute' | 'fiveMinutes' | 'fifteenMinutes' | 'halfHour' | 'hour' | 'fourHours' | 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -206,6 +206,7 @@ export class ChartDefinition {
     get nodes(): Required<NodeDrawing> | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
+    get panelScales(): Readonly<Record<string, AxisScale>>;
     get parts(): Required<PartDrawing> | undefined;
     get polar(): PolarDrawing | undefined;
     get profiles(): Required<ProfileDrawing> | undefined;
@@ -225,6 +226,7 @@ export class ChartDefinition {
     withSeries(series: readonly ChartSeriesOptions[]): ChartDefinition;
     // @internal
     withWhole(whole: ChartDefinition): ChartDefinition;
+    get yScale(): AxisScale | undefined;
 }
 
 // @public
@@ -240,6 +242,7 @@ export interface ChartDefinitionOptions {
     readonly nodes?: NodeDrawing;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
+    readonly panelScales?: Readonly<Record<string, AxisScale>>;
     readonly parts?: PartDrawing;
     readonly polar?: PolarDrawing;
     readonly profiles?: ProfileDrawing;
@@ -250,6 +253,7 @@ export interface ChartDefinitionOptions {
     readonly stages?: StageDrawing;
     readonly tasks?: TaskDrawing;
     readonly whole?: ChartDefinition;
+    readonly yScale?: AxisScale;
 }
 
 // @public
@@ -1287,6 +1291,7 @@ export interface Indicator {
     readonly name: string;
     readonly note: string;
     readonly panelHeights: Readonly<Record<string, number>>;
+    readonly panelScales: Readonly<Record<string, AxisScale>>;
     readonly referenceLines: readonly ReferenceLine[];
     readonly series: readonly ChartSeriesOptions[];
 }

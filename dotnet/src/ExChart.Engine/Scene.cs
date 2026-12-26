@@ -423,6 +423,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         view ??= ChartView.All;
         style ??= AxisStyle.Default;
         legend ??= LegendPlacement.Default;
+        // The declared scale is the view's where the page hands none beside it (ADR-0964). A view's Proportional is the reader's word, which no declaration outranks.
+        if (view.YScale is null && definition.YScale == AxisScale.Logarithmic)
+            view = view with { YScale = AxisScale.Logarithmic };
         if (definition.Round is { } shape)
             return RoundScene(definition, shape, metrics, view, legend);
         if (definition.HeatMap is { } heat)
@@ -481,16 +484,21 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             notes.Add($"The axis {way} stays proportional: '{bounded.Name}' has a bound of {Alone(LowBound(bounded.XInterval)!.Value.Bound)} in its {bounded.XInterval!.Meaning} at {axis.Write(LowBound(bounded.XInterval)!.Value.X)}, which a logarithmic axis cannot place.");
         else if (view.Scale == AxisScale.Logarithmic && !logX)
             notes.Add(NotLogarithmic(visible.FirstOrDefault(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null), way, axis.Values != AxisValues.Numbers));
-        var logY = view.YScale == AxisScale.Logarithmic;
-        if (logY && (LogarithmicRefusal(visible, axis, from, to, framed.DevicePixels) ?? ReferenceBelowZero(definition.ReferenceLines, visible, axis.Down)) is { } refusal)
-        {
-            notes.Add(refusal);
-            logY = false;
-        }
 
         // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps
         // its legend and can show them again.
         var panelNames = definition.Series.Select(s => s.Panel).Distinct().ToList();
+        string WhereIn(string name) => panelNames.Count > 1 && name.Length > 0 ? $"{name}: " : "";
+        string NoteIn(string name, string note) => WhereIn(name) is { Length: > 0 } where ? $"{where}{char.ToLowerInvariant(note[0])}{note[1..]}" : note;
+        // Each panel has its own answer to a logarithmic scale, so prices take it over a panel that cannot (ADR-0964).
+        var logarithmicPanels = new HashSet<string>();
+        foreach (var name in panelNames.Where(n => view.YScale != AxisScale.Proportional && (definition.PanelScales.TryGetValue(n, out var own) ? own : view.YScale) == AxisScale.Logarithmic))
+        {
+            if ((LogarithmicRefusal(visible.Where(s => s.Panel == name), visible, axis, from, to, framed.DevicePixels) ?? ReferenceBelowZero(definition.ReferenceLines.Where(l => l.OwnPanel == name), visible, axis.Down)) is { } refusal)
+                notes.Add(NoteIn(name, refusal));
+            else
+                logarithmicPanels.Add(name);
+        }
         // A visible Price Range with a volume column gets a panel of its own below its panel (ADR-0300).
         var specs = new List<(string Name, ChartSeries? VolumeOf)>();
         foreach (var name in panelNames)
@@ -727,7 +735,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                     .Concat(stacks.Where(stack => stack.Members[0].Axis == side).SelectMany(stack => Rooms(TotalLabelsOf(stack, _ => true), lh / 5))).ToList();
             }
             (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken) Axes(int count) =>
-                VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, axis.BinWidth is not null, count,
+                VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logarithmicPanels.Contains(name), view.YFrom, view.YTo, axis.Down, axis.BinWidth is not null, count,
                     side => TickWriting.SharedCode(definition.Series, name, side), Headroom,
                 side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values),
                     side => definition.AxisBreaks.Where(b => b.Axis == side && b.Panel == name).ToList(), lh * 1.25);
@@ -737,9 +745,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 notes.Add(panelNames.Count > 1 && name.Length > 0
                     ? $"{name}: the left and right axes put zero at different {apart}."
                     : $"The left and right axes put zero at different {apart}.");
-            var where = panelNames.Count > 1 && name.Length > 0 ? $"{name}: " : "";
+            var where = WhereIn(name);
             notes.AddRange(Engine.AxisBreaks.Notes(new[] { left, right }.OfType<VerticalAxis>(), unbroken, ValuesAxis(axis.Down), axis.Down)
-                .Select(note => where.Length == 0 ? note : $"{where}{char.ToLowerInvariant(note[0])}{note[1..]}"));
+                .Select(note => NoteIn(name, note)));
             var laid = barLayouts.GetValueOrDefault(name);
             var totals = new List<PlacedTotal>();
             if (laid is not null)
@@ -1454,10 +1462,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A vertical log axis is refused, by name, by a series with a value at or below zero, or one that
     // always reaches zero (ADR-0290). A value is never dropped to make the axis fit.
-    private static string? LogarithmicRefusal(List<ChartSeries> visible, ChartAxis axis, double from, double to, int devicePixels)
+    private static string? LogarithmicRefusal(IEnumerable<ChartSeries> members, List<ChartSeries> visible, ChartAxis axis, double from, double to, int devicePixels)
     {
         var upright = ValuesAxis(axis.Down);
-        foreach (var s in visible)
+        foreach (var s in members)
         {
             if (s.Kind == SeriesKind.AmountPerPeriod)
                 return $"{upright} stays proportional: '{s.Name}' is an Amount per period, which is drawn from zero.";
@@ -2061,7 +2069,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     // A Reference Line at zero or below, which a logarithmic axis that must reach it cannot place (ADR-0814).
-    private static string? ReferenceBelowZero(IReadOnlyList<ReferenceLine> lines, List<ChartSeries> visible, bool down)
+    private static string? ReferenceBelowZero(IEnumerable<ReferenceLine> lines, List<ChartSeries> visible, bool down)
     {
         foreach (var line in lines.Where(l => l.Axis != ReferenceAxis.Positions && l.Reach && visible.Any(s => s.Panel == l.OwnPanel && s.Axis == Engine.ReferenceLines.Side(l))))
             foreach (var value in Engine.ReferenceLines.Values(line).Where(v => !(v > 0)))

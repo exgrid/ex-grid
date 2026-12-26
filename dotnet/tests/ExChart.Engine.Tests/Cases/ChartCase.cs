@@ -412,7 +412,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "tasks", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "yScale", "panelScales", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "tasks", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -468,6 +468,10 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             definition = definition with { Nodes = NodesDrawn(nodes) };
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
+        if (e.TryGetProperty("yScale", out var yScale))
+            definition = definition with { YScale = Enum<AxisScale>(yScale) };
+        if (e.TryGetProperty("panelScales", out var scales))
+            definition = definition with { PanelScales = scales.EnumerateObject().ToDictionary(p => p.Name, p => Enum<AxisScale>(p.Value)) };
         if (e.TryGetProperty("panelHeights", out var heights))
             definition = definition with { PanelHeights = heights.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()) };
         // What came afterwards, one update after another (ADR-0938).
