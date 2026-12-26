@@ -56,18 +56,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 12:05:56 |
+| Generated on: | 12/26/2026 - 12:49:57 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2302 |
 | Files: | 840 |
-| **Line coverage:** | 90.5% (128704 of 142078) |
-| Covered lines: | 128704 |
-| Uncovered lines: | 13374 |
+| **Line coverage:** | 90.5% (128703 of 142078) |
+| Covered lines: | 128703 |
+| Uncovered lines: | 13375 |
 | Coverable lines: | 142078 |
 | Total lines: | 194884 |
-| **Branch coverage:** | 86% (95996 of 111599) |
-| Covered branches: | 95996 |
+| **Branch coverage:** | 86% (95992 of 111599) |
+| Covered branches: | 95992 |
 | Total branches: | 111599 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -1490,7 +1490,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Xlsx.DecimalCells|100%|100%|
 |ExGrid.Data.Xlsx.DifferentialFormatRead|100%||
 |ExGrid.Data.Xlsx.DoubleCells|100%||
-|ExGrid.Data.Xlsx.EncryptedWorkbook|94.7%|82%|
+|ExGrid.Data.Xlsx.EncryptedWorkbook|94.7%|81.4%|
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileCipher|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.AgileInfo|100%||
 |ExGrid.Data.Xlsx.EncryptedWorkbook.Info|0%||
@@ -1856,7 +1856,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
+|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
@@ -2254,7 +2254,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
