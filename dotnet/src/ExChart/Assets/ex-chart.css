@@ -383,6 +383,17 @@
 .ex-chart-polar-name { fill: var(--_ex-chart-text); }
 .ex-chart-polar-scale { fill: var(--_ex-chart-muted); stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; font-variant-numeric: tabular-nums; }
 
+/* Names on a map (ADR-0961): the ground pale and of no colour of the scale, a region in the colour of its band, hatched where it has no value and
+   with a border of its own, for a value about the middle of the scale is as pale as the sea; a disc with a rim of it, so that those that overlap are told apart; and names on their regions in the ink of a heat map's cells, or beside their discs on a halo. */
+.ex-chart-map-land, .ex-chart-map-region { fill: color-mix(in srgb, var(--_ex-chart-text) 9%, var(--_ex-chart-background)); fill-rule: evenodd; stroke: var(--_ex-chart-background); stroke-width: 0.75; stroke-linejoin: round; }
+.ex-chart-map-border { fill: none; stroke: var(--_ex-chart-background); stroke-width: 0.75; stroke-linejoin: round; }
+.ex-chart-map-region, .ex-chart-map-regions .ex-chart-map-border { stroke: color-mix(in srgb, var(--_ex-chart-text) 45%, var(--_ex-chart-background)); }
+.ex-chart-map-cut { stroke: none; }
+.ex-chart-map-missing { fill: none; stroke: var(--_ex-chart-muted); stroke-width: 1; }
+.ex-chart-map-disc { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 1; }
+.ex-chart-map-hollow { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-text); }
+.ex-chart-map-name { fill: var(--_ex-chart-text); stroke: color-mix(in srgb, var(--_ex-chart-background) 86%, transparent); stroke-width: 3.5; stroke-linejoin: round; paint-order: stroke; }
+
 /* Nodes that Edges join (ADR-0954): a pale box with a strong rim, so that its text reads as the page's does, or a dot; a ring is one without a value. The Edges are
    grey and under them: they are of no series. */
 .ex-chart-node-edge { fill: none; stroke: var(--_ex-chart-muted); stroke-width: 1; stroke-linecap: square; }
@@ -399,7 +410,7 @@
 .ex-chart-node-name { font-weight: 600; }
 .ex-chart-node-value { font-variant-numeric: tabular-nums; }
 /* On a halo of the page's own colour: a line may run under a name that stands beside its dot. */
-.ex-chart-node-beside { stroke: color-mix(in srgb, var(--_ex-chart-background) 86%, transparent); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.ex-chart-node-beside { stroke: color-mix(in srgb, var(--_ex-chart-background) 86%, transparent); stroke-width: 3.5; stroke-linejoin: round; paint-order: stroke; }
 
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */

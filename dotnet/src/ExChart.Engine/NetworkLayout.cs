@@ -375,7 +375,7 @@ internal static class NetworkLayout
                 var free = ways.Select(way => (Way: way, Room: NodeLayout.RoomOf(way, width, lh))).Where(w => NodeLayout.IsWithin(w.Room, box) && among.IsFree(w.Room)).ToList();
                 if (free.Count == 0)
                     continue;
-                var chosen = free.MinBy(w => lines.Count(e => Crosses(e.From, e.To, w.Room)));
+                var chosen = free.MinBy(w => lines.Count(e => NodeLayout.Crosses(e.From, e.To, w.Room)));
                 among.Add(chosen.Room);
                 into[n.Node] = chosen.Way;
             }
@@ -408,26 +408,5 @@ internal static class NetworkLayout
             said.Add(at);
         }
         return (names, said);
-    }
-
-    // Whether a stretch of a line comes into a box.
-    private static bool Crosses(NodePlace a, NodePlace b, Box box)
-    {
-        // Nearly every line is wholly to one side.
-        if ((a.X <= box.X && b.X <= box.X) || (a.X >= box.X + box.Width && b.X >= box.X + box.Width) || (a.Y <= box.Y && b.Y <= box.Y) || (a.Y >= box.Y + box.Height && b.Y >= box.Y + box.Height))
-            return false;
-        var (from, to) = (0.0, 1.0);
-        foreach (var (start, way, low, high) in new[] { (a.X, b.X - a.X, box.X, box.X + box.Width), (a.Y, b.Y - a.Y, box.Y, box.Y + box.Height) })
-        {
-            if (way == 0)
-            {
-                if (start <= low || start >= high)
-                    return false;
-                continue;
-            }
-            var (one, other) = ((low - start) / way, (high - start) / way);
-            (from, to) = (Math.Max(from, Math.Min(one, other)), Math.Min(to, Math.Max(one, other)));
-        }
-        return from < to;
     }
 }

@@ -449,6 +449,21 @@ public static class ChartReadings
         return new ChartReading(definition.Axis.LabelName(own.Position), shown.ToEquatableList(), lines.Count - shown.Count) { Totals = totals };
     }
 
+    /// <summary>What the tooltip says over a name on a map (ADR-0961): every series shown there.</summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="index">The name by its place among those drawn.</param>
+    public static ChartReading OfMap(ChartDefinition definition, ChartScene scene, int index)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Map ?? throw new ArgumentOutOfRangeException(nameof(index), index, "The scene has no map.");
+        var own = placed.Names[index];
+        var (lines, _) = HeldAt(definition, scene, own.Position, scene.Panels[0]);
+        return new ChartReading(definition.Axis.LabelName(own.Position),
+            lines.Select(l => l.Kind == SeriesKind.Level ? l with { Cell = new ReadingCell(own.Band, placed.Diverging) } : l).ToEquatableList(), 0);
+    }
+
     // How many names a reading says of those an Edge joins a Node to.
     private const int MostJoined = 3;
 

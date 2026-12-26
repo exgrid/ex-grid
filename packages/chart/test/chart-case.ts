@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
+    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, MapDrawing, MapOutline, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMap, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -43,6 +43,7 @@ import { Temporal } from 'temporal-polyfill';
 import { chartDataOf, type ChartData } from '../src/chart-data';
 import { ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type ChartSpecReading } from '../src/spec';
 import { thinChartData, type ChartSource, type ChartSourceAnswer, type ChartSourceQuery } from '../src/chart-source';
+import { mapOutlines } from '../src/map-outlines';
 import type { AxisValues, ChartPeriod, ChartPeriodChoice } from '../src/model';
 import { answerChartSpec } from '../src/spec-answer';
 
@@ -350,6 +351,10 @@ export class ChartCase {
                     // What every series is at the first name, and then at the next (ADR-0960).
                     return readingOfPolar(d, laid, metrics(a['metrics']), whole(allow(at, 'at', ['spoke'])['spoke'], 'spoke'));
                 }
+                if (isObject(at) && at['mapName'] !== undefined) {
+                    // A name by its place among those that stand on the map (ADR-0961).
+                    return readingOfMap(d, laid, whole(allow(at, 'at', ['mapName'])['mapName'], 'mapName'));
+                }
                 if (isObject(at) && at['node'] !== undefined) {
                     // The Nodes one after another, and then the Edges drawn between them (ADR-0954).
                     return readingOfNode(d, laid, whole(allow(at, 'at', ['node'])['node'], 'node'));
@@ -593,7 +598,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'map', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -615,6 +620,7 @@ export class ChartCase {
             ...optionalPart('nodes', optional(d, 'nodes', nodesDrawn)),
             ...optionalPart('gauge', optional(d, 'gauge', gaugeDrawn)),
             ...optionalPart('polar', optional(d, 'polar', polarDrawn)),
+            ...optionalPart('map', optional(d, 'map', mapDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -1334,6 +1340,37 @@ function polarDrawn(given: Json): PolarDrawing {
         ...optionalPart('from', optional(g, 'from', number)),
         ...optionalPart('to', optional(g, 'to', number)),
     };
+}
+
+// The outlines and the places of a map, what it shows and what its colours diverge from (ADR-0961).
+function mapDrawn(given: Json): MapDrawing {
+    const m = allow(given, 'map', ['outlines', 'places', 'centre', 'title', 'extent']);
+    return {
+        ...optionalPart('outlines', optional(m, 'outlines', outlinesOf)),
+        ...optionalPart('places', optional(m, 'places', v => list(v, 'places').map(p => {
+            const place = allow(p, 'a place', ['name', 'longitude', 'latitude']);
+            return { name: string(place['name'], 'name'), longitude: number(place['longitude']), latitude: number(place['latitude']) };
+        }))),
+        ...optionalPart('centre', optional(m, 'centre', number)),
+        ...optionalPart('title', optional(m, 'title', v => string(v, 'title'))),
+        ...optionalPart('extent', optional(m, 'extent', v => {
+            const extent = allow(v, 'extent', ['west', 'south', 'east', 'north']);
+            return { west: number(extent['west']), south: number(extent['south']), east: number(extent['east']), north: number(extent['north']) };
+        })),
+    };
+}
+
+// Outlines as they are, or read from a GeoJSON file: its text, or what it holds.
+function outlinesOf(given: Json): readonly MapOutline[] {
+    if (!isObject(given)) {
+        return list(given, 'outlines').map(o => {
+            const outline = allow(o, 'an outline', ['name', 'rings']);
+            return { name: string(outline['name'], 'name'), rings: list(outline['rings'], 'rings').map(ring => list(ring, 'a ring').map(number)) };
+        });
+    }
+    const file = allow(given, 'outlines', ['geoJson', 'name']);
+    const content = typeof file['geoJson'] === 'string' ? file['geoJson'] : JSON.stringify(file['geoJson']);
+    return mapOutlines(content, optional(file, 'name', v => string(v, 'name')));
 }
 
 // How Nodes are drawn, and the Edges that join them, each by the keys of its ends and what it says (ADR-0954).

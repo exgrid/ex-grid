@@ -226,6 +226,12 @@ whose round numbers are **rings**. Its Levels are shapes, one a series, which is
 ([ADR-0960](./docs/adr/0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md)).
 _Avoid_: spider chart, web chart, rose (its slices widen, and bars here do not), a kind of series (it is how one is drawn), an axis a name (columns of different units are Profiles)
 
+**Map Chart**:
+A way to draw a chart whose names stand on a map: each at the **Map Outline** of exactly its name, the borders of a region, or at the **Map Place** of its name, a longitude and a latitude,
+both handed in by the Consumer. Its Level colours the region on one scale, and its Amount is a disc whose area is its value. What the chart has no name for is **ground**, drawn pale and read by nothing
+([ADR-0961](./docs/adr/0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md)).
+_Avoid_: choropleth and bubble map in the API (the Series Kind says which it is), geo chart, base map, topology, marker, a kind of series (it is how one is drawn), background for the ground (that is the page's)
+
 **Node**:
 A Series Kind for things that are known by their names and joined to one another: people, companies, counterparties. A Node may have a second line and a value of
 its own, and stands at no position: the chart finds its place, the same one for the same data. What joins two of them is an **Edge**, of whichever series they are,

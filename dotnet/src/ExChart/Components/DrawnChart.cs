@@ -8,6 +8,9 @@ internal abstract class Drawn
     /// <summary>All of it, as JSON.</summary>
     public abstract string Whole { get; }
 
+    /// <summary>The outlines of the map it is on, which cross beside it and not again for the next one on the same map (ADR-0961); null where it is on none.</summary>
+    public virtual IReadOnlyList<MapOutline>? Outlines => null;
+
     /// <summary>What came since <paramref name="held"/>, which the browser has, as JSON; null where it is sent whole.</summary>
     public virtual string? Since(Drawn held) => null;
 }
@@ -55,6 +58,9 @@ internal sealed class DrawnChart : Drawn
 
     /// <inheritdoc />
     public override string Whole => _whole ??= ChartWire.Definition(Definition, Held);
+
+    /// <inheritdoc />
+    public override IReadOnlyList<MapOutline>? Outlines => Definition.Map is { Outlines: { Count: > 0 } outlines } ? outlines : null;
 
     // What this one holds and no other of its run, which may have gone on.
     private ChartHeld Held => ChartHeld.Of(Definition, _run.Held.Written)

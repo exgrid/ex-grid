@@ -80,6 +80,12 @@ public sealed record ChartSpecReading
     public ChartPeriod? Shows { get; init; }
 
     /// <summary>
+    /// Where a name of the chart is on no region and at no place of its map (ADR-0961), what the map calls others, said to whoever wrote the spec: the one meant is often
+    /// among them. Nothing where every name is there, or the chart is no map.
+    /// </summary>
+    public IReadOnlyList<string> OtherNamesInWords() => _definition is { Map: { } map } definition ? Maps.OtherNames(definition.Axis, map).ToList() : [];
+
+    /// <summary>
     /// The period the chart opens at, the buttons over it (ADR-0939) and the Navigator under it (ADR-0934), said to whoever wrote the spec: the days the period
     /// comes to, and which buttons the data are too short for. None where the axis says none of them.
     /// </summary>
@@ -192,7 +198,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -241,6 +247,12 @@ public static class ChartSpec
     internal static readonly string[] PolarAxisKeys = ["values", "title", "order"];
     internal static readonly string[] PolarSeriesKeys = ["id", "name", "kind", "data", "x", "y", "split", "stack", "sum", "noRow", "colourAs", "key", "format"];
     internal static readonly string[] PolarKeys = ["fill", "from", "to"];
+    internal static readonly string[] MapRootKeys = ["version", "title", "axis", "series", "map", "notes"];
+    internal static readonly string[] MapAxisKeys = ["values", "title", "order"];
+    internal static readonly string[] MapSeriesKeys = ["id", "name", "kind", "data", "x", "y", "noRow", "colourAs", "key", "format"];
+    internal static readonly string[] MapKeys = ["outlines", "places", "centre", "title", "extent"];
+    internal static readonly string[] OutlineTableKeys = ["data", "name", "shape"];
+    internal static readonly string[] PlaceTableKeys = ["data", "name", "longitude", "latitude"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -338,11 +350,12 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : scene.Gauge is { } gauge ? DialsSaid(gauge, laidOut) : scene.Polar is { } polar ? SpokesSaid(reading.Definition, polar, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : scene.Gauge is { } gauge ? DialsSaid(gauge, laidOut) : scene.Polar is { } polar ? SpokesSaid(reading.Definition, polar, laidOut) : scene.Map is { } map ? StandingSaid(reading.Definition, map, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
         parts.AddRange(reading.PeriodsInWords());
+        parts.AddRange(reading.OtherNamesInWords());
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
         parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
@@ -397,6 +410,17 @@ public static class ChartSpec
         if (polar.Spokes.Count > 0 && named > 0)
             yield return $"{laidOut}{(polar.Unnamed == 0 ? "every name is written at its spoke" : $"{named - polar.Unnamed} of {named} names are written at their spokes")}.";
         if (polar.Pieces.Count > 0 && polar.Pieces.All(p => p.Value is not null)) yield return "No value is missing.";
+    }
+
+    // How many of the names on a map are written (ADR-0961). Its notes say which are not on it, and which values are missing.
+    private static IEnumerable<string> StandingSaid(ChartDefinition definition, PlacedMap map, string laidOut)
+    {
+        var (axis, names) = (definition.Axis, map.Names);
+        var written = names.Count(n => n.Text is not null);
+        if (names.Count > 0)
+            yield return $"{laidOut}{(written == names.Count ? "every name on the map is written" : $"{written} of {names.Count} names on the map are written")}.";
+        if (axis.Labels.Count > 0 && definition.Series.All(s => Array.TrueForAll(Maps.ReadingsOf(axis, s), r => r.Value is not null)))
+            yield return "No value is missing.";
     }
 
     // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.
@@ -695,7 +719,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -742,6 +766,7 @@ public static class ChartSpec
                 throw Refuse("matrix", "matrix draws the rows of a profile against every two of its columns, and no series here is one.");
             var gauge = root.TryGetProperty("gauge", out var gaugeElement) ? GaugeAsked(gaugeElement, root, axisElement, values, seriesArray) : null;
             var polar = root.TryGetProperty("polar", out var polarElement) ? PolarAsked(polarElement, root, axisElement, values, seriesArray) : null;
+            var map = root.TryGetProperty("map", out var mapElement) ? MapAsked(mapElement, root, axisElement, values, seriesArray) : null;
             RoundShape? round = root.TryGetProperty("round", out _)
                 ? Choice(root, "round", "", new Dictionary<string, RoundShape> { ["pie"] = RoundShape.Pie, ["donut"] = RoundShape.Donut }, "the shape a stack of shares is drawn in")
                 : null;
@@ -821,6 +846,8 @@ public static class ChartSpec
                 Defined("gauge", () => new ChartDefinition(axis, series) { Gauge = gauge });
             if (polar is not null)
                 Defined("polar", () => new ChartDefinition(axis, series) { Polar = polar });
+            if (map is not null)
+                Defined("map", () => new ChartDefinition(axis, series) { Map = map });
             if (heatMap is not null)
                 Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement)
@@ -839,7 +866,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages, Gauge = gauge, Polar = polar }))
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages, Gauge = gauge, Polar = polar, Map = map }))
             {
                 Remarks = _remarks,
                 Opened = _opened,
@@ -1055,6 +1082,122 @@ public static class ChartSpec
                 From = EndAsked(asked, "polar", "from", "what the middle is"),
                 To = EndAsked(asked, "polar", "to", "what the outermost ring is, such as 5 for ratings out of five"),
             };
+        }
+
+        // How a spec's names stand on a map (ADR-0961), once what they have no place for is refused. Its rows are read as a line's or a bar's are, and the outlines and the places from
+        // tables of their own.
+        private MapDrawing MapAsked(JsonElement asked, JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list)
+        {
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", $"axis.values is \"{values.ToString().ToLowerInvariant()}\", and map has a place for each name of an axis of labels.");
+            foreach (var key in RootKeys.Except(MapRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said beside map, which has no axis to read a value on: a level is a colour there, and an amount a disc.");
+            foreach (var key in AxisKeys.Except(MapAxisKeys))
+                if (axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said beside map: its names stand where they are, and along no axis.");
+            foreach (var (i, s) in list.EnumerateArray().Index())
+            {
+                if (s.ValueKind != JsonValueKind.Object)
+                    continue;
+                var path = $"series[{i}]";
+                Known(s, path, SeriesKeys);
+                if (s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && Kinds.TryGetValue(kind.GetString()!, out var of) && of is not (SeriesKind.Amount or SeriesKind.Level))
+                    throw Refuse($"{path}.kind", $"{path}.kind \"{kind.GetString()}\" does not stand on a map: a level, such as a rate, is the colour of its region, and an amount, such as sales, a disc as large as it is.");
+                foreach (var key in SeriesKeys.Except(MapSeriesKeys))
+                    if (s.TryGetProperty(key, out _))
+                        throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside map, which draws one level and one amount, a value of each at each name in x.");
+            }
+            if (asked.ValueKind != JsonValueKind.Object)
+                throw Refuse("map", "map is an object of \"outlines\", a table with a region in each row, such as {\"data\": \"countries\", \"name\": \"country\", \"shape\": \"outline\"}, or of \"places\", one with a longitude and a latitude, or of both.");
+            Known(asked, "map", MapKeys);
+            var (outlines, places) = (OutlinesAsked(asked), PlacesAsked(asked));
+            if (outlines is null && places is null)
+                throw Refuse("map", "map says where its names stand: in \"outlines\", a table with a region in each row, or in \"places\", one with a longitude and a latitude.");
+            return new MapDrawing
+            {
+                Outlines = outlines ?? [],
+                Places = places ?? [],
+                Centre = EndAsked(asked, "map", "centre", "the value the colours diverge from, such as 0"),
+                Title = String(asked, "title", "map"),
+                Extent = ExtentAsked(asked),
+            };
+        }
+
+        // The regions of a map, a row each: its name, blank for one that no name is, and its GeoJSON geometry in a column of text; a row without one is no region.
+        private IReadOnlyList<MapOutline>? OutlinesAsked(JsonElement asked)
+        {
+            const string at = "map.outlines";
+            if (!asked.TryGetProperty("outlines", out var own))
+                return null;
+            if (own.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object, such as {{\"data\": \"countries\", \"name\": \"country\", \"shape\": \"outline\"}}.");
+            Known(own, at, OutlineTableKeys);
+            var handle = String(own, "data", at) ?? throw Missing(at, "data", "the Data Handle of the table that has the regions");
+            var table = tables(handle) ?? throw Refuse($"{at}.data", $"{at}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var name = Column(own, "name", at, handle, table, required: true)!;
+            var shape = Column(own, "shape", at, handle, table, required: true)!;
+            return Defined(at, () =>
+            {
+                var outlines = new List<MapOutline>();
+                for (var r = 0; r < table.RowCount; r++)
+                {
+                    if (table.Value(shape, r) is not { } geometry)
+                        continue;
+                    if (geometry is not string text)
+                        throw Refuse($"{at}.shape", $"{at}.shape: row {r + 1} of \"{handle}\" holds {Text(geometry)} in \"{shape}\", and an outline is a text of GeoJSON.");
+                    var called = RegionName(table, name, r, handle, $"{at}.name");
+                    if (!string.IsNullOrWhiteSpace(text))
+                        outlines.Add(new(called, MapOutlines.RingsIn(text, $"Row {r + 1} of \"{handle}\"{(called.Length == 0 ? "" : $", '{called}',")}")));
+                }
+                return MapOutlines.Held(outlines);
+            });
+        }
+
+        // The places of a map: a name, and where it is. A table may name one in many rows, as the series' own does, as long as they all say the same of it.
+        private IReadOnlyList<MapPlace>? PlacesAsked(JsonElement asked)
+        {
+            const string at = "map.places";
+            if (!asked.TryGetProperty("places", out var own))
+                return null;
+            if (own.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object, such as {{\"data\": \"offices\", \"name\": \"city\", \"longitude\": \"lon\", \"latitude\": \"lat\"}}.");
+            Known(own, at, PlaceTableKeys);
+            var handle = String(own, "data", at) ?? throw Missing(at, "data", "the Data Handle of the table that has the places");
+            var table = tables(handle) ?? throw Refuse($"{at}.data", $"{at}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var name = Column(own, "name", at, handle, table, required: true)!;
+            var longitudes = Values(table, Column(own, "longitude", at, handle, table, required: true)!, $"{at}.longitude", handle);
+            var latitudes = Values(table, Column(own, "latitude", at, handle, table, required: true)!, $"{at}.latitude", handle);
+            var places = new OrderedDictionary<string, (MapPlace Place, int Row)>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var called = RegionName(table, name, r, handle, $"{at}.name");
+                if (called.Length == 0 || longitudes[r] is not { } longitude || latitudes[r] is not { } latitude)
+                    continue;
+                var place = new MapPlace(called, longitude.ToDouble(), latitude.ToDouble());
+                if (!places.TryGetValue(called, out var before))
+                    places.Add(called, (place, r));
+                else if (before.Place != place)
+                    throw Refuse($"{at}.name", $"{at}.name: rows {before.Row + 1} and {r + 1} of \"{handle}\" are both called \"{called}\" and stand at two places.");
+            }
+            return Defined(at, () => MapOutlines.HeldPlaces(places.Values.Select(p => p.Place).ToList()));
+        }
+
+        // What a table of outlines or of places calls a row, as an axis of names writes it; nothing where the cell is blank.
+        private static string RegionName(IChartData table, string column, int row, string handle, string path)
+        {
+            var name = table.Value(column, row) is { } value ? RowName(value, path, handle, row, "the names on a map") : "";
+            return string.IsNullOrWhiteSpace(name) ? "" : name;
+        }
+
+        // What a map shows, where its spec says so: four numbers, as RFC 7946 has a bounding box.
+        private static MapExtent? ExtentAsked(JsonElement asked)
+        {
+            if (!asked.TryGetProperty("extent", out var list))
+                return null;
+            var ends = list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Number).Select(v => v.GetDouble()).Where(double.IsFinite).ToList() : [];
+            return ends is [var west, var south, var east, var north] && list.GetArrayLength() == 4 ? new(west, south, east, north)
+                : throw Refuse("map.extent", "map.extent is what the map shows, in degrees: its west, south, east and north, such as [-12, 35, 30, 60].");
         }
 
         // Whether a series of a spec says it is one of names that edges join (ADR-0954).
@@ -3877,7 +4020,7 @@ public static class ChartSpec
                     // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
                     // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order" or "gauge" or "polar") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order" or "gauge" or "polar" or "map") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

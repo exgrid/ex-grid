@@ -193,6 +193,12 @@
             names, the highest and the lowest.
         </p>
         <p>
+            <code>"map"</code> at the top of the spec (ADR-0961) stands the names <a href="exchart/series#maps">on a map</a>, as the "A map" button shows. The outlines are a table you hand in, a row a region:
+            <code>{ "data", "name", "shape" }</code> names it, its column of names and its column of GeoJSON geometries. <code>"places": { "data", "name", "longitude", "latitude" }</code> reads places from columns, often of the
+            series' own rows. So a model joins the borders by name and writes none, and <code>describe_data</code> shows it only the first letters of one. The answer says which names are not on the map and what the map calls others,
+            so that "UK" is put right in the next call.
+        </p>
+        <p>
             <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
             <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
             has it. A value no row holds mirrors nothing, and the answer names those there are.

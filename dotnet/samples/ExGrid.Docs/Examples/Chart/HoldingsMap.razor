@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_held" @onchange="e => Show(e.Value is true)" /> What is held, as discs</label>
+</div>
+<ExChart Definition="_definition" Title="A bond book by country" Width="760" Height="560"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@CountryExposures.Say(_selected)</p>
+<ExChart Definition="CountryExposures.ByOffice" Title="Sales by office" Width="760" Height="380" />
+
+@code {
+    private bool _held = true;
+    private ChartDefinition _definition = CountryExposures.ByCountry(held: true);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool held)
+    {
+        _held = held;
+        _definition = CountryExposures.ByCountry(held);
+    }
+}

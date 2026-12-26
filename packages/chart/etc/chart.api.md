@@ -202,6 +202,7 @@ export class ChartDefinition {
     get flows(): Required<FlowDrawing> | undefined;
     get gauge(): GaugeAsked | undefined;
     get heatMap(): HeatMap | undefined;
+    get map(): HeldMap | undefined;
     get nodes(): Required<NodeDrawing> | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
@@ -232,6 +233,7 @@ export interface ChartDefinitionOptions {
     readonly flows?: FlowDrawing;
     readonly gauge?: GaugeDrawing;
     readonly heatMap?: HeatMap;
+    readonly map?: MapDrawing;
     readonly nodes?: NodeDrawing;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
@@ -458,6 +460,7 @@ export interface ChartScene {
     readonly gauge: PlacedGauge | null;
     readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
+    readonly map: PlacedMap | null;
     readonly marks: readonly ChartMark[];
     readonly nodes: PlacedNodes | null;
     readonly notes: readonly string[];
@@ -625,6 +628,7 @@ export class ChartSpecReading {
     get definition(): ChartDefinition;
     get opened(): readonly string[];
     get opensInto(): readonly string[];
+    otherNamesInWords(): readonly string[];
     periodsInWords(isCut?: boolean): readonly string[];
     get remarks(): readonly string[];
     rowsAt(point: SelectedPoint): ChartPointRows;
@@ -1244,6 +1248,9 @@ export interface HeatRow {
 }
 
 // @public
+export type HeldMap = Omit<MapDrawing, 'outlines' | 'places'> & Required<Pick<MapDrawing, 'outlines' | 'places'>>;
+
+// @public
 export type HorizontalTick = readonly [position: number, x: number, label: string | null];
 
 // @public
@@ -1456,6 +1463,48 @@ export type LegendPosition =
 | 'right'
 /** No legend. */
 | 'none';
+
+// @public
+export interface MapDrawing {
+    readonly centre?: number;
+    readonly extent?: MapExtent;
+    readonly outlines?: readonly MapOutline[];
+    readonly places?: readonly MapPlace[];
+    readonly title?: string;
+}
+
+// @public
+export interface MapExtent {
+    readonly east: number;
+    readonly north: number;
+    readonly south: number;
+    readonly west: number;
+}
+
+// @public
+export type MapLine = readonly number[];
+
+// @public
+export interface MapOutline {
+    readonly name: string;
+    readonly rings: readonly (readonly number[])[];
+}
+
+// @public
+export function mapOutlines(geoJson: string | object, name?: string): readonly MapOutline[];
+
+// @public
+export interface MapPlace {
+    readonly latitude: number;
+    readonly longitude: number;
+    readonly name: string;
+}
+
+// @public
+export interface MapShape {
+    readonly borders: readonly MapLine[] | null;
+    readonly rings: readonly MapLine[];
+}
 
 // @public
 export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle';
@@ -1820,6 +1869,40 @@ export interface PlacedLabel {
     readonly text: string;
     readonly x: number;
     readonly y: number;
+}
+
+// @public
+export interface PlacedMap {
+    readonly box: Box;
+    readonly diverging: boolean;
+    readonly ground: readonly MapShape[];
+    readonly names: readonly PlacedMapName[];
+}
+
+// @public
+export interface PlacedMapDisc {
+    readonly band: number | null;
+    readonly hollow: boolean;
+    readonly radius: number;
+    readonly seriesId: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedMapName {
+    readonly area: number;
+    readonly band: number | null;
+    readonly disc: PlacedMapDisc | null;
+    readonly middle: NodePlace;
+    readonly missing: boolean;
+    readonly points: readonly {
+        readonly seriesId: string;
+        readonly point: number;
+    }[];
+    readonly position: number;
+    readonly shape: MapShape | null;
+    readonly text: NodeText | null;
 }
 
 // @public
@@ -2279,6 +2362,9 @@ export function readingOfFlow(input: ChartDefinition, scene: ChartScene, index: 
 
 // @public
 export function readingOfGauge(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfMap(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;

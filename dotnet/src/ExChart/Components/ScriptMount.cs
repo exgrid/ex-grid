@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ExChart.Engine;
 using global::ExGrid.Chrome;
 using global::ExGrid.Components;
 using Microsoft.AspNetCore.Components;
@@ -49,6 +50,8 @@ internal sealed class ScriptMount(
     private bool _attaching;
     // What the browser holds: the state as last sent.
     private DrawingState? _sent;
+    // The outlines of the map the browser was last sent, which it keeps for the charts after on the same map (ADR-0961).
+    private IReadOnlyList<MapOutline>? _sentOutlines;
 
     /// <summary>The calls the browser makes into .NET, in the order it made them, a call too large for a message of its
     /// own among them (ADR-0005).</summary>
@@ -160,6 +163,12 @@ internal sealed class ScriptMount(
             json.WriteRawValue(state.Options);
             if (written(state.Definition) is { } definition)
             {
+                if (state.Definition.Outlines is { } outlines && !(ReferenceEquals(outlines, _sentOutlines) || _sentOutlines is not null && outlines.SequenceEqual(_sentOutlines)))
+                {
+                    json.WritePropertyName("outlines");
+                    ChartWire.WriteOutlines(json, outlines);
+                    _sentOutlines = outlines;
+                }
                 json.WritePropertyName(name);
                 json.WriteRawValue(definition);
                 json.WriteNumber("generation", state.Generation);

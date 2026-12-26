@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, GaugeShape, NodeShape, ForecastPart, IntervalBound,
-    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, MapDrawing, MapExtent, MapOutline, MapPlace, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
@@ -242,6 +242,8 @@ export interface WireDefinition {
     readonly stages: { readonly as: StageShape; readonly title: string } | null;
     /** How its names stand around a middle, `null` where they do not (ADR-0960). */
     readonly polar: { readonly fill: boolean; readonly from: number | null; readonly to: number | null } | null;
+    /** The map its names stand on, `null` where they stand on none (ADR-0961). */
+    readonly map: WireMap | null;
     /** How its series is read on dials, `null` where it is not (ADR-0959). */
     readonly gauge: { readonly as: GaugeShape; readonly from: number | null; readonly to: number | null } | null;
     /** How its Nodes are drawn and the Edges that join them, `null` where it has none (ADR-0954). */
@@ -255,6 +257,19 @@ export interface WireDefinition {
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
+}
+
+/** The outline of a region of a map: its name, and its rings of longitudes and latitudes in turn. */
+export type WireOutline = readonly [name: string, ...rings: (readonly number[])[]];
+
+/** The map a chart's names stand on (ADR-0961). */
+export interface WireMap {
+    /** `null` where they are those the last {@link WireChart} to carry any brought: a map of the world is not sent again for each day's figures. */
+    readonly outlines: readonly WireOutline[] | null;
+    readonly places: readonly MapPlace[];
+    readonly centre: number | null;
+    readonly title: string | null;
+    readonly extent: MapExtent | null;
 }
 
 /** One axis of a surface's grid. */
@@ -589,9 +604,19 @@ function referenceLine(l: WireReferenceLine): ReferenceLine {
 // The ends asked for of a scale that no axis has, of which either may be left out.
 const endsOf = ({ from, to }: { readonly from: number | null; readonly to: number | null }): { readonly from?: number; readonly to?: number } => ({ ...(from === null ? {} : { from }), ...(to === null ? {} : { to }) });
 
+/** The outlines .NET wrote, as the Script Core takes them, which checks them as C# did. */
+export const readOutlines = (wire: readonly WireOutline[]): readonly MapOutline[] => wire.map(([name, ...rings]) => ({ name, rings }));
+
+function mapDrawing({ outlines, places, centre, title, extent }: WireMap, held: readonly MapOutline[] | undefined): MapDrawing {
+    const drawn = outlines === null ? held : readOutlines(outlines);
+    if (drawn === undefined) throw new Error('Internal: .NET left out the outlines of a map the browser was never sent.');
+    return { outlines: drawn, places, ...(centre === null ? {} : { centre }), ...(title === null ? {} : { title }), ...(extent === null ? {} : { extent }) };
+}
+
 /** The Chart Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's functions it
- * names taken from `calls`, and the texts it writes values with kept in `texts`, to which an update's are added. */
-export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts, texts: HeldTexts = new HeldTexts()): ChartDefinition {
+ * names taken from `calls`, and the texts it writes values with kept in `texts`, to which an update's are added. Its map is
+ * of `outlines` where .NET sent it none of its own. */
+export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts, texts: HeldTexts = new HeldTexts(), outlines?: readonly MapOutline[]): ChartDefinition {
     const named = wire.axis.named.map(([position, label]): NamedPosition => [wireNumber(position), label]);
     return new ChartDefinition({
         axis: {
@@ -627,10 +652,11 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.stages === null ? {} : { stages: wire.stages }),
         ...(wire.gauge === null ? {} : { gauge: { as: wire.gauge.as, ...endsOf(wire.gauge) } }),
         ...(wire.polar === null ? {} : { polar: { fill: wire.polar.fill, ...endsOf(wire.polar) } }),
+        ...(wire.map === null ? {} : { map: mapDrawing(wire.map, outlines) }),
         ...(wire.nodes === null ? {} : { nodes: { ...wire.nodes, edges: wire.nodes.edges.map(([from, to, text]) => ({ from, to, ...(text === null ? {} : { text }) })) } }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
-        ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),
+        ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls, new HeldTexts(), outlines) }),
     });
 }
 

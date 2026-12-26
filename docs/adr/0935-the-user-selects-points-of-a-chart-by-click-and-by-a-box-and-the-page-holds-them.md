@@ -94,3 +94,5 @@ range to narrow, and a plain drag narrows what is chosen: it chooses where nothi
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a Selected Point on a dial or a ring is an Amount's or a Level's, as in the bars and the line it would otherwise be. A click on a dial of a missing value lets the selection go.
 
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* a Selected Point of a polar chart is a Level's or an Amount's, as in the line and the bars it would otherwise be.
+
+*Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* a Selected Point of a map is a Level's or an Amount's. A click on a region chooses every series' point at its name, and `onPointClick` is told of the Level's where it has one.

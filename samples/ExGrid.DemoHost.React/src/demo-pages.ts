@@ -183,6 +183,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'What each desk has used of its limit, what it made or lost and one level on a scale of its own, a dial each or a ring of one, with those chosen by a click said under the chart.',
     },
     {
+        route: 'chart-map', title: 'Names on a map', group: 'ExChart',
+        description: 'How a holding changed by country as the colour of each, with what is held there as a disc on it, the change alone, and what each office around the globe sold at its place, with what a click chose said under the chart.',
+    },
+    {
         route: 'chart-polar', title: 'Names around a middle', group: 'ExChart',
         description: 'Three funds rated by six criteria as the shapes of a radar chart, the orders of each hour of a day and the result of each month as bars around a middle, with what a click chose said under the chart.',
     },

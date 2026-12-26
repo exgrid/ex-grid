@@ -64,6 +64,7 @@ import { partGuideMarkup, partsChosenMarkup } from './part-drawing';
 import { rowGuideMarkup } from './profile-drawing';
 import { nodeGuideMarkup, nodesChosenMarkup } from './node-drawing';
 import { gaugeChosenMarkup, gaugeGuideMarkup } from './gauge-drawing';
+import { mapChosenMarkup, mapGuideMarkup } from './map-drawing';
 import { polarChosenMarkup, polarGuideMarkup } from './polar-drawing';
 import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
 import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
@@ -970,7 +971,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.nodes, scene.nodes) || !alike(previous.gauge, scene.gauge) || !alike(previous.polar, scene.polar) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.nodes, scene.nodes) || !alike(previous.gauge, scene.gauge) || !alike(previous.polar, scene.polar) || !alike(previous.map, scene.map) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             press?.();
@@ -1369,7 +1370,7 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const { profiles, parts: tree, flows, stages, nodes, gauge, polar, panels: [first] } = this.#scene;
+        const { profiles, parts: tree, flows, stages, nodes, gauge, polar, map, panels: [first] } = this.#scene;
         const parts = new Map(points.size === 0 ? [] : tree !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: partsChosenMarkup(tree, first.series, points),
         }] as const] : flows !== null && first !== undefined ? [[first.name, {
@@ -1382,6 +1383,8 @@ export class ChartElement {
             key: `selected:${first.name}`, markup: gaugeChosenMarkup(gauge, first.series, points),
         }] as const] : polar !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: polarChosenMarkup(polar, first.series, points, this.#lineHeight),
+        }] as const] : map !== null && first !== undefined ? [[first.name, {
+            key: `selected:${first.name}`, markup: mapChosenMarkup(map, points),
         }] as const] : profiles !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
         }] as const] : this.#scene.panels.map((p, i) => [p.name, {
@@ -3959,7 +3962,7 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap, profiles, parts, flows, stages, nodes, gauge, polar } = this.#scene;
+        const { round, circles, heatMap, profiles, parts, flows, stages, nodes, gauge, polar, map } = this.#scene;
         if (parts !== null) {
             return { key: 'guide', markup: i === null ? '' : partGuideMarkup(parts, i) };
         }
@@ -3977,6 +3980,9 @@ export class ChartElement {
         }
         if (polar !== null) {
             return { key: 'guide', markup: i === null ? '' : polarGuideMarkup(polar, i, this.#lineHeight) };
+        }
+        if (map !== null) {
+            return { key: 'guide', markup: i === null ? '' : mapGuideMarkup(map, i) };
         }
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };

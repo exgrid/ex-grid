@@ -433,6 +433,18 @@ export function readingOfPolar(definition: ChartDefinition, scene: ChartScene, m
     return reading(labelName(definition.axis, own.position), shown, lines.length - shown.length, totals);
 }
 
+/** What the tooltip says over a name on a map (ADR-0961), by its place among those drawn: every series shown there. */
+export function readingOfMap(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const own = scene.map?.names[index];
+    if (own === undefined) {
+        throw new RangeError(`The scene has no name ${String(index)} on a map; it has ${String(scene.map === null ? 0 : scene.map.names.length)}.`);
+    }
+    const { band } = own;
+    const diverging = scene.map?.diverging === true;
+    const { lines } = heldAt(definition, scene, own.position, elementAt(scene.panels, 0));
+    return reading(labelName(definition.axis, own.position), lines.map(l => (l.kind === 'level' ? Object.freeze({ ...l, cell: Object.freeze({ band, diverging }) }) : l)), 0);
+}
+
 /** How many names a reading says of those an Edge joins a Node to. */
 const mostJoined = 3;
 

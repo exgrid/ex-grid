@@ -81,7 +81,7 @@
             slice and from circle to circle. In a <a href="exchart/series#treemaps-and-sunbursts">treemap or a sunburst</a> <kbd>←</kbd> and <kbd>→</kbd> go from part to part, and
             <kbd>↑</kbd> and <kbd>↓</kbd> from branch to branch. In a <a href="exchart/series#sankey-diagrams">Sankey diagram</a> <kbd>←</kbd> and
             <kbd>→</kbd> go from band to band, <kbd>↑</kbd> to the name a band leaves and <kbd>↓</kbd> to the one it reaches, and so they do around the ring of a <a href="exchart/series#chord-diagrams">chord diagram</a>. In a
-            <a href="exchart/series#funnels-and-pyramids">funnel</a> <kbd>↑</kbd> and <kbd>↓</kbd> go from stage to stage, and <kbd>←</kbd> and <kbd>→</kbd> to the same stage of the series beside. In an <a href="exchart/series#organization-charts">organization chart</a> all four go where the eye does, to the one above, to those under and to the next on the level, and in a <a href="exchart/series#networks">network</a> <kbd>←</kbd> and <kbd>→</kbd> from Edge to Edge and <kbd>↑</kbd> and <kbd>↓</kbd> from name to name. On <a href="exchart/series#gauges">dials</a> they go from one to the next as they stand, and along rings from the outermost in. <a href="exchart/series#radar-charts-and-bars-around-a-middle">Around a middle</a> <kbd>←</kbd> and <kbd>→</kbd> go around from name to name, past the last to the first, and <kbd>↑</kbd> and <kbd>↓</kbd> outward and inward from series to series. Where the <a href="exchart/series#horizontal-bars">positions run
+            <a href="exchart/series#funnels-and-pyramids">funnel</a> <kbd>↑</kbd> and <kbd>↓</kbd> go from stage to stage, and <kbd>←</kbd> and <kbd>→</kbd> to the same stage of the series beside. In an <a href="exchart/series#organization-charts">organization chart</a> all four go where the eye does, to the one above, to those under and to the next on the level, and in a <a href="exchart/series#networks">network</a> <kbd>←</kbd> and <kbd>→</kbd> from Edge to Edge and <kbd>↑</kbd> and <kbd>↓</kbd> from name to name. On <a href="exchart/series#gauges">dials</a> they go from one to the next as they stand, and along rings from the outermost in. <a href="exchart/series#radar-charts-and-bars-around-a-middle">Around a middle</a> <kbd>←</kbd> and <kbd>→</kbd> go around from name to name, past the last to the first, and <kbd>↑</kbd> and <kbd>↓</kbd> outward and inward from series to series. On a <a href="exchart/series#maps">map</a> all four go to the nearest name that way. Where the <a href="exchart/series#horizontal-bars">positions run
             down</a>, the keys turn with them, so each moves the way it points.
         </p>
         <p>
@@ -135,7 +135,7 @@
             <strong>A plain wheel scrolls the page</strong>, and so does one finger moved up or down, or a page of charts could not be
             scrolled past. <code>Zoom="ChartZoom.Wheel"</code> takes the plain wheel too, for a chart that is the whole page, and
             <code>ChartZoom.None</code> leaves the wheel and two fingers to the browser; the keys and the handle stay. In TypeScript the option is
-            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges and charts around a middle have no axis to zoom.
+            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle and maps have no axis to zoom.
         </p>
     </DocsSection>
 
@@ -255,7 +255,7 @@
             Series read against one axis in one frame are <a href="exchart/panels#panels">panels of one chart</a>, which share
             the axis itself. Charts whose axes hold other values, dates on one and prices on the other, hear nothing of each
             other. A scatter, a heat map and circles take no part in the reading; the first two share the range. Rows on
-            many columns, the parts of a treemap or a sunburst and the bands of a Sankey or a chord diagram stand along no axis, and share neither; nor do the stages of a funnel, which are its own, the names of an organization chart or a network, the dials of a gauge, or the names around a middle.
+            many columns, the parts of a treemap or a sunburst and the bands of a Sankey or a chord diagram stand along no axis, and share neither; nor do the stages of a funnel, which are its own, the names of an organization chart or a network, the dials of a gauge, or the names around a middle or on a map.
         </p>
     </DocsSection>
 
@@ -286,7 +286,7 @@
             <strong>What a box holds.</strong> A dot or a line's corner that stands inside it, and a bar, a candle or a
             cell it touches, found in the data: a line of a million points drawn on six hundred pixels loses none. Where a
             <a href="exchart/spec#following-the-data">Chart Source</a> sent only some of the points, a box would miss the rest, so it
-            selects nothing and says so. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges and charts around a middle take no box; click their slices, their parts, their bands, their stages, their names, their dials and their points, or the name of a branch
+            selects nothing and says so. Circles, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle and maps take no box; click their slices, their parts, their bands, their stages, their names, their dials, their points and their regions, or the name of a branch
             for all that is in it, a bar or an arc for all that meets it and a line of a network for the two it joins.
         </p>
         <p>
@@ -381,7 +381,7 @@
             and the name of a saved file carry the names gone into, and a saved picture's first note is "Opened: Americas › Rates".
         </p>
         <p>
-            Positions open on an axis of names. Pies, donuts, heat maps, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges and charts around a middle have none that do.
+            Positions open on an axis of names. Pies, donuts, heat maps, treemaps, sunbursts, Sankey and chord diagrams, funnels, organization charts, networks, gauges, charts around a middle and maps have none that do.
         </p>
     </DocsSection>
 

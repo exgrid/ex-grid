@@ -1,25 +1,27 @@
 // What a chart without an axis of values draws, read and chosen piece by piece: its Parts and their branches (ADR-0950), its Nodes and the Flows between them
-// (ADR-0951), its Stages (ADR-0952), its Nodes and the Edges that join them (ADR-0954), what its dials read (ADR-0959), or its values around a middle (ADR-0960). A piece is known by its place among them, as the pointer and the keys count it.
+// (ADR-0951), its Stages (ADR-0952), its Nodes and the Edges that join them (ADR-0954), what its dials read (ADR-0959), its values around a middle (ADR-0960), or its names on a map (ADR-0961). A piece is known by its place among them, as the pointer and the keys count it.
 import type { ChartDefinition } from './definition';
 import { flowAt, middleOfFlow } from './flow-layout';
 import { gaugeAt } from './gauge-layout';
+import { nameAt } from './map-layout';
 import type { ChartMetrics } from './metrics';
 import { elementAt } from './must';
 import { middleOfNode, nodeAt } from './node-layout';
 import { middleOfPart, partAt } from './part-layout';
 import { polarAt } from './polar-layout';
-import { readingOfFlow, readingOfGauge, readingOfNode, readingOfPart, readingOfPolar, readingOfStage, type ChartReading } from './reading';
+import { readingOfFlow, readingOfGauge, readingOfMap, readingOfNode, readingOfPart, readingOfPolar, readingOfStage, type ChartReading } from './reading';
 import type { ChartScene } from './scene';
-import { pointsOfFlow, pointsOfGauge, pointsOfJoined, pointsOfNode, pointsOfStage, type ChosenPoints } from './selected-points';
+import { pointsOfFlow, pointsOfGauge, pointsNamed, pointsOfJoined, pointsOfNode, pointsOfStage, type ChosenPoints } from './selected-points';
 import { stageAt } from './stage-layout';
 
 /** The piece at a place of the plot, or −1 where there is none. */
-export const pieceAt = ({ parts, flows, stages, nodes, gauge, polar }: ChartScene, x: number, y: number, lineHeight: number): number =>
+export const pieceAt = ({ parts, flows, stages, nodes, gauge, polar, map }: ChartScene, x: number, y: number, lineHeight: number): number =>
     (parts !== null ? partAt(parts, x, y) : flows !== null ? flowAt(flows, x, y) : stages !== null ? stageAt(stages, x, y, lineHeight)
-        : nodes !== null ? nodeAt(nodes, x, y, lineHeight) : gauge !== null ? gaugeAt(gauge, x, y) : polar !== null ? polarAt(polar, x, y, lineHeight) : -1);
+        : nodes !== null ? nodeAt(nodes, x, y, lineHeight) : gauge !== null ? gaugeAt(gauge, x, y) : polar !== null ? polarAt(polar, x, y, lineHeight)
+        : map !== null ? nameAt(map, x, y, lineHeight) : -1);
 
 /** Where the reading of a piece stands. */
-export function middleOfPiece({ parts, flows, stages, nodes, gauge, polar }: ChartScene, index: number): { readonly x: number; readonly y: number } {
+export function middleOfPiece({ parts, flows, stages, nodes, gauge, polar, map }: ChartScene, index: number): { readonly x: number; readonly y: number } {
     if (parts !== null) {
         return middleOfPart(parts, elementAt(parts.nodes, index));
     }
@@ -38,6 +40,9 @@ export function middleOfPiece({ parts, flows, stages, nodes, gauge, polar }: Cha
     if (polar !== null) {
         return elementAt(polar.pieces, index).middle;
     }
+    if (map !== null) {
+        return elementAt(map.names, index).middle;
+    }
     throw notOfPieces();
 }
 
@@ -45,12 +50,12 @@ export function middleOfPiece({ parts, flows, stages, nodes, gauge, polar }: Cha
 export function readingOfPiece(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, index: number): ChartReading {
     return scene.parts !== null ? readingOfPart(definition, scene, index) : scene.flows !== null ? readingOfFlow(definition, scene, index)
         : scene.stages !== null ? readingOfStage(definition, scene, index) : scene.nodes !== null ? readingOfNode(definition, scene, index) : scene.gauge !== null ? readingOfGauge(definition, scene, index)
-        : readingOfPolar(definition, scene, metrics, index);
+        : scene.map !== null ? readingOfMap(definition, scene, index) : readingOfPolar(definition, scene, metrics, index);
 }
 
 /** The points a click on a piece names: the parts in it, the flows that meet it, or the Nodes it joins. */
 export function pointsOfPiece(definition: ChartDefinition, scene: ChartScene, index: number): ChosenPoints {
-    const { parts, flows, stages, nodes, gauge, polar } = scene;
+    const { parts, flows, stages, nodes, gauge, polar, map } = scene;
     if (parts !== null) {
         return pointsOfNode(definition, elementAt(parts.nodes, index));
     }
@@ -69,11 +74,14 @@ export function pointsOfPiece(definition: ChartDefinition, scene: ChartScene, in
     if (polar !== null) {
         return pointsOfGauge(definition, elementAt(polar.pieces, index));
     }
+    if (map !== null) {
+        return pointsNamed(definition, scene, elementAt(map.names, index).position);
+    }
     throw notOfPieces();
 }
 
 /** The one point a piece is, or `null` for a branch of parts, a Node that Flows meet at and an Edge, which are of several, and for a dial or a place around a middle whose name the series has no point at. */
-export function pointOfPiece({ parts, flows, stages, nodes, gauge, polar }: ChartScene, index: number): { readonly seriesId: string; readonly point: number } | null {
+export function pointOfPiece({ parts, flows, stages, nodes, gauge, polar, map }: ChartScene, index: number): { readonly seriesId: string; readonly point: number } | null {
     if (parts !== null) {
         const { seriesId, point } = elementAt(parts.nodes, index);
         return point === null ? null : { seriesId, point };
@@ -91,6 +99,10 @@ export function pointOfPiece({ parts, flows, stages, nodes, gauge, polar }: Char
     if (polar !== null) {
         const { seriesId, point } = elementAt(polar.pieces, index);
         return point === null ? null : { seriesId, point };
+    }
+    if (map !== null) {
+        const [first] = elementAt(map.names, index).points;
+        return first === undefined ? null : first;
     }
     if (flows === null) {
         throw notOfPieces();

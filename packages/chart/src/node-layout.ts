@@ -149,6 +149,26 @@ export const roomOf = ({ x, y, anchor }: Pick<NodeText, 'x' | 'y' | 'anchor'>, w
 export const isWithin = (inner: Box, outer: Box): boolean =>
     inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width && inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height;
 
+/** Whether a stretch of a line comes into a box. */
+export function crosses(a: NodePlace, b: NodePlace, { x, y, width, height }: Box): boolean {
+    // Nearly every line is wholly to one side.
+    if ((a.x <= x && b.x <= x) || (a.x >= x + width && b.x >= x + width) || (a.y <= y && b.y <= y) || (a.y >= y + height && b.y >= y + height)) {
+        return false;
+    }
+    let [from, to] = [0, 1];
+    for (const [start, way, low, high] of [[a.x, b.x - a.x, x, x + width], [a.y, b.y - a.y, y, y + height]] as const) {
+        if (way === 0) {
+            if (start <= low || start >= high) {
+                return false;
+            }
+        } else {
+            const [one, other] = [(low - start) / way, (high - start) / way];
+            [from, to] = [Math.max(from, Math.min(one, other)), Math.min(to, Math.max(one, other))];
+        }
+    }
+    return from < to;
+}
+
 /** How far from a dot, and from an Edge, the pointer still takes it, in lines of text. */
 const dotReach = 0.6;
 const edgeReach = 0.4;

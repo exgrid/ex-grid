@@ -21,9 +21,9 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null || scene.Gauge is not null || scene.Polar is not null)
+        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null || scene.Gauge is not null || scene.Polar is not null || scene.Map is not null)
         {
-            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : scene.Gauge is not null ? Dials(definition, scene) : scene.Polar is { } polar ? Around(definition, scene, polar) : NodesOf(definition, scene));
+            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : scene.Gauge is not null ? Dials(definition, scene) : scene.Polar is { } polar ? Around(definition, scene, polar) : scene.Map is { } map ? OnMap(definition, scene, map) : NodesOf(definition, scene));
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
@@ -80,6 +80,14 @@ public static class ChartSummary
         var shown = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
         var visible = definition.Series.Where(s => shown.Contains(s.Id)).ToList();
         return visible.Count == 0 ? ["A polar chart of nothing shown."] : Polars.Said(definition.Axis, visible, definition.Series, polar);
+    }
+
+    // Names on a map (ADR-0961): how many stand there, and what each series shown is at them.
+    private static IEnumerable<string> OnMap(ChartDefinition definition, ChartScene scene, PlacedMap map)
+    {
+        var shown = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
+        var visible = definition.Series.Where(s => shown.Contains(s.Id)).ToList();
+        return visible.Count == 0 ? ["A map of nothing shown."] : Maps.Said(definition.Axis, visible, definition.Map!, map);
     }
 
     // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
@@ -367,6 +375,7 @@ public static class ChartSummary
         if (scene.Stages is not null) return [.. Funnel(definition, scene)];
         if (scene.Gauge is not null) return [.. Dials(definition, scene)];
         if (scene.Polar is { } polar) return [.. Around(definition, scene, polar)];
+        if (scene.Map is { } map) return [.. OnMap(definition, scene, map)];
         if (scene.Nodes is not null) return NodesOf(definition, scene);
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);

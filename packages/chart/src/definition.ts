@@ -12,7 +12,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, MapDrawing, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -22,6 +22,7 @@ import { isPeriodChoice, periodsAreWritten } from './periods';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
 import { gaugeDrawing, gaugeRefusal, type GaugeAsked } from './gauges';
+import { heldMap, mapRefusal, type HeldMap } from './maps';
 import { polarRefusal } from './polars';
 import { heatRefusal } from './heat-map';
 import { flowDrawing, flowRefusal } from './flows';
@@ -398,6 +399,8 @@ export interface ChartDefinitionOptions {
     readonly gauge?: GaugeDrawing;
     /** That its names stand around a middle and its values are read outward (ADR-0960): Levels as the shapes of a radar chart, Amounts as bars. */
     readonly polar?: PolarDrawing;
+    /** That its names stand on a map (ADR-0961): a Level as the colour of its region, an Amount as a disc whose area is its value. */
+    readonly map?: MapDrawing;
     /**
      * Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this
      * chart draws a part of, so that what is left of it looks as it did there. None by default.
@@ -433,6 +436,7 @@ export class ChartDefinition {
     readonly #nodes: Required<NodeDrawing> | undefined;
     readonly #gauge: GaugeAsked | undefined;
     readonly #polar: PolarDrawing | undefined;
+    readonly #map: HeldMap | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
     readonly #whole: ChartDefinition | undefined;
     // What an update says it was made from, which keeps none of what this chart holds (ADR-0938), and how this one came of others, if it did.
@@ -485,6 +489,12 @@ export class ChartDefinition {
         if (polarProblem !== undefined) {
             throw new ChartRefusedError(polarProblem);
         }
+        const mapProblem = options.map !== undefined && (options.gauge !== undefined || options.polar !== undefined)
+            ? `A map is one way to draw a chart and a ${options.gauge === undefined ? 'polar chart' : 'gauge'} is another: ask for one of them.` : mapRefusal(options.map, this.#axis, this.#series, beside);
+        if (mapProblem !== undefined) {
+            throw new ChartRefusedError(mapProblem);
+        }
+        this.#map = options.map === undefined || this.#series.length === 0 ? undefined : heldMap(options.map);
         this.#polar = options.polar === undefined || this.#series.length === 0 ? undefined : Object.freeze({ ...options.polar });
         validatePacked(this.#axis, this.#series);
         const inBoxes = boxesRefusal(this.#axis, this.#series);
@@ -615,6 +625,11 @@ export class ChartDefinition {
         return this.#polar;
     }
 
+    /** How its names stand on a map (ADR-0961); `undefined` for a chart along an axis, or drawn otherwise. */
+    get map(): HeldMap | undefined {
+        return this.#map;
+    }
+
     /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
     get firstKeys(): readonly AppearanceKeys[] {
         return this.#firstKeys;
@@ -680,6 +695,7 @@ export class ChartDefinition {
             ...(this.#nodes === undefined ? {} : { nodes: this.#nodes }),
             ...(this.#gauge === undefined ? {} : { gauge: this.#gauge }),
             ...(this.#polar === undefined ? {} : { polar: this.#polar }),
+            ...(this.#map === undefined ? {} : { map: this.#map }),
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
     }

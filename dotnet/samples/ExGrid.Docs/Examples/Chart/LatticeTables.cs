@@ -56,6 +56,8 @@ public static class LatticeTables
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
         "fund-ratings" => FundRatings.Table,
+        "bond-book" => CountryExposures.Table,
+        "borders" => CountryExposures.Borders,
         "regional-pnl" => RegionalPnl.Table,
         "index" => Prices,
         "orders" => OrderBook.Table,
@@ -614,6 +616,20 @@ public static class LatticeTables
           "referenceLines": [{ "name": "Asked of every fund", "at": 2, "tone": "negative" }],
           "series": [
             { "id": "score", "name": "Score", "kind": "level", "data": "fund-ratings", "x": "criterion", "y": "score", "split": "fund", "format": "0.0" }
+          ]
+        }
+        """;
+
+    /// <summary>A bond book on a map: each country's change as its colour, and what is held there as a disc.</summary>
+    public const string MapSpec = """
+        {
+          "version": 1,
+          "title": "A bond book by country",
+          "axis": { "values": "labels" },
+          "map": { "outlines": { "data": "borders", "name": "name", "shape": "outline" }, "centre": 0 },
+          "series": [
+            { "id": "change", "name": "Change in %", "kind": "level", "data": "bond-book", "x": "country", "y": "change", "format": "0.0" },
+            { "id": "held", "name": "Held, EUR m", "kind": "amount", "data": "bond-book", "x": "country", "y": "held", "format": "#,##0" }
           ]
         }
         """;

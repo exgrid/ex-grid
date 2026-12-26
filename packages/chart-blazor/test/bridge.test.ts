@@ -9,7 +9,7 @@ import { attachChart, attachSurface, type DotNetHandle, type WireChart, type Wir
 import { datePosition, interpolateNaturalCubicSpline } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
 import {
-    HeldTexts, readDefinition, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
+    HeldTexts, readDefinition, readOutlines, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireOutline, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
 } from '../src/wire';
 
 class FakeDotNet implements DotNetHandle {
@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null,
+        parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -201,6 +201,22 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...own, polar: { fill: true, from: 1, to: 5 } }).polar).toEqual({ fill: true, from: 1, to: 5 });
         expect(readDefinition({ ...own, polar: { fill: false, from: null, to: null } }).polar).toEqual({ fill: false });
         expect(readDefinition(definition()).polar).toBeUndefined();
+    });
+
+    it('ADR-0961: a map crosses as its places, where it turns and what it shows, and its outlines beside it, which are not sent again for the next chart on it', () => {
+        const wire = definition(series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['West', 'Port'] } };
+        const west: WireOutline = ['West', [0, 40, 10, 40, 10, 50, 0, 50], [12, 40, 13, 40, 13, 41]];
+        const map = { outlines: null, places: [{ name: 'Port', longitude: 5, latitude: 45 }], centre: null, title: null, extent: null };
+        const read = readDefinition({ ...own, map }, undefined, undefined, readOutlines([west])).map;
+        expect(read?.outlines).toEqual([{ name: 'West', rings: [[0, 40, 10, 40, 10, 50, 0, 50], [12, 40, 13, 40, 13, 41]] }]);
+        expect(read?.places).toEqual([{ name: 'Port', longitude: 5, latitude: 45 }]);
+        const extent = { west: -10, south: 30, east: 20, north: 60 };
+        expect(readDefinition({ ...own, map: { outlines: [west], places: [], centre: 2, title: 'Rate', extent } }).map).toMatchObject({ outlines: [{ name: 'West' }], places: [], centre: 2, title: 'Rate', extent });
+        expect(() => readDefinition({ ...own, map })).toThrow(/never sent/u);
+        // The chart of everything stands on the same map.
+        expect(readDefinition({ ...own, map, whole: { ...own, map } }, undefined, undefined, readOutlines([west])).whole?.map?.outlines).toHaveLength(1);
+        expect(readDefinition(definition()).map).toBeUndefined();
     });
 
     it('ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given', () => {
@@ -592,6 +608,46 @@ describe('the Consumer\'s own script', () => {
         await chart.update(JSON.stringify({ circuit: false, options, definition: definition(), generation: 2 } satisfies WireChart));
         expect(element.querySelector('[role=alert]')).toBeNull();
         expect(element.querySelector('svg')).not.toBeNull();
+        chart.dispose();
+    });
+});
+
+// A chart of two regions, whose outlines cross beside it.
+const onMap = (wire: WireDefinition): WireDefinition => ({
+    ...wire, axis: { ...wire.axis, values: 'labels', labels: ['West', 'East'] }, series: [series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null })],
+    map: { outlines: null, places: [], centre: null, title: null, extent: null },
+});
+
+const regions = (element: HTMLElement): number => element.querySelectorAll('.ex-chart-map-region').length;
+
+describe('ADR-0961: the outlines of a map cross once', () => {
+    const outlines: readonly WireOutline[] = [['West', [0, 40, 10, 40, 10, 50, 0, 50]], ['East', [10, 40, 20, 40, 20, 50, 10, 50]]];
+
+    it('ADR-0961: the charts after stand on those the first came with, and so does one after a chart on no map', async () => {
+        const element = root();
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, outlines, definition: onMap(definition()), generation: 1 } satisfies WireChart));
+        expect(regions(element)).toBe(2);
+        await chart.update(JSON.stringify({ circuit: false, options, definition: definition(), generation: 2 } satisfies WireChart));
+        expect(regions(element)).toBe(0);
+        const places = { outlines: [], places: [{ name: 'West', longitude: 5, latitude: 45 }], centre: null, title: null, extent: null };
+        await chart.update(JSON.stringify({ circuit: false, options, definition: { ...onMap(definition()), map: places }, generation: 3 } satisfies WireChart));
+        expect(regions(element)).toBe(0);
+        await chart.update(JSON.stringify({ circuit: false, options, definition: onMap(definition()), generation: 4 } satisfies WireChart));
+        expect(regions(element)).toBe(2);
+        await chart.update(JSON.stringify({ circuit: false, options, outlines: outlines.slice(0, 1), definition: onMap(definition()), generation: 5 } satisfies WireChart));
+        expect(regions(element)).toBe(1);
+        chart.dispose();
+    });
+
+    it('ADR-0961, ADR-0420: they are kept where the chart they came with is refused, as .NET does not send them again', async () => {
+        const element = root();
+        const wire = onMap(definition());
+        const refused = { ...wire, axis: { ...wire.axis, formatScript: { module: '/no-such-module.js', export: 'write' } } };
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, outlines, definition: refused, generation: 1 } satisfies WireChart));
+        expect(element.querySelector('[role=alert]')).not.toBeNull();
+        await chart.update(JSON.stringify({ circuit: false, options, definition: wire, generation: 2 } satisfies WireChart));
+        expect(element.querySelector('[role=alert]')).toBeNull();
+        expect(regions(element)).toBe(2);
         chart.dispose();
     });
 });

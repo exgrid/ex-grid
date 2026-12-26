@@ -6,10 +6,10 @@ import { listed } from './distributions';
 import type { BesideGauge } from './gauges';
 import type { ChartAxis, ChartSeries, ChartValue, PolarDrawing, ReferenceLine } from './model';
 import { defined, elementAt } from './must';
-import { firstBy } from './numbers';
+import { valuesSaid } from './names-said';
 import { sharedCode } from './tick-writing';
 import type { PlacedPolar } from './polar-layout';
-import { labelName, toNumber, writeValue } from './values';
+import { labelName, toNumber } from './values';
 
 /** What a polar chart draws: Levels as shapes, each around the middle, or Amounts as bars, each away from it. */
 export type PolarShape = 'shapes' | 'bars';
@@ -145,9 +145,6 @@ export function polarNotes(axis: ChartAxis, visible: readonly ChartSeries[], as:
     ];
 }
 
-/** The most names whose values are all said, where more are said by the highest and the lowest. */
-const mostSaid = 8;
-
 /** A polar chart as the summary says it: its form, its names and its scale, and what each of `visible`, the series shown, is at them. */
 export function polarSaid(axis: ChartAxis, visible: readonly ChartSeries[], all: readonly ChartSeries[], { as, scale: [from, to], lines }: PlacedPolar): readonly string[] {
     const readings = polarReadings(axis, visible, all);
@@ -158,14 +155,4 @@ export function polarSaid(axis: ChartAxis, visible: readonly ChartSeries[], all:
         ...lines.map(l => `${l.says}.`),
         ...(count === 0 ? [] : visible.map(s => `${s.name}: ${valuesSaid(axis, s, readingsOf(readings, s))}.`)),
     ];
-}
-
-function valuesSaid(axis: ChartAxis, s: ChartSeries, readings: readonly PolarReading[]): string {
-    const written = ({ position, value }: PolarReading): string => `${labelName(axis, position)} ${value === null ? 'no value' : writeValue(s, value)}`.trim();
-    if (readings.length <= mostSaid) {
-        return readings.map(written).join('; ');
-    }
-    const known = readings.flatMap(r => (r.value === null ? [] : [{ r, at: toNumber(r.value) }]));
-    return known.length === 0 ? 'no value to read'
-        : `highest ${written(firstBy(known, k => k.at, (a, b) => a > b).r)}; lowest ${written(firstBy(known, k => k.at, (a, b) => a < b).r)}${known.length === readings.length ? '' : `; no value at ${String(readings.length - known.length)}`}`;
 }

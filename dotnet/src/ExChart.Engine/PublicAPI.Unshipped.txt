@@ -85,6 +85,8 @@ ExChart.Engine.ChartDefinition.Gauge.get -> ExChart.Engine.GaugeDrawing?
 ExChart.Engine.ChartDefinition.Gauge.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
 ExChart.Engine.ChartDefinition.HeatMap.init -> void
+ExChart.Engine.ChartDefinition.Map.get -> ExChart.Engine.MapDrawing?
+ExChart.Engine.ChartDefinition.Map.init -> void
 ExChart.Engine.ChartDefinition.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
 ExChart.Engine.ChartDefinition.PanelHeights.init -> void
 ExChart.Engine.ChartDefinition.Polar.get -> ExChart.Engine.PolarDrawing?
@@ -125,6 +127,8 @@ ExChart.Engine.ChartScene.Gauge.get -> ExChart.Engine.PlacedGauge?
 ExChart.Engine.ChartScene.Gauge.init -> void
 ExChart.Engine.ChartScene.HeatMap.get -> ExChart.Engine.PlacedHeatMap?
 ExChart.Engine.ChartScene.HeatMap.init -> void
+ExChart.Engine.ChartScene.Map.get -> ExChart.Engine.PlacedMap?
+ExChart.Engine.ChartScene.Map.init -> void
 ExChart.Engine.ChartScene.Polar.get -> ExChart.Engine.PlacedPolar?
 ExChart.Engine.ChartScene.Polar.init -> void
 ExChart.Engine.ChartScene.Rises.get -> bool
@@ -169,6 +173,7 @@ ExChart.Engine.ChartSpecReading.Opened.get -> System.Collections.Generic.IReadOn
 ExChart.Engine.ChartSpecReading.Opened.init -> void
 ExChart.Engine.ChartSpecReading.OpensInto.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSpecReading.OpensInto.init -> void
+ExChart.Engine.ChartSpecReading.OtherNamesInWords() -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSpecReading.PeriodsInWords(bool cut = false) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSpecReading.RowsAt(string! seriesId, double position, object? row = null) -> ExChart.Engine.ChartPointRows!
 ExChart.Engine.ChartSpecReading.RowsOpened.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPointRows!>!
@@ -489,6 +494,72 @@ ExChart.Engine.LegendEntry.Paired.get -> bool
 ExChart.Engine.LegendEntry.Paired.init -> void
 ExChart.Engine.LegendEntry.Stacked.get -> bool
 ExChart.Engine.LegendEntry.Stacked.init -> void
+ExChart.Engine.MapDrawing
+ExChart.Engine.MapDrawing.<Clone>$() -> ExChart.Engine.MapDrawing!
+ExChart.Engine.MapDrawing.Centre.get -> double?
+ExChart.Engine.MapDrawing.Centre.init -> void
+ExChart.Engine.MapDrawing.Equals(ExChart.Engine.MapDrawing? other) -> bool
+ExChart.Engine.MapDrawing.Extent.get -> ExChart.Engine.MapExtent?
+ExChart.Engine.MapDrawing.Extent.init -> void
+ExChart.Engine.MapDrawing.MapDrawing() -> void
+ExChart.Engine.MapDrawing.Outlines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.MapOutline!>!
+ExChart.Engine.MapDrawing.Outlines.init -> void
+ExChart.Engine.MapDrawing.Places.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.MapPlace!>!
+ExChart.Engine.MapDrawing.Places.init -> void
+ExChart.Engine.MapDrawing.Title.get -> string?
+ExChart.Engine.MapDrawing.Title.init -> void
+ExChart.Engine.MapExtent
+ExChart.Engine.MapExtent.<Clone>$() -> ExChart.Engine.MapExtent!
+ExChart.Engine.MapExtent.Deconstruct(out double West, out double South, out double East, out double North) -> void
+ExChart.Engine.MapExtent.East.get -> double
+ExChart.Engine.MapExtent.East.init -> void
+ExChart.Engine.MapExtent.Equals(ExChart.Engine.MapExtent? other) -> bool
+ExChart.Engine.MapExtent.MapExtent(double West, double South, double East, double North) -> void
+ExChart.Engine.MapExtent.North.get -> double
+ExChart.Engine.MapExtent.North.init -> void
+ExChart.Engine.MapExtent.South.get -> double
+ExChart.Engine.MapExtent.South.init -> void
+ExChart.Engine.MapExtent.West.get -> double
+ExChart.Engine.MapExtent.West.init -> void
+ExChart.Engine.MapOutline
+ExChart.Engine.MapOutline.<Clone>$() -> ExChart.Engine.MapOutline!
+ExChart.Engine.MapOutline.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>! Rings) -> void
+ExChart.Engine.MapOutline.Equals(ExChart.Engine.MapOutline? other) -> bool
+ExChart.Engine.MapOutline.MapOutline(string! Name, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>! Rings) -> void
+ExChart.Engine.MapOutline.Name.get -> string!
+ExChart.Engine.MapOutline.Name.init -> void
+ExChart.Engine.MapOutline.Rings.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<double>!>!
+ExChart.Engine.MapOutline.Rings.init -> void
+ExChart.Engine.MapOutlines
+ExChart.Engine.MapPlace
+ExChart.Engine.MapPlace.<Clone>$() -> ExChart.Engine.MapPlace!
+ExChart.Engine.MapPlace.Deconstruct(out string! Name, out double Longitude, out double Latitude) -> void
+ExChart.Engine.MapPlace.Equals(ExChart.Engine.MapPlace? other) -> bool
+ExChart.Engine.MapPlace.Latitude.get -> double
+ExChart.Engine.MapPlace.Latitude.init -> void
+ExChart.Engine.MapPlace.Longitude.get -> double
+ExChart.Engine.MapPlace.Longitude.init -> void
+ExChart.Engine.MapPlace.MapPlace(string! Name, double Longitude, double Latitude) -> void
+ExChart.Engine.MapPlace.Name.get -> string!
+ExChart.Engine.MapPlace.Name.init -> void
+ExChart.Engine.MapPoint
+ExChart.Engine.MapPoint.Deconstruct(out string! SeriesId, out int Point) -> void
+ExChart.Engine.MapPoint.Equals(ExChart.Engine.MapPoint other) -> bool
+ExChart.Engine.MapPoint.MapPoint() -> void
+ExChart.Engine.MapPoint.MapPoint(string! SeriesId, int Point) -> void
+ExChart.Engine.MapPoint.Point.get -> int
+ExChart.Engine.MapPoint.Point.init -> void
+ExChart.Engine.MapPoint.SeriesId.get -> string!
+ExChart.Engine.MapPoint.SeriesId.init -> void
+ExChart.Engine.MapShape
+ExChart.Engine.MapShape.<Clone>$() -> ExChart.Engine.MapShape!
+ExChart.Engine.MapShape.Borders.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>?
+ExChart.Engine.MapShape.Borders.init -> void
+ExChart.Engine.MapShape.Deconstruct(out ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>! Rings, out ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>? Borders) -> void
+ExChart.Engine.MapShape.Equals(ExChart.Engine.MapShape? other) -> bool
+ExChart.Engine.MapShape.MapShape(ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>! Rings, ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>? Borders) -> void
+ExChart.Engine.MapShape.Rings.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<double>!>!
+ExChart.Engine.MapShape.Rings.init -> void
 ExChart.Engine.MarketDepth
 ExChart.Engine.MarketDepth.Note.get -> string!
 ExChart.Engine.MarketDepth.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
@@ -773,6 +844,59 @@ ExChart.Engine.PlacedLabel.Stack.get -> string?
 ExChart.Engine.PlacedLabel.Stack.init -> void
 ExChart.Engine.PlacedLabel.Tag.get -> ExChart.Engine.Box?
 ExChart.Engine.PlacedLabel.Tag.init -> void
+ExChart.Engine.PlacedMap
+ExChart.Engine.PlacedMap.<Clone>$() -> ExChart.Engine.PlacedMap!
+ExChart.Engine.PlacedMap.Box.get -> ExChart.Engine.Box
+ExChart.Engine.PlacedMap.Box.init -> void
+ExChart.Engine.PlacedMap.Deconstruct(out ExChart.Engine.Box Box, out ExChart.Engine.EquatableList<ExChart.Engine.MapShape!>! Ground, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedMapName!>! Names, out bool Diverging) -> void
+ExChart.Engine.PlacedMap.Diverging.get -> bool
+ExChart.Engine.PlacedMap.Diverging.init -> void
+ExChart.Engine.PlacedMap.Equals(ExChart.Engine.PlacedMap? other) -> bool
+ExChart.Engine.PlacedMap.Ground.get -> ExChart.Engine.EquatableList<ExChart.Engine.MapShape!>!
+ExChart.Engine.PlacedMap.Ground.init -> void
+ExChart.Engine.PlacedMap.Names.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedMapName!>!
+ExChart.Engine.PlacedMap.Names.init -> void
+ExChart.Engine.PlacedMap.PlacedMap(ExChart.Engine.Box Box, ExChart.Engine.EquatableList<ExChart.Engine.MapShape!>! Ground, ExChart.Engine.EquatableList<ExChart.Engine.PlacedMapName!>! Names, bool Diverging) -> void
+ExChart.Engine.PlacedMapDisc
+ExChart.Engine.PlacedMapDisc.<Clone>$() -> ExChart.Engine.PlacedMapDisc!
+ExChart.Engine.PlacedMapDisc.Band.get -> int?
+ExChart.Engine.PlacedMapDisc.Band.init -> void
+ExChart.Engine.PlacedMapDisc.Deconstruct(out string! SeriesId, out double X, out double Y, out double Radius, out int? Band, out bool Hollow) -> void
+ExChart.Engine.PlacedMapDisc.Equals(ExChart.Engine.PlacedMapDisc? other) -> bool
+ExChart.Engine.PlacedMapDisc.Hollow.get -> bool
+ExChart.Engine.PlacedMapDisc.Hollow.init -> void
+ExChart.Engine.PlacedMapDisc.PlacedMapDisc(string! SeriesId, double X, double Y, double Radius, int? Band, bool Hollow) -> void
+ExChart.Engine.PlacedMapDisc.Radius.get -> double
+ExChart.Engine.PlacedMapDisc.Radius.init -> void
+ExChart.Engine.PlacedMapDisc.SeriesId.get -> string!
+ExChart.Engine.PlacedMapDisc.SeriesId.init -> void
+ExChart.Engine.PlacedMapDisc.X.get -> double
+ExChart.Engine.PlacedMapDisc.X.init -> void
+ExChart.Engine.PlacedMapDisc.Y.get -> double
+ExChart.Engine.PlacedMapDisc.Y.init -> void
+ExChart.Engine.PlacedMapName
+ExChart.Engine.PlacedMapName.<Clone>$() -> ExChart.Engine.PlacedMapName!
+ExChart.Engine.PlacedMapName.Area.get -> double
+ExChart.Engine.PlacedMapName.Area.init -> void
+ExChart.Engine.PlacedMapName.Band.get -> int?
+ExChart.Engine.PlacedMapName.Band.init -> void
+ExChart.Engine.PlacedMapName.Deconstruct(out int Position, out ExChart.Engine.EquatableList<ExChart.Engine.MapPoint>! Points, out ExChart.Engine.MapShape? Shape, out double Area, out int? Band, out bool Missing, out ExChart.Engine.PlacedMapDisc? Disc, out ExChart.Engine.NodePlace Middle, out ExChart.Engine.NodeText? Text) -> void
+ExChart.Engine.PlacedMapName.Disc.get -> ExChart.Engine.PlacedMapDisc?
+ExChart.Engine.PlacedMapName.Disc.init -> void
+ExChart.Engine.PlacedMapName.Equals(ExChart.Engine.PlacedMapName? other) -> bool
+ExChart.Engine.PlacedMapName.Middle.get -> ExChart.Engine.NodePlace
+ExChart.Engine.PlacedMapName.Middle.init -> void
+ExChart.Engine.PlacedMapName.Missing.get -> bool
+ExChart.Engine.PlacedMapName.Missing.init -> void
+ExChart.Engine.PlacedMapName.PlacedMapName(int Position, ExChart.Engine.EquatableList<ExChart.Engine.MapPoint>! Points, ExChart.Engine.MapShape? Shape, double Area, int? Band, bool Missing, ExChart.Engine.PlacedMapDisc? Disc, ExChart.Engine.NodePlace Middle, ExChart.Engine.NodeText? Text) -> void
+ExChart.Engine.PlacedMapName.Points.get -> ExChart.Engine.EquatableList<ExChart.Engine.MapPoint>!
+ExChart.Engine.PlacedMapName.Points.init -> void
+ExChart.Engine.PlacedMapName.Position.get -> int
+ExChart.Engine.PlacedMapName.Position.init -> void
+ExChart.Engine.PlacedMapName.Shape.get -> ExChart.Engine.MapShape?
+ExChart.Engine.PlacedMapName.Shape.init -> void
+ExChart.Engine.PlacedMapName.Text.get -> ExChart.Engine.NodeText?
+ExChart.Engine.PlacedMapName.Text.init -> void
 ExChart.Engine.PlacedPolar
 ExChart.Engine.PlacedPolar.<Clone>$() -> ExChart.Engine.PlacedPolar!
 ExChart.Engine.PlacedPolar.As.get -> ExChart.Engine.PolarShape
@@ -1141,6 +1265,22 @@ override ExChart.Engine.HeatMap.GetHashCode() -> int
 override ExChart.Engine.HeatMap.ToString() -> string!
 override ExChart.Engine.HeatRow.GetHashCode() -> int
 override ExChart.Engine.LeftOut.GetHashCode() -> int
+override ExChart.Engine.MapDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.MapDrawing.GetHashCode() -> int
+override ExChart.Engine.MapDrawing.ToString() -> string!
+override ExChart.Engine.MapExtent.Equals(object? obj) -> bool
+override ExChart.Engine.MapExtent.GetHashCode() -> int
+override ExChart.Engine.MapExtent.ToString() -> string!
+override ExChart.Engine.MapOutline.Equals(object? obj) -> bool
+override ExChart.Engine.MapOutline.GetHashCode() -> int
+override ExChart.Engine.MapOutline.ToString() -> string!
+override ExChart.Engine.MapPlace.Equals(object? obj) -> bool
+override ExChart.Engine.MapPlace.GetHashCode() -> int
+override ExChart.Engine.MapPlace.ToString() -> string!
+override ExChart.Engine.MapPoint.GetHashCode() -> int
+override ExChart.Engine.MapShape.Equals(object? obj) -> bool
+override ExChart.Engine.MapShape.GetHashCode() -> int
+override ExChart.Engine.MapShape.ToString() -> string!
 override ExChart.Engine.OutlinePlace.Equals(object? obj) -> bool
 override ExChart.Engine.OutlinePlace.GetHashCode() -> int
 override ExChart.Engine.OutlinePlace.ToString() -> string!
@@ -1178,6 +1318,15 @@ override ExChart.Engine.PlacedHeatMap.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedHeatMap.GetHashCode() -> int
 override ExChart.Engine.PlacedHeatMap.ToString() -> string!
 override ExChart.Engine.PlacedJoin.GetHashCode() -> int
+override ExChart.Engine.PlacedMap.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedMap.GetHashCode() -> int
+override ExChart.Engine.PlacedMap.ToString() -> string!
+override ExChart.Engine.PlacedMapDisc.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedMapDisc.GetHashCode() -> int
+override ExChart.Engine.PlacedMapDisc.ToString() -> string!
+override ExChart.Engine.PlacedMapName.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedMapName.GetHashCode() -> int
+override ExChart.Engine.PlacedMapName.ToString() -> string!
 override ExChart.Engine.PlacedPolar.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedPolar.GetHashCode() -> int
 override ExChart.Engine.PlacedPolar.ToString() -> string!
@@ -1247,6 +1396,7 @@ static ExChart.Engine.ChartPointRows.operator !=(ExChart.Engine.ChartPointRows? 
 static ExChart.Engine.ChartPointRows.operator ==(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
 static ExChart.Engine.ChartReadings.OfCell(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int cell) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfGauge(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int dial) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.ChartReadings.OfMap(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int index) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfPolar(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, ExChart.Engine.ChartMetrics! metrics, int piece) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!
@@ -1315,6 +1465,19 @@ static ExChart.Engine.Indicator.VolumeWeightedPrice(ExChart.Engine.ChartSeries! 
 static ExChart.Engine.Indicator.WeightedAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
 static ExChart.Engine.LeftOut.operator !=(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
 static ExChart.Engine.LeftOut.operator ==(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
+static ExChart.Engine.MapDrawing.operator !=(ExChart.Engine.MapDrawing? left, ExChart.Engine.MapDrawing? right) -> bool
+static ExChart.Engine.MapDrawing.operator ==(ExChart.Engine.MapDrawing? left, ExChart.Engine.MapDrawing? right) -> bool
+static ExChart.Engine.MapExtent.operator !=(ExChart.Engine.MapExtent? left, ExChart.Engine.MapExtent? right) -> bool
+static ExChart.Engine.MapExtent.operator ==(ExChart.Engine.MapExtent? left, ExChart.Engine.MapExtent? right) -> bool
+static ExChart.Engine.MapOutline.operator !=(ExChart.Engine.MapOutline? left, ExChart.Engine.MapOutline? right) -> bool
+static ExChart.Engine.MapOutline.operator ==(ExChart.Engine.MapOutline? left, ExChart.Engine.MapOutline? right) -> bool
+static ExChart.Engine.MapOutlines.FromGeoJson(string! geoJson, string! name = "name") -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.MapOutline!>!
+static ExChart.Engine.MapPlace.operator !=(ExChart.Engine.MapPlace? left, ExChart.Engine.MapPlace? right) -> bool
+static ExChart.Engine.MapPlace.operator ==(ExChart.Engine.MapPlace? left, ExChart.Engine.MapPlace? right) -> bool
+static ExChart.Engine.MapPoint.operator !=(ExChart.Engine.MapPoint left, ExChart.Engine.MapPoint right) -> bool
+static ExChart.Engine.MapPoint.operator ==(ExChart.Engine.MapPoint left, ExChart.Engine.MapPoint right) -> bool
+static ExChart.Engine.MapShape.operator !=(ExChart.Engine.MapShape? left, ExChart.Engine.MapShape? right) -> bool
+static ExChart.Engine.MapShape.operator ==(ExChart.Engine.MapShape? left, ExChart.Engine.MapShape? right) -> bool
 static ExChart.Engine.MarketDepth.Of(string! id, string! name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! bids, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! asks, double? within = null, string? formatCode = null) -> ExChart.Engine.MarketDepth!
 static ExChart.Engine.OutlinePlace.operator !=(ExChart.Engine.OutlinePlace? left, ExChart.Engine.OutlinePlace? right) -> bool
 static ExChart.Engine.OutlinePlace.operator ==(ExChart.Engine.OutlinePlace? left, ExChart.Engine.OutlinePlace? right) -> bool
@@ -1346,6 +1509,12 @@ static ExChart.Engine.PlacedHeatMap.operator !=(ExChart.Engine.PlacedHeatMap? le
 static ExChart.Engine.PlacedHeatMap.operator ==(ExChart.Engine.PlacedHeatMap? left, ExChart.Engine.PlacedHeatMap? right) -> bool
 static ExChart.Engine.PlacedJoin.operator !=(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
 static ExChart.Engine.PlacedJoin.operator ==(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
+static ExChart.Engine.PlacedMap.operator !=(ExChart.Engine.PlacedMap? left, ExChart.Engine.PlacedMap? right) -> bool
+static ExChart.Engine.PlacedMap.operator ==(ExChart.Engine.PlacedMap? left, ExChart.Engine.PlacedMap? right) -> bool
+static ExChart.Engine.PlacedMapDisc.operator !=(ExChart.Engine.PlacedMapDisc? left, ExChart.Engine.PlacedMapDisc? right) -> bool
+static ExChart.Engine.PlacedMapDisc.operator ==(ExChart.Engine.PlacedMapDisc? left, ExChart.Engine.PlacedMapDisc? right) -> bool
+static ExChart.Engine.PlacedMapName.operator !=(ExChart.Engine.PlacedMapName? left, ExChart.Engine.PlacedMapName? right) -> bool
+static ExChart.Engine.PlacedMapName.operator ==(ExChart.Engine.PlacedMapName? left, ExChart.Engine.PlacedMapName? right) -> bool
 static ExChart.Engine.PlacedPolar.operator !=(ExChart.Engine.PlacedPolar? left, ExChart.Engine.PlacedPolar? right) -> bool
 static ExChart.Engine.PlacedPolar.operator ==(ExChart.Engine.PlacedPolar? left, ExChart.Engine.PlacedPolar? right) -> bool
 static ExChart.Engine.PlacedPolarLine.operator !=(ExChart.Engine.PlacedPolarLine? left, ExChart.Engine.PlacedPolarLine? right) -> bool
@@ -1402,6 +1571,8 @@ static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, 
 ~override ExChart.Engine.HeatRow.ToString() -> string
 ~override ExChart.Engine.LeftOut.Equals(object obj) -> bool
 ~override ExChart.Engine.LeftOut.ToString() -> string
+~override ExChart.Engine.MapPoint.Equals(object obj) -> bool
+~override ExChart.Engine.MapPoint.ToString() -> string
 ~override ExChart.Engine.PlacedBar.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedBar.ToString() -> string
 ~override ExChart.Engine.PlacedBrick.Equals(object obj) -> bool

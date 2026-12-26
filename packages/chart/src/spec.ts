@@ -22,9 +22,11 @@ import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartNode, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, NodeEdge, NodeShape, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    GaugeDrawing, GaugeShape, PolarDrawing, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
+    GaugeDrawing, GaugeShape, MapDrawing, MapExtent, MapOutline, MapPlace, PolarDrawing, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
+import { heldOutlines, heldPlaces, ringsInText } from './map-outlines';
+import { otherNamesSaid } from './maps';
 import { depthNote, drawnAs, middleOf, sideDepthOf, type DepthRow, type DepthSide, type SideDepth } from './market-depth';
 import { elementAt, itemAt } from './must';
 import { isPeriod, isPeriodChoice, periodIn, periodsAreWritten } from './periods';
@@ -176,6 +178,15 @@ export class ChartSpecReading {
     }
 
     /**
+     * Where a name of the chart is on no region and at no place of its map (ADR-0961), what the map calls others, said to whoever wrote the spec: the one meant is often among
+     * them. Nothing where every name is there, or the chart is no map.
+     */
+    otherNamesInWords(): readonly string[] {
+        const definition = this.#definition;
+        return definition?.map === undefined ? [] : otherNamesSaid(definition.axis, definition.map);
+    }
+
+    /**
      * The period the chart opens at, the buttons over it (ADR-0939) and the Navigator under it (ADR-0934), said to whoever wrote the spec: the days the period
      * comes to, and which buttons the data are too short for. None where the axis says none of them. `isCut` where it was read over a part of the data, which cannot say either.
      */
@@ -266,7 +277,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -311,6 +322,12 @@ const polarRootKeys = ['version', 'title', 'axis', 'series', 'polar', 'reference
 const polarAxisKeys = ['values', 'title', 'order'];
 const polarSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'split', 'stack', 'sum', 'noRow', 'colourAs', 'key', 'format'];
 const polarKeys = ['fill', 'from', 'to'];
+const mapRootKeys = ['version', 'title', 'axis', 'series', 'map', 'notes'];
+const mapAxisKeys = ['values', 'title', 'order'];
+const mapSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'noRow', 'colourAs', 'key', 'format'];
+const mapKeys = ['outlines', 'places', 'centre', 'title', 'extent'];
+const outlineTableKeys = ['data', 'name', 'shape'];
+const placeTableKeys = ['data', 'name', 'longitude', 'latitude'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -780,7 +797,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -834,6 +851,7 @@ class Reader {
         }
         const gauge = jsonMember(root, 'gauge') === undefined ? undefined : gaugeAsked(root, axisElement, values, seriesArray);
         const polar = jsonMember(root, 'polar') === undefined ? undefined : polarAsked(root, axisElement, values, seriesArray);
+        const map = jsonMember(root, 'map') === undefined ? undefined : this.#mapAsked(root, axisElement, values, seriesArray);
         const round = jsonMember(root, 'round') === undefined ? undefined : choice(root, 'round', '', roundChoices, 'the shape a stack of shares is drawn in');
         if (round !== undefined) {
             checkRound(round, root, axisElement, values, seriesArray);
@@ -915,7 +933,7 @@ class Reader {
             }
         }
         const series = placed.map(p => p.series);
-        const shaped = { ...(round === undefined ? {} : { round }), ...(heatMap === undefined ? {} : { heatMap }), ...(gauge === undefined ? {} : { gauge }), ...(polar === undefined ? {} : { polar }) };
+        const shaped = { ...(round === undefined ? {} : { round }), ...(heatMap === undefined ? {} : { heatMap }), ...(gauge === undefined ? {} : { gauge }), ...(polar === undefined ? {} : { polar }), ...(map === undefined ? {} : { map }) };
         if (round !== undefined) {
             defined('round', () => new ChartDefinition({ axis, series, round }));
         }
@@ -924,6 +942,9 @@ class Reader {
         }
         if (polar !== undefined) {
             defined('polar', () => new ChartDefinition({ axis, series, polar }));
+        }
+        if (map !== undefined) {
+            defined('map', () => new ChartDefinition({ axis, series, map }));
         }
         if (heatMap !== undefined) {
             defined('heatMap', () => new ChartDefinition({ axis, series, heatMap }));
@@ -956,6 +977,108 @@ class Reader {
             rowsOpened: [...this.#rowsOpened.values()],
             ...(shows === undefined ? {} : { shows }),
         });
+    }
+
+    // How a spec's names stand on a map (ADR-0961), once what they have no place for is refused. Its rows are read as a line's or a bar's are, and the outlines and the places from tables
+    // of their own.
+    #mapAsked(root: JsonObject, axis: JsonObject, values: AxisValues, list: readonly JsonValue[]): MapDrawing {
+        if (values !== 'labels') {
+            throw refuse('axis.values', `axis.values is "${values}", and map has a place for each name of an axis of labels.`);
+        }
+        for (const key of rootKeys.filter(k => !mapRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+            throw refuse(key, `${key} is not said beside map, which has no axis to read a value on: a level is a colour there, and an amount a disc.`);
+        }
+        for (const key of axisKeys.filter(k => !mapAxisKeys.includes(k) && jsonMember(axis, k) !== undefined)) {
+            throw refuse(`axis.${key}`, `axis.${key} is not said beside map: its names stand where they are, and along no axis.`);
+        }
+        for (const [i, s] of list.entries()) {
+            if (!isJsonObject(s)) {
+                continue;
+            }
+            const path = `series[${String(i)}]`;
+            known(s, path, seriesKeys);
+            const kind = jsonMember(s, 'kind');
+            if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+                throw refuse(`${path}.kind`, `${path}.kind "${kind}" does not stand on a map: a level, such as a rate, is the colour of its region, and an amount, such as sales, a disc as large as it is.`);
+            }
+            for (const key of seriesKeys.filter(k => !mapSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside map, which draws one level and one amount, a value of each at each name in x.`);
+            }
+        }
+        const asked = jsonMember(root, 'map');
+        if (!isJsonObject(asked)) {
+            throw refuse('map', 'map is an object of "outlines", a table with a region in each row, such as {"data": "countries", "name": "country", "shape": "outline"}, or of "places", one with a longitude and a latitude, or of both.');
+        }
+        known(asked, 'map', mapKeys);
+        const [outlines, places] = [this.#outlinesAsked(asked), this.#placesAsked(asked)];
+        if (outlines === undefined && places === undefined) {
+            throw refuse('map', 'map says where its names stand: in "outlines", a table with a region in each row, or in "places", one with a longitude and a latitude.');
+        }
+        const [centre, title, extent] = [endAsked(asked, 'map', 'centre', 'the value the colours diverge from, such as 0'), optionalString(asked, 'title', 'map'), extentAsked(asked)];
+        return {
+            ...(outlines === undefined ? {} : { outlines }), ...(places === undefined ? {} : { places }),
+            ...(centre === undefined ? {} : { centre }), ...(title === undefined ? {} : { title }), ...(extent === undefined ? {} : { extent }),
+        };
+    }
+
+    // The regions of a map, a row each: its name, blank for one that no name is, and its GeoJSON geometry in a column of text; a row without one is no region.
+    #outlinesAsked(asked: JsonObject): readonly MapOutline[] | undefined {
+        const at = 'map.outlines';
+        const own = jsonMember(asked, 'outlines');
+        if (own === undefined) {
+            return undefined;
+        }
+        if (!isJsonObject(own)) {
+            throw refuse(at, `${at} is a JSON object, such as {"data": "countries", "name": "country", "shape": "outline"}.`);
+        }
+        known(own, at, outlineTableKeys);
+        const handle = requiredString(own, 'data', at, 'the Data Handle of the table that has the regions');
+        const table = this.#table(handle, `${at}.data`);
+        const [name, shape] = [requiredColumn(own, 'name', at, handle, table), requiredColumn(own, 'shape', at, handle, table)];
+        return defined(at, () => heldOutlines(rowsIn(table).flatMap((r): readonly MapOutline[] => {
+            const geometry = cell(table, shape, r, handle);
+            if (geometry === null) {
+                return [];
+            }
+            if (typeof geometry !== 'string') {
+                throw refuse(`${at}.shape`, `${at}.shape: row ${String(r + 1)} of "${handle}" holds ${cellText(geometry)} in "${shape}", and an outline is a text of GeoJSON.`);
+            }
+            const called = regionName(table, name, r, handle, `${at}.name`);
+            return geometry.trim() === '' ? [] : [{ name: called, rings: ringsInText(geometry, `Row ${String(r + 1)} of "${handle}"${called === '' ? '' : `, '${called}',`}`) }];
+        })));
+    }
+
+    // The places of a map: a name, and where it is. A table may name one in many rows, as the series' own does, as long as they all say the same of it.
+    #placesAsked(asked: JsonObject): readonly MapPlace[] | undefined {
+        const at = 'map.places';
+        const own = jsonMember(asked, 'places');
+        if (own === undefined) {
+            return undefined;
+        }
+        if (!isJsonObject(own)) {
+            throw refuse(at, `${at} is a JSON object, such as {"data": "offices", "name": "city", "longitude": "lon", "latitude": "lat"}.`);
+        }
+        known(own, at, placeTableKeys);
+        const handle = requiredString(own, 'data', at, 'the Data Handle of the table that has the places');
+        const table = this.#table(handle, `${at}.data`);
+        const name = requiredColumn(own, 'name', at, handle, table);
+        const [longitudes, latitudes] = (['longitude', 'latitude'] as const).map(key => columnValues(table, requiredColumn(own, key, at, handle, table), `${at}.${key}`, handle));
+        const places = new Map<string, { readonly place: MapPlace; readonly row: number }>();
+        for (const r of rowsIn(table)) {
+            const called = regionName(table, name, r, handle, `${at}.name`);
+            const [longitude, latitude] = [longitudes, latitudes].map(of => { const v = of?.[r]; return v === null || v === undefined ? undefined : toNumber(v); });
+            if (called === '' || longitude === undefined || latitude === undefined) {
+                continue;
+            }
+            const before = places.get(called);
+            if (before !== undefined && (before.place.longitude !== longitude || before.place.latitude !== latitude)) {
+                throw refuse(`${at}.name`, `${at}.name: rows ${String(before.row + 1)} and ${String(r + 1)} of "${handle}" are both called "${called}" and stand at two places.`);
+            }
+            if (before === undefined) {
+                places.set(called, { place: { name: called, longitude, latitude }, row: r });
+            }
+        }
+        return defined(at, () => heldPlaces([...places.values()].map(({ place }) => place)));
     }
 
     // A chart of rows read on several columns (ADR-0949): what stands along its axis is the columns' names, and nothing else is said of it.
@@ -3911,7 +4034,7 @@ function gaugeAsked(root: JsonObject, axis: JsonObject, values: AxisValues, list
 }
 
 // An end of a scale a spec may write, a number like no other of its data (ADR-0959, ADR-0960).
-function endAsked(asked: JsonObject, path: string, key: 'from' | 'to', what: string): number | undefined {
+function endAsked(asked: JsonObject, path: string, key: 'from' | 'to' | 'centre', what: string): number | undefined {
     const value = jsonMember(asked, key);
     if (value === undefined) {
         return undefined;
@@ -3954,6 +4077,27 @@ function polarAsked(root: JsonObject, axis: JsonObject, values: AxisValues, list
     known(asked, 'polar', polarKeys);
     const [fill, from, to] = [optionalBool(asked, 'fill', 'polar'), endAsked(asked, 'polar', 'from', 'what the middle is'), endAsked(asked, 'polar', 'to', 'what the outermost ring is, such as 5 for ratings out of five')];
     return { ...(fill === undefined ? {} : { fill }), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) };
+}
+
+// What a table of outlines or of places calls a row, as an axis of names writes it; nothing where the cell is blank.
+function regionName(table: ChartData, column: string, row: number, handle: string, path: string): string {
+    const value = cell(table, column, row, handle);
+    const name = value === null ? '' : rowName(value, path, handle, row, 'the names on a map');
+    return name.trim() === '' ? '' : name;
+}
+
+// What a map shows, where its spec says so: four numbers, as RFC 7946 has a bounding box.
+function extentAsked(asked: JsonObject): MapExtent | undefined {
+    const list = jsonMember(asked, 'extent');
+    if (list === undefined) {
+        return undefined;
+    }
+    const ends = isJsonArray(list) ? list.flatMap(v => (v instanceof JsonNumber && Number.isFinite(v.double) ? [v.double] : [])) : [];
+    const [west, south, east, north] = ends;
+    if (!isJsonArray(list) || list.length !== 4 || west === undefined || south === undefined || east === undefined || north === undefined) {
+        throw refuse('map.extent', 'map.extent is what the map shows, in degrees: its west, south, east and north, such as [-12, 35, 30, 60].');
+    }
+    return { west, south, east, north };
 }
 
 // What the rows of one part come to in a column: nothing where one of them has no value, as a bar's do (ADR-0937).
@@ -4724,7 +4868,7 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
             const value = jsonMember(o, name);
             // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
             // what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && !path.endsWith('.outline') && path !== 'gauge' && path !== 'polar' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && !path.endsWith('.outline') && path !== 'gauge' && path !== 'polar' && path !== 'map' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

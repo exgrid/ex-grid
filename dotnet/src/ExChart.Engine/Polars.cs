@@ -6,9 +6,6 @@ namespace ExChart.Engine;
 /// </summary>
 internal static class Polars
 {
-    // The most names whose values are all said, where more are said by the highest and the lowest.
-    private const int MostSaid = 8;
-
     /// <summary>Why a chart cannot stand around a middle as asked, or null.</summary>
     public static string? Refusal(PolarDrawing? drawing, ChartAxis axis, IReadOnlyList<ChartSeries> series, Gauges.Beside beside) =>
         drawing is null || series is not [var first, ..] ? null
@@ -127,16 +124,6 @@ internal static class Polars
             yield break;
         var readings = Read(axis, visible, all);
         foreach (var s in visible)
-            yield return $"{s.Name}: {ValuesSaid(axis, s, readings[s.Id])}.";
-    }
-
-    private static string ValuesSaid(ChartAxis axis, ChartSeries s, Reading[] readings)
-    {
-        string Written(Reading r) => $"{axis.LabelName(r.Position)} {(r.Value is { } value ? s.Write(value) : "no value")}".Trim();
-        if (readings.Length <= MostSaid)
-            return string.Join("; ", readings.Select(Written));
-        var known = readings.Where(r => r.Value is not null).ToList();
-        return known.Count == 0 ? "no value to read"
-            : $"highest {Written(known.MaxBy(r => r.Value!.Value.ToDouble()))}; lowest {Written(known.MinBy(r => r.Value!.Value.ToDouble()))}{(known.Count == readings.Length ? "" : $"; no value at {readings.Length - known.Count}")}";
+            yield return $"{s.Name}: {NamesSaid.Values(axis, s, readings[s.Id].Select(r => r.Value).ToList())}.";
     }
 }
