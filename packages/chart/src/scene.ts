@@ -725,8 +725,10 @@ interface AxisRange {
  * whose left and right axes the Consumer declared independent (ADR-0251); `legend` says where each panel's
  * legend sits (ADR-0271).
  */
-export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options: SceneOptions = {}): ChartScene {
+export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, asked: SceneOptions = {}): ChartScene {
     const m = resolveMetrics(metrics);
+    // The declared scale is the view's where the page hands none beside it (ADR-0964). A view's `proportional` is the reader's word, which no declaration outranks.
+    const options = definition.yScale !== 'logarithmic' || asked.view?.yScale !== undefined ? asked : { ...asked, view: { ...asked.view, yScale: definition.yScale } };
     if (definition.round !== undefined) {
         return roundScene(definition, definition.round, m, options);
     }
@@ -810,18 +812,22 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         notes.push(axis.binWidth === undefined ? notLogarithmic(visible.find(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined), way, axis.values !== 'numbers')
             : `The axis ${way} stays proportional: it is divided into bins, each one width of its own units.`);
     }
-    let logY = view.yScale === 'logarithmic';
-    if (logY) {
-        const refusal = logarithmicRefusal(visible, axis, from, to, framed.devicePixels) ?? referenceBelowZero(definition.referenceLines, visible, axis.down);
-        if (refusal !== undefined) {
-            notes.push(refusal);
-            logY = false;
-        }
-    }
 
     // Every series' panel, hidden ones included, so a panel whose series are all hidden keeps its legend
     // and can show them again.
     const panelNames = [...new Set(definition.series.map(s => s.panel))];
+    const whereIn = (name: string): string => (panelNames.length > 1 && name.length > 0 ? `${name}: ` : '');
+    const noteIn = (name: string) => (note: string): string => (whereIn(name) === '' ? note : `${whereIn(name)}${note.charAt(0).toLowerCase()}${note.slice(1)}`);
+    // Each panel has its own answer to a logarithmic scale, so prices take it over a panel that cannot (ADR-0964).
+    const logarithmicPanels = new Set<string>();
+    for (const name of panelNames.filter(n => view.yScale !== 'proportional' && (definition.panelScales[n] ?? view.yScale) === 'logarithmic')) {
+        const refusal = logarithmicRefusal(visible.filter(s => s.panel === name), visible, axis, from, to, framed.devicePixels) ?? referenceBelowZero(definition.referenceLines.filter(l => l.panel === name), visible, axis.down);
+        if (refusal === undefined) {
+            logarithmicPanels.add(name);
+        } else {
+            notes.push(noteIn(name)(refusal));
+        }
+    }
     // A visible Price Range with a volume column gets a panel of its own below its panel (ADR-0300).
     const specs: PanelSpec[] = [];
     for (const name of panelNames) {
@@ -1072,7 +1078,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 ...stacks.filter(stack => elementAt(stack.members, 0).axis === side).flatMap(stack => totalLabelsOf(stack, () => true).flatMap(roomFor(lh / 5))),
             ];
         };
-        const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
+        const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logarithmicPanels.has(name), view.yFrom, view.yTo,
             axis.down, axis.binWidth !== undefined, count, side => sharedCode(definition.series, name, side), headroom,
             side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf),
             { asked: side => definition.axisBreaks.filter(b => b.axis === side && b.panel === name), gap: lh * 1.25 });
@@ -1085,18 +1091,17 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 ? `${name}: the left and right axes put zero at different ${apart}.`
                 : `The left and right axes put zero at different ${apart}.`);
         }
-        const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
-        notes.push(...breakNotes([left, right], unbroken, axis.down).map(note => (where === '' ? note : `${where}${note.charAt(0).toLowerCase()}${note.slice(1)}`)));
+        notes.push(...breakNotes([left, right], unbroken, axis.down).map(noteIn(name)));
         const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
             notes.push(...[...stackNotes(members, stacks, laid, from, to), ...targetNotes(members, from, to, placeFits(laid), laid.down), ...boxNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
-                .map(note => `${where}${note}`));
+                .map(note => `${whereIn(name)}${note}`));
             totals.push(...totalsOf(stacks, laid, left, right, map, plot, from, to));
         }
         const totalLines: (readonly DrawnPoint[])[] = [];
         for (const stack of stacks.filter(k => k.kind === 'level')) {
-            notes.push(...areaNotes(stack, from, to).map(note => `${where}${note}`));
+            notes.push(...areaNotes(stack, from, to).map(note => `${whereIn(name)}${note}`));
             totalLines.push(...totalLinesOf(stack, defined(standing.get(stack.name), `the stack '${stack.name}'`), axisFor(elementAt(stack.members, 0), left, right), map, plot, from, to,
                 m.devicePixelRatio));
         }
@@ -1112,7 +1117,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         for (const { name: of, boxes } of pieces) {
             const crowded = boxes.filter(b => b.crowded).length;
             if (crowded > 0) {
-                notes.push(`${where}${of}: the dots of ${crowded === 1 ? '1 box' : `${grouped(crowded)} boxes`} lie over one another, for want of room.`);
+                notes.push(`${whereIn(name)}${of}: the dots of ${crowded === 1 ? '1 box' : `${grouped(crowded)} boxes`} lie over one another, for want of room.`);
             }
         }
         const { eventStems, eventRings, eventFrames } = happenedIn(left, right, pieces);
@@ -1936,9 +1941,9 @@ function notLogarithmic(s: ChartSeries | undefined, which: string, notNumbers: b
 
 // A vertical log axis is refused, by name, by a series with a value at or below zero, or one that always
 // reaches zero (ADR-0290). A value is never dropped to make the axis fit.
-function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, from: number, to: number, devicePixels: number): string | undefined {
+function logarithmicRefusal(members: readonly ChartSeries[], visible: readonly ChartSeries[], axis: ChartAxis, from: number, to: number, devicePixels: number): string | undefined {
     const upright = valuesAxis(axis.down);
-    for (const s of visible) {
+    for (const s of members) {
         if (s.kind === 'amountPerPeriod') {
             return `${upright} stays proportional: '${s.name}' is an Amount per period, which is drawn from zero.`;
         }

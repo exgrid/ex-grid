@@ -602,7 +602,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'map', 'tasks', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'yScale', 'panelScales', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'map', 'tasks', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -612,6 +612,8 @@ export class ChartCase {
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
             ...optionalPart('panelHeights', optional(d, 'panelHeights', h => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([name, height]) => [name, number(height)])))),
+            ...optionalPart('yScale', optional(d, 'yScale', v => oneOf(v, scales, 'AxisScale'))),
+            ...optionalPart('panelScales', optional(d, 'panelScales', p => Object.fromEntries(Object.entries(isObject(p) ? p : {}).map(([name, scale]) => [name, oneOf(scale, scales, 'AxisScale')])))),
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('profiles', optional(d, 'profiles', profilesDrawn)),

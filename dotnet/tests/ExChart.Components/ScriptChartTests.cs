@@ -638,6 +638,18 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"Rate":0.5}""", Parsed(ChartWire.Definition(said).Json).GetProperty("panelHeights").GetRawText());
     }
 
+    [Fact] // ADR-0964: the browser half is told how the chart itself places its values, and nothing of a chart that does not say
+    public void The_declared_scale_of_its_values_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Price", SeriesKind.Level, [P(0, 1), P(1, 200)])]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("yScale").ValueKind);
+        var said = chart with { YScale = AxisScale.Logarithmic };
+        Assert.Equal("logarithmic", Parsed(ChartWire.Definition(said).Json).GetProperty("yScale").GetString());
+        Assert.Equal("{}", Parsed(ChartWire.Definition(said).Json).GetProperty("panelScales").GetRawText());
+        var apart = said with { PanelScales = new Dictionary<string, AxisScale> { [""] = AxisScale.Proportional } };
+        Assert.Equal("""{"":"proportional"}""", Parsed(ChartWire.Definition(apart).Json).GetProperty("panelScales").GetRawText());
+    }
+
     [Fact] // ADR-0945: the browser half is told what an axis leaves out, its ends to the digit, or that the chart finds them
     public void What_an_axis_leaves_out_reaches_the_browser_half()
     {

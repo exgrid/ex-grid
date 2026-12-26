@@ -89,6 +89,8 @@ ExChart.Engine.ChartDefinition.Map.get -> ExChart.Engine.MapDrawing?
 ExChart.Engine.ChartDefinition.Map.init -> void
 ExChart.Engine.ChartDefinition.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
 ExChart.Engine.ChartDefinition.PanelHeights.init -> void
+ExChart.Engine.ChartDefinition.PanelScales.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExChart.Engine.AxisScale>!
+ExChart.Engine.ChartDefinition.PanelScales.init -> void
 ExChart.Engine.ChartDefinition.Polar.get -> ExChart.Engine.PolarDrawing?
 ExChart.Engine.ChartDefinition.Polar.init -> void
 ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
@@ -101,6 +103,8 @@ ExChart.Engine.ChartDefinition.Updated(ExChart.Engine.ChartUpdate! update) -> Ex
 ExChart.Engine.ChartDefinition.UpdatesSince(ExChart.Engine.ChartDefinition! before) -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartUpdate!>?
 ExChart.Engine.ChartDefinition.Whole.get -> ExChart.Engine.ChartDefinition?
 ExChart.Engine.ChartDefinition.Whole.init -> void
+ExChart.Engine.ChartDefinition.YScale.get -> ExChart.Engine.AxisScale?
+ExChart.Engine.ChartDefinition.YScale.init -> void
 ExChart.Engine.ChartPeriod
 ExChart.Engine.ChartPeriod.<Clone>$() -> ExChart.Engine.ChartPeriod!
 ExChart.Engine.ChartPeriod.Equals(ExChart.Engine.ChartPeriod? other) -> bool
@@ -504,6 +508,7 @@ ExChart.Engine.Indicator
 ExChart.Engine.Indicator.Name.get -> string!
 ExChart.Engine.Indicator.Note.get -> string!
 ExChart.Engine.Indicator.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
+ExChart.Engine.Indicator.PanelScales.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExChart.Engine.AxisScale>!
 ExChart.Engine.Indicator.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
 ExChart.Engine.Indicator.Series.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartSeries!>!
 ExChart.Engine.LeftOut

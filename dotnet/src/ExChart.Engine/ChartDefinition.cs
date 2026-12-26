@@ -122,6 +122,44 @@ public sealed record ChartDefinition
     }
 
     /// <summary>
+    /// How its vertical axes place their values (ADR-0964): <see cref="AxisScale.Logarithmic"/>, or <see cref="AxisScale.Proportional"/>, which null is too. The scale the
+    /// chart is handed beside it wins, so a page can offer both; values such an axis cannot place keep the axes of their panel proportional, and a Note says whose.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">It is <see cref="AxisScale.Categories"/>, which places no values.</exception>
+    public AxisScale? YScale
+    {
+        get;
+        init => field = value is AxisScale.Categories
+            ? throw new ChartRefusedException("The vertical axes place values, which are no categories: their scale is proportional or logarithmic.") : value;
+    }
+
+    /// <summary>
+    /// How the vertical axes of a panel place their values, by its name, where that is not the chart's own way (ADR-0964): <c>["RSI 14"] = AxisScale.Proportional</c>
+    /// beneath prices on a logarithmic axis. A panel declared proportional stays so where the reader switches the chart to a logarithmic scale.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">A scale is <see cref="AxisScale.Categories"/>, no series is drawn in the panel, or it holds a Price Range's volumes and is to be logarithmic.</exception>
+    public IReadOnlyDictionary<string, AxisScale> PanelScales
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var (name, scale) in value)
+            {
+                if (scale == AxisScale.Categories)
+                    throw new ChartRefusedException($"The panel '{name}' places values, which are no categories: its scale is proportional or logarithmic.");
+                if (Series.Any(s => s.Panel == name))
+                    continue;
+                if (Series.All(s => s.Kind != SeriesKind.PriceRange || VolumePanelOf(s) != name))
+                    throw new ChartRefusedException($"The scale of the panel '{name}' is said, and no series is drawn in it.");
+                if (scale == AxisScale.Logarithmic)
+                    throw new ChartRefusedException($"The panel '{name}' holds volumes, which are drawn from zero: a logarithmic axis has none.");
+            }
+            field = value;
+        }
+    } = new Dictionary<string, AxisScale>();
+
+    /// <summary>
     /// How high a panel stands against the others, by its name (ADR-0941): one that is not said stands at 1, and one at 0.5 half as high; the panel of the
     /// series that name none is the empty string. A Price Range's volumes stand 0.35 as high as its panel, or as <c>&lt;its name&gt; volume</c> says. On an axis whose positions run down, the panels lie side by side and are all as wide.
     /// </summary>
@@ -346,7 +384,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, Polar = Polar, Map = Map, Tasks = Tasks, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, YScale = YScale, PanelScales = PanelScales, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, Polar = Polar, Map = Map, Tasks = Tasks, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;

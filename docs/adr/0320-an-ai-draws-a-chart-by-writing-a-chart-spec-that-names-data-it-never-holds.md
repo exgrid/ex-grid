@@ -123,3 +123,5 @@ one another.
 *Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* `"map"` at the top of a spec names tables: the outlines, a row a region with its GeoJSON geometry as a text, and the places, from two columns of numbers. A model joins them by name and writes no coordinate but the `extent` it may ask for.
 
 *Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a series of the kind `task` reads a row as one, by `task`, `from` and `to`, with `done`, `milestone`, `group` and `label` beside them, and what waits for what by `after` or `links`.
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* `yScale`, `panelScales` and `panelHeights` at the top of a spec say how a chart's values are placed and how high its panels stand.

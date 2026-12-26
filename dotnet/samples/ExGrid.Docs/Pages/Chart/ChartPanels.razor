@@ -38,6 +38,21 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Prices on a logarithmic axis">
+        <p>
+            On a logarithmic axis equal heights are equal ratios, so a rise from 100 to 200 is as high as one from 5,000 to 10,000. <code>YScale = AxisScale.Logarithmic</code>
+            (<code>yScale: 'logarithmic'</code>) in the definition declares it, and the same setting beside the definition is a switch for the reader, which wins where you hand it over
+            (ADR-0964).
+        </p>
+        <p>
+            <b>Each panel has its own answer.</b> Below, the index is on a logarithmic axis and what was traded, which is drawn from zero, is not. A panel that cannot take the
+            scale stays proportional and the Notes say why: an amount or a change is drawn from zero, and a value at or below zero has no place. Where that is what you meant,
+            <code>PanelScales</code> says so, as <code>["Traded"] = AxisScale.Proportional</code> does here, and nothing is noted. It is the other way round for one panel that alone is to be
+            logarithmic. An <a href="exchart/candles#indicators">indicator</a> hands over the scale of its own panel, so an RSI under logarithmic prices keeps its even steps.
+        </p>
+        <DocsExample Builtin="typeof(ReadByRatios)" Mud="typeof(ReadByRatiosMud)" Files="@(["Examples/Chart/FortyYears.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Appearance Keys">
         <p>
             <code>AppearanceKeys</code> carries a colour key, a line style key and a marker key. Series with the

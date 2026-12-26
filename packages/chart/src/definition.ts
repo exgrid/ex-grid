@@ -12,7 +12,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, MapDrawing, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing, TaskDrawing,
+    AppearanceKeys, AxisBreak, AxisClock, AxisScale, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, MapDrawing, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing, TaskDrawing,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -385,6 +385,16 @@ export interface ChartDefinitionOptions {
      * the series that name none is `''`. A Price Range's volumes stand 0.35 as high as its panel, or as `<its name> volume` says. On an axis whose positions run down, the panels lie side by side and are all as wide.
      */
     readonly panelHeights?: Readonly<Record<string, number>>;
+    /**
+     * How its vertical axes place their values (ADR-0964): `logarithmic`, or `proportional` by default. The scale the chart is handed beside it wins, so
+     * a page can offer both; values such an axis cannot place keep the axes of their panel proportional, and a Note says whose.
+     */
+    readonly yScale?: AxisScale;
+    /**
+     * How the vertical axes of a panel place their values, by its name, where that is not the chart's own way (ADR-0964): `{ 'RSI 14': 'proportional' }`
+     * beneath prices on a logarithmic axis. A panel declared proportional stays so where the reader switches the chart to a logarithmic scale.
+     */
+    readonly panelScales?: Readonly<Record<string, AxisScale>>;
     /** Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); as bars or areas by default. */
     readonly round?: RoundShape;
     /** That its series are rows and their values cells, read by colour (ADR-0906); by height by default. */
@@ -433,6 +443,8 @@ export class ChartDefinition {
     readonly #eventMarks: readonly EventMark[];
     readonly #stackLabels: Required<PointLabels> | undefined;
     readonly #panelHeights: Readonly<Record<string, number>>;
+    readonly #yScale: AxisScale | undefined;
+    readonly #panelScales: Readonly<Record<string, AxisScale>>;
     readonly #round: RoundShape | undefined;
     readonly #heatMap: HeatMap | undefined;
     readonly #profiles: Required<ProfileDrawing> | undefined;
@@ -527,6 +539,12 @@ export class ChartDefinition {
         this.#stackLabels = options.stackLabels === undefined ? undefined : labelled(options.stackLabels);
         this.#panelHeights = Object.freeze({ ...options.panelHeights });
         checkPanelHeights(this.#panelHeights, this.#series);
+        if (options.yScale === 'categories') {
+            throw new ChartRefusedError('The vertical axes place values, which are no categories: their scale is proportional or logarithmic.');
+        }
+        this.#yScale = options.yScale;
+        this.#panelScales = Object.freeze({ ...options.panelScales });
+        checkPanelScales(this.#panelScales, this.#series);
         const roundProblem = options.round === undefined ? undefined : roundRefusal(options.round, this.#axis, this.#series, this.#referenceLines, this.#eventMarks);
         if (roundProblem !== undefined) {
             throw new ChartRefusedError(roundProblem);
@@ -590,6 +608,16 @@ export class ChartDefinition {
     /** How high its panels stand against one another, by name; one that is not here stands at 1 (ADR-0941). */
     get panelHeights(): Readonly<Record<string, number>> {
         return this.#panelHeights;
+    }
+
+    /** The scale its vertical axes are declared on, or `undefined` for a proportional one (ADR-0964). */
+    get yScale(): AxisScale | undefined {
+        return this.#yScale;
+    }
+
+    /** How the vertical axes of the panels that do not go the chart's own way place their values, by the panels' names (ADR-0964). */
+    get panelScales(): Readonly<Record<string, AxisScale>> {
+        return this.#panelScales;
     }
 
     /** The circle its Stack of shares is drawn as, or `undefined` for bars or areas (ADR-0902). */
@@ -708,6 +736,7 @@ export class ChartDefinition {
         return {
             axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, axisBreaks: this.#axisBreaks, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys, panelHeights: this.#panelHeights,
             ...(this.#stackLabels === undefined ? {} : { stackLabels: this.#stackLabels }),
+            panelScales: this.#panelScales, ...(this.#yScale === undefined ? {} : { yScale: this.#yScale }),
             ...(this.#round === undefined ? {} : { round: this.#round }),
             ...(this.#heatMap === undefined ? {} : { heatMap: this.#heatMap }),
             ...(this.#profiles === undefined ? {} : { profiles: this.#profiles }),
@@ -736,6 +765,21 @@ function checkPanelHeights(heights: Readonly<Record<string, number>>, series: re
         }
         if (series.every(s => s.panel !== name && !(s.kind === 'priceRange' && volumePanelOf(s) === name))) {
             throw new ChartRefusedError(`The height of the panel '${name}' is said, and no series is drawn in it.`);
+        }
+    }
+}
+
+function checkPanelScales(scales: Readonly<Record<string, AxisScale>>, series: readonly ChartSeries[]): void {
+    for (const [name, scale] of Object.entries(scales)) {
+        if (scale === 'categories') {
+            throw new ChartRefusedError(`The panel '${name}' places values, which are no categories: its scale is proportional or logarithmic.`);
+        }
+        const drawn = series.some(s => s.panel === name);
+        if (!drawn && scale === 'logarithmic' && series.some(s => s.kind === 'priceRange' && volumePanelOf(s) === name)) {
+            throw new ChartRefusedError(`The panel '${name}' holds volumes, which are drawn from zero: a logarithmic axis has none.`);
+        }
+        if (!drawn && series.every(s => s.kind !== 'priceRange' || volumePanelOf(s) !== name)) {
+            throw new ChartRefusedError(`The scale of the panel '${name}' is said, and no series is drawn in it.`);
         }
     }
 }

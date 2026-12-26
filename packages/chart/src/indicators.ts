@@ -6,7 +6,7 @@
 // Held to the C# engine's by the shared cases in tests/cases/chart/indicators.json.
 import { chartSeries } from './definition';
 import { grouped, roundTrip } from './invariant-text';
-import type { ChartPoint, ChartSeries, ChartSeriesOptions, IntervalBound, ReferenceLine, SeriesInterval } from './model';
+import type { AxisScale, ChartPoint, ChartSeries, ChartSeriesOptions, IntervalBound, ReferenceLine, SeriesInterval } from './model';
 import { defined, elementAt } from './must';
 import { candlesOf, hasOpen, periodName, wholeBar } from './price-ranges';
 import { invariantText, toNumber } from './values';
@@ -45,6 +45,8 @@ export interface Indicator {
     readonly referenceLines: readonly ReferenceLine[];
     /** How high its panel stands against the price's, by the panel's name; none for one drawn over the series. */
     readonly panelHeights: Readonly<Record<string, number>>;
+    /** That its panel is proportional whatever the price's axis is, by the panel's name (ADR-0964); none for one drawn over the series. */
+    readonly panelScales: Readonly<Record<string, AxisScale>>;
     /** How it was computed and where it has no value, in one line of the chart's Notes. */
     readonly note: string;
 }
@@ -347,7 +349,7 @@ class Computing {
     #over(name: string, key: string, values: Column, how: string, needs: number, { addsUp = false, ...look }: { readonly addsUp?: boolean; readonly interval?: SeriesInterval } = {}): Indicator {
         const { panel, axis, kind, fromZero, reachesZero } = this.#of;
         return {
-            name, referenceLines: [], panelHeights: {}, note: this.#note(name, how, values, needs, 'the first row lacks a figure', addsUp),
+            name, referenceLines: [], panelHeights: {}, panelScales: {}, note: this.#note(name, how, values, needs, 'the first row lacks a figure', addsUp),
             series: [{ ...this.#line({ key, name, values }), panel, axis, fromZero: kind === 'priceRange' ? fromZero === true : reachesZero, ...look }],
         };
     }
@@ -356,7 +358,7 @@ class Computing {
     #apart(name: string, parts: readonly [Part, ...Part[]], how: string, needs: number,
         { referenceLines = [], still = 'the first row lacks a figure', addsUp = false }: { readonly referenceLines?: readonly ReferenceLine[]; readonly still?: string; readonly addsUp?: boolean } = {}): Indicator {
         return {
-            name, referenceLines, panelHeights: { [name]: panelHeight }, note: this.#note(name, how, parts[0].values, needs, still, addsUp),
+            name, referenceLines, panelHeights: { [name]: panelHeight }, panelScales: { [name]: 'proportional' }, note: this.#note(name, how, parts[0].values, needs, still, addsUp),
             series: parts.map(part => ({ ...this.#line(part), panel: name })),
         };
     }

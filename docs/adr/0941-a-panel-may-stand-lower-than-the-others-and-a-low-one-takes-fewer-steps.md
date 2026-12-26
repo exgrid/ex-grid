@@ -41,3 +41,5 @@ would have had, 0 to 300, and writes its two ends. One that crosses zero keeps i
   first among them.
 - **Dragging the line between two panels**, as Highcharts has. It is a View request with a state to keep; it can come later on the same proportions.
 - **Leaving out the labels that overlap**: an axis that reads 0, 1,000, 2,000 with a line at 500 leaves the reader to work out what the line is.
+
+*Note of 2026-12-26, [ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md):* a Chart Spec says `panelHeights` too, which this decision had left to the host.

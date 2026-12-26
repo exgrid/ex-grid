@@ -40,6 +40,8 @@ function definition(s: WireSeries = series()): WireDefinition {
         eventMarks: [],
         stackLabels: null,
         panelHeights: {},
+        panelScales: {},
+        yScale: null,
         round: null,
         heatMap: null,
         profiles: null,
@@ -116,6 +118,10 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...definition(pnl), stackLabels: { at: ['all'], text: ['value'] } }).stackLabels).toEqual({ at: ['all'], text: ['value'] });
         expect(readDefinition(definition(pnl)).stackLabels).toBeUndefined();
         expect(readDefinition({ ...definition(pnl), panelHeights: { [pnl.panel]: 0.5 } }).panelHeights).toEqual({ [pnl.panel]: 0.5 });
+        // The declared scale of its vertical axes (ADR-0964).
+        expect(readDefinition({ ...definition(pnl), yScale: 'logarithmic' }).yScale).toBe('logarithmic');
+        expect(readDefinition(definition(pnl)).yScale).toBeUndefined();
+        expect(readDefinition({ ...definition(pnl), panelScales: { [pnl.panel]: 'proportional' } }).panelScales).toEqual({ [pnl.panel]: 'proportional' });
     });
 
     it('ADR-0945: what an axis leaves out crosses, with its ends or with none', () => {

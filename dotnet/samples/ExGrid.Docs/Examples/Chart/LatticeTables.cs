@@ -64,6 +64,7 @@ public static class LatticeTables
         "orders" => OrderBook.Table,
         "exposure-by-counterparty" => FarValues.Table,
         "fees-by-month" => FeesByMonth.Table,
+        "forty-years" => FortyYears.Table,
         _ => null,
     };
 
@@ -778,6 +779,21 @@ public static class LatticeTables
           "title": "Fees by month, EUR m",
           "axis": { "values": "dates", "title": "Month", "grouped": true },
           "series": [{ "id": "fees", "name": "Fees", "kind": "amount", "data": "fees-by-month", "x": "month", "y": "fees", "format": "0.0" }]
+        }
+        """;
+
+    /// <summary>Forty years of an index on a logarithmic axis, over what was traded in a lower panel.</summary>
+    public const string RatiosSpec = """
+        {
+          "version": 1,
+          "title": "An index over forty years",
+          "axis": { "values": "dates", "title": "Quarter" },
+          "yScale": "logarithmic",
+          "panelHeights": { "Traded": 0.4 },
+          "series": [
+            { "id": "index", "name": "Index", "kind": "level", "data": "forty-years", "x": "quarter", "y": "close", "format": "#,##0" },
+            { "id": "traded", "name": "Traded, EUR bn", "kind": "amount", "data": "forty-years", "x": "quarter", "y": "traded", "format": "#,##0", "panel": "Traded" }
+          ]
         }
         """;
 

@@ -198,7 +198,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -734,7 +734,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "polar", "map", "yScale", "panelScales", "panelHeights" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -807,7 +807,7 @@ public static class ChartSpec
             var (bins, counted) = Counted(Summed(deep), rule);
             // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
             var whole = WithReached(counted, read);
-            var (placed, ownLines, panelHeights) = Indicated(Kept(whole, order));
+            var (placed, ownLines, ownHeights, ownScales) = Indicated(Kept(whole, order));
             var notes = Notes(root);
             // Stages are read down the page unless the spec says otherwise (ADR-0952).
             var down = Bool(axisElement, "down", "axis") ?? stages is not null;
@@ -867,6 +867,20 @@ public static class ChartSpec
                 Defined("map", () => new ChartDefinition(axis, series) { Map = map });
             if (heatMap is not null)
                 Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
+            var (yScale, panelScales) = VerticalScalesOf(root, placed, ownScales);
+            if (root.TryGetProperty("panelScales", out _))
+            {
+                var chart = Defined("", () => new ChartDefinition(axis, series));
+                Defined("panelScales", () => chart with { PanelScales = panelScales });
+            }
+            var panelHeights = new Dictionary<string, double>(ownHeights);
+            foreach (var (name, height) in PanelHeightsOf(root))
+                panelHeights[name] = height;
+            if (root.TryGetProperty("panelHeights", out _))
+            {
+                var chart = Defined("", () => new ChartDefinition(axis, series));
+                Defined("panelHeights", () => chart with { PanelHeights = panelHeights });
+            }
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement)
                 ? [.. middles, .. ownLines, .. ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series))] : [.. middles, .. ownLines];
             IReadOnlyList<AxisBreak> breaks = root.TryGetProperty("axisBreaks", out var breaksElement) ? AxisBreaksOf(breaksElement) : [];
@@ -883,7 +897,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages, Gauge = gauge, Polar = polar, Map = map }))
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, YScale = yScale, PanelScales = panelScales, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages, Gauge = gauge, Polar = polar, Map = map }))
             {
                 Remarks = _remarks,
                 Opened = _opened,
@@ -2040,6 +2054,42 @@ public static class ChartSpec
             return (bins, placed.ConvertAll(p => p.Counted is null ? p : p with { Series = p.Series with { Points = bins.Count(p.Counted) } }));
         }
 
+        private static readonly Dictionary<string, AxisScale> ValueScales = new() { ["proportional"] = AxisScale.Proportional, ["logarithmic"] = AxisScale.Logarithmic };
+
+        // How a spec has its vertical axes place their values, the chart's own way and a panel's (ADR-0964). What is always drawn from zero has no place on a logarithmic axis, whatever
+        // its values are, so a panel named for one is refused, and so is a chart none of whose panels could take it; a value at or below zero is the data's, and keeps its panel
+        // proportional with a Note that says whose. An indicator's own panel is proportional unless the spec names it.
+        private static (AxisScale? YScale, Dictionary<string, AxisScale> Panels) VerticalScalesOf(JsonElement root, List<PlacedSeries> placed, Dictionary<string, AxisScale> own)
+        {
+            PlacedSeries? Standing(string panel) => placed.Find(p => p.Series.Panel == panel && (p.Series.Kind is SeriesKind.Amount or SeriesKind.AmountPerPeriod or SeriesKind.Change || p.Series.Stack is not null));
+            AxisScale? yScale = root.TryGetProperty("yScale", out _) ? Choice(root, "yScale", "", ValueScales, "how the vertical axes place their values") : null;
+            var panels = new Dictionary<string, AxisScale>(own);
+            if (root.TryGetProperty("panelScales", out var scales))
+            {
+                if (scales.ValueKind != JsonValueKind.Object)
+                    throw Refuse("panelScales", "panelScales is a JSON object of a scale a panel, such as {\"Spread\": \"logarithmic\"}.");
+                foreach (var name in scales.EnumerateObject().Select(p => p.Name))
+                {
+                    panels[name] = Choice(scales, name, "panelScales", ValueScales, "how the vertical axes of the panel place their values");
+                    if (panels[name] == AxisScale.Logarithmic && Standing(name) is { } drawn)
+                        throw Refuse($"panelScales.{name}", $"panelScales.{name} \"logarithmic\" has no zero, and '{drawn.Series.Name}' in {drawn.Path} is drawn from it: leave it out, or name a kind that is read by its height alone, such as \"level\".");
+                }
+            }
+            if (yScale == AxisScale.Logarithmic && placed.Select(p => p.Series.Panel).Distinct().Where(p => !panels.ContainsKey(p)).Select(Standing).ToList() is [{ } first, ..] all && all.TrueForAll(p => p is not null))
+                throw Refuse("yScale", $"yScale \"logarithmic\" has no zero, and '{first.Series.Name}' in {first.Path} is drawn from it: leave yScale out, or name a kind that is read by its height alone, such as \"level\".");
+            return (yScale, panels);
+        }
+
+        // How high a spec has its panels stand against one another (ADR-0964, ADR-0941).
+        private static IEnumerable<(string Name, double Height)> PanelHeightsOf(JsonElement root)
+        {
+            if (!root.TryGetProperty("panelHeights", out var heights)) return [];
+            if (heights.ValueKind != JsonValueKind.Object)
+                throw Refuse("panelHeights", "panelHeights is a JSON object of a height a panel, such as {\"Volume\": 0.5}: 1 is a panel's own.");
+            return [.. heights.EnumerateObject().Select(p => p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetDouble(out var height) && double.IsFinite(height) && height > 0
+                ? (p.Name, height) : throw Refuse($"panelHeights.{p.Name}", $"panelHeights.{p.Name} is a number above 0, such as 0.5 for a panel half as high as the others."))];
+        }
+
         // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
         private static void CheckRound(string shape, JsonElement root, JsonElement axis, AxisValues values, JsonElement list)
         {
@@ -2051,6 +2101,9 @@ public static class ChartSpec
             foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} stand on an axis, and {a} has none.");
+            foreach (var key in new[] { "yScale", "panelScales", "panelHeights" })
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is said of heights, and {a} has none.");
             var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
             foreach (var (s, path) in own)
             {
@@ -2108,7 +2161,7 @@ public static class ChartSpec
                 throw Refuse("axis.down", "axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column.");
             if (scale == AxisScale.Logarithmic)
                 throw Refuse("axis.scale", "axis.scale \"logarithmic\" makes every column narrower than the last, and the columns of a heat map are each a step of the axis' own units.");
-            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "stackLabels" })
+            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "yScale", "panelScales", "panelHeights" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} is not said beside heatMap, which has no heights: its values are colours.");
             var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
@@ -3097,7 +3150,7 @@ public static class ChartSpec
                 : PriceForm.TryOf(p.Series, asked.Rule, out var refusal) ?? throw Refuse(asked.Path, $"{asked.Path}: {refusal}");
 
         // Every series, and after each the indicators it asks for (ADR-0940), with the lines their panels are read against. How each was computed is said once.
-        private (List<PlacedSeries> Placed, List<ReferenceLine> Lines, Dictionary<string, double> PanelHeights) Indicated(List<PlacedSeries> placed)
+        private (List<PlacedSeries> Placed, List<ReferenceLine> Lines, Dictionary<string, double> PanelHeights, Dictionary<string, AxisScale> PanelScales) Indicated(List<PlacedSeries> placed)
         {
             var made = placed.ConvertAll(p =>
             {
@@ -3129,7 +3182,7 @@ public static class ChartSpec
                     Path = i.Path, Sum = null, Counted = null, Series = Shared(i.Made.Name) ? s with { Name = $"{m.Of.Series.Name} · {s.Name}" } : s,
                 })).Prepend(m.Form is { } form ? m.Of with { Series = form.Series with { Id = m.Of.Series.Id } } : m.Of))],
                 [.. all.SelectMany(i => i.Made.ReferenceLines).DistinctBy(l => (l.Panel, l.Name))],
-                all.SelectMany(i => i.Made.PanelHeights).DistinctBy(p => p.Key).ToDictionary());
+                all.SelectMany(i => i.Made.PanelHeights).DistinctBy(p => p.Key).ToDictionary(), all.SelectMany(i => i.Made.PanelScales).DistinctBy(p => p.Key).ToDictionary());
         }
 
         private static AxisOrder? OrderOfAxis(JsonElement axis, AxisValues values, JsonElement list)

@@ -277,7 +277,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'yScale', 'panelScales', 'panelHeights', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -378,6 +378,7 @@ const figureReadings: ReadonlyMap<string, 'highLow' | 'close'> = new Map([['high
 const restartChoices: ReadonlyMap<string, 'daily' | 'never'> = new Map([['daily', 'daily'], ['never', 'never']]);
 const firstChoices: ReadonlyMap<string, 'largest' | 'smallest'> = new Map([['largest', 'largest'], ['smallest', 'smallest']]);
 const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], ['donut', 'donut']]);
+const valueScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['categories', 'categories'], ['logarithmic', 'logarithmic']]);
 const surfaceScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['categories', 'categories'], ['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const zScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
@@ -802,7 +803,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'polar', 'map', 'yScale', 'panelScales', 'panelHeights']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -880,7 +881,7 @@ class Reader {
         const { bins, placed: counted } = this.#counted(this.#summed(deep), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
         const whole = this.#reached(counted, read);
-        const { placed, lines, panelHeights } = this.#indicated(this.#kept(whole, order));
+        const { placed, lines, panelHeights: ownHeights, panelScales: ownScales } = this.#indicated(this.#kept(whole, order));
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
@@ -957,6 +958,16 @@ class Reader {
         if (heatMap !== undefined) {
             defined('heatMap', () => new ChartDefinition({ axis, series, heatMap }));
         }
+        const scales = verticalScalesOf(root, placed, ownScales);
+        if (jsonMember(root, 'panelScales') !== undefined) {
+            const chart = defined('', () => new ChartDefinition({ axis, series }));
+            defined('panelScales', () => new ChartDefinition({ axis, series: chart.series, panelScales: scales.panelScales }));
+        }
+        const panelHeights = { ...ownHeights, ...panelHeightsOf(root) };
+        if (jsonMember(root, 'panelHeights') !== undefined) {
+            const chart = defined('', () => new ChartDefinition({ axis, series }));
+            defined('panelHeights', () => new ChartDefinition({ axis, series: chart.series, panelHeights }));
+        }
         const linesElement = jsonMember(root, 'referenceLines');
         const referenceLines = [...middles, ...lines, ...(linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series }))))];
         const breaksElement = jsonMember(root, 'axisBreaks');
@@ -977,7 +988,7 @@ class Reader {
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...totals, ...shaped, ...(stages === undefined ? {} : { stages }) })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...scales, ...totals, ...shaped, ...(stages === undefined ? {} : { stages }) })),
             remarks,
             rowsAt: this.#rowsUnder(placed, bins, values),
             opened: this.#opened,
@@ -2293,7 +2304,7 @@ class Reader {
     }
 
     // Every series, and after each the indicators it asks for (ADR-0940), with the lines their panels are read against. How each was computed is said once.
-    #indicated(placed: readonly PlacedSeries[]): { readonly placed: readonly PlacedSeries[]; readonly lines: readonly ReferenceLine[]; readonly panelHeights: Readonly<Record<string, number>> } {
+    #indicated(placed: readonly PlacedSeries[]): { readonly placed: readonly PlacedSeries[]; readonly lines: readonly ReferenceLine[]; readonly panelHeights: Readonly<Record<string, number>>; readonly panelScales: Readonly<Record<string, AxisScale>> } {
         const made = placed.map(p => {
             const names = new Map<string, string>();
             return {
@@ -2335,6 +2346,7 @@ class Reader {
             })))]),
             lines: [...lines.values()],
             panelHeights: Object.fromEntries(all.flatMap(i => Object.entries(i.panelHeights))),
+            panelScales: Object.fromEntries(all.flatMap(i => Object.entries(i.panelScales))),
         };
     }
 
@@ -3847,6 +3859,53 @@ function formOf({ path, own: { form }, series }: PlacedSeries): PriceForm | unde
     return made;
 }
 
+// How a spec has its vertical axes place their values, the chart's own way and a panel's (ADR-0964). What is always drawn from zero has no place on a logarithmic axis, whatever its
+// values are, so a panel named for one is refused, and so is a chart none of whose panels could take it; a value at or below zero is the data's, and keeps its panel proportional with
+// a Note that says whose. An indicator's own panel is proportional unless the spec names it.
+function verticalScalesOf(root: JsonObject, placed: readonly PlacedSeries[], own: Readonly<Record<string, AxisScale>>): { readonly yScale?: AxisScale; readonly panelScales: Readonly<Record<string, AxisScale>> } {
+    const standing = (panel: string): PlacedSeries | undefined => placed.find(({ series: s }) => (s.panel ?? '') === panel && (s.kind === 'amount' || s.kind === 'amountPerPeriod' || s.kind === 'change' || s.stack !== undefined));
+    const yScale = jsonMember(root, 'yScale') === undefined ? undefined : choice(root, 'yScale', '', valueScaleChoices, 'how the vertical axes place their values');
+    const scales = jsonMember(root, 'panelScales');
+    if (scales !== undefined && !isJsonObject(scales)) {
+        throw refuse('panelScales', 'panelScales is a JSON object of a scale a panel, such as {"Spread": "logarithmic"}.');
+    }
+    const said = scales === undefined ? {} : Object.fromEntries(jsonMemberNames(scales).map(name => {
+        const scale = choice(scales, name, 'panelScales', valueScaleChoices, 'how the vertical axes of the panel place their values');
+        const drawn = scale === 'logarithmic' ? standing(name) : undefined;
+        if (drawn !== undefined) {
+            throw refuse(`panelScales.${name}`, `panelScales.${name} "logarithmic" has no zero, and '${drawn.series.name}' in ${drawn.path} is drawn from it: leave it out, or name a kind that is read by its height alone, such as "level".`);
+        }
+        return [name, scale] as const;
+    }));
+    const panelScales = { ...own, ...said };
+    if (yScale === 'logarithmic') {
+        const drawn = [...new Set(placed.map(p => p.series.panel ?? ''))].filter(panel => panelScales[panel] === undefined).map(standing);
+        const first = drawn[0];
+        if (first !== undefined && !drawn.includes(undefined)) {
+            throw refuse('yScale', `yScale "logarithmic" has no zero, and '${first.series.name}' in ${first.path} is drawn from it: leave yScale out, or name a kind that is read by its height alone, such as "level".`);
+        }
+    }
+    return { panelScales, ...(yScale === undefined ? {} : { yScale }) };
+}
+
+// How high a spec has its panels stand against one another (ADR-0964, ADR-0941).
+function panelHeightsOf(root: JsonObject): Readonly<Record<string, number>> {
+    const heights = jsonMember(root, 'panelHeights');
+    if (heights === undefined) {
+        return {};
+    }
+    if (!isJsonObject(heights)) {
+        throw refuse('panelHeights', 'panelHeights is a JSON object of a height a panel, such as {"Volume": 0.5}: 1 is a panel\'s own.');
+    }
+    return Object.fromEntries(jsonMemberNames(heights).map(name => {
+        const height = jsonMember(heights, name);
+        if (!(height instanceof JsonNumber) || !Number.isFinite(height.double) || !(height.double > 0)) {
+            throw refuse(`panelHeights.${name}`, `panelHeights.${name} is a number above 0, such as 0.5 for a panel half as high as the others.`);
+        }
+        return [name, height.double] as const;
+    }));
+}
+
 // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
 function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, values: AxisValues, series: readonly JsonValue[]): void {
     const a = `a ${round}`;
@@ -3859,6 +3918,11 @@ function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, value
     for (const key of ['referenceLines', 'axisBreaks', 'eventMarks']) {
         if (jsonMember(root, key) !== undefined) {
             throw refuse(key, `${key} stand on an axis, and ${a} has none.`);
+        }
+    }
+    for (const key of ['yScale', 'panelScales', 'panelHeights']) {
+        if (jsonMember(root, key) !== undefined) {
+            throw refuse(key, `${key} is said of heights, and ${a} has none.`);
         }
     }
     const own = series.map((s, i) => ({ s, path: `series[${String(i)}]` })).filter((o): o is { readonly s: JsonObject; readonly path: string } => isJsonObject(o.s));
@@ -3928,7 +3992,7 @@ function heatMapOf(heat: JsonValue, root: JsonObject, axis: JsonObject, scale: A
     if (scale === 'logarithmic') {
         throw refuse('axis.scale', 'axis.scale "logarithmic" makes every column narrower than the last, and the columns of a heat map are each a step of the axis\' own units.');
     }
-    for (const key of ['referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels']) {
+    for (const key of ['referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'yScale', 'panelScales', 'panelHeights']) {
         if (jsonMember(root, key) !== undefined) {
             throw refuse(key, `${key} is not said beside heatMap, which has no heights: its values are colours.`);
         }
